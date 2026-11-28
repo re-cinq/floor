@@ -109,7 +109,7 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 
 | Route | What it does | Who |
 | --- | --- | --- |
-| `POST /events` | Posts an event. A visit token may post only `station_run.reported` for its own visit | service, visit |
+| `POST /events` | Posts an event. A visit token may post only `station_run.reported` for its own visit. `403` for a `schedule.<name>.tick`, which only the schedule posts | service, visit |
 | `GET /events`, `GET /events/{id}` | The feed, which needs `since`, `name`, `run` or `station-run`, and one event | service |
 | `POST /events/claim` | A worker claims dispatches for the `tags` it offers | service |
 | `POST /events/{id}/ack`, `POST /events/{id}/fail` | Settles a claimed event, or requeues it | service |

@@ -71,6 +71,13 @@ function tickName(name: string): string {
   return `schedule.${name}.tick`;
 }
 
+const TICK_NAME = /^schedule\.(.+)\.tick$/;
+
+/** The schedule an event of this name is a tick of; null for any other event. */
+export function scheduleOfTick(eventName: string): string | null {
+  return TICK_NAME.exec(eventName)?.[1] ?? null;
+}
+
 function nextOccurrence(body: ScheduleBody, after: Date): Date {
   // eslint-disable-next-line id-length -- cron-parser's own option name
   const interval = CronExpressionParser.parse(body.cron, { currentDate: after, tz: body.timezone ?? "UTC" });

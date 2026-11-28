@@ -29,12 +29,13 @@ import {
   openVisitRows,
   pricedCallExists,
   overdueVisitRows,
+  runStartOf,
   settleRun,
   writeReport,
 } from "./sql.js";
 import { runMetricsSnapshot, type RunMetrics } from "./metrics-sql.js";
 import type { Item, LineBody, LineNode, Report, Run, Visit } from "./types.js";
-import type { Page, PageOf, RunFilter, StartResult, StartRunInput } from "./run-shapes.js";
+import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 
 export interface OpenVisitResult {
   visit: Visit;
@@ -107,6 +108,11 @@ export class AssemblyRunStore {
 
   async get(runId: string): Promise<Run | null> {
     return getWith(this.deps.pool, runId);
+  }
+
+  /** How the run was started: by one of the floor's schedules, or by a service. Null for a run that is not there. */
+  async startOf(runId: string): Promise<RunStart | null> {
+    return runStartOf(this.deps.pool, runId);
   }
 
   async list(filter: RunFilter, page: Page): Promise<PageOf<Run>> {

@@ -10,7 +10,12 @@ export interface StartRunInput {
   entry?: string;
   /** Pins a version of the line; absent means the latest. */
   lineHash?: string;
+  /** The schedule whose tick starts the run; absent for a run a service starts. */
+  schedule?: string;
 }
+
+/** How a run was started, as the floor knows it: by one of its own schedules, or by a service. */
+export type RunStart = { kind: "schedule"; name: string } | { kind: "service" };
 
 export interface StartResult {
   run: Run;

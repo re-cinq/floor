@@ -7,7 +7,7 @@ import { decodeRunCursor, type RunPosition } from "./run-cursor.js";
 import { addCondition, addRepoCondition, toRun, toVisit, type Queryable, type StationRunRow } from "./rows.js";
 import type { Report, Run, Visit } from "./types.js";
 import type { OpenContext } from "./open-visit.js";
-import type { Page, RunFilter, StartRunInput } from "./run-shapes.js";
+import type { Page, RunFilter, RunStart, StartRunInput } from "./run-shapes.js";
 
 export async function insertRun(
   client: PoolClient,
@@ -16,14 +16,24 @@ export async function insertRun(
   subjectKey: string | null,
 ): Promise<Run | null> {
   const { rows } = await client.query(
-    `insert into assembly_runs (id, line_id, line_hash, repo, subject_key, start_items)
-     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb)
+    `insert into assembly_runs (id, line_id, line_hash, repo, subject_key, start_items, started_by_schedule)
+     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, $6)
      on conflict (repo, subject_key) where subject_key is not null and finished_at is null do nothing
      returning *`,
-    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems))],
+    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null],
   );
 
   return rows[0] ? toRun(rows[0]) : null;
+}
+
+/** Null for a run that is not there. */
+export async function runStartOf(client: Queryable, runId: string): Promise<RunStart | null> {
+  const { rows } = await client.query(`select started_by_schedule as schedule from assembly_runs where id = $1`, [runId]);
+  const row: { schedule: string | null } | undefined = rows[0];
+
+  if (!row) return null;
+
+  return row.schedule === null ? { kind: "service" } : { kind: "schedule", name: row.schedule };
 }
 
 export async function openRunBySubject(client: Queryable, repo: string | null, subjectKey: string): Promise<Run | null> {

@@ -2,6 +2,7 @@
 import {
   Refusal,
   VisitAlreadyOpen,
+  scheduleOfTick,
   type AssemblyRunStore,
   type ClusterStore,
   type EventStore,
@@ -15,7 +16,6 @@ import { WORKER_EVENT_NAMES } from "../worker-events.js";
 import { routeEvent, type Route } from "./route.js";
 
 const DEFAULT_BATCH_SIZE = 20;
-const TICK_NAME = /^schedule\.(.+)\.tick$/;
 
 export interface DispatcherDeps {
   runs: AssemblyRunStore;
@@ -78,7 +78,7 @@ export class Dispatcher {
 
   // A schedule that was archived between posting this tick and handling it enqueues nothing further.
   private async advanceScheduleIfTick(event: FloorEvent): Promise<void> {
-    const name = TICK_NAME.exec(event.name)?.[1];
+    const name = scheduleOfTick(event.name);
 
     if (!name) return;
 

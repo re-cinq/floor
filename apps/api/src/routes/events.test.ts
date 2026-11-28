@@ -23,6 +23,20 @@ describe("POST /events", () => {
     expect(response.statusCode).toBe(201);
   });
 
+  it("refuses a schedule's tick with 403, since only the schedule posts one", async () => {
+    const response = await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { name: "schedule.nightly.tick", payload: {} } });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("enqueues nothing for a refused schedule's tick", async () => {
+    await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { name: "schedule.nightly.tick", payload: {} } });
+
+    const response = await injectJson<{ items: unknown[] }>(server(), { method: "GET", url: "/events?name=schedule.nightly.tick", headers: authHeaders() });
+
+    expect(response.result.items).toEqual([]);
+  });
+
   it("returns 400 for an invalid body", async () => {
     const response = await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { payload: {} } });
 
