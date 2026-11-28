@@ -148,3 +148,131 @@ describe("KubeSecretKeyWriter.replaceKeys", () => {
     expect(outcome.sent).toEqual({ "visit-v1-token": "a2VlcA==", "visit-v2-gateway-token.search": "a2VlcA==" });
   });
 });
+
+function staleRefusingCore(initial: Record<string, string> = {}): { core: SecretClient; held: () => Record<string, string> } {
+  let version = 1;
+  let entries = { ...initial };
+  const core: SecretClient = {
+    readNamespacedSecret: async () => {
+      await Promise.resolve();
+
+      return { metadata: { resourceVersion: String(version) }, data: { ...entries } };
+    },
+    replaceNamespacedSecret: async ({ body }) => {
+      await Promise.resolve();
+
+      if (body.metadata?.resourceVersion !== String(version)) throw { code: 409 };
+
+      version += 1;
+      entries = { ...body.data };
+
+      return {};
+    },
+  };
+
+  return { core, held: () => entries };
+}
+
+const numbered = (count: number, prefix: string): string[] => [...Array(count).keys()].map((index) => `visit-${prefix}${index}-token`);
+
+const encoded = (value: string): string => Buffer.from(value, "utf8").toString("base64");
+
+describe("KubeSecretKeyWriter, mutations of one Secret at once", () => {
+  it("lands twenty concurrent setKey calls for different keys, none rejected", async () => {
+    const api = staleRefusingCore();
+    const writer = new KubeSecretKeyWriter("floor-agents", () => api.core);
+    const keys = numbered(20, "v");
+
+    const outcomes = await Promise.allSettled(keys.map((key) => writer.setKey("agent-secrets", key, key)));
+
+    expect({ rejected: outcomes.filter((outcome) => outcome.status === "rejected").length, held: api.held() }).toEqual({
+      rejected: 0,
+      held: Object.fromEntries(keys.map((key) => [key, encoded(key)])),
+    });
+  });
+
+  it("lands the concurrent writes of two writers of the same Secret", async () => {
+    const api = staleRefusingCore();
+    const keys = numbered(20, "v");
+
+    const outcomes = await Promise.allSettled(
+      keys.map((key) => new KubeSecretKeyWriter("floor-agents", () => api.core).setKey("agent-secrets", key, key)),
+    );
+
+    expect({ rejected: outcomes.filter((outcome) => outcome.status === "rejected").length, held: Object.keys(api.held()).length }).toEqual({ rejected: 0, held: 20 });
+  });
+
+  it("lands a concurrent set, delete and prefix removal on the same Secret", async () => {
+    const api = staleRefusingCore({ "visit-v1-token": "b2xk", "visit-v1-gateway-token.search": "b2xk", "visit-v2-token": "a2VlcA==" });
+    const writer = new KubeSecretKeyWriter("floor-agents", () => api.core);
+
+    const sets = numbered(8, "n").map((key) => writer.setKey("agent-secrets", key, "new"));
+
+    await Promise.all([
+      ...sets,
+      writer.deleteKey("agent-secrets", "visit-v1-token"),
+      writer.replaceKeys("agent-secrets", "visit-v1-gateway-token.", {}),
+    ]);
+
+    expect(api.held()).toEqual({
+      "visit-v2-token": "a2VlcA==",
+      ...Object.fromEntries(numbered(8, "n").map((key) => [key, encoded("new")])),
+    });
+  });
+
+  it("runs the mutations queued behind one that fails", async () => {
+    const api = staleRefusingCore();
+    let refuse = true;
+    const core: SecretClient = {
+      readNamespacedSecret: (args) => api.core.readNamespacedSecret(args),
+      replaceNamespacedSecret: (args) => {
+        if (refuse) {
+          refuse = false;
+
+          return Promise.reject({ code: 403 });
+        }
+
+        return api.core.replaceNamespacedSecret(args);
+      },
+    };
+    const writer = new KubeSecretKeyWriter("floor-agents", () => core);
+
+    const outcomes = await Promise.allSettled([
+      writer.setKey("agent-secrets", "refused", "v"),
+      writer.setKey("agent-secrets", "second", "v"),
+      writer.deleteKey("agent-secrets", "absent"),
+      writer.setKey("agent-secrets", "third", "v"),
+    ]);
+
+    expect({ outcomes: outcomes.map((outcome) => outcome.status), held: api.held() }).toEqual({
+      outcomes: ["rejected", "fulfilled", "fulfilled", "fulfilled"],
+      held: { second: encoded("v"), third: encoded("v") },
+    });
+  });
+
+  it("does not hold a mutation of one Secret behind another Secret's", async () => {
+    const api = staleRefusingCore();
+    let release: () => void = () => undefined;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const core: SecretClient = {
+      readNamespacedSecret: async (args) => {
+        if (args.name === "slow-secret") await blocked;
+
+        return api.core.readNamespacedSecret(args);
+      },
+      replaceNamespacedSecret: (args) => api.core.replaceNamespacedSecret(args),
+    };
+    const writer = new KubeSecretKeyWriter("floor-agents", () => core);
+    const slow = writer.setKey("slow-secret", "a", "v");
+
+    await writer.setKey("agent-secrets", "b", "v");
+    const heldBeforeRelease = Object.keys(api.held());
+
+    release();
+    await slow;
+
+    expect(heldBeforeRelease).toEqual(["b"]);
+  });
+});

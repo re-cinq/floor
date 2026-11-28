@@ -5,6 +5,22 @@ import { agentsNamespace, coreApi } from "./clients.js";
 
 const MAX_CONFLICT_RETRIES = 4;
 
+/** The last mutation queued for each Secret (`namespace/name`) in this process, shared by every writer, so two writers of one Secret queue behind each other too. */
+const queues = new Map<string, Promise<void>>();
+
+/** Runs `task` once every mutation queued for `secret` before it has settled, whether it succeeded or failed. */
+function queued(secret: string, task: () => Promise<void>): Promise<void> {
+  const run = (queues.get(secret) ?? Promise.resolve()).then(task);
+  const settled = run.catch(() => undefined);
+
+  queues.set(secret, settled);
+  void settled.then(() => {
+    if (queues.get(secret) === settled) queues.delete(secret);
+  });
+
+  return run;
+}
+
 export interface SecretKeyWriter {
   setKey(secret: string, key: string, value: string): Promise<void>;
   deleteKey(secret: string, key: string): Promise<void>;
@@ -59,8 +75,16 @@ export class KubeSecretKeyWriter implements SecretKeyWriter {
     });
   }
 
-  // Retries the read-modify-replace on a conflict, so a concurrent writer's key is never dropped.
-  private async mutate(
+  // One mutation of a Secret at a time in this process: the visits of one claim tick are dispatched and aborted together, and their read-modify-replaces would otherwise spend each other's conflict retries.
+  private mutate(
+    secret: string,
+    change: (data: Record<string, string>) => void,
+  ): Promise<void> {
+    return queued(`${this.namespace}/${secret}`, () => this.mutateWithRetry(secret, change));
+  }
+
+  // Retries the read-modify-replace on a conflict with a writer outside this process, so its key is never dropped.
+  private async mutateWithRetry(
     secret: string,
     change: (data: Record<string, string>) => void,
   ): Promise<void> {
