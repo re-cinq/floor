@@ -128,3 +128,39 @@ describe("the brief, whose status is the answer", () => {
     expect(await client.stationRuns.brief("visit-1")).toEqual({ kind: "absent" });
   });
 });
+
+describe("failing a visit whose agent ended with no report", () => {
+  it("posts to the visit's sink the event a supervisor posts for a failed agent, with the reason", async () => {
+    const { asked, client } = floorAnswering([{ status: 204 }]);
+
+    await client.stationRuns.failEnded("visit-1", "the agent ended (Succeeded) and its report never arrived");
+
+    expect(asked.map((ask) => ({ method: ask.method, url: ask.url, body: JSON.parse(ask.body ?? "null") as unknown }))).toEqual([
+      { method: "POST", url: "http://floor.test/station-runs/visit-1/sink", body: { kind: "lifecycle", phase: "agent", status: "failed", reason: "the agent ended (Succeeded) and its report never arrived" } },
+    ]);
+  });
+
+  it("is failed when the floor takes the event", async () => {
+    const { client } = floorAnswering([{ status: 204 }]);
+
+    expect(await client.stationRuns.failEnded("visit-1", "gone")).toBe("failed");
+  });
+
+  it("is settled when the visit already has a report, which is no error", async () => {
+    const { client } = floorAnswering([{ status: 409, body: { type: "about:blank", title: "already done", status: 409 }, contentType: "application/problem+json" }]);
+
+    expect(await client.stationRuns.failEnded("visit-1", "gone")).toBe("settled");
+  });
+
+  it("is settled when there is no such visit", async () => {
+    const { client } = floorAnswering([{ status: 404, body: { type: "about:blank", title: "no station run", status: 404 }, contentType: "application/problem+json" }]);
+
+    expect(await client.stationRuns.failEnded("visit-1", "gone")).toBe("settled");
+  });
+
+  it("throws what else the floor refuses, so the caller asks again later", async () => {
+    const { client } = floorAnswering([{ status: 503, body: { type: "about:blank", title: "unavailable", status: 503 }, contentType: "application/problem+json" }]);
+
+    await expect(client.stationRuns.failEnded("visit-1", "gone")).rejects.toMatchObject({ status: 503 });
+  });
+});

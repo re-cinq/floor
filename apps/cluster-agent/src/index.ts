@@ -36,8 +36,7 @@ async function main(): Promise<void> {
     secrets: new KubeSecretKeyWriter(),
     tags: [...claimTags(), `cluster:${clusterId}`],
     ...clusterSettings(),
-    idleMs: millisecondsOf(process.env.FLOOR_CLAIM_IDLE_MS),
-    maxIdleMs: millisecondsOf(process.env.FLOOR_CLAIM_MAX_IDLE_MS),
+    ...loopTimings(),
     running,
     sleep,
     onError,
@@ -57,6 +56,16 @@ function clusterSettings() {
     build: process.env.FLOOR_BUILD_SHA,
     readSubsystem: subsystemReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
     readModels: catalogReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
+  };
+}
+
+// How long the loop rests and waits, where the environment says other than its defaults.
+function loopTimings() {
+  return {
+    idleMs: millisecondsOf(process.env.FLOOR_CLAIM_IDLE_MS),
+    maxIdleMs: millisecondsOf(process.env.FLOOR_CLAIM_MAX_IDLE_MS),
+    endedGraceMs: millisecondsOf(process.env.FLOOR_ENDED_AGENT_GRACE_MS),
+    endedCheckMs: millisecondsOf(process.env.FLOOR_ENDED_AGENT_CHECK_MS),
   };
 }
 

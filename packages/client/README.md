@@ -50,6 +50,8 @@ if (outcome.kind === "absent") return deadLetter(event); // 404: asking again wi
 
 Before this package, a station read both as `null` and could not tell them apart. The cluster agent threw on both and retried a settled visit until the event died.
 
+`floor.stationRuns.failEnded(visitId, reason)` is the same kind of answer. A worker that saw a visit's agent end with no report fails the visit through its sink. It answers `"failed"` when the floor took it, and `"settled"` for a 409 or a 404, a visit that reported after all or is gone, which the worker does not ask about again.
+
 Everything else a floor refuses throws a `FloorProblem` carrying the RFC 9457 body: `status`, `title`, `detail`, and the per-field `errors` a 400 lists.
 
 ### A filter the floor would 400 on does not compile

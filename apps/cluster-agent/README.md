@@ -6,7 +6,7 @@ The only process in one deployment that talks to that cluster's Kubernetes API. 
 
 There is one per cluster. It links none of floor's packages. It claims from the queue over HTTP, so a floor can drive several clusters by tagging agent definitions differently and never itself knows what a pod is.
 
-It creates and deletes the subsystem's resources and never watches them. What the pod does comes back to the api's own sink, not through here.
+It creates and deletes the subsystem's resources and opens no watch on an Agent. What the pod does comes back to the api's own sink, not through here. The one thing this agent says about a visit is that its Agent ended and no report came: once a minute it lists the Agents and fails such a visit (see "An Agent that ended without its visit reporting").
 
 See [the map](../../README.md) for where the pod's work rejoins the walk.
 
@@ -51,6 +51,20 @@ At most every ten minutes, after a tick's dispatches and never beside one, the l
 
 The floor's own are those labelled `floor.re-cinq.com/recipe`, and the unlabelled `floor-<uuid>` triples of earlier releases, which the same sweep clears once their Agent is gone. Nothing else in the namespace is touched. A sweep that fails is logged and tried at the next one. The Role grants `list` on the three kinds for it.
 
+### An Agent that ended without its visit reporting
+
+A visit's outcome reaches the floor only when the pod's supervisor posts the event that ends it to the visit's sink. A supervisor that exits before that event is delivered (it flushes its queue for a bounded time) leaves an Agent in phase `Succeeded` or `Failed` and a visit that stays open until its deadline, which is the agent definition's whole timeout.
+
+So once a minute, after a tick's dispatches, the loop lists the Agents (`AgentResourcesApi.agents`) and, for each `floor-<visitId>` Agent that has been finished for longer than a grace of 60 seconds, fails the visit: `stationRuns.failEnded` posts to `POST /station-runs/{visitId}/sink` the lifecycle event a supervisor posts for a failed agent, with the reason `the agent ended (<phase>) and its report never arrived`. `domain/ended-agents.ts` decides which Agents are due.
+
+- **Always failed, never succeeded**, even for phase `Succeeded`. The phase says the pod exited 0. It does not say the agent's result and the files it produced reached the floor, and a success made up here could carry a run on with missing output. A failure lets the line's own retry edge run the visit again.
+- **A visit that reported is untouched.** The floor answers 409 for a visit that already has a report, and that answer is taken as done. So is a 404. A report that arrives while the floor still holds the first one unprocessed is dropped by the floor, which keeps one report per visit.
+- **Once per Agent per process.** A visit the floor took or refused is remembered by its Agent's name until the Agent is gone, and not posted again. After a restart each finished Agent still there is posted once more and answered 409. A floor that cannot be reached is told at the next check, and the visits are posted one at a time.
+- **Finished since when:** the Agent's `status.completedAt` when the status carries one. Otherwise the time this process first saw the Agent finished, so the grace then starts at that sighting.
+- **The credential** is the one this agent claims with, the floor's service token (`FLOOR_CLUSTER_AGENT_TOKEN`), which already reaches every visit's sink. The floor gained no route and no credential gained a right. The failure then travels the usual way: the floor posts the visit's `station_run.abort`, and this agent deletes the Agent and its secret keys.
+
+`FLOOR_ENDED_AGENT_GRACE_MS` changes the grace and `FLOOR_ENDED_AGENT_CHECK_MS` how often the Agents are listed, both in milliseconds and both 60000 when unset. The check costs one `list` of Agents a minute, which the Role already grants for the sweep.
+
 ### Git credentials
 
 A `git` need gets no credential from this agent, read or write. The Agent it creates carries the visit's token and the Floor's address as the subsystem's `git_credential` and `git_credential_url` parameters (`domain/agent-triple.ts`), and git in the pod asks the Floor when it authenticates. The secret keys this agent writes for a visit are the visit's own token and its gateway tokens, and none is a git credential.
@@ -79,7 +93,7 @@ An agent definition's `pod_resources` reaches this agent in the brief's settings
 
 ## Not ported
 
-Everything that watches Agent CRs for terminal status (`events/listeners/k8s-watch.ts`, `agent-reporting.ts`) has no counterpart. The plan's pods report through their own sink, so this agent never watches what it creates. Pod-log tailing is not ported either, because logs reach the Floor through the same sink.
+Everything that watches Agent CRs for terminal status (`events/listeners/k8s-watch.ts`, `agent-reporting.ts`) has no counterpart. The plan's pods report through their own sink, so this agent opens no watch on what it creates and never reads an outcome from an Agent. It lists them once a minute only to fail a visit whose Agent ended with no report. Pod-log tailing is not ported either, because logs reach the Floor through the same sink.
 
 ## Pushed recipes
 
@@ -89,10 +103,11 @@ Its own `agent_definition.changed` events push the latest version's recipes ahea
 
 ## Tests
 
-The tests cover five things:
+The tests cover six things:
 
 - the pure CR-mapping table (`domain/agent-triple.test.ts`)
 - where a visit's gateway tokens go and what refuses them (`domain/gateway-token-keys.test.ts`)
 - the two Kubernetes IO seams against a fake client (`kube/agent-resources.test.ts`, `kube/secret-writer.test.ts`)
 - the claim loop's dispatch/abort/backoff behaviour against a fake Floor client (`claim-loop.test.ts`, which also covers the liveness log's once-a-minute rate limit)
 - that rate limit's own pure rule (`domain/liveness.test.ts`)
+- which finished Agents are due a failed report, and that the loop posts each once (`domain/ended-agents.test.ts`, `claim-loop-ended.test.ts`)

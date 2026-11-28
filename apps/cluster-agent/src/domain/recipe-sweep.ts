@@ -23,6 +23,8 @@ export interface ListedAgent {
   name: string;
   phase?: string;
   createdAt: string;
+  /** When the subsystem says the run ended (`status.completedAt`); absent while it runs, and from a status that carries none. */
+  completedAt?: string;
 }
 
 export interface Unused {
@@ -39,11 +41,14 @@ const FINISHED = new Set(["Succeeded", "Failed"]);
 /** Earlier releases named a whole triple after its visit and labelled nothing. */
 const PER_VISIT_NAME = /^floor-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** A visit's own Agent, `floor-<visitId>`, in a phase it will not leave. */
+export function isFinishedVisitAgent(agent: ListedAgent): boolean {
+  return PER_VISIT_NAME.test(agent.name) && FINISHED.has(agent.phase ?? "");
+}
+
 /** Finished visit Agents a day old: their abort, which deletes them, was lost. */
 export function abandonedAgents(agents: readonly ListedAgent[], now: Date): string[] {
-  return agents
-    .filter((agent) => PER_VISIT_NAME.test(agent.name) && FINISHED.has(agent.phase ?? "") && ageOf(agent, now) >= ABANDONED_AFTER_MS)
-    .map((agent) => agent.name);
+  return agents.filter((agent) => isFinishedVisitAgent(agent) && ageOf(agent, now) >= ABANDONED_AFTER_MS).map((agent) => agent.name);
 }
 
 export function unusedRecipes(listing: Listing): Omit<Unused, "agents"> {

@@ -164,3 +164,21 @@ describe("KubeAgentResourcesApi.sweep", () => {
     expect(deleted).toEqual([`agents/${visit}`, "stations/floor-cccccccccccc", "agentdefinitions/floor-cccccccccccc"]);
   });
 });
+
+describe("KubeAgentResourcesApi.agents", () => {
+  it("lists each Agent with its phase and the time its status says it completed", async () => {
+    const byKind = {
+      agents: [
+        { metadata: { name: "floor-0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b", creationTimestamp: "2026-11-28T11:00:00Z" }, status: { phase: "Succeeded", completedAt: "2026-11-28T11:20:00Z" } },
+        { metadata: { name: "floor-1c1f8b43-6d66-4f3f-8b75-1a5f7a2e3d4c", creationTimestamp: "2026-11-28T11:30:00Z" }, status: { phase: "Running" } },
+      ],
+    };
+
+    const agents = await new KubeAgentResourcesApi(() => listingApi(byKind, []), "floor-agents").agents();
+
+    expect(agents).toEqual([
+      { name: "floor-0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b", phase: "Succeeded", createdAt: "2026-11-28T11:00:00Z", completedAt: "2026-11-28T11:20:00Z" },
+      { name: "floor-1c1f8b43-6d66-4f3f-8b75-1a5f7a2e3d4c", phase: "Running", createdAt: "2026-11-28T11:30:00Z", completedAt: undefined },
+    ]);
+  });
+});
