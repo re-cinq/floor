@@ -285,6 +285,8 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // naming a run does so by `runId`, or by `subjectKey` and `repo`
                                          // (a `subjectKey` with no `repo`, or with `repo: null`, names a run that has none).
                                          // A visit token may post only `station_run.reported`, for its own visit.
+                                         // A `schedule.<name>.tick` is refused with 403: the schedule posts its own,
+                                         // and `POST /schedules/:id/trigger` sends one now.
                                          // A report is stamped with the run of the visit it names
 ```
 

@@ -6,6 +6,7 @@ import type { DefinitionRow, DefinitionsStore } from "./definitions.js";
 import { repoFrom, startItemsFrom } from "./event-match.js";
 import { Refusal, answersOf, enforce, startsOn, type Payload } from "@re-cinq/floor-assembly-lines";
 import { getWith } from "./rows.js";
+import { scheduleOfTick } from "./schedules.js";
 import { nodeVisitCount, openRunBySubject } from "./sql.js";
 import type { LineBody, Run, Visit } from "./types.js";
 
@@ -56,7 +57,7 @@ export class OutsideEvents {
   private async startOne(line: DefinitionRow<LineBody>, event: OutsideEvent): Promise<StartResult> {
     const startItems = startItemsFrom(line.body, event.name, event.payload);
 
-    return this.deps.runs.start({ lineId: line.id, repo: repoFrom(startItems, event.payload), startItems });
+    return this.deps.runs.start({ lineId: line.id, repo: repoFrom(startItems, event.payload), startItems, schedule: scheduleOfTick(event.name) ?? undefined });
   }
 
   /** Writes the report on each waiting node this event answers for, in this run. */

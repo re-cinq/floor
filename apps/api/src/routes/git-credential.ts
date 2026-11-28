@@ -35,7 +35,8 @@ async function gitCredential(deps: Deps, asking: Asking, toolkit: ResponseToolki
 
   if (!("need" in needed)) return needed;
   const { need, runId } = needed;
-  const credential = await askProvider({ url, token }, need, { runId, visitId: asking.visitId });
+  const start = (await deps.runs.startOf(runId)) ?? { kind: "service" };
+  const credential = await askProvider({ url, token }, need, { runId, visitId: asking.visitId, start });
 
   return credential ?? badGateway(toolkit, `the git credential provider gave no credential for "${need.repoUrl}"`);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OutsideEvents, type FloorEvent, type LineBody, type ScheduleBody, type StationBody } from "@floor/store";
+import { OutsideEvents, type FloorEvent, type LineBody, type Run, type ScheduleBody, type StationBody } from "@floor/store";
 import { setupTestServer } from "../test-server.js";
 import { MARKER_LINE } from "./lines.fixtures.js";
 import { MISSING_RUN, MISSING_VISIT, NEEDY_STATION, WORK_LINE, WORK_STATION, DispatcherScene } from "./dispatcher.fixtures.js";
@@ -229,15 +229,37 @@ describe("Dispatcher: schedule ticks", () => {
     start: { on: ["schedule.nightly.tick"], args: {} },
   };
 
-  it("starts a line declaring start.on: schedule.<name>.tick when the tick is handled", async () => {
+  async function startedByNightlyTick(): Promise<Run[]> {
     await deps().definitions.put("line", "on-nightly", TICK_LINE);
     await deps().schedules.put("nightly", SCHEDULE_BODY);
     await deps().schedules.trigger("nightly");
 
     await tickUntilIdle();
-    const runs = await deps().runs.list({ lineId: "on-nightly" }, { limit: 10 });
+    const { items: started } = await deps().runs.list({ lineId: "on-nightly" }, { limit: 10 });
 
-    expect(runs.items).toHaveLength(1);
+    return started;
+  }
+
+  it("starts a line declaring start.on: schedule.<name>.tick when the tick is handled", async () => {
+    const started = await startedByNightlyTick();
+
+    expect(started).toHaveLength(1);
+  });
+
+  it("remembers the schedule as what started the run", async () => {
+    const started = await startedByNightlyTick();
+
+    expect(await deps().runs.startOf(started[0]!.id)).toEqual({ kind: "schedule", name: "nightly" });
+  });
+
+  it("remembers a service as what started a run that an event other than a tick started", async () => {
+    await deps().definitions.put("line", "on-manual", { ...MARKER_LINE, start: { on: ["manual.nightly.tick-like"], args: {} } });
+    await deps().events.enqueue({ name: "manual.nightly.tick-like", payload: { repo: "r" } });
+
+    await tickUntilIdle();
+    const { items: started } = await deps().runs.list({ lineId: "on-manual" }, { limit: 10 });
+
+    expect(await deps().runs.startOf(started[0]!.id)).toEqual({ kind: "service" });
   });
 
   it("starts a run with no repo when the schedule's payload names none and the line has no git argument", async () => {

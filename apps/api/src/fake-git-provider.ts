@@ -12,6 +12,7 @@ export interface AskedOfProvider {
   access: string;
   runId?: string;
   visitId?: string;
+  start?: { kind: string; name?: string };
 }
 
 export interface FakeGitProvider {

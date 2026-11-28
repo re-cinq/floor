@@ -128,6 +128,8 @@ Two doors, one `start`.
 - **The API** is `POST /assembly-lines/:id/start`.
 - **An event.** An assembly line may declare start events. The handler for that event name maps the payload to arguments and calls the same `start`.
 
+A run remembers how it was started: the name of the schedule, for a run a `schedule.<name>.tick` started, and nothing for any other, which a service started. A start that joins an open run leaves that run as it began. The git credential provider is told this with each request (see [decisions.md](decisions.md)).
+
 ```yaml
 name: code-review
 start:
@@ -415,7 +417,7 @@ create index events_by_run on events (run_id, id);
 | `station_run.dispatch`, `station_run.abort` | the store | workers, by tag |
 | `station_run.reported` | a station, the sink | the floor |
 | `internal.run.started`, `internal.run.settled`, `internal.run.reopened`, `internal.cost.missing` | the store | the floor, for lines that start on them |
-| `schedule.<name>.tick` | the schedule | the floor |
+| `schedule.<name>.tick` | the schedule, and no one else: one posted to `/events` is refused | the floor |
 | `github.*`, `manual.*`, anything else | outside | the floor |
 
 Events say which visit they came from or answered. `station_run.dispatch`, `station_run.abort`, `station_run.reported` and `internal.cost.missing` carry `payload.visitId`. Every event a visit's report enqueues (the next nodes' start events, a fan-out's branch starts, `internal.run.settled`) carries `payload.causedBy: { visitId }`. An outside event that answers a waiting node is written back with `payload.answeredVisitIds` (every visit it answered). A visit's own start event carries `nodeId` and `iteration`, which match it to the visit it opened.
@@ -509,6 +511,7 @@ create table assembly_runs (
   repo         text,                                -- null: the run belongs to no repository
   subject_key  text,
   start_items  jsonb not null,
+  started_by_schedule text,                         -- the schedule whose tick started the run; null: a service started it
   outcome      text,
   reason       text,
   created_at   timestamptz not null default now(),

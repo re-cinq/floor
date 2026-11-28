@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { startFakeGitProvider } from "../fake-git-provider.js";
-import { fixDispatched } from "../git-fixtures.js";
+import { fixDispatched, fixDispatchedBySchedule } from "../git-fixtures.js";
 import { SERVICE_TOKEN, VISIT_TOKEN_SECRET, injectJson, setupTestServer } from "../test-server.js";
 import { mintVisitToken } from "../visit-token.js";
 
@@ -54,6 +54,21 @@ describe("POST /station-runs/:id/git-credential", () => {
     await injectJson(server(), { method: "POST", url: `/station-runs/${visitId}/git-credential`, headers, payload: { repo: "re-cinq/floor" } });
 
     expect(provider.asked.at(-1)).toMatchObject({ visitId, runId: brief?.visit.runId });
+  });
+
+  it("tells the provider a service started the run, for a run a start request started", async () => {
+    await ask();
+
+    expect(provider.asked.at(-1)).toMatchObject({ start: { kind: "service" } });
+  });
+
+  it("tells the provider which schedule started the run, for a run a schedule's tick started", async () => {
+    const visitId = await fixDispatchedBySchedule({ deps: deps(), loop: loop() }, "github.com/re-cinq/floor", "nightly-fix");
+    const headers = { authorization: `Bearer ${mintVisitToken(visitId, DEADLINE, VISIT_TOKEN_SECRET)}` };
+
+    await injectJson(server(), { method: "POST", url: `/station-runs/${visitId}/git-credential`, headers, payload: { repo: "re-cinq/floor" } });
+
+    expect(provider.asked.at(-1)).toMatchObject({ start: { kind: "schedule", name: "nightly-fix" } });
   });
 
   it("never shows the provider the floor's service token", async () => {

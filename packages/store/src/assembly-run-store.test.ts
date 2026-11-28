@@ -58,6 +58,27 @@ describe("AssemblyRunStore.start", () => {
     expect({ id: second.run.id, joined: second.joined }).toEqual({ id: first.run.id, joined: true });
   });
 
+  it("remembers that a service started a run, and the schedule for a run a schedule started", async () => {
+    await seedReviewLine();
+    const byService = await store().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems() });
+    const bySchedule = await store().start({ lineId: "code-review", repo: "github.com/re-cinq/floor", startItems: startItems(), schedule: "nightly" });
+
+    expect([await store().startOf(byService.run.id), await store().startOf(bySchedule.run.id)]).toEqual([{ kind: "service" }, { kind: "schedule", name: "nightly" }]);
+  });
+
+  it("leaves an open run as a service's when a schedule's start joins it", async () => {
+    await seedReviewLine();
+    const first = await store().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems() });
+
+    await store().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems(), schedule: "nightly" });
+
+    expect(await store().startOf(first.run.id)).toEqual({ kind: "service" });
+  });
+
+  it("knows no start of a run that is not there", async () => {
+    expect(await store().startOf("0b0e7d3c-6f1a-4a52-9d3e-2f6f1c1e9a01")).toBeNull();
+  });
+
   it("joins the open run holding the subject when both starts have a null repo", async () => {
     await seedDigestLine({ channel: { kind: "value", subject: true } });
     const startItemsForChannel = { channel: { kind: "value", ref: "C123", by: "start" } } as const;

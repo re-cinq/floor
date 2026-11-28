@@ -1,6 +1,7 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { z } from "zod";
+import { scheduleOfTick } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { VISITS_TOO, type Credentials } from "../auth.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
@@ -53,7 +54,7 @@ async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
   if (!parsed.success) return badRequest(toolkit, "invalid event", parsed.errors);
   const credentials = request.auth.credentials as Credentials;
-  const guarded = guardVisitPost(credentials, parsed.value);
+  const guarded = guardVisitPost(credentials, parsed.value) ?? guardTick(parsed.value);
 
   if (guarded) return forbidden(toolkit, guarded);
   const runId = parsed.value.runId ?? (await runOfReportedVisit(deps, parsed.value));
@@ -99,6 +100,13 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   await (failure.permanent ? deps.events.deadLetter(id, failure.error) : deps.events.fail(id, failure.error));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
+}
+
+// A run a tick starts is remembered as started by that schedule, so only the schedule itself posts one.
+function guardTick(event: { name: string }): string | null {
+  const schedule = scheduleOfTick(event.name);
+
+  return schedule === null ? null : `a schedule's tick is the schedule's to post: POST /schedules/${schedule}/trigger sends one now`;
 }
 
 function guardVisitPost(credentials: Credentials, event: { name: string; payload: Record<string, unknown> }): string | null {

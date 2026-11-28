@@ -27,7 +27,7 @@ export {
   type DispatchNeed,
 } from "./dispatch-brief.js";
 export { OutsideEvents, type OutsideEvent, type OutsideEventsDeps, type RunRef } from "./outside-events.js";
-export { SchedulesStore, isValidCron, isValidTimezone, type SchedulesStoreDeps } from "./schedules.js";
+export { SchedulesStore, isValidCron, isValidTimezone, scheduleOfTick, type SchedulesStoreDeps } from "./schedules.js";
 export {
   DefinitionsStore,
   type DefinitionKind,
@@ -56,7 +56,7 @@ export {
   type OpenVisitResult,
   type AssemblyRunStoreDeps,
 } from "./assembly-run-store.js";
-export type { StartRunInput, StartResult, RunFilter, Page, PageOf } from "./run-shapes.js";
+export type { StartRunInput, StartResult, RunStart, RunFilter, Page, PageOf } from "./run-shapes.js";
 export type { CostSeriesRow } from "./costs.js";
 export type { CountSeries, HistogramBucket, HistogramSeries, MetricLabels, OutcomeCount, RunMetrics } from "./metrics-sql.js";
 export type { VisitFilter } from "./rows.js";
