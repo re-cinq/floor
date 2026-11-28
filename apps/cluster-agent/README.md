@@ -18,7 +18,7 @@ Source: `apps/cluster-agent/src/{lib/k8s-errors,lib/poll-loop→libs/shared, out
 - `lib/poll-loop.ts` is verbatim, the tick/backoff/sleep skeleton.
 - `kube/clients.ts` is a trimmed `kube-clients.ts`. `loadKube`'s env-driven choice between in-cluster, a named kubeconfig and the default kubeconfig is kept, since a dev machine on minikube (docs/dev_loop.md) and a real cluster need exactly that choice.
 - `kube/agent-resources.ts` is the create/delete pattern of `kube-agent-api.ts` (`KubeAgentApi`), generalised from one CR to the triple.
-- `kube/secret-writer.ts` is the read-modify-replace-with-retry pattern of `kube-token-provisioner.ts` (`KubeSecretKeyWriter`). The token-minting half of that file (the GitHub App JWT exchange) is not here, because a git credential is never this agent's to hold.
+- `kube/secret-writer.ts` is the read-modify-replace-with-retry pattern of `kube-token-provisioner.ts` (`KubeSecretKeyWriter`). The token-minting half of that file (the GitHub App JWT exchange) is not here, because a git credential is never this agent's to hold. The writer runs the mutations of one Secret one after another within the process, since the visits of one claim tick are dispatched and aborted together and all write `agent-secrets`; the retry on a 409 is left for a writer outside the process.
 - `claim-loop.ts` takes the shape only (idle backoff, never throw inside a tick, poll forever). The dispatch/abort handling is new, since lore dispatches straight from its own database row, not an HTTP-claimed event.
 
 ## What is new, and the judgement calls in it
