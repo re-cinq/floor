@@ -79,6 +79,18 @@ describe("runClaimLoop: an Agent that ended without its visit reporting", () => 
     expect(readKeys).toHaveBeenCalledExactlyOnceWith("agent-secrets");
   });
 
+  it("reports nothing for an Agent that completed 119 seconds ago, a second inside the default grace", async () => {
+    const { failEnded } = await ticked({ agents: [agent({ completedAt: "2026-11-28T11:58:01Z" })] });
+
+    expect(failEnded).not.toHaveBeenCalled();
+  });
+
+  it("fails the visit of an Agent that completed 120 seconds ago, the default grace to the second", async () => {
+    const { failEnded } = await ticked({ agents: [agent({ completedAt: "2026-11-28T11:58:00Z" })] });
+
+    expect(failEnded).toHaveBeenCalledTimes(1);
+  });
+
   it("reports nothing for an Agent that completed 30 seconds ago, inside the grace", async () => {
     const { failEnded } = await ticked({ agents: [agent({ completedAt: "2026-11-28T11:59:30Z" })] });
 
@@ -129,8 +141,14 @@ describe("runClaimLoop: an Agent that ended without its visit reporting", () => 
     expect({ asked: timesCalled(failEnded), errors }).toEqual({ asked: 2, errors: [down] });
   });
 
-  it("waits the grace from when it first saw a finished Agent whose status carries no completion time", async () => {
+  it("reports nothing a minute after it first saw a finished Agent whose status carries no completion time", async () => {
     const { failEnded } = await ticked({ agents: [agent({ completedAt: undefined })], times: [NOON, NOON + MINUTE] });
+
+    expect(failEnded).not.toHaveBeenCalled();
+  });
+
+  it("fails that visit two minutes after it first saw the Agent finished, once", async () => {
+    const { failEnded } = await ticked({ agents: [agent({ completedAt: undefined })], times: [NOON, NOON + MINUTE, NOON + 2 * MINUTE] });
 
     expect(callsOf(failEnded)).toEqual([[SUCCEEDED_UNREPORTED]]);
   });

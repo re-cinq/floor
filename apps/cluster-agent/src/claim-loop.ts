@@ -67,8 +67,8 @@ const DEFAULT_MAX_IDLE_MS = 60_000;
 const DEFAULT_CLAIM_LIMIT = 10;
 const DEFAULT_SECRET_NAME = "agent-secrets";
 const SWEEP_EVERY_MS = 600_000;
-/** Longer than the pod's supervisor takes to flush its last events at exit, so a report on its way arrives first. */
-const DEFAULT_ENDED_GRACE_MS = 60_000;
+/** Two minutes: longer than the minute the pod's supervisor may take to flush its last events at exit, so a report still on its way arrives first. */
+const DEFAULT_ENDED_GRACE_MS = 120_000;
 const DEFAULT_ENDED_CHECK_MS = 60_000;
 /** Well inside the floor's CLUSTER_LIVE_MINUTES, so a cluster that is up never reads as gone. */
 const REGISTER_EVERY_MS = 60_000;
