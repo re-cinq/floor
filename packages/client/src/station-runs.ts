@@ -25,8 +25,6 @@ export interface StationRunsApi {
   get(visitId: string): Promise<(VisitView & { cost: unknown }) | null>;
   brief(visitId: string): Promise<BriefOutcome>;
   records(visitId: string, query: { kind: RecordKind; since?: number; limit?: number }): Promise<RecordsPage>;
-  /** For the worker that ran a visit's agent and saw it end with no report: fails the visit through its sink, with the event the pod's supervisor posts for a failed agent. "settled" when the floor already holds the visit's report, or holds no such visit. */
-  failEnded(visitId: string, reason: string): Promise<"failed" | "settled">;
 }
 
 export function stationRunsApi(floor: Reachable): StationRunsApi {
@@ -39,19 +37,7 @@ export function stationRunsApi(floor: Reachable): StationRunsApi {
     get: (visitId) => asked<VisitView & { cost: unknown }>(floor, { method: "GET", path: `/station-runs/${visitId}` }, [HTTP_NOT_FOUND]),
     brief: (visitId) => briefOutcome(floor, visitId),
     records: async (visitId, query) => (await asked<RecordsPage>(floor, { method: "GET", path: `/station-runs/${visitId}/records`, query }))!,
-    failEnded: (visitId, reason) => failEnded(floor, { visitId, reason }),
   };
-}
-
-// A 409 is a visit that reported after all, and a 404 one that is gone: both are what the caller wanted, and neither is asked again.
-async function failEnded(floor: Reachable, ended: { visitId: string; reason: string }): Promise<"failed" | "settled"> {
-  const asking = { method: "POST", path: `/station-runs/${ended.visitId}/sink`, body: { kind: "lifecycle", phase: "agent", status: "failed", reason: ended.reason } } as const;
-  const response = await send(floor, asking);
-
-  if (response.status === HTTP_CONFLICT || response.status === HTTP_NOT_FOUND) return "settled";
-  if (!response.ok) throw new FloorProblem(await problemOf(response), asking);
-
-  return "failed";
 }
 
 // Which of the three it is, is the status: `asked` would collapse both refusals to null, and the two mean opposite things to a claim loop.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createFloorClient } from "./client.js";
 import { isFloorProblem } from "./problem.js";
-import { serviceToken } from "./tokens.js";
+import { serviceToken, visitToken } from "./tokens.js";
+import { createVisitClient } from "./visit.js";
 
 const TOKEN = serviceToken("service-token");
 
@@ -130,37 +131,44 @@ describe("the brief, whose status is the answer", () => {
 });
 
 describe("failing a visit whose agent ended with no report", () => {
-  it("posts to the visit's sink the event a supervisor posts for a failed agent, with the reason", async () => {
-    const { asked, client } = floorAnswering([{ status: 204 }]);
+  const PROBLEM = "application/problem+json";
 
-    await client.stationRuns.failEnded("visit-1", "the agent ended (Succeeded) and its report never arrived");
+  function visitAnswering(status: number) {
+    const { asked, fetchFn } = answering([status === 204 ? { status } : { status, body: { type: "about:blank", title: "refused", status }, contentType: PROBLEM }]);
 
-    expect(asked.map((ask) => ({ method: ask.method, url: ask.url, body: JSON.parse(ask.body ?? "null") as unknown }))).toEqual([
-      { method: "POST", url: "http://floor.test/station-runs/visit-1/sink", body: { kind: "lifecycle", phase: "agent", status: "failed", reason: "the agent ended (Succeeded) and its report never arrived" } },
+    return { asked, visit: createVisitClient({ url: "http://floor.test", token: visitToken("visit-1-token"), visitId: "visit-1", fetchFn }) };
+  }
+
+  it("posts to the visit's own sink, under the visit's token, the event a supervisor posts for a failed agent", async () => {
+    const { asked, visit } = visitAnswering(204);
+
+    await visit.failEnded("the agent ended (Succeeded) and its report never arrived");
+
+    expect(asked.map((ask) => ({ method: ask.method, url: ask.url, authorization: ask.headers.authorization, body: JSON.parse(ask.body ?? "null") as unknown }))).toEqual([
+      {
+        method: "POST",
+        url: "http://floor.test/station-runs/visit-1/sink",
+        authorization: "Bearer visit-1-token",
+        body: { kind: "lifecycle", phase: "agent", status: "failed", reason: "the agent ended (Succeeded) and its report never arrived" },
+      },
     ]);
   });
 
-  it("is failed when the floor takes the event", async () => {
-    const { client } = floorAnswering([{ status: 204 }]);
+  it.each([
+    [204, "failed"],
+    [409, "settled"],
+    [404, "settled"],
+    [401, "refused"],
+    [403, "refused"],
+  ])("reads the floor's %i as %s", async (status, outcome) => {
+    const { visit } = visitAnswering(status);
 
-    expect(await client.stationRuns.failEnded("visit-1", "gone")).toBe("failed");
+    expect(await visit.failEnded("gone")).toBe(outcome);
   });
 
-  it("is settled when the visit already has a report, which is no error", async () => {
-    const { client } = floorAnswering([{ status: 409, body: { type: "about:blank", title: "already done", status: 409 }, contentType: "application/problem+json" }]);
+  it("throws on a 503, so the caller asks again later", async () => {
+    const { visit } = visitAnswering(503);
 
-    expect(await client.stationRuns.failEnded("visit-1", "gone")).toBe("settled");
-  });
-
-  it("is settled when there is no such visit", async () => {
-    const { client } = floorAnswering([{ status: 404, body: { type: "about:blank", title: "no station run", status: 404 }, contentType: "application/problem+json" }]);
-
-    expect(await client.stationRuns.failEnded("visit-1", "gone")).toBe("settled");
-  });
-
-  it("throws what else the floor refuses, so the caller asks again later", async () => {
-    const { client } = floorAnswering([{ status: 503, body: { type: "about:blank", title: "unavailable", status: 503 }, contentType: "application/problem+json" }]);
-
-    await expect(client.stationRuns.failEnded("visit-1", "gone")).rejects.toMatchObject({ status: 503 });
+    await expect(visit.failEnded("gone")).rejects.toMatchObject({ status: 503 });
   });
 });

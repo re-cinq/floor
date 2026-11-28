@@ -11,7 +11,6 @@ export interface FakeCalls {
   ack: (eventId: string) => Promise<void>;
   fail: (eventId: string, error: string) => Promise<void>;
   brief: (visitId: string) => Promise<BriefOutcome>;
-  failEnded: (visitId: string, reason: string) => Promise<"failed" | "settled">;
   recipes: (id: string) => Promise<AgentRecipes<AgentDefinitionBody> | null>;
   post: (event: { name: string; payload: Record<string, unknown> }) => Promise<FloorEventView>;
   register: (id: string, registration: ClusterRegistration) => Promise<void>;
@@ -27,7 +26,6 @@ export function fakeFloor(overrides: Partial<FakeCalls> = {}): FakeFloor {
     ack: vi.fn(() => Promise.resolve()),
     fail: vi.fn(() => Promise.resolve()),
     brief: vi.fn(() => Promise.resolve({ kind: "absent" } as BriefOutcome)),
-    failEnded: vi.fn(() => Promise.resolve("failed" as const)),
     recipes: vi.fn(() => Promise.resolve(null)),
     post: vi.fn(() => Promise.resolve({} as FloorEventView)),
     register: vi.fn(() => Promise.resolve()),
@@ -38,7 +36,7 @@ export function fakeFloor(overrides: Partial<FakeCalls> = {}): FakeFloor {
     ...calls,
     client: {
       events: calls,
-      stationRuns: { brief: calls.brief, failEnded: calls.failEnded },
+      stationRuns: { brief: calls.brief },
       agentDefinitions: { recipes: calls.recipes },
       clusters: { register: calls.register },
     } as unknown as FloorClient,
