@@ -54,7 +54,7 @@ async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
   if (!parsed.success) return badRequest(toolkit, "invalid event", parsed.errors);
   const credentials = request.auth.credentials as Credentials;
-  const guarded = guardVisitPost(credentials, parsed.value) ?? guardTick(parsed.value);
+  const guarded = guardVisitPost(credentials, parsed.value) ?? guardTick(parsed.value) ?? guardInternal(parsed.value);
 
   if (guarded) return forbidden(toolkit, guarded);
   const runId = parsed.value.runId ?? (await runOfReportedVisit(deps, parsed.value));
@@ -107,6 +107,11 @@ function guardTick(event: { name: string }): string | null {
   const schedule = scheduleOfTick(event.name);
 
   return schedule === null ? null : `a schedule's tick is the schedule's to post: POST /schedules/${schedule}/trigger sends one now`;
+}
+
+// A run that a line starts on a run's internal event is remembered as started the way that run was, so only the floor itself posts one.
+function guardInternal(event: { name: string }): string | null {
+  return event.name.startsWith("internal.") ? "an internal event is the floor's own to post" : null;
 }
 
 function guardVisitPost(credentials: Credentials, event: { name: string; payload: Record<string, unknown> }): string | null {

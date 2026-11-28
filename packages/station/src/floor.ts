@@ -1,5 +1,5 @@
 // The floor, as a station reaches it: the shared client, with the service token claiming and acking and each visit's own token doing everything about that visit.
-import { createFloorClient, createVisitClient, serviceToken, visitToken, type FloorClient } from "@re-cinq/floor-client";
+import { createFloorClient, createVisitClient, serviceToken, visitToken, type FloorClient, type StartRun, type StartedRun } from "@re-cinq/floor-client";
 import type { ClaimedEvent, Report, VisitBrief } from "@re-cinq/floor-contracts";
 
 export type { BriefNeed, VisitBrief } from "@re-cinq/floor-contracts";
@@ -54,6 +54,11 @@ export class Floor {
 
   async record(visitId: string, body: unknown, token: string): Promise<void> {
     await this.visit(visitId, token).append([{ kind: "llm_call", body, occurredAt: new Date() }]);
+  }
+
+  // With the visit's own token and not the service's, so the floor knows which run starts this one.
+  async start(lineId: string, starting: StartRun, token: string): Promise<StartedRun> {
+    return this.visit("", token).start(lineId, starting);
   }
 
   // Deduplicated on the visit, so posting it again after a lost answer reports once.

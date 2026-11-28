@@ -15,6 +15,7 @@ const OPEN_TO_A_VISIT = [
   "GET /conversations/{id}",
   "GET /station-runs/{id}/brief",
   "GET /station-runs/{id}/records",
+  "POST /assembly-lines/{id}/start",
   "POST /blobs",
   "POST /conversations/{id}",
   "POST /events",
@@ -58,7 +59,7 @@ function isOutOfScope(asked: Asked): boolean {
 }
 
 describe("what a visit's token reaches", () => {
-  it("reaches the ten routes a visit is given, and no other", async () => {
+  it("reaches the eleven routes a visit is given, and no other", async () => {
     const visitId = await openVisit();
     const asked = await askedOfEveryRoute(mintVisitToken(visitId, DEADLINE, VISIT_TOKEN_SECRET), visitId);
     const reached = asked.filter((each) => !isOutOfScope(each)).map((each) => each.route);

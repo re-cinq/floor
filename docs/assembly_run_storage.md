@@ -40,6 +40,8 @@ interface Report {
 type Handle = (brief: Brief) => Promise<Report>;
 ```
 
+A service station that starts a run of another line does it as its visit, with `tools.start(lineId, { repo, startItems })`. The floor then knows which run started the new one (see "Starting a run").
+
 A station is told which run it works for. `runId` is what to key on when something must outlive the visit. A claim stored under the run is found again by a retried visit, where one stored under `visitId` is not. It is also what a link to the run is made of, and what an operator searches a log by.
 
 One assembly line may visit one station at two nodes, and a loop visits one node again. So state that belongs to a node and not to the whole run is keyed on `runId` and `nodeId` together. An agent station gets the three as prompt parameters, `{run_id}`, `{line_id}` and `{node_id}`. A value need of the same name wins over them.
@@ -128,7 +130,7 @@ Two doors, one `start`.
 - **The API** is `POST /assembly-lines/:id/start`.
 - **An event.** An assembly line may declare start events. The handler for that event name maps the payload to arguments and calls the same `start`.
 
-A run remembers how it was started: the name of the schedule, for a run a `schedule.<name>.tick` started, and nothing for any other, which a service started. A start that joins an open run leaves that run as it began. The git credential provider is told this with each request (see [decisions.md](decisions.md)).
+A run remembers how it was started: the name of the schedule, for a run a `schedule.<name>.tick` started, and nothing for any other, which a service started. A run that another run started is remembered as started the way that run was, so a schedule's name passes on to every run its runs start. One run starts another in two ways: a service station's visit calls `POST /assembly-lines/:id/start` with the visit's own token (`tools.start` in the station SDK), or a line starts on an internal event of that run, such as `internal.run.settled`. A start made with the service token is a service's, even when a station of a scheduled run makes it. A start that joins an open run leaves that run as it began. The git credential provider is told this with each request (see [decisions.md](decisions.md)).
 
 ```yaml
 name: code-review
@@ -416,7 +418,7 @@ create index events_by_run on events (run_id, id);
 | `node.<id>.start` | the store | the floor |
 | `station_run.dispatch`, `station_run.abort` | the store | workers, by tag |
 | `station_run.reported` | a station, the sink | the floor |
-| `internal.run.started`, `internal.run.settled`, `internal.run.reopened`, `internal.cost.missing` | the store | the floor, for lines that start on them |
+| `internal.run.started`, `internal.run.settled`, `internal.run.reopened`, `internal.cost.missing` | the store, and no one else: one posted to `/events` is refused | the floor, for lines that start on them |
 | `schedule.<name>.tick` | the schedule, and no one else: one posted to `/events` is refused | the floor |
 | `github.*`, `manual.*`, anything else | outside | the floor |
 
@@ -511,7 +513,7 @@ create table assembly_runs (
   repo         text,                                -- null: the run belongs to no repository
   subject_key  text,
   start_items  jsonb not null,
-  started_by_schedule text,                         -- the schedule whose tick started the run; null: a service started it
+  started_by_schedule text,                         -- the schedule whose tick started the run, or started the run that started it; null: a service started it
   outcome      text,
   reason       text,
   created_at   timestamptz not null default now(),

@@ -7,7 +7,7 @@ Vocabulary from lore ADR-024: Factory ⊃ Floor ⊃ AssemblyLine ⊃ Station ⊃
 - **The floor holds no provider client.** No Kubernetes, no GitHub, no chat. It owns the queue, the store and this API. Everything that touches a provider is a station.
 - **The floor never calls out.** Every worker, cluster agent or service, pulls its work from the queue. There is no outbound HTTP from the floor.
 - **Auth.** Services present a bearer token. Humans present a session, which carries the repos they may act on. A station presents the visit token minted when its station run opened. That token is scoped to the visit and expires at its deadline. It is good for reading the visit's brief and its needs' blobs, writing its produces' blobs, its records and its report, and trading for a git credential when a need declares write access. A human session on the visit's repo satisfies the same check for a human visit. *Human sessions are not built yet, so a person acts through the service token.* A gateway token (see "Gateway tokens") is for a service outside the floor. The floor's own routes answer it 401.
-- **A route is a service's alone unless it says otherwise.** A visit token is held by an agent in a pod, so it reaches ten routes and no more. They are its brief, its sink, its git credential, its records, its conversation, and blobs, all under `/station-runs/:id`, `/conversations/:id` and `/blobs`, and `POST /events` for its own report. Every other route answers it 403, and a route added later is closed to it without being told to be.
+- **A route is a service's alone unless it says otherwise.** A visit token is held by an agent in a pod, so it reaches eleven routes and no more. They are its brief, its sink, its git credential, its records, its conversation, and blobs, all under `/station-runs/:id`, `/conversations/:id` and `/blobs`, `POST /events` for its own report, and `POST /assembly-lines/:id/start`, which answers only the visit of a service station. Every other route answers it 403, and a route added later is closed to it without being told to be.
 - **Errors.** RFC 9457 problem details, `application/problem+json`. A refused write returns 409 and names the resource holding it in `detail`.
 - **Pagination.** Every list takes `limit` (default 50, max 200) and an opaque `cursor`, a string to hand back unchanged. The run list is ordered newest first on `(created_at, id)` and its cursor holds both, so a page never repeats or skips a run. A cursor the floor did not return is 400. Lists marked "filter required" return 400 without one. *This is built for runs, records and the events feed. The other lists return everything.*
 - **Creates are idempotent by their natural key**, not by a header. The key is a run's subject, the content hash of a definition or a blob, and an event's `dedupe_key`. Repeating a create returns what already exists.
@@ -97,7 +97,11 @@ POST   /assembly-lines/:id/start         // body: startItems, optional repo, opt
                                          // `git` argument is refused without it, 400, as is an empty `repo`. 400 naming every arg the line declares
                                          // that startItems lacks or holds as another kind, or a lineHash that is not a
                                          // version of the line, or names a version of an archived line; a start item
-                                         // the line does not declare is kept
+                                         // the line does not declare is kept.
+                                         // The service token, or the token of an open visit of a service station: the
+                                         // run is then remembered as started the way that visit's run was (by the same
+                                         // schedule, or by a service). Nothing in the body says who starts the run.
+                                         // An agent's visit is refused, 403; a visit that has reported, 409
 ```
 
 A run is also started by an event, when the assembly line declares `start.on`. That is how a PR opening starts a review and a schedule starts a sweep.
@@ -286,7 +290,8 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // (a `subjectKey` with no `repo`, or with `repo: null`, names a run that has none).
                                          // A visit token may post only `station_run.reported`, for its own visit.
                                          // A `schedule.<name>.tick` is refused with 403: the schedule posts its own,
-                                         // and `POST /schedules/:id/trigger` sends one now.
+                                         // and `POST /schedules/:id/trigger` sends one now. An `internal.*` event
+                                         // is refused with 403 too: only the floor posts one.
                                          // A report is stamped with the run of the visit it names
 ```
 

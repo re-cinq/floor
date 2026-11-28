@@ -3,6 +3,7 @@ import type { BlobRef, RecordKind, Report, StationRunRecordView } from "@re-cinq
 import { blobsApi, conversationApi, type StoredBytes } from "./blobs.js";
 import { briefOutcome, type BriefOutcome } from "./station-runs.js";
 import { FloorProblem, problemOf } from "./problem.js";
+import type { StartRun, StartedRun } from "./runs.js";
 import { asked, done, send, type Reachable } from "./send.js";
 import type { VisitToken } from "./tokens.js";
 
@@ -40,6 +41,8 @@ export interface VisitClient {
   storeBlob(bytes: Uint8Array, contentType?: string): Promise<BlobRef>;
   saveConversation(archive: Uint8Array): Promise<BlobRef>;
   restoreConversation(savedBy: string): Promise<Uint8Array | null>;
+  /** Starts a run of a line as this visit, or joins the one open on its subject. The floor remembers a run it creates as started the way this visit's run was; an agent's visit is refused. */
+  start(lineId: string, starting: StartRun): Promise<StartedRun>;
   /** The one thing a visit token may post to the queue. Its name, its visit and its dedupe key are not the caller's to choose. */
   report(reported: { report: Report; worker: string }): Promise<void>;
 }
@@ -65,6 +68,7 @@ export function createVisitClient(access: VisitAccess): VisitClient {
     storeBlob: (bytes, contentType) => blobs.put(bytes, contentType),
     saveConversation: (archive) => conversation.save(visitId, archive),
     restoreConversation: (savedBy) => conversation.restore(savedBy),
+    start: async (lineId, starting) => (await asked<StartedRun>(floor, { method: "POST", path: `/assembly-lines/${lineId}/start`, body: starting }))!,
     report: async (reported) => {
       await done(floor, {
         method: "POST",

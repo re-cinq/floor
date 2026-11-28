@@ -60,6 +60,7 @@ function toolsFor(context: ToolContext): Tools {
       files[name] = await floor.store(Buffer.from(bytes), fetched.token);
     },
     modelCall: (call) => floor.record(fetched.visitId, call, fetched.token),
+    start: (lineId, starting) => floor.start(lineId, starting, fetched.token),
   };
 }
 

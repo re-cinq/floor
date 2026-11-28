@@ -35,6 +35,7 @@ Every provider-shaped job is one of these. lore's GitHub workers are written wit
 | `tools.read(need)` | The bytes of a file need |
 | `tools.produce(name, bytes)` | Stores a file with the floor and names it in the report |
 | `tools.modelCall(call)` | Records a model call, so the floor's costs count it |
+| `tools.start(lineId, starting)` | Starts a run of another line as this visit, or joins the one open on its subject. The floor remembers the new run as started the way this visit's run was |
 | `tools.signal` | Aborted when the visit's deadline passes |
 | the report | What the function returns, posted once however often it is sent |
 | a function that throws | The visit is `failed`, with what it threw as the error |

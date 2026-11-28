@@ -37,6 +37,20 @@ describe("POST /events", () => {
     expect(response.result.items).toEqual([]);
   });
 
+  it("refuses an internal event with 403, since only the floor posts one", async () => {
+    const response = await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { name: "internal.run.settled", payload: {} } });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("enqueues nothing for a refused internal event", async () => {
+    await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { name: "internal.run.settled", payload: {} } });
+
+    const response = await injectJson<{ items: unknown[] }>(server(), { method: "GET", url: "/events?name=internal.run.settled", headers: authHeaders() });
+
+    expect(response.result.items).toEqual([]);
+  });
+
   it("returns 400 for an invalid body", async () => {
     const response = await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { payload: {} } });
 

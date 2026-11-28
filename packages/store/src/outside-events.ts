@@ -57,7 +57,13 @@ export class OutsideEvents {
   private async startOne(line: DefinitionRow<LineBody>, event: OutsideEvent): Promise<StartResult> {
     const startItems = startItemsFrom(line.body, event.name, event.payload);
 
-    return this.deps.runs.start({ lineId: line.id, repo: repoFrom(startItems, event.payload), startItems, schedule: scheduleOfTick(event.name) ?? undefined });
+    return this.deps.runs.start({
+      lineId: line.id,
+      repo: repoFrom(startItems, event.payload),
+      startItems,
+      schedule: scheduleOfTick(event.name) ?? undefined,
+      startedByRun: runOfInternal(event) ?? undefined,
+    });
   }
 
   /** Writes the report on each waiting node this event answers for, in this run. */
@@ -94,6 +100,15 @@ function isStartedBy(line: DefinitionRow<LineBody>, event: OutsideEvent): boolea
   const ownInternal = event.name.startsWith("internal.") && event.payload.lineId === line.id;
 
   return !ownInternal && startsOn(line.body, event.name, event.payload);
+}
+
+const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The run an internal event is about is the run that starts whatever line starts on it. Only the floor writes an internal event, so the run it names is not a caller's to choose.
+function runOfInternal(event: OutsideEvent): string | null {
+  const runId = event.payload.runId;
+
+  return event.name.startsWith("internal.") && typeof runId === "string" && RUN_ID.test(runId) ? runId : null;
 }
 
 function refusalOf(lineId: string, error: unknown): string {

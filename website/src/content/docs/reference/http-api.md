@@ -15,7 +15,7 @@ Send `authorization: Bearer <token>` with every call but the health routes and t
 | Token | Who holds it | What it reaches |
 | --- | --- | --- |
 | The service token | You, a worker, the cluster agent, the CLI | Every route |
-| A visit token | The agent pod of one visit | Only the routes marked "visit" below, and only for its own visit. It expires at the visit's deadline |
+| A visit token | The agent pod of one visit, or the service station working it | Only the routes marked "visit" below, and only for its own visit. It expires at the visit's deadline |
 
 A missing or wrong token is `401`. A visit token on another route, or another visit, is `403`. A [gateway token](#gateway-tokens) is for another service, and is `401` on every route here.
 
@@ -50,7 +50,7 @@ Assembly lines, stations and agent definitions share one set of routes. Replace 
 
 | Route | What it does | Who |
 | --- | --- | --- |
-| `POST /assembly-lines/{id}/start` | Starts a run, or joins the open run on the same subject | service |
+| `POST /assembly-lines/{id}/start` | Starts a run, or joins the open run on the same subject. With the token of an open visit of a service station, the run is remembered as started the way that visit's run was. `403` for an agent's visit, `409` for a visit that has reported | service, visit |
 | `GET /assembly-runs` | Lists runs. A filter is required: `line`, `open`, `repo`, `withoutRepo`, `subject` or `since` | service |
 | `GET /assembly-runs/{id}` | The run, its bag, its current node and its cost | service |
 | `POST /assembly-runs/{id}/cancel` | Settles the run as cancelled and aborts its open visits | service |
@@ -109,7 +109,7 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 
 | Route | What it does | Who |
 | --- | --- | --- |
-| `POST /events` | Posts an event. A visit token may post only `station_run.reported` for its own visit. `403` for a `schedule.<name>.tick`, which only the schedule posts | service, visit |
+| `POST /events` | Posts an event. A visit token may post only `station_run.reported` for its own visit. `403` for a `schedule.<name>.tick`, which only the schedule posts, and for an `internal.*` event, which only the floor posts | service, visit |
 | `GET /events`, `GET /events/{id}` | The feed, which needs `since`, `name`, `run` or `station-run`, and one event | service |
 | `POST /events/claim` | A worker claims dispatches for the `tags` it offers | service |
 | `POST /events/{id}/ack`, `POST /events/{id}/fail` | Settles a claimed event, or requeues it | service |
