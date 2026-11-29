@@ -7,6 +7,7 @@
   "out": "../../.generated/contracts",
   "intentionallyNotExported": [
     "wire.d.ts:ClaimedFields",
+    "wire.d.ts:GatewayTokenSettings",
     "wire.d.ts:SecretRef"
   ]
 }
