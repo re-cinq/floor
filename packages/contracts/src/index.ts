@@ -44,6 +44,7 @@ export type {
   DefinitionKind,
   ExecutorSettings,
   FileNeed,
+  GatewayTokenSettings,
   GitCredential,
   GitNeed,
   McpServerSettings,
