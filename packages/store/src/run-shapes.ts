@@ -12,9 +12,11 @@ export interface StartRunInput {
   lineHash?: string;
   /** The schedule whose tick starts the run; absent for a run a service starts. */
   schedule?: string;
+  /** The run that starts this one, through a visit of its own or an internal event of its own: the new run is remembered as started the way that run was. */
+  startedByRun?: string;
 }
 
-/** How a run was started, as the floor knows it: by one of its own schedules, or by a service. */
+/** How a run was started, as the floor knows it: by one of its own schedules, directly or through the runs that schedule's run started, or by a service. */
 export type RunStart = { kind: "schedule"; name: string } | { kind: "service" };
 
 export interface StartResult {

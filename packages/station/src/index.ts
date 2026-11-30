@@ -8,4 +8,4 @@
  * @packageDocumentation
  */
 export { defineStation } from "./station.js";
-export type { Brief, Handle, ModelCall, Report, RunningStation, StationOptions, Tools } from "./types.js";
+export type { Brief, Handle, ModelCall, Report, RunningStation, StartRun, StartedRun, StationOptions, Tools } from "./types.js";

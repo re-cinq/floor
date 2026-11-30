@@ -1,4 +1,7 @@
-// All a station author sees (docs/assembly_run_storage.md, "The station contract"): a brief in, a report out, and four tools.
+// All a station author sees (docs/assembly_run_storage.md, "The station contract"): a brief in, a report out, and five tools.
+import type { StartRun, StartedRun } from "@re-cinq/floor-client";
+
+export type { StartRun, StartedRun } from "@re-cinq/floor-client";
 
 export interface Brief {
   visitId: string;
@@ -34,6 +37,8 @@ export interface Tools {
   produce(name: string, bytes: Buffer | string): Promise<void>;
   /** A model call the station made, so the floor's costs count it. */
   modelCall(call: ModelCall): Promise<void>;
+  /** Starts a run of another line as this visit, or joins the one open on its subject. The floor remembers the new run as started the way this visit's run was: by the same schedule, or by a service. */
+  start(lineId: string, starting: StartRun): Promise<StartedRun>;
   /** Aborted when the visit's deadline passes: work past it is work nobody will read. */
   signal: AbortSignal;
 }

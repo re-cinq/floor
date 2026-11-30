@@ -17,10 +17,10 @@ export async function insertRun(
 ): Promise<Run | null> {
   const { rows } = await client.query(
     `insert into assembly_runs (id, line_id, line_hash, repo, subject_key, start_items, started_by_schedule)
-     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, $6)
+     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, coalesce($6, (select started_by_schedule from assembly_runs where id = $7::uuid)))
      on conflict (repo, subject_key) where subject_key is not null and finished_at is null do nothing
      returning *`,
-    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null],
+    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null, input.startedByRun ?? null],
   );
 
   return rows[0] ? toRun(rows[0]) : null;

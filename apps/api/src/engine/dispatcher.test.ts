@@ -262,6 +262,30 @@ describe("Dispatcher: schedule ticks", () => {
     expect(await deps().runs.startOf(started[0]!.id)).toEqual({ kind: "service" });
   });
 
+  const AFTER_ANY_RUN: LineBody = { ...MARKER_LINE, start: { on: ["internal.run.settled"], args: {} } };
+
+  async function startOfRunStartedAfter(lineId: string): Promise<unknown> {
+    await tickUntilIdle();
+    const { items: settled } = await deps().runs.list({ lineId }, { limit: 10 });
+    const { items: followed } = await deps().runs.list({ lineId: "after-any-run" }, { limit: 10 });
+
+    return { settled: settled.length, followed: followed.length, start: await deps().runs.startOf(followed[0]!.id) };
+  }
+
+  it("remembers the schedule for a run that a line starts on the settling of a run the schedule started", async () => {
+    await deps().definitions.put("line", "after-any-run", AFTER_ANY_RUN);
+    await startedByNightlyTick();
+
+    expect(await startOfRunStartedAfter("on-nightly")).toEqual({ settled: 1, followed: 1, start: { kind: "schedule", name: "nightly" } });
+  });
+
+  it("remembers a service for a run that a line starts on the settling of a run a service started", async () => {
+    await deps().definitions.put("line", "after-any-run", AFTER_ANY_RUN);
+    await startLine(MARKER_LINE);
+
+    expect(await startOfRunStartedAfter("line")).toEqual({ settled: 1, followed: 1, start: { kind: "service" } });
+  });
+
   it("starts a run with no repo when the schedule's payload names none and the line has no git argument", async () => {
     await deps().definitions.put("line", "on-nightly", TICK_LINE);
     await deps().schedules.put("nightly", { cron: "0 0 * * *", payload: {} });

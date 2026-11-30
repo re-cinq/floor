@@ -75,6 +75,52 @@ describe("AssemblyRunStore.start", () => {
     expect(await store().startOf(first.run.id)).toEqual({ kind: "service" });
   });
 
+  async function startedOn(repo: string, parent: { schedule?: string; startedByRun?: string }): Promise<string> {
+    const { run } = await store().start({ lineId: "code-review", repo: `github.com/re-cinq/${repo}`, startItems: startItems(), ...parent });
+
+    return run.id;
+  }
+
+  it("remembers the schedule of the run that started it, for a run another run started", async () => {
+    await seedReviewLine();
+    const scheduled = await startedOn("first", { schedule: "nightly" });
+    const child = await startedOn("second", { startedByRun: scheduled });
+
+    expect(await store().startOf(child)).toEqual({ kind: "schedule", name: "nightly" });
+  });
+
+  it("carries the schedule on through a run that itself was started by a run", async () => {
+    await seedReviewLine();
+    const child = await startedOn("second", { startedByRun: await startedOn("first", { schedule: "nightly" }) });
+    const grandchild = await startedOn("third", { startedByRun: child });
+
+    expect(await store().startOf(grandchild)).toEqual({ kind: "schedule", name: "nightly" });
+  });
+
+  it("remembers a service for a run started by a run a service started", async () => {
+    await seedReviewLine();
+    const child = await startedOn("second", { startedByRun: await startedOn("first", {}) });
+
+    expect(await store().startOf(child)).toEqual({ kind: "service" });
+  });
+
+  it("remembers a service for a run started by a run that is not there", async () => {
+    await seedReviewLine();
+    const child = await startedOn("second", { startedByRun: "0b0e7d3c-6f1a-4a52-9d3e-2f6f1c1e9a01" });
+
+    expect(await store().startOf(child)).toEqual({ kind: "service" });
+  });
+
+  it("leaves an open run as a service's when a scheduled run's start joins it", async () => {
+    await seedReviewLine();
+    const scheduled = await startedOn("first", { schedule: "nightly" });
+    const first = await store().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems() });
+
+    await store().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems(), startedByRun: scheduled });
+
+    expect(await store().startOf(first.run.id)).toEqual({ kind: "service" });
+  });
+
   it("knows no start of a run that is not there", async () => {
     expect(await store().startOf("0b0e7d3c-6f1a-4a52-9d3e-2f6f1c1e9a01")).toBeNull();
   });

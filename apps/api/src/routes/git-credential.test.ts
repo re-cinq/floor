@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { startFakeGitProvider } from "../fake-git-provider.js";
-import { fixDispatched, fixDispatchedBySchedule } from "../git-fixtures.js";
+import { fixDispatched, fixDispatchedBySchedule, fixStartedByVisit, workDispatchedBySchedule } from "../git-fixtures.js";
 import { SERVICE_TOKEN, VISIT_TOKEN_SECRET, injectJson, setupTestServer } from "../test-server.js";
 import { mintVisitToken } from "../visit-token.js";
 
@@ -31,6 +31,14 @@ async function ask(asking: Asking = {}) {
     headers: { authorization: `Bearer ${token}` },
     payload: { repo: asking.repo ?? "re-cinq/floor" },
   });
+}
+
+async function askedFor(visitId: string) {
+  const headers = { authorization: `Bearer ${mintVisitToken(visitId, DEADLINE, VISIT_TOKEN_SECRET)}` };
+
+  await injectJson(server(), { method: "POST", url: `/station-runs/${visitId}/git-credential`, headers, payload: { repo: "re-cinq/floor" } });
+
+  return provider.asked.at(-1);
 }
 
 describe("POST /station-runs/:id/git-credential", () => {
@@ -64,11 +72,15 @@ describe("POST /station-runs/:id/git-credential", () => {
 
   it("tells the provider which schedule started the run, for a run a schedule's tick started", async () => {
     const visitId = await fixDispatchedBySchedule({ deps: deps(), loop: loop() }, "github.com/re-cinq/floor", "nightly-fix");
-    const headers = { authorization: `Bearer ${mintVisitToken(visitId, DEADLINE, VISIT_TOKEN_SECRET)}` };
 
-    await injectJson(server(), { method: "POST", url: `/station-runs/${visitId}/git-credential`, headers, payload: { repo: "re-cinq/floor" } });
+    expect(await askedFor(visitId)).toMatchObject({ start: { kind: "schedule", name: "nightly-fix" } });
+  });
 
-    expect(provider.asked.at(-1)).toMatchObject({ start: { kind: "schedule", name: "nightly-fix" } });
+  it("tells the provider which schedule the run goes back to, for a run started by a visit of a run that schedule started", async () => {
+    const parentVisitId = await workDispatchedBySchedule({ deps: deps(), loop: loop() }, "nightly-chain");
+    const visitId = await fixStartedByVisit({ deps: deps(), loop: loop(), server: server() }, { repo: "github.com/re-cinq/floor", token: mintVisitToken(parentVisitId, DEADLINE, VISIT_TOKEN_SECRET) });
+
+    expect(await askedFor(visitId)).toMatchObject({ visitId, start: { kind: "schedule", name: "nightly-chain" } });
   });
 
   it("never shows the provider the floor's service token", async () => {

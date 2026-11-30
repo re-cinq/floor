@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
-import { workStarted } from "../test-fixtures.js";
+import { SERVICE_STATION, WORK_LINE, tickDispatcherUntilIdle, workStarted } from "../test-fixtures.js";
+import { fixDispatchedBySchedule } from "../git-fixtures.js";
+import { VISIT_TOKEN_SECRET } from "../test-server.js";
+import { mintVisitToken } from "../visit-token.js";
 
-const { server, deps } = setupTestServer();
+const { server, deps, loop } = setupTestServer();
 
 const LINE_BODY = {
   id: "code-review",
@@ -33,6 +36,91 @@ async function startedRunId(prUrl: string): Promise<string> {
 
   return run.id;
 }
+
+const DEADLINE = new Date("2026-01-01T01:00:00Z");
+
+async function scheduledWorkOpened(): Promise<{ runId: string; visitId: string }> {
+  await seedLine();
+  await deps().definitions.put("station", "work", SERVICE_STATION);
+  await deps().definitions.put("line", "scheduled-work", { ...WORK_LINE, start: { on: ["schedule.nightly.tick"], args: {} } });
+  await deps().schedules.put("nightly", { cron: "0 0 * * *", payload: { repo: "r" } });
+  await deps().schedules.trigger("nightly");
+  await tickDispatcherUntilIdle(deps());
+  const { items: started } = await deps().runs.list({ lineId: "scheduled-work" }, { limit: 1 });
+  const visits = await deps().runs.visits(started[0]!.id);
+
+  return { runId: started[0]!.id, visitId: visits[0]!.id };
+}
+
+function startedByVisit(visitId: string, payload: Record<string, unknown> = startPayload("https://pr/1")) {
+  const headers = { authorization: `Bearer ${mintVisitToken(visitId, DEADLINE, VISIT_TOKEN_SECRET)}` };
+
+  return injectJson<StartResult & { detail?: string }>(server(), { method: "POST", url: "/assembly-lines/code-review/start", headers, payload });
+}
+
+async function runsOfCodeReview(): Promise<number> {
+  const { items: started } = await deps().runs.list({ lineId: "code-review" }, { limit: 10 });
+
+  return started.length;
+}
+
+async function startOfStarted(response: { result: StartResult }): Promise<unknown> {
+  const { run } = response.result;
+
+  return deps().runs.startOf(run.id);
+}
+
+describe("POST /assembly-lines/:id/start, by a visit of another run", () => {
+  it("starts a run with the visit's own token and returns 201", async () => {
+    const { visitId } = await scheduledWorkOpened();
+
+    const response = await startedByVisit(visitId);
+
+    expect({ statusCode: response.statusCode, joined: response.result.joined }).toEqual({ statusCode: 201, joined: false });
+  });
+
+  it("remembers the schedule that started the visit's run as what started the new run", async () => {
+    const { visitId } = await scheduledWorkOpened();
+
+    const response = await startedByVisit(visitId);
+
+    expect(await startOfStarted(response)).toEqual({ kind: "schedule", name: "nightly" });
+  });
+
+  it("remembers a service for a run started by a visit of a run a service started, whatever start its body claims", async () => {
+    await seedLine();
+    const { visitId } = await workStarted(deps());
+
+    const response = await startedByVisit(visitId, { ...startPayload("https://pr/1"), schedule: "nightly" });
+
+    expect(await startOfStarted(response)).toEqual({ kind: "service" });
+  });
+
+  it("refuses an agent's visit with 403 and starts nothing", async () => {
+    await seedLine();
+    const visitId = await fixDispatchedBySchedule({ deps: deps(), loop: loop() }, "github.com/re-cinq/floor", "nightly-fix");
+    const response = await startedByVisit(visitId);
+
+    expect({ statusCode: response.statusCode, detail: response.result.detail, started: await runsOfCodeReview() }).toEqual({ statusCode: 403, detail: "an agent's visit starts no run", started: 0 });
+  });
+
+  it("refuses a visit that has reported with 409 and starts nothing", async () => {
+    const { visitId } = await scheduledWorkOpened();
+
+    await deps().runs.report(visitId, { outcome: "success" });
+    const response = await startedByVisit(visitId);
+
+    expect({ statusCode: response.statusCode, started: await runsOfCodeReview() }).toEqual({ statusCode: 409, started: 0 });
+  });
+
+  it("answers 404 to the token of a visit that is not there", async () => {
+    await seedLine();
+
+    const response = await startedByVisit("11111111-2222-3333-4444-555555555555");
+
+    expect({ statusCode: response.statusCode, started: await runsOfCodeReview() }).toEqual({ statusCode: 404, started: 0 });
+  });
+});
 
 describe("POST /assembly-lines/:id/start", () => {
   it("starts a run and returns 201", async () => {
@@ -74,6 +162,15 @@ describe("POST /assembly-lines/:id/start", () => {
     const second = await injectJson<StartResult>(server(), { method: "POST", url: "/assembly-lines/code-review/start", headers: authHeaders(), payload: startPayload("https://pr/1") });
 
     expect({ statusCode: second.statusCode, joined: second.result.joined }).toEqual({ statusCode: 200, joined: true });
+  });
+
+  it("remembers a service for a run the service token starts, whatever start its body claims", async () => {
+    const scheduled = await scheduledWorkOpened();
+    const claimed = { ...startPayload("https://pr/1"), schedule: "nightly", startedByRun: scheduled.runId, start: { kind: "schedule", name: "nightly" } };
+
+    const response = await injectJson<StartResult>(server(), { method: "POST", url: "/assembly-lines/code-review/start", headers: authHeaders(), payload: claimed });
+
+    expect(await startOfStarted(response)).toEqual({ kind: "service" });
   });
 
   it("returns 400 for a line that was never put", async () => {

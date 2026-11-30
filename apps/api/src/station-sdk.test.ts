@@ -159,6 +159,26 @@ describe("defineStation, against a running floor", () => {
     expect(call!.body).toEqual({ costUsd: 0.02, model: "claude-haiku-4-5" });
   });
 
+  it("starts a run of another line through its tools, which the floor remembers as started the way the visit's own run was", async () => {
+    const started: string[] = [];
+
+    await deps().definitions.put("line", "follow-up", { entry: "noted", exit: "done", args: {}, nodes: [{ id: "noted" }, { id: "done" }], edges: [{ from: "noted", to: "done", on: "always" }] });
+    await deps().definitions.put("station", "close-issue", CLOSE_ISSUE);
+    await deps().definitions.put("line", "issues", { ...lineThrough("close-issue", { spec: (await deps().blobs.put(Buffer.from("close it kindly"))).hash }), args: { issue: { kind: "value" } }, start: { on: ["schedule.sweep.tick"], args: { issue: "{issue}" } } });
+    await deps().schedules.put("sweep", { cron: "0 0 * * *", payload: { repo: "r", issue: "412" } });
+    await deps().schedules.trigger("sweep");
+    await loop().pass();
+    await station("close-issue", async (brief, tools) => {
+      const { run } = await tools.start("follow-up", { repo: "r", startItems: {} });
+
+      started.push(run.id);
+
+      return { outcome: "success" };
+    }).once();
+
+    expect(await deps().runs.startOf(started[0]!)).toEqual({ kind: "schedule", name: "sweep" });
+  });
+
   it("fails the visit when the function throws, with what it threw", async () => {
     const { visit } = await worked(async () => {
       throw new Error("GitHub said no");
