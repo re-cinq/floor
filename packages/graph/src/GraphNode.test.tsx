@@ -48,16 +48,25 @@ describe("GraphNode", () => {
 
   it("draws the retrospective marker's title inside its reserved title box", () => {
     const titleBox = { minX: 340, minY: 341, maxX: 452, maxY: 357 };
-    const node = { id: "retrospective", x: 396, y: 300, width: 24, height: 24, ports: [], titleBox };
-    const model = { id: "retrospective", type: "marker" as const, outcomes: [], isEntry: false, isExit: true, isFail: false, hasProblem: false };
 
-    const { container } = render(
-      <svg>
-        <GraphNode node={node} model={model} height={24} isTerminal toneByEdge={new Map()} />
-      </svg>,
-    );
-    const title = [...container.querySelectorAll("text")].find((text) => text.textContent === "Retrospective");
+    expect(retrospectiveTitlePosition(titleBox)).toEqual({ x: "396", y: "353" });
+  });
 
-    expect({ x: title?.getAttribute("x"), y: title?.getAttribute("y") }).toEqual({ x: "396", y: "353" });
+  it("draws a marker's title 24 px below its centre when no title box is reserved", () => {
+    expect(retrospectiveTitlePosition(undefined)).toEqual({ x: "396", y: "324" });
   });
 });
+
+function retrospectiveTitlePosition(titleBox: { minX: number; minY: number; maxX: number; maxY: number } | undefined) {
+  const node = { id: "retrospective", x: 396, y: 300, width: 24, height: 24, ports: [], titleBox };
+  const model = { id: "retrospective", type: "marker" as const, outcomes: [], isEntry: false, isExit: true, isFail: false, hasProblem: false };
+
+  const { container } = render(
+    <svg>
+      <GraphNode node={node} model={model} height={24} isTerminal toneByEdge={new Map()} />
+    </svg>,
+  );
+  const title = [...container.querySelectorAll("text")].find((text) => text.textContent === "Retrospective");
+
+  return { x: title?.getAttribute("x"), y: title?.getAttribute("y") };
+}
