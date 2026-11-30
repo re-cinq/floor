@@ -3,7 +3,7 @@ import ELK, { type ElkEdgeSection, type ElkLabel, type ElkNode, type ElkPort } f
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { elkGraphOf, type ElkGraphOptions, type NodeSize } from "./elk-graph";
 import { unwrapSnake } from "./elk-snake-layout";
-import { columnsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
+import { anchoredRowsOf, columnsOf, sharedEndsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
 import { edgeKeyOf } from "./metro/edge-key";
 
 export type Box = { minX: number; minY: number; maxX: number; maxY: number };
@@ -40,8 +40,9 @@ export async function layoutWithElk(definition: AssemblyLineDefinition, size?: N
   const flat = elkGraphOf(definition, size, options);
   const oneLine = await new ELK().layout(structuredClone(flat));
   const columns = columnsOf(oneLine);
-  const rowOf = wrappedRowsOf(columns, LAYERS_PER_ROW);
-  const laidOut = rowOf ? unwrapSnake(await new ELK().layout(snakeGraphOf(flat, rowOf)), definition.edges.map(edgeKeyOf)) : oneLine;
+  const wrappedRows = wrappedRowsOf(columns, LAYERS_PER_ROW);
+  const snake = wrappedRows && sharedEndsOf(flat, anchoredRowsOf(flat, wrappedRows));
+  const laidOut = snake ? unwrapSnake(await new ELK().layout(snakeGraphOf(snake.flat, snake.rowOf)), definition.edges.map(edgeKeyOf)) : await withSharedEnd(flat, oneLine);
   const nodes = nodesOf(laidOut);
 
   return {
@@ -49,6 +50,15 @@ export async function layoutWithElk(definition: AssemblyLineDefinition, size?: N
     edges: edgesOf(laidOut, definition, columns),
     contentBox: { minX: 0, minY: 0, maxX: laidOut.width ?? 0, maxY: laidOut.height ?? 0 },
   };
+}
+
+async function withSharedEnd(flat: ElkNode, oneLine: ElkNode): Promise<ElkNode> {
+  const children = flat.children ?? [];
+  if (!children.some((child) => child.id.endsWith(":exit"))) return oneLine;
+
+  const { flat: sharedFlat } = sharedEndsOf(flat, new Map(children.map((child): [string, number] => [child.id, 0])));
+
+  return new ELK().layout(structuredClone(sharedFlat));
 }
 
 function nodesOf(laidOut: ElkNode): LaidOutNode[] {

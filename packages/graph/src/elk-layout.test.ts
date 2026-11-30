@@ -1,13 +1,23 @@
 import { describe, it, expect } from "vitest";
 import { layoutWithElk } from "./elk-layout";
 import { edgeKeyOf } from "./metro/edge-key";
-import { featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
+import { codeReviewDefinition, featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
 import { markerLine } from "./metro/line.fixtures";
 
 function straightSegmentOf(path: string): number[] {
   const [, ...coordinates] = path.match(/^M (\S+) (\S+) L (\S+) (\S+)$/)!;
 
   return coordinates.map(Number);
+}
+
+function lastPointOf(path: string): { x: number; y: number } {
+  const [, endX, endY] = path.match(/(\S+)\s+(\S+)\s*$/)!;
+
+  return { x: Number(endX), y: Number(endY) };
+}
+
+function endsOf(nodes: { id: string; height: number }[]): { id: string; height: number }[] {
+  return nodes.filter((node) => node.id.endsWith(":exit")).map(({ id, height }) => ({ id, height }));
 }
 
 describe("layoutWithElk", () => {
@@ -171,6 +181,37 @@ describe("layoutWithElk", () => {
     const { kind } = edges.find((edge) => edgeKeyOf(edge) === "push|open-pr|always")!;
 
     expect(kind).toEqual("forward");
+  });
+
+  it("ends write's failed line on row 0's end bar, in write's own row", async () => {
+    const { nodes, edges } = await layoutWithElk(featurePlanningDefinition);
+    const endBar = nodes.find((node) => node.id === "row:0:exit")!;
+    const failedLine = edges.find((edge) => edgeKeyOf(edge) === "write|done|failed")!;
+    const end = lastPointOf(failedLine.d);
+    const lineStopsShortOfBar = 8;
+    const clampedTo = (centre: number, size: number, reach: number, value: number) =>
+      Math.min(Math.max(value, centre - size / 2 - reach), centre + size / 2 + reach);
+
+    expect(end).toEqual({
+      x: clampedTo(endBar.x, endBar.width, lineStopsShortOfBar, end.x),
+      y: clampedTo(endBar.y, endBar.height, 0, end.y),
+    });
+  });
+
+  it("ends feature planning's off-path lines at one end per row, 60 px per line", async () => {
+    const { nodes } = await layoutWithElk(featurePlanningDefinition);
+
+    expect(endsOf(nodes)).toEqual([
+      { id: "row:0:exit", height: 180 },
+      { id: "row:1:exit", height: 60 },
+      { id: "row:2:exit", height: 180 },
+    ]);
+  });
+
+  it("ends code review's two off-path lines at one 120 px end", async () => {
+    const { nodes } = await layoutWithElk(codeReviewDefinition);
+
+    expect(endsOf(nodes)).toEqual([{ id: "row:0:exit", height: 120 }]);
   });
 
   it("reserves a 112 px title box centred under the retrospective marker", async () => {

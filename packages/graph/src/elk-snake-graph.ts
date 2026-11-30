@@ -1,5 +1,6 @@
 // The ELK graph that wraps a long line into rows, alternating direction.
 import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api";
+import { NODE_SIZE } from "./elk-graph";
 
 /** The column of each child of a laid-out line, keyed by child id: sorted by x, a child starting past the column's widest right edge opens the next column. */
 export function columnsOf(laidOut: ElkNode): Map<string, number> {
@@ -44,6 +45,44 @@ export function wrappedRowsOf(columns: ReadonlyMap<string, number>, columnsPerRo
   const rowOfColumn = rowsOf(columnCount, columnsPerRow);
 
   return new Map([...columns].map(([id, column]): [string, number] => [id, rowOfColumn[column]]));
+}
+
+/** The rows with each end dot and stub moved to the row of the station at the other end of its edge. */
+export function anchoredRowsOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>): Map<string, number> {
+  const owners = ownerOfPorts(flat);
+  const ends = (flat.edges ?? []).flatMap((edge) => endAnchorsOf(owners.get(edge.sources[0]) ?? "", owners.get(edge.targets[0]) ?? "", rowOf));
+
+  return new Map([...rowOf, ...ends]);
+}
+
+function endAnchorsOf(source: string, target: string, rowOf: ReadonlyMap<string, number>): Array<[string, number]> {
+  if (END_CHILD_ID.test(source)) return [[source, rowOf.get(target) ?? 0]];
+  if (END_CHILD_ID.test(target)) return [[target, rowOf.get(source) ?? 0]];
+
+  return [];
+}
+
+const END_CHILD_ID = /:(exit|stub|source-stub)$/;
+
+/** The flat line graph with each row's exit dots merged into one end, as tall as its lines need. */
+export function sharedEndsOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>): { flat: ElkNode; rowOf: Map<string, number> } {
+  const children = flat.children ?? [];
+  const dots = children.filter((child) => child.id.endsWith(":exit"));
+  const dotRows = [...new Set(dots.map((dot) => rowOf.get(dot.id) ?? 0))];
+  const ends = dotRows.map((row) => ({ row, end: sharedEndOf(row, dots.filter((dot) => rowOf.get(dot.id) === row)) }));
+  const dotIds = new Set(dots.map((dot) => dot.id));
+  const keptRows = [...rowOf].filter(([id]) => !dotIds.has(id));
+
+  return {
+    flat: { ...flat, children: [...children.filter((child) => !dotIds.has(child.id)), ...ends.map(({ end }) => end)] },
+    rowOf: new Map([...keptRows, ...ends.map(({ row, end }): [string, number] => [end.id, row])]),
+  };
+}
+
+function sharedEndOf(row: number, dots: ElkNode[]): ElkNode {
+  const ports = dots.flatMap((dot) => dot.ports ?? []);
+
+  return { ...dots[0], id: `${rowId(row)}:exit`, height: ports.length * NODE_SIZE.height, ports };
 }
 
 /** The flat line graph wrapped into one compound per row, under a root that runs down. */

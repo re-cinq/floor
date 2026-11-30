@@ -31,7 +31,7 @@ function roundedTransformOf(container: HTMLElement) {
   return roundedToHundredths(transform);
 }
 
-const waitForFittedView = (container: HTMLElement) => waitFor(() => expect(roundedTransformOf(container)).toBe("translate(0 55.96) scale(0.68)"));
+const waitForFittedView = (container: HTMLElement) => waitFor(() => expect(roundedTransformOf(container)).toBe("translate(0 41.99) scale(0.68)"));
 
 
 describe("RunGraphView", () => {
@@ -331,16 +331,16 @@ describe("RunGraphView station tooltip", () => {
     expect(drawn.sort()).toEqual(defined.sort());
   });
 
-  it("draws one exit dot for each off-main-path line into done in code review", async () => {
+  it("draws one shared end for code review's two off-path lines into done", async () => {
     const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
     const dotKeys = [...container.querySelectorAll("[data-exit-dot]")].map((dot) => dot.getAttribute("data-exit-dot"));
 
-    expect(dotKeys.sort()).toEqual(["review|done|changes_requested", "review|done|failed"]);
+    expect(dotKeys.sort()).toEqual(["row:0"]);
   });
 
-  it("names the failed exit dot of code review with the title ends the run at done", async () => {
+  it("names the shared end of code review with the title ends the run at done", async () => {
     const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
 
-    expect(container.querySelector("[data-exit-dot='review|done|failed'] title")?.textContent).toEqual("ends the run at done");
+    expect(container.querySelector("[data-exit-dot='row:0'] title")?.textContent).toEqual("ends the run at done");
   });
 });

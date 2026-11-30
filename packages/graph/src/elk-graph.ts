@@ -11,7 +11,7 @@ import { countWidthOf } from "./metro/taken-count";
 import { nodeTitle } from "./node-tooltip";
 import { typeFamilyOf } from "./node-type-family";
 
-const NODE_SIZE = { width: 140, height: 60 };
+export const NODE_SIZE = { width: 140, height: 60 };
 // Card height keeps ELK from centring stations on a shorter marker, which made sub-16px turns.
 const MARKER_SIZE = { width: 22, height: NODE_SIZE.height };
 const PORT_SIZE = 8;
