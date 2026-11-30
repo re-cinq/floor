@@ -178,6 +178,8 @@ These were learned from the subsystem's source and from running it. Most of them
 
 **The cluster agent outlives the floor.** A claim that cannot reach the floor is a tick that found nothing. It used to end the process, which on a fresh install starts before the floor does.
 
+**An Agent that ended with no report fails its visit, within about three minutes.** A visit's outcome arrives only in the last event the pod's supervisor posts, and a supervisor that exits before delivering it left the visit open until its deadline, an hour for most agents, beside an Agent in phase `Succeeded`. The cluster agent now lists its Agents once a minute and posts a failed end to the sink of each visit whose Agent has been finished for two minutes, which is longer than the minute a supervisor may take over its last flush. It never posts a success: the phase proves an exit code, not that the result and the files arrived, and a failure runs the line's retry edge. An Agent's name is not proof that the visit is this agent's, since whoever may create Agents can choose one. So it posts as the visit, with the token its own dispatch wrote in the secret, and a visit it holds no token for gets no report. The sink already answers 409 for a visit that reported and 403 for another visit's token, so no route was added and no credential widened. It still opens no watch on an Agent.
+
 **Tests have their own database.** Every suite truncates its tables. On the database a floor was running against, that deleted a visit's clean-up event between two runs.
 
 **A blob is reaped by age as well as by name.** The plan reaped a blob "when no visit references its hash and no run is open", which on a busy floor is never. It is reaped when nothing names it and it is more than a day old.

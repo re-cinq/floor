@@ -1,15 +1,16 @@
-// The pull loop: claim station_run.dispatch/abort events by tag, create a visit's Agent (and its recipe when new) or delete it, ack; claim this cluster's agent_definition.changed events and push the latest version's recipes; between ticks, register with the floor and sweep the recipes no Agent runs. See ../README.md for the abort-on-every-end judgement call.
+// The pull loop: claim station_run.dispatch/abort events by tag, create a visit's Agent (and its recipe when new) or delete it, ack; claim this cluster's agent_definition.changed events and push the latest version's recipes; between ticks, register with the floor, fail the visits whose Agent ended without reporting, and sweep the recipes no Agent runs. See ../README.md for the abort-on-every-end judgement call.
 
 import type { AgentResourcesApi } from "./kube/agent-resources.js";
 import type { SecretKeyWriter } from "./kube/secret-writer.js";
 import { buildAgentTriple } from "./domain/agent-triple.js";
-import type { FloorClient } from "@re-cinq/floor-client";
+import type { EndedOutcome, FloorClient } from "@re-cinq/floor-client";
 import type { ClaimedEvent, ClusterRegistration, ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { backoffDelay, runPollLoop, type PollLoopDeps } from "./lib/poll-loop.js";
 import { modelSecretKeyFor, type KeyByFamily } from "./domain/model-secret.js";
 import { describeClaimTick, dueForLivenessLog } from "./domain/liveness.js";
 import { heldBody, pushedRecipes } from "./domain/pushed-recipe.js";
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "./domain/gateway-token-keys.js";
+import { NOTHING_REMEMBERED, toldOf, unreportedEnded, type EndedMemory, type EndedVisit } from "./domain/ended-agents.js";
 
 export interface ClaimLoopDeps {
   floor: FloorClient;
@@ -31,12 +32,24 @@ export interface ClaimLoopDeps {
   /** How long to rest after finding nothing, and the most that rest may grow to while nothing keeps coming. */
   idleMs?: number;
   maxIdleMs?: number;
+  /** What failing a visit whose Agent ended with no report needs: the visit's own token, read back from where a dispatch wrote it, and the floor as that visit reaches it. Left out, no such visit is failed. */
+  endedVisits?: EndedVisits;
+  /** How long an Agent must have been finished before its visit is failed for not reporting, and how often the Agents are read for it. */
+  endedGraceMs?: number;
+  endedCheckMs?: number;
   sleep: (delayMs: number) => Promise<void>;
   running?: () => boolean;
   /** Told of what the loop survives: a floor it could not reach, a sweep that failed. */
   onError?: (error: unknown) => void;
   /** Epoch ms; defaults to `Date.now`, injectable so the liveness log's once-a-minute rate limit is testable without the wall clock. */
   now?: () => number;
+}
+
+export interface EndedVisits {
+  /** The keys of the secret dispatches write visit tokens into, as it holds them now. */
+  readKeys: (secretName: string) => Promise<Record<string, string>>;
+  /** Posted with that visit's token, which the floor accepts for that visit and no other. */
+  failEnded: (ended: { visitId: string; token: string; reason: string }) => Promise<EndedOutcome>;
 }
 
 export type ClaimTickOutcome =
@@ -54,6 +67,9 @@ const DEFAULT_MAX_IDLE_MS = 60_000;
 const DEFAULT_CLAIM_LIMIT = 10;
 const DEFAULT_SECRET_NAME = "agent-secrets";
 const SWEEP_EVERY_MS = 600_000;
+/** Two minutes: longer than the minute the pod's supervisor may take to flush its last events at exit, so a report still on its way arrives first. */
+const DEFAULT_ENDED_GRACE_MS = 120_000;
+const DEFAULT_ENDED_CHECK_MS = 60_000;
 /** Well inside the floor's CLUSTER_LIVE_MINUTES, so a cluster that is up never reads as gone. */
 const REGISTER_EVERY_MS = 60_000;
 
@@ -68,6 +84,13 @@ export function authorizationHeader(token: string): string {
   return `Authorization: Bearer ${token}`;
 }
 
+/** The token in what `authorizationHeader` wrote, or null for anything else. */
+export function tokenOfHeader(header: string | undefined): string | null {
+  const prefix = authorizationHeader("");
+
+  return header?.startsWith(prefix) && header.length > prefix.length ? header.slice(prefix.length) : null;
+}
+
 export async function runClaimLoop(deps: ClaimLoopDeps): Promise<void> {
   const secretName = deps.secretName ?? DEFAULT_SECRET_NAME;
   const claimLimit = deps.claimLimit ?? DEFAULT_CLAIM_LIMIT;
@@ -75,6 +98,8 @@ export async function runClaimLoop(deps: ClaimLoopDeps): Promise<void> {
   let lastLoggedAt: number | null = null;
   let lastSweptAt: number | null = null;
   let lastRegisteredAt: number | null = null;
+  const endedTiming = { graceMs: deps.endedGraceMs ?? DEFAULT_ENDED_GRACE_MS, checkMs: deps.endedCheckMs ?? DEFAULT_ENDED_CHECK_MS };
+  let ended: EndedWatch = { checkedAt: null, memory: NOTHING_REMEMBERED };
 
   await runPollLoop<ClaimTickOutcome[]>({
     // The sweep runs after the tick's dispatches, never beside one, so it cannot remove a recipe a dispatch is about to use.
@@ -82,6 +107,7 @@ export async function runClaimLoop(deps: ClaimLoopDeps): Promise<void> {
       lastRegisteredAt = await registerIfDue(deps, lastRegisteredAt, now());
       const outcomes = await claimTick(deps, secretName, claimLimit);
 
+      ended = await failEndedIfDue(deps, ended, { ...endedTiming, secretName, now: now() });
       lastSweptAt = await sweepIfDue(deps, lastSweptAt, now());
 
       return outcomes;
@@ -131,6 +157,72 @@ async function sweepIfDue(deps: ClaimLoopDeps, lastSweptAt: number | null, now: 
   await resources.sweep(new Date(now)).catch((error: unknown) => deps.onError?.(error));
 
   return now;
+}
+
+interface EndedWatch {
+  checkedAt: number | null;
+  memory: EndedMemory;
+}
+
+interface EndedCheck {
+  now: number;
+  graceMs: number;
+  checkMs: number;
+  secretName: string;
+}
+
+// The safety net under the pod's own report: an Agent that finished and whose visit is still open after the grace is failed, so the line's retry edge runs it again now and not at its deadline. Agents that cannot be listed are read again at the next check.
+async function failEndedIfDue(deps: ClaimLoopDeps, watch: EndedWatch, check: EndedCheck): Promise<EndedWatch> {
+  const { endedVisits } = deps;
+
+  if (!endedVisits || !dueForEndedCheck(watch, check)) return watch;
+
+  try {
+    const { resources } = deps;
+    const { due, memory } = unreportedEnded(await resources.agents(), watch.memory, check);
+
+    return { checkedAt: check.now, memory: toldOf(memory, await toldToFloor({ ...deps, endedVisits }, due, check.secretName)) };
+  } catch (error) {
+    deps.onError?.(error);
+
+    return { ...watch, checkedAt: check.now };
+  }
+}
+
+function dueForEndedCheck(watch: EndedWatch, check: EndedCheck): boolean {
+  return watch.checkedAt === null || check.now - watch.checkedAt >= check.checkMs;
+}
+
+type EndedDeps = Pick<ClaimLoopDeps, "onError"> & { endedVisits: EndedVisits };
+
+// An Agent's name alone proves nothing: anything that may create Agents here could name one after a visit. Only a visit whose token this agent wrote at its dispatch is failed, with that token, so a visit with no key in the secret gets no report. One at a time, so a restart beside many finished Agents is a trickle of requests; a visit the floor could not be told of is left to the next check.
+async function toldToFloor(deps: EndedDeps, due: EndedVisit[], secretName: string): Promise<string[]> {
+  if (due.length === 0) return [];
+  const keys = await deps.endedVisits.readKeys(secretName);
+  const told: string[] = [];
+
+  for (const visit of due) {
+    if (await failEnded(deps, visit, tokenOfHeader(keys[tokenSecretKey(visit.visitId)]))) told.push(visit.visitId);
+  }
+
+  return told;
+}
+
+// Failed whatever the phase: Succeeded says the pod exited 0, not that its result and files reached the floor. True once there is nothing more to say about the visit: the floor took the failure, already held a report, refused the token, or there was no token to say it with.
+async function failEnded(deps: EndedDeps, visit: EndedVisit, token: string | null): Promise<boolean> {
+  if (token === null) return true;
+
+  try {
+    const outcome = await deps.endedVisits.failEnded({ visitId: visit.visitId, token, reason: `the agent ended (${visit.phase}) and its report never arrived` });
+
+    if (outcome !== "settled") console.warn(`[cluster-agent] visit ${visit.visitId}: its agent ended (${visit.phase}) and never reported; ${outcome === "failed" ? "failed it" : "the floor refused its token"}`);
+
+    return true;
+  } catch (error) {
+    deps.onError?.(error);
+
+    return false;
+  }
 }
 
 // At most once a minute (dueForLivenessLog), or 11+ hours of silence reads the same as wedged whether or not it is.

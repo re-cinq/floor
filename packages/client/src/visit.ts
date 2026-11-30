@@ -7,7 +7,15 @@ import { asked, done, send, type Reachable } from "./send.js";
 import type { VisitToken } from "./tokens.js";
 
 const HTTP_NOT_IMPLEMENTED = 501;
-const HTTP_FORBIDDEN = 403;
+
+/** What the floor did with a visit said to have ended with no report. */
+export type EndedOutcome =
+  /** The floor took it: the visit fails with the reason. */
+  | "failed"
+  /** The visit already has its report, or is gone: nothing to do, now or later. */
+  | "settled"
+  /** The floor no longer accepts this visit's token, as after its deadline, when the floor fails the visit itself. */
+  | "refused";
 
 export interface VisitAccess {
   url: string;
@@ -34,6 +42,8 @@ export interface VisitClient {
   brief(): Promise<BriefOutcome>;
   /** One enveloped event from the subsystem's supervisor. */
   sink(event: unknown): Promise<void>;
+  /** For the worker that ran this visit's agent and saw it end with no report: fails the visit through its sink, with the event the pod's supervisor posts for a failed agent. */
+  failEnded(reason: string): Promise<EndedOutcome>;
   gitCredential(repo: string): Promise<GitCredentialOutcome>;
   append(records: AppendRecord[]): Promise<StationRunRecordView[]>;
   readBlob(hashOrUrl: string): Promise<StoredBytes | null>;
@@ -55,6 +65,7 @@ export function createVisitClient(access: VisitAccess): VisitClient {
     sink: async (event) => {
       await done(floor, { method: "POST", path: `/station-runs/${visitId}/sink`, body: event });
     },
+    failEnded: (reason) => failEnded(floor, visitId, reason),
     gitCredential: (repo) => gitCredential(floor, visitId, repo),
     append: async (records) => {
       const written = await asked<{ items: StationRunRecordView[] }>(floor, { method: "POST", path: `/station-runs/${visitId}/records`, body: { records: records.map(onTheWire) } });
@@ -77,6 +88,24 @@ export function createVisitClient(access: VisitAccess): VisitClient {
 
 function onTheWire(record: AppendRecord): { kind: string; body: unknown; occurredAt: string } {
   return { kind: record.kind, body: record.body, occurredAt: record.occurredAt.toISOString() };
+}
+
+const HTTP_FORBIDDEN = 403;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_NOT_FOUND = 404;
+const HTTP_CONFLICT = 409;
+const ENDED_OUTCOMES: Partial<Record<number, EndedOutcome>> = { [HTTP_CONFLICT]: "settled", [HTTP_NOT_FOUND]: "settled", [HTTP_UNAUTHORIZED]: "refused", [HTTP_FORBIDDEN]: "refused" };
+
+// None of the floor's refusals here is worth asking again: the visit reported after all, is gone, or its token ran out with its deadline.
+async function failEnded(floor: Reachable, visitId: string, reason: string): Promise<EndedOutcome> {
+  const asking = { method: "POST", path: `/station-runs/${visitId}/sink`, body: { kind: "lifecycle", phase: "agent", status: "failed", reason } } as const;
+  const response = await send(floor, asking);
+  const refused = ENDED_OUTCOMES[response.status];
+
+  if (refused) return refused;
+  if (!response.ok) throw new FloorProblem(await problemOf(response), asking);
+
+  return "failed";
 }
 
 // The two refusals mean opposite things — the floor has no provider at all, or this visit was not given that repository — so the status is read rather than collapsed.

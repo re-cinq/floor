@@ -7,7 +7,7 @@ import type { AgentTriple, Recipe } from "../domain/agent-triple.js";
 import { BODY_ANNOTATION, DEFINITION_LABEL, HASH_ANNOTATION, VARIANT_ANNOTATION, type HeldRecipe } from "../domain/pushed-recipe.js";
 import { agentsNamespace, customObjectsApi } from "./clients.js";
 import { isConflict, isMissing } from "../lib/k8s-errors.js";
-import { abandonedAgents, unusedRecipes, type Listed, type Unused } from "../domain/recipe-sweep.js";
+import { abandonedAgents, unusedRecipes, type Listed, type ListedAgent, type Unused } from "../domain/recipe-sweep.js";
 
 const AGENT_DEFINITION_PLURAL = "agentdefinitions";
 const STATION_PLURAL = "stations";
@@ -20,6 +20,8 @@ export interface AgentResourcesApi {
   delete(name: string): Promise<{ name: string; deleted: boolean }>;
   /** Removes the finished visit Agents whose abort was lost, then the floor's recipes no Agent runs any more; never run beside a dispatch, which could be about to use one. */
   sweep(now: Date): Promise<Unused>;
+  /** Every Agent in the namespace as kube holds it now: its phase, and when its status says it ended. Read, never watched. */
+  agents(): Promise<ListedAgent[]>;
   /** A recipe pushed before any visit: created, or, when a visit already made it, given the marks that say which agent definition it holds. */
   applyRecipe(recipe: Recipe): Promise<void>;
   /** Every pushed recipe of one agent definition, as kube holds it now, edits included. */
@@ -63,6 +65,12 @@ export class KubeAgentResourcesApi implements AgentResourcesApi {
     });
   }
 
+  async agents(): Promise<ListedAgent[]> {
+    const agents = await this.list(AGENT_PLURAL);
+
+    return agents.map(listedAgent);
+  }
+
   async sweep(now: Date): Promise<Unused> {
     const [agents, stations, definitions] = await Promise.all([
       this.list(AGENT_PLURAL),
@@ -84,8 +92,7 @@ export class KubeAgentResourcesApi implements AgentResourcesApi {
   }
 
   private async removeAbandoned(agents: ListedObject[], now: Date): Promise<Set<string>> {
-    const listedAgents = agents.map((agent) => ({ name: nameOf(agent), phase: agent.status?.phase, createdAt: agent.metadata?.creationTimestamp ?? "" }));
-    const abandoned = abandonedAgents(listedAgents, now);
+    const abandoned = abandonedAgents(agents.map(listedAgent), now);
 
     await Promise.all(abandoned.map((name) => this.remove(AGENT_PLURAL, name)));
 
@@ -169,7 +176,7 @@ interface ListedObject {
     deadlineMinutes?: number;
     template?: { spec?: { containers?: { name?: string; image?: string }[] } };
   };
-  status?: { phase?: string };
+  status?: { phase?: string; completedAt?: string };
 }
 
 // What the recipe's two resources say now, beside the version and body it was pushed with: a person's edit shows as a difference between them.
@@ -198,6 +205,12 @@ function stationFields(spec: ListedObject["spec"] = {}): HeldRecipe["spec"] {
   const containers = template?.spec?.containers ?? [];
 
   return { image: containers.find((candidate) => candidate.name === "agent")?.image, timeoutMinutes: spec.deadlineMinutes };
+}
+
+function listedAgent(agent: ListedObject): ListedAgent {
+  const { phase, completedAt } = agent.status ?? {};
+
+  return { name: nameOf(agent), phase, createdAt: agent.metadata?.creationTimestamp ?? "", completedAt };
 }
 
 function nameOf(object: ListedObject): string {

@@ -56,6 +56,7 @@ export function fakeResources(overrides: Partial<AgentResourcesApi> = {}): Agent
     apply: vi.fn(() => Promise.resolve({ name: "x", created: true })),
     delete: vi.fn(() => Promise.resolve({ name: "x", deleted: true })),
     sweep: vi.fn(() => Promise.resolve({ agents: [], stations: [], definitions: [] })),
+    agents: vi.fn(() => Promise.resolve([])),
     applyRecipe: vi.fn(() => Promise.resolve()),
     heldRecipes: vi.fn(() => Promise.resolve([])),
     ...overrides,

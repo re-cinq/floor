@@ -1,10 +1,11 @@
 // Process entry: a tiny liveness server plus the claim loop; no Kubernetes readiness probe, an apiserver blip should not take the agent out of rotation.
 
 import { createServer, type Server } from "node:http";
-import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
+import { createFloorClient, createVisitClient, serviceToken, visitToken } from "@re-cinq/floor-client";
 import { KubeAgentResourcesApi } from "./kube/agent-resources.js";
 import { KubeSecretKeyWriter } from "./kube/secret-writer.js";
-import { reportHolding, runClaimLoop } from "./claim-loop.js";
+import { KubeSecretKeyReader } from "./kube/secret-reader.js";
+import { reportHolding, runClaimLoop, type EndedVisits } from "./claim-loop.js";
 import { watchRecipes } from "./kube/recipe-watch.js";
 import { catalogReader } from "./kube/model-catalog.js";
 import { subsystemReader } from "./kube/subsystem-versions.js";
@@ -36,8 +37,8 @@ async function main(): Promise<void> {
     secrets: new KubeSecretKeyWriter(),
     tags: [...claimTags(), `cluster:${clusterId}`],
     ...clusterSettings(),
-    idleMs: millisecondsOf(process.env.FLOOR_CLAIM_IDLE_MS),
-    maxIdleMs: millisecondsOf(process.env.FLOOR_CLAIM_MAX_IDLE_MS),
+    endedVisits: endedVisits(),
+    ...loopTimings(),
     running,
     sleep,
     onError,
@@ -57,6 +58,26 @@ function clusterSettings() {
     build: process.env.FLOOR_BUILD_SHA,
     readSubsystem: subsystemReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
     readModels: catalogReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
+  };
+}
+
+// A visit whose Agent ended with no report is failed as that visit: with the token its dispatch wrote, on the floor's own address.
+function endedVisits(): EndedVisits {
+  const secrets = new KubeSecretKeyReader();
+
+  return {
+    readKeys: (secretName) => secrets.readKeys(secretName),
+    failEnded: ({ visitId, token, reason }) => createVisitClient({ url: env("FLOOR_API_URL"), token: visitToken(token), visitId }).failEnded(reason),
+  };
+}
+
+// How long the loop rests and waits, where the environment says other than its defaults.
+function loopTimings() {
+  return {
+    idleMs: millisecondsOf(process.env.FLOOR_CLAIM_IDLE_MS),
+    maxIdleMs: millisecondsOf(process.env.FLOOR_CLAIM_MAX_IDLE_MS),
+    endedGraceMs: millisecondsOf(process.env.FLOOR_ENDED_AGENT_GRACE_MS),
+    endedCheckMs: millisecondsOf(process.env.FLOOR_ENDED_AGENT_CHECK_MS),
   };
 }
 

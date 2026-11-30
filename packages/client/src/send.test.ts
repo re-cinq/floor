@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createFloorClient } from "./client.js";
 import { isFloorProblem } from "./problem.js";
-import { serviceToken } from "./tokens.js";
+import { serviceToken, visitToken } from "./tokens.js";
+import { createVisitClient } from "./visit.js";
 
 const TOKEN = serviceToken("service-token");
 
@@ -126,5 +127,48 @@ describe("the brief, whose status is the answer", () => {
     const { client } = floorAnswering([{ status: 404, body: { type: "about:blank", title: "no station run", status: 404 }, contentType: "application/problem+json" }]);
 
     expect(await client.stationRuns.brief("visit-1")).toEqual({ kind: "absent" });
+  });
+});
+
+describe("failing a visit whose agent ended with no report", () => {
+  const PROBLEM = "application/problem+json";
+
+  function visitAnswering(status: number) {
+    const { asked, fetchFn } = answering([status === 204 ? { status } : { status, body: { type: "about:blank", title: "refused", status }, contentType: PROBLEM }]);
+
+    return { asked, visit: createVisitClient({ url: "http://floor.test", token: visitToken("visit-1-token"), visitId: "visit-1", fetchFn }) };
+  }
+
+  it("posts to the visit's own sink, under the visit's token, the event a supervisor posts for a failed agent", async () => {
+    const { asked, visit } = visitAnswering(204);
+
+    await visit.failEnded("the agent ended (Succeeded) and its report never arrived");
+
+    expect(asked.map((ask) => ({ method: ask.method, url: ask.url, authorization: ask.headers.authorization, body: JSON.parse(ask.body ?? "null") as unknown }))).toEqual([
+      {
+        method: "POST",
+        url: "http://floor.test/station-runs/visit-1/sink",
+        authorization: "Bearer visit-1-token",
+        body: { kind: "lifecycle", phase: "agent", status: "failed", reason: "the agent ended (Succeeded) and its report never arrived" },
+      },
+    ]);
+  });
+
+  it.each([
+    [204, "failed"],
+    [409, "settled"],
+    [404, "settled"],
+    [401, "refused"],
+    [403, "refused"],
+  ])("reads the floor's %i as %s", async (status, outcome) => {
+    const { visit } = visitAnswering(status);
+
+    expect(await visit.failEnded("gone")).toBe(outcome);
+  });
+
+  it("throws on a 503, so the caller asks again later", async () => {
+    const { visit } = visitAnswering(503);
+
+    await expect(visit.failEnded("gone")).rejects.toMatchObject({ status: 503 });
   });
 });

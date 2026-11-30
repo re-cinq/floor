@@ -207,6 +207,9 @@ POST   /station-runs/:id/sink            // one event of the ai-agent-subsystem'
                                          // `{source, event}` envelope. Turns and cost become records; file events
                                          // become produced items; the event ending the visit is enqueued as
                                          // `station_run.reported`, once. 409 for a visit already done.
+                                         // The cluster agent posts here too, with the visit's own token: a
+                                         // failed end for a visit whose Agent finished two minutes ago and
+                                         // never reported. It looks once a minute.
 ```
 
 What else an agent pod calls, because the subsystem requires it:
