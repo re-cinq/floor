@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ElkLayout } from "./elk-layout";
-import { linesOverLabels, linesThroughStations, tinyTurns } from "./layout-geometry";
+import { linesAlongside, linesOverLabels, linesThroughStations, linesThroughTitles, tinyTurns } from "./layout-geometry";
 
 type Station = ElkLayout["nodes"][number];
 type Edge = ElkLayout["edges"][number];
@@ -81,5 +81,61 @@ describe("tinyTurns", () => {
     );
 
     expect(tinyTurns(layout, 16)).toEqual([]);
+  });
+});
+
+describe("linesAlongside", () => {
+  const layoutWithEdgeBC = (pathOfBC: string, labelDown: number) =>
+    layoutOf(
+      [stationAt("a", 50), stationAt("b", 250), stationAt("c", 450)],
+      [
+        edgeAt({ from: "a", to: "c", on: "success", d: "M 100 50 L 200 50", labelBox: labelBoxAt(50) }),
+        edgeAt({ from: "b", to: "c", on: "success", d: pathOfBC, labelBox: labelBoxAt(labelDown) }),
+      ],
+    );
+
+  it("returns nothing for a layout with one edge a|b|success", () => {
+    const layout = layoutOf(
+      [stationAt("a", 50), stationAt("b", 250)],
+      [edgeAt({ from: "a", to: "b", on: "success", d: "M 120 50 L 180 50", labelBox: labelBoxAt(50) })],
+    );
+
+    expect(linesAlongside(layout, 8)).toEqual([]);
+  });
+
+  it("lists a|c|success beside b|c|success when their horizontal stretches run 1 px apart over 50 px", () => {
+    const layout = layoutWithEdgeBC("M 150 51 L 250 51", 51);
+
+    expect(linesAlongside(layout, 6)).toEqual([{ edge: "a|c|success", beside: "b|c|success" }]);
+  });
+
+  it("returns nothing for a|c|success crossing b|c|success at right angles", () => {
+    const layout = layoutWithEdgeBC("M 150 47 L 150 120", 120);
+
+    expect(linesAlongside(layout, 6)).toEqual([]);
+  });
+
+  it("lists a|c|success beside b|c|success when their vertical stretches run 2 px apart over 40 px", () => {
+    const layout = layoutOf(
+      [stationAt("a", 50), stationAt("b", 250), stationAt("c", 450)],
+      [
+        edgeAt({ from: "a", to: "c", on: "success", d: "M 100 50 L 100 150", labelBox: labelBoxAt(50) }),
+        edgeAt({ from: "b", to: "c", on: "success", d: "M 102 110 L 102 200", labelBox: labelBoxAt(200) }),
+      ],
+    );
+
+    expect(linesAlongside(layout, 6)).toEqual([{ edge: "a|c|success", beside: "b|c|success" }]);
+  });
+});
+
+describe("linesThroughTitles", () => {
+  it("lists review|retrospective|failed running through retrospective's title", () => {
+    const marker = { ...stationAt("retrospective", 250), width: 22, titleBox: { minX: 200, minY: 62, maxX: 300, maxY: 78 } };
+    const layout = layoutOf(
+      [stationAt("review", 450), marker],
+      [edgeAt({ from: "review", to: "retrospective", on: "failed", d: "M 380 70 L 261 70", labelBox: labelBoxAt(150) })],
+    );
+
+    expect(linesThroughTitles(layout)).toEqual([{ edge: "review|retrospective|failed", title: "retrospective" }]);
   });
 });

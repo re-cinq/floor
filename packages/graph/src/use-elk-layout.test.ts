@@ -4,13 +4,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { markerLine } from "./metro/line.fixtures";
 import type { ElkLayout } from "./elk-layout";
 import { useElkLayout } from "./use-elk-layout";
+import { LAYOUT_WAIT } from "./run-graph.test-helpers";
 
 describe("useElkLayout", () => {
   it("returns the layout with the review node once it resolves, for a single-station line", async () => {
     const singleStationLine = markerLine({ entry: "review", exit: "review", nodeIds: ["review"], edges: [] });
     const { result } = renderHook(() => useElkLayout(singleStationLine));
 
-    await waitFor(() => expect(result.current).toMatchObject({ nodes: [{ id: "review" }] }));
+    await waitFor(() => expect(result.current).toMatchObject({ nodes: [{ id: "review" }] }), LAYOUT_WAIT);
   });
 
   it("keeps the newer layout when an older one resolves last", async () => {

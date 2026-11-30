@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import RunGraphView from "./RunGraphView";
 import { markerLine } from "./metro/line.fixtures";
-import { renderGraph } from "./run-graph.test-helpers";
+import { LAYOUT_WAIT, renderGraph } from "./run-graph.test-helpers";
 
 function drawnIds(container: HTMLElement, attribute: string) {
   return [...container.querySelectorAll(`[${attribute}]`)].map((element) => element.getAttribute(attribute)).sort();
@@ -64,7 +64,7 @@ describe("RunGraphView visited-only drawing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Whole line" }));
     await waitFor(() => {
       if (!container.querySelector('[data-node="fix"]')) throw new Error("layout of fix not drawn yet");
-    });
+    }, LAYOUT_WAIT);
 
     expect({ nodes: drawnIds(container, "data-node"), edges: drawnIds(container, "data-edge") }).toEqual({
       nodes: ["a", "done", "fix"],

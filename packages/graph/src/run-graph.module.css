@@ -366,6 +366,10 @@
   stroke: var(--text);
   stroke-width: 1.5;
 }
+.exitBar {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
 .exitCore {
   fill: var(--text);
 }

@@ -1,11 +1,32 @@
 import { describe, it, expect } from "vitest";
 import { layoutWithElk } from "./elk-layout";
+import { edgeKeyOf } from "./metro/edge-key";
+import { codeReviewDefinition, featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
 import { markerLine } from "./metro/line.fixtures";
 
 function straightSegmentOf(path: string): number[] {
   const [, ...coordinates] = path.match(/^M (\S+) (\S+) L (\S+) (\S+)$/)!;
 
   return coordinates.map(Number);
+}
+
+function lastPointOf(path: string): { x: number; y: number } {
+  const [, endX, endY] = path.match(/(\S+)\s+(\S+)\s*$/)!;
+
+  return { x: Number(endX), y: Number(endY) };
+}
+
+function endsOf(nodes: { id: string; height: number }[]): { id: string; height: number }[] {
+  return nodes.filter((node) => node.id.endsWith(":exit")).map(({ id, height }) => ({ id, height }));
+}
+
+const LINE_STOPS_SHORT_OF_END = 8;
+
+function isOnEnd(point: { x: number; y: number }, end: { x: number; y: number; width: number; height: number }, reach: number): boolean {
+  const withinX = Math.abs(point.x - end.x) <= end.width / 2 + reach;
+  const withinY = Math.abs(point.y - end.y) <= end.height / 2;
+
+  return withinX && withinY;
 }
 
 describe("layoutWithElk", () => {
@@ -152,5 +173,53 @@ describe("layoutWithElk", () => {
     const { edges } = await layoutWithElk(revisionLine);
 
     expect(edges.find((edge) => edge.from === "review" && edge.to === "write")).toMatchObject({ kind: "back" });
+  });
+
+  it("wraps the 11-column feature-planning line so its exit sits a row below its entry", async () => {
+    const { entry, exit } = featurePlanningDefinition;
+
+    const { nodes } = await layoutWithElk(featurePlanningDefinition);
+    const centreYOf = (id: string) => nodes.find((node) => node.id === id)?.y ?? 0;
+
+    expect(centreYOf(exit) - centreYOf(entry)).toBeGreaterThan(60);
+  });
+
+  it("calls push to open-pr on the right-to-left row of feature planning a forward edge", async () => {
+    const { edges } = await layoutWithElk(featurePlanningDefinition);
+
+    const { kind } = edges.find((edge) => edgeKeyOf(edge) === "push|open-pr|always")!;
+
+    expect(kind).toEqual("forward");
+  });
+
+  it("ends write's failed line on row 0's end bar, in write's own row", async () => {
+    const { nodes, edges } = await layoutWithElk(featurePlanningDefinition);
+    const endBar = nodes.find((node) => node.id === "row:0:exit")!;
+    const failedLine = edges.find((edge) => edgeKeyOf(edge) === "write|done|failed")!;
+    expect(isOnEnd(lastPointOf(failedLine.d), endBar, LINE_STOPS_SHORT_OF_END)).toBe(true);
+  });
+
+  it("ends feature planning's off-path lines at one end per row, 60 px per line", async () => {
+    const { nodes } = await layoutWithElk(featurePlanningDefinition);
+
+    expect(endsOf(nodes)).toEqual([
+      { id: "row:0:exit", height: 180 },
+      { id: "row:1:exit", height: 60 },
+      { id: "row:2:exit", height: 180 },
+    ]);
+  });
+
+  it("ends code review's two off-path lines at one 120 px end", async () => {
+    const { nodes } = await layoutWithElk(codeReviewDefinition);
+
+    expect(endsOf(nodes)).toEqual([{ id: "row:0:exit", height: 120 }]);
+  });
+
+  it("reserves a 112 px title box centred under the retrospective marker", async () => {
+    const { nodes } = await layoutWithElk(implementationDefinition);
+    const { x: centreX, y: centreY, height, titleBox } = nodes.find((node) => node.id === "retrospective")!;
+    const { minX, minY, maxX } = titleBox ?? { minX: 0, minY: 0, maxX: 0 };
+
+    expect({ width: maxX - minX, centre: (minX + maxX) / 2, startsBelow: minY >= centreY + height / 2 }).toEqual({ width: 112, centre: centreX, startsBelow: true });
   });
 });

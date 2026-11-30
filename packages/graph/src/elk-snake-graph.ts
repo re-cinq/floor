@@ -1,0 +1,192 @@
+// The ELK graph that wraps a long line into rows, alternating direction.
+import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api";
+import { isExitId, NODE_SIZE } from "./elk-graph";
+
+/** The column of each child of a laid-out line, keyed by child id: sorted by x, a child starting past the column's widest right edge opens the next column. */
+export function columnsOf(laidOut: ElkNode): Map<string, number> {
+  const spans = (laidOut.children ?? []).map(spanOf).sort((first, second) => first.left - second.left);
+  const columns = new Map<string, number>();
+  let column = -1;
+  let widestRight = 0;
+
+  for (const span of spans) {
+    if (span.left >= widestRight) column += 1;
+    columns.set(span.id, column);
+    widestRight = Math.max(widestRight, span.right);
+  }
+
+  return columns;
+}
+
+interface HorizontalSpan {
+  id: string;
+  left: number;
+  right: number;
+}
+
+function spanOf(child: ElkNode): HorizontalSpan {
+  const left = child.x ?? 0;
+
+  return { id: child.id, left, right: left + (child.width ?? 0) };
+}
+
+/** The row index of each column of a laid-out line. */
+export function rowsOf(columnCount: number, columnsPerRow: number): number[] {
+  const rowCount = Math.ceil(columnCount / columnsPerRow);
+
+  return Array.from({ length: columnCount }, (unused, column) => Math.floor((column * rowCount) / columnCount));
+}
+
+/** The row of each child when the columns outnumber a row's share, otherwise undefined: the line stays on one row. */
+export function wrappedRowsOf(columns: ReadonlyMap<string, number>, columnsPerRow: number): Map<string, number> | undefined {
+  const columnCount = new Set(columns.values()).size;
+  if (columnCount <= columnsPerRow) return undefined;
+
+  const rowOfColumn = rowsOf(columnCount, columnsPerRow);
+
+  return new Map([...columns].map(([id, column]): [string, number] => [id, rowOfColumn[column]]));
+}
+
+/** The rows with each end dot and stub moved to the row of the station at the other end of its edge. */
+export function anchoredRowsOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>): Map<string, number> {
+  const owners = ownerOfPorts(flat);
+  const ends = (flat.edges ?? []).flatMap((edge) => endAnchorsOf(owners.get(edge.sources[0]) ?? "", owners.get(edge.targets[0]) ?? "", rowOf));
+
+  return new Map([...rowOf, ...ends]);
+}
+
+function endAnchorsOf(source: string, target: string, rowOf: ReadonlyMap<string, number>): Array<[string, number]> {
+  if (END_CHILD_ID.test(source)) return [[source, rowOf.get(target) ?? 0]];
+  if (END_CHILD_ID.test(target)) return [[target, rowOf.get(source) ?? 0]];
+
+  return [];
+}
+
+const END_CHILD_ID = /:(exit|stub|source-stub)$/;
+
+/** The flat line graph with each row's exit dots merged into one end, as tall as its lines need. */
+export function sharedEndsOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>): { flat: ElkNode; rowOf: Map<string, number> } {
+  const children = flat.children ?? [];
+  const dots = children.filter((child) => isExitId(child.id));
+  const dotRows = [...new Set(dots.map((dot) => rowOf.get(dot.id) ?? 0))];
+  const ends = dotRows.map((row) => ({ row, end: sharedEndOf(row, dots.filter((dot) => rowOf.get(dot.id) === row)) }));
+  const dotIds = new Set(dots.map((dot) => dot.id));
+  const keptRows = [...rowOf].filter(([id]) => !dotIds.has(id));
+
+  return {
+    flat: { ...flat, children: [...children.filter((child) => !dotIds.has(child.id)), ...ends.map(({ end }) => end)] },
+    rowOf: new Map([...keptRows, ...ends.map(({ row, end }): [string, number] => [end.id, row])]),
+  };
+}
+
+function sharedEndOf(row: number, dots: ElkNode[]): ElkNode {
+  const ports = dots.flatMap((dot) => dot.ports ?? []);
+
+  return { ...dots[0], id: sharedEndId(row), height: ports.length * NODE_SIZE.height, ports };
+}
+
+/** The flat line graph wrapped into one compound per row, under a root that runs down. */
+export function snakeGraphOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>): ElkNode {
+  const rowCount = Math.max(...rowOf.values()) + 1;
+  const owners = ownerOfPorts(flat);
+  const edges = flat.edges ?? [];
+  const edgeRows = new Map(edges.map((edge) => [edge.id, sharedRowOf(edge, rowOf, owners)]));
+  const crossings = edges.filter((edge) => edgeRows.get(edge.id) === undefined).map((edge) => crossingOf(edge, rowOf, owners));
+  const rows = Array.from({ length: rowCount }, (unused, row) => ({
+    id: rowId(row),
+    layoutOptions: { ...flat.layoutOptions, "elk.direction": directionOf(row), "elk.portConstraints": "FIXED_SIDE", "elk.layered.nodePlacement.bk.fixedAlignment": "LEFTUP" },
+    children: (flat.children ?? []).filter((child) => rowOf.get(child.id) === row).map((child) => (isRightRow(row) ? child : mirroredPortsOf(child))),
+    ports: crossings.flatMap((crossing) => rowPortsOf(crossing, row)),
+    edges: [...edges.filter((edge) => edgeRows.get(edge.id) === row), ...crossings.flatMap((crossing) => rowPartsOf(crossing, row))],
+  }));
+
+  return {
+    ...flat,
+    edges: crossings.map(betweenEdgeOf),
+    layoutOptions: { ...flat.layoutOptions, "elk.direction": "DOWN", "elk.hierarchyHandling": "SEPARATE_CHILDREN", "elk.layered.nodePlacement.strategy": "SIMPLE" },
+    children: rows,
+  };
+}
+
+/** The ids of the three parts a between-row edge is split into, and of its two row ports; the layout joins the parts back by these. */
+export const rowId = (row: number): string => `row:${row}`;
+export const sharedEndId = (row: number): string => `${rowId(row)}:exit`;
+export const outPartId = (edgeId: string): string => `${edgeId}#out`;
+export const betweenPartId = (edgeId: string): string => `${edgeId}#between`;
+export const inPartId = (edgeId: string): string => `${edgeId}#in`;
+export const rowOutPortId = (edgeId: string): string => `${edgeId}:rowout`;
+export const rowInPortId = (edgeId: string): string => `${edgeId}:rowin`;
+
+interface Crossing {
+  edge: ElkExtendedEdge;
+  fromRow: number;
+  toRow: number;
+}
+
+function crossingOf(edge: ElkExtendedEdge, rowOf: ReadonlyMap<string, number>, owners: ReadonlyMap<string, string>): Crossing {
+  return { edge, fromRow: endpointRowOf(edge.sources[0], rowOf, owners) ?? 0, toRow: endpointRowOf(edge.targets[0], rowOf, owners) ?? 0 };
+}
+
+function rowPortsOf({ edge, fromRow, toRow }: Crossing, row: number): ElkPort[] {
+  const rowPort = (id: string, side: string): ElkPort => ({ id, width: 0, height: 0, layoutOptions: { "elk.port.side": side } });
+  const outPorts = fromRow === row ? [rowPort(rowOutPortId(edge.id), flowEndSideOf(row))] : [];
+  const inPorts = toRow === row ? [rowPort(rowInPortId(edge.id), MIRRORED_SIDE[flowEndSideOf(row)])] : [];
+
+  return [...outPorts, ...inPorts];
+}
+
+function rowPartsOf({ edge, fromRow, toRow }: Crossing, row: number): ElkExtendedEdge[] {
+  const outParts = fromRow === row ? [{ id: outPartId(edge.id), sources: edge.sources, targets: [rowOutPortId(edge.id)] }] : [];
+  const inParts = toRow === row ? [{ id: inPartId(edge.id), sources: [rowInPortId(edge.id)], targets: edge.targets }] : [];
+
+  return [...outParts, ...inParts];
+}
+
+function betweenEdgeOf({ edge }: Crossing): ElkExtendedEdge {
+  return { id: betweenPartId(edge.id), sources: [rowOutPortId(edge.id)], targets: [rowInPortId(edge.id)], labels: edge.labels };
+}
+
+function directionOf(row: number): string {
+  return isRightRow(row) ? "RIGHT" : "LEFT";
+}
+
+function isRightRow(row: number): boolean {
+  return row % 2 === 0;
+}
+
+function flowEndSideOf(row: number): string {
+  return directionOf(row) === "RIGHT" ? "EAST" : "WEST";
+}
+
+function ownerOfPorts(flat: ElkNode): Map<string, string> {
+  const portOwners = (flat.children ?? []).flatMap((child) => (child.ports ?? []).map((port): [string, string] => [port.id, child.id]));
+
+  return new Map(portOwners);
+}
+
+function endpointRowOf(portId: string, rowOf: ReadonlyMap<string, number>, owners: ReadonlyMap<string, string>): number | undefined {
+  return rowOf.get(owners.get(portId) ?? "");
+}
+
+function sharedRowOf(edge: ElkExtendedEdge, rowOf: ReadonlyMap<string, number>, owners: ReadonlyMap<string, string>): number | undefined {
+  const sourceRow = endpointRowOf(edge.sources[0], rowOf, owners);
+  const targetRow = endpointRowOf(edge.targets[0], rowOf, owners);
+
+  return sourceRow === targetRow ? sourceRow : undefined;
+}
+
+const MIRRORED_SIDE: Record<string, string> = { WEST: "EAST", EAST: "WEST" };
+
+function mirroredPortsOf(child: ElkNode): ElkNode {
+  const ports = (child.ports ?? []).map((port) => mirroredPortOf(port, child.width ?? 0));
+
+  return { ...child, ports };
+}
+
+function mirroredPortOf(port: ElkPort, nodeWidth: number): ElkPort {
+  const side = port.layoutOptions?.["elk.port.side"] ?? "";
+
+  if (side in MIRRORED_SIDE) return { ...port, layoutOptions: { ...port.layoutOptions, "elk.port.side": MIRRORED_SIDE[side] } };
+
+  return port.x === undefined ? port : { ...port, x: nodeWidth - port.x };
+}

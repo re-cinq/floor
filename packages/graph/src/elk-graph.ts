@@ -11,7 +11,7 @@ import { countWidthOf } from "./metro/taken-count";
 import { nodeTitle } from "./node-tooltip";
 import { typeFamilyOf } from "./node-type-family";
 
-const NODE_SIZE = { width: 140, height: 60 };
+export const NODE_SIZE = { width: 140, height: 60 };
 // Card height keeps ELK from centring stations on a shorter marker, which made sub-16px turns.
 const MARKER_SIZE = { width: 22, height: NODE_SIZE.height };
 const PORT_SIZE = 8;
@@ -34,6 +34,11 @@ const SOURCE_STUB: StubEnd = { idSuffix: "source-stub", direction: "out", side: 
 const LABEL_HEIGHT = 16;
 const LABEL_CHAR_WIDTH = 7.3;
 const LABEL_PADDING = 6;
+// Match the 14 px bold title font under a marker.
+const TITLE_CHAR_WIDTH = 8;
+const TITLE_PADDING = 8;
+const TITLE_HEIGHT = 16;
+const FIXED_SIDE = { "elk.portConstraints": "FIXED_SIDE" };
 
 const LAYOUT_OPTIONS = {
   "elk.algorithm": "layered",
@@ -77,7 +82,8 @@ export function elkGraphOf(definition: AssemblyLineDefinition, size: NodeSize = 
       ...definition.nodes.map((node) => options.compactStops && isPassThrough(definition, node.id) ? stopOf(definition, node.id) : ({
         id: node.id,
         ...(typeFamilyOf(node.type) === "marker" ? MARKER_SIZE : { width: size.widthOf?.(node.id) ?? size.width, height: size.height }),
-        layoutOptions: { "elk.portConstraints": "FIXED_SIDE" },
+        layoutOptions: FIXED_SIDE,
+        ...markerTitleOf(node.id, node.type),
         ports: [
           ...incomingEdgesOf(definition, node.id)
             .filter((edge) => !exitDotEdges.includes(edge))
@@ -94,6 +100,16 @@ export function elkGraphOf(definition: AssemblyLineDefinition, size: NodeSize = 
       targets: [`${edgeKeyOf(edge)}:in`],
       labels: [edgeLabelOf(edge, options.takenCounts?.get(edgeKeyOf(edge)))],
     })),
+  };
+}
+
+function markerTitleOf(nodeId: string, type: AssemblyLineDefinition["nodes"][number]["type"]): Pick<ElkNode, "labels" | "layoutOptions"> {
+  if (typeFamilyOf(type) !== "marker") return {};
+  const text = nodeTitle(nodeId);
+
+  return {
+    labels: [{ text, width: Math.ceil(text.length * TITLE_CHAR_WIDTH + TITLE_PADDING), height: TITLE_HEIGHT }],
+    layoutOptions: { ...FIXED_SIDE, "elk.nodeLabels.placement": "OUTSIDE V_BOTTOM H_CENTER" },
   };
 }
 
@@ -120,12 +136,17 @@ function exitDotEdgesOf(definition: AssemblyLineDefinition): DefinitionEdge[] {
   return definition.edges.filter((edge) => edge.to === definition.exit && !mainEdges.has(edgeKeyOf(edge)));
 }
 
+/** Whether a laid-out child is an exit dot, or the shared end that merges a row's exit dots. */
+export const isExitId = (id: string): boolean => id.endsWith(EXIT_SUFFIX);
+
+const EXIT_SUFFIX = ":exit";
+
 function exitDotOf(edge: DefinitionEdge): ElkNode {
   return {
-    id: `${edgeKeyOf(edge)}:exit`,
+    id: `${edgeKeyOf(edge)}${EXIT_SUFFIX}`,
     width: EXIT_DOT_SIZE,
     height: EXIT_DOT_SIZE,
-    layoutOptions: { "elk.portConstraints": "FIXED_SIDE" },
+    layoutOptions: FIXED_SIDE,
     ports: [portOf(edge, "in", "WEST")],
   };
 }
@@ -146,7 +167,7 @@ function stubOf(edge: DefinitionEdge, { idSuffix, direction, side }: StubEnd): E
     id: `${edgeKeyOf(edge)}:${idSuffix}`,
     width: STUB_SIZE,
     height: STUB_SIZE,
-    layoutOptions: { "elk.portConstraints": "FIXED_SIDE" },
+    layoutOptions: FIXED_SIDE,
     ports: [portOf(edge, direction, side)],
   };
 }
