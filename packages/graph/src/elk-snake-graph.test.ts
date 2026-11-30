@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ElkNode } from "elkjs/lib/elk-api";
-import { columnsOf, rowsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
+import { anchoredRowsOf, columnsOf, rowsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
 import { elkGraphOf } from "./elk-graph";
 import { markerLine } from "./metro/line.fixtures";
 
@@ -79,6 +79,38 @@ describe("wrappedRowsOf", () => {
     const columns = new Map([["plan", 0], ["code", 1], ["test", 2]]);
 
     expect(wrappedRowsOf(columns, 2)).toEqual(new Map([["plan", 0], ["code", 0], ["test", 1]]));
+  });
+});
+
+describe("anchoredRowsOf", () => {
+  const flatOf = (edgeKey: string, sourceId: string, targetId: string): ElkNode => ({
+    id: "root",
+    children: [
+      { id: sourceId, width: 8, height: 8, ports: [{ id: `${edgeKey}:out`, width: 8, height: 8 }] },
+      { id: targetId, width: 8, height: 8, ports: [{ id: `${edgeKey}:in`, width: 8, height: 8 }] },
+    ],
+    edges: [{ id: edgeKey, sources: [`${edgeKey}:out`], targets: [`${edgeKey}:in`] }],
+  });
+
+  it("moves plan's rejected end dot from row 1 to plan's row 0", () => {
+    const edgeKey = "plan|done|rejected";
+    const flat = flatOf(edgeKey, "plan", `${edgeKey}:exit`);
+
+    expect(anchoredRowsOf(flat, new Map([["plan", 0], [`${edgeKey}:exit`, 1]]))).toEqual(new Map([["plan", 0], [`${edgeKey}:exit`, 0]]));
+  });
+
+  it("moves test's failed stub toward undeclared nobody from row 2 to test's row 1", () => {
+    const edgeKey = "test|nobody|failed";
+    const flat = flatOf(edgeKey, "test", `${edgeKey}:stub`);
+
+    expect(anchoredRowsOf(flat, new Map([["test", 1], [`${edgeKey}:stub`, 2]]))).toEqual(new Map([["test", 1], [`${edgeKey}:stub`, 1]]));
+  });
+
+  it("moves the source stub of undeclared ghost into plan from row 1 to plan's row 0", () => {
+    const edgeKey = "ghost|plan|success";
+    const flat = flatOf(edgeKey, `${edgeKey}:source-stub`, "plan");
+
+    expect(anchoredRowsOf(flat, new Map([["plan", 0], [`${edgeKey}:source-stub`, 1]]))).toEqual(new Map([["plan", 0], [`${edgeKey}:source-stub`, 0]]));
   });
 });
 
