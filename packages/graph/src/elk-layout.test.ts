@@ -20,6 +20,15 @@ function endsOf(nodes: { id: string; height: number }[]): { id: string; height: 
   return nodes.filter((node) => node.id.endsWith(":exit")).map(({ id, height }) => ({ id, height }));
 }
 
+const LINE_STOPS_SHORT_OF_END = 8;
+
+function isOnEnd(point: { x: number; y: number }, end: { x: number; y: number; width: number; height: number }, reach: number): boolean {
+  const withinX = Math.abs(point.x - end.x) <= end.width / 2 + reach;
+  const withinY = Math.abs(point.y - end.y) <= end.height / 2;
+
+  return withinX && withinY;
+}
+
 describe("layoutWithElk", () => {
   const twoStationLine = markerLine({ kind: "agent", entry: "write", nodeIds: ["write", "done"], edges: [["write", "done", "success"]] });
 
@@ -187,15 +196,7 @@ describe("layoutWithElk", () => {
     const { nodes, edges } = await layoutWithElk(featurePlanningDefinition);
     const endBar = nodes.find((node) => node.id === "row:0:exit")!;
     const failedLine = edges.find((edge) => edgeKeyOf(edge) === "write|done|failed")!;
-    const end = lastPointOf(failedLine.d);
-    const lineStopsShortOfBar = 8;
-    const clampedTo = (centre: number, size: number, reach: number, value: number) =>
-      Math.min(Math.max(value, centre - size / 2 - reach), centre + size / 2 + reach);
-
-    expect(end).toEqual({
-      x: clampedTo(endBar.x, endBar.width, lineStopsShortOfBar, end.x),
-      y: clampedTo(endBar.y, endBar.height, 0, end.y),
-    });
+    expect(isOnEnd(lastPointOf(failedLine.d), endBar, LINE_STOPS_SHORT_OF_END)).toBe(true);
   });
 
   it("ends feature planning's off-path lines at one end per row, 60 px per line", async () => {

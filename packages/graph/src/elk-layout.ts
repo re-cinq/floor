@@ -1,7 +1,7 @@
 // Runs ELK on a line's graph and maps the result into what the view draws.
 import ELK, { type ElkEdgeSection, type ElkLabel, type ElkNode, type ElkPort } from "elkjs/lib/elk.bundled.js";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import { elkGraphOf, type ElkGraphOptions, type NodeSize } from "./elk-graph";
+import { elkGraphOf, isExitId, type ElkGraphOptions, type NodeSize } from "./elk-graph";
 import { unwrapSnake } from "./elk-snake-layout";
 import { anchoredRowsOf, columnsOf, sharedEndsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
 import { edgeKeyOf } from "./metro/edge-key";
@@ -54,7 +54,7 @@ export async function layoutWithElk(definition: AssemblyLineDefinition, size?: N
 
 async function withSharedEnd(flat: ElkNode, oneLine: ElkNode): Promise<ElkNode> {
   const children = flat.children ?? [];
-  if (!children.some((child) => child.id.endsWith(":exit"))) return oneLine;
+  if (!children.some((child) => isExitId(child.id))) return oneLine;
 
   const { flat: sharedFlat } = sharedEndsOf(flat, new Map(children.map((child): [string, number] => [child.id, 0])));
 

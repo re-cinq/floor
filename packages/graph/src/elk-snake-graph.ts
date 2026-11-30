@@ -1,6 +1,6 @@
 // The ELK graph that wraps a long line into rows, alternating direction.
 import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api";
-import { NODE_SIZE } from "./elk-graph";
+import { isExitId, NODE_SIZE } from "./elk-graph";
 
 /** The column of each child of a laid-out line, keyed by child id: sorted by x, a child starting past the column's widest right edge opens the next column. */
 export function columnsOf(laidOut: ElkNode): Map<string, number> {
@@ -67,7 +67,7 @@ const END_CHILD_ID = /:(exit|stub|source-stub)$/;
 /** The flat line graph with each row's exit dots merged into one end, as tall as its lines need. */
 export function sharedEndsOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>): { flat: ElkNode; rowOf: Map<string, number> } {
   const children = flat.children ?? [];
-  const dots = children.filter((child) => child.id.endsWith(":exit"));
+  const dots = children.filter((child) => isExitId(child.id));
   const dotRows = [...new Set(dots.map((dot) => rowOf.get(dot.id) ?? 0))];
   const ends = dotRows.map((row) => ({ row, end: sharedEndOf(row, dots.filter((dot) => rowOf.get(dot.id) === row)) }));
   const dotIds = new Set(dots.map((dot) => dot.id));
@@ -82,7 +82,7 @@ export function sharedEndsOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>):
 function sharedEndOf(row: number, dots: ElkNode[]): ElkNode {
   const ports = dots.flatMap((dot) => dot.ports ?? []);
 
-  return { ...dots[0], id: `${rowId(row)}:exit`, height: ports.length * NODE_SIZE.height, ports };
+  return { ...dots[0], id: sharedEndId(row), height: ports.length * NODE_SIZE.height, ports };
 }
 
 /** The flat line graph wrapped into one compound per row, under a root that runs down. */
@@ -110,6 +110,7 @@ export function snakeGraphOf(flat: ElkNode, rowOf: ReadonlyMap<string, number>):
 
 /** The ids of the three parts a between-row edge is split into, and of its two row ports; the layout joins the parts back by these. */
 export const rowId = (row: number): string => `row:${row}`;
+export const sharedEndId = (row: number): string => `${rowId(row)}:exit`;
 export const outPartId = (edgeId: string): string => `${edgeId}#out`;
 export const betweenPartId = (edgeId: string): string => `${edgeId}#between`;
 export const inPartId = (edgeId: string): string => `${edgeId}#in`;
