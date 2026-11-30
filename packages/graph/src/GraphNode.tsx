@@ -193,7 +193,11 @@ function CardBody({
   );
 }
 
+const TITLE_BASELINE_INSET = 4;
+
 function TerminalBody({ node }: NodeBodyProps) {
+  const titleY = node.titleBox ? node.titleBox.maxY - TITLE_BASELINE_INSET : node.y + 24;
+
   return (
     <>
       <circle className={styles.terminalRing} cx={node.x} cy={node.y} r={11} />
@@ -201,7 +205,7 @@ function TerminalBody({ node }: NodeBodyProps) {
       <text
         className={styles.nodeId}
         x={node.x}
-        y={node.y + 24}
+        y={titleY}
         textAnchor="middle"
       >
         {nodeTitle(node.id)}

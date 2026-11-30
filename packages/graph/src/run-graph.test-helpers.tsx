@@ -1,9 +1,12 @@
 import { render, waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
+// ELK lays out asynchronously; its cold start under a parallel test run outlasts waitFor's default 1000 ms.
+export const LAYOUT_WAIT = { timeout: 5000 };
+
 export async function renderGraph(ui: React.ReactElement) {
   const rendered = render(ui);
-  await waitFor(() => expect(rendered.container.querySelector("[data-node]")).not.toBeNull());
+  await waitFor(() => expect(rendered.container.querySelector("[data-node]")).not.toBeNull(), LAYOUT_WAIT);
 
   return rendered;
 }

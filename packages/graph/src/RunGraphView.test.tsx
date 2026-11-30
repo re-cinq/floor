@@ -8,7 +8,7 @@ import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { markerLine } from "./metro/line.fixtures";
 import { nodeTitle } from "./node-tooltip";
 import { cardWidthOf } from "./run-graph-geometry";
-import { edgeEl, labelOf, nodeEl, renderGraph } from "./run-graph.test-helpers";
+import { edgeEl, labelOf, LAYOUT_WAIT, nodeEl, renderGraph } from "./run-graph.test-helpers";
 import { codeReviewDefinition, featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
 
 function Selectable({ definition }: { definition: AssemblyLineDefinition }) {
@@ -31,7 +31,7 @@ function roundedTransformOf(container: HTMLElement) {
   return roundedToHundredths(transform);
 }
 
-const waitForFittedView = (container: HTMLElement) => waitFor(() => expect(roundedTransformOf(container)).toBe("translate(0 61.61) scale(0.69)"));
+const waitForFittedView = (container: HTMLElement) => waitFor(() => expect(roundedTransformOf(container)).toBe("translate(0 55.96) scale(0.68)"));
 
 
 describe("RunGraphView", () => {
@@ -138,7 +138,7 @@ describe("RunGraphView", () => {
   it("describes the whole drawing to a screen reader as one picture with the line's name", async () => {
     render(<RunGraphView definition={codeReviewDefinition} />);
 
-    expect(await screen.findByRole("img", { name: "Assembly line graph: code-review" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "Assembly line graph: code-review" }, LAYOUT_WAIT)).toBeTruthy();
   });
 
   it("wears a badge for the entry, the exit, a fan-out, an outside start event and a problem", async () => {
@@ -178,7 +178,7 @@ describe("RunGraphView", () => {
   it("draws the node review of code-review inside the Graph viewport", async () => {
     render(<RunGraphView definition={codeReviewDefinition} />);
 
-    expect(within(await screen.findByRole("group", { name: "Graph viewport" })).getByRole("group", { name: /^review,/ })).toBeTruthy();
+    expect(within(await screen.findByRole("group", { name: "Graph viewport" }, LAYOUT_WAIT)).getByRole("group", { name: /^review,/ })).toBeTruthy();
   });
 
   it("draws three toned out-ports on review and one grey in-port on done for code review", async () => {
@@ -257,14 +257,14 @@ describe("RunGraphView selection", () => {
 describe("RunGraphView bringing a selected node into view", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("pans to translate(-532.86 -43.7) scale(1.69) when done, below the zoomed view, is selected", async () => {
+  it("pans to translate(-519.04 -42.55) scale(1.66) when done, below the zoomed view, is selected", async () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
     const { container, rerender } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
     await waitForFittedView(container);
     for (let press = 0; press < 4; press++) fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     rerender(<RunGraphView definition={codeReviewDefinition} selectedNodeId="done" />);
 
-    await waitFor(() => expect(roundedTransformOf(container)).toBe("translate(-532.86 -43.7) scale(1.69)"));
+    await waitFor(() => expect(roundedTransformOf(container)).toBe("translate(-519.04 -42.55) scale(1.66)"));
   });
 });
 

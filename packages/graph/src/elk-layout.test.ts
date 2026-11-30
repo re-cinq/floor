@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { layoutWithElk } from "./elk-layout";
+import { edgeKeyOf } from "./metro/edge-key";
+import { featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
 import { markerLine } from "./metro/line.fixtures";
 
 function straightSegmentOf(path: string): number[] {
@@ -152,5 +154,30 @@ describe("layoutWithElk", () => {
     const { edges } = await layoutWithElk(revisionLine);
 
     expect(edges.find((edge) => edge.from === "review" && edge.to === "write")).toMatchObject({ kind: "back" });
+  });
+
+  it("wraps the 11-column feature-planning line so its exit sits a row below its entry", async () => {
+    const { entry, exit } = featurePlanningDefinition;
+
+    const { nodes } = await layoutWithElk(featurePlanningDefinition);
+    const centreYOf = (id: string) => nodes.find((node) => node.id === id)?.y ?? 0;
+
+    expect(centreYOf(exit) - centreYOf(entry)).toBeGreaterThan(60);
+  });
+
+  it("calls push to open-pr on the right-to-left row of feature planning a forward edge", async () => {
+    const { edges } = await layoutWithElk(featurePlanningDefinition);
+
+    const { kind } = edges.find((edge) => edgeKeyOf(edge) === "push|open-pr|always")!;
+
+    expect(kind).toEqual("forward");
+  });
+
+  it("reserves a 112 px title box centred under the retrospective marker", async () => {
+    const { nodes } = await layoutWithElk(implementationDefinition);
+    const { x: centreX, y: centreY, height, titleBox } = nodes.find((node) => node.id === "retrospective")!;
+    const { minX, minY, maxX } = titleBox ?? { minX: 0, minY: 0, maxX: 0 };
+
+    expect({ width: maxX - minX, centre: (minX + maxX) / 2, startsBelow: minY >= centreY + height / 2 }).toEqual({ width: 112, centre: centreX, startsBelow: true });
   });
 });

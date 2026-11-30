@@ -1,6 +1,6 @@
 # @re-cinq/floor-graph
 
-A React view of an assembly line as a graph: layout, pan and zoom, nodes and edges. [elkjs](https://github.com/kieler/elkjs) lays it out with stations left to right, every edge on its own ports, routed at right angles around stations and labels. The package ships compiled JS and its CSS modules, so use it from a bundler such as Vite.
+A React view of an assembly line as a graph: layout, pan and zoom, nodes and edges. [elkjs](https://github.com/kieler/elkjs) lays it out with stations left to right, and a longer line wraps into rows that alternate direction. Every edge gets its own ports and is routed at right angles around stations and labels. The package ships compiled JS and its CSS modules, so use it from a bundler such as Vite.
 
 ```
 npm install @re-cinq/floor-graph
@@ -18,6 +18,10 @@ The controls hold zoom, fit and two toggles. The `mainPathOnly` and `compactStop
 
 - "Main path" fades every station and edge off the path from the entry along `success`, or along the first `always` when nothing succeeds.
 - "Compact stops" draws a station with one edge in and one `always` edge out as a stop on the track, unless it is the entry or is started from outside.
+
+## Long lines
+
+A line of more than 5 columns wraps into rows. The columns split evenly, so 13 become 5 + 4 + 4. The first row runs left to right, the next right to left, and so on. An edge between rows leaves its row at the far end and enters the next row at its start.
 
 ## Selection and keyboard
 

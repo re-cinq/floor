@@ -45,4 +45,19 @@ describe("GraphNode", () => {
 
     expect({ change: station?.getAttribute("data-change"), hidden: station?.getAttribute("aria-hidden") }).toEqual({ change: "removed", hidden: "true" });
   });
+
+  it("draws the retrospective marker's title inside its reserved title box", () => {
+    const titleBox = { minX: 340, minY: 341, maxX: 452, maxY: 357 };
+    const node = { id: "retrospective", x: 396, y: 300, width: 24, height: 24, ports: [], titleBox };
+    const model = { id: "retrospective", type: "marker" as const, outcomes: [], isEntry: false, isExit: true, isFail: false, hasProblem: false };
+
+    const { container } = render(
+      <svg>
+        <GraphNode node={node} model={model} height={24} isTerminal toneByEdge={new Map()} />
+      </svg>,
+    );
+    const title = [...container.querySelectorAll("text")].find((text) => text.textContent === "Retrospective");
+
+    expect({ x: title?.getAttribute("x"), y: title?.getAttribute("y") }).toEqual({ x: "396", y: "353" });
+  });
 });
