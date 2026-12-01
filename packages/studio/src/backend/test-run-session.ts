@@ -1,5 +1,6 @@
 // A local test run in flight: its folder, its snapshot of the collection and the visits the line's walk has opened so far.
 import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Report } from "@re-cinq/floor-contracts";
 import { endsRun, enforce, type Transition } from "@re-cinq/floor-assembly-lines";
@@ -74,6 +75,27 @@ export async function startTestRun(context: StudioContext, start: TestRunStart, 
 
   const startedAt = clock();
   const folder = await createRunFolder(workspace, runFolderName(lineId, startedAt));
+
+  const work = await openRun(context, start, { folder, startedAt, startItems, clock }).catch(async (error: unknown) => {
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  });
+
+  void trackStep(work, stepRun(work));
+
+  return sessionOf(work);
+}
+
+interface CreatedRun {
+  folder: string;
+  startedAt: Date;
+  startItems: TestRun["startItems"];
+  clock: () => Date;
+}
+
+async function openRun(context: StudioContext, start: TestRunStart, created: CreatedRun): Promise<RunWork> {
+  const { folder, startedAt, startItems, clock } = created;
+  const { collectionDir, lineId } = start;
   const snapshotDir = join(folder, SNAPSHOT_FOLDER);
 
   await snapshotCollection(collectionDir, folder);
@@ -83,9 +105,8 @@ export async function startTestRun(context: StudioContext, start: TestRunStart, 
   const work: RunWork = { id: randomUUID(), context, start, view, run, state, clock, startedAt: startedAt.toISOString(), cancelled: false, stepping: Promise.resolve(), timelineWrites: inOrder() };
 
   await noteInTimeline(work, { "at": startedAt.toISOString(), type: "run_started", line: lineId });
-  void trackStep(work, stepRun(work));
 
-  return sessionOf(work);
+  return work;
 }
 
 function sessionOf(work: RunWork): TestRunSession {

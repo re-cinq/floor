@@ -1,8 +1,8 @@
-import { chmodSync, existsSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ESCAPING_WRITER_COLLECTION, NOTES_WRITER_COLLECTION } from "./test-run.fixtures.js";
-import { endOf, idleOrMessage, LINKS_ITS_DRAFT, LINKS_ITS_NOTES_FOLDER, LOCKS_ITS_VISIT_FOLDER, refusalOf, RUN_FOLDER, SLEEPS_THEN_WRITES, startReviewLoopOnTides, untilAgentSpeaks, withTestRunSetup, WRITES_DRAFT } from "./test-run-session.fixtures.js";
+import { addFileTooDeepToSnapshot, endOf, idleOrMessage, LINKS_ITS_DRAFT, LINKS_ITS_NOTES_FOLDER, LOCKS_ITS_VISIT_FOLDER, refusalOf, RUN_FOLDER, SLEEPS_THEN_WRITES, startReviewLoopOnTides, untilAgentSpeaks, withTestRunSetup, WRITES_DRAFT } from "./test-run-session.fixtures.js";
 
 describe("startTestRun", () => {
   it("fails 001-write-1 with '\"draft\": ../../escape.md leaves the run folder' and settles review-loop as failed when the agent cannot be started", async () => {
@@ -81,6 +81,18 @@ describe("startTestRun", () => {
     },
     10_000,
   );
+});
+
+describe("a start that fails after its run folder is made", () => {
+  it("leaves the workspace empty and rejects when the collection cannot be copied after the run folder is made", async () => {
+    await withTestRunSetup(WRITES_DRAFT, async (setup) => {
+      addFileTooDeepToSnapshot(setup);
+
+      const error = await startReviewLoopOnTides(setup).then(() => "started", (cause: Error) => cause.message.slice(0, 27));
+
+      expect({ error, entries: readdirSync(setup.workspace) }).toEqual({ error: "ENAMETOOLONG: name too long", entries: [] });
+    });
+  });
 });
 
 describe("two starts in the same second", () => {

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { vi } from "vitest";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import type { ServerFrame } from "../protocol.js";
 import type { StandInAnswer } from "../test-run/stand-in-report.js";
@@ -56,6 +56,26 @@ export async function withTestRunSetup(script: string, body: (setup: TestRunSetu
     rmSync(scratch, { recursive: true, force: true });
     rmSync(collectionDir, { recursive: true, force: true });
   }
+}
+
+const PATH_MAX = 4095;
+const LIVE_PATH_MARGIN = 5;
+const NAME_MAX = 255;
+const LONG_FOLDER_LENGTH = 200;
+
+/** Adds a notes.md to the collection whose path is 5 characters under PATH_MAX where it lies, and over it once copied into the run folder's definitions folder. */
+export function addFileTooDeepToSnapshot({ collectionDir }: TestRunSetup): void {
+  const target = PATH_MAX - LIVE_PATH_MARGIN - collectionDir.length - 1;
+  const fileName = "notes.md";
+  const folders = ["review-loop"];
+
+  while (target - folders.join("/").length - fileName.length - 2 > NAME_MAX) folders.push("d".repeat(LONG_FOLDER_LENGTH));
+
+  const lastFolder = "e".repeat(target - folders.join("/").length - fileName.length - 2);
+  const path = join(collectionDir, ...folders, lastFolder, fileName);
+
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, "notes\n");
 }
 
 /** Resolves once the agent has said its first line, as the studio broadcast it. */
