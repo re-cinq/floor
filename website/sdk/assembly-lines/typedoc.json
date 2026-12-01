@@ -7,6 +7,8 @@
   "out": "../../.generated/assembly-lines",
   "intentionallyNotExported": [
     "agent-verdict.d.ts:Spoke",
-    "transition.d.ts:EndingTransition"
+    "bag.d.ts:ProducesLookup",
+    "transition.d.ts:EndingTransition",
+    "walk-graph.d.ts:KindLookup"
   ]
 }
