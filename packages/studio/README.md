@@ -26,21 +26,30 @@ node packages/studio/dist/cli.js path/to/collection
 ```
 
 ```
-floor-studio [dir] [--port <n>] [--host-key <name>]... [--no-open]
+floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open]
 ```
 
 | option | meaning |
 |---|---|
 | `dir` | The collection. Default: the current directory. A directory that does not exist is an error, exit 1 |
 | `--port <n>` | The port of the backend's socket on `127.0.0.1`. Default: a free one. The page's own port is always a free one |
+| `--floor-port <n>` | The port of the [test floor](#the-test-floor) on `127.0.0.1`. Default: a free one. A port that is taken stops the start with exit 1, naming the port |
 | `--host-key <name>` | A frontmatter key the host owns, accepted in an agent file and left out of its settings. Repeat it as often as needed. The `host_keys` of the collection's `floor-collection.yaml` count too, and are read again when that file changes. Studio reads its `groups` as well |
 | `--no-open` | Print the url and do not open a browser. Without it the studio waits 3 seconds and opens the default browser with `xdg-open`, `open` or `start`. It skips that when a page has connected by then, such as a tab left open from before a restart. Failing to open a browser is not an error |
 | `--help` | Print the usage and exit 0. A bad argument prints the usage to standard error and exits 2 |
 
-It prints one line, `floor-studio: <url>`. The url is the page's. What the page needs is in the fragment, which a browser does not send to a server:
+It prints the page's url as `floor-studio: <url>`. What the page needs is in the fragment, which a browser does not send to a server:
 
 ```
 http://127.0.0.1:<page port>/#socket=ws%3A%2F%2F127.0.0.1%3A<socket port>&token=<token>
+```
+
+Then it prints how a custom station's worker connects to the test floor:
+
+```
+floor-studio: test floor for custom stations:
+  export FLOOR_API_URL=http://127.0.0.1:<floor port>
+  export FLOOR_SERVICE_TOKEN=<token>
 ```
 
 When `dist/web` does not exist the page server answers a plain page saying the page is not built. It serves only files under `dist/web`, with `Cache-Control: no-store`. It refuses a path that leaves the folder, by `..`, by a percent-encoded `..` or by a symlink.
@@ -170,6 +179,25 @@ review-loop-20261127-141230/
 
 `durationMs` is the wall time between opened and reported. `agentDurationMs` and `costUsd` are what the agent stated, and are absent when it stated none.
 
+### The test floor
+
+The test floor stands in for the floor API, so a `kind: service` station's own worker, started however you start it, can be tested against a local test run. It is a plain HTTP server on `127.0.0.1` (`startTestFloor` in `src/backend/test-floor-server.ts`), started and closed with the command. Every request needs `Authorization: Bearer <token>`. The token is kept per collection in `.floor-studio/test-floor.json`, so a worker's env survives a restart; a missing or unreadable file gets a fresh token.
+
+A visit to a service station waits like a person's visit, with the same buttons, and also queues a `station_run.dispatch {visitId}` tagged `station:<station id>` (`src/test-floor/dispatch-queue.ts`; the `visitId` is a UUID). The run does not wait for the worker. When the visit ends without the worker's report (a person answered, or the run settled), the dispatch is dropped and the worker gets one `station_run.abort` instead. The queue follows the floor's rules:
+
+| Request | Answer |
+|---|---|
+| `POST /events/claim` `{tags, limit}` | 200 with up to `limit` events whose tags are all among `tags`, oldest first, each with `attempts`; 204 when there are none. A claimed event is not handed out again |
+| `POST /events/:id/ack` | 204; the event is never claimed again |
+| `POST /events/:id/fail` `{error, permanent}` | 204; the event is claimable again after the floor's backoff (1 s, 2 s, 4 s, up to 10 min), with `attempts` one higher. The 8th fail, or `permanent: true`, retires it |
+| `GET /station-runs/:visitId/brief`, service or visit token | 200 `VisitBrief` (`src/test-floor/visit-brief.ts`) with a fresh visit `token`. Value needs come first; a file need is stored as a blob and given as `url: <test floor>/blobs/<hash>`; a git need is given as `repoUrl` (the local checkout) at `ref: "HEAD"`. 404 `no station run "<id>" to dispatch` for a visit the test floor does not know, 409 `station run "<id>" is already done` once the visit was answered or its run stopped, and 409 with the reason when a need's file is gone or its checkout is not a git repository |
+| `GET /blobs/:hash`, service or visit token | 200 with the bytes and the stored content type. A visit token reads only the blobs its brief gave; anything else, and any hash that is not `sha256-<64 hex>`, is 404 `no blob "<hash>"` |
+| `POST /blobs`, service or visit token | 201 `{hash, size}`. The first content type stored for a hash is kept; none given is `application/octet-stream`. Over 64 MiB is 413, and nothing is stored |
+
+Ack and fail of an id the queue never gave answer 204 and change nothing. A claim is not taken back after 5 minutes, as the floor does, so a worker paused in a debugger keeps it. Every refusal is an RFC 9457 `application/problem+json` body, so the floor client reads it as a `FloorProblem`: 401 `missing or invalid bearer token` for a missing or wrong token, 403 for a visit token on a route outside its scope or on another visit, 400 for a body that is not a claim or a fail (with the schema's `errors`) or a malformed URL, 404 naming the routes a station uses for any other route, and 500 `An internal server error occurred` for anything unexpected. Reports are not served yet.
+
+Where it differs from the floor: a visit token is an opaque string that stays valid while Studio runs, not until the deadline; nothing enforces the brief's `deadlineMinutes` of 60; blobs are kept per collection in `.floor-studio/blobs/<hash>` and are not hashed again when read.
+
 ### The environment
 
 The sidebar lists the variables the settings name as `${NAME}`, with the files using each. A setting written that way shows as a chip, `env: NAME`. The studio does not fill it.
@@ -245,6 +273,8 @@ The backend writes files and starts processes, so no web page may reach it. Thre
 - A browser always sends an `Origin`. A socket that has one is accepted only when it is in the `origins` list given to `startStudio`. The shell passes the origin of its own page, as `127.0.0.1` and as `localhost` on the same port. Any other origin is refused with 403, whatever the token. A client that sends no `Origin` is not a browser, and the token is enough.
 
 A refused upgrade gets no socket at all.
+
+The test floor follows the same rules: it listens on `127.0.0.1` only, refuses to start without a token, and compares the bearer token in constant time.
 
 ## Change watching
 

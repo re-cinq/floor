@@ -13,6 +13,7 @@ import { testListHandler, type TestListRequest } from "./test-list-requests.js";
 import { testLastHandler, type TestLastRequest } from "./test-last-requests.js";
 import { folderListHandler, testEventHandler, folderOpenHandler, testCancelHandler, testPreviewHandler, testReadHandler, testReportHandler, testStartHandler, type FolderListRequest, type TestEventRequest, type FolderOpenRequest, type TestCancelRequest, type TestPreviewRequest, type TestReadRequest, type TestReportRequest, type TestStartRequest } from "./test-run-requests.js";
 import type { TestRunSession } from "./test-run-session.js";
+import type { DispatchQueue } from "../test-floor/dispatch-queue.js";
 import type { RunRecord, RunTranscript } from "../run/run-records.js";
 
 export interface StudioContext {
@@ -34,6 +35,8 @@ export interface StudioContext {
   testRuns: Map<string, TestRunSession>;
   /** Environment laid over the studio's own for each started process. */
   runEnv?: Record<string, string>;
+  /** The test floor's queue: a service visit's dispatch waits there for the user's own worker. */
+  testFloor: DispatchQueue;
   /** Sends a frame to every open socket. */
   broadcast(frame: ServerFrame): void;
   /** Opens a folder in the desktop's file manager. */

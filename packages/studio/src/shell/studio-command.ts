@@ -1,14 +1,23 @@
 // The `floor-studio` command without the process around it: arguments in, an exit code or a running studio out.
+import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
+import { createBlobStore } from "../test-floor/blob-store.js";
+import { createVisitTokens } from "../test-floor/visit-tokens.js";
 import { startStudio } from "../backend/start-studio.js";
+import { startTestFloor } from "../backend/test-floor-server.js";
+import { storeFolderIn } from "../backend/store-folder.js";
+import { testFloorToken } from "../backend/test-floor-token.js";
 import { parseStudioArguments, type RunArguments } from "./arguments.js";
 import { pageUrl } from "./page-url.js";
 import { startPageServer } from "./static-files.js";
 
-export const USAGE = `floor-studio [dir] [--port <n>] [--host-key <name>]... [--no-open]
+const TOKEN_BYTES = 32;
+
+export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open]
 
   dir               the collection: one folder a line, with its assembly-line.yaml and agents/. Default: the current directory
   --port <n>        the port of the backend's socket on 127.0.0.1. Default: a free one
+  --floor-port <n>  the port of the test floor custom-station workers connect to, on 127.0.0.1. Default: a free one
   --host-key <name> a frontmatter key the host owns, accepted in an agent file; as often as needed
   --no-open         print the url and do not open a browser. Without it a browser opens after 3 seconds, unless a page
                     (such as a tab left open from before a restart) has connected by then
@@ -56,19 +65,28 @@ function refused(shell: Shell, exitCode: number, ...lines: string[]): Outcome {
 }
 
 async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
+  const dir = resolve(given.dir);
   const page = await startPageServer(shell.pageDir);
   // Only the page's own origin may use the socket, whether the browser shows it as 127.0.0.1 or localhost.
-  const studio = await startStudio({ dir: resolve(given.dir), port: given.port, hostKeys: given.hostKeys, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost")] }).catch(async (cause: Error) => {
-    await page.close();
-    throw cause;
-  });
+  const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost")] }).catch(closing(page));
+  const floorToken = await testFloorToken(dir).catch(closing(page, studio));
+  const blobs = createBlobStore(await storeFolderIn(dir, "blobs").catch(closing(page, studio)));
+  const tokens = createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex"));
+  const floor = await startTestFloor({ port: given.floorPort, token: floorToken, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs }).catch(closing(page, studio));
   const url = pageUrl({ origin: page.origin, socket: studio.url, token: studio.token });
 
-  shell.out(`floor-studio: ${url}`);
+  [`floor-studio: ${url}`, "floor-studio: test floor for custom stations:", `  export FLOOR_API_URL=${floor.url}`, `  export FLOOR_SERVICE_TOKEN=${floorToken}`].forEach((line) => shell.out(line));
   const opening = given.open ? setTimeout(() => studio.pageCount() === 0 && shell.openBrowser(url), shell.pageWaitMs) : undefined;
 
   return { running: { pageUrl: url, close: async () => {
     clearTimeout(opening);
-    await Promise.all([studio.close(), page.close()]);
+    await Promise.all([studio.close(), page.close(), floor.close()]);
   } } };
+}
+
+function closing(...servers: { close(): Promise<void> }[]): (cause: Error) => Promise<never> {
+  return async (cause) => {
+    await Promise.all(servers.map((server) => server.close()));
+    throw cause;
+  };
 }

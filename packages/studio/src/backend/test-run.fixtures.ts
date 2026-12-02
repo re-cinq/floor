@@ -137,3 +137,39 @@ export const ESCAPING_WRITER_COLLECTION: readonly CollectionFile[] = reviewLoopD
 
 /** The review-loop collection whose draft-writer produces draft at notes/draft.md. */
 export const NOTES_WRITER_COLLECTION: readonly CollectionFile[] = reviewLoopDraftingAt("notes/draft.md");
+
+const SERVICE_LINE = `line:
+  id: service-line
+  entry: build
+  exit: done
+  fail: stopped
+  nodes:
+    - id: build
+      station: builder
+    - id: done
+    - id: stopped
+  edges:
+    - from: build
+      to: done
+      on: success
+    - from: build
+      to: stopped
+      on: failed
+stations:
+  builder:
+    description: A worker of yours builds the digest.
+    kind: service
+    outcomes:
+      - success
+      - failed
+    needs: []
+    produces: []
+`;
+
+/** A collection whose line service-line opens with the service station builder, reporting success or failed. */
+export const SERVICE_LINE_COLLECTION: readonly CollectionFile[] = [{ path: "service-line/assembly-line.yaml", text: SERVICE_LINE }];
+
+/** The service-line collection whose node build is also answered by the event build.done with status ok, outcome success. */
+export const SERVICE_EVENT_COLLECTION: readonly CollectionFile[] = [
+  { path: "service-line/assembly-line.yaml", text: SERVICE_LINE.replace("      station: builder\n", "      station: builder\n      reports:\n        - on: build.done\n          when:\n            status: ok\n          outcome: success\n") },
+];

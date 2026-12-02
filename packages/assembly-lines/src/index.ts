@@ -44,7 +44,9 @@ export {
 } from "./prompt-parameters.js";
 export { downstreamOf } from "./line-graph.js";
 export { EXEMPT_NEEDS, coverageContextOf, needCoverage, needMissesOf, type NeedContext, type NeedCoverage } from "./line-needs.js";
-export { DISPATCH_EVENT, REPORTED_EVENT, RUN_SETTLED_EVENT } from "./event-names.js";
+export { BYTES_PER_MIB, MAX_BLOB_BYTES, blobHashOf, wasGivenBlob } from "./blob-access.js";
+export { MAX_EVENT_ATTEMPTS, backoffMs } from "./event-retry.js";
+export { DISPATCH_EVENT, REPORTED_EVENT, RUN_SETTLED_EVENT, WORKER_EVENT_NAMES } from "./event-names.js";
 export { nodeEvents, type AnsweredBy, type CollectionLine, type NodeEvents, type OutcomeTarget, type Raised, type StartOrigin, type StartedBy } from "./node-events.js";
 export { answersOf, matchesWhen, startsOn, type Answer, type Payload } from "./event-match.js";
 export { bagOf, type ProducingVisit } from "./bag.js";

@@ -1,13 +1,13 @@
 export { createPool, migrate, schemaVersion, type PgPool, type PoolClient } from "./pg.js";
 export {
   EventStore,
-  backoffMs,
   type EnqueueInput,
   type FloorEvent,
   type EventStoreDeps,
   type EventsFeedFilter,
   type EventsFeedPage,
 } from "./events.js";
+export { backoffMs } from "@re-cinq/floor-assembly-lines";
 export { EVENT_RETENTION_MS, reapSettledRunEvents } from "./events-retention.js";
 export { DatabaseProbe, PROBE_TIMEOUT_MS } from "./database-probe.js";
 export { acquireLease, type Lease } from "./lease.js";
