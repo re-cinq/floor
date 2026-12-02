@@ -19,7 +19,7 @@ Each item has a name and four fields.
 | `by` | Who put the item in the bag. The name of the event that started the run, `line` for one of the line's files, or the id of the visit that produced it. |
 | `sha` | `git` only. What the branch pointed at when the item was written. |
 
-A produce's `enum` limits the values a `value` item may hold, and its `description` tells a person what to fill in. See [Station](/floor/concepts/station/#describing-what-a-person-fills-in).
+A produce's `enum` limits the values a `value` item may hold, and its `description` tells a person what to fill in. A report with another value is refused. See [Station](/floor/concepts/station/#describing-what-a-person-fills-in).
 
 ```yaml
 produces:

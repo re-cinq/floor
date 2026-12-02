@@ -114,6 +114,17 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 | `POST /events/claim` | A worker claims dispatches for the `tags` it offers | service |
 | `POST /events/{id}/ack`, `POST /events/{id}/fail` | Settles a claimed event, or requeues it | service |
 
+A report from station `reviewer`, whose `review_mode` has `enum: [links_only, whole_diff]`, that gives `"review_mode": "full"` is refused, and nothing is queued:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "review_mode cannot be full: station reviewer allows links_only, whole_diff"
+}
+```
+
 ## Blobs
 
 | Route | What it does | Who |

@@ -45,7 +45,7 @@ export function enumValueRefusalOf(stationId: string, { produces }: StationBody,
   const valueOutputs = produces.filter(({ kind }) => kind === "value");
 
   for (const { name, enum: allowed } of valueOutputs) {
-    if (allowed && name in produced && !allowed.includes(produced[name])) return `${name} cannot be ${produced[name]}: station ${stationId} allows ${allowed.join(", ")}`;
+    if (allowed && Object.hasOwn(produced, name) && !allowed.includes(produced[name])) return `${name} cannot be ${produced[name]}: station ${stationId} allows ${allowed.join(", ")}`;
   }
 
   return undefined;

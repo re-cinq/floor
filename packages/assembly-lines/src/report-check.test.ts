@@ -120,4 +120,10 @@ describe("enumValueRefusalOf", () => {
   it("returns undefined when no produced values are given", () => {
     expect(enumValueRefusalOf("reviewer", reviewer)).toBeUndefined();
   });
+
+  it.each(["toString", "constructor"])("returns undefined when enum produce named %s is left out of an empty produced", (name) => {
+    const inheritedName: StationBody = { ...reviewer, produces: [{ name, kind: "value", enum: ["yes", "no"] }] };
+
+    expect(enumValueRefusalOf("reviewer", inheritedName, {})).toBeUndefined();
+  });
 });
