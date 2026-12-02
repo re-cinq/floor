@@ -154,3 +154,38 @@ stations:
   },
   WORKER_COLLECTION[1],
 ];
+
+export const DESCRIBED_OUTCOMES_COLLECTION: CollectionFile[] = [
+  {
+    path: "flow/assembly-line.yaml",
+    text: `line:
+  id: flow
+  entry: work
+  exit: done
+  nodes:
+    - id: work
+      station: work
+    - id: done
+  edges:
+    - from: work
+      to: done
+      on: links_only
+    - from: work
+      to: done
+      on: whole_diff
+stations:
+  work:
+    description: Works the ticket.
+    kind: agent
+    agent_definition: worker
+    outcomes:
+      - links_only
+      - whole_diff
+    outcome_descriptions:
+      links_only: Only the links in the docs changed; check they resolve.
+    needs: []
+    produces: []
+`,
+  },
+  WORKER_COLLECTION[1],
+];

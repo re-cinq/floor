@@ -1,7 +1,7 @@
 ---
 title: The floor-studio command
 description: A local page that draws a collection's assembly lines, runs one agent station on your machine, and tests a whole line locally.
-wordBudget: 380
+wordBudget: 415
 sidebar:
   order: 4
 ---
@@ -43,4 +43,22 @@ Runs and typed needs are kept in `.floor-studio/` in the collection, which ignor
 
 Test locally runs the line as saved on disk. The start screen shows the bag at start, with your last values, and a workspace folder. Browse opens the typed folder, else home; type to filter, Tab completes. Start copies the definitions into `<workspace>/<line>-<UTC time>/` (`-2` and on when taken) and runs agents with your `claude`; the floor's routing picks each step.
 
-A station Studio cannot run waits under Waiting for you: a button per outcome, a form when the next node reads what the station produces (a file pasted or picked), and a button per answering event. The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. The line lists its test runs, past ones too, with their bag; the sidebar counts running ones.
+A station Studio cannot run waits under Waiting for you, below its `description`. An outcome whose next node reads what the station produces gets a box with its fields (a file pasted or picked); the other outcomes share a row, and an answering event gets a button. A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and an outcome's description sits in its box or shows on hover:
+
+```yaml
+reviewer:
+  kind: human
+  description: Reads the change and decides how deep the review goes.
+  outcomes: [links_only, superseded]
+  outcome_descriptions:
+    links_only: Only the links changed; check they resolve.
+    superseded: A newer change replaces this one.
+  needs: []
+  produces:
+    - name: review_mode
+      kind: value
+      description: How much of the change the reviewer reads.
+      enum: [links_only, whole_diff]
+```
+
+The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. The line lists its test runs, past ones too, with their bag; the sidebar counts running ones.

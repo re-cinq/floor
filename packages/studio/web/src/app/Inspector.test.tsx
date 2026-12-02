@@ -3,13 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Inspector from "./Inspector";
-import { nodeView } from "./inspector.fixtures";
-
-function listedEntries(panel: string, list: string): (string | null)[] {
-  const listItems = within(within(screen.getByRole("tabpanel", { name: panel })).getByRole("list", { name: list })).getAllByRole("listitem");
-
-  return listItems.map((listItem) => listItem.textContent);
-}
+import { listedEntries, nodeView } from "./inspector.fixtures";
 
 const workNode = nodeView({
   id: "work",

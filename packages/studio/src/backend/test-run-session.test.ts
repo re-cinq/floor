@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { startTestRun } from "./test-run-session.js";
-import { PINNED_REVIEWER_COLLECTION } from "./test-run.fixtures.js";
+import { PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
 import {
   endOf,
   EXITS_WITH_3,
@@ -181,6 +181,35 @@ describe("report", () => {
     },
     10_000,
   );
+
+  it("refuses review_feedback huge at 002-review-1 with the enum sentence and leaves review-loop waiting", async () => {
+    const enumeratedFeedback = REVIEW_LOOP_COLLECTION.map((file) => ({
+      ...file,
+      text: file.text.replace(
+        "      - name: review_feedback\n        kind: value\n",
+        "      - name: review_feedback\n        kind: value\n        enum: [minor, major]\n",
+      ),
+    }));
+
+    await withTestRunSetup(
+      WRITES_DRAFT,
+      async (setup) => {
+        const session = await startReviewLoopOnTides(setup);
+
+        await session.idle();
+
+        expect(await refusalOf(session, "002-review-1", { outcome: "approved", produced: { review_feedback: "huge" } })).toEqual({
+          refusal: "review_feedback cannot be huge: station reviewer allows minor, major",
+          status: "waiting",
+          visits: [
+            ["001-write-1", "success"],
+            ["002-review-1", null],
+          ],
+        });
+      },
+      enumeratedFeedback,
+    );
+  }, 10_000);
 
   it("stays idle and waiting at 002-review-1 after outcome rejected is refused", async () => {
     await withTestRunSetup(WRITES_DRAFT, async (setup) => {

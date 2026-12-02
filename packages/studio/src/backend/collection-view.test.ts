@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { textVersion } from "./agent-file-text.js";
 import { collectionView } from "./collection-view.js";
-import { PLAN_WRITE_COLLECTION, TYPO_COLLECTION, WORKER_COLLECTION, WRITE_REVIEW_COLLECTION, agentMarkdown, lineYaml } from "./collection-view.fixtures.js";
+import { DESCRIBED_OUTCOMES_COLLECTION, PLAN_WRITE_COLLECTION, TYPO_COLLECTION, WORKER_COLLECTION, WRITE_REVIEW_COLLECTION, agentMarkdown, lineYaml } from "./collection-view.fixtures.js";
 
 const [FLOW_LINE, WORKER_AGENT] = WORKER_COLLECTION;
 
@@ -34,6 +34,17 @@ describe("collectionView", () => {
       produces: [],
       agentDefinition: "worker",
     });
+  });
+
+  it("shows the description of outcome links_only on its node", () => {
+    expect(onlyLine(DESCRIBED_OUTCOMES_COLLECTION).nodes[0]).toMatchObject({
+      outcomes: ["links_only", "whole_diff"],
+      outcomeDescriptions: { links_only: "Only the links in the docs changed; check they resolve." },
+    });
+  });
+
+  it("leaves outcomeDescriptions off node work when its station describes no outcome", () => {
+    expect(onlyLine(WORKER_COLLECTION).nodes[0]).not.toHaveProperty("outcomeDescriptions");
   });
 
   it("names node review as a reader of the draft that node write produces", () => {

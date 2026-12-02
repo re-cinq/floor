@@ -8,9 +8,17 @@ export default function StationPanel({ node }: { node: NodeView }) {
     <>
       {node.description && <p>{node.description}</p>}
       <LabelledList label="Needs" entries={node.needs.map((need) => `${need.name}: ${coverageSentence(need.coverage)}`)} />
-      <LabelledList label="Produces" entries={node.produces.map(({ name, readBy }) => (readBy.length ? `${name}: read by ${readBy.join(", ")}` : name))} />
-      <LabelledList label="Outcomes" entries={node.outcomes} />
+      <LabelledList label="Produces" entries={node.produces.map(produceEntry)} />
+      <LabelledList label="Outcomes" entries={node.outcomes.map((outcome) => described(outcome, node.outcomeDescriptions?.[outcome]))} />
     </>
   );
+}
+
+function produceEntry({ name, readBy, description }: NodeView["produces"][number]): string {
+  return described(readBy.length ? `${name}: read by ${readBy.join(", ")}` : name, description);
+}
+
+function described(text: string, description: string | undefined): string {
+  return description ? `${text} — ${description}` : text;
 }
 

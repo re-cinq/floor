@@ -35,6 +35,7 @@ export interface NodeView {
   /** Absent when the line's file does not define the station. */
   kind?: StationKind;
   description?: string;
+  outcomeDescriptions?: Record<string, string>;
   outcomes: string[];
   needs: NodeNeed[];
   produces: NodeProduce[];

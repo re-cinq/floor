@@ -2,22 +2,22 @@ import { describe, expect, it } from "vitest";
 import { standInActionsOf } from "./stand-in-actions.js";
 import { humanApprovalLine, reviewLoopLine } from "./test-run.fixtures.js";
 
+const approvedAction = {
+  kind: "report",
+  outcome: "approved",
+  fields: [],
+  others: [{ name: "review_feedback", kind: "value", required: false }],
+};
+const changesRequestedAction = {
+  kind: "report",
+  outcome: "changes_requested",
+  fields: [{ name: "review_feedback", kind: "value", required: true }],
+  others: [],
+};
+
 describe("standInActionsOf", () => {
   it("offers review a plain approved with review_feedback as an optional other output, and a changes_requested asking for required review_feedback", () => {
-    expect(standInActionsOf(reviewLoopLine, "review")).toEqual([
-      {
-        kind: "report",
-        outcome: "approved",
-        fields: [],
-        others: [{ name: "review_feedback", kind: "value", required: false }],
-      },
-      {
-        kind: "report",
-        outcome: "changes_requested",
-        fields: [{ name: "review_feedback", kind: "value", required: true }],
-        others: [],
-      },
-    ]);
+    expect(standInActionsOf(reviewLoopLine, "review")).toEqual([approvedAction, changesRequestedAction]);
   });
 
   it("offers approve the event release.answered with decision approved and with decision rejected, and an escalated with no fields and no other outputs", () => {
@@ -25,6 +25,23 @@ describe("standInActionsOf", () => {
       { kind: "event", outcome: "approved", event: "release.answered", payload: { decision: "approved" } },
       { kind: "event", outcome: "rejected", event: "release.answered", payload: { decision: "rejected" } },
       { kind: "report", outcome: "escalated", fields: [], others: [] },
+    ]);
+  });
+
+  it("carries the description of an outcome that has one and none on an outcome without", () => {
+    const reviewer = reviewLoopLine.stations.get("reviewer");
+    if (reviewer === undefined) throw new Error("fixture has no reviewer");
+    const describedLine = {
+      ...reviewLoopLine,
+      stations: new Map([
+        ...reviewLoopLine.stations,
+        ["reviewer", { ...reviewer, outcomeDescriptions: { approved: "The draft can go out as it is." } }],
+      ]),
+    };
+
+    expect(standInActionsOf(describedLine, "review")).toEqual([
+      { ...approvedAction, description: "The draft can go out as it is." },
+      changesRequestedAction,
     ]);
   });
 });

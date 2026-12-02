@@ -93,4 +93,32 @@ describe("outcomeFieldsOf", () => {
   ])("asks $asks when edit reports $outcome: $why", ({ outcome, fields }) => {
     expect(outcomeFieldsOf(publishLine, "edit", outcome)).toEqual(fields);
   });
+
+  it("carries the description and enum of notes when edit reports archive", () => {
+    const editor = publishLine.stations.get("editor")!;
+    const describedLine: TestLine = {
+      ...publishLine,
+      stations: new Map(publishLine.stations).set("editor", {
+        ...editor,
+        produces: [
+          {
+            name: "notes",
+            kind: "value",
+            description: "What changed since the last draft.",
+            enum: ["minor", "major"],
+          },
+        ],
+      }),
+    };
+
+    expect(outcomeFieldsOf(describedLine, "edit", "archive")).toEqual([
+      {
+        name: "notes",
+        kind: "value",
+        required: false,
+        description: "What changed since the last draft.",
+        enum: ["minor", "major"],
+      },
+    ]);
+  });
 });

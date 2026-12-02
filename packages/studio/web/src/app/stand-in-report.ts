@@ -7,6 +7,8 @@ export interface ReportField {
   kind: "value" | "file";
   required: boolean;
   path?: string;
+  description?: string;
+  enum?: string[];
 }
 
 export interface StandInAnswer {

@@ -16,11 +16,10 @@ export interface StandInAnswer {
 export function standInReport(line: TestLine, nodeId: string, answer: StandInAnswer): Report {
   const { node, station } = stationAt(line, nodeId);
   const { outcome } = answer;
-  checkReport({ line: line.body, nodeId, stationOf: () => station, report: { outcome } });
+  const produced = enteredProduces(station.produces, answer.produced);
+  checkReport({ line: line.body, nodeId, stationOf: () => station, report: { outcome, produced } });
   enforceRequiredFieldsEntered(line, nodeId, answer);
   enforceSuppliedFilesAreDeclared(node, station, answer);
-
-  const produced = enteredProduces(station.produces, answer.produced);
 
   return Object.keys(produced).length === 0 ? { outcome } : { outcome, produced };
 }
