@@ -79,6 +79,6 @@ function withFiles(report: Report, files: Record<string, string>): Report {
   return Object.keys(produced).length > 0 ? { ...report, produced } : report;
 }
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

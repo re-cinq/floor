@@ -48,7 +48,8 @@ export function routeEvent(event: Pick<FloorEvent, "name" | "payload">): Route {
   return routeRunEvent(event.payload);
 }
 
-function routeReported(payload: unknown): Route {
+// Shared with the door that takes a report, so a malformed one is refused in the same words either way.
+export function routeReported(payload: unknown): Extract<Route, { kind: "report" | "invalid" }> {
   const parsed = reportedPayload.safeParse(payload);
 
   if (!parsed.success) return { kind: "invalid", reason: `station_run.reported: ${reasonOf(parsed.error)}` };
