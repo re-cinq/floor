@@ -1,13 +1,16 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { z } from "zod";
-import { scheduleOfTick } from "@floor/store";
+import { enforce, scheduleOfTick, type LineBody, type StationBody, type Visit } from "@floor/store";
+import { reportRefusalOf } from "@re-cinq/floor-assembly-lines";
+import type { Report } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
 import { VISITS_TOO, type Credentials } from "../auth.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, forbidden, notFound } from "../problem.js";
 import { claimEventsSchema, enqueueEventSchema, failEventSchema } from "../schemas.js";
+import { routeReported } from "../engine/route.js";
 import { WORKER_EVENT_NAMES } from "../worker-events.js";
 
 
@@ -54,23 +57,59 @@ async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
   if (!parsed.success) return badRequest(toolkit, "invalid event", parsed.errors);
   const credentials = request.auth.credentials as Credentials;
-  const guarded = guardVisitPost(credentials, parsed.value) ?? guardTick(parsed.value) ?? guardInternal(parsed.value);
+  const guarded = guardPost(credentials, parsed.value);
 
   if (guarded) return forbidden(toolkit, guarded);
-  const runId = parsed.value.runId ?? (await runOfReportedVisit(deps, parsed.value));
-  const event = await deps.events.enqueue({ ...parsed.value, runId });
+  const visit = await reportedVisit(deps, parsed.value);
+  const refusal = await refusalOfReport(deps, visit, parsed.value.payload);
+
+  if (refusal) return refusal(toolkit);
+  const event = await deps.events.enqueue({ ...parsed.value, runId: parsed.value.runId ?? visit?.runId });
 
   return toolkit.response(event).code(HTTP_CREATED);
 }
 
 // A report names its visit, not its run; stamping the run keeps it in that run's own trail of events.
-async function runOfReportedVisit(deps: Deps, event: { name: string; payload: Record<string, unknown> }): Promise<string | undefined> {
+async function reportedVisit(deps: Deps, event: { name: string; payload: Record<string, unknown> }): Promise<Visit | null | undefined> {
   const visitId = z.uuid().safeParse(event.payload.visitId);
 
   if (event.name !== "station_run.reported" || !visitId.success) return undefined;
-  const visit = await deps.runs.visit(visitId.data);
 
-  return visit?.runId;
+  return deps.runs.visit(visitId.data);
+}
+
+type Answer = (toolkit: ResponseToolkit) => ReturnType<ResponseToolkit["response"]>;
+
+// The station a visit was pinned to says which outcomes it may report; a report outside them is refused at the door.
+async function refusalOfReport(deps: Deps, visit: Visit | null | undefined, payload: Record<string, unknown>): Promise<Answer | null> {
+  if (visit === undefined) return null;
+  if (visit === null) return (toolkit) => notFound(toolkit, `no visit "${String(payload.visitId)}"`);
+  const route = routeReported(payload);
+
+  if (route.kind === "invalid") return (toolkit) => badRequest(toolkit, route.reason);
+  const reason = await reportReasonOf(deps, visit, route.report);
+
+  return reason === undefined ? null : (toolkit) => badRequest(toolkit, reason);
+}
+
+async function reportReasonOf(deps: Deps, visit: Visit, report: Report): Promise<string | undefined> {
+  const [station, run] = await Promise.all([stationOfVisit(deps, visit), deps.runs.get(visit.runId)]);
+
+  enforce(run, `run "${visit.runId}" is gone`);
+  const line = await deps.definitions.byHash<LineBody>("line", run.lineId, run.lineHash);
+
+  enforce(line, `line "${run.lineId}" is gone`);
+
+  return reportRefusalOf({ line: line.body, nodeId: visit.nodeId, stationOf: () => station, report });
+}
+
+async function stationOfVisit(deps: Deps, visit: Visit): Promise<StationBody | undefined> {
+  if (!visit.stationHash) return undefined;
+  const station = await deps.definitions.byHashOnly<StationBody>("station", visit.stationHash);
+
+  enforce(station, `station "${visit.stationHash}" is gone`);
+
+  return station.body;
 }
 
 async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -100,6 +139,10 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   await (failure.permanent ? deps.events.deadLetter(id, failure.error) : deps.events.fail(id, failure.error));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
+}
+
+function guardPost(credentials: Credentials, event: { name: string; payload: Record<string, unknown> }): string | null {
+  return guardVisitPost(credentials, event) ?? guardTick(event) ?? guardInternal(event);
 }
 
 // A run a tick starts is remembered as started by that schedule, so only the schedule itself posts one.

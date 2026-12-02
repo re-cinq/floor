@@ -30,6 +30,10 @@ export class Floor {
     await this.client.events.fail(eventId, error);
   }
 
+  async deadLetter(eventId: string, error: string): Promise<void> {
+    await this.client.events.deadLetter(eventId, error);
+  }
+
   /** Null when the visit is already done, or gone: a dispatch delivered again after its visit reported. */
   async brief(visitId: string): Promise<VisitBrief | null> {
     const outcome = await this.client.stationRuns.brief(visitId);

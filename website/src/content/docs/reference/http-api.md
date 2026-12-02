@@ -109,7 +109,7 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 
 | Route | What it does | Who |
 | --- | --- | --- |
-| `POST /events` | Posts an event. A visit token may post only `station_run.reported` for its own visit. `403` for a `schedule.<name>.tick`, which only the schedule posts, and for an `internal.*` event, which only the floor posts | service, visit |
+| `POST /events` | Posts an event. A visit token may post only `station_run.reported` for its own visit. `403` for a `schedule.<name>.tick`, which only the schedule posts, and for an `internal.*` event, which only the floor posts. A `station_run.reported` is checked at once and queues nothing when refused: `404` with `no visit "<id>"` for a visit the floor does not have, `400` with `station_run.reported: <reason>` for a payload that is not a report, and `400` with the reason when the node is not in the line (`node <id> is not in the line`), is a marker (`node <id> names no station, so it takes no report`), or when the outcome or a produced name is not one the station declares. A missing need is not checked here, because it depends on the run's bag, so it is refused when the next node opens | service, visit |
 | `GET /events`, `GET /events/{id}` | The feed, which needs `since`, `name`, `run` or `station-run`, and one event | service |
 | `POST /events/claim` | A worker claims dispatches for the `tags` it offers | service |
 | `POST /events/{id}/ack`, `POST /events/{id}/fail` | Settles a claimed event, or requeues it | service |

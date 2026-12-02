@@ -42,6 +42,7 @@ export {
   runParameters,
   type DeclaredParameter,
 } from "./prompt-parameters.js";
+export { checkReport, reportRefusalOf } from "./report-check.js";
 export { downstreamOf } from "./line-graph.js";
 export { EXEMPT_NEEDS, coverageContextOf, needCoverage, needMissesOf, type NeedContext, type NeedCoverage } from "./line-needs.js";
 export { DISPATCH_EVENT, REPORTED_EVENT, RUN_SETTLED_EVENT } from "./event-names.js";
