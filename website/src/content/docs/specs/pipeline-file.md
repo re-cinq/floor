@@ -201,7 +201,7 @@ An entry of `produces`:
 | `path` | string | no | Agent stations only. The file the agent writes, relative to `/workspace`. |
 | `from` | `output` | no | Agent stations only. The file is everything the agent said last. For kind `file`, and with no `path`. |
 | `description` | string | no | What the item holds, for a person who fills it in or reads it. The floor does not act on it, and changing it makes no new version. |
-| `enum` | list of string | no | `value` items only. The values the item may hold. |
+| `enum` | list of string | no | `value` items only. The values the item may hold. A report that gives another value is refused. |
 
 <!-- /generated -->
 

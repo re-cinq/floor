@@ -30,8 +30,23 @@ function outcomeRefusalOf(nodeId: string, stationId: string, { outcomes }: Stati
   return outcomes.includes(outcome) ? undefined : `${nodeId} cannot report ${outcome}: its station ${stationId} has the outcomes ${outcomes.join(", ")}`;
 }
 
-function producedRefusalOf(stationId: string, { produces }: StationBody, { produced }: Report): string | undefined {
+function producedRefusalOf(stationId: string, station: StationBody, report: Report): string | undefined {
+  return undeclaredRefusalOf(stationId, station, report) ?? enumValueRefusalOf(stationId, station, report.produced);
+}
+
+function undeclaredRefusalOf(stationId: string, { produces }: StationBody, { produced }: Report): string | undefined {
   const undeclared = Object.keys(produced ?? {}).find((name) => !produces.some((output) => output.name === name));
 
   return undeclared === undefined ? undefined : `${undeclared} is not an output of station ${stationId}`;
+}
+
+/** The reason a produced value is outside its output's enum, or undefined when every one is allowed. */
+export function enumValueRefusalOf(stationId: string, { produces }: StationBody, produced: Record<string, string> = {}): string | undefined {
+  const valueOutputs = produces.filter(({ kind }) => kind === "value");
+
+  for (const { name, enum: allowed } of valueOutputs) {
+    if (allowed && name in produced && !allowed.includes(produced[name])) return `${name} cannot be ${produced[name]}: station ${stationId} allows ${allowed.join(", ")}`;
+  }
+
+  return undefined;
 }

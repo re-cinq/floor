@@ -134,7 +134,7 @@ function produceOf(object: ObjectOf) {
     path: z.string().describe("Agent stations only. The file the agent writes, relative to `/workspace`.").optional(),
     from: z.literal("output").describe("Agent stations only. The file is everything the agent said last. For kind `file`, and with no `path`.").optional(),
     description: z.string().describe("What the item holds, for a person who fills it in or reads it. The floor does not act on it, and changing it makes no new version.").optional(),
-    enum: z.array(z.string()).describe("`value` items only. The values the item may hold.").optional(),
+    enum: z.array(z.string()).describe("`value` items only. The values the item may hold. A report that gives another value is refused.").optional(),
   }).refine((produce) => !produce.from || (produce.kind === "file" && !produce.path), { message: "from: output is for a file, and takes no path" }).superRefine((produce, context) => {
     const refusal = enumRefusalOf(produce);
     if (refusal) context.addIssue({ code: "custom", message: refusal });

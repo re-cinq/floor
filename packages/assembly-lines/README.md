@@ -91,6 +91,8 @@ nodeEvents(line, line.nodes[0], [], bodies);
 
 `reportRefusalOf` takes the same arguments and returns that reason, or `undefined` for a report that is right, so a caller that answers a refusal needs no `try`. A `stationOf` that returns `undefined` is read as a node with no station.
 
+A value outside a `value` produce's `enum` is refused with `<name> cannot be <value>: station <id> allows <a>, <b>`. `enumValueRefusalOf` is that one check, exported.
+
 Missing required needs are not its job. They depend on the run's bag, so the caller checks them.
 
 ### Placeholders of a prompt

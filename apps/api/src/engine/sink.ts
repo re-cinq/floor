@@ -1,5 +1,5 @@
 // The sink (docs/assembly_run_storage.md, "The agent kind runs on the ai-agent-subsystem"): each event the pod's supervisor posts becomes a record, and the one that ends the visit becomes its report.
-import { readAgentVerdict, requiredVerdict } from "@re-cinq/floor-assembly-lines";
+import { enumValueRefusalOf, readAgentVerdict, requiredVerdict } from "@re-cinq/floor-assembly-lines";
 import { enforce, type RecordKind, type Report, type StationBody, type Visit } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { pricedBy } from "./pricing.js";
@@ -70,8 +70,10 @@ export class Sink {
     const verdict = readAgentVerdict(said, station.body.outcomes);
     const required = requiredVerdict(verdict, station.body);
     const produced = { ...declaredValues(station.body, verdict.produced), ...(await this.allFilesOf(visit.id, station.body, said)) };
+    const refusal = enumValueRefusalOf(station.id, station.body, produced);
     const unproduced = verdict.spoke === "marker" ? [] : missingFiles(station.body, produced);
 
+    if (refusal) return { outcome: "failed", error: refusal };
     if (unproduced.length > 0) return { outcome: "failed", error: silentFailure(unproduced) };
     if (required !== verdict) return { outcome: required.outcome, error: required.error };
 

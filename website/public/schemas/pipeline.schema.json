@@ -410,7 +410,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "`value` items only. The values the item may hold."
+                  "description": "`value` items only. The values the item may hold. A report that gives another value is refused."
                 }
               },
               "required": [

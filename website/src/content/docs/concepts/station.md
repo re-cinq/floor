@@ -50,6 +50,8 @@ A produce takes a `description`, a sentence for the person who fills it in. A `v
 
 The floor does not act on a description, and changing one makes no new version.
 
+A report with a value outside the `enum` is answered `400` ([POST /events](/floor/reference/http-api/)), and an agent that gives one fails its visit.
+
 ```yaml
 stations:
   reviewer:
