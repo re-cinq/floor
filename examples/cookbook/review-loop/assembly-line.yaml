@@ -56,9 +56,13 @@ stations:
     outcomes:
       - approved
       - changes_requested
+    outcome_descriptions:
+      approved: The draft is good as it is.
+      changes_requested: The draft needs work. Say what to change in the feedback.
     needs:
       - name: draft
         kind: file
     produces:
       - name: review_feedback
         kind: value
+        description: What the writer must change, in your own words. Leave it empty when you approve.
