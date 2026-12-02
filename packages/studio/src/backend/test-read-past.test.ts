@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import type { BagEntry } from "../test-run/test-run-state.js";
 import { answerFrame } from "./requests.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
+import { TIMELINE_FILE } from "./test-run-timeline.js";
 import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -57,6 +58,30 @@ describe("test.read of a past run", () => {
         ],
       });
     });
+  });
+
+  it("answers 001-write-1 unreported when its visit.json is not JSON after a restart", async () => {
+    await withPastRunRead(
+      (folder) => writeFileSync(join(folder, "visits", "001-write-1", "visit.json"), '{"id":"001-wr'),
+      ({ result }) => {
+        expect(result?.visits.map(({ id, report }) => [id, report?.outcome ?? null])).toEqual([
+          ["001-write-1", null],
+          ["002-review-1", null],
+        ]);
+      },
+    );
+  });
+
+  it("answers review-loop's visits when timeline.jsonl ends in a half-written line after a restart", async () => {
+    await withPastRunRead(
+      (folder) => appendFileSync(join(folder, TIMELINE_FILE), '{"at":"2026-11-27T14:13'),
+      ({ result }) => {
+        expect(result?.visits.map(({ id, report }) => [id, report?.outcome ?? null])).toEqual([
+          ["001-write-1", "success"],
+          ["002-review-1", null],
+        ]);
+      },
+    );
   });
 
   it("answers review-loop's past bag with topic from the start and draft by 001-write-1 after a restart", async () => {

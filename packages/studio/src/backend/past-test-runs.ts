@@ -5,6 +5,7 @@ import type { RunSummary } from "../test-run/run-summary.js";
 import { pastListingOf } from "../test-run/past-listing.js";
 import type { TestRunListing } from "../test-run/test-run-state.js";
 import { rememberedWorkspaces } from "./last-tests.js";
+import { parseJsonText } from "./parse-json-text.js";
 import { RUN_FILE } from "./test-run-timeline.js";
 
 export async function pastTestRuns(collectionDir: string): Promise<TestRunListing[]> {
@@ -24,15 +25,8 @@ async function runsOf(line: string, workspace: string): Promise<TestRunListing[]
 
 async function listingIn(folder: string): Promise<TestRunListing | null> {
   const raw = await readFile(join(folder, RUN_FILE), "utf8").catch(() => undefined);
-  const summary = raw === undefined ? null : parseSummary(raw);
+  const summary = raw === undefined ? null : parseJsonText<RunSummary>(raw);
 
   return summary && pastListingOf(folder, summary);
 }
 
-function parseSummary(raw: string): RunSummary | null {
-  try {
-    return JSON.parse(raw) as RunSummary;
-  } catch {
-    return null;
-  }
-}
