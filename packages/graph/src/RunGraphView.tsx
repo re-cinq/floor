@@ -3,6 +3,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useToggle } from "./use-toggle";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { useElkLayout } from "./use-elk-layout";
+import { useElementSize } from "./use-element-size";
+import { aspectBucketOf } from "./elk-snake-graph";
 import { drawingOf, type Drawing } from "./run-graph-drawing";
 import { mainPathOf } from "./metro/main-path";
 import { reachabilityOf } from "./metro/reachability";
@@ -112,14 +114,12 @@ interface GraphCanvasProps {
 
 /** The drawing in its viewport, and the tooltip of the node under the pointer or the focus (run-viz FR4.1h). */
 function GraphCanvas({ view, graph }: GraphCanvasProps) {
-  const { laid, tooltip, marks, toggles, setHoveredId } = useGraphCanvasState(
-    view,
-    graph,
-  );
+  const { canvasRef, laid, tooltip, marks, toggles, setHoveredId } =
+    useGraphCanvasState(view, graph);
 
   return (
     <>
-      <div className={styles.canvas} {...tooltip.handlers}>
+      <div ref={canvasRef} className={styles.canvas} {...tooltip.handlers}>
         {laid && (
           <GraphViewport
             drawing={laid.view}
@@ -157,14 +157,16 @@ function drawnFrom(view: RunGraphViewProps) {
   };
 }
 
-/** Everything the canvas draws from: the laid-out drawing, the tooltip, the marks on its elements and the viewport's two toggles. */
+/** Everything the canvas draws from: the laid-out drawing, wrapped to the canvas's shape, the tooltip, the marks on its elements and the viewport's two toggles. */
 function useGraphCanvasState(view: ShownView, graph: VisibleGraph) {
+  const [canvasRef, canvasSize] = useElementSize<HTMLDivElement>();
+  const boxAspect = aspectBucketOf(canvasSize);
   const { unreachable, mainPath, mainPathOnly, toggleMainPath, taken, visits } =
     useLineMarkings(view);
   const { lit, setHoveredId } = useHoverNeighbourhood(view.definition);
   const keyboard = useKeyboardCursor(view.definition);
   const { elkLayout, changes, stops, compactStops, toggleCompactStops } =
-    useStopsLayout(view, graph, { visits, taken });
+    useStopsLayout(view, graph, { visits, taken, boxAspect });
   const laid = useMemo(
     () => elkLayout && drawingOf(elkLayout, graph, view.definition.name, stops),
     [elkLayout, graph, view.definition.name, stops],
@@ -179,6 +181,7 @@ function useGraphCanvasState(view: ShownView, graph: VisibleGraph) {
   };
 
   return {
+    canvasRef,
     laid,
     tooltip: useNodeTooltip(),
     marks: { lit, mainPath, unreachable, keyboard, ...changes, taken, visits, takenEdgeKey: view.takenEdge && edgeKeyOf(view.takenEdge) },
@@ -220,14 +223,14 @@ function useLineMarkings({
 function useStopsLayout(
   { definition, compactStops: initialCompactStops }: RunGraphViewProps,
   graph: VisibleGraph,
-  { visits, taken }: Pick<LineMarks, "visits" | "taken">,
+  { visits, taken, boxAspect }: Pick<LineMarks, "visits" | "taken"> & { boxAspect: number | undefined },
 ) {
   const [compactStops, toggleCompactStops] = useToggle({
     initiallyOn: initialCompactStops,
   });
   const layoutOptions = useMemo(
-    () => ({ compactStops, takenCounts: taken }),
-    [compactStops, taken],
+    () => ({ compactStops, takenCounts: taken, boxAspect }),
+    [compactStops, taken, boxAspect],
   );
   const stops = useMemo(
     () => stopsOf({ definition, compactStops }, graph),

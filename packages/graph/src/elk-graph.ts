@@ -70,6 +70,8 @@ export interface ElkGraphOptions {
   compactStops?: boolean;
   /** How many times a run took each line by edge key; a line taken twice or more reserves room for its count. */
   takenCounts?: ReadonlyMap<string, number>;
+  /** The width over the height of the box the line is drawn in; a long line wraps into the rows that fill it best. */
+  boxAspect?: number;
 }
 
 export function elkGraphOf(definition: AssemblyLineDefinition, size: NodeSize = NODE_SIZE, options: ElkGraphOptions = {}): ElkNode {

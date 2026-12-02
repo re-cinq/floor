@@ -21,7 +21,7 @@ The controls hold zoom, fit and two toggles. The `mainPathOnly` and `compactStop
 
 ## Long lines
 
-A line of more than 5 columns wraps into rows. The columns split evenly, so 13 become 5 + 4 + 4. The first row runs left to right, the next right to left, and so on. An edge between rows leaves its row at the far end and enters the next row at its start.
+A long line wraps into rows chosen from the shape of the box it is drawn in: the view measures its canvas and picks the row count whose drawing it can fit largest, the fewest rows on a tie, so a wide box gets one or two long rows and a tall one many short ones. A box that changes shape lays the line out again, in steps of a quarter of a doubling of its width over its height so a small resize does not. Until the box is measured, and wherever it cannot be (on the server, without `ResizeObserver`), a row holds 5 columns. The columns split evenly, so 13 in 3 rows become 5 + 4 + 4. The first row runs left to right, the next right to left, and so on. An edge between rows leaves its row at the far end and enters the next row at its start.
 
 Within a row, every edge that leaves the main path for the line's exit meets one shared end: a vertical bar with the end ring in its middle, 60 px tall for each line, so each line arrives in its own lane. An end dot or stub stays in its station's row.
 

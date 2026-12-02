@@ -1,6 +1,7 @@
 // The ELK graph that wraps a long line into rows, alternating direction.
 import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api";
 import { isExitId, NODE_SIZE } from "./elk-graph";
+import type { Size } from "./viewport";
 
 /** The column of each child of a laid-out line, keyed by child id: sorted by x, a child starting past the column's widest right edge opens the next column. */
 export function columnsOf(laidOut: ElkNode): Map<string, number> {
@@ -28,6 +29,43 @@ function spanOf(child: ElkNode): HorizontalSpan {
   const left = child.x ?? 0;
 
   return { id: child.id, left, right: left + (child.width ?? 0) };
+}
+
+const UNMEASURED_COLUMNS_PER_ROW = 5;
+const ASPECT_STEPS_PER_DOUBLING = 4;
+
+/** What the columns per row are chosen from: the one-row line's column count, the width of a column and the height of its row, and the box's width over its height, undefined until the box is measured. */
+export interface RowShapeInput {
+  columnCount: number;
+  columnWidth: number;
+  rowHeight: number;
+  boxAspect?: number;
+}
+
+/** The shape of a line laid out on one row: its column count, the mean width of a column and the row's height, with the box's aspect to fit them into. */
+export function rowShapeOf(oneLine: ElkNode, columns: ReadonlyMap<string, number>, boxAspect?: number): RowShapeInput {
+  const columnCount = new Set(columns.values()).size;
+
+  return { columnCount, columnWidth: (oneLine.width ?? 0) / columnCount, rowHeight: oneLine.height ?? 0, boxAspect };
+}
+
+/** The columns per row of the row count whose drawing the viewport fits largest into the box, the fewest rows on a tie, its columns split evenly as rowsOf splits them; 5 while the box is not measured. */
+export function columnsPerRowFor({ columnCount, columnWidth, rowHeight, boxAspect }: RowShapeInput): number {
+  if (boxAspect === undefined) return UNMEASURED_COLUMNS_PER_ROW;
+
+  const fitOf = (rowCount: number) =>
+    Math.min(boxAspect / (Math.ceil(columnCount / rowCount) * columnWidth), 1 / (rowCount * rowHeight));
+  const rowCounts = Array.from({ length: columnCount }, (unused, index) => index + 1);
+  const bestRowCount = rowCounts.reduce((best, candidate) => (fitOf(candidate) > fitOf(best) ? candidate : best));
+
+  return Math.ceil(columnCount / bestRowCount);
+}
+
+/** The box's width over its height, rounded to a quarter of a doubling so a resize lays the line out again only when the box's shape really changed; undefined until it has a size. */
+export function aspectBucketOf(box: Size | null): number | undefined {
+  if (!box || box.width <= 0 || box.height <= 0) return undefined;
+
+  return 2 ** (Math.round(Math.log2(box.width / box.height) * ASPECT_STEPS_PER_DOUBLING) / ASPECT_STEPS_PER_DOUBLING);
 }
 
 /** The row index of each column of a laid-out line. */

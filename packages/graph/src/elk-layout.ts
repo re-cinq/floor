@@ -3,7 +3,7 @@ import ELK, { type ElkEdgeSection, type ElkLabel, type ElkNode, type ElkPort } f
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { elkGraphOf, isExitId, type ElkGraphOptions, type NodeSize } from "./elk-graph";
 import { unwrapSnake } from "./elk-snake-layout";
-import { anchoredRowsOf, columnsOf, sharedEndsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
+import { anchoredRowsOf, columnsOf, columnsPerRowFor, rowShapeOf, sharedEndsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
 import { edgeKeyOf } from "./metro/edge-key";
 
 export type Box = { minX: number; minY: number; maxX: number; maxY: number };
@@ -33,14 +33,12 @@ export interface ElkLayout {
 export type LaidOutNode = ElkLayout["nodes"][number];
 export type LaidOutEdge = ElkLayout["edges"][number];
 
-const LAYERS_PER_ROW = 5;
-
 /** Lays out a line with ELK: node centres, one SVG path and label centre per edge, and the canvas box. */
 export async function layoutWithElk(definition: AssemblyLineDefinition, size?: NodeSize, options?: ElkGraphOptions): Promise<ElkLayout> {
   const flat = elkGraphOf(definition, size, options);
   const oneLine = await new ELK().layout(structuredClone(flat));
   const columns = columnsOf(oneLine);
-  const wrappedRows = wrappedRowsOf(columns, LAYERS_PER_ROW);
+  const wrappedRows = wrappedRowsOf(columns, columnsPerRowFor(rowShapeOf(oneLine, columns, options?.boxAspect)));
   const snake = wrappedRows && sharedEndsOf(flat, anchoredRowsOf(flat, wrappedRows));
   const laidOut = snake ? unwrapSnake(await new ELK().layout(snakeGraphOf(snake.flat, snake.rowOf)), definition.edges.map(edgeKeyOf)) : await withSharedEnd(flat, oneLine);
   const nodes = nodesOf(laidOut);
