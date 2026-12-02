@@ -1,0 +1,129 @@
+name: Lore tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    name: ingest (npm workspaces)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: floor
+          POSTGRES_DB: floor
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Build
+        run: npm run build
+      - name: Fetch lore-code-trace
+        env:
+          LORE_INGEST_URL: ${{ secrets.LORE_INGEST_URL || vars.LORE_INGEST_URL || vars.LORE_API_URL }}
+        run: |
+          if [ -z "${LORE_INGEST_URL}" ]; then
+            echo "::warning::LORE_INGEST_URL is not set - skipping Lore test ingest"
+            exit 0
+          fi
+          arch=amd64
+          [ "$(uname -m)" = "aarch64" ] && arch=arm64
+          if curl -fsS --connect-timeout 20 --retry 6 --retry-delay 30 --retry-all-errors \
+              -o lore-code-trace "${LORE_INGEST_URL}/dist/lore-code-trace/linux-${arch}" \
+            && curl -fsS --connect-timeout 20 --retry 6 --retry-delay 30 --retry-all-errors \
+              -o checksums.txt "${LORE_INGEST_URL}/dist/lore-code-trace/checksums.txt" \
+            && grep " linux-${arch}\$" checksums.txt | sed "s| linux-${arch}\$| lore-code-trace|" | sha256sum -c -; then
+            chmod +x lore-code-trace
+          else
+            rm -f lore-code-trace
+            echo "::warning::could not fetch lore-code-trace - skipping Lore test ingest"
+          fi
+      - name: Run and ingest
+        env:
+          LORE_API_URL: ${{ secrets.LORE_INGEST_URL || vars.LORE_INGEST_URL || vars.LORE_API_URL }}
+          LORE_CI_AUTH: ${{ vars.LORE_CI_AUTH }}
+        run: |
+          [ -x ./lore-code-trace ] || { echo "::warning::lore-code-trace unavailable"; exit 0; }
+          ./lore-code-trace --post || echo "::warning::Lore test ingest failed"
+
+  draft:
+    name: affected tests (draft PR)
+    if: github.event.pull_request.draft == true
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: floor
+          POSTGRES_DB: floor
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Build
+        run: npm run build
+      - name: Fetch lore-code-trace
+        env:
+          LORE_INGEST_URL: ${{ secrets.LORE_INGEST_URL || vars.LORE_INGEST_URL || vars.LORE_API_URL }}
+        run: |
+          if [ -z "${LORE_INGEST_URL}" ]; then
+            echo "::warning::LORE_INGEST_URL is not set - skipping affected tests"
+            exit 0
+          fi
+          arch=amd64
+          [ "$(uname -m)" = "aarch64" ] && arch=arm64
+          if curl -fsS --connect-timeout 20 --retry 6 --retry-delay 30 --retry-all-errors \
+              -o lore-code-trace "${LORE_INGEST_URL}/dist/lore-code-trace/linux-${arch}" \
+            && curl -fsS --connect-timeout 20 --retry 6 --retry-delay 30 --retry-all-errors \
+              -o checksums.txt "${LORE_INGEST_URL}/dist/lore-code-trace/checksums.txt" \
+            && grep " linux-${arch}\$" checksums.txt | sed "s| linux-${arch}\$| lore-code-trace|" | sha256sum -c -; then
+            chmod +x lore-code-trace
+          else
+            rm -f lore-code-trace
+            echo "::warning::could not fetch lore-code-trace - skipping affected tests"
+          fi
+      - name: Run affected tests
+        env:
+          LORE_API_URL: ${{ secrets.LORE_INGEST_URL || vars.LORE_INGEST_URL || vars.LORE_API_URL }}
+          LORE_CI_AUTH: ${{ vars.LORE_CI_AUTH }}
+        run: |
+          [ -x ./lore-code-trace ] || { echo "::warning::lore-code-trace unavailable"; exit 0; }
+          ./lore-code-trace --affected --base origin/${{ github.base_ref }}
