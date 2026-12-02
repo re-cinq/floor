@@ -58,6 +58,7 @@ stations:
     outcome_descriptions:
       links_only: Review the linked files only.
       superseded: A newer change replaces this one.
+      failed: The review could not be done.
     needs: []
     produces:
       - name: review_mode

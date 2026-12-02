@@ -96,6 +96,28 @@ A collection is stricter than a pipeline file on its own. `floor-pipeline lint` 
 | `unbounded-retry` | An edge from a node to itself MUST set `iteration_max` or `unattended_max`. |
 | `unresolvable-conversation-key` | A station's `conversation_key` MUST be a declared argument. |
 
+This station breaks two of them:
+
+```yaml
+stations:
+  approve-release:
+    kind: human
+    outcomes: [approved, rejected]
+    outcome_descriptions:
+      approved: The release may go out.
+      declined: The release stays back.
+    needs:
+      - { name: release, kind: value }
+    produces:
+      - { name: decision, kind: value, enum: [approved, approved] }
+```
+
+`floor-pipeline lint` refuses it with one line for the file:
+
+```text
+release/assembly-line.yaml: station approve-release: produce decision lists approved twice in its enum; outcome_descriptions names declined, which its station does not declare
+```
+
 ## 3. Environment variables
 
 `${NAME}` in `assembly-line.yaml` and in an agent file's frontmatter is filled when the collection is applied. See [Placeholders](/floor/specs/placeholders/#3-environment-variables).
