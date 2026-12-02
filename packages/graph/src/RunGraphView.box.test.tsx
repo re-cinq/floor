@@ -31,6 +31,52 @@ describe("RunGraphView in a measured box", { timeout: 20000 }, () => {
   });
 });
 
+describe("RunGraphView fitted to its width", { timeout: 20000 }, () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("makes the canvas as tall as the drawing it holds", async () => {
+    const { container, drawingHeight } = await drawnToWidth(1200);
+
+    await waitFor(() => expect(canvasHeightOf(container)).toBeCloseTo(drawingHeight(), 1), WAIT_FOR_LAYOUT_BEFORE_AND_AFTER_MEASURING);
+  });
+
+  it("draws feature planning taller in a 600 px wide canvas than in a 3000 px wide one", async () => {
+    const narrow = await drawnToWidth(600);
+    const narrowHeight = narrow.drawingHeight();
+    narrow.unmount();
+    const wide = await drawnToWidth(3000);
+
+    expect(narrowHeight).toBeGreaterThan(wide.drawingHeight());
+  });
+
+  it("leaves the canvas's height to its box when fitted to the box", async () => {
+    measureEveryBoxAs(1200, 400);
+    const { container } = render(<RunGraphView definition={featurePlanningDefinition} />);
+
+    await waitFor(
+      () => expect({ drawn: container.querySelector("svg[role='img']") !== null, canvasHeight: canvasHeightOf(container) }).toEqual({ drawn: true, canvasHeight: undefined }),
+      WAIT_FOR_LAYOUT_BEFORE_AND_AFTER_MEASURING,
+    );
+  });
+});
+
+async function drawnToWidth(width: number) {
+  measureEveryBoxAs(width, 100);
+  const { container, unmount } = render(<RunGraphView definition={featurePlanningDefinition} fit="width" />);
+  const drawingHeight = () => Number(container.querySelector("svg[role='img']")?.getAttribute("height"));
+  await waitFor(() => expect(drawingHeight()).toBeGreaterThan(0), WAIT_FOR_LAYOUT_BEFORE_AND_AFTER_MEASURING);
+  await new Promise((settle) => setTimeout(settle, 300));
+
+  return { container, unmount, drawingHeight };
+}
+
+function canvasHeightOf(container: HTMLElement) {
+  const canvas = container.querySelector<HTMLElement>("[data-graph-canvas]");
+  const height = canvas?.style.height;
+
+  return height ? Number.parseFloat(height) : undefined;
+}
+
 function measureEveryBoxAs(width: number, height: number) {
   vi.stubGlobal(
     "ResizeObserver",

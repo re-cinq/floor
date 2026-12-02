@@ -33,24 +33,27 @@ function spanOf(child: ElkNode): HorizontalSpan {
 
 const UNMEASURED_COLUMNS_PER_ROW = 5;
 const ASPECT_STEPS_PER_DOUBLING = 4;
+const WIDTH_STEP = 40;
 
-/** What the columns per row are chosen from: the one-row line's column count, the width of a column and the height of its row, and the box's width over its height, undefined until the box is measured. */
+/** What the columns per row are chosen from: the one-row line's column count, the width of a column and the height of its row, and the box: its width over its height, or its width alone when the drawing sets the box's height; undefined until the box is measured. */
 export interface RowShapeInput {
   columnCount: number;
   columnWidth: number;
   rowHeight: number;
   boxAspect?: number;
+  boxWidth?: number;
 }
 
 /** The shape of a line laid out on one row: its column count, the mean width of a column and the row's height, with the box's aspect to fit them into. */
-export function rowShapeOf(oneLine: ElkNode, columns: ReadonlyMap<string, number>, boxAspect?: number): RowShapeInput {
+export function rowShapeOf(oneLine: ElkNode, columns: ReadonlyMap<string, number>, { boxAspect, boxWidth }: Pick<RowShapeInput, "boxAspect" | "boxWidth"> = {}): RowShapeInput {
   const columnCount = new Set(columns.values()).size;
 
-  return { columnCount, columnWidth: (oneLine.width ?? 0) / columnCount, rowHeight: oneLine.height ?? 0, boxAspect };
+  return { columnCount, columnWidth: (oneLine.width ?? 0) / columnCount, rowHeight: oneLine.height ?? 0, boxAspect, boxWidth };
 }
 
-/** The columns per row of the row count whose drawing the viewport fits largest into the box, the fewest rows on a tie, its columns split evenly as rowsOf splits them; 5 while the box is not measured. */
-export function columnsPerRowFor({ columnCount, columnWidth, rowHeight, boxAspect }: RowShapeInput): number {
+/** The columns per row, split evenly as rowsOf splits them: as many as fit the box's width at natural size when the drawing sets the box's height, else those of the row count the viewport fits largest into the box, the fewest rows on a tie; 5 while the box is not measured. */
+export function columnsPerRowFor({ columnCount, columnWidth, rowHeight, boxAspect, boxWidth }: RowShapeInput): number {
+  if (boxWidth !== undefined) return evenlySplit(columnCount, Math.min(columnCount, Math.max(1, Math.floor(boxWidth / columnWidth))));
   if (boxAspect === undefined) return UNMEASURED_COLUMNS_PER_ROW;
 
   const fitOf = (rowCount: number) =>
@@ -59,6 +62,18 @@ export function columnsPerRowFor({ columnCount, columnWidth, rowHeight, boxAspec
   const bestRowCount = rowCounts.reduce((best, candidate) => (fitOf(candidate) > fitOf(best) ? candidate : best));
 
   return Math.ceil(columnCount / bestRowCount);
+}
+
+/** The columns per row once at most `columnsPerRow` are split evenly over the rows they need. */
+function evenlySplit(columnCount: number, columnsPerRow: number): number {
+  return Math.ceil(columnCount / Math.ceil(columnCount / columnsPerRow));
+}
+
+/** The box's width rounded down to 40 px, so a resize lays the line out again only past a step; undefined until it has a width. */
+export function widthBucketOf(box: Size | null): number | undefined {
+  if (!box || box.width <= 0) return undefined;
+
+  return Math.floor(box.width / WIDTH_STEP) * WIDTH_STEP;
 }
 
 /** The box's width over its height, rounded to a quarter of a doubling so a resize lays the line out again only when the box's shape really changed; undefined until it has a size. */

@@ -72,6 +72,8 @@ export interface ElkGraphOptions {
   takenCounts?: ReadonlyMap<string, number>;
   /** The width over the height of the box the line is drawn in; a long line wraps into the rows that fill it best. */
   boxAspect?: number;
+  /** The width of the box when the drawing sets its height: a long line wraps into as many columns as fit it at natural size, before boxAspect. */
+  boxWidth?: number;
 }
 
 export function elkGraphOf(definition: AssemblyLineDefinition, size: NodeSize = NODE_SIZE, options: ElkGraphOptions = {}): ElkNode {

@@ -3,8 +3,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useToggle } from "./use-toggle";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { useElkLayout } from "./use-elk-layout";
+import type { ElkGraphOptions } from "./elk-graph";
 import { useElementSize } from "./use-element-size";
-import { aspectBucketOf } from "./elk-snake-graph";
+import { aspectBucketOf, widthBucketOf } from "./elk-snake-graph";
 import { drawingOf, type Drawing } from "./run-graph-drawing";
 import { mainPathOf } from "./metro/main-path";
 import { reachabilityOf } from "./metro/reachability";
@@ -52,6 +53,8 @@ export interface RunGraphViewProps {
   waiting?: Readonly<Record<string, string>>;
   /** Draws the whole line or only the part the run walked; defaults to the walked part when a run is given. */
   show?: "all" | "visited";
+  /** "box" (the default) wraps a long line into the rows that fit the box's shape; "width" wraps it into as many columns as fit the box's width and makes the canvas as tall as the drawing, for a page that caps the height itself. */
+  fit?: "box" | "width";
 }
 
 // The graph: laid out by ELK, then fitted to the panel by the viewport. Until ELK resolves, the panel and legend show with an empty canvas.
@@ -72,7 +75,7 @@ export default function RunGraphView(givenProps: RunGraphViewProps) {
 
   return (
     <section
-      className={styles.panel}
+      className={props.fit === "width" ? `${styles.panel} ${styles.fitWidth}` : styles.panel}
       aria-label={`Graph of ${props.definition.name}`}
     >
       <GraphCanvas view={props} graph={graph} />
@@ -114,12 +117,12 @@ interface GraphCanvasProps {
 
 /** The drawing in its viewport, and the tooltip of the node under the pointer or the focus (run-viz FR4.1h). */
 function GraphCanvas({ view, graph }: GraphCanvasProps) {
-  const { canvasRef, laid, tooltip, marks, toggles, setHoveredId } =
+  const { canvas, laid, tooltip, marks, toggles, setHoveredId } =
     useGraphCanvasState(view, graph);
 
   return (
     <>
-      <div ref={canvasRef} className={styles.canvas} {...tooltip.handlers}>
+      <div data-graph-canvas className={styles.canvas} {...canvas} {...tooltip.handlers}>
         {laid && (
           <GraphViewport
             drawing={laid.view}
@@ -159,14 +162,13 @@ function drawnFrom(view: RunGraphViewProps) {
 
 /** Everything the canvas draws from: the laid-out drawing, wrapped to the canvas's shape, the tooltip, the marks on its elements and the viewport's two toggles. */
 function useGraphCanvasState(view: ShownView, graph: VisibleGraph) {
-  const [canvasRef, canvasSize] = useElementSize<HTMLDivElement>();
-  const boxAspect = aspectBucketOf(canvasSize);
+  const { canvasRef, box } = useCanvasBox(view.fit);
   const { unreachable, mainPath, mainPathOnly, toggleMainPath, taken, visits } =
     useLineMarkings(view);
   const { lit, setHoveredId } = useHoverNeighbourhood(view.definition);
   const keyboard = useKeyboardCursor(view.definition);
   const { elkLayout, changes, stops, compactStops, toggleCompactStops } =
-    useStopsLayout(view, graph, { visits, taken, boxAspect });
+    useStopsLayout(view, graph, { visits, taken, box });
   const laid = useMemo(
     () => elkLayout && drawingOf(elkLayout, graph, view.definition.name, stops),
     [elkLayout, graph, view.definition.name, stops],
@@ -181,13 +183,21 @@ function useGraphCanvasState(view: ShownView, graph: VisibleGraph) {
   };
 
   return {
-    canvasRef,
+    canvas: { ref: canvasRef, style: view.fit === "width" && laid ? { height: laid.view.height } : undefined },
     laid,
     tooltip: useNodeTooltip(),
     marks: { lit, mainPath, unreachable, keyboard, ...changes, taken, visits, takenEdgeKey: view.takenEdge && edgeKeyOf(view.takenEdge) },
     toggles,
     setHoveredId,
   };
+}
+
+/** The canvas, measured, and what the layout wraps to from its size: the width alone when the drawing sets the height, else the shape. */
+function useCanvasBox(fit: RunGraphViewProps["fit"]) {
+  const [canvasRef, canvasSize] = useElementSize<HTMLDivElement>();
+  const box = fit === "width" ? { boxWidth: widthBucketOf(canvasSize) } : { boxAspect: aspectBucketOf(canvasSize) };
+
+  return { canvasRef, box };
 }
 
 /** The stations no start leads to, the lines a run took, and the main line of the definition while `mainPathOnly` is set (else null). */
@@ -223,14 +233,14 @@ function useLineMarkings({
 function useStopsLayout(
   { definition, compactStops: initialCompactStops }: RunGraphViewProps,
   graph: VisibleGraph,
-  { visits, taken, boxAspect }: Pick<LineMarks, "visits" | "taken"> & { boxAspect: number | undefined },
+  { visits, taken, box }: Pick<LineMarks, "visits" | "taken"> & { box: Pick<ElkGraphOptions, "boxAspect" | "boxWidth"> },
 ) {
   const [compactStops, toggleCompactStops] = useToggle({
     initiallyOn: initialCompactStops,
   });
   const layoutOptions = useMemo(
-    () => ({ compactStops, takenCounts: taken, boxAspect }),
-    [compactStops, taken, boxAspect],
+    () => ({ compactStops, takenCounts: taken, ...box }),
+    [compactStops, taken, box.boxAspect, box.boxWidth],
   );
   const stops = useMemo(
     () => stopsOf({ definition, compactStops }, graph),

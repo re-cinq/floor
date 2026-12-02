@@ -38,7 +38,7 @@ export async function layoutWithElk(definition: AssemblyLineDefinition, size?: N
   const flat = elkGraphOf(definition, size, options);
   const oneLine = await new ELK().layout(structuredClone(flat));
   const columns = columnsOf(oneLine);
-  const wrappedRows = wrappedRowsOf(columns, columnsPerRowFor(rowShapeOf(oneLine, columns, options?.boxAspect)));
+  const wrappedRows = wrappedRowsOf(columns, columnsPerRowFor(rowShapeOf(oneLine, columns, options)));
   const snake = wrappedRows && sharedEndsOf(flat, anchoredRowsOf(flat, wrappedRows));
   const laidOut = snake ? unwrapSnake(await new ELK().layout(snakeGraphOf(snake.flat, snake.rowOf)), definition.edges.map(edgeKeyOf)) : await withSharedEnd(flat, oneLine);
   const nodes = nodesOf(laidOut);
