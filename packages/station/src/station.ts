@@ -2,7 +2,7 @@
 import { isFloorProblem } from "@re-cinq/floor-client";
 import { Floor, type Claimed } from "./floor.js";
 import type { Handle, RunningStation, StationOptions } from "./types.js";
-import { workVisit } from "./visit.js";
+import { messageOf, workVisit } from "./visit.js";
 
 const DEFAULT_IDLE_MS = 2000;
 const DEFAULT_CLAIM_LIMIT = 1;
@@ -99,7 +99,7 @@ class Station implements RunningStation {
 
     if (refusal !== null) return this.floor.deadLetter(event.id, refusal);
 
-    await this.floor.fail(event.id, error instanceof Error ? error.message : String(error));
+    await this.floor.fail(event.id, messageOf(error));
   }
 }
 
