@@ -41,7 +41,8 @@ it("finds nothing for floor visit id 6f1c2a9e-0d4b-4e7a-9c35-8b2d1e5f7a40 that n
 
 it("finds the waiting build visit of a service-line run by its floor visit id, not ended", async () => {
   await withServiceRuns(1, async (floor, [run]) => {
-    const [visit] = run.state().visits;
+    const [stateVisit] = run.state().visits;
+    const visit = { ...stateVisit, dispatch: undefined };
 
     expect(floor.visitOf(floorVisitIdOf(run))).toEqual({
       run: expect.objectContaining({ line: expect.objectContaining({ id: "service-line" }) }),

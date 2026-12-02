@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { TestChangedListener, TestReadResult, TestEventFields, TestReportFields } from "@/socket/studio-connection";
+import { useAskOnReopen } from "./use-ask-on-reopen";
+import type { FloorConnection, TestChangedListener, TestReadResult, TestEventFields, TestReportFields } from "@/socket/studio-connection";
 import type { ListFolder } from "./PathPicker";
 import type { ReportVisit, SendEvent } from "./stand-in-report";
 
@@ -12,12 +13,20 @@ export interface TestRunControls {
   listFolder: ListFolder;
   cancel: (run: string) => Promise<unknown>;
   follow: (listener: TestChangedListener) => () => void;
+  floorConnection: () => Promise<FloorConnection>;
   reopened: (listener: () => void) => () => void;
 }
 
 export function useTestRun(controls: TestRunControls | undefined, run: string) {
   const [state, setState] = useState<TestReadResult>();
   const [refusal, setRefusal] = useState<string>();
+  useEffect(() => controls?.follow((frame) => frame.run === run && setState(frame.state)), [controls, run]);
+
+  // A refused read (an unknown run, or the connection closing) shows its reason on the screen; the state stays as it was.
+  const read = () => void controls?.read(run).then(setState, (error: Error) => setRefusal(error.message));
+
+  useAskOnReopen(controls?.reopened, read, [controls, run]);
+
   const showRefusal = (attempt: Promise<unknown> | undefined) => void attempt?.then(() => setRefusal(undefined), (error: Error) => setRefusal(error.message));
   const report: ReportVisit = (visit, answer) => showRefusal(controls?.report({ run, visit, ...answer }));
 
@@ -25,20 +34,6 @@ export function useTestRun(controls: TestRunControls | undefined, run: string) {
   const cancel = () => showRefusal(controls?.cancel(run));
   const openRunFolder = () => state && showRefusal(controls?.openFolder(state.folder));
   const openVisitFolder = (visitId: string) => state && showRefusal(controls?.openFolder(`${state.folder}/visits/${visitId}`));
-
-  useEffect(() => {
-    // A refused read (an unknown run, or the connection closing) shows its reason on the screen; the state stays as it was.
-    const read = () => void controls?.read(run).then(setState, (error: Error) => setRefusal(error.message));
-    const unfollow = controls?.follow((frame) => frame.run === run && setState(frame.state));
-    const unreopen = controls?.reopened(read);
-
-    read();
-
-    return () => {
-      unfollow?.();
-      unreopen?.();
-    };
-  }, [controls, run]);
 
   return { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder };
 }

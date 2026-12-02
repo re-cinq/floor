@@ -1,5 +1,6 @@
 // The state of a local test run that goes to the page: where it is, how it ended and the visits so far.
 import type { Item } from "@re-cinq/floor-contracts";
+import type { DispatchStatus } from "../test-floor/dispatch-queue.js";
 import type { StandInAction } from "./stand-in-actions.js";
 import type { VisitState } from "./test-visit.js";
 
@@ -8,10 +9,12 @@ export interface TestRunState {
   lineId: string;
   status: "running" | "waiting" | "settled" | "stopped";
   ending?: TestRunEnding;
-  visits: VisitState[];
+  visits: DispatchedVisit[];
   actions: Record<string, StandInAction[]>;
   bag?: BagEntry[];
 }
+
+export type DispatchedVisit = VisitState & { dispatch?: DispatchStatus };
 
 export interface BagEntry {
   name: string;

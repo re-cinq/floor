@@ -52,6 +52,10 @@ export interface Studio {
   floorVisits: FloorVisits;
   /** The queue of work the test floor hands to custom stations. */
   testFloor: DispatchQueue;
+  /** Pushes the state of the test run of each floor visit, after its dispatch changed. */
+  dispatchChanged(floorVisitIds: string[]): void;
+  /** Tells the pages where the test floor listens, once it does. */
+  serveFloor(connection: { url: string; token: string }): void;
   close(): Promise<void>;
 }
 
@@ -90,9 +94,15 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
   return {
     url: `ws://${LOOPBACK}:${port}`, token,
     pageCount: () => sockets.clients.size,
-    floorVisits: floorVisitsOf(context.testRuns), testFloor: context.testFloor,
+    floorVisits: floorVisitsOf(context.testRuns), testFloor: context.testFloor, dispatchChanged: (floorVisitIds) => changedRunsOf(context, floorVisitIds), serveFloor: (connection) => void (context.floorConnection = connection),
     close: () => closed({ watcher, sockets, server, runs: context.runs }),
   };
+}
+
+function changedRunsOf({ testRuns, broadcast }: StudioContext, floorVisitIds: string[]): void {
+  const touched = [...testRuns.values()].filter((session) => floorVisitIds.some((floorVisitId) => session.floorVisit(floorVisitId)));
+
+  touched.forEach((session) => broadcast({ type: "test.changed", run: session.id, state: session.state() }));
 }
 
 async function writeExtraFile(path: string, { text, version }: { text: string; version: string }): Promise<void> {

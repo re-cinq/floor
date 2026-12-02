@@ -9,6 +9,17 @@ const answerServiceVisit = async (session: Awaited<ReturnType<typeof idleService
   await session.idle();
 };
 
+type ServiceSession = Awaited<ReturnType<typeof idleServiceLine>>;
+
+const dispatchesOf = (session: ServiceSession) => {
+  const { visits } = session.state();
+
+  return visits.map(({ id, dispatch }) => [id, dispatch]);
+};
+
+const withIdleServiceLine = (body: (session: ServiceSession) => Promise<void>) =>
+  withTestRunSetup(WRITES_DRAFT, async (setup) => body(await idleServiceLine(setup)), SERVICE_LINE_COLLECTION);
+
 const abortFor = (visitId: string | undefined) => ({
   id: expect.any(String),
   name: "station_run.abort",
@@ -51,6 +62,24 @@ describe("a test run's service visit", () => {
             attempts: 0,
             payload: { visitId: expect.stringMatching(/^[0-9a-f-]{36}$/) },
           },
+        ]);
+      },
+      SERVICE_LINE_COLLECTION,
+    );
+  }, 10_000);
+
+  it("shows the service visit dispatch claimed by worker-7 at the queue clock once worker-7 claims station:builder", async () => {
+    await withTestRunSetup(
+      WRITES_DRAFT,
+      async (setup) => {
+        const session = await idleServiceLine(setup);
+
+        const { testFloor } = setup.context;
+
+        testFloor.claim(["station:builder"], 1, "worker-7");
+
+        expect(session.state().visits).toMatchObject([
+          { id: "001-build-1", dispatch: { tag: "station:builder", claimedAt: "2026-11-27T14:12:30.000Z", claimedBy: "worker-7" } },
         ]);
       },
       SERVICE_LINE_COLLECTION,
@@ -185,6 +214,48 @@ describe("a test run's service visit", () => {
       const { testFloor } = setup.context;
 
       expect(testFloor.claim(["station:draft-writer", "station:reviewer"], 10)).toEqual([]);
+    });
+  }, 10_000);
+
+  it("carries no dispatch on the agent visit 001-write-1 and the human visit 002-review-1 of review-loop", async () => {
+    await withTestRunSetup(WRITES_DRAFT, async (setup) => {
+      const session = await startReviewLoopOnTides(setup);
+      await session.idle();
+
+      expect(dispatchesOf(session)).toEqual([
+        ["001-write-1", undefined],
+        ["002-review-1", undefined],
+      ]);
+    });
+  }, 10_000);
+
+  it("carries no dispatch on 001-build-1 once a person reports success for it", async () => {
+    await withIdleServiceLine(async (session) => {
+      await answerServiceVisit(session);
+
+      expect(dispatchesOf(session)).toEqual([["001-build-1", undefined]]);
+    });
+  }, 10_000);
+
+  it("carries no dispatch on 001-build-1 once the run waiting at it is cancelled", async () => {
+    await withIdleServiceLine(async (session) => {
+      await session.cancel();
+
+      expect(dispatchesOf(session)).toEqual([["001-build-1", undefined]]);
+    });
+  }, 10_000);
+
+  it("keeps dispatch tag station:builder on 001-build-1 when the outcome exploded, which builder does not declare, is refused", async () => {
+    await withIdleServiceLine(async (session) => {
+      await session.report("001-build-1", { outcome: "exploded", produced: {} }).catch(() => undefined);
+
+      expect(dispatchesOf(session)).toEqual([["001-build-1", { tag: "station:builder" }]]);
+    });
+  }, 10_000);
+
+  it("carries exactly the dispatch tag station:builder on 001-build-1 while no worker has claimed it", async () => {
+    await withIdleServiceLine(async (session) => {
+      expect(dispatchesOf(session)).toEqual([["001-build-1", { tag: "station:builder" }]]);
     });
   }, 10_000);
 });

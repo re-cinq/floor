@@ -15,6 +15,7 @@ export const WAITING_VISIT_ID = "123e4567-e89b-42d3-a456-426614174000";
 export const RUN_ID = "service-line-20261202-100000";
 const TOKEN_WIDTH = 8;
 const REQUEST_TIMEOUT_MS = 2000;
+const CALL_TIMEOUT_MS = 5000;
 
 export const answerOf = async (response: Response): Promise<{ status: number; contentType: string | null; body: unknown }> => ({
   status: response.status,
@@ -121,10 +122,36 @@ const defaultOptions = (blobFolder: string): TestFloorOptions => ({
   visits: { visitOf: () => undefined },
   tokens: createVisitTokens(countingTokens()),
   blobs: createBlobStore(blobFolder),
+  dispatchChanged: () => undefined,
 });
 
 function countingTokens(): () => string {
   let minted = 0;
 
   return () => String(minted++).padStart(TOKEN_WIDTH, "0");
+}
+
+export const BEARER = { authorization: `Bearer ${SERVICE_TOKEN}` };
+export const SHOUT_CLAIM = JSON.stringify({ tags: ["station:shout"], limit: 10 });
+
+export function claimResponseOf(url: string, payload: string, query = ""): Promise<Response> {
+  return fetch(`${url}/events/claim${query}`, {
+    method: "POST",
+    headers: { ...BEARER, "content-type": "application/json" },
+    body: payload,
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+  });
+}
+
+export async function claimedOf(url: string): Promise<Array<{ id: string }>> {
+  return (await (await claimResponseOf(url, SHOUT_CLAIM)).json()) as Array<{ id: string }>;
+}
+
+export function failResponseOf(url: string, id: string, payload: string): Promise<Response> {
+  return fetch(`${url}/events/${id}/fail`, {
+    method: "POST",
+    headers: { ...BEARER, "content-type": "application/json" },
+    body: payload,
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+  });
 }

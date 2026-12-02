@@ -1,4 +1,5 @@
 import type { TestReadResult } from "@/socket/studio-connection";
+import type { DispatchedVisit } from "../../../src/test-run/test-run-state";
 
 export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"]): string {
   if (visit.report) return visit.report.outcome;
@@ -36,4 +37,10 @@ export function totalOf(visits: readonly Measured[]): Measured {
 
 function sum(numbers: number[]): number {
   return numbers.reduce((total, value) => total + value, 0);
+}
+
+export function dispatchWording(dispatch: DispatchedVisit["dispatch"]): string {
+  if (dispatch?.claimedBy) return `claimed by ${dispatch.claimedBy}`;
+
+  return dispatch ? `waiting for ${dispatch.tag}` : "";
 }

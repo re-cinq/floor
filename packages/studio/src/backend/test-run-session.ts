@@ -130,8 +130,10 @@ function floorVisitOf({ id, run, state, cancelled }: RunWork, floorVisitId: stri
   return visit && { run, runId: id, visit, ended: cancelled || visit.report !== null };
 }
 
-function stateOf({ state, run }: RunWork): TestRunState {
-  return { ...state, actions: waitingActionsOf(run.line, state.visits), bag: bagEntriesOf(run) };
+function stateOf({ state, run, context }: RunWork): TestRunState {
+  const visits = state.visits.map((visit) => (visit.floorVisitId === undefined ? visit : { ...visit, dispatch: context.testFloor.dispatchOf(visit.floorVisitId) }));
+
+  return { ...state, visits, actions: waitingActionsOf(run.line, state.visits), bag: bagEntriesOf(run) };
 }
 
 function cancelWork(work: RunWork): Promise<void> {

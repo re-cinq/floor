@@ -185,7 +185,7 @@ function useTestControls(connection: StudioConnection | undefined, line: string 
 function testRunControls(connection: StudioConnection | undefined): TestRunControls | undefined {
   if (!connection) return undefined;
 
-  return { cancel: (run) => connection.cancelTest(run), read: (run) => connection.readTest(run), report: (fields) => connection.reportTest(fields), sendEvent: (fields) => connection.sendTestEvent(fields), follow: (listener) => connection.onTestChanged(listener), reopened: (listener) => connection.onOpened(listener),openFolder: (path) => connection.openFolder(path), listFolder: (path) => connection.listFolder(path) };
+  return { cancel: (run) => connection.cancelTest(run), read: (run) => connection.readTest(run), report: (fields) => connection.reportTest(fields), sendEvent: (fields) => connection.sendTestEvent(fields), follow: (listener) => connection.onTestChanged(listener), floorConnection: () => connection.floorConnection(), reopened: (listener) => connection.onOpened(listener),openFolder: (path) => connection.openFolder(path), listFolder: (path) => connection.listFolder(path) };
 }
 
 /** A test run is previewed and started over a live connection, for the selected line. */
@@ -197,6 +197,8 @@ function testStartControls(connection: StudioConnection | undefined, line: strin
     start: (fields) => connection.startTest({ line, ...fields }),
     listFolder: (path) => connection.listFolder(path),
     last: () => connection.lastTest(line),
+    floorConnection: () => connection.floorConnection(),
+    reopened: (listener) => connection.onOpened(listener),
   };
 }
 

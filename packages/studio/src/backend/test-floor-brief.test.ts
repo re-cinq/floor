@@ -269,7 +269,7 @@ describe("test floor brief route", () => {
     const [{ id }] = queue.claim(["station:shout"], 1);
     const floor = await startedFloor(knownVisits, queue);
     const refused = await postAs(floor, await visitTokenOf(floor), `/events/${id}/ack`, {});
-    queue.fail(id, { permanent: false });
+    queue.fail(id, { permanent: false, error: "boom" });
     clock.advance(ONE_DAY_MS);
 
     expect({ refused: await answerOf(refused), reclaimed: queue.claim(["station:shout"], 1).map((event) => event.attempts) }).toEqual({

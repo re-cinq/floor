@@ -22,6 +22,8 @@ export interface TestFloorOptions {
   visits: FloorVisits;
   tokens: VisitTokens;
   blobs: BlobStore;
+  /** Told which visits a claim handed a dispatch to. */
+  dispatchChanged: (floorVisitIds: string[]) => void;
 }
 
 export interface TestFloor {
@@ -30,11 +32,11 @@ export interface TestFloor {
   close(): Promise<void>;
 }
 
-export async function startTestFloor({ port, token, queue, visits, tokens, blobs }: TestFloorOptions): Promise<TestFloor> {
+export async function startTestFloor({ port, token, queue, visits, tokens, blobs, dispatchChanged }: TestFloorOptions): Promise<TestFloor> {
   enforce(token !== "", "the test floor needs a service token to start");
   const own = { url: "" };
   const givenNeeds: GivenNeeds = new Map();
-  const routes: Route[] = [...eventRoutesOf(queue), briefRouteOf({ visits, tokens, blobs, givenNeeds, floorUrl: () => own.url }), ...blobRoutesOf({ blobs, givenNeeds })];
+  const routes: Route[] = [...eventRoutesOf(queue, dispatchChanged), briefRouteOf({ visits, tokens, blobs, givenNeeds, floorUrl: () => own.url }), ...blobRoutesOf({ blobs, givenNeeds })];
   const server = createServer((request, response) => {
     const credentials = credentialsOf(request, { token, tokens });
 

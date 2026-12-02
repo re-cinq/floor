@@ -72,7 +72,8 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   const floorToken = await testFloorToken(dir).catch(closing(page, studio));
   const blobs = createBlobStore(await storeFolderIn(dir, "blobs").catch(closing(page, studio)));
   const tokens = createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex"));
-  const floor = await startTestFloor({ port: given.floorPort, token: floorToken, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs }).catch(closing(page, studio));
+  const floor = await startTestFloor({ port: given.floorPort, token: floorToken, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs, dispatchChanged: studio.dispatchChanged }).catch(closing(page, studio));
+  studio.serveFloor({ url: floor.url, token: floorToken });
   const url = pageUrl({ origin: page.origin, socket: studio.url, token: studio.token });
 
   [`floor-studio: ${url}`, "floor-studio: test floor for custom stations:", `  export FLOOR_API_URL=${floor.url}`, `  export FLOOR_SERVICE_TOKEN=${floorToken}`].forEach((line) => shell.out(line));

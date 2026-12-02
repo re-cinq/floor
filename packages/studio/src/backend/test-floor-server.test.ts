@@ -6,9 +6,8 @@ import type { ZodType } from "zod";
 import { createBlobStore } from "../test-floor/blob-store.js";
 import { createDispatchQueue } from "../test-floor/dispatch-queue.js";
 import { startTestFloor } from "./test-floor-server.js";
-import { FLOOR_NOW as NOW, floorHarness, SERVICE_TOKEN } from "./test-floor.fixtures.js";
+import { BEARER, claimedOf, claimResponseOf, FLOOR_NOW as NOW, failResponseOf, floorHarness, SERVICE_TOKEN, SHOUT_CLAIM } from "./test-floor.fixtures.js";
 
-const BEARER = { authorization: "Bearer floor-token" };
 const PROBLEM_TYPE = "application/problem+json";
 const NEEDS_TOKEN = {
   status: 401,
@@ -38,34 +37,12 @@ function errorsOf(schema: ZodType, body: unknown): string[] {
   return issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
 }
 
-function claimResponseOf(url: string, payload: string, query = ""): Promise<Response> {
-  return fetch(`${url}/events/claim${query}`, {
-    method: "POST",
-    headers: { ...BEARER, "content-type": "application/json" },
-    body: payload,
-    signal: AbortSignal.timeout(5000),
-  });
-}
-
 function ackResponseOf(url: string, id: string): Promise<Response> {
   return fetch(`${url}/events/${id}/ack`, { method: "POST", headers: BEARER, signal: AbortSignal.timeout(2000) });
 }
 
 async function problemOf(response: Response): Promise<{ status: number; contentType: string | null; body: unknown }> {
   return { status: response.status, contentType: response.headers.get("content-type"), body: (await response.json()) as unknown };
-}
-
-async function claimedOf(url: string): Promise<Array<{ id: string }>> {
-  return (await (await claimResponseOf(url, SHOUT_CLAIM)).json()) as Array<{ id: string }>;
-}
-
-function failResponseOf(url: string, id: string, payload: string): Promise<Response> {
-  return fetch(`${url}/events/${id}/fail`, {
-    method: "POST",
-    headers: { ...BEARER, "content-type": "application/json" },
-    body: payload,
-    signal: AbortSignal.timeout(5000),
-  });
 }
 
 function movableClock(start: Date): { now(): Date; advance(millis: number): void } {
@@ -80,7 +57,6 @@ function movableClock(start: Date): { now(): Date; advance(millis: number): void
 }
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-const SHOUT_CLAIM = JSON.stringify({ tags: ["station:shout"], limit: 10 });
 const PROBLEM = { type: "about:blank", title: "Bad Request", status: 400 };
 
 describe("test floor server", () => {
@@ -172,6 +148,24 @@ describe("test floor server", () => {
     });
   });
 
+  it.each<{ label: string; headers: Record<string, string>; claimedBy: string }>([
+    { label: "x-worker-id worker-7", headers: { "x-worker-id": "worker-7" }, claimedBy: "worker-7" },
+    { label: "no x-worker-id header", headers: {}, claimedBy: "127.0.0.1" },
+    { label: "an empty x-worker-id header", headers: { "x-worker-id": "" }, claimedBy: "" },
+  ])("records claimedBy $claimedBy on a claim with $label", async ({ headers, claimedBy }) => {
+    const queue = createDispatchQueue(() => NOW);
+    queue.open("visit-1", "station:shout");
+    const floor = await startedFloor(0, queue);
+    await fetch(`${floor.url}/events/claim`, {
+      method: "POST",
+      headers: { ...BEARER, ...headers, "content-type": "application/json" },
+      body: SHOUT_CLAIM,
+      signal: AbortSignal.timeout(5000),
+    });
+
+    expect(queue.dispatchOf("visit-1")).toMatchObject({ tag: "station:shout", claimedBy });
+  });
+
   it.each([
     { label: "the claimed dispatch", ackedId: (claimedId: string) => claimedId },
     { label: "an id the queue never gave", ackedId: () => "no-such-event" },
@@ -186,7 +180,7 @@ describe("test floor server", () => {
   it("never hands out again a dispatch acked over HTTP, even after it fails and its backoff passes", async () => {
     const { clock, queue, floor, id } = await claimedFirstVisit();
     await ackResponseOf(floor.url, id);
-    queue.fail(id, { permanent: false });
+    queue.fail(id, { permanent: false, error: "boom" });
     clock.advance(ONE_DAY_MS);
 
     expect((await claimResponseOf(floor.url, SHOUT_CLAIM)).status).toBe(204);

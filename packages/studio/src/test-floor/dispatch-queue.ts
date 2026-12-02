@@ -3,12 +3,20 @@ import { randomUUID } from "node:crypto";
 import { MAX_EVENT_ATTEMPTS, backoffMs } from "@re-cinq/floor-assembly-lines";
 import type { ClaimedEvent } from "@re-cinq/floor-contracts";
 
+export interface DispatchStatus {
+  tag: string;
+  claimedBy?: string;
+  claimedAt?: string;
+  gaveUp?: string;
+}
+
 export interface DispatchQueue {
+  dispatchOf(floorVisitId: string): DispatchStatus | undefined;
   open(visitId: string, tag: string): void;
   end(visitId: string): void;
-  claim(tags: string[], limit: number): ClaimedEvent[];
+  claim(tags: string[], limit: number, claimedBy?: string): ClaimedEvent[];
   ack(id: string): void;
-  fail(id: string, failure: { permanent: boolean }): void;
+  fail(id: string, failure: { permanent: boolean; error: string }): string | undefined;
 }
 
 interface QueuedEvent {
@@ -17,6 +25,8 @@ interface QueuedEvent {
   dead: boolean;
   acked: boolean;
   heldUntil: number;
+  claim?: Pick<DispatchStatus, "claimedAt" | "claimedBy">;
+  gaveUp?: string;
 }
 
 const isServedBy = (askedTags: string[]) => ({ event }: QueuedEvent) =>
@@ -46,39 +56,70 @@ const newVisitEvent = (name: VisitEventName, visitId: string, tags: string[]): C
 const isEventOf = (name: VisitEventName, visitId: string) => ({ event }: QueuedEvent) =>
   event.name === name && "visitId" in event.payload && event.payload.visitId === visitId;
 
-const abortDispatchOf = (queue: QueuedEvent[], visitId: string) => {
+const liveDispatchOf = (queue: QueuedEvent[], visitId: string) => {
   const dispatch = queue.find(isEventOf("station_run.dispatch", visitId));
-  if (!dispatch || queue.some(isEventOf("station_run.abort", visitId))) return;
+  const isAborted = queue.some(isEventOf("station_run.abort", visitId));
+
+  return isAborted ? undefined : dispatch;
+};
+
+const abortDispatchOf = (queue: QueuedEvent[], visitId: string) => {
+  const dispatch = liveDispatchOf(queue, visitId);
+  if (!dispatch) return;
   dispatch.dead = true;
   queue.push(newQueued(newVisitEvent("station_run.abort", visitId, dispatch.event.tags)));
 };
 
-const recordFailure = (queued: QueuedEvent, now: number, { permanent }: { permanent: boolean }) => {
+const dispatchStatusOf = (queue: QueuedEvent[], visitId: string): DispatchStatus | undefined => {
+  const dispatch = liveDispatchOf(queue, visitId);
+  if (!dispatch) return undefined;
+  const [tag] = dispatch.event.tags;
+
+  return dispatch.gaveUp === undefined ? { tag, ...dispatch.claim } : { tag, gaveUp: dispatch.gaveUp };
+};
+
+const recordFailure = (queued: QueuedEvent, now: number, { permanent, error }: { permanent: boolean; error: string }) => {
   queued.heldUntil = now + backoffMs(queued.event.attempts);
   queued.event = { ...queued.event, attempts: queued.event.attempts + 1 };
   queued.claimed = false;
+  queued.claim = undefined;
   queued.dead ||= permanent || queued.event.attempts >= MAX_EVENT_ATTEMPTS;
+  if (queued.dead) queued.gaveUp = error;
+};
+
+const markClaimed = (queued: QueuedEvent, now: Date, claimedBy?: string) => {
+  queued.claimed = true;
+  queued.claim = { claimedAt: now.toISOString(), ...(claimedBy === undefined ? {} : { claimedBy }) };
 };
 
 const forEvent = (queue: QueuedEvent[], id: string, update: (queued: QueuedEvent) => void) => {
   queue.filter(({ event }) => event.id === id).forEach(update);
 };
 
+const failDispatchOf = (queue: QueuedEvent[], id: string, now: number, failure: { permanent: boolean; error: string }) => {
+  forEvent(queue, id, (queued) => recordFailure(queued, now, failure));
+  const failed = queue.find(({ event }) => event.id === id)?.event;
+
+  return failed?.name === "station_run.dispatch" ? failed.payload.visitId : undefined;
+};
+
 export const createDispatchQueue: (clock: () => Date) => DispatchQueue = (clock) => {
   const queue: QueuedEvent[] = [];
 
   return {
+    dispatchOf: (floorVisitId) => dispatchStatusOf(queue, floorVisitId),
     open: (visitId, tag) => {
       queue.push(newQueued(newVisitEvent("station_run.dispatch", visitId, [tag])));
     },
     end: (visitId) => abortDispatchOf(queue, visitId),
-    claim: (tags, limit) => {
+    claim: (tags, limit, claimedBy) => {
+      const now = clock();
       const handedOut = queue
-        .filter(isAvailable(clock().getTime()))
+        .filter(isAvailable(now.getTime()))
         .filter(isServedBy(tags))
         .slice(0, limit);
       handedOut.forEach((queued) => {
-        queued.claimed = true;
+        markClaimed(queued, now, claimedBy);
       });
 
       return handedOut.map(({ event }) => event);
@@ -89,7 +130,7 @@ export const createDispatchQueue: (clock: () => Date) => DispatchQueue = (clock)
       });
     },
     fail: (id, failure) => {
-      forEvent(queue, id, (queued) => recordFailure(queued, clock().getTime(), failure));
+      return failDispatchOf(queue, id, clock().getTime(), failure);
     },
   };
 };

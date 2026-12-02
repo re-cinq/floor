@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
+import type { ServerFrame } from "../protocol.js";
 import { closeServer, listenOnLoopback } from "./loopback-server.js";
 import { studioCommand, USAGE, type RunningStudio, type Shell } from "./studio-command.js";
 
@@ -68,7 +69,7 @@ async function failedOnTakenPort(portFlag: string) {
   return { port, err, outcome: await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", portFlag, String(port)], shell) };
 }
 
-async function waitingServiceVisitId(client: Client): Promise<string | undefined> {
+async function waitingServiceVisitId(client: Pick<Client, "send" | "nextOfType">): Promise<string | undefined> {
   client.send({ id: "t1", type: "test.start", line: "service-line", workspace: mkdtempSync(join(tmpdir(), "floor-studio-workspace-")), entered: {}, permission: "acceptEdits" });
   let changed = await client.nextOfType("test.changed");
 
@@ -83,6 +84,54 @@ function printedExport(out: readonly string[], name: string): string | undefined
   const printed = new RegExp(`${name}=(\\S+)`).exec(out.join("\n"));
 
   return printed?.[1];
+}
+
+async function waitingServiceVisit() {
+  const { out, shell } = collected();
+  const { fragment, origin } = await startedStudio([collectionOnDisk(SERVICE_LINE_COLLECTION), "--no-open"], shell);
+  const client = recordingClient(await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin }));
+  const visitId = await waitingServiceVisitId(client);
+  const claimStationBuilder = (headers: Record<string, string>) =>
+    fetch(`${printedExport(out, "FLOOR_API_URL")}/events/claim`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${printedExport(out, "FLOOR_SERVICE_TOKEN")}`, "content-type": "application/json", ...headers },
+      body: JSON.stringify({ tags: ["station:builder"], limit: 10 }),
+      signal: AbortSignal.timeout(WAIT_MS),
+    });
+
+  return { client, claimStationBuilder, visitId, floorToken: printedExport(out, "FLOOR_SERVICE_TOKEN") ?? "missing" };
+}
+
+function recordingClient(client: Client) {
+  const frames: ServerFrame[] = [];
+
+  const next = async () => {
+    const frame = await client.next();
+
+    frames.push(frame);
+
+    return frame;
+  };
+
+  const nextOfType = async <Type extends ServerFrame["type"]>(type: Type): Promise<Extract<ServerFrame, { type: Type }>> => {
+    const frame = await next();
+
+    return frame.type === type ? (frame as Extract<ServerFrame, { type: Type }>) : nextOfType(type);
+  };
+
+  return { frames, send: client.send, next, nextOfType };
+}
+
+async function claimedState(client: Pick<Client, "nextOfType">) {
+  let { state } = await client.nextOfType("test.changed");
+
+  while (!state.visits.some((visit) => visit.dispatch?.claimedBy)) ({ state } = await client.nextOfType("test.changed"));
+
+  return state;
+}
+
+function frameTypesCarrying(frames: readonly ServerFrame[], text: string): string[] {
+  return frames.filter((frame) => JSON.stringify(frame).includes(text)).map((frame) => frame.type);
 }
 
 afterEach(async () => {
@@ -263,17 +312,38 @@ describe("studioCommand", () => {
   });
 
   it("hands a worker claiming station:builder the one station_run.dispatch of the waiting service visit", async () => {
-    const { out, shell } = collected();
-    const { fragment, origin } = await startedStudio([collectionOnDisk(SERVICE_LINE_COLLECTION), "--no-open"], shell);
-    const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
-    const visitId = await waitingServiceVisitId(client);
-    const claim = await fetch(`${printedExport(out, "FLOOR_API_URL")}/events/claim`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${printedExport(out, "FLOOR_SERVICE_TOKEN")}`, "content-type": "application/json" },
-      body: JSON.stringify({ tags: ["station:builder"], limit: 10 }),
-      signal: AbortSignal.timeout(WAIT_MS),
-    });
+    const { claimStationBuilder, visitId } = await waitingServiceVisit();
+    const claim = await claimStationBuilder({});
 
     expect(await claim.json()).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), name: "station_run.dispatch", tags: ["station:builder"], attempts: 0, payload: { visitId } }]);
+  });
+
+  it("pushes test.changed with the service visit claimed by worker-7 on station:builder after worker-7 claims it", async () => {
+    const { client, claimStationBuilder } = await waitingServiceVisit();
+
+    await claimStationBuilder({ "x-worker-id": "worker-7" });
+    const state = await claimedState(client);
+
+    expect(state.visits[0]).toMatchObject({ dispatch: { tag: "station:builder", claimedBy: "worker-7" } });
+  });
+
+  it("sends no frame carrying the FLOOR_SERVICE_TOKEN it printed through the claim of the service visit by worker-7", async () => {
+    const { client, claimStationBuilder, floorToken } = await waitingServiceVisit();
+
+    await claimStationBuilder({ "x-worker-id": "worker-7" });
+    await claimedState(client);
+
+    expect(frameTypesCarrying(client.frames, floorToken)).toEqual([]);
+  });
+
+  it("answers the page's floor.connection with the url and token it printed", async () => {
+    const { out, shell } = collected();
+    const { fragment, origin } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open"], shell);
+    const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
+
+    await client.next();
+    client.send({ id: "c1", type: "floor.connection" });
+
+    expect(await client.next()).toEqual({ id: "c1", type: "result", result: { url: printedExport(out, "FLOOR_API_URL"), token: printedExport(out, "FLOOR_SERVICE_TOKEN") } });
   });
 });
