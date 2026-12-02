@@ -150,3 +150,134 @@ describe("pipelineProblems — how a retry and a conversation are bounded", () =
     });
   });
 });
+
+describe("pipelineProblems — what a person reads before reporting", () => {
+  const REVIEW_LINE = `
+line:
+  id: reviewing
+  entry: entry
+  exit: done
+  args:
+    issue_url:
+      kind: value
+      subject: true
+  nodes:
+    - id: entry
+      station: entry
+    - id: review
+      station: reviewer
+    - id: done
+  edges:
+    - from: entry
+      to: review
+      on: success
+    - from: review
+      to: done
+      on: links_only
+stations:
+  entry:
+    kind: service
+    outcomes:
+      - success
+    needs: []
+    produces: []
+  reviewer:
+    kind: human
+    outcomes:
+      - links_only
+    needs: []
+    produces: []
+`;
+
+  it("reports undescribed-outcome naming shipped when outcome_descriptions describes an outcome the station does not declare", () => {
+    const described = REVIEW_LINE.replace(
+      "      - links_only\n    needs: []",
+      '      - links_only\n    outcome_descriptions:\n      shipped: "It went out."\n    needs: []',
+    );
+
+    expect(problems(described)).toEqual([
+      {
+        line: "reviewing",
+        node: "review",
+        rule: "undescribed-outcome",
+        detail: "outcome_descriptions names shipped, which its station does not declare",
+      },
+    ]);
+  });
+
+  it("reports malformed-enum for the station when a file produce takes an enum", () => {
+    const enumerated = REVIEW_LINE.replace(
+      "      - links_only\n    needs: []\n    produces: []",
+      "      - links_only\n    needs: []\n    produces:\n      - name: test_evidence\n        kind: file\n        enum: [passed]",
+    );
+
+    expect(problems(enumerated)).toEqual([
+      { line: "reviewing", rule: "malformed-enum", detail: "station reviewer: produce test_evidence is a file and takes no enum" },
+    ]);
+  });
+
+  it("reports nothing when outcome_descriptions describes every outcome the station declares", () => {
+    const described = REVIEW_LINE.replace(
+      "      - links_only\n    needs: []",
+      '      - links_only\n      - failed\n    outcome_descriptions:\n      links_only: "Only the links changed."\n      failed: "The review could not be done."\n    needs: []',
+    ).replace("      on: links_only\n", "      on: links_only\n    - from: review\n      to: done\n      on: failed\n");
+
+    expect(problems(described)).toEqual([]);
+  });
+
+  it("still reports undeclared-outcome when outcome_descriptions is a list", () => {
+    const malformed = REVIEW_LINE.replace(
+      "      - links_only\n    needs: []",
+      "      - links_only\n    outcome_descriptions:\n      - links_only\n    needs: []",
+    ).replace(
+      "      on: links_only\n",
+      "      on: links_only\n    - from: review\n      to: done\n      on: shipped\n",
+    );
+
+    expect(rules(malformed)).toContain("undeclared-outcome");
+  });
+
+  const withProduce = (produce: string) =>
+    REVIEW_LINE.replace(
+      "      - links_only\n    needs: []\n    produces: []",
+      `      - links_only\n    needs: []\n    produces:\n${produce}`,
+    );
+  const valueProduce = (enumYaml: string) => `      - name: review_mode\n        kind: value\n        enum: ${enumYaml}`;
+
+  it.each([
+    ["[]", "station reviewer: produce review_mode has an empty enum"],
+    ['[links_only, ""]', "station reviewer: produce review_mode lists an empty value in its enum"],
+    ["[links_only, whole_diff, whole_diff]", "station reviewer: produce review_mode lists whole_diff twice in its enum"],
+  ])("reports malformed-enum for the station when a value produce has enum %s", (enumYaml, detail) => {
+    expect(problems(withProduce(valueProduce(enumYaml)))).toEqual([{ line: "reviewing", rule: "malformed-enum", detail }]);
+  });
+
+  it("reports nothing when a value produce has the enum [links_only, whole_diff]", () => {
+    expect(problems(withProduce(valueProduce("[links_only, whole_diff]")))).toEqual([]);
+  });
+
+  it.each([
+    { shape: "a list of numbers", produce: valueProduce("[1, 2]") },
+    { shape: "a bare string", produce: valueProduce("links_only") },
+    { shape: "no name", produce: "      - kind: value\n        enum: []" },
+  ])("skips malformed-enum yet still reports undeclared-outcome when the produce has $shape", ({ produce }) => {
+    const shipped = withProduce(produce).replace(
+      "      on: links_only\n",
+      "      on: links_only\n    - from: review\n      to: done\n      on: shipped\n",
+    );
+
+    expect({
+      undeclaredOutcome: rules(shipped).includes("undeclared-outcome"),
+      malformedEnum: rules(shipped).includes("malformed-enum"),
+    }).toEqual({ undeclaredOutcome: true, malformedEnum: false });
+  });
+
+  it("reports malformed-enum once when two nodes use the same station", () => {
+    const twoNodes = withProduce(valueProduce("[]")).replace(
+      "    - id: done\n",
+      "    - id: second_review\n      station: reviewer\n    - id: done\n",
+    );
+
+    expect(rules(twoNodes).filter((rule) => rule === "malformed-enum")).toHaveLength(1);
+  });
+});

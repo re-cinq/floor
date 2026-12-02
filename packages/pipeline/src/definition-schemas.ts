@@ -98,13 +98,21 @@ function stationBodyOf(object: ObjectOf) {
     conversation: z.enum(["new", "continue"]).describe("Agent stations only. `continue` resumes the conversation of this node's last visit in the run that did not fail.").optional(),
     conversationKey: z.string().describe("With `conversation: continue`. The name of a bag item. The conversation resumed is one from a run on the same repo that holds the same value under that name.").optional(),
     outcomes: z.array(z.string()).describe("The outcomes the station reports. `failed` can be reported whether it is listed or not."),
+    outcomeDescriptions: z.record(z.string(), z.string()).describe("Outcome to what picking it means, for a person who reports for the station. `failed` may be described whether it is listed or not. The floor does not act on it, and changing it makes no new version.").optional(),
     mustChange: z.boolean().describe("Accepted and not acted on.").optional(),
     resultRequired: z.boolean().describe("Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success`.").optional(),
     needs: z.array(needOf(object)).describe("The bag items a visit is given."),
     produces: z.array(produceOf(object)).describe("The bag items a visit writes."),
     url: z.string().describe("Accepted and not acted on.").optional(),
     route: z.string().describe("Human stations only. Kept for the page a person acts through. The floor does not read it.").optional(),
+  }).superRefine((station, context) => {
+    const name = undescribableOutcomeOf(station.outcomes, Object.keys(station.outcomeDescriptions ?? {}));
+    if (name) context.addIssue({ code: "custom", path: ["outcomeDescriptions"], message: `names ${name}, which is not one of the station's outcomes` });
   });
+}
+
+export function undescribableOutcomeOf(outcomes: readonly string[], describedNames: readonly string[]): string | undefined {
+  return describedNames.find((name) => name !== "failed" && !outcomes.includes(name));
 }
 
 function needOf(object: ObjectOf) {
@@ -125,7 +133,24 @@ function produceOf(object: ObjectOf) {
     kind: z.enum(["value", "file"]).describe("The kind of item written."),
     path: z.string().describe("Agent stations only. The file the agent writes, relative to `/workspace`.").optional(),
     from: z.literal("output").describe("Agent stations only. The file is everything the agent said last. For kind `file`, and with no `path`.").optional(),
-  }).refine((produce) => !produce.from || (produce.kind === "file" && !produce.path), { message: "from: output is for a file, and takes no path" });
+    description: z.string().describe("What the item holds, for a person who fills it in or reads it. The floor does not act on it, and changing it makes no new version.").optional(),
+    enum: z.array(z.string()).describe("`value` items only. The values the item may hold.").optional(),
+  }).refine((produce) => !produce.from || (produce.kind === "file" && !produce.path), { message: "from: output is for a file, and takes no path" }).superRefine((produce, context) => {
+    const refusal = enumRefusalOf(produce);
+    if (refusal) context.addIssue({ code: "custom", message: refusal });
+  });
+}
+
+export function enumRefusalOf(produce: { name: string; kind: string; enum?: string[] }): string | undefined {
+  const { enum: values } = produce;
+  if (!values) return undefined;
+  if (produce.kind !== "value") return `produce ${produce.name} is a file and takes no enum`;
+  if (values.length === 0) return `produce ${produce.name} has an empty enum`;
+  if (values.includes("")) return `produce ${produce.name} lists an empty value in its enum`;
+  const repeated = values.find((value, index) => values.indexOf(value) !== index);
+  if (repeated) return `produce ${produce.name} lists ${repeated} twice in its enum`;
+
+  return undefined;
 }
 
 function agentDefinitionBodyOf(object: ObjectOf) {

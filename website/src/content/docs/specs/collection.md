@@ -87,6 +87,8 @@ A collection is stricter than a pipeline file on its own. `floor-pipeline lint` 
 | `unsupplied-input` | Every `{name}` in an agent's prompt MUST be a need or a produce of the station, or a name the floor fills. See [Placeholders](/floor/specs/placeholders/#2-prompt-placeholders). |
 | `outcome-without-edge` | Every outcome a station lists MUST have an edge from the node, or the node an `always` edge. |
 | `undeclared-outcome` | An edge's `on` MUST be an outcome the node's station lists, or `always`. |
+| `undescribed-outcome` | A station's `outcome_descriptions` MUST name only outcomes the station lists, or `failed`. |
+| `malformed-enum` | A produce's `enum` MUST be a non-empty list of distinct, non-empty values, on a `value` item only. |
 | `ambiguous-edge` | Two edges MUST NOT leave one node on the same `on`. |
 | `dangling-edge` | Both ends of an edge MUST name a node. |
 | `dead-end` | A node other than the exit and the fail node MUST have an outgoing edge. |

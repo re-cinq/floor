@@ -199,6 +199,15 @@ describe("collectionOverlay", () => {
     });
   });
 
+  it("refuses code-review/assembly-line.yaml for malformed-enum when a file produce takes an enum, and imports no line", () => {
+    const withEnum = pipelineYaml("code-review", "reviewer").replace("    produces: []\n", "    produces:\n      - name: report\n        kind: file\n        path: report.md\n        enum: [passed]\n");
+
+    expect(linesAndRefusalsOf({ "code-review/assembly-line.yaml": withEnum })).toEqual({
+      lines: [],
+      refused: [{ path: "code-review/assembly-line.yaml", reason: "station work: produce report is a file and takes no enum" }],
+    });
+  });
+
   it("refuses code-review/pipeline.yml and code-review/agent/reviewer.md, naming the paths a collection reads", () => {
     const overlay = overlayOf({
       "code-review/pipeline.yml": pipelineYaml("code-review", "reviewer"),

@@ -43,3 +43,29 @@ stations:
 ```
 
 A station's id is its key under `stations`. `outcomes`, `needs` and `produces` are required. Every field is in [Stations](/floor/specs/pipeline-file/#4-stations).
+
+## Describing what a person fills in
+
+A produce takes a `description`, a sentence for the person who fills it in. A `value` produce takes an `enum`, the values the item may hold. A station takes `outcome_descriptions`, what picking each outcome, or `failed`, means.
+
+The floor does not act on a description, and changing one makes no new version.
+
+```yaml
+stations:
+  reviewer:
+    kind: human
+    outcomes: [links_only, whole_diff, superseded, failed]
+    outcome_descriptions:
+      links_only: Review the linked files only.
+      superseded: A newer change replaces this one.
+    needs: []
+    produces:
+      - name: review_mode
+        kind: value
+        description: How much of the change you read.
+        enum: [links_only, whole_diff]
+      - name: test_evidence
+        kind: file
+        path: evidence.md
+        description: The test output you checked.
+```

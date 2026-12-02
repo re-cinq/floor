@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 
 // Prose, at any depth — reworded documentation is not a definition change.
-const IGNORED_KEYS = new Set(["description"]);
+const IGNORED_KEYS = new Set(["description", "outcomeDescriptions"]);
 
 export function definitionHash(body: unknown): string {
   return createHash("sha256").update(canonicalJson(body)).digest("hex");
