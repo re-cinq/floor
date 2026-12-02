@@ -134,3 +134,7 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.dispatch {
+  margin-left: var(--space-2);
+}

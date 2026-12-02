@@ -33,7 +33,8 @@ function VisitRow({ visit, runStatus, openVisitFolder }: { visit: TestReadResult
       <td>{visit.id}</td>
       <td>{visit.nodeId}</td>
       <td>
-        {outcomeWording(visit, runStatus)}<span>{dispatchWording(visit.dispatch)}</span>
+        {outcomeWording(visit, runStatus)}
+        <span className={styles.dispatch}>{dispatchWording(visit.dispatch)}</span>
       </td>
       <td>{timeWording(visit)}</td>
       <td>{costWording(visit.costUsd)}</td>
