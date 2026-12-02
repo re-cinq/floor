@@ -77,7 +77,7 @@ export async function startTestRun(context: StudioContext, start: TestRunStart, 
   const folder = await createRunFolder(workspace, runFolderName(lineId, startedAt));
 
   const work = await openRun(context, start, { folder, startedAt, startItems, clock }).catch(async (error: unknown) => {
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   });
 
