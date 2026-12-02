@@ -16,6 +16,15 @@ async function enqueueDispatch(tags: string[]): Promise<string> {
   return response.result.id;
 }
 
+async function openPublisherVisit(nodeId: string): Promise<string> {
+  await deps().definitions.put("line", "line", { entry: "publish", exit: "done", args: {}, nodes: [{ id: "publish", station: "publisher" }, { id: "done" }], edges: [] });
+  await deps().definitions.put("station", "publisher", { kind: "human", outcomes: ["success", "failure"], needs: [], produces: [] });
+  const { run } = await deps().runs.start({ lineId: "line", repo: "r", startItems: {} });
+  const { visit } = await deps().runs.openVisit(run.id, nodeId, 1);
+
+  return visit.id;
+}
+
 describe("POST /events", () => {
   it("enqueues and returns 201", async () => {
     const response = await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { name: "manual.tick", payload: {} } });
@@ -94,9 +103,10 @@ describe("GET /events", () => {
   });
 
   it("filters by station-run alone", async () => {
-    await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { name: "station_run.reported", payload: { visitId: "v9" } } });
+    const visitId = await openPublisherVisit("publish");
+    await injectJson(server(), { method: "POST", url: "/events", headers: authHeaders(), payload: { name: "station_run.reported", payload: { visitId, report: { outcome: "success" } } } });
 
-    const response = await injectJson<{ items: { name: string }[] }>(server(), { method: "GET", url: "/events?station-run=v9", headers: authHeaders() });
+    const response = await injectJson<{ items: { name: string }[] }>(server(), { method: "GET", url: `/events?station-run=${visitId}`, headers: authHeaders() });
     const matchedEvents = response.result.items;
 
     expect(matchedEvents.map((event) => event.name)).toEqual(["station_run.reported"]);
@@ -190,11 +200,12 @@ describe("visit-token-restricted posts", () => {
   }
 
   it("lets a visit token post station_run.reported for its own visit", async () => {
+    const visitId = await openPublisherVisit("publish");
     const response = await injectJson(server(), {
       method: "POST",
       url: "/events",
-      headers: visitAuth("visit-1"),
-      payload: { name: "station_run.reported", payload: { visitId: "visit-1" } },
+      headers: visitAuth(visitId),
+      payload: { name: "station_run.reported", payload: { visitId, report: { outcome: "success" } } },
     });
 
     expect(response.statusCode).toBe(201);
@@ -242,17 +253,8 @@ describe("POST /events with station_run.reported", () => {
 
   type Refusal = { status: number; body: { type: string; title: string; status: number; detail: string }; queued: unknown[] };
 
-  async function openPublisherVisit(nodeId: string): Promise<string> {
-    await deps().definitions.put("line", "line", { entry: "publish", exit: "done", args: {}, nodes: [{ id: "publish", station: "publisher" }, { id: "done" }], edges: [] });
-    await deps().definitions.put("station", "publisher", { kind: "human", outcomes: ["success", "failure"], needs: [], produces: [] });
-    const { run } = await deps().runs.start({ lineId: "line", repo: "r", startItems: {} });
-    const { visit } = await deps().runs.openVisit(run.id, nodeId, 1);
-
-    return visit.id;
-  }
-
-  async function postReport(visitId: string, payload: Record<string, unknown>, headers = authHeaders()): Promise<Refusal> {
-    const response = await injectJson<Refusal["body"]>(server(), { method: "POST", url: "/events", headers, payload: { name: "station_run.reported", payload } });
+  async function postReport(visitId: string, payload: Record<string, unknown>, headers = authHeaders(), runId?: string): Promise<Refusal> {
+    const response = await injectJson<Refusal["body"]>(server(), { method: "POST", url: "/events", headers, payload: { name: "station_run.reported", payload, runId } });
     const queued = await injectJson<{ items: unknown[] }>(server(), { method: "GET", url: `/events?name=station_run.reported&station-run=${visitId}`, headers: authHeaders() });
 
     return { status: response.statusCode, body: response.result, queued: queued.result.items };
@@ -290,6 +292,12 @@ describe("POST /events with station_run.reported", () => {
     expect(refusal).toEqual({ ...badRequest("station_run.reported: report.outcome: Invalid input: expected string, received undefined"), queued: [] });
   });
 
+  it("answers 400 and queues nothing for a report whose visitId not-a-uuid is no uuid", async () => {
+    const refusal = await postReport("not-a-uuid", { visitId: "not-a-uuid", report: { outcome: "success" } });
+
+    expect(refusal).toEqual({ ...badRequest("station_run.reported: visitId: Invalid UUID"), queued: [] });
+  });
+
   it("answers 404 and queues nothing for a report on visit 00000000-0000-4000-8000-0000000000aa, which the floor does not have", async () => {
     const visitId = "00000000-0000-4000-8000-0000000000aa";
     const refusal = await postReport(visitId, { visitId, report: { outcome: "success" } });
@@ -310,6 +318,26 @@ describe("POST /events with station_run.reported", () => {
     const refusal = await postReport(visitId, { visitId, report: { outcome: "shipped" } }, { authorization: `Bearer ${visitToken}` });
 
     expect(refusal).toEqual({ ...badRequest("publish cannot report shipped: its station publisher has the outcomes success, failure"), queued: [] });
+  });
+
+  it.each([
+    { caller: "the service token", headersOf: () => authHeaders() },
+    { caller: "the visit's own visit token", headersOf: (visitId: string) => ({ authorization: `Bearer ${mintVisitToken(visitId, FUTURE_DEADLINE, VISIT_TOKEN_SECRET)}` }) },
+  ])("answers 400 and queues nothing when $caller posts a report whose runId is another run's", async ({ headersOf }) => {
+    const visitId = await openPublisherVisit("publish");
+    const otherVisitId = await openPublisherVisit("publish");
+    const [visit, otherVisit] = await Promise.all([deps().runs.visit(visitId), deps().runs.visit(otherVisitId)]);
+    const refusal = await postReport(visitId, { visitId, report: { outcome: "success" } }, headersOf(visitId), otherVisit?.runId);
+
+    expect(refusal).toEqual({ ...badRequest(`visit "${visitId}" is in run "${visit?.runId}", not "${otherVisit?.runId}"`), queued: [] });
+  });
+
+  it("answers 201 and queues the report once, stamped with the run, when the service token posts the visit's own runId", async () => {
+    const visitId = await openPublisherVisit("publish");
+    const visit = await deps().runs.visit(visitId);
+    const accepted = await postReport(visitId, { visitId, report: { outcome: "success" } }, authHeaders(), visit?.runId);
+
+    expect(accepted).toMatchObject({ status: 201, body: { runId: visit?.runId }, queued: [{ runId: visit?.runId }] });
   });
 
   it("answers 201 twice and queues both for the same report of outcome success posted twice", async () => {

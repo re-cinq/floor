@@ -1,6 +1,5 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
-import { z } from "zod";
 import { enforce, scheduleOfTick, type LineBody, type StationBody, type Visit } from "@floor/store";
 import { reportRefusalOf } from "@re-cinq/floor-assembly-lines";
 import type { Report } from "@re-cinq/floor-contracts";
@@ -60,36 +59,34 @@ async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const guarded = guardPost(credentials, parsed.value);
 
   if (guarded) return forbidden(toolkit, guarded);
-  const visit = await reportedVisit(deps, parsed.value);
-  const refusal = await refusalOfReport(deps, visit, parsed.value.payload);
+  const { visit, refusal } = await vetReport(deps, parsed.value);
 
   if (refusal) return refusal(toolkit);
-  const event = await deps.events.enqueue({ ...parsed.value, runId: parsed.value.runId ?? visit?.runId });
+  const event = await deps.events.enqueue({ ...parsed.value, runId: visit?.runId ?? parsed.value.runId });
 
   return toolkit.response(event).code(HTTP_CREATED);
 }
 
-// A report names its visit, not its run; stamping the run keeps it in that run's own trail of events.
-async function reportedVisit(deps: Deps, event: { name: string; payload: Record<string, unknown> }): Promise<Visit | null | undefined> {
-  const visitId = z.uuid().safeParse(event.payload.visitId);
-
-  if (event.name !== "station_run.reported" || !visitId.success) return undefined;
-
-  return deps.runs.visit(visitId.data);
-}
-
 type Answer = (toolkit: ResponseToolkit) => ReturnType<ResponseToolkit["response"]>;
 
-// The station a visit was pinned to says which outcomes it may report; a report outside them is refused at the door.
-async function refusalOfReport(deps: Deps, visit: Visit | null | undefined, payload: Record<string, unknown>): Promise<Answer | null> {
-  if (visit === undefined) return null;
-  if (visit === null) return (toolkit) => notFound(toolkit, `no visit "${String(payload.visitId)}"`);
-  const route = routeReported(payload);
+// A report names its visit, not its run; the visit found here stamps the run, keeping the report in that run's own trail.
+async function vetReport(deps: Deps, event: { name: string; runId?: string; payload: Record<string, unknown> }): Promise<{ visit?: Visit; refusal?: Answer }> {
+  if (event.name !== "station_run.reported") return {};
+  const route = routeReported(event.payload);
 
-  if (route.kind === "invalid") return (toolkit) => badRequest(toolkit, route.reason);
-  const reason = await reportReasonOf(deps, visit, route.report);
+  if (route.kind === "invalid") return { refusal: (toolkit) => badRequest(toolkit, route.reason) };
+  const visit = await deps.runs.visit(route.visitId);
 
-  return reason === undefined ? null : (toolkit) => badRequest(toolkit, reason);
+  if (visit === null) return { refusal: (toolkit) => notFound(toolkit, `no visit "${route.visitId}"`) };
+  const reason = foreignRunReason(visit, event.runId) ?? (await reportReasonOf(deps, visit, route.report));
+
+  return { visit, refusal: reason === undefined ? undefined : (toolkit) => badRequest(toolkit, reason) };
+}
+
+function foreignRunReason(visit: Visit, postedRunId: string | undefined): string | undefined {
+  if (postedRunId === undefined || postedRunId === visit.runId) return undefined;
+
+  return `visit "${visit.id}" is in run "${visit.runId}", not "${postedRunId}"`;
 }
 
 async function reportReasonOf(deps: Deps, visit: Visit, report: Report): Promise<string | undefined> {
