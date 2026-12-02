@@ -1,6 +1,6 @@
 // The visit report a person's answer makes when they stand in for a station.
 import type { LineNode, Report, StationBody } from "@re-cinq/floor-contracts";
-import { enforce } from "@re-cinq/floor-assembly-lines";
+import { checkReport, enforce } from "@re-cinq/floor-assembly-lines";
 import { enteredValue } from "./entered-value.js";
 import { outcomeFieldsOf } from "./outcome-fields.js";
 import { stationAt, type TestLine } from "./test-line.js";
@@ -16,20 +16,13 @@ export interface StandInAnswer {
 export function standInReport(line: TestLine, nodeId: string, answer: StandInAnswer): Report {
   const { node, station } = stationAt(line, nodeId);
   const { outcome } = answer;
-  enforceStationHasOutcome(node, station, outcome);
+  checkReport({ line: line.body, nodeId, stationOf: () => station, report: { outcome } });
   enforceRequiredFieldsEntered(line, nodeId, answer);
   enforceSuppliedFilesAreDeclared(node, station, answer);
 
   const produced = enteredProduces(station.produces, answer.produced);
 
   return Object.keys(produced).length === 0 ? { outcome } : { outcome, produced };
-}
-
-function enforceStationHasOutcome(node: LineNode, station: StationBody, outcome: string): void {
-  enforce(
-    station.outcomes.includes(outcome),
-    `${node.id} cannot report ${outcome}: its station ${node.station} has the outcomes ${station.outcomes.join(", ")}`,
-  );
 }
 
 function enforceRequiredFieldsEntered(line: TestLine, nodeId: string, answer: StandInAnswer): void {

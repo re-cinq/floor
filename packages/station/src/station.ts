@@ -1,10 +1,12 @@
 // defineStation: the loop around one function. It claims the station's own dispatches, works each visit, and acks; the floor never calls in.
+import { isFloorProblem } from "@re-cinq/floor-client";
 import { Floor, type Claimed } from "./floor.js";
 import type { Handle, RunningStation, StationOptions } from "./types.js";
-import { workVisit } from "./visit.js";
+import { messageOf, workVisit } from "./visit.js";
 
 const DEFAULT_IDLE_MS = 2000;
 const DEFAULT_CLAIM_LIMIT = 1;
+const BAD_REQUEST = 400;
 
 // eslint-disable-next-line re-lint/max-comment-lines -- TypeDoc publishes this API contract.
 /**
@@ -87,10 +89,25 @@ class Station implements RunningStation {
       if (event.name === "station_run.dispatch") await workVisit({ floor: this.floor, station: this.name, handle: this.handle }, event.payload.visitId);
       await this.floor.ack(event.id);
     } catch (error) {
-      this.options.onError?.(error);
-      await this.floor.fail(event.id, error instanceof Error ? error.message : String(error));
+      await this.giveUp(event, error);
     }
   }
+
+  private async giveUp(event: Claimed, error: unknown): Promise<void> {
+    this.options.onError?.(error);
+    const refusal = refusalDetail(error);
+
+    if (refusal !== null) return this.floor.deadLetter(event.id, refusal);
+
+    await this.floor.fail(event.id, messageOf(error));
+  }
+}
+
+// A 400 will be refused again on every retry, so only its own reason is worth keeping.
+function refusalDetail(error: unknown): string | null {
+  if (!isFloorProblem(error) || error.status !== BAD_REQUEST) return null;
+
+  return error.detail ?? error.message;
 }
 
 function required(given: string | undefined, variable: string): string {

@@ -39,7 +39,8 @@ Every provider-shaped job is one of these. lore's GitHub workers are written wit
 | `tools.signal` | Aborted when the visit's deadline passes |
 | the report | What the function returns, posted once however often it is sent |
 | a function that throws | The visit is `failed`, with what it threw as the error |
-| the floor out of reach | The dispatch is handed back to the queue, to be tried again |
+| the floor refuses the report with `400` | The dispatch fails for good, with the problem's detail, and is not retried, since the same report would be refused again |
+| the floor out of reach | The dispatch is handed back to the queue, to be tried again, as is any error other than a `400` |
 
 When a visit ends the floor posts `station_run.abort` to the worker that claimed it. A service holds nothing between visits, so the SDK acks it and does nothing else.
 

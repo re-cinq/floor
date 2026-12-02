@@ -88,6 +88,14 @@ nodeEvents(line, line.nodes[0], [], bodies);
 
 `origin` is `walk` when an edge leads to the node, `outside` when the node names its own `start`, `line-start` when the line's own start raises it, and `none` when nothing does. `leadsTo` is the edge `selectEdge` takes, so an exact outcome wins over `always`, and `null` when no edge takes that outcome.
 
+### Reports a worker may make
+
+`checkReport({ line, nodeId, stationOf, report })` refuses a report that is wrong whatever the run holds, by throwing a `Refusal`. The four wordings are `node X is not in the line`, `node X names no station, so it takes no report`, `X cannot report O: its station S has the outcomes ...` and `P is not an output of station S`.
+
+`reportRefusalOf` takes the same arguments and returns that reason, or `undefined` for a report that is right, so a caller that answers a refusal needs no `try`. A `stationOf` that returns `undefined` is read as a node with no station.
+
+Missing required needs are not its job. They depend on the run's bag, so the caller checks them.
+
 ### Placeholders of a prompt
 
 `promptPlaceholders({ prompt, line, node, station, bodies })` gives one row per distinct `{name}` and the needs the prompt never mentions.
