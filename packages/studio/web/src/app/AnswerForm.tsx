@@ -1,22 +1,21 @@
 import { useId, useState } from "react";
+import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
 import ReportFields from "./ReportFields";
-import { filesOf, producedOf, refusalOf, type Produced, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
+import { filesOf, producedOf, refusalOf, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
 
 interface AnswerFormProps {
   actions: StandInAction[];
   report: ReportOutcome;
   sendEvent: SendEvent;
   listFolder: ListFolder | undefined;
+  answer: Answer;
 }
 
-export default function AnswerForm({ actions, report, sendEvent, listFolder }: AnswerFormProps) {
-  const [chosenOutcome, setChosenOutcome] = useState<string>();
-  const [entered, setEntered] = useState<Produced>({});
-  const [picked, setPicked] = useState<Produced>({});
+export default function AnswerForm({ actions, report, sendEvent, listFolder, answer }: AnswerFormProps) {
+  const { chosen, choose, entered, setEntered, picked, setPicked } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
-  const chosen = actions.find((action) => action.outcome === chosenOutcome) ?? actions[0];
   const fields = chosen.kind === "report" ? chosen.fields : [];
 
   const submit = () => {
@@ -30,7 +29,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder }: A
   return (
     <form onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <div role="radiogroup" aria-label="Your answer">
-        {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { setChosenOutcome(action.outcome); setRefusal(undefined); }} />)}
+        {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { choose(action.outcome); setRefusal(undefined); }} />)}
       </div>
       <ReportFields fields={fields} entered={entered} picked={picked} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">

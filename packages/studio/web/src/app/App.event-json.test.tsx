@@ -2,8 +2,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DIGEST_SERVICE_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
-import { closeStudios } from "./app-page.fixtures";
+import { closeStudios, openPage } from "./app-page.fixtures";
 import { startServiceLine, withScratchWorkspace as withServiceWorkspace } from "./service-run-page.fixtures";
 import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
@@ -85,17 +86,46 @@ describe("App waiting visit answer tabs", () => {
     });
   }, 20_000);
 
-  it("shows the floor's 400 answer naming bogus when the event's outcome is bogus", async () => {
+  it("shows the floor's 404 answer naming the visit when the event's visit id is a UUID the floor does not know", async () => {
     await withServiceWorkspace(async (workspace) => {
       await startServiceLine(workspace, { realFloor: true });
       const event = JSON.parse(await openEventJson());
-      const bogusEvent = { ...event, payload: { ...event.payload, report: { outcome: "bogus", produced: {} } } };
+      const unknownVisitEvent = { ...event, payload: { ...event.payload, visitId: "00000000-0000-4000-8000-000000000000" } };
       const editor = screen.getByRole("textbox", { name: "Event JSON" });
-      fireEvent.change(editor, { target: { value: JSON.stringify(bogusEvent, null, 2) } });
+      fireEvent.change(editor, { target: { value: JSON.stringify(unknownVisitEvent, null, 2) } });
       await userEvent.click(screen.getByRole("button", { name: "Send as the worker" }));
       const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
 
-      expect((await within(inspector).findByRole("alert")).textContent).toMatch(/400.*cannot report bogus/);
+      expect((await within(inspector).findByRole("alert")).textContent).toMatch(/404.*no visit "00000000-0000-4000-8000-000000000000"/);
+    });
+  }, 20_000);
+
+  it("puts abc123 in the 001-build-1 event JSON produced digest when typed into digest on the Fields tab", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "digest" }), "abc123");
+      const { payload } = JSON.parse(await openEventJson());
+      const { produced } = payload.report;
+
+      expect(produced).toEqual({ digest: "abc123" });
+    });
+  }, 20_000);
+
+  it("shows def456 in the 001-build-1 digest field when the event JSON produced digest is edited to def456", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const event = JSON.parse(await openEventJson());
+      const editedEvent = { ...event, payload: { ...event.payload, report: { outcome: "success", produced: { digest: "def456" } } } };
+      const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(editedEvent, null, 2) } });
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
+
+      expect((within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value).toBe("def456");
     });
   }, 20_000);
 });

@@ -12,32 +12,30 @@ export function eventTextOf(event: ReportedEvent): string {
   return JSON.stringify(event, null, 2);
 }
 
-export function exampleEventOf(floorVisitId: string, action: ReportAction): ReportedEvent {
-  const produced = Object.fromEntries([...action.fields, ...action.others].map((field) => [field.name, placeholderOf(field)]));
+export function exampleActionOf(chosen: StandInAction, actions: StandInAction[]): ReportAction | undefined {
+  return isReport(chosen) ? chosen : actions.find(isReport);
+}
+
+function isReport(action: StandInAction): action is ReportAction {
+  return action.kind === "report";
+}
+
+export function exampleEventOf(floorVisitId: string, action: ReportAction, entered: Produced = {}): ReportedEvent {
+  const produced = Object.fromEntries([...action.fields, ...action.others].map((field) => [field.name, valueOf(field, entered)]));
 
   return { name: "station_run.reported", payload: { visitId: floorVisitId, worker: "studio", report: { outcome: action.outcome, produced } } };
+}
+
+function valueOf(field: ReportField, entered: Produced): string {
+  const text = entered[field.name];
+
+  return field.kind !== "file" && text ? text : placeholderOf(field);
 }
 
 function placeholderOf(field: ReportField): string {
   if (field.kind === "file") return "<blob hash>";
 
   return field.enum?.[0] ?? "";
-}
-
-type Parsed = { value: unknown } | { error: string };
-
-export function jsonErrorOf(text: string): string | undefined {
-  const parsed = parseJson(text);
-
-  return "error" in parsed ? parsed.error : undefined;
-}
-
-function parseJson(text: string): Parsed {
-  try {
-    return { value: JSON.parse(text) };
-  } catch (error) {
-    return { error: String(error).replace(/^SyntaxError: /, "") };
-  }
 }
 
 export function curlOf(url: string, text: string): string {
@@ -73,7 +71,9 @@ export interface EventCheck {
   actions: StandInAction[];
 }
 
-export function answerOfEventText(text: string, check: EventCheck): { outcome: string; produced: Produced } | { refusal: string } {
+export type EventRead = { outcome: string; produced: Produced } | { refusal: string };
+
+export function answerOfEventText(text: string, check: EventCheck): EventRead {
   const parsed = parseJson(text);
 
   if ("error" in parsed) return { refusal: `Not JSON: ${parsed.error}` };
@@ -117,4 +117,14 @@ function outsideEnumRefusalOf(stationId: string, produced: Produced, outputs: Re
   });
 
   return refusals[0];
+}
+
+type Parsed = { value: unknown } | { error: string };
+
+function parseJson(text: string): Parsed {
+  try {
+    return { value: JSON.parse(text) };
+  } catch (error) {
+    return { error: String(error).replace(/^SyntaxError: /, "") };
+  }
 }

@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
-import { curlOf, eventTextOf, exampleEventOf, floorAnswerOf, jsonErrorOf, type ReportAction } from "./event-json";
+import { answerOfEventText, type EventCheck, type EventRead, curlOf, eventTextOf, exampleActionOf, exampleEventOf, floorAnswerOf } from "./event-json";
 import type { FloorAnswer } from "@/socket/studio-connection";
 import type { StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
+import type { Answer } from "./use-answer";
 import styles from "./line.module.css";
 
 interface EventJsonControls extends TestFloorControls {
@@ -13,9 +14,12 @@ interface EventJsonTabProps {
   controls: EventJsonControls | undefined;
   floorVisitId: string | undefined;
   actions: StandInAction[];
+  answer: Answer;
+  nodeId: string;
+  stationId: string;
 }
 
-export default function EventJsonTab({ controls, floorVisitId, actions }: EventJsonTabProps) {
+export default function EventJsonTab({ controls, floorVisitId, actions, answer, nodeId, stationId }: EventJsonTabProps) {
   const connection = useFloorConnection(controls);
   const floorUrl = typeof connection === "object" ? connection.url : undefined;
   if (floorVisitId === undefined) return <p>Waiting for the test floor to queue this visit.</p>;
@@ -23,7 +27,7 @@ export default function EventJsonTab({ controls, floorVisitId, actions }: EventJ
   return (
     <>
       <WorkerSteps floorUrl={floorUrl} floorVisitId={floorVisitId} />
-      <EventJsonEditor controls={controls} floorUrl={floorUrl} floorVisitId={floorVisitId} firstAction={actions.find((action): action is ReportAction => action.kind === "report")} />
+      <EventJsonEditor controls={controls} floorUrl={floorUrl} floorVisitId={floorVisitId} actions={actions} answer={answer} check={{ nodeId, stationId, actions }} />
     </>
   );
 }
@@ -44,13 +48,20 @@ function WorkerSteps({ floorUrl, floorVisitId }: { floorUrl: string | undefined;
   );
 }
 
-function EventJsonEditor({ controls, floorUrl, floorVisitId, firstAction }: { controls: EventJsonControls | undefined; floorUrl: string | undefined; floorVisitId: string; firstAction: ReportAction | undefined }) {
-  const example = firstAction ? eventTextOf(exampleEventOf(floorVisitId, firstAction)) : "";
+function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, check }: { controls: EventJsonControls | undefined; floorUrl: string | undefined; floorVisitId: string; actions: StandInAction[]; answer: Answer; check: EventCheck }) {
+  const { chosen, entered } = answer;
+  const exampleAction = exampleActionOf(chosen, actions);
+  const example = exampleAction ? eventTextOf(exampleEventOf(floorVisitId, exampleAction, entered)) : "";
   const [text, setText] = useState(example);
-  const jsonError = jsonErrorOf(text);
+  const read = answerOfEventText(text, check);
   const [refusal, setRefusal] = useState<string>();
 
-  const send = () => void controls?.postToFloor(text).then((answer) => setRefusal(floorAnswerOf(answer.status, answer.body)), (reason: Error) => setRefusal(reason.message));
+  const editText = (edited: string) => {
+    setText(edited);
+    applyEventText(answerOfEventText(edited, check), answer);
+  };
+
+  const send = () => void controls?.postToFloor(text).then((floor) => setRefusal(floorAnswerOf(floor.status, floor.body)), (reason: Error) => setRefusal(reason.message));
 
   const copyCurl = floorUrl === undefined ? undefined : () => void navigator.clipboard.writeText(curlOf(floorUrl, text));
 
@@ -58,15 +69,22 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, firstAction }: { co
     <>
       <label>
         Event JSON
-        <textarea className={styles.eventJson} spellCheck={false} rows={text.split("\n").length} value={text} onChange={(event) => setText(event.target.value)} />
+        <textarea className={styles.eventJson} spellCheck={false} rows={text.split("\n").length} value={text} onChange={(event) => editText(event.target.value)} />
       </label>
-      {jsonError === undefined ? null : <p role="status">Not JSON: {jsonError}</p>}
+      {"refusal" in read ? <p role="status">{read.refusal}</p> : null}
       <div data-actions>
-        <button type="button" disabled={jsonError !== undefined} onClick={send}>Send as the worker</button>
+        <button type="button" disabled={"refusal" in read} onClick={send}>Send as the worker</button>
         <button type="button" data-quiet disabled={copyCurl === undefined} onClick={copyCurl}>Copy as curl</button>
         <button type="button" data-quiet onClick={() => setText(example)}>Reset to the example</button>
       </div>
       {refusal === undefined ? null : <p role="alert">{refusal}</p>}
     </>
   );
+}
+
+function applyEventText(read: EventRead, answer: Answer) {
+  if ("refusal" in read) return;
+
+  answer.choose(read.outcome);
+  answer.setEntered({ ...answer.entered, ...read.produced });
 }

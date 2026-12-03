@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerOfEventText, exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
+import { answerOfEventText, exampleActionOf, exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
 import type { ReportField, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
@@ -7,6 +7,23 @@ const reviewFeedback: ReportField = { name: "review_feedback", kind: "value", re
 const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: false };
 
 const reportWith = (fields: ReportField[]): ReportAction => ({ kind: "report", outcome: "reviewed", fields, others: [] });
+
+describe("exampleActionOf", () => {
+  const failedEvent: StandInAction = { kind: "event", outcome: "failed", event: "build.failed", payload: {} };
+
+  it("answers the later reviewed report action when a build.failed event action is chosen", () => {
+    const reviewed = reportWith([]);
+
+    expect(exampleActionOf(failedEvent, [failedEvent, reviewed])).toBe(reviewed);
+  });
+
+  it("answers the chosen report action itself when another report action is listed first", () => {
+    const reviewed = reportWith([]);
+    const approved: ReportAction = { ...reviewed, outcome: "approved" };
+
+    expect(exampleActionOf(approved, [reviewed, approved])).toBe(approved);
+  });
+});
 
 describe("exampleEventOf", () => {
   it("fills review_mode with links_only when its enum starts with links_only", () => {
@@ -40,6 +57,22 @@ describe("exampleEventOf", () => {
     const { produced } = event.payload.report;
 
     expect(produced).toEqual({ greeting: "" });
+  });
+
+  it("fills review_feedback with the entered done and keeps the placeholder links_only for review_mode", () => {
+    const event = exampleEventOf("visit-1", reportWith([reviewMode, reviewFeedback]), { review_feedback: "done" });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ review_mode: "links_only", review_feedback: "done" });
+  });
+
+  it("keeps <blob hash> for test_evidence when pasted text is entered for the file field", () => {
+    const event = exampleEventOf("visit-1", reportWith([testEvidence]), { test_evidence: "# Pasted report" });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ test_evidence: "<blob hash>" });
   });
 
   it("leaves produced empty for an outcome with no fields", () => {
