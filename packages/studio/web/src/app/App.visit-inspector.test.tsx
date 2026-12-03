@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -134,6 +134,22 @@ describe("App test run visit selection", () => {
       await userEvent.click(within(inspector).getByRole("tab", { name: "Transcript" }));
 
       expect(within(within(inspector).getByRole("tabpanel")).getByText(/8\.4 s/).textContent).toEqual("1 turn, 8.4 s, $0.0421");
+    });
+  }, 20_000);
+
+  it("says Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder. when the transcript of Visit 1, write is over 1 MiB", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      const [runFolder] = readdirSync(workspace);
+      const bulkyLine = `${JSON.stringify({ type: "assistant", message: "x".repeat(400_000) })}\n`;
+      appendFileSync(join(workspace, runFolder!, "visits", "001-write-1", "transcript.jsonl"), bulkyLine.repeat(3));
+      const row = await screen.findByRole("row", { name: /^001-write-1/ });
+      await userEvent.click(within(row).getByText("001-write-1"));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Transcript" }));
+
+      expect(within(within(inspector).getByRole("tabpanel")).queryByText(/^Cut at 1 MiB/)?.textContent).toEqual("Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder.");
     });
   }, 20_000);
 

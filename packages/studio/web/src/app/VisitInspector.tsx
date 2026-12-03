@@ -39,9 +39,18 @@ function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVis
   return (
     <>
       <Pane title="What went in">
-        <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p>, Transcript: answer.detail.transcript && <RunTranscript lines={answer.detail.transcript} /> }} />
+        <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p>, Transcript: answer.detail.transcript && <TranscriptPanel lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
       </Pane>
       <CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
+    </>
+  );
+}
+
+function TranscriptPanel({ lines, cut }: { lines: NonNullable<VisitDetail["transcript"]>; cut: VisitDetail["transcriptCut"] }) {
+  return (
+    <>
+      <RunTranscript lines={lines} />
+      {cut && <p>Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder.</p>}
     </>
   );
 }
