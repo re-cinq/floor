@@ -8,13 +8,17 @@ import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test
 
 afterEach(closeStudios);
 
-async function openReviewVisit(workspace: string): Promise<HTMLElement> {
+async function openVisit(workspace: string, visitId: string, title: string): Promise<HTMLElement> {
   await startReviewLoop(workspace);
   await findWaitingReview();
-  const row = await screen.findByRole("row", { name: /^002-review-1/ });
-  await userEvent.click(within(row).getByText("002-review-1"));
+  const row = await screen.findByRole("row", { name: new RegExp(`^${visitId}`) });
+  await userEvent.click(within(row).getByText(visitId));
 
-  return screen.findByRole("complementary", { name: "Visit 2, review" });
+  return screen.findByRole("complementary", { name: title });
+}
+
+function openReviewVisit(workspace: string): Promise<HTMLElement> {
+  return openVisit(workspace, "002-review-1", "Visit 2, review");
 }
 
 describe("App test run visit selection", () => {
@@ -53,6 +57,15 @@ describe("App test run visit selection", () => {
         title: within(inspector).getByText("review, round 1").textContent,
         meta: within(inspector).getByText(meta).textContent,
       }).toEqual({ title: "review, round 1", meta });
+    });
+  }, 20_000);
+
+  it("gives Visit 1, write the meta line Visit 1 \u00b7 agent draft-writer \u00b7 An agent drafts a short text about the topic and addresses the reviewer's feedback.", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      const meta = "Visit 1 \u00b7 agent draft-writer \u00b7 An agent drafts a short text about the topic and addresses the reviewer's feedback.";
+
+      expect(within(inspector).getByText(meta).textContent).toEqual(meta);
     });
   }, 20_000);
 
