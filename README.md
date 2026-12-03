@@ -144,7 +144,10 @@ npm run db:up && npm run db:migrate    # Postgres on :5433
 npm run build                          # before npm test: cross-package tests read dist
 npm test && npm run typecheck && npm run lint
 npm start                              # the dev loop, see docs/dev_loop.md
+npm run studio -- path/to/collection   # builds the studio from this checkout and opens it
 ```
+
+A relative collection path is read from the repository root.
 
 `scripts/walk-*.sh` walk a real run end to end against minikube.
 
