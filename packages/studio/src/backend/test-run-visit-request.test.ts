@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
@@ -82,10 +82,31 @@ describe("test.visit", () => {
     });
   }, 10_000);
 
+  it("refuses 001-write-1 with the cannot-read reason of its transcript.jsonl, when that file is a folder", async () => {
+    await inStartedReviewLoop(async (client, started) => {
+      const transcriptPath = visitFilePath(started, "001-write-1", "transcript.jsonl");
+      await replaceWithFolder(transcriptPath);
+
+      expect(await askVisit(client, started, "001-write-1", "refused")).toEqual({
+        id: "v1",
+        type: "refused",
+        reason: `cannot read ${transcriptPath}: EISDIR: illegal operation on a directory, read`,
+      });
+    });
+  }, 10_000);
+
   it("still gives 002-review-1 its draft need as missing, without text or size, when 001-write-1's draft file is deleted", async () => {
     const { given, draftPath } = await givenOf002AfterChanging(rm);
 
     expect(given).toEqual([{ name: "draft", kind: "file", ref: draftPath, missing: true }]);
+  }, 10_000);
+
+  it("gives 002-review-1 its draft need as unreadable with the reason and no text or size, when 001-write-1's draft is a folder", async () => {
+    const { given, draftPath } = await givenOf002AfterChanging(replaceWithFolder);
+
+    expect(given).toEqual([
+      { name: "draft", kind: "file", ref: draftPath, unreadable: "EISDIR: illegal operation on a directory, read" },
+    ]);
   }, 10_000);
 
   it("gives 002-review-1 its draft need cut to the first 64 KiB as text, with the full size 102400 and cut true, when 001-write-1's draft is 100 KiB", async () => {
@@ -154,6 +175,11 @@ function askVisit<Answer extends "result" | "refused" = "result">(
   client.send({ id: "v1", type: "test.visit", run: changed.run, visit });
 
   return client.nextOfType(answer);
+}
+
+async function replaceWithFolder(path: string): Promise<void> {
+  await rm(path);
+  await mkdir(path);
 }
 
 async function givenOf002AfterChanging(changeDraft: (draftPath: string) => Promise<void>) {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { RunLine } from "../run/run-process.js";
 import type { BagEntry } from "../test-run/test-run-state.js";
-import { GIVEN_TEXT_LIMIT, givenOf, transcriptOf, type FileHead } from "../test-run/visit-detail.js";
+import { GIVEN_TEXT_LIMIT, givenOf, transcriptOf, type FileHead, type UnreadableHead } from "../test-run/visit-detail.js";
 import type { GivenNeed } from "../protocol.js";
 import type { VisitRecord } from "../test-run/visit-record.js";
 import { parseJsonText } from "./parse-json-text.js";
@@ -39,9 +39,9 @@ export async function readVisitInputs(runFolder: string, visitId: string): Promi
 
 export async function readVisitGiven(runFolder: string, visitId: string, bag: readonly BagEntry[]): Promise<GivenNeed[]> {
   const needs = await readVisitInputs(runFolder, visitId);
-  const fileNames = Object.keys(needs).filter((name) => bag.find((entry) => entry.name === name)?.kind === "file");
-  const heads = await Promise.all(fileNames.map((name) => readFileHeadIfPresent(needs[name]!)));
-  const present = fileNames.flatMap((name, index) => (heads[index] === undefined ? [] : [[name, heads[index]]]));
+  const fileNeeds = Object.entries(needs).filter(([name]) => bag.find((entry) => entry.name === name)?.kind === "file");
+  const heads = await Promise.all(fileNeeds.map(([, path]) => readGivenHead(path)));
+  const present = fileNeeds.flatMap(([name], index) => (heads[index] === undefined ? [] : [[name, heads[index]]]));
 
   return givenOf(needs, bag, Object.fromEntries(present));
 }
@@ -82,6 +82,10 @@ async function writeVisitFile(runFolder: string, visitId: string, fileName: stri
   await writeFile(join(visitFolder, fileName), content);
 }
 
+function readGivenHead(path: string): Promise<FileHead | UnreadableHead | undefined> {
+  return readFileHead(path).catch((error: NodeJS.ErrnoException) => (error.code === "ENOENT" ? undefined : { unreadable: error.message }));
+}
+
 function readFileHeadIfPresent(path: string): Promise<FileHead | undefined> {
   return ifPresent(path, readFileHead(path));
 }
@@ -99,8 +103,9 @@ async function readFileHead(path: string): Promise<FileHead> {
 
   try {
     const { size } = await file.stat();
-    const head = Buffer.alloc(Math.min(size, GIVEN_TEXT_LIMIT));
-    await file.read(head, 0, head.length, 0);
+    const buffer = Buffer.alloc(GIVEN_TEXT_LIMIT);
+    const { bytesRead } = await file.read(buffer, 0, GIVEN_TEXT_LIMIT, 0);
+    const head = buffer.subarray(0, bytesRead);
 
     return { text: head.toString("utf8"), size, binary: head.includes(0) };
   } finally {

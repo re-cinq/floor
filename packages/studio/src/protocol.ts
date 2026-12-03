@@ -80,6 +80,7 @@ export interface GivenNeed {
   cut?: true;
   binary?: true;
   missing?: true;
+  unreadable?: string;
 }
 
 export type VisitDetail = { visit: string; given: GivenNeed[]; next?: string; prompt?: string; promptCut?: true; transcript?: RunLine[]; transcriptCut?: true };
