@@ -1,4 +1,5 @@
 import type { Selection } from "@/socket/fragment";
+import { folderNameOf } from "./test-visit-wording";
 
 export interface Crumb {
   label: string;
@@ -31,5 +32,5 @@ function lineTrail(line: string, test: string | undefined, runFolderName: string
 export function folderNameOfRun(listings: { run: string; folder: string }[], run: string | undefined): string | undefined {
   const folder = listings.find((listing) => listing.run === run)?.folder;
 
-  return folder?.split("/").pop();
+  return folder && folderNameOf(folder);
 }

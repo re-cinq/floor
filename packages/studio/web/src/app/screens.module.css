@@ -151,6 +151,24 @@
   gap: var(--space-3);
 }
 
+.runTitle p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.runTitle p button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, currentColor);
+  text-decoration: underline;
+}
+
+.runTitle p button:hover {
+  background: none;
+  color: var(--text);
+}
+
 .statusPill {
   display: inline-flex;
   align-items: center;

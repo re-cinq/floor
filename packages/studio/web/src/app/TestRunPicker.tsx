@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { TestRunListings } from "@/socket/studio-connection";
 import styles from "./line.module.css";
 import { groupRunsByDay } from "./test-run-days";
+import { folderNameOf } from "./test-visit-wording";
 
 interface TestRunPickerProps {
   runs: TestRunListings;
@@ -26,7 +27,7 @@ export default function TestRunPicker({ runs, onStart, onOpen }: TestRunPickerPr
             <optgroup key={group.label} label={group.label}>
               {group.runs.map((past) => (
                 <option key={past.run} value={past.run}>
-                  {new Date(past.startedAt).toLocaleTimeString([], { timeStyle: "short" })} · {past.ending?.outcome ?? past.status} · {folderName(past.folder)}
+                  {new Date(past.startedAt).toLocaleTimeString([], { timeStyle: "short" })} · {past.ending?.outcome ?? past.status} · {folderNameOf(past.folder)}
                 </option>
               ))}
             </optgroup>
@@ -38,8 +39,4 @@ export default function TestRunPicker({ runs, onStart, onOpen }: TestRunPickerPr
       </button>
     </div>
   );
-}
-
-function folderName(folder: string): string {
-  return folder.slice(folder.lastIndexOf("/") + 1);
 }
