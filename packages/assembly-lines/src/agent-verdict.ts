@@ -8,6 +8,8 @@ export interface AgentVerdict {
   spoke: Spoke;
   /** What the agent said it produced, by name; the caller keeps only what the station declares. */
   produced: Record<string, string>;
+  /** What the agent said it produced that was not text, by name; set only when there is any. */
+  nonText?: Record<string, unknown>;
   error?: string;
 }
 
@@ -50,7 +52,14 @@ function verdictFromPayload(payload: string, allowed: readonly string[]): AgentV
 
   if (typeof parsed?.outcome !== "string" || !allowed.includes(parsed.outcome)) return null;
 
-  return { outcome: parsed.outcome, produced: stringsOf(parsed.produced ?? parsed.extras), spoke: "marker" };
+  return spokenVerdict(parsed.outcome, parsed.produced ?? parsed.extras);
+}
+
+function spokenVerdict(outcome: string, said: unknown): AgentVerdict {
+  const verdict: AgentVerdict = { outcome, produced: stringsOf(said), spoke: "marker" };
+  const nonText = nonTextOf(said);
+
+  return Object.keys(nonText).length > 0 ? { ...verdict, nonText } : verdict;
 }
 
 function parseObject(payload: string): Record<string, unknown> | null {
@@ -68,6 +77,12 @@ function stringsOf(candidate: unknown): Record<string, string> {
   const strings = Object.entries(candidate).filter((entry): entry is [string, string] => typeof entry[1] === "string");
 
   return Object.fromEntries(strings);
+}
+
+function nonTextOf(candidate: unknown): Record<string, unknown> {
+  if (typeof candidate !== "object" || candidate === null) return {};
+
+  return Object.fromEntries(Object.entries(candidate).filter(([, value]) => typeof value !== "string"));
 }
 
 // Spoken but misheard: falling through to success would turn an agent's objection into a pass.

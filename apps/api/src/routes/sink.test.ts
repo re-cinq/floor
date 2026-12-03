@@ -28,6 +28,8 @@ const REVIEW_STATION: StationBody = {
   ],
 };
 
+const VALUE_STATION: StationBody = { ...REVIEW_STATION, produces: [{ name: "review_mode", kind: "value" }] };
+const producing = (producedJson: string): string => `LORE_NODE_RESULT: {"outcome":"success","produced":${producedJson}}`;
 const OUTPUT_ONLY_STATION: StationBody = { ...REVIEW_STATION, produces: [{ name: "review_output", kind: "file", from: "output" }] };
 
 const LORE_MCP = { name: "lore", transport: "http", url: "http://gateway.test/mcp", headers_secret: "lore-mcp-auth" };
@@ -85,13 +87,21 @@ async function agentRan(brief: Brief, resultText: string): Promise<void> {
   await loop().pass();
 }
 
+async function reportAfterSaying(resultText: string, station: StationBody = REVIEW_STATION) {
+  const { brief } = await reviewDispatched(station);
+
+  await agentEndedSaying(brief, resultText);
+
+  return (await deps().runs.visit(brief.visitId))!.report;
+}
+
 async function agentEndedSaying(brief: Brief, resultText: string): Promise<void> {
   await post(brief, { type: "result", result: resultText, is_error: false, total_cost_usd: 0.1, num_turns: 1 });
   await post(brief, { kind: "lifecycle", phase: "agent", status: "succeeded", exitCode: 0 });
   await loop().pass();
 }
 
-async function upload(brief: Brief, url: string, bytes: string): Promise<string> {
+async function upload(brief: Brief,url: string, bytes: string): Promise<string> {
   const response = await injectJson<{ hash: string }>(server(), { method: "POST", url, headers: bearer(brief.token), payload: Buffer.from(bytes) });
 
   return response.result.hash;
@@ -268,21 +278,31 @@ describe("POST /station-runs/:id/sink", () => {
   });
 
   it("fails a visit whose last reply has a REVIEW_RESULT line and no LORE_NODE_RESULT, without the file it was to produce, naming the file", async () => {
-    const { brief } = await reviewDispatched();
+    expect(await reportAfterSaying("Looks fine.\nREVIEW_RESULT: APPROVED")).toEqual({ outcome: "failed", error: "the agent ended without a LORE_NODE_RESULT line and without producing review_findings (findings.md)" });
+  });
 
-    await agentEndedSaying(brief, "Looks fine.\nREVIEW_RESULT: APPROVED");
-    const visit = await deps().runs.visit(brief.visitId);
+  it.each(["toString", "constructor"])("fails a visit without the file it was to produce, when the file is named %s", async (name) => {
+    const station: StationBody = { ...REVIEW_STATION, produces: [{ name, kind: "file", path: "findings.md" }] };
 
-    expect(visit!.report).toEqual({ outcome: "failed", error: "the agent ended without a LORE_NODE_RESULT line and without producing review_findings (findings.md)" });
+    expect(await reportAfterSaying("Looks fine.\nREVIEW_RESULT: APPROVED", station)).toEqual({ outcome: "failed", error: `the agent ended without a LORE_NODE_RESULT line and without producing ${name} (findings.md)` });
+  });
+
+  it.each(["3", "null", "true", '{"depth":2}', '["a"]'])("fails a visit whose agent produced %s under review_mode, a value the station declares", async (json) => {
+    expect(await reportAfterSaying(producing(`{"review_mode":${json}}`), VALUE_STATION)).toEqual({ outcome: "failed", error: `produced review_mode is ${json}, not text` });
+  });
+
+  it("cuts the error to its first 300 characters when review_mode is an object of 10000 characters", async () => {
+    const huge = JSON.stringify({ blob: "x".repeat(10_000) });
+
+    expect(await reportAfterSaying(producing(`{"review_mode":${huge}}`), VALUE_STATION)).toEqual({ outcome: "failed", error: `produced review_mode is {"blob":"${"x".repeat(267)}` });
+  });
+
+  it("ignores a non-text 3 under stray, a name the station does not declare, beside a text review_mode", async () => {
+    expect(await reportAfterSaying(producing('{"review_mode":"links_only","stray":3}'), VALUE_STATION)).toMatchObject({ outcome: "success", produced: { review_mode: "links_only" } });
   });
 
   it("does not fail a visit for a missing file when the only file its station produces is from output", async () => {
-    const { brief } = await reviewDispatched(OUTPUT_ONLY_STATION);
-
-    await agentEndedSaying(brief, "Read the diff.");
-    const visit = await deps().runs.visit(brief.visitId);
-
-    expect(visit!.report?.outcome).toBe("success");
+    expect((await reportAfterSaying("Read the diff.", OUTPUT_ONLY_STATION))?.outcome).toBe("success");
   });
 
   it("refuses an event for a visit already done", async () => {

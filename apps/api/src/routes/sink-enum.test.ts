@@ -52,10 +52,10 @@ describe("POST /station-runs/:id/sink, a value outside the produce's enum", () =
       report: { outcome: "success", produced: { review_mode: "whole_diff", summary: "full" } },
     },
     {
-      name: "drops review_mode 3, a number, and keeps the report a success",
+      name: "fails the visit on review_mode 3, a number, before checking the enum",
       station: REVIEW_MODE_STATION,
       produced: { review_mode: 3 },
-      report: { outcome: "success", produced: {} },
+      report: { outcome: "failed", error: "produced review_mode is 3, not text" },
     },
     {
       name: "drops the fine summary when review_mode full fails the visit",

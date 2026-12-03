@@ -1,6 +1,6 @@
 // The sink (docs/assembly_run_storage.md, "The agent kind runs on the ai-agent-subsystem"): each event the pod's supervisor posts becomes a record, and the one that ends the visit becomes its report.
-import { enumValueRefusalOf, readAgentVerdict, requiredVerdict } from "@re-cinq/floor-assembly-lines";
-import { enforce, type RecordKind, type Report, type StationBody, type Visit } from "@floor/store";
+import { enumValueRefusalOf, readAgentVerdict, requiredVerdict, type AgentVerdict } from "@re-cinq/floor-assembly-lines";
+import { enforce, type DefinitionRow, type RecordKind, type Report, type StationBody, type Visit } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { pricedBy } from "./pricing.js";
 import { peel, readSinkEvent, spokenIn, type SinkEvent } from "./sink-event.js";
@@ -68,13 +68,12 @@ export class Sink {
 
     enforce(station, `visit "${visit.id}" has no station to read outcomes from`);
     const verdict = readAgentVerdict(said, station.body.outcomes);
-    const required = requiredVerdict(verdict, station.body);
     const produced = { ...declaredValues(station.body, verdict.produced), ...(await this.allFilesOf(visit.id, station.body, said)) };
-    const refusal = enumValueRefusalOf(station.id, station.body, produced);
-    const unproduced = verdict.spoke === "marker" ? [] : missingFiles(station.body, produced);
+    const refusal = refusalOf(station, verdict, produced);
 
     if (refusal) return { outcome: "failed", error: refusal };
-    if (unproduced.length > 0) return { outcome: "failed", error: silentFailure(unproduced) };
+    const required = requiredVerdict(verdict, station.body);
+
     if (required !== verdict) return { outcome: required.outcome, error: required.error };
 
     return { outcome: verdict.outcome, produced, error: verdict.error };
@@ -145,13 +144,26 @@ function declaredValues(station: StationBody, said: Record<string, string>): Rec
   return Object.fromEntries(Object.entries(said).filter(([name]) => declares(station, name, "value")));
 }
 
+// What fails the visit before its verdict is read, in order of precedence: a value that is not text, a value outside its enum, files never written.
+function refusalOf(station: DefinitionRow<StationBody>, verdict: AgentVerdict, produced: Record<string, string>): string | undefined {
+  const unproduced = verdict.spoke === "marker" ? [] : missingFiles(station.body, produced);
+
+  return nonTextError(station.body, verdict.nonText) ?? enumValueRefusalOf(station.id, station.body, produced) ?? (unproduced.length > 0 ? silentFailure(unproduced) : undefined);
+}
+
+function nonTextError(station: StationBody, nonText: Record<string, unknown> = {}): string | undefined {
+  const declared = Object.entries(nonText).find(([name]) => declares(station, name, "value"));
+
+  return declared && `produced ${declared[0]} is ${JSON.stringify(declared[1])}, not text`.slice(0, MAX_ERROR_CHARS);
+}
+
 function declares(station: StationBody, name: string, kind: "value" | "file"): boolean {
   return station.produces.some((produce) => produce.name === name && produce.kind === kind);
 }
 
 // A pod that printed no marker and wrote none of the files it was to produce died before its work, whatever its exit code said: read as success, the next node would fail on a need nobody could fill.
 function missingFiles(station: StationBody, produced: Record<string, string>): string[] {
-  const unwritten = station.produces.filter((produce) => produce.kind === "file" && produce.from !== "output" && !(produce.name in produced));
+  const unwritten = station.produces.filter((produce) => produce.kind === "file" && produce.from !== "output" && !Object.hasOwn(produced, produce.name));
 
   return unwritten.map((produce) => (produce.path ? `${produce.name} (${produce.path})` : produce.name));
 }
