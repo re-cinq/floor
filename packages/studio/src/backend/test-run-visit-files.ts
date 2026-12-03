@@ -56,8 +56,8 @@ export async function readVisitRecord(visitFolder: string): Promise<VisitRecord 
   return text === undefined ? null : parseJsonText<VisitRecord>(text);
 }
 
-export async function readVisitPrompt(runFolder: string, visitId: string): Promise<string | undefined> {
-  return (await readFileHeadIfPresent(join(visitFolderOf(runFolder, visitId), PROMPT_FILE)))?.text;
+export function readVisitPrompt(runFolder: string, visitId: string): Promise<FileHead | undefined> {
+  return readFileHeadIfPresent(join(visitFolderOf(runFolder, visitId), PROMPT_FILE));
 }
 
 export async function readVisitTranscript(runFolder: string, visitId: string): Promise<{ lines: RunLine[]; cut: boolean } | undefined> {

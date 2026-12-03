@@ -71,6 +71,17 @@ describe("test.visit", () => {
     });
   }, 10_000);
 
+  it("gives 001-write-1 its prompt cut to the first 64 KiB and promptCut true, when its prompt.md is 100 KiB", async () => {
+    await inStartedReviewLoop(async (client, started) => {
+      await writeFile(visitFilePath(started, "001-write-1", "prompt.md"), "a".repeat(102_400));
+
+      expect(await askVisit(client, started, "001-write-1")).toMatchObject({
+        id: "v1",
+        result: { visit: "001-write-1", prompt: "a".repeat(65_536), promptCut: true },
+      });
+    });
+  }, 10_000);
+
   it("still gives 002-review-1 its draft need as missing, without text or size, when 001-write-1's draft file is deleted", async () => {
     const { given, draftPath } = await givenOf002AfterChanging(rm);
 

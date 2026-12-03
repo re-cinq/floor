@@ -26,7 +26,11 @@ export function givenOf(needs: Readonly<Record<string, string>>, bag: readonly B
 function shownOf({ text, size, binary }: FileHead): Pick<GivenNeed, "text" | "size" | "cut" | "binary"> {
   if (binary) return { size, binary: true };
 
-  return { text, size, ...(size > GIVEN_TEXT_LIMIT && { cut: true as const }) };
+  return { text, size, ...(isCut(size) && { cut: true as const }) };
+}
+
+function isCut(size: number): boolean {
+  return size > GIVEN_TEXT_LIMIT;
 }
 
 export function transcriptOf(fileText: string): { lines: RunLine[]; cut: boolean } {
@@ -37,6 +41,12 @@ export function transcriptOf(fileText: string): { lines: RunLine[]; cut: boolean
   return { lines: kept, cut: kept.length < lines.length };
 }
 
-export function visitDetailOf({ visit, given, next, prompt, transcript }: { visit: string; given: GivenNeed[]; next?: string; prompt?: string; transcript?: { lines: RunLine[]; cut: boolean } }): VisitDetail {
-  return { visit, given, ...(next === undefined ? {} : { next }), ...(prompt === undefined ? {} : { prompt }), ...(transcript && { transcript: transcript.lines }), ...(transcript?.cut && { transcriptCut: true as const }) };
+export function visitDetailOf({ visit, given, next, prompt, transcript }: { visit: string; given: GivenNeed[]; next?: string; prompt?: FileHead; transcript?: { lines: RunLine[]; cut: boolean } }): VisitDetail {
+  return { visit, given, ...(next === undefined ? {} : { next }), ...promptOf(prompt), ...(transcript && { transcript: transcript.lines }), ...(transcript?.cut && { transcriptCut: true as const }) };
+}
+
+function promptOf(head?: FileHead): Pick<VisitDetail, "prompt" | "promptCut"> {
+  if (head === undefined) return {};
+
+  return { prompt: head.text, ...(isCut(head.size) && { promptCut: true as const }) };
 }

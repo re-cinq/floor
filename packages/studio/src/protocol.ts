@@ -82,7 +82,7 @@ export interface GivenNeed {
   missing?: true;
 }
 
-export type VisitDetail = { visit: string; given: GivenNeed[]; next?: string; prompt?: string; transcript?: RunLine[]; transcriptCut?: true };
+export type VisitDetail = { visit: string; given: GivenNeed[]; next?: string; prompt?: string; promptCut?: true; transcript?: RunLine[]; transcriptCut?: true };
 
 export type ResultOf<Asked extends Request> = Asked extends { type: "collection.read" } ? CollectionView : Asked extends { type: "agent.write" | "extra.write" } ? { written: string } : Asked extends { type: "fixture.write" } ? { written: string } : Asked extends { type: "fixture.read" } ? { needs: Record<string, string> } : Asked extends { type: "run.preview" } ? RunPreview : Asked extends { type: "run.start" } ? { run: string } : Asked extends { type: "run.cancel" } ? { cancelled: string } : Asked extends { type: "run.read" } ? { lines: RunLine[]; ended?: RunEnding } : Asked extends { type: "test.start" } ? { run: string; folder: string } : Asked extends { type: "test.report" } ? { reported: string } : Asked extends { type: "test.cancel" } ? { cancelled: string } : Asked extends { type: "test.read" } ? TestRunState : Asked extends { type: "test.visit" } ? VisitDetail : Asked extends { type: "test.preview" } ? TestPreview : Asked extends { type: "folder.open" } ? { opened: string } : Asked extends { type: "folder.list" } ? FolderListing : Asked extends { type: "test.event" } ? { answered: string[] } : Asked extends { type: "test.last" } ? { workspace: string; entered: Record<string, string> } | null : Asked extends { type: "test.list" } ? TestRunListing[] : Asked extends { type: "floor.connection" } ? { url: string; token: string } : never;
 
