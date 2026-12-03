@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
+import { costWording, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitMetaOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -104,5 +104,19 @@ describe("outcomeLineOf", () => {
     { name: "returns undefined when no outcome and no description", outcome: undefined, description: undefined, expected: undefined },
   ])("$name", ({ outcome, description, expected }) => {
     expect(outcomeLineOf(outcome, description)).toEqual(expected);
+  });
+});
+
+describe("visitMetaOf", () => {
+  it("leaves the description out of 1's meta line when the station has none", () => {
+    expect(visitMetaOf({ id: "001-review-1" }, { kind: "human", station: "review", description: undefined })).toEqual("Visit 1 · you stand in for review");
+  });
+
+  it("names a service station's worker in 1's meta line", () => {
+    expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: undefined })).toEqual("Visit 1 · worker of hello");
+  });
+
+  it("names a service station's worker and its description in 1's meta line", () => {
+    expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: "Greets by name." })).toEqual("Visit 1 · worker of hello · Greets by name.");
   });
 });
