@@ -4,6 +4,7 @@ import type { FloorAnswer } from "@/socket/studio-connection";
 import type { StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
 import type { Answer } from "./use-answer";
+import JsonEditor from "./JsonEditor";
 import styles from "./line.module.css";
 
 interface EventJsonControls extends TestFloorControls {
@@ -62,10 +63,7 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
 
   return (
     <>
-      <label>
-        Event JSON
-        <textarea className={styles.eventJson} spellCheck={false} rows={text.split("\n").length} value={text} onChange={(event) => answer.editEventText(event.target.value, answerOfEventText(event.target.value, check))} />
-      </label>
+      <JsonEditor label="Event JSON" value={text} onChange={(edited) => answer.editEventText(edited, answerOfEventText(edited, check))} />
       {"refusal" in read ? <p role="status">{read.refusal}</p> : null}
       <div data-actions>
         <button type="button" disabled={"refusal" in read} onClick={send}>Send as the worker</button>

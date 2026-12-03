@@ -310,7 +310,7 @@
 
 /* A prompt is read as written: its line breaks, lists and fenced blocks stay. */
 .inspector section[aria-labelledby]:not(.visitPane) p,
-.inspector section[aria-labelledby] textarea {
+.inspector section[aria-labelledby] textarea:not([data-code]) {
   box-sizing: border-box;
   width: 100%;
   margin: 0;
@@ -329,7 +329,7 @@
   overflow-y: auto;
 }
 
-.inspector section[aria-labelledby] textarea {
+.inspector section[aria-labelledby] textarea:not([data-code]) {
   resize: none;
 }
 
@@ -370,7 +370,7 @@
 
 .inspector [role="tabpanel"] input,
 .inspector [role="tabpanel"] select,
-.inspector [role="tabpanel"] label textarea {
+.inspector [role="tabpanel"] label textarea:not([data-code]) {
   box-sizing: border-box;
   width: 100%;
   padding: var(--space-3) var(--space-4);
@@ -382,7 +382,7 @@
   font-size: var(--fs-sm);
 }
 
-.inspector [role="tabpanel"] label textarea {
+.inspector [role="tabpanel"] label textarea:not([data-code]) {
   min-height: 8rem;
   resize: vertical;
   white-space: pre;
@@ -390,7 +390,7 @@
 
 .inspector [role="tabpanel"] input:hover,
 .inspector [role="tabpanel"] select:hover,
-.inspector [role="tabpanel"] textarea:hover {
+.inspector [role="tabpanel"] textarea:not([data-code]):hover {
   border-color: var(--text-muted);
 }
 
@@ -753,9 +753,4 @@
   .visitPane {
     overflow: visible;
   }
-}
-
-.eventJson {
-  width: 100%;
-  font-family: var(--font-mono);
 }
