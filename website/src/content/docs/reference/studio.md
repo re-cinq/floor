@@ -18,9 +18,9 @@ From the collection folder, run:
 npx @re-cinq/floor-studio .
 ```
 
-From elsewhere, give its path instead of the dot.
+From elsewhere, give its path.
 
-Studio opens in the browser; if not, open the URL printed in the terminal. Keep the command running; Ctrl+C stops it.
+Studio opens in the browser, or open the printed URL. Ctrl+C stops it.
 
 ## Options
 
@@ -63,4 +63,4 @@ reviewer:
 
 Under the graph, the run screen lists each visit with its outcome and cost, marking the current one, shows the growing bag, and opens the run or visit folder. Select a visit, by row or graph node, to open an Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit). It then follows the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
 
-A line with a `kind: service` station also shows a Test floor panel: the `export` lines to start your worker with, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up; its answer form stays.
+A line with a `kind: service` station also shows a Test floor panel: the `export` lines to start your worker with, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up. Its Event JSON tab shows the body your worker posts, to send or copy as curl.

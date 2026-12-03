@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import EventJsonTab from "./EventJsonTab";
+import type { StandInAction } from "./stand-in-report";
+
+const floorUrl = "http://127.0.0.1:4100";
+const reviewMode = { name: "review_mode", kind: "value" as const, required: true, enum: ["links_only", "whole_diff"] };
+const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [reviewMode], others: [] }];
+
+const controls = {
+  floorConnection: () => Promise.resolve({ url: floorUrl, token: "secret" }),
+  reopened: () => () => undefined,
+  postToFloor: () => Promise.resolve({ status: 200, body: "" }),
+};
+
+const renderTab = () => render(<EventJsonTab controls={controls} floorVisitId="visit-1" actions={actions} />);
+const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" });
+const brokenJson = '{ "name": ';
+
+describe("EventJsonTab", () => {
+  it("says the test floor has not queued the visit yet when it has no floor visit id", () => {
+    render(<EventJsonTab controls={controls} floorVisitId={undefined} actions={actions} />);
+
+    expect(screen.queryByText("Waiting for the test floor to queue this visit.")).not.toBeNull();
+  });
+
+  it("turns Send as the worker off when the event JSON does not parse", () => {
+    renderTab();
+
+    fireEvent.change(editor(), { target: { value: brokenJson } });
+
+    expect((screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("names the JSON error under the editor when the event JSON does not parse", () => {
+    renderTab();
+
+    fireEvent.change(editor(), { target: { value: brokenJson } });
+
+    expect(screen.getByRole("status").textContent).toMatch(/^Not JSON: .+/);
+  });
+
+  it("copies a curl command posting the event JSON with the service token", async () => {
+    const user = userEvent.setup();
+    renderTab();
+
+    await user.click(screen.getByRole("button", { name: "Copy as curl" }));
+
+    const expected = `curl -X POST '${floorUrl}/events' -H 'Content-Type: application/json' -H "Authorization: Bearer $FLOOR_SERVICE_TOKEN" --data-binary @- <<'EOF'\n${editor().value}\nEOF`;
+    expect(await navigator.clipboard.readText()).toBe(expected);
+  });
+
+  it("puts the example event back when Reset to the example is clicked", async () => {
+    renderTab();
+    const example = editor().value;
+    fireEvent.change(editor(), { target: { value: "something else" } });
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset to the example" }));
+
+    expect(editor().value).toBe(example);
+  });
+});

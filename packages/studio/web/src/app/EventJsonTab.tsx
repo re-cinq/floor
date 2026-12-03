@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { eventTextOf, exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
+import { curlOf, eventTextOf, exampleEventOf, floorAnswerOf, jsonErrorOf, type ReportAction } from "./event-json";
 import type { FloorAnswer } from "@/socket/studio-connection";
 import type { StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
@@ -44,10 +44,15 @@ function WorkerSteps({ controls, floorVisitId }: { controls: TestFloorControls |
 }
 
 function EventJsonEditor({ controls, floorVisitId, firstAction }: { controls: EventJsonControls | undefined; floorVisitId: string; firstAction: ReportAction | undefined }) {
-  const [text, setText] = useState(firstAction ? eventTextOf(exampleEventOf(floorVisitId, firstAction)) : "");
+  const example = firstAction ? eventTextOf(exampleEventOf(floorVisitId, firstAction)) : "";
+  const [text, setText] = useState(example);
+  const connection = useFloorConnection(controls);
+  const jsonError = jsonErrorOf(text);
   const [refusal, setRefusal] = useState<string>();
 
   const send = () => void controls?.postToFloor(text).then((answer) => setRefusal(floorAnswerOf(answer.status, answer.body)), (reason: Error) => setRefusal(reason.message));
+
+  const copyCurl = () => typeof connection === "object" ? void navigator.clipboard.writeText(curlOf(connection.url, text)) : undefined;
 
   return (
     <>
@@ -55,7 +60,12 @@ function EventJsonEditor({ controls, floorVisitId, firstAction }: { controls: Ev
         Event JSON
         <textarea className={styles.eventJson} spellCheck={false} rows={text.split("\n").length} value={text} onChange={(event) => setText(event.target.value)} />
       </label>
-      <button type="button" onClick={send}>Send as the worker</button>
+      {jsonError === undefined ? null : <p role="status">Not JSON: {jsonError}</p>}
+      <div data-actions>
+        <button type="button" disabled={jsonError !== undefined} onClick={send}>Send as the worker</button>
+        <button type="button" data-quiet disabled={typeof connection !== "object"} onClick={copyCurl}>Copy as curl</button>
+        <button type="button" data-quiet onClick={() => setText(example)}>Reset to the example</button>
+      </div>
       {refusal === undefined ? null : <p role="alert">{refusal}</p>}
     </>
   );

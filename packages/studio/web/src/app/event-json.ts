@@ -23,6 +23,20 @@ function placeholderOf(field: ReportField): string {
   return field.enum?.[0] ?? "";
 }
 
+export function jsonErrorOf(text: string): string | undefined {
+  try {
+    JSON.parse(text);
+
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+export function curlOf(url: string, text: string): string {
+  return `curl -X POST '${url}/events' -H 'Content-Type: application/json' -H "Authorization: Bearer $FLOOR_SERVICE_TOKEN" --data-binary @- <<'EOF'\n${text}\nEOF`;
+}
+
 const FIRST_SUCCESS = 200;
 const FIRST_REDIRECT = 300;
 

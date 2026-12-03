@@ -468,7 +468,8 @@
 
 /* Buttons inside a field (Override, Use env, Add, Remove) are quiet: the field, not the button, is the point. */
 .inspector [role="tabpanel"] label button,
-.inspector [role="tabpanel"] fieldset button {
+.inspector [role="tabpanel"] fieldset button,
+.inspector [role="tabpanel"] button[data-quiet] {
   flex: none;
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--border);
@@ -478,7 +479,8 @@
 }
 
 .inspector [role="tabpanel"] label button:hover,
-.inspector [role="tabpanel"] fieldset button:hover {
+.inspector [role="tabpanel"] fieldset button:hover,
+.inspector [role="tabpanel"] button[data-quiet]:hover {
   border-color: var(--text-muted);
   background: var(--bg);
   color: var(--text);
