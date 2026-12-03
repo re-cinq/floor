@@ -6,7 +6,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXITS_WITH_3, WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
-import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findWaitingReview, openedFolders, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -150,6 +150,17 @@ describe("App test run visit selection", () => {
       await userEvent.click(within(inspector).getByRole("tab", { name: "Transcript" }));
 
       expect(within(within(inspector).getByRole("tabpanel")).queryByText(/^Cut at 1 MiB/)?.textContent).toEqual("Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder.");
+    });
+  }, 20_000);
+
+  it("opens no Inspector when Open visit folder 001-write-1 is clicked, only the folder", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace, opened) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await userEvent.click(await screen.findByRole("button", { name: "Open visit folder 001-write-1" }));
+      await openedFolders(opened);
+
+      expect(screen.queryByRole("complementary", { name: "Visit 1, write" })).toBeNull();
     });
   }, 20_000);
 
