@@ -75,7 +75,7 @@ async function withExampleRun(body: (workspace: string) => Promise<void>): Promi
     const workspace = join(scratch, "workspace");
     mkdirSync(workspace);
     await openPage(exampleFiles(), { hash: "&line=review-loop", runEnv, openFolder: () => undefined });
-    await userEvent.click(await screen.findByRole("button", { name: "Test locally" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Start" }));
     await startReviewLoop(workspace);
     await body(workspace);
   } finally {

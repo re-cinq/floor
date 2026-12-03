@@ -7,7 +7,7 @@ import Inspector, { type InspectorActions } from "./Inspector";
 import LineHeader from "./LineHeader";
 import LineInspector from "./LineInspector";
 import ProblemsList from "./ProblemsList";
-import TestRunsList from "./TestRunsList";
+import TestRunPicker from "./TestRunPicker";
 import { useCoveredBelow } from "./use-covered-below";
 import type { TestRunListings } from "@/socket/studio-connection";
 import styles from "./line.module.css";
@@ -20,7 +20,7 @@ export interface LineScreenProps {
   onSelectNode: (nodeId: string | undefined) => void;
   onTestLocally: () => void;
   testRuns?: TestRunListings;
-  onOpenTestRun?: (run: string) => void;
+  onOpenTestRun: (run: string) => void;
   onSelectLine?: (key: string) => void;
   selectedLineKey?: string;
   selectedLine?: LineEdge;
@@ -45,10 +45,7 @@ export default function LineScreen({ line, node, inspector, takenEdge, onSelectN
     <div ref={screenRef} className={styles.screen} data-inspecting={node ? "" : undefined}>
       <div className={styles.primary}>
         <LineHeader line={line} />
-        <button type="button" className={styles.testLocally} onClick={onTestLocally}>
-          Test locally
-        </button>
-        <TestRunsList runs={testRuns} onOpen={onOpenTestRun} />
+        <TestRunPicker runs={testRuns} onStart={onTestLocally} onOpen={onOpenTestRun} />
         <div ref={graphRef} className={styles.graph}>
           <RunGraphView definition={definition} selectedNodeId={node?.id} coveredBelow={coveredBelow} takenEdge={takenEdge} onSelectNode={onSelectNode} onSelectLine={onSelectLine} selectedLineKey={selectedLineKey} />
         </div>

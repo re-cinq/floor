@@ -28,19 +28,39 @@
   margin-bottom: var(--space-6);
 }
 
-.testLocally {
+.runPicker {
+  display: flex;
+  align-items: stretch;
   align-self: flex-start;
   margin-bottom: var(--space-6);
 }
 
-.testRuns {
+.runPicker label {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
-  padding: 0;
-  list-style: none;
+  align-items: center;
+  gap: var(--space-3);
   font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.runPicker select {
+  align-self: stretch;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-right: none;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.runPicker select:hover {
+  border-color: var(--text-muted);
+}
+
+.runPicker button {
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 
 .file {
