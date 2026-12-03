@@ -47,6 +47,7 @@ export type TestStartResult = ResultOf<TestStartRequest>;
 type TestLastRequest = Extract<Request, { type: "test.last" }>;
 export type LastTest = NonNullable<ResultOf<TestLastRequest>>;
 export type FloorConnection = ResultOf<Extract<Request, { type: "floor.connection" }>>;
+export type FloorAnswer = ResultOf<Extract<Request, { type: "floor.post" }>>;
 type TestListRequest = Extract<Request, { type: "test.list" }>;
 export type TestRunListings = ResultOf<TestListRequest>;
 type TestReportRequest = Extract<Request, { type: "test.report" }>;
@@ -156,6 +157,11 @@ export class StudioConnection {
   /** Asks where the test floor listens and the token that opens it. */
   floorConnection(): Promise<FloorConnection> {
     return this.request("floor.connection") as Promise<FloorConnection>;
+  }
+
+  /** Sends event text to the test floor as a worker would and returns its answer. */
+  postToFloor(text: string): Promise<FloorAnswer> {
+    return this.request("floor.post", { text }) as Promise<FloorAnswer>;
   }
 
   /** Asks for every test run the studio knows, newest first. */

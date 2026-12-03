@@ -22,3 +22,28 @@ function placeholderOf(field: ReportField): string {
 
   return field.enum?.[0] ?? "";
 }
+
+const FIRST_SUCCESS = 200;
+const FIRST_REDIRECT = 300;
+
+export function floorAnswerOf(status: number, body: string): string | undefined {
+  if (status >= FIRST_SUCCESS && status < FIRST_REDIRECT) return undefined;
+
+  return `The floor answered ${status}: ${detailOf(body)}`;
+}
+
+function detailOf(body: string): string {
+  const detail: unknown = parsedOrUndefined(body)?.detail;
+
+  return typeof detail === "string" ? detail : body;
+}
+
+function parsedOrUndefined(body: string): { detail?: unknown } | undefined {
+  try {
+    const parsed: unknown = JSON.parse(body);
+
+    return typeof parsed === "object" && parsed !== null ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}

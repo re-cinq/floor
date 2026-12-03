@@ -1,15 +1,24 @@
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { WORKER_COLLECTION } from "../../../src/backend/collection-view.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { startStudio, type Studio } from "../../../src/backend/start-studio";
+import { startTestFloor } from "../../../src/backend/test-floor-server";
+import { createBlobStore } from "../../../src/test-floor/blob-store";
+import { createVisitTokens } from "../../../src/test-floor/visit-tokens";
 import App from "./App";
 
 export const running: Studio[] = [];
+const TOKEN_BYTES = 16;
+const floorClosers: (() => Promise<void>)[] = [];
 
 export async function closeStudios(): Promise<void> {
-  await Promise.all(running.splice(0).map((studio) => studio.close()));
+  await Promise.all([...running.splice(0).map((studio) => studio.close()), ...floorClosers.splice(0).map((close) => close())]);
   window.location.hash = "";
 }
 
@@ -27,6 +36,8 @@ interface PageOptions {
   socketOf?: (studio: Studio) => string;
   watchDebounceMs?: number;
   floor?: { url: string; token: string };
+  /** Serves the studio's own test floor on a free port, so a worker's post reaches a floor that answers. */
+  realFloor?: boolean;
 }
 
 export async function openPage(files: CollectionFile[], options: PageOptions = {}): Promise<OpenedPage> {
@@ -35,10 +46,23 @@ export async function openPage(files: CollectionFile[], options: PageOptions = {
 
   running.push(studio);
   if (options.floor) studio.serveFloor(options.floor);
+  if (options.realFloor) await serveRealFloor(studio);
   window.location.hash = hashOf(studio, options);
   render(<App />);
 
   return { dir, studio };
+}
+
+async function serveRealFloor(studio: Studio): Promise<void> {
+  const token = "tok-real";
+  const blobsDir = mkdtempSync(join(tmpdir(), "floor-page-blobs-"));
+  const floor = await startTestFloor({ port: 0, token, queue: studio.testFloor, visits: studio.floorVisits, tokens: createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex")), blobs: createBlobStore(blobsDir), dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit });
+
+  studio.serveFloor({ url: floor.url, token });
+  floorClosers.push(async () => {
+    await floor.close();
+    rmSync(blobsDir, { recursive: true, force: true });
+  });
 }
 
 function hashOf(studio: Studio, options: PageOptions): string {

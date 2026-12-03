@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
@@ -72,6 +72,30 @@ describe("App waiting visit answer tabs", () => {
       const text = await openEventJson();
 
       expect(text).toBe(JSON.stringify(JSON.parse(text), null, 2));
+    });
+  }, 20_000);
+
+  it("reports success on 001-build-1 when the prefilled event is sent as the worker", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace, { realFloor: true });
+      await openEventJson();
+      await userEvent.click(screen.getByRole("button", { name: "Send as the worker" }));
+
+      expect(await screen.findByRole("row", { name: /001-build-1.*success/ })).toBeDefined();
+    });
+  }, 20_000);
+
+  it("shows the floor's 400 answer naming bogus when the event's outcome is bogus", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace, { realFloor: true });
+      const event = JSON.parse(await openEventJson());
+      const bogusEvent = { ...event, payload: { ...event.payload, report: { outcome: "bogus", produced: {} } } };
+      const editor = screen.getByRole("textbox", { name: "Event JSON" });
+      fireEvent.change(editor, { target: { value: JSON.stringify(bogusEvent, null, 2) } });
+      await userEvent.click(screen.getByRole("button", { name: "Send as the worker" }));
+      const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
+
+      expect((await within(inspector).findByRole("alert")).textContent).toMatch(/400.*cannot report bogus/);
     });
   }, 20_000);
 });
