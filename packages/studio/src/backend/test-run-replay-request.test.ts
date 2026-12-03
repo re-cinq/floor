@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { answerFrame } from "./requests.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { readRunSummary } from "./test-run-timeline.js";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
-import { allRunsIdle, replayedReviewLoop, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+import { allRunsIdle, replayedReviewLoop, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup, WRITES_ITS_PROMPT } from "./test-run-session.fixtures.js";
 
 const replaySource = z.object({ replayOf: z.object({ run: z.string(), visit: z.string() }) });
 
@@ -218,6 +218,43 @@ describe("test.replay", () => {
 
         expect({ besideOldFolder: dirname(folder) === dirname(oldFolder), differs: folder !== oldFolder }).toEqual({ besideOldFolder: true, differs: true });
       });
+    },
+    10_000,
+  );
+
+  it(
+    "refuses test.replay from 002-review-1 with a reason naming 001-write-1's outputs folder and leaves no new run folder when the old run's outputs folder cannot be read",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const run = startedFolderOf(await startReviewLoop(workspace, context));
+        const outputsFolder = join(run, "visits", "001-write-1", "outputs");
+        settleRunOnDisk(run);
+        chmodSync(outputsFolder, 0o000);
+        const foldersBefore = readdirSync(workspace);
+
+        try {
+          const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "002-review-1" }), context);
+
+          expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
+            answer: { id: "r1", type: "refused", reason: expect.stringContaining("EACCES") },
+            newFolders: [],
+          });
+        } finally {
+          chmodSync(outputsFolder, 0o755);
+        }
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "starts the replayed 001-write-1 agent with '--permission-mode acceptEdits' when replaying from 001-write-1",
+    async () => {
+      await withRememberedSetup(async (setup) => {
+        const { folder } = await replayedReviewLoop(setup, "001-write-1");
+
+        expect(readFileSync(join(folder, "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--permission-mode acceptEdits"));
+      }, WRITES_ITS_PROMPT);
     },
     10_000,
   );

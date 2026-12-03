@@ -54,7 +54,7 @@ export interface TestRunSession {
   reportFromWorker(floorVisitId: string, answer: StandInAnswer, worker?: string): Promise<void>;
 }
 
-interface RunWork {
+export interface RunWork {
   id: string;
   context: StudioContext;
   start: TestRunStart;
@@ -83,10 +83,14 @@ export async function startTestRun(context: StudioContext, start: TestRunStart, 
   return sessionOf(work);
 }
 
-export async function createRun(context: StudioContext, start: TestRunStart, created: Omit<CreatedRun, "folder">): Promise<RunWork> {
+export async function createRun(context: StudioContext, start: TestRunStart, created: Omit<CreatedRun, "folder">, seed?: (work: RunWork) => Promise<void>): Promise<RunWork> {
   const folder = await createRunFolder(start.workspace, runFolderName(start.lineId, created.startedAt));
 
-  return openRun(context, start, { ...created, folder }).catch(async (error: unknown) => {
+  return openRun(context, start, { ...created, folder }).then(async (work) => {
+    await seed?.(work);
+
+    return work;
+  }).catch(async (error: unknown) => {
     await rm(folder, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   });

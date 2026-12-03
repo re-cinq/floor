@@ -10,7 +10,7 @@ import { visitKindOf } from "../test-run/visit-kind.js";
 import type { StudioContext } from "./requests.js";
 import { appendTimeline, readTimeline } from "./test-run-timeline.js";
 import { visitFolderOf, writeVisitInputs, writeVisitRecord } from "./test-run-visit-files.js";
-import { createRun, sessionOf, stepRun, trackStep, type TestRunSession } from "./test-run-session.js";
+import { createRun, sessionOf, stepRun, trackStep, type RunWork, type TestRunSession } from "./test-run-session.js";
 
 export interface TestRunReplay {
   collectionDir: string;
@@ -25,17 +25,18 @@ export interface TestRunReplay {
 
 export async function replayTestRun(context: StudioContext, replay: TestRunReplay, clock: () => Date = () => new Date()): Promise<TestRunSession> {
   const { startItems, copied, from, visit, ...start } = replay;
-  const work = await createRun(context, { ...start, entered: {} }, { startedAt: clock(), startItems, clock, replayOf: { run: from, visit } });
-  const { run, state } = work;
+  const work = await createRun(context, { ...start, entered: {} }, { startedAt: clock(), startItems, clock, replayOf: { run: from, visit } }, (opened) => seedCopiedVisits(opened, from, copied));
+  void trackStep(work, stepRun(work));
 
+  return sessionOf(work);
+}
+
+async function seedCopiedVisits({ run, state }: RunWork, from: string, copied: readonly VisitState[]): Promise<void> {
   const rehomed = copied.map((visit) => rehomedVisitOf(visit, from, state.folder));
 
   await Promise.all(rehomed.map((visit) => copyVisitFiles(run.line, from, state.folder, visit)));
   state.visits.push(...rehomed.map((visit) => ({ ...visit, kind: visitKindOf(run.line, visit.nodeId), floorVisitId: undefined, answeredBy: undefined })));
   await copyTimeline(from, state.folder, rehomed);
-  void trackStep(work, stepRun(work));
-
-  return sessionOf(work);
 }
 
 async function copyVisitFiles(line: TestLine, from: string, to: string, visit: VisitState): Promise<void> {

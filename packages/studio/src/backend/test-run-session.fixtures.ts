@@ -170,14 +170,14 @@ export async function allRunsIdle(context: TestRunContext): Promise<void> {
   await Promise.all([...context.testRuns.values()].map((session) => session.idle()));
 }
 
-/** `withTestRunSetup` over WRITES_DRAFT with XDG_CONFIG_HOME stubbed to a scratch folder, removed after `body`. */
-export async function withRememberedSetup(body: (setup: TestRunSetup & { configFolder: string }) => Promise<void>): Promise<void> {
+/** `withTestRunSetup` over `script` (WRITES_DRAFT by default) with XDG_CONFIG_HOME stubbed to a scratch folder, removed after `body`. */
+export async function withRememberedSetup(body: (setup: TestRunSetup & { configFolder: string }) => Promise<void>, script = WRITES_DRAFT): Promise<void> {
   const configFolder = mkdtempSync(join(tmpdir(), "floor-last-tests-"));
 
   vi.stubEnv("XDG_CONFIG_HOME", configFolder);
 
   try {
-    await withTestRunSetup(WRITES_DRAFT, (setup) => body({ ...setup, configFolder }));
+    await withTestRunSetup(script, (setup) => body({ ...setup, configFolder }));
   } finally {
     rmSync(configFolder, { recursive: true, force: true });
   }
