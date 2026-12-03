@@ -31,7 +31,7 @@ function spanOf(child: ElkNode): HorizontalSpan {
   return { id: child.id, left, right: left + (child.width ?? 0) };
 }
 
-const UNMEASURED_COLUMNS_PER_ROW = 5;
+const DEFAULT_COLUMNS_PER_ROW = 5;
 const ASPECT_STEPS_PER_DOUBLING = 4;
 const WIDTH_STEP = 40;
 
@@ -51,10 +51,11 @@ export function rowShapeOf(oneLine: ElkNode, columns: ReadonlyMap<string, number
   return { columnCount, columnWidth: (oneLine.width ?? 0) / columnCount, rowHeight: oneLine.height ?? 0, boxAspect, boxWidth };
 }
 
-/** The columns per row, split evenly as rowsOf splits them: as many as fit the box's width at natural size when the drawing sets the box's height, else those of the row count the viewport fits largest into the box, the fewest rows on a tie; 5 while the box is not measured. */
+/** The columns per row, split evenly as rowsOf splits them: as many as fit the box's width at natural size when the drawing sets the box's height, else those of the row count the viewport fits largest into the box, the fewest rows on a tie; 5 while the box is not measured or the line has no columns. */
 export function columnsPerRowFor({ columnCount, columnWidth, rowHeight, boxAspect, boxWidth }: RowShapeInput): number {
+  if (columnCount < 1) return DEFAULT_COLUMNS_PER_ROW;
   if (boxWidth !== undefined) return evenlySplit(columnCount, Math.min(columnCount, Math.max(1, Math.floor(boxWidth / columnWidth))));
-  if (boxAspect === undefined) return UNMEASURED_COLUMNS_PER_ROW;
+  if (boxAspect === undefined) return DEFAULT_COLUMNS_PER_ROW;
 
   const fitOf = (rowCount: number) =>
     Math.min(boxAspect / (Math.ceil(columnCount / rowCount) * columnWidth), 1 / (rowCount * rowHeight));

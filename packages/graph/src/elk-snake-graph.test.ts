@@ -105,6 +105,14 @@ describe("columnsPerRowFor", () => {
     expect(columnsPerRowFor({ columnCount: 13, columnWidth: 0, rowHeight: 0, boxWidth: 1000 })).toEqual(13);
   });
 
+  it("keeps 5 columns per row for a line with no columns in a measured square box", () => {
+    expect(columnsPerRowFor({ columnCount: 0, columnWidth: 0, rowHeight: 0, boxAspect: 1 })).toEqual(5);
+  });
+
+  it("keeps 5 columns per row for a line with no columns in a 1000 px wide box", () => {
+    expect(columnsPerRowFor({ columnCount: 0, columnWidth: 0, rowHeight: 0, boxWidth: 1000 })).toEqual(5);
+  });
+
   it("keeps a line of no size on one row of 13", () => {
     expect(columnsPerRowFor({ columnCount: 13, columnWidth: 0, rowHeight: 0, boxAspect: 1 })).toEqual(13);
   });
