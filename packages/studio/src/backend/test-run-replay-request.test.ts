@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contextOver } from "./agent-run.fixtures.js";
 import { answerFrame } from "./requests.js";
+import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
 import { settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
 
 describe("test.replay", () => {
@@ -97,14 +98,13 @@ describe("test.replay", () => {
       await withRememberedSetup(async ({ context, workspace }) => {
         const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
         settleRunOnDisk(oldFolder);
-        const visitFile = (folder: string) => join(folder, "visits", "001-write-1", "visit.json");
-        const producedOf = (folder: string) => (JSON.parse(readFileSync(visitFile(folder), "utf8")) as { produced: Record<string, string> }).produced;
-        const oldDraft = readFileSync(producedOf(oldFolder).draft, "utf8");
+        const producedOf = async (runFolder: string) => (await readVisitRecord(visitFolderOf(runFolder, "001-write-1")))?.produced;
+        const oldDraft = readFileSync((await producedOf(oldFolder))?.draft ?? "", "utf8");
 
         const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context));
         const copiedDraft = join(folder, "visits", "001-write-1", "outputs", "draft.md");
 
-        expect({ produced: producedOf(folder), draftText: readFileSync(copiedDraft, "utf8") }).toEqual({
+        expect({ produced: await producedOf(folder), draftText: readFileSync(copiedDraft, "utf8") }).toEqual({
           produced: { draft: copiedDraft },
           draftText: oldDraft,
         });
