@@ -80,6 +80,17 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("shows the produced draft with its run-relative file path under What came out when Visit 1, write is open", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+      expect({
+        name: within(cameOut).getByRole("term").textContent,
+        value: within(cameOut).getByRole("definition").textContent,
+      }).toEqual({ name: "draft", value: "visits/001-write-1/outputs/draft.md" });
+    });
+  }, 20_000);
+
   it.each([
     { way: "Escape is pressed", close: () => userEvent.keyboard("{Escape}") },
     { way: "Close is clicked", close: (inspector: HTMLElement) => userEvent.click(within(inspector).getByRole("button", { name: "Close" })) },

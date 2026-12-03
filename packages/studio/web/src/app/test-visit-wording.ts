@@ -66,3 +66,9 @@ export function visitMetaOf(visit: Pick<Visit, "id">, station: Pick<LineView["no
 
   return `Visit ${visitNumberOf(visit)} · ${role} ${station.station} · ${station.description}`;
 }
+
+export function runRelative(folder: string | undefined, value: string): string {
+  const prefix = `${folder}/`;
+
+  return folder !== undefined && value.startsWith(prefix) ? value.slice(prefix.length) : value;
+}

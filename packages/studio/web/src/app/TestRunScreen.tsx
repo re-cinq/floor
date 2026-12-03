@@ -37,11 +37,15 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      <VisitInspector run={run} visit={selected} station={line.nodes.find((node) => node.id === selected?.nodeId)} controls={controls} onClose={closeVisit} />
+      <VisitInspector run={run} folder={folderOf(state)} visit={selected} station={line.nodes.find((node) => node.id === selected?.nodeId)} controls={controls} onClose={closeVisit} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
+}
+
+function folderOf(state: TestReadResult | undefined): string | undefined {
+  return state?.folder;
 }
 
 function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
