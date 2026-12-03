@@ -2,7 +2,6 @@
 import { randomBytes } from "node:crypto";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { basename, join } from "node:path";
 import type { Duplex } from "node:stream";
 import { enforce } from "@re-cinq/floor-assembly-lines";
@@ -12,15 +11,17 @@ import { PROTOCOL_VERSION, type ServerFrame } from "../protocol.js";
 import type { CollectionView } from "../view.js";
 import { upgradeRefusal, type UpgradeRefusal } from "./guard.js";
 import { editedAgentText, textVersion, withOneNewline, type AgentEdit } from "./agent-file-text.js";
+import { LOOPBACK, listenOnLoopback } from "../shell/loopback-server.js";
 import { openOnDesktop } from "../shell/open-browser.js";
 import { fixtureFilesIn } from "./fixture-files.js";
 import { runFilesIn } from "./run-files.js";
 import { answerFrame, type StudioContext } from "./requests.js";
 import { readCollectionView } from "./read-collection-view.js";
 import { watchCollection } from "./watcher.js";
+import { floorVisitsOf, type ReportFromWorker, type StartFromVisit, workerReportOf, workerStartOf } from "./floor-visits.js";
+import type { FloorVisits } from "./floor-brief-route.js";
+import { createDispatchQueue, type DispatchQueue } from "../test-floor/dispatch-queue.js";
 
-/** Never `0.0.0.0`: the backend writes files and starts processes. */
-const LOOPBACK = "127.0.0.1";
 const MAX_FRAME_BYTES = 4_194_304;
 const TOKEN_BYTES = 32;
 const GOING_AWAY = 1001;
@@ -47,28 +48,27 @@ export interface Studio {
   token: string;
   /** The sockets that passed the token and origin check and are still open. */
   pageCount(): number;
+  /** The waiting visits of the test runs, for the test floor to answer briefs from. */
+  floorVisits: FloorVisits;
+  /** The queue of work the test floor hands to custom stations. */
+  testFloor: DispatchQueue;
+  /** Pushes the state of the test run of each floor visit, after its dispatch changed. */
+  dispatchChanged(floorVisitIds: string[]): void;
+  /** Hands a worker's report to the test run that owns the visit. */
+  reportFromWorker: ReportFromWorker;
+  startFromVisit: StartFromVisit;
+  /** Tells the pages where the test floor listens, once it does. */
+  serveFloor(connection: { url: string; token: string }): void;
   close(): Promise<void>;
 }
 
 export async function startStudio(options: StudioOptions): Promise<Studio> {
-  const { dir, hostKeys, origins = [] } = options;
+  const { dir, origins = [] } = options;
 
   enforce((await stat(dir).catch(() => undefined))?.isDirectory(), `${dir} is not a directory`);
   const token = randomBytes(TOKEN_BYTES).toString("hex");
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
-  const allHostKeys = async () => [...hostKeys, ...(await hostKeysIn(dir))];
-  const readCollection = () => readCollectionView(dir, hostKeys);
-
-  const writeAgent = async (file: string, edit: AgentEdit) => {
-    const path = join(dir, file);
-
-    const text = editedAgentText(file, await readFile(path, "utf8"), edit);
-
-    readAgentFile(basename(file, ".md"), text, await allHostKeys());
-    await writeFile(path, text);
-  };
-
-  const context: StudioContext = { readCollection, writeAgent, writeExtra: (file, edit) => writeExtraFile(join(dir, file), edit), ...fixtureFilesIn(dir), ...runFilesIn(dir), runs: new Map(), collectionDir: dir, testRuns: new Map(), runEnv: options.runEnv, broadcast: (frame) => sockets.clients.forEach((socket) => send(socket, frame)), openFolder: options.openFolder ?? openOnDesktop };
+  const context = contextOf(options, sockets);
   const server = createServer(refuseHttp);
 
   server.on("upgrade", (request, socket, head) => {
@@ -78,16 +78,59 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
     sockets.handleUpgrade(request, socket, head, (opened) => sockets.emit("connection", opened, request));
   });
   sockets.on("connection", (socket) => serve(socket, context));
-  const watcher = watchCollection(dir, () => void pushCollection(sockets, readCollection), options.watchDebounceMs);
+  const watcher = watchCollection(dir, () => void pushCollection(sockets, context.readCollection), options.watchDebounceMs);
 
-  await new Promise<void>((resolve) => server.listen(options.port, LOOPBACK, resolve));
+  const port = await listenOnLoopback(server, options.port);
 
   return {
-    url: `ws://${LOOPBACK}:${(server.address() as AddressInfo).port}`,
+    url: `ws://${LOOPBACK}:${port}`,
     token,
     pageCount: () => sockets.clients.size,
+    ...floorSideOf(context),
     close: () => closed({ watcher, sockets, server, runs: context.runs }),
   };
+}
+
+function contextOf({ dir, hostKeys, runEnv, openFolder }: StudioOptions, sockets: WebSocketServer): StudioContext {
+  return {
+    readCollection: () => readCollectionView(dir, hostKeys),
+    writeAgent: (file, edit) => writeAgentFile({ dir, hostKeys, file, edit }),
+    writeExtra: (file, edit) => writeExtraFile(join(dir, file), edit),
+    ...fixtureFilesIn(dir),
+    ...runFilesIn(dir),
+    runs: new Map(),
+    collectionDir: dir,
+    testRuns: new Map(),
+    testFloor: createDispatchQueue(() => new Date()),
+    runEnv,
+    broadcast: (frame) => sockets.clients.forEach((socket) => send(socket, frame)),
+    openFolder: openFolder ?? openOnDesktop,
+  };
+}
+
+async function writeAgentFile({ dir, hostKeys, file, edit }: { dir: string; hostKeys: readonly string[]; file: string; edit: AgentEdit }): Promise<void> {
+  const path = join(dir, file);
+  const text = editedAgentText(file, await readFile(path, "utf8"), edit);
+
+  readAgentFile(basename(file, ".md"), text, [...hostKeys, ...(await hostKeysIn(dir))]);
+  await writeFile(path, text);
+}
+
+function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "testFloor" | "dispatchChanged" | "reportFromWorker" | "startFromVisit" | "serveFloor"> {
+  return {
+    floorVisits: floorVisitsOf(context.testRuns),
+    testFloor: context.testFloor,
+    dispatchChanged: (floorVisitIds) => changedRunsOf(context, floorVisitIds),
+    reportFromWorker: workerReportOf(context.testRuns),
+    startFromVisit: workerStartOf(context),
+    serveFloor: (connection) => void (context.floorConnection = connection),
+  };
+}
+
+function changedRunsOf({ testRuns, broadcast }: StudioContext, floorVisitIds: string[]): void {
+  const touched = [...testRuns.values()].filter((session) => floorVisitIds.some((floorVisitId) => session.floorVisit(floorVisitId)));
+
+  touched.forEach((session) => broadcast({ type: "test.changed", run: session.id, state: session.state() }));
 }
 
 async function writeExtraFile(path: string, { text, version }: { text: string; version: string }): Promise<void> {

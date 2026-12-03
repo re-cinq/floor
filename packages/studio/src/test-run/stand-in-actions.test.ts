@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { standInActionsOf } from "./stand-in-actions.js";
-import { humanApprovalLine, reviewLoopLine } from "./test-run.fixtures.js";
+import { standInActionsOf, waitingActionsOf } from "./stand-in-actions.js";
+import type { VisitState } from "./test-visit.js";
+import { humanApprovalLine, reviewLoopLine, serviceLine } from "./test-run.fixtures.js";
 
 const approvedAction = {
   kind: "report",
@@ -43,5 +44,22 @@ describe("standInActionsOf", () => {
       { ...approvedAction, description: "The draft can go out as it is." },
       changesRequestedAction,
     ]);
+  });
+});
+
+describe("waitingActionsOf", () => {
+  it("offers a waiting service visit the same actions as a stand-in", () => {
+    const visit: VisitState = {
+      id: "0001-publish",
+      nodeId: "publish",
+      iteration: 1,
+      station: "publisher",
+      report: null,
+      kind: "service",
+      needs: {},
+      openedAt: "2026-12-02T10:00:00.000Z",
+    };
+
+    expect(waitingActionsOf(serviceLine, [visit])).toEqual({ [visit.id]: standInActionsOf(serviceLine, "publish") });
   });
 });

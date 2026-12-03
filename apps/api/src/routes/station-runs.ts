@@ -5,7 +5,7 @@ import { VISITS_TOO, refusalForVisit, type Credentials } from "../auth.js";
 import { HTTP_CREATED } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, forbidden, notFound } from "../problem.js";
-import { createRecordsSchema, recordKindSchema } from "../schemas.js";
+import { createRecordsSchema, recordKindSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { dateOf } from "./date-of.js";
 import { isUuid } from "./own-visit.js";
 

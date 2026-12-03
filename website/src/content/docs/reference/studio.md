@@ -18,7 +18,7 @@ From the collection folder, run:
 npx @re-cinq/floor-studio .
 ```
 
-The dot means the current directory. From another directory, replace it with the path to your collection folder.
+From elsewhere, give the collection's path instead of the dot.
 
 Studio opens your collection in the browser. If the browser stays closed, open the full URL printed in the terminal. Keep the command running while you use Studio, then press Ctrl+C to stop it.
 
@@ -35,15 +35,15 @@ Exit codes: 0 on `--help`, 1 for a directory that does not exist, 2 for a bad ar
 
 ## Running a station
 
-The Run tab takes a value for each need, a working folder and a permission (`acceptEdits`, or `bypass` as in the pod). Preview shows the exact prompt and command and what blocks the run. A run's transcript streams live, survives a page reload, and ends with the outcome, the produces found and the edge lit on the graph.
+The Run tab takes a value for each need, a working folder and a permission (`acceptEdits`, or `bypass` as in the pod). Preview shows the exact prompt and command and what blocks the run. A run's transcript streams live and ends with the outcome, the produces and the edge lit on the graph.
 
 Runs and typed needs are kept in `.floor-studio/` in the collection, which ignores itself in git.
 
 ## Testing a whole line
 
-Test locally runs the line as saved on disk. The start screen shows the bag at start, with your last values, and a workspace folder. Browse opens the typed folder, else home; type to filter, Tab completes. Start copies the definitions into `<workspace>/<line>-<UTC time>/` (`-2` and on when taken) and runs agents with your `claude`; the floor's routing picks each step.
+Test locally runs the line as saved on disk. The start screen shows the bag at start, with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
 
-A station Studio cannot run waits under Waiting for you, below its `description`. An outcome whose next node reads what the station produces gets a box with its fields (a file pasted or picked); the other outcomes share a row, and an answering event gets a button. A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and an outcome's description sits in its box or shows on hover:
+A station Studio cannot run waits under Waiting for you, below its `description`. An outcome whose next node reads the station's produces gets a box of fields; the other outcomes share a row, and answering events get buttons. A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and an outcome's description shows in its box or on hover:
 
 ```yaml
 reviewer:
@@ -61,4 +61,6 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. The line lists its test runs, past ones too, with their bag; the sidebar counts running ones.
+The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. The line lists its test runs, past ones too; the sidebar counts running ones.
+
+A line with a `kind: service` station also shows a Test floor panel: the `export` lines to start your worker with, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up; its buttons stay.

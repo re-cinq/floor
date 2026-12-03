@@ -29,6 +29,6 @@ function tokenOf(url: string | undefined): string {
 }
 
 // Hashed first so the two buffers are as long as each other: timingSafeEqual throws on unequal lengths, and a length is a clue.
-function isSameToken(given: string, token: string): boolean {
+export function isSameToken(given: string, token: string): boolean {
   return timingSafeEqual(createHash("sha256").update(given).digest(), createHash("sha256").update(token).digest());
 }

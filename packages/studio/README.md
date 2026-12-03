@@ -26,21 +26,30 @@ node packages/studio/dist/cli.js path/to/collection
 ```
 
 ```
-floor-studio [dir] [--port <n>] [--host-key <name>]... [--no-open]
+floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open]
 ```
 
 | option | meaning |
 |---|---|
 | `dir` | The collection. Default: the current directory. A directory that does not exist is an error, exit 1 |
 | `--port <n>` | The port of the backend's socket on `127.0.0.1`. Default: a free one. The page's own port is always a free one |
+| `--floor-port <n>` | The port of the [test floor](#the-test-floor) on `127.0.0.1`. Default: a free one. A port that is taken stops the start with exit 1, naming the port |
 | `--host-key <name>` | A frontmatter key the host owns, accepted in an agent file and left out of its settings. Repeat it as often as needed. The `host_keys` of the collection's `floor-collection.yaml` count too, and are read again when that file changes. Studio reads its `groups` as well |
 | `--no-open` | Print the url and do not open a browser. Without it the studio waits 3 seconds and opens the default browser with `xdg-open`, `open` or `start`. It skips that when a page has connected by then, such as a tab left open from before a restart. Failing to open a browser is not an error |
 | `--help` | Print the usage and exit 0. A bad argument prints the usage to standard error and exits 2 |
 
-It prints one line, `floor-studio: <url>`. The url is the page's. What the page needs is in the fragment, which a browser does not send to a server:
+It prints the page's url as `floor-studio: <url>`. What the page needs is in the fragment, which a browser does not send to a server:
 
 ```
 http://127.0.0.1:<page port>/#socket=ws%3A%2F%2F127.0.0.1%3A<socket port>&token=<token>
+```
+
+Then it prints how a custom station's worker connects to the test floor:
+
+```
+floor-studio: test floor for custom stations:
+  export FLOOR_API_URL=http://127.0.0.1:<floor port>
+  export FLOOR_SERVICE_TOKEN=<token>
 ```
 
 When `dist/web` does not exist the page server answers a plain page saying the page is not built. It serves only files under `dist/web`, with `Cache-Control: no-store`. It refuses a path that leaves the folder, by `..`, by a percent-encoded `..` or by a symlink.
@@ -165,10 +174,35 @@ review-loop-20261127-141230/
       transcript.jsonl
       work/           the agent's working folder
       outputs/        a copy of each file output, so a later visit never overwrites it; a file a person supplies goes at the output's declared path, or under the output's name when it declares none
-      visit.json      mode (local or simulated), opened, reported, durationMs, the agent's own time and cost, outcome, next node
+      records.jsonl   what a test floor worker posted to its visit's records, one JSON line each
+      visit.json      mode (local, simulated, or worker when a test floor worker's report was taken, with `worker` naming it), opened, reported, durationMs, the agent's own time and cost, outcome, next node
 ```
 
 `durationMs` is the wall time between opened and reported. `agentDurationMs` and `costUsd` are what the agent stated, and are absent when it stated none.
+
+### The test floor
+
+The test floor stands in for the floor API, so a `kind: service` station's own worker, started however you start it, can be tested against a local test run. It is a plain HTTP server on `127.0.0.1` (`startTestFloor` in `src/backend/test-floor-server.ts`), started and closed with the command. Every request needs `Authorization: Bearer <token>`. The token is kept per collection in `.floor-studio/test-floor.json`, so a worker's env survives a restart; a missing or unreadable file gets a fresh token.
+
+A visit to a service station waits like a person's visit, with the same buttons, and also queues a `station_run.dispatch {visitId}` tagged `station:<station id>` (`src/test-floor/dispatch-queue.ts`; the `visitId` is a UUID). The run does not wait for the worker. When the visit ends without the worker's report (a person answered, or the run settled), the dispatch is dropped and the worker gets one `station_run.abort` instead. The queue follows the floor's rules:
+
+| Request | Answer |
+|---|---|
+| `POST /events/claim` `{tags, limit}` | 200 with up to `limit` events whose tags are all among `tags`, oldest first, each with `attempts`; 204 when there are none. A claimed event is not handed out again |
+| `POST /events/:id/ack` | 204; the event is never claimed again |
+| `POST /events/:id/fail` `{error, permanent}` | 204; the event is claimable again after the floor's backoff (1 s, 2 s, 4 s, up to 10 min), with `attempts` one higher. The 8th fail, or `permanent: true`, retires it |
+| `GET /station-runs/:visitId/brief`, service or visit token | 200 `VisitBrief` (`src/test-floor/visit-brief.ts`) with a fresh visit `token`. Value needs come first; a file need is stored as a blob and given as `url: <test floor>/blobs/<hash>`; a git need is given as `repoUrl` (the local checkout) at `ref: "HEAD"`. 404 `no station run "<id>" to dispatch` for a visit the test floor does not know, 409 `station run "<id>" is already done` once the visit was answered or its run stopped, and 409 with the reason when a need's file is gone or its checkout is not a git repository |
+| `GET /blobs/:hash`, service or visit token | 200 with the bytes and the stored content type. A visit token reads only the blobs its brief gave; anything else, and any hash that is not `sha256-<64 hex>`, is 404 `no blob "<hash>"` |
+| `POST /blobs`, service or visit token | 201 `{hash, size}`. The first content type stored for a hash is kept; none given is `application/octet-stream`. Over 64 MiB is 413, and nothing is stored |
+| `POST /events` `station_run.reported {visitId, worker?, report}`, service or visit token | 201 with the event; the visit reports as if a person pressed the outcome, and the run steps on. Checked in the floor's order: 400 `invalid event`, 403 for a visit token posting another name or for another visit, 400 `station_run.reported: <reason>`, 404 `no visit "<id>"`, 400 for a `runId` that is not the visit's run, 400 for an undeclared outcome or produce (`src/backend/floor-event-routes.ts`). A file output's value is the hash of a blob the test floor stored, copied to the visit's `outputs/`; a hash it did not store is 400 `<name>: no blob "<value>"`, and a required field missing for the outcome is 400 with the stand-in's wording. A report for a visit already answered, or a run settled or cancelled, is 201 and changes nothing: the first answer wins |
+| `POST /station-runs/:visitId/records`, service or visit token | 201 `{ items }`; each record is appended to the visit's `records.jsonl`. 400 `invalid records` with the schema's `errors`, 404 `no visit "<id>"` |
+| `POST /assembly-lines/:id/start` `{startItems}`, visit token | 201 `{ run, joined: false }`: a new test run of that line, in the starting run's workspace, from its copy of the definitions and with its permission. Each start item's `ref` is the value for its name; the run's `startItems` are what the line asks for. 400 `invalid start request` with the schema's `errors`, 404 `no station run "<id>"` for a visit the test floor does not know, 409 `station run "<id>" is already done, so it starts no run`, and 400 with the reason for a line the copy does not have or a required argument missing or blank; such a start writes nothing |
+
+A claim records its time and its claimant, as the floor does: the `x-worker-id` header when sent (an empty one included), else the caller's address. Each claim or fail that changes a dispatch pushes `test.changed`; an ack does not. The page shows the test floor's export lines and each service station's tag in a Test floor panel, and the dispatch in the visit's row.
+
+Ack and fail of an id the queue never gave answer 204 and change nothing. A claim is not taken back after 5 minutes, as the floor does, so a worker paused in a debugger keeps it. Every refusal is an RFC 9457 `application/problem+json` body, so the floor client reads it as a `FloorProblem`: 401 `missing or invalid bearer token` for a missing or wrong token, 403 for a visit token on a route outside its scope or on another visit, 400 for a body that is not a claim or a fail (with the schema's `errors`), an event or records, or a malformed URL, 404 naming the routes a station uses for any other route, and 500 `An internal server error occurred` for anything unexpected.
+
+Where it differs from the floor: a visit token is an opaque string that stays valid while Studio runs, not until the deadline; nothing enforces the brief's `deadlineMinutes` of 60; blobs are kept per collection in `.floor-studio/blobs/<hash>` and are not hashed again when read; the service token posting an event other than `station_run.reported` is 400, since there is nothing to route it to; a required produce missing for the outcome is 400 at the post, where the floor refuses it only when the next node opens; the bag holds a file produce's `outputs/` path, not its hash; a records answer lists the records as posted; only a visit's token starts a run (400 for the service token), a start never joins an open run, `entry` is refused with 400, and `lineHash` is ignored, since the run's copy of the definitions is the version.
 
 ### The environment
 
@@ -216,12 +250,13 @@ Every frame is JSON in one WebSocket message. A request carries an `id` the clie
 | client to backend | `{ id, type: "test.event", run, event, payload }` | Send an external event. It answers each waiting visit whose node `reports` match it, as the floor does, and is recorded either way. The result is `{ answered }`, the visit ids |
 | client to backend | `{ id, type: "test.read", run }` | The run's state. The result is the same `state` that `test.changed` carries |
 | client to backend | `{ id, type: "test.cancel", run }` | Stop the run's agent, if one runs, and settle the run as `cancelled`. The result is `{ cancelled: run }`, sent once it has settled |
+| client to backend | `{ id, type: "floor.connection" }` | Where the [test floor](#the-test-floor) listens and its service token: `{ url, token }`. Refused with `the test floor is not running` before it listens or after it closed. No pushed frame carries the token |
 | client to backend | `{ id, type: "folder.list", path? }` | The names in a folder, for the page's picker: `{ path, parent, folders, files }`, each sorted. With no `path` it lists the home folder of the user the studio runs as. `parent` is `null` at the root. File contents are never read. Refused when `path` is relative or not a folder. A link to a folder is listed under `files` |
 | client to backend | `{ id, type: "folder.open", path }` | Open a test run's folder, or a folder inside one, in the desktop's file manager; a past run `test.list` finds counts too. Only an existing folder whose real path, links resolved, lies inside a test run's folder is opened: a file, a missing path, a path that climbs out with `..`, and a link pointing out of the run are refused. The result is `{ opened: path }` |
 | backend to client | `{ id, type: "result", result }` | The answer to a request. For `collection.read`, `result` is the collection view |
 | backend to client | `{ id?, type: "refused", reason }` | A frame that is not JSON, fails its schema or has an unknown `type`, or a request that failed. The `id` is there when one could be read. Also pushed unasked, without an `id`, when a re-read after a change on disk fails, such as the folder being deleted. The socket stays open |
 | backend to client | `{ type: "collection", collection }` | A file the collection reads changed on disk, whoever changed it. The whole view is sent again |
-| backend to client | `{ type: "test.changed", run, state }` | A test run changed: a visit opened or reported, an event came in, or the run settled. `state` is `{ folder, lineId, status, ending?, visits, actions }`, with `status` one of `running`, `waiting` and `settled`; `actions` lists, by visit id, what each visit waiting for a person offers. A request naming a run the studio does not have is refused with `there is no test run <id>` |
+| backend to client | `{ type: "test.changed", run, state }` | A test run changed: a visit opened or reported, an event came in, the run settled, or a worker claimed or failed a service visit's dispatch. `state` is `{ folder, lineId, status, ending?, visits, actions }`, with `status` one of `running`, `waiting` and `settled`; `actions` lists, by visit id, what each visit waiting for a person offers. A service visit of a live run carries `dispatch: { tag, claimedAt?, claimedBy?, gaveUp? }`: just `tag` while unclaimed or put back after a fail, `claimedAt` and `claimedBy` once claimed, `gaveUp` with the error once failed for good; none once it reported, nor on a settled or past run. A request naming a run the studio does not have is refused with `there is no test run <id>` |
 | backend to client | `{ type: "run.output", run, line: { stream, text } }` | One line a run wrote, on `stdout` or `stderr`, sent to every socket |
 | backend to client | `{ type: "run.ended", run, exitCode, error?, outcome?, costUsd?, durationMs?, produced?, edge? }` | A run ended. `exitCode` is `null` when it was cancelled, and then the rest is absent. It is also `null` when the agent's program could not be started, and then `error` says why. Otherwise `outcome` is the agent's verdict, `produced` lists each file produce as `{ name, found }`, and `edge` is the `{ from, to, on }` the outcome takes (none from a terminal node). `costUsd` and `durationMs` are what the agent's final `result` line states as `total_cost_usd` and `duration_ms`. Each is absent unless the agent stated it as a finite number of zero or more, so an unstated cost is never read as zero |
 
@@ -245,6 +280,8 @@ The backend writes files and starts processes, so no web page may reach it. Thre
 - A browser always sends an `Origin`. A socket that has one is accepted only when it is in the `origins` list given to `startStudio`. The shell passes the origin of its own page, as `127.0.0.1` and as `localhost` on the same port. Any other origin is refused with 403, whatever the token. A client that sends no `Origin` is not a browser, and the token is enough.
 
 A refused upgrade gets no socket at all.
+
+The test floor follows the same rules: it listens on `127.0.0.1` only, refuses to start without a token, and compares the bearer token in constant time.
 
 ## Change watching
 

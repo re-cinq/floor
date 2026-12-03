@@ -6,6 +6,7 @@ import WaitingVisit from "./WaitingVisit";
 import type { TestReadResult } from "@/socket/studio-connection";
 import type { ReportVisit, SendEvent } from "./stand-in-report";
 import { useTestRun, type TestRunControls } from "./use-test-run";
+import TestFloorPanel from "./TestFloorPanel";
 import VisitTable from "./VisitTable";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
@@ -25,6 +26,7 @@ export default function TestRunScreen({ line, run, controls }: { line: LineView;
       <div className={styles.runGraph}>
         <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" />
       </div>
+      {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <RunDetails state={state} cancel={cancel} openRunFolder={openRunFolder} openVisitFolder={openVisitFolder} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}

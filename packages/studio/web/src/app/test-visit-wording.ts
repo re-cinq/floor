@@ -37,3 +37,11 @@ export function totalOf(visits: readonly Measured[]): Measured {
 function sum(numbers: number[]): number {
   return numbers.reduce((total, value) => total + value, 0);
 }
+
+export function dispatchWording(dispatch: TestReadResult["visits"][number]["dispatch"]): string {
+  if (!dispatch) return "";
+  if (dispatch.gaveUp) return `${dispatch.tag} gave up: ${dispatch.gaveUp}`;
+  if (dispatch.claimedBy) return `claimed by ${dispatch.claimedBy}`;
+
+  return dispatch.claimedAt ? "claimed" : `waiting for ${dispatch.tag}`;
+}
