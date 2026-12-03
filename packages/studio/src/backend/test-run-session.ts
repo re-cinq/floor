@@ -19,8 +19,9 @@ import { modeOf, type TimelineEntry } from "../test-run/timeline.js";
 import type { TestRunEnding, TestRunState } from "../test-run/test-run-state.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
 import { visitRecordOf } from "../test-run/visit-record.js";
-import { visitKindOf } from "../test-run/visit-kind.js";
+import { visitKindOf, waitsForAnswer } from "../test-run/visit-kind.js";
 import type { CollectionView } from "../view.js";
+import type { FloorVisit } from "./floor-brief-route.js";
 import { inOrder } from "./in-order.js";
 import { readCollectionView } from "./read-collection-view.js";
 import { readTestLine } from "./read-test-line.js";
@@ -49,6 +50,8 @@ export interface TestRunSession {
   cancel(): Promise<void>;
   report(visitId: string, answer: StandInAnswer): Promise<void>;
   event(sent: SentEvent): Promise<{ answered: string[] }>;
+  floorVisit(floorVisitId: string): FloorVisit | undefined;
+  reportFromWorker(floorVisitId: string, answer: StandInAnswer, worker?: string): Promise<void>;
 }
 
 interface RunWork {
@@ -118,11 +121,32 @@ function sessionOf(work: RunWork): TestRunSession {
     cancel: () => cancelWork(work),
     report: (visitId, answer) => reportAnswer(work, visitId, answer),
     event: (sent) => answerEvent(work, sent),
+    floorVisit: (floorVisitId) => floorVisitOf(work, floorVisitId),
+    reportFromWorker: (floorVisitId, answer, worker) => reportFromWorker(work, floorVisitId, answer, worker),
   };
 }
 
-function stateOf({ state, run }: RunWork): TestRunState {
-  return { ...state, actions: waitingActionsOf(run.line, state.visits), bag: bagEntriesOf(run) };
+function floorVisitOf({ id, run, state, cancelled, start }: RunWork, floorVisitId: string): FloorVisit | undefined {
+  const visit = state.visits.find((candidate) => candidate.floorVisitId === floorVisitId);
+
+  return visit && { run, runId: id, visit, ended: cancelled || visit.report !== null, runFolder: state.folder, permission: start.permission };
+}
+
+async function reportFromWorker(work: RunWork, floorVisitId: string, answer: StandInAnswer, worker?: string): Promise<void> {
+  const { visits } = work.state;
+  const visit = visits.find((candidate) => candidate.floorVisitId === floorVisitId);
+
+  enforce(visit, `the run has no floor visit ${floorVisitId}`);
+
+  if (visit.report !== null || work.state.status === "settled") return;
+
+  await reportAnswer(work, visit.id, answer, { worker });
+}
+
+function stateOf({ state, run, context }: RunWork): TestRunState {
+  const visits = state.visits.map((visit) => (visit.floorVisitId === undefined ? visit : { ...visit, dispatch: context.testFloor.dispatchOf(visit.floorVisitId) }));
+
+  return { ...state, visits, actions: waitingActionsOf(run.line, state.visits), bag: bagEntriesOf(run) };
 }
 
 function cancelWork(work: RunWork): Promise<void> {
@@ -137,10 +161,14 @@ function cancelWork(work: RunWork): Promise<void> {
   return work.stepping;
 }
 
-async function reportAnswer(work: RunWork, visitId: string, answer: StandInAnswer): Promise<void> {
+async function reportAnswer(work: RunWork, visitId: string, answer: StandInAnswer, answeredBy?: VisitState["answeredBy"]): Promise<void> {
   const accepted = acceptReport(work, visitId, answer);
   const written = writeSuppliedFiles(accepted.targets, answer.files ?? {}).catch((cause: unknown) => refuseReport(work, accepted, cause));
-  const stepped = written.then(() => trackStep(work, noteThenStep(work, [accepted])));
+  const stepped = written.then(() => {
+    accepted.visit.answeredBy = answeredBy;
+
+    return trackStep(work, noteThenStep(work, [accepted]));
+  });
 
   work.stepping = stepped.catch(() => undefined);
 
@@ -198,7 +226,7 @@ function acceptReport({ run, state }: RunWork, visitId: string, answer: StandInA
   const visit = state.visits.find(({ id }) => id === visitId);
 
   enforce(visit, `the run has no visit ${visitId}`);
-  enforce(visit.kind === "stand-in", `visit ${visitId} was run by an agent, and a person cannot answer for it`);
+  enforce(waitsForAnswer(visit.kind), `visit ${visitId} was run by an agent, and a person cannot answer for it`);
   enforce(visit.report === null, `visit ${visitId} has already reported ${visit.report?.outcome}`);
   enforceTakesAnswers(state);
   enforcePickedFilesOnDisk(answer.files ?? {});
@@ -247,7 +275,7 @@ async function stepRun(work: RunWork): Promise<void> {
 
   if (transition.kind !== "launch") return;
 
-  const visit = openVisit(work, transition);
+  const visit = openOnTestFloor(work, openVisit(work, transition));
   const { state } = work;
 
   state.visits.push(visit);
@@ -259,6 +287,16 @@ async function stepRun(work: RunWork): Promise<void> {
   await runAgentStep(work, visit);
 
   return stepRun(work);
+}
+
+function openOnTestFloor({ context }: RunWork, visit: VisitState): VisitState {
+  if (visit.kind !== "service") return visit;
+
+  const floorVisitId = randomUUID();
+
+  context.testFloor.open(floorVisitId, `station:${visit.station}`);
+
+  return { ...visit, floorVisitId };
 }
 
 async function runAgentStep(work: RunWork, visit: VisitState): Promise<void> {
@@ -280,6 +318,7 @@ async function settleRun(work: RunWork, ending: TestRunEnding): Promise<void> {
 
   state.status = "settled";
   state.ending = ending;
+  for (const visit of state.visits) if (visit.report === null) endOnTestFloor(work, visit);
   await noteInTimeline(work, { "at": work.clock().toISOString(), type: "run_settled", outcome: ending.outcome });
 }
 
@@ -327,8 +366,17 @@ async function noteReported(work: RunWork, visit: VisitState, report: Report): P
   const reportedAt = work.clock().toISOString();
 
   visit.reportedAt = reportedAt;
+  endOnTestFloor(work, visit);
   await Promise.all([
-    noteInTimeline(work, { "at": reportedAt, type: "visit_reported", visit: visit.id, outcome: report.outcome }),
+    noteInTimeline(work, { "at": reportedAt, type: "visit_reported", visit: visit.id, outcome: report.outcome, ...workerOf(visit) }),
     writeVisitRecord(state.folder, visitRecordOf(run.line, visit, report)),
   ]);
+}
+
+function workerOf({ answeredBy }: VisitState): { worker?: string } {
+  return answeredBy?.worker === undefined ? {} : { worker: answeredBy.worker };
+}
+
+function endOnTestFloor({ context }: RunWork, visit: VisitState): void {
+  if (visit.floorVisitId) context.testFloor.end(visit.floorVisitId);
 }

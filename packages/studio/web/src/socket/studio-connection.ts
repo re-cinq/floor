@@ -46,6 +46,7 @@ export type TestStartFields = Omit<TestStartRequest, "id" | "type">;
 export type TestStartResult = ResultOf<TestStartRequest>;
 type TestLastRequest = Extract<Request, { type: "test.last" }>;
 export type LastTest = NonNullable<ResultOf<TestLastRequest>>;
+export type FloorConnection = ResultOf<Extract<Request, { type: "floor.connection" }>>;
 type TestListRequest = Extract<Request, { type: "test.list" }>;
 export type TestRunListings = ResultOf<TestListRequest>;
 type TestReportRequest = Extract<Request, { type: "test.report" }>;
@@ -149,6 +150,11 @@ export class StudioConnection {
   /** Asks which workspace and inputs a line was last tested with. */
   lastTest(line: string): Promise<LastTest | null> {
     return this.request("test.last", { line }) as Promise<LastTest | null>;
+  }
+
+  /** Asks where the test floor listens and the token that opens it. */
+  floorConnection(): Promise<FloorConnection> {
+    return this.request("floor.connection") as Promise<FloorConnection>;
   }
 
   /** Asks for every test run the studio knows, newest first. */

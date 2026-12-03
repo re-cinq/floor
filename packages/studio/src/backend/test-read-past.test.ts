@@ -7,12 +7,13 @@ import { answerFrame } from "./requests.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { TIMELINE_FILE } from "./test-run-timeline.js";
-import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+import { SERVICE_LINE_COLLECTION } from "./test-run.fixtures.js";
+import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup, withTestRunSetup, WRITES_DRAFT } from "./test-run-session.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
 interface Answer {
-  result?: { folder: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; report?: { outcome: string } }[]; bag?: BagEntry[] };
+  result?: { folder: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; report?: { outcome: string }; dispatch?: { tag: string } }[]; bag?: BagEntry[] };
 }
 
 interface RunPaths {
@@ -144,5 +145,28 @@ describe("test.read of a past run", () => {
         rmSync(scratch, { recursive: true, force: true });
       }
     });
+  });
+
+  it("answers 001-build-1 of service-line's past run with no dispatch after a restart", async () => {
+    const configFolder = mkdtempSync(join(tmpdir(), "floor-last-tests-"));
+    vi.stubEnv("XDG_CONFIG_HOME", configFolder);
+
+    try {
+      await withTestRunSetup(
+        WRITES_DRAFT,
+        async ({ context, collectionDir, workspace }) => {
+          const start = { id: "t1", type: "test.start", line: "service-line", workspace, entered: {}, permission: "acceptEdits" };
+          const folder = startedFolderOf(await answerFrame(JSON.stringify(start), context));
+          await Promise.all([...context.testRuns.values()].map((session) => session.idle()));
+
+          const { result } = await readAnswer(folder, contextOver(collectionDir, context.runEnv).context);
+
+          expect(result?.visits.map(({ id, dispatch }) => [id, dispatch])).toEqual([["001-build-1", undefined]]);
+        },
+        SERVICE_LINE_COLLECTION,
+      );
+    } finally {
+      rmSync(configFolder, { recursive: true, force: true });
+    }
   });
 });

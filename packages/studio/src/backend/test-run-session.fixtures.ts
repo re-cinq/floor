@@ -89,6 +89,15 @@ export function startReviewLoopOnTides({ context, collectionDir, workspace }: Te
   return startTestRun(context, { collectionDir, lineId: "review-loop", workspace, entered: { topic: "tides" }, permission: "acceptEdits" }, clock);
 }
 
+/** Service-line started with the clock standing still and idle at its service visit. */
+export async function idleServiceLine({ context, collectionDir, workspace }: TestRunSetup): Promise<TestRunSession> {
+  const session = await startTestRun(context, { collectionDir, lineId: "service-line", workspace, entered: {}, permission: "acceptEdits" }, () => new Date(STARTED_AT));
+
+  await session.idle();
+
+  return session;
+}
+
 /** Review-loop on tides, approved at 002-review-1 with the clock standing still. */
 export async function settleReviewLoopApproved(setup: TestRunSetup): Promise<TestRunSession> {
   const session = await startReviewLoopOnTides(setup);

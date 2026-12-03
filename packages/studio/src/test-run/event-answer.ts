@@ -2,6 +2,7 @@
 import { answersOf, type Payload } from "@re-cinq/floor-assembly-lines";
 import type { TestLine } from "./test-line.js";
 import type { VisitState } from "./test-visit.js";
+import { waitsForAnswer } from "./visit-kind.js";
 
 export interface SentEvent {
   name: string;
@@ -18,7 +19,7 @@ export interface AnsweredVisit {
 }
 
 export function answeredVisitsOf(line: TestLine, visits: readonly VisitState[], sent: SentEvent): AnsweredVisit[] {
-  const waiting = visits.filter(({ report, kind }) => report === null && kind === "stand-in");
+  const waiting = visits.filter(({ report, kind }) => report === null && waitsForAnswer(kind));
 
   return waiting.flatMap((visit) => {
     const outcome = eventOutcomeOf(line, visit.nodeId, sent);

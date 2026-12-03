@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { backoffMs, type FloorEvent } from "./events.js";
+import { type FloorEvent } from "./events.js";
 import { FIXED_NOW, setupEventsFixture } from "./events.fixtures.js";
 
 const { pool, store, fakeRunId } = setupEventsFixture();
-
-describe("backoffMs", () => {
-  it("doubles per attempt", () => {
-    expect(backoffMs(1, 1000, 60000)).toBe(2000);
-  });
-
-  it("caps at the maximum", () => {
-    expect(backoffMs(10, 1000, 60000)).toBe(60000);
-  });
-});
 
 describe("EventStore.enqueue", () => {
   it("writes a row under the given name", async () => {

@@ -1,4 +1,5 @@
 // The floor's own loop body (docs/assembly_run_storage.md, "Events: the queue and the loop"): claim every event that is not a worker's, turn it into store calls, ack it.
+import { WORKER_EVENT_NAMES } from "@re-cinq/floor-assembly-lines";
 import {
   Refusal,
   VisitAlreadyOpen,
@@ -12,7 +13,6 @@ import {
   type Run,
   type SchedulesStore,
 } from "@floor/store";
-import { WORKER_EVENT_NAMES } from "../worker-events.js";
 import { routeEvent, type Route } from "./route.js";
 
 const DEFAULT_BATCH_SIZE = 20;

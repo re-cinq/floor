@@ -6,6 +6,7 @@ import type { RunTranscript } from "../run/run-records.js";
 import { WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { readCollectionView } from "./read-collection-view.js";
 import type { StudioContext } from "./requests.js";
+import { createDispatchQueue } from "../test-floor/dispatch-queue.js";
 import { previewFor, type PreviewedNode } from "./run-preview-request.js";
 import { collectionOnDisk, fakeClaudeScratch } from "./studio.fixtures.js";
 
@@ -71,6 +72,7 @@ export function contextOver(dir: string, runEnv: StudioContext["runEnv"]): Recor
     runs: new Map(),
     collectionDir: dir,
     testRuns: new Map(),
+    testFloor: createDispatchQueue(() => new Date("2026-11-27T14:12:30.000Z")),
     runEnv,
     broadcast: (frame) => void frames.push(frame),
     openFolder: (path) => void opened.push(path),

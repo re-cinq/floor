@@ -37,6 +37,10 @@
     "./definition-schemas": {
       "types": "./dist/definition-schemas.d.ts",
       "default": "./dist/definition-schemas.js"
+    },
+    "./wire-schemas": {
+      "types": "./dist/wire-schemas.d.ts",
+      "default": "./dist/wire-schemas.js"
     }
   },
   "files": [

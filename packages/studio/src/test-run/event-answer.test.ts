@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { eventOutcomeOf } from "./event-answer.js";
-import { humanApprovalLine } from "./test-run.fixtures.js";
+import { answeredVisitsOf, eventOutcomeOf } from "./event-answer.js";
+import type { VisitState } from "./test-visit.js";
+import { humanApprovalLine, reportingServiceLine } from "./test-run.fixtures.js";
 
 describe("eventOutcomeOf", () => {
   it.each([
@@ -17,5 +18,24 @@ describe("eventOutcomeOf", () => {
     { decision: "rejected", outcome: "rejected" },
   ])("gives approve the outcome $outcome from release.answered with decision $decision", ({ decision, outcome }) => {
     expect(eventOutcomeOf(humanApprovalLine, "approve", { name: "release.answered", payload: { decision } })).toBe(outcome);
+  });
+});
+
+describe("answeredVisitsOf", () => {
+  it("answers a waiting service visit with success from an event its node reports match", () => {
+    const waitingService: VisitState = {
+      id: "001-publish-1",
+      nodeId: "publish",
+      iteration: 1,
+      station: "publisher",
+      report: null,
+      kind: "service",
+      needs: {},
+      openedAt: "2026-12-02T10:00:00.000Z",
+    };
+
+    expect(answeredVisitsOf(reportingServiceLine, [waitingService], { name: "release.published", payload: { status: "ok" } })).toEqual([
+      { visit: waitingService, outcome: "success" },
+    ]);
   });
 });
