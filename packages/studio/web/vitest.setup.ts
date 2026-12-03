@@ -5,8 +5,8 @@ import { configure } from "@testing-library/react";
 import { WebSocket } from "ws";
 import "../../graph/vitest.setup";
 
-// Page tests wait on a real backend and fake agents; in a full parallel run one second is sometimes not enough for a frame to arrive.
-const PAGE_WAIT_MS = 3000;
+// Page tests wait on a real backend and fake agents; on a machine busy with other work, a file's cold first test (jsdom, React, graph layout) can take several seconds to show a frame.
+const PAGE_WAIT_MS = 10000;
 
 configure({ asyncUtilTimeout: PAGE_WAIT_MS });
 
