@@ -91,6 +91,16 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("opens Visit 2, review when Next: review, round 1 is clicked under What came out of Visit 1, write", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+      await userEvent.click(within(cameOut).getByRole("button", { name: "Next: review, round 1" }));
+
+      expect(await screen.findByRole("complementary", { name: "Visit 2, review" })).toBeTruthy();
+    });
+  }, 20_000);
+
   it.each([
     { way: "Escape is pressed", close: () => userEvent.keyboard("{Escape}") },
     { way: "Close is clicked", close: (inspector: HTMLElement) => userEvent.click(within(inspector).getByRole("button", { name: "Close" })) },

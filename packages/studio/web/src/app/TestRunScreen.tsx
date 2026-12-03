@@ -36,18 +36,18 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} onClose={closeVisit} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} onSelectVisit={onSelectVisit} onClose={closeVisit} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
 }
 
-function SelectedVisitInspector({ line, run, state, selectedVisit, controls, onClose }: { line: LineView; run: string; state: TestReadResult | undefined; selectedVisit: string | undefined; controls: TestRunControls | undefined; onClose: () => void }) {
+function SelectedVisitInspector({ line, run, state, selectedVisit, controls, onSelectVisit, onClose }: { line: LineView; run: string; state: TestReadResult | undefined; selectedVisit: string | undefined; controls: TestRunControls | undefined; onSelectVisit: (visit: string) => void; onClose: () => void }) {
   const visit = state?.visits.find((candidate) => candidate.id === selectedVisit);
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
 
-  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} onClose={onClose} />;
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} />;
 }
 
 function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
