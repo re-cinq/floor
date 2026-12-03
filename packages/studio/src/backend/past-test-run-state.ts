@@ -11,7 +11,7 @@ import { pastTestRuns } from "./past-test-runs.js";
 import { readTestLine } from "./read-test-line.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { RUN_FILE, TIMELINE_FILE } from "./test-run-timeline.js";
-import { visitFolderOf } from "./test-run-visit-files.js";
+import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
 
 export async function readPastRun(collectionDir: string, folder: string): Promise<TestRunState | undefined> {
   const known = (await pastTestRuns(collectionDir)).some((listing) => listing.folder === folder);
@@ -38,13 +38,7 @@ async function timelineEntriesIn(folder: string): Promise<TimelineEntry[]> {
 
 async function visitRecordsIn(folder: string): Promise<Record<string, VisitRecord>> {
   const ids = await readdir(join(folder, "visits")).catch(() => []);
-  const found = await Promise.all(ids.map((id) => visitRecordIn(visitFolderOf(folder, id))));
+  const found = await Promise.all(ids.map((id) => readVisitRecord(visitFolderOf(folder, id))));
 
   return Object.fromEntries(found.filter((record) => record !== null).map((record) => [record.id, record]));
-}
-
-async function visitRecordIn(visitFolder: string): Promise<VisitRecord | null> {
-  const text = await readFile(join(visitFolder, "visit.json"), "utf8").catch(() => undefined);
-
-  return text === undefined ? null : parseJsonText<VisitRecord>(text);
 }

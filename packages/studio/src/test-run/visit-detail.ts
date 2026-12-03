@@ -1,8 +1,10 @@
 // What the visit inspector shows of one visit: the needs it was given.
 import type { BagEntry } from "./test-run-state.js";
-import type { GivenNeed } from "../protocol.js";
+import type { GivenNeed, VisitDetail } from "../protocol.js";
+import type { RunLine } from "../run/run-process.js";
 
 export const GIVEN_TEXT_LIMIT = 65_536;
+export const TRANSCRIPT_LIMIT = 1_048_576;
 
 export interface FileHead {
   text: string;
@@ -25,4 +27,16 @@ function shownOf({ text, size, binary }: FileHead): Pick<GivenNeed, "text" | "si
   if (binary) return { size, binary: true };
 
   return { text, size, ...(size > GIVEN_TEXT_LIMIT && { cut: true as const }) };
+}
+
+export function transcriptOf(fileText: string): { lines: RunLine[]; cut: boolean } {
+  const lines = fileText.split("\n").filter(Boolean).map((text): RunLine => ({ stream: "stdout", text }));
+  const runningBytes = lines.reduce<number[]>((totals, { text }) => [...totals, (totals.at(-1) ?? 0) + Buffer.byteLength(text)], []);
+  const kept = lines.slice(0, runningBytes.filter((total) => total <= TRANSCRIPT_LIMIT).length);
+
+  return { lines: kept, cut: kept.length < lines.length };
+}
+
+export function visitDetailOf({ visit, given, next, prompt, transcript }: { visit: string; given: GivenNeed[]; next?: string; prompt?: string; transcript?: { lines: RunLine[]; cut: boolean } }): VisitDetail {
+  return { visit, given, ...(next === undefined ? {} : { next }), ...(prompt === undefined ? {} : { prompt }), ...(transcript && { transcript: transcript.lines }), ...(transcript?.cut && { transcriptCut: true as const }) };
 }

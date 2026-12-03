@@ -4,10 +4,15 @@ import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { RunLine } from "../run/run-process.js";
 import type { BagEntry } from "../test-run/test-run-state.js";
-import { GIVEN_TEXT_LIMIT, givenOf, type FileHead } from "../test-run/visit-detail.js";
+import { GIVEN_TEXT_LIMIT, givenOf, transcriptOf, type FileHead } from "../test-run/visit-detail.js";
 import type { GivenNeed } from "../protocol.js";
 import type { VisitRecord } from "../test-run/visit-record.js";
+import { parseJsonText } from "./parse-json-text.js";
 import { jsonFileText } from "./test-run-folder.js";
+
+const VISIT_FILE = "visit.json";
+const PROMPT_FILE = "prompt.md";
+const TRANSCRIPT_FILE = "transcript.jsonl";
 
 export function visitFolderOf(runFolder: string, visitId: string): string {
   return join(runFolder, "visits", visitId);
@@ -18,7 +23,7 @@ export function outputsFolderOf(runFolder: string, visitId: string): string {
 }
 
 export function writeVisitRecord(runFolder: string, record: VisitRecord): Promise<void> {
-  return writeVisitFile(runFolder, record.id, "visit.json", jsonFileText(record));
+  return writeVisitFile(runFolder, record.id, VISIT_FILE, jsonFileText(record));
 }
 
 export function writeVisitInputs(runFolder: string, visitId: string, needs: Readonly<Record<string, string>>): Promise<void> {
@@ -38,12 +43,33 @@ export async function readVisitGiven(runFolder: string, visitId: string, bag: re
   return givenOf(needs, bag, Object.fromEntries(present));
 }
 
+export async function readVisitNext(runFolder: string, visitId: string): Promise<string | undefined> {
+  return (await readVisitRecord(visitFolderOf(runFolder, visitId)))?.next;
+}
+
+export async function readVisitRecord(visitFolder: string): Promise<VisitRecord | null> {
+  const text = await readFile(join(visitFolder, VISIT_FILE), "utf8").catch(() => undefined);
+
+  return text === undefined ? null : parseJsonText<VisitRecord>(text);
+}
+
+export async function readVisitPrompt(runFolder: string, visitId: string): Promise<string | undefined> {
+  return (await readFileHeadIfPresent(join(visitFolderOf(runFolder, visitId), PROMPT_FILE)))?.text;
+}
+
+export async function readVisitTranscript(runFolder: string, visitId: string): Promise<{ lines: RunLine[]; cut: boolean } | undefined> {
+  const path = join(visitFolderOf(runFolder, visitId), TRANSCRIPT_FILE);
+  const fileText = await ifPresent(path, readFile(path, "utf8"));
+
+  return fileText === undefined ? undefined : transcriptOf(fileText);
+}
+
 export function writeVisitPrompt(runFolder: string, visitId: string, prompt: string): Promise<void> {
-  return writeVisitFile(runFolder, visitId, "prompt.md", prompt);
+  return writeVisitFile(runFolder, visitId, PROMPT_FILE, prompt);
 }
 
 export function writeVisitTranscript(runFolder: string, visitId: string, lines: readonly RunLine[]): Promise<void> {
-  return writeVisitFile(runFolder, visitId, "transcript.jsonl", lines.map(({ text }) => `${text}\n`).join(""));
+  return writeVisitFile(runFolder, visitId, TRANSCRIPT_FILE, lines.map(({ text }) => `${text}\n`).join(""));
 }
 
 async function writeVisitFile(runFolder: string, visitId: string, fileName: string, content: string): Promise<void> {
@@ -53,8 +79,12 @@ async function writeVisitFile(runFolder: string, visitId: string, fileName: stri
   await writeFile(join(visitFolder, fileName), content);
 }
 
-async function readFileHeadIfPresent(path: string): Promise<FileHead | undefined> {
-  return readFileHead(path).catch((error: NodeJS.ErrnoException) => {
+function readFileHeadIfPresent(path: string): Promise<FileHead | undefined> {
+  return ifPresent(path, readFileHead(path));
+}
+
+async function ifPresent<Content>(path: string, reading: Promise<Content>): Promise<Content | undefined> {
+  return reading.catch((error: NodeJS.ErrnoException) => {
     enforce(error.code === "ENOENT", `cannot read ${path}: ${error.message}`);
 
     return undefined;

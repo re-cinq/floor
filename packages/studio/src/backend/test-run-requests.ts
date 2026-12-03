@@ -14,7 +14,8 @@ import { rememberLastTest } from "./last-tests.js";
 import { enforceAbsolute, isFolder } from "./test-run-folder.js";
 import { readTestLine } from "./read-test-line.js";
 import { snapshotPathsIn } from "./test-run-snapshot.js";
-import { readVisitGiven } from "./test-run-visit-files.js";
+import { visitDetailOf } from "../test-run/visit-detail.js";
+import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
@@ -82,7 +83,9 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
 
     enforceVisitIn(state, visit);
 
-    return { visit, given: await readVisitGiven(state.folder, visit, state.bag ?? []) };
+    const [given, next, prompt, transcript] = await Promise.all([readVisitGiven(state.folder, visit, state.bag ?? []), readVisitNext(state.folder, visit), readVisitPrompt(state.folder, visit), readVisitTranscript(state.folder, visit)]);
+
+    return visitDetailOf({ visit, given, next, prompt, transcript });
   },
 };
 
