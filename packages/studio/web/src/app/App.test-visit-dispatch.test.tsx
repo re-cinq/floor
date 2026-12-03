@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { closeStudios } from "./app-page.fixtures";
 import { startServiceLine, withScratchWorkspace } from "./service-run-page.fixtures";
+import { answerInInspector } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -54,7 +54,7 @@ describe("App test locally run screen of a live run of a line with a service sta
       const { buildRow } = await claimBuilderVisit(workspace, "worker-7");
       await within(buildRow).findByText("claimed by worker-7");
 
-      await userEvent.click(await screen.findByRole("button", { name: "success" }));
+      await answerInInspector("success", {}, "Visit 1, build");
       await within(buildRow).findByText("success");
 
       expect(within(buildRow).queryByText(/claimed|waiting for|gave up/)).toBeNull();
