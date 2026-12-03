@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import AnswerForm from "./AnswerForm";
+import { useAnswer } from "./use-answer";
 import type { ReportField, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
@@ -13,9 +15,13 @@ const reviewActions: StandInAction[] = [
   { kind: "report", outcome: "changes_requested", fields: [reviewFeedback], others: [] },
 ];
 
+function AnswerFormWithAnswer(props: Omit<ComponentProps<typeof AnswerForm>, "answer">) {
+  return <AnswerForm {...props} answer={useAnswer(props.actions)} />;
+}
+
 describe("AnswerForm", () => {
   it("offers an empty choice, links_only and whole_diff in the review_mode combobox when review_mode has that enum", () => {
-    render(<AnswerForm actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     const options = within(screen.getByRole("combobox", { name: "review_mode" })).getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["", "links_only", "whole_diff"]);
@@ -25,7 +31,7 @@ describe("AnswerForm", () => {
     const description = "How much of the change the reviewer reads.";
     const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [{ ...reviewMode, description }], others: [] }];
 
-    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     expect(screen.queryByRole("combobox", { name: "review_mode", description })).not.toBeNull();
   });
@@ -33,7 +39,7 @@ describe("AnswerForm", () => {
   it("describes the review_feedback textbox with its description when the changes_requested radio is chosen", async () => {
     const description = "What the author should change.";
     const actions: StandInAction[] = [{ kind: "report", outcome: "changes_requested", fields: [{ ...reviewFeedback, description }], others: [] }];
-    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
 
@@ -45,7 +51,7 @@ describe("AnswerForm", () => {
     const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: false, description };
     const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [testEvidence], others: [] }];
 
-    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     expect(screen.queryByRole("textbox", { name: "test_evidence (paste)", description })).not.toBeNull();
   });
@@ -54,7 +60,7 @@ describe("AnswerForm", () => {
     const description = "The draft needs another pass; say what to change.";
     const actions: StandInAction[] = [{ kind: "report", outcome: "changes_requested", description, fields: [reviewFeedback], others: [] }];
 
-    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     expect(screen.queryByRole("radio", { name: "changes_requested", description })).not.toBeNull();
   });
@@ -62,20 +68,20 @@ describe("AnswerForm", () => {
   it("leaves the reviewed radio without aria-describedby when the outcome has no description", () => {
     const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [], others: [] }];
 
-    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     expect(screen.getByRole("radio", { name: "reviewed" }).getAttribute("aria-describedby")).toBeNull();
   });
 
   it("chooses reviewed by default and labels the button Report reviewed when reviewed is the first action", () => {
-    render(<AnswerForm actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     const radio = screen.getByRole("radio", { name: "reviewed" }) as HTMLInputElement;
     expect({ checked: radio.checked, button: screen.queryByRole("button", { name: "Report reviewed" }) !== null }).toEqual({ checked: true, button: true });
   });
 
   it("relabels the button Report changes_requested when the changes_requested radio is chosen", async () => {
-    render(<AnswerForm actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
 
@@ -83,7 +89,7 @@ describe("AnswerForm", () => {
   });
 
   it("shows review_feedback and hides review_mode when the changes_requested radio is chosen", async () => {
-    render(<AnswerForm actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
 
     await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
 
@@ -95,7 +101,7 @@ describe("AnswerForm", () => {
 
   it("refuses with review_mode is required and reports nothing when the required review_mode is left empty", async () => {
     const reported: unknown[] = [];
-    render(<AnswerForm actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Report reviewed" }));
 
@@ -103,7 +109,7 @@ describe("AnswerForm", () => {
   });
 
   it("clears the review_mode is required alert when the changes_requested radio is chosen after it", async () => {
-    render(<AnswerForm actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
     await userEvent.click(screen.getByRole("button", { name: "Report reviewed" }));
 
     await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
@@ -113,7 +119,7 @@ describe("AnswerForm", () => {
 
   it("reports review_mode whole_diff with the reviewed outcome when whole_diff is picked", async () => {
     const reported: unknown[] = [];
-    render(<AnswerForm actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
 
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "review_mode" }), "whole_diff");
     await userEvent.click(screen.getByRole("button", { name: "Report reviewed" }));
@@ -123,7 +129,7 @@ describe("AnswerForm", () => {
 
   it("reports changes_requested with its reason when Enter is pressed in review_feedback", async () => {
     const reported: unknown[] = [];
-    render(<AnswerForm actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
 
     await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
     await userEvent.type(screen.getByRole("textbox", { name: "review_feedback" }), "Cut the intro{Enter}");
@@ -134,7 +140,7 @@ describe("AnswerForm", () => {
   it("reports the superseded outcome with empty produced and files when superseded has no fields", async () => {
     const actions: StandInAction[] = [{ kind: "report", outcome: "superseded", fields: [], others: [] }];
     const reported: unknown[] = [];
-    render(<AnswerForm actions={actions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={actions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Report superseded" }));
 
@@ -145,7 +151,7 @@ describe("AnswerForm", () => {
     const payload = { change: "42" };
     const actions: StandInAction[] = [{ kind: "event", outcome: "dispatch", event: "station_run.dispatch", payload }];
     const sent: unknown[] = [];
-    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={(event, body) => void sent.push({ event, body })} listFolder={undefined} />);
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={(event, body) => void sent.push({ event, body })} listFolder={undefined} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Send station_run.dispatch" }));
 
@@ -154,10 +160,10 @@ describe("AnswerForm", () => {
 
   it("keeps changes_requested chosen when re-rendered with fresh copies of the same actions", async () => {
     const props = { report: () => undefined, sendEvent: () => undefined, listFolder: undefined };
-    const { rerender } = render(<AnswerForm actions={reviewActions} {...props} />);
+    const { rerender } = render(<AnswerFormWithAnswer actions={reviewActions} {...props} />);
     await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
 
-    rerender(<AnswerForm actions={structuredClone(reviewActions)} {...props} />);
+    rerender(<AnswerFormWithAnswer actions={structuredClone(reviewActions)} {...props} />);
 
     expect((screen.getByRole("radio", { name: "changes_requested" }) as HTMLInputElement).checked).toBe(true);
   });

@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import EventJsonTab from "./EventJsonTab";
+import { useAnswer } from "./use-answer";
 import type { StandInAction } from "./stand-in-report";
 import type { FloorAnswer } from "@/socket/studio-connection";
 
@@ -16,13 +18,17 @@ const controls = {
   postToFloor: () => Promise.resolve({ status: 200, body: "" }),
 };
 
-const renderTab = () => render(<EventJsonTab controls={controls} floorVisitId="visit-1" actions={actions} />);
+function EventJsonTabWithAnswer(props: Omit<ComponentProps<typeof EventJsonTab>, "answer">) {
+  return <EventJsonTab {...props} answer={useAnswer(props.actions)} />;
+}
+
+const renderTab = () => render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" });
 const brokenJson = '{ "name": ';
 
 describe("EventJsonTab", () => {
   it("says the test floor has not queued the visit yet when it has no floor visit id", () => {
-    render(<EventJsonTab controls={controls} floorVisitId={undefined} actions={actions} />);
+    render(<EventJsonTabWithAnswer controls={controls} floorVisitId={undefined} actions={actions} nodeId="build" stationId="builder" />);
 
     expect(screen.queryByText("Waiting for the test floor to queue this visit.")).not.toBeNull();
   });
@@ -35,12 +41,30 @@ describe("EventJsonTab", () => {
     expect((screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("turns Send as the worker off when the event reports shipped, an outcome the actions do not declare", () => {
+    render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    const shipped = JSON.stringify({ name: "station_run.reported", payload: { visitId: "visit-1", worker: "studio", report: { outcome: "shipped", produced: {} } } });
+
+    fireEvent.change(editor(), { target: { value: shipped } });
+
+    expect((screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("names the JSON error under the editor when the event JSON does not parse", () => {
     renderTab();
 
     fireEvent.change(editor(), { target: { value: brokenJson } });
 
     expect(screen.getByRole("status").textContent).toMatch(/^Not JSON: .+/);
+  });
+
+  it("names the floor's refusal under the editor when the event reports shipped, an outcome the actions do not declare", () => {
+    render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    const shipped = JSON.stringify({ name: "station_run.reported", payload: { visitId: "visit-1", worker: "studio", report: { outcome: "shipped", produced: {} } } });
+
+    fireEvent.change(editor(), { target: { value: shipped } });
+
+    expect(screen.getByRole("status").textContent).toBe("build cannot report shipped: its station builder has the outcomes reviewed");
   });
 
   it("copies a curl command posting the event JSON with the service token", async () => {
@@ -56,7 +80,7 @@ describe("EventJsonTab", () => {
   it("starts the event JSON empty when the visit offers only event actions", () => {
     const eventActions: StandInAction[] = [{ kind: "event", outcome: "approved", event: "review.answered", payload: {} }];
 
-    render(<EventJsonTab controls={controls} floorVisitId="visit-1" actions={eventActions} />);
+    render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={eventActions} nodeId="build" stationId="builder" />);
 
     expect(editor().value).toBe("");
   });
@@ -73,7 +97,7 @@ describe("EventJsonTab", () => {
 
   it("shows the studio's refusal when Send as the worker is refused", async () => {
     const refusing = { ...controls, postToFloor: () => Promise.reject(new Error("the test floor is not running")) };
-    render(<EventJsonTab controls={refusing} floorVisitId="visit-1" actions={actions} />);
+    render(<EventJsonTabWithAnswer controls={refusing} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Send as the worker" }));
 
@@ -81,14 +105,14 @@ describe("EventJsonTab", () => {
   });
 
   it("shows the editor without worker steps and with Copy as curl off when there are no controls", () => {
-    render(<EventJsonTab controls={undefined} floorVisitId="visit-1" actions={actions} />);
+    render(<EventJsonTabWithAnswer controls={undefined} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 
     expect({ steps: screen.queryByRole("list", { name: "Worker steps" }), copyOff: (screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled }).toEqual({ steps: null, copyOff: true });
   });
 
   it("keeps Copy as curl off when the floor connection is refused", async () => {
     const refused = { ...controls, floorConnection: () => Promise.reject(new Error("no floor")) };
-    render(<EventJsonTab controls={refused} floorVisitId="visit-1" actions={actions} />);
+    render(<EventJsonTabWithAnswer controls={refused} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     await act(() => Promise.resolve());
 
     expect((screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled).toBe(true);
@@ -97,7 +121,7 @@ describe("EventJsonTab", () => {
   it("clears the floor's 400 alert when a later Send is answered 201", async () => {
     const answers: FloorAnswer[] = [{ status: 400, body: '{"detail":"bad report"}' }, { status: 201, body: "" }];
     const queued = { ...controls, postToFloor: () => Promise.resolve(answers.shift() as FloorAnswer) };
-    render(<EventJsonTab controls={queued} floorVisitId="visit-1" actions={actions} />);
+    render(<EventJsonTabWithAnswer controls={queued} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     const send = screen.getByRole("button", { name: "Send as the worker" });
     await userEvent.click(send);
     await screen.findByRole("alert");

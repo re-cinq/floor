@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
 import AnswerForm from "./AnswerForm";
+import { useAnswer } from "./use-answer";
 import EventJsonTab from "./EventJsonTab";
 import type { ListFolder } from "./PathPicker";
 import type { ReportOutcome, SendEvent, StandInAction } from "./stand-in-report";
@@ -16,6 +17,7 @@ import type { LineView } from "@protocol";
 type VisitRow = TestReadResult["visits"][number];
 
 export interface Answering {
+  stationId: string;
   actions: StandInAction[];
   report: ReportOutcome;
   sendEvent: SendEvent;
@@ -71,13 +73,29 @@ function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, o
 
 function OutcomePane({ controls, visit, answering, cameOut }: { controls: TestRunControls | undefined; visit: VisitRow; answering: Answering | undefined; cameOut: ReactNode }) {
   if (!answering) return cameOut;
-  const form = <AnswerForm key={visit.id} {...answering} />;
 
   return (
     <Pane title="What came out">
-      {visit.kind === "service" ? <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": <EventJsonTab controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} /> }} /> : form}
+      <AnswerTabs key={visit.id} controls={controls} visit={visit} answering={answering} />
     </Pane>
   );
+}
+
+interface AnswerTabsProps {
+  controls: TestRunControls | undefined;
+  visit: VisitRow;
+  answering: Answering;
+}
+
+function AnswerTabs({ controls, visit, answering }: AnswerTabsProps) {
+  const { stationId, ...formTools } = answering;
+  const answer = useAnswer(answering.actions);
+  const form = <AnswerForm {...formTools} answer={answer} />;
+  if (visit.kind !== "service") return form;
+
+  const eventJson = <EventJsonTab controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} answer={answer} nodeId={visit.nodeId} stationId={stationId} />;
+
+  return <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": eventJson }} />;
 }
 
 function VisitTranscript({ lines, cut }: { lines: NonNullable<VisitDetail["transcript"]>; cut: VisitDetail["transcriptCut"] }) {

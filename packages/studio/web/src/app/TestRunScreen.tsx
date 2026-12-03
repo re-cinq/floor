@@ -2,13 +2,13 @@ import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import styles from "./screens.module.css";
 import type { LineView } from "@protocol";
-import type { ListFolder } from "./PathPicker";
+import type { ReportVisit, SendEvent } from "./stand-in-report";
 import type { TestReadResult } from "@/socket/studio-connection";
-import type { ReportVisit, SendEvent, StandInAnswer } from "./stand-in-report";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
-import VisitInspector, { type Answering } from "./VisitInspector";
+import VisitInspector from "./VisitInspector";
+import { answeringOf, type AnsweringTools } from "./answering";
 import { useCloseOnEscape } from "./use-close-on-escape";
 import { useSelectWaitingVisit } from "./use-select-waiting-visit";
 import VisitTable from "./VisitTable";
@@ -88,21 +88,16 @@ interface SelectedVisitInspectorProps {
 function SelectedVisitInspector({ line, run, state, selectedVisit, controls, report, sendEvent, onSelectVisit, onClose }: SelectedVisitInspectorProps) {
   const visit = visitOf(state, selectedVisit);
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
+  const answering = answeringFor(state, visit, station?.station, { report, sendEvent, listFolder: controls?.listFolder });
 
-  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} answering={answeringOf(state, visit, { report, sendEvent, listFolder: controls?.listFolder })} />;
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} answering={answering} />;
 }
 
-interface AnsweringTools {
-  report: ReportVisit;
-  sendEvent: SendEvent;
-  listFolder: ListFolder | undefined;
-}
+function answeringFor(state: TestReadResult | undefined, visit: TestReadResult["visits"][number] | undefined, stationId: string | undefined, tools: AnsweringTools) {
+  const visitId = visit?.id;
+  const actions = visitId === undefined ? undefined : state?.actions[visitId];
 
-function answeringOf(state: TestReadResult | undefined, visit: TestReadResult["visits"][number] | undefined, { report, sendEvent, listFolder }: AnsweringTools): Answering | undefined {
-  const actions = visit && offeredTo(state, visit.id);
-  if (!visit || !actions?.length) return undefined;
-
-  return { actions, report: (answer: StandInAnswer) => report(visit.id, answer), sendEvent, listFolder };
+  return answeringOf({ visitId, stationId, actions }, tools);
 }
 
 function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
@@ -157,8 +152,4 @@ function RunBag({ state }: { state: TestReadResult | undefined }) {
 
 function runStatus(state: TestReadResult | undefined): string | undefined {
   return state?.ending?.outcome ?? state?.status;
-}
-
-function offeredTo(state: TestReadResult | undefined, visitId: string) {
-  return state?.actions[visitId] ?? [];
 }
