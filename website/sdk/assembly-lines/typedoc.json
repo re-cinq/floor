@@ -8,6 +8,7 @@
   "intentionallyNotExported": [
     "agent-verdict.d.ts:Spoke",
     "bag.d.ts:ProducesLookup",
+    "report-check.d.ts:ReportCheck",
     "transition.d.ts:EndingTransition",
     "walk-graph.d.ts:KindLookup"
   ]
