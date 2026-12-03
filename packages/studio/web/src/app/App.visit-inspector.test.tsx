@@ -121,6 +121,14 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("offers only the Given tab for Visit 2, review, answered by a person", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openReviewVisit(workspace);
+
+      expect(within(inspector).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Given"]);
+    });
+  }, 20_000);
+
   it.each([
     { way: "Escape is pressed", close: () => userEvent.keyboard("{Escape}") },
     { way: "Close is clicked", close: (inspector: HTMLElement) => userEvent.click(within(inspector).getByRole("button", { name: "Close" })) },
