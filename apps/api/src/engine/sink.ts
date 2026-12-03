@@ -149,7 +149,7 @@ function declares(station: StationBody, name: string, kind: "value" | "file"): b
 
 // A pod that printed no marker and wrote none of the files it was to produce died before its work, whatever its exit code said: read as success, the next node would fail on a need nobody could fill.
 function missingFiles(station: StationBody, produced: Record<string, string>): string[] {
-  const unwritten = station.produces.filter((produce) => produce.kind === "file" && produce.from !== "output" && !(produce.name in produced));
+  const unwritten = station.produces.filter((produce) => produce.kind === "file" && produce.from !== "output" && !Object.hasOwn(produced, produce.name));
 
   return unwritten.map((produce) => (produce.path ? `${produce.name} (${produce.path})` : produce.name));
 }

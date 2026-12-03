@@ -276,6 +276,16 @@ describe("POST /station-runs/:id/sink", () => {
     expect(visit!.report).toEqual({ outcome: "failed", error: "the agent ended without a LORE_NODE_RESULT line and without producing review_findings (findings.md)" });
   });
 
+  it.each(["toString", "constructor"])("fails a visit without the file it was to produce, when the file is named %s", async (name) => {
+    const station: StationBody = { ...REVIEW_STATION, produces: [{ name, kind: "file", path: "findings.md" }] };
+    const { brief } = await reviewDispatched(station);
+
+    await agentEndedSaying(brief, "Looks fine.\nREVIEW_RESULT: APPROVED");
+    const visit = await deps().runs.visit(brief.visitId);
+
+    expect(visit!.report).toEqual({ outcome: "failed", error: `the agent ended without a LORE_NODE_RESULT line and without producing ${name} (findings.md)` });
+  });
+
   it("does not fail a visit for a missing file when the only file its station produces is from output", async () => {
     const { brief } = await reviewDispatched(OUTPUT_ONLY_STATION);
 
