@@ -1,6 +1,6 @@
 // The page's one link to the backend: a WebSocket opened with the launch token, every frame checked against the protocol's schema, requests matched to their answers by id, and a reconnect with backoff that reads the collection again. Pushes are not replayed, so a connection that drops and returns reads the collection again and tells `onOpened` listeners, which read again whatever else they follow. A read that fails, whether the page asked or the backend re-read on its own and pushed an unasked `refused`, replaces the collection with its reason.
-import type { ZodError } from "zod";
-import { collectionViewSchema, PROTOCOL_VERSION, serverFrameSchema, type CollectionView, type Request, type ResultOf, type ServerFrame } from "@protocol";
+import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ResultOf, type ServerFrame } from "@protocol";
+import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
   | { status: "connecting" }
@@ -58,10 +58,11 @@ export type StartFields = Omit<StartRequest, "id" | "type">;
 export type RunStartResult = ResultOf<StartRequest>;
 type ReadRequest = Extract<Request, { type: "run.read" }>;
 export type RunReadResult = ResultOf<ReadRequest>;
-export type RunFrame = Extract<ServerFrame, { type: "run.output" | "run.ended" }>;
 export type RunFrameListener = (frame: RunFrame) => void;
 type TestReadRequest = Extract<Request, { type: "test.read" }>;
 export type TestReadResult = ResultOf<TestReadRequest>;
+type TestVisitRequest = Extract<Request, { type: "test.visit" }>;
+export type VisitDetail = ResultOf<TestVisitRequest>;
 export type FolderListing = ResultOf<Extract<Request, { type: "folder.list" }>>;
 export type TestChangedFrame = Extract<ServerFrame, { type: "test.changed" }>;
 export type TestChangedListener = (frame: TestChangedFrame) => void;
@@ -210,6 +211,11 @@ export class StudioConnection {
   /** Asks the backend for a test run's state as it stands. */
   readTest(run: string): Promise<TestReadResult> {
     return this.request("test.read", { run }) as Promise<TestReadResult>;
+  }
+
+  /** Asks the backend for what one visit of a test run was given and did. */
+  readVisit(run: string, visit: string): Promise<VisitDetail> {
+    return this.request("test.visit", { run, visit }) as Promise<VisitDetail>;
   }
 
   /** Asks the backend to cancel a test run. */
@@ -373,42 +379,4 @@ export class StudioConnection {
       () => false,
     );
   }
-}
-
-/** A frame the protocol refuses. A pushed collection it refuses is an unreadable collection; any other ends the connection. */
-type UnreadableFrame = { type: "unreadable"; problem: string } | { type: "unreadable collection"; problem: string };
-
-const unreadableFrame = (problem: string, json?: unknown): UnreadableFrame => ({
-  type: hasType(json, "collection") ? "unreadable collection" : "unreadable",
-  problem,
-});
-
-function readFrame(text: string): ServerFrame | UnreadableFrame {
-  const json = parseJson(text);
-  const parsed = serverFrameSchema.safeParse(json);
-
-  return parsed.success ? parsed.data : unreadableFrame(firstIssue(parsed.error), json);
-}
-
-function hasType(json: unknown, type: string): boolean {
-  return typeof json === "object" && json !== null && "type" in json && json.type === type;
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
-/** A failed parse always names at least one issue. */
-function firstIssue({ issues }: ZodError): string {
-  const [issue] = issues;
-
-  return issue.message;
-}
-
-function isRunFrame(frame: ServerFrame): frame is RunFrame {
-  return frame.type.startsWith("run.");
 }

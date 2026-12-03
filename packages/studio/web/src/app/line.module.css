@@ -631,3 +631,8 @@
   font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
 }
+
+.givenText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

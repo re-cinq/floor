@@ -9,6 +9,7 @@ import type { ReportVisit, SendEvent } from "./stand-in-report";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
+import VisitInspector from "./VisitInspector";
 import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
@@ -16,7 +17,7 @@ import { overlayOf, waitingOf } from "./run-overlay";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
-export default function TestRunScreen({ line, run, controls, barActions }: { line: LineView; run: string; controls: TestRunControls | undefined; barActions: HTMLElement | null }) {
+export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit }: { line: LineView; run: string; controls: TestRunControls | undefined; barActions: HTMLElement | null; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
   const { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder } = useTestRun(controls, run);
 
   const definition = useMemo(() => graphOf(line), [line]);
@@ -31,7 +32,8 @@ export default function TestRunScreen({ line, run, controls, barActions }: { lin
       </div>
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <RunDetails state={state} openVisitFolder={openVisitFolder} />
+      <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+      <VisitInspector run={run} visit={state?.visits.find((candidate) => candidate.id === selectedVisit)} controls={controls} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
@@ -56,10 +58,10 @@ function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; vi
   return createPortal(<button className={styles.openRunFolder} onClick={onOpen}><FolderIcon />Open run folder</button>, slot);
 }
 
-function RunDetails({ state, openVisitFolder }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void }) {
+function RunDetails({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
   return (
     <>
-      <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} />
+      <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
       <RunBag bag={state?.bag} />
     </>
   );

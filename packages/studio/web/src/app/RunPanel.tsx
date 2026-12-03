@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { NodeNeed, NodeView } from "@protocol";
+import type { RunFrame } from "@/socket/server-frames";
 import type {
-  RunFrame,
   RunFrameListener,
   RunPreviewResult,
   RunReadResult,

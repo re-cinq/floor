@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import type { RunFrame, RunReadResult } from "@/socket/studio-connection";
+import type { RunFrame } from "@/socket/server-frames";
+import type { RunReadResult } from "@/socket/studio-connection";
 import type { RunControls } from "./RunPanel";
 import { useRun } from "./use-run";
 
