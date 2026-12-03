@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
-import type { ReportField } from "./stand-in-report";
+import { answerOfEventText, exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
+import type { ReportField, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
 const reviewFeedback: ReportField = { name: "review_feedback", kind: "value", required: true };
@@ -89,5 +89,53 @@ describe("floorAnswerOf", () => {
 
   it.each(['"oops"', "null"])("answers with the raw body for 400 when the JSON body is %s", (body) => {
     expect(floorAnswerOf(400, body)).toBe(`The floor answered 400: ${body}`);
+  });
+});
+
+describe("answerOfEventText", () => {
+  const summary: ReportField = { name: "summary", kind: "value", required: true };
+  const verdict: ReportField = { name: "verdict", kind: "value", required: false, enum: ["approved", "rejected"] };
+  const success: StandInAction = { kind: "report", outcome: "success", fields: [summary], others: [verdict] };
+  const failed: StandInAction = { kind: "event", outcome: "failed", event: "build.failed", payload: {} };
+  const check = { nodeId: "build", stationId: "builder", actions: [success, failed] };
+  const reportedText = (outcome: string, produced: Record<string, string>) =>
+    JSON.stringify({ name: "station_run.reported", payload: { visitId: "visit-1", worker: "studio", report: { outcome, produced } } });
+
+  it("answers success with summary done for a valid station_run.reported event", () => {
+    expect(answerOfEventText(reportedText("success", { summary: "done" }), check)).toEqual({ outcome: "success", produced: { summary: "done" } });
+  });
+
+  it("refuses shipped, listing the station's outcomes success and failed", () => {
+    expect(answerOfEventText(reportedText("shipped", {}), check)).toEqual({
+      refusal: "build cannot report shipped: its station builder has the outcomes success, failed",
+    });
+  });
+
+  it("refuses success with colour red, which is not an output of station builder", () => {
+    expect(answerOfEventText(reportedText("success", { summary: "done", colour: "red" }), check)).toEqual({
+      refusal: "colour is not an output of station builder",
+    });
+  });
+
+  it("refuses success with verdict maybe, outside the enum approved, rejected", () => {
+    expect(answerOfEventText(reportedText("success", { summary: "done", verdict: "maybe" }), check)).toEqual({
+      refusal: "verdict cannot be maybe: station builder allows approved, rejected",
+    });
+  });
+
+  it("refuses the text {\"name\":  with Not JSON and the parse message", () => {
+    expect(answerOfEventText('{"name": ', check)).toEqual({ refusal: "Not JSON: Unexpected end of JSON input" });
+  });
+
+  it("refuses the JSON {\"name\":\"build.done\"} as not a station_run.reported event", () => {
+    expect(answerOfEventText('{"name":"build.done"}', check)).toEqual({
+      refusal: "Not a station_run.reported event with payload.report.outcome",
+    });
+  });
+
+  it("refuses the name build.done around a valid report as not a station_run.reported event", () => {
+    const text = '{"name":"build.done","payload":{"report":{"outcome":"success","produced":{}}}}';
+
+    expect(answerOfEventText(text, check)).toEqual({ refusal: "Not a station_run.reported event with payload.report.outcome" });
   });
 });
