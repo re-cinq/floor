@@ -57,11 +57,12 @@ interface RunGraphProps {
 
 function RunGraph({ line, state, selectedVisit, onSelectVisit }: RunGraphProps) {
   const definition = useMemo(() => graphOf(line), [line]);
-  const overlay = useMemo(() => overlayOf(state?.visits ?? [], state?.status), [state]);
+  const visits = useMemo(() => state?.visits ?? [], [state]);
+  const overlay = useMemo(() => overlayOf(visits, state?.status), [visits, state]);
   const waiting = useMemo(() => waitingOf(state), [state]);
 
   const selectLatestVisit = (nodeId: string) => {
-    const latest = latestVisitOf(state?.visits ?? [], nodeId);
+    const latest = latestVisitOf(visits, nodeId);
     if (latest) onSelectVisit(latest.id);
   };
 
