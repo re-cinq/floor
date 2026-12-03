@@ -70,8 +70,10 @@ export class Sink {
     const verdict = readAgentVerdict(said, station.body.outcomes);
     const required = requiredVerdict(verdict, station.body);
     const produced = { ...declaredValues(station.body, verdict.produced), ...(await this.allFilesOf(visit.id, station.body, said)) };
+    const mistyped = nonTextError(station.body, verdict.nonText);
     const unproduced = verdict.spoke === "marker" ? [] : missingFiles(station.body, produced);
 
+    if (mistyped) return { outcome: "failed", error: mistyped };
     if (unproduced.length > 0) return { outcome: "failed", error: silentFailure(unproduced) };
     if (required !== verdict) return { outcome: required.outcome, error: required.error };
 
@@ -141,6 +143,12 @@ function noteOf(visit: Visit, event: SinkEvent, payload: unknown): unknown {
 
 function declaredValues(station: StationBody, said: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(said).filter(([name]) => declares(station, name, "value")));
+}
+
+function nonTextError(station: StationBody, nonText: Record<string, unknown> = {}): string | undefined {
+  const declared = Object.entries(nonText).find(([name]) => declares(station, name, "value"));
+
+  return declared && `produced ${declared[0]} is ${JSON.stringify(declared[1])}, not text`.slice(0, MAX_ERROR_CHARS);
 }
 
 function declares(station: StationBody, name: string, kind: "value" | "file"): boolean {
