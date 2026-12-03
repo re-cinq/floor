@@ -19,6 +19,13 @@ async function openVisit(workspace: string, visitId: string, title: string): Pro
   return screen.findByRole("complementary", { name: title });
 }
 
+function graphNode(nodeId: string): HTMLElement {
+  const node = document.querySelector<HTMLElement>(`[data-node="${nodeId}"]`);
+  if (!node) throw new Error(`no graph node ${nodeId}`);
+
+  return node;
+}
+
 function openReviewVisit(workspace: string): Promise<HTMLElement> {
   return openVisit(workspace, "002-review-1", "Visit 2, review");
 }
@@ -125,7 +132,7 @@ describe("App test run visit selection", () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
       await findWaitingReview();
-      await userEvent.click(document.querySelector('[data-node="write"]') as HTMLElement);
+      await userEvent.click(graphNode("write"));
 
       expect(await screen.findByRole("complementary", { name: "Visit 1, write" })).toBeTruthy();
     });
@@ -135,7 +142,7 @@ describe("App test run visit selection", () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await openVisit(workspace, "001-write-1", "Visit 1, write");
 
-      expect(document.querySelector('[data-node="write"]')?.getAttribute("data-selected")).toEqual("true");
+      expect(graphNode("write").getAttribute("data-selected")).toEqual("true");
     });
   }, 20_000);
 
