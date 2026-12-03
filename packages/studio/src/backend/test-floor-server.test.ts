@@ -2,11 +2,10 @@ import { readdir } from "node:fs/promises";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
 import { claimEventsSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ZodType } from "zod";
 import { createBlobStore } from "../test-floor/blob-store.js";
 import { createDispatchQueue } from "../test-floor/dispatch-queue.js";
 import { startTestFloor } from "./test-floor-server.js";
-import { BEARER, claimedOf, claimResponseOf, FLOOR_NOW as NOW, failResponseOf, floorHarness, SERVICE_TOKEN, SHOUT_CLAIM } from "./test-floor.fixtures.js";
+import { BEARER, claimedOf, claimResponseOf, errorsOf, FLOOR_NOW as NOW, failResponseOf, floorHarness, SERVICE_TOKEN, SHOUT_CLAIM } from "./test-floor.fixtures.js";
 
 const PROBLEM_TYPE = "application/problem+json";
 const NEEDS_TOKEN = {
@@ -28,13 +27,6 @@ const NOT_SERVED = {
 
 async function answerOf(url: string, init: RequestInit = {}): Promise<{ status: number; contentType: string | null; body: unknown }> {
   return problemOf(await fetch(url, { ...init, signal: AbortSignal.timeout(5000) }));
-}
-
-function errorsOf(schema: ZodType, body: unknown): string[] {
-  const parsed = schema.safeParse(body);
-  const issues = parsed.success ? [] : parsed.error.issues;
-
-  return issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
 }
 
 function ackResponseOf(url: string, id: string): Promise<Response> {
@@ -270,7 +262,7 @@ describe("test floor server", () => {
 
   it.each([
     { method: "GET", path: "/events/claim" },
-    { method: "POST", path: "/events" },
+    { method: "GET", path: "/events" },
   ])("answers the 404 problem to $method $path", async ({ method, path }) => {
     const floor = await startedFloor();
 

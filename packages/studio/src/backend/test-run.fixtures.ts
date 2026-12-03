@@ -173,3 +173,18 @@ export const SERVICE_LINE_COLLECTION: readonly CollectionFile[] = [{ path: "serv
 export const SERVICE_EVENT_COLLECTION: readonly CollectionFile[] = [
   { path: "service-line/assembly-line.yaml", text: SERVICE_LINE.replace("      station: builder\n", "      station: builder\n      reports:\n        - on: build.done\n          when:\n            status: ok\n          outcome: success\n") },
 ];
+
+/** The service-line collection whose builder produces the value digest, a required need of the person's node publish after success. */
+export const DIGEST_SERVICE_COLLECTION: readonly CollectionFile[] = [
+  {
+    path: "service-line/assembly-line.yaml",
+    text: SERVICE_LINE.replace("    - id: done\n", "    - id: publish\n      station: publisher\n    - id: done\n")
+      .replace("      to: done\n      on: success\n", "      to: publish\n      on: success\n    - from: publish\n      to: done\n      on: approved\n")
+      .replace("    produces: []\n", "    produces:\n      - name: digest\n        kind: value\n  publisher:\n    description: A person publishes the digest.\n    kind: human\n    outcomes:\n      - approved\n    needs:\n      - name: digest\n        kind: value\n    produces: []\n"),
+  },
+];
+
+/** The service-line collection whose builder produces the file notes. */
+export const NOTES_SERVICE_COLLECTION: readonly CollectionFile[] = [
+  { path: "service-line/assembly-line.yaml", text: SERVICE_LINE.replace("    produces: []\n", "    produces:\n      - name: notes\n        kind: file\n") },
+];

@@ -12,6 +12,7 @@ export interface FloorVisit {
   runId: string;
   visit: VisitState;
   ended: boolean;
+  runFolder: string;
 }
 
 export interface FloorVisits {

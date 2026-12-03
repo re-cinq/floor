@@ -38,6 +38,8 @@ export const answerForbidden = (response: ServerResponse, detail: string): void 
 
 export const answerNotFound = (response: ServerResponse, detail: string): void => answerProblem(response, { status: NOT_FOUND, title: "Not Found", detail });
 
+export const noVisit = (visitId: string): string => `no visit "${visitId}"`;
+
 export const answerConflict = (response: ServerResponse, detail: string): void => answerProblem(response, { status: CONFLICT, title: "Conflict", detail });
 
 export function answerPayloadTooLarge(response: ServerResponse, limit: number): void {

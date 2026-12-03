@@ -8,28 +8,10 @@ import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import type { ServerFrame } from "../protocol.js";
 import { closeServer, listenOnLoopback } from "./loopback-server.js";
-import { studioCommand, USAGE, type RunningStudio, type Shell } from "./studio-command.js";
+import { collected, printedExport, running, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
+import { studioCommand, USAGE } from "./studio-command.js";
 
-const WAIT_MS = 5000;
-const running: RunningStudio[] = [];
 const holders: Server[] = [];
-
-async function startedStudio(argv: string[], shell: Shell) {
-  const outcome = await studioCommand(argv, shell);
-
-  if (!("running" in outcome)) throw new Error("the studio did not start");
-  running.push(outcome.running);
-  const { hash, origin } = new URL(outcome.running.pageUrl);
-
-  return { running: outcome.running, origin, fragment: new URLSearchParams(hash.slice(1)) };
-}
-
-function collected() {
-  const out: string[] = [];
-  const err: string[] = [];
-
-  return { out, err, shell: { out: (line: string) => out.push(line), err: (line: string) => err.push(line), pageDir: join(tmpdir(), "no-built-page-here"), openBrowser: () => undefined, pageWaitMs: 3000 } };
-}
 
 function recordingBrowser() {
   const opened: string[] = [];
@@ -67,59 +49,6 @@ async function failedOnTakenPort(portFlag: string) {
   const { err, shell } = collected();
 
   return { port, err, outcome: await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", portFlag, String(port)], shell) };
-}
-
-async function waitingServiceVisitId(client: Pick<Client, "send" | "nextOfType">): Promise<string | undefined> {
-  client.send({ id: "t1", type: "test.start", line: "service-line", workspace: mkdtempSync(join(tmpdir(), "floor-studio-workspace-")), entered: {}, permission: "acceptEdits" });
-  let changed = await client.nextOfType("test.changed");
-
-  while (changed.state.status !== "waiting") changed = await client.nextOfType("test.changed");
-
-  const [visit] = changed.state.visits;
-
-  return visit.floorVisitId;
-}
-
-function printedExport(out: readonly string[], name: string): string | undefined {
-  const printed = new RegExp(`${name}=(\\S+)`).exec(out.join("\n"));
-
-  return printed?.[1];
-}
-
-async function waitingServiceVisit() {
-  const { out, shell } = collected();
-  const { fragment, origin } = await startedStudio([collectionOnDisk(SERVICE_LINE_COLLECTION), "--no-open"], shell);
-  const client = recordingClient(await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin }));
-  const visitId = await waitingServiceVisitId(client);
-  const claimStationBuilder = (headers: Record<string, string>) =>
-    fetch(`${printedExport(out, "FLOOR_API_URL")}/events/claim`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${printedExport(out, "FLOOR_SERVICE_TOKEN")}`, "content-type": "application/json", ...headers },
-      body: JSON.stringify({ tags: ["station:builder"], limit: 10 }),
-      signal: AbortSignal.timeout(WAIT_MS),
-    });
-
-  return { client, claimStationBuilder, visitId, floorToken: printedExport(out, "FLOOR_SERVICE_TOKEN") ?? "missing" };
-}
-
-function recordingClient(client: Client) {
-  const frames: ServerFrame[] = [];
-
-  const next = async () => {
-    const frame = await client.next();
-
-    frames.push(frame);
-
-    return frame;
-  };
-
-  const nextOfType = async <Type extends ServerFrame["type"]>(type: Type): Promise<Extract<ServerFrame, { type: Type }>> => {
-    const frame = await next();
-
-    return frame.type === type ? (frame as Extract<ServerFrame, { type: Type }>) : nextOfType(type);
-  };
-
-  return { frames, send: client.send, next, nextOfType };
 }
 
 async function claimedState(client: Pick<Client, "nextOfType">) {

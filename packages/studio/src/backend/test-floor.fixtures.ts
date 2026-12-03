@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { NeedSpec } from "@re-cinq/floor-contracts";
+import type { ZodType } from "zod";
 import { serviceLine } from "../test-run/test-run.fixtures.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
 import { createBlobStore } from "../test-floor/blob-store.js";
@@ -13,6 +14,7 @@ export const SERVICE_TOKEN = "floor-token";
 export const FLOOR_NOW = new Date("2026-01-01T00:00:00Z");
 export const WAITING_VISIT_ID = "123e4567-e89b-42d3-a456-426614174000";
 export const RUN_ID = "service-line-20261202-100000";
+const NO_RUN_FOLDER = "";
 const TOKEN_WIDTH = 8;
 const REQUEST_TIMEOUT_MS = 2000;
 const CALL_TIMEOUT_MS = 5000;
@@ -51,7 +53,7 @@ export function visitsKnowing(knownRun: TestRun, ...visits: VisitState[]): Floor
     visitOf: (floorVisitId) => {
       const visit = visits.find((candidate) => candidate.floorVisitId === floorVisitId);
 
-      return visit && { run: knownRun, runId: RUN_ID, visit, ended: visit.report !== null };
+      return visit && { run: knownRun, runId: RUN_ID, runFolder: NO_RUN_FOLDER, visit, ended: visit.report !== null };
     },
   };
 }
@@ -73,6 +75,26 @@ export const knownVisits = visitsKnowing(run, waitingVisit);
 export function briefWith(floor: { url: string }, token: string, visitId: string = WAITING_VISIT_ID): Promise<Response> {
   return fetch(`${floor.url}/station-runs/${visitId}/brief`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
+
+export function postWith(url: string, path: string, token: string, body: unknown): Promise<Response> {
+  return fetch(`${url}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+  });
+}
+
+export const visitTokenOf = async (floor: { url: string }, visitId: string = WAITING_VISIT_ID): Promise<string> =>
+  ((await (await briefWith(floor, SERVICE_TOKEN, visitId)).json()) as { token: string }).token;
+
+export const visitsWithSecond = (floorVisitId: string): FloorVisits => visitsKnowing(run, waitingVisit, { ...waitingVisit, id: "002-publish-1", floorVisitId });
+
+export const noVisitAnswer = (visitId: string): { status: number; contentType: string; body: unknown } => ({
+  status: 404,
+  contentType: "application/problem+json",
+  body: { type: "about:blank", title: "Not Found", status: 404, detail: `no visit "${visitId}"` },
+});
 
 export interface FloorHarness {
   start(overrides?: Partial<TestFloorOptions>): Promise<TestFloor>;
@@ -123,6 +145,7 @@ const defaultOptions = (blobFolder: string): TestFloorOptions => ({
   tokens: createVisitTokens(countingTokens()),
   blobs: createBlobStore(blobFolder),
   dispatchChanged: () => undefined,
+  reportFromWorker: async () => undefined,
 });
 
 function countingTokens(): () => string {
@@ -154,4 +177,11 @@ export function failResponseOf(url: string, id: string, payload: string): Promis
     body: payload,
     signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   });
+}
+
+export function errorsOf(schema: ZodType, body: unknown): string[] {
+  const parsed = schema.safeParse(body);
+  const issues = parsed.success ? [] : parsed.error.issues;
+
+  return issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
 }

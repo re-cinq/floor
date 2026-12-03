@@ -9,17 +9,17 @@ export interface BodyRule<Body> {
   invalidDetail: string;
 }
 
-export async function answerBody<Body>(request: IncomingMessage, response: ServerResponse, { schema, invalidDetail }: BodyRule<Body>, answer: (body: Body) => void): Promise<void> {
+export async function answerBody<Body>(request: IncomingMessage, response: ServerResponse, { schema, invalidDetail }: BodyRule<Body>, answer: (body: Body) => void | Promise<void>): Promise<void> {
   const text = (await bytesOf(request)).toString("utf8");
   const payload: unknown = text === "" ? undefined : parseJson(text);
   const parsed = schema.safeParse(payload);
 
   if (payload === NOT_JSON) return answerBadRequest(response, "Invalid request payload JSON format");
   if (!parsed.success) return answerBadRequest(response, invalidDetail, issuesOf(parsed.error));
-  answer(parsed.data);
+  await answer(parsed.data);
 }
 
-function issuesOf({ issues }: ZodError): string[] {
+export function issuesOf({ issues }: ZodError): string[] {
   return issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
 }
 
