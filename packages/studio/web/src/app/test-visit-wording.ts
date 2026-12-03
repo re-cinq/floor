@@ -1,4 +1,4 @@
-import type { StationKind } from "@re-cinq/floor-contracts";
+import type { LineView } from "@protocol";
 import type { TestReadResult } from "@/socket/studio-connection";
 
 export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"]): string {
@@ -53,8 +53,16 @@ export function visitTitleOf(visit: Pick<Visit, "nodeId" | "iteration">): string
   return `${visit.nodeId}, round ${visit.iteration}`;
 }
 
-export function visitMetaOf(visit: Pick<Visit, "id">, station: { station?: string; description?: string; kind?: StationKind }): string {
+export function visitNumberOf(visit: Pick<Visit, "id">): number {
+  return Number.parseInt(visit.id, 10);
+}
+
+export function visitLabelOf(visit: Pick<Visit, "id" | "nodeId">): string {
+  return `Visit ${visitNumberOf(visit)}, ${visit.nodeId}`;
+}
+
+export function visitMetaOf(visit: Pick<Visit, "id">, station: Pick<LineView["nodes"][number], "station" | "description" | "kind">): string {
   const role = station.kind === "agent" ? "agent" : "you stand in for";
 
-  return `Visit ${Number.parseInt(visit.id, 10)} · ${role} ${station.station} · ${station.description}`;
+  return `Visit ${visitNumberOf(visit)} · ${role} ${station.station} · ${station.description}`;
 }
