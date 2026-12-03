@@ -8,7 +8,7 @@ sidebar:
 
 `floor-studio` opens a page for a collection folder. It draws every assembly line, explains each station (events, needs, prompt placeholders), lets you edit prompts and agent settings, and runs one agent station with your own `claude` or `codex`. No floor or cluster is involved.
 
-A line folder may sit in a [group folder](/floor/specs/collection/#1-layout). The page follows `groups` in `floor-collection.yaml`, draws the lines it reads and lists each refused file with its reason.
+A line folder may sit in a [group folder](/floor/specs/collection/#1-layout). The page follows `groups` in `floor-collection.yaml`, draws what it reads and lists each refused file with its reason.
 
 ## How do I open my collection in Studio?
 
@@ -41,7 +41,7 @@ Runs and typed needs are kept in `.floor-studio/` in the collection; it ignores 
 
 ## Testing a whole line
 
-Start, on New run under Runs, tests the line as saved on disk. Its start screen shows the bag with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
+Start, on New run under Runs, tests the line as saved: its screen shows the bag with your last values and a workspace folder. It copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude` along the floor's routing.
 
 A station Studio cannot run waits for you in the Inspector: pick an outcome, fill its fields, press Report (Send for answering events). A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and outcome descriptions show under their choice:
 
@@ -61,6 +61,8 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-Under the graph, the run screen lists each visit with its outcome and cost, marks the current one, shows the growing bag, and opens the run or visit folder. Select a visit, by row or graph node, to open an Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit). It then follows the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
+Under the graph, the run screen lists visits with outcome and cost, marks the current one, shows the growing bag, and opens folders. A row or node opens its Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit), following the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
 
-A line with a `kind: service` station also shows a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up. Its Event JSON tab shows the body your worker posts, matching Fields and checked as you type, to send or copy as curl.
+An ended run's Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved now.
+
+A line with a `kind: service` station also shows a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. Its visit rows show a worker's claim or give-up. Its Event JSON tab shows the body your worker posts, matching Fields and checked as you type, to send or copy as curl.
