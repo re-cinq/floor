@@ -32,4 +32,10 @@ describe("entriesOfVisits", () => {
   it("drops 002-review-1's entries when only 001-write-1 is copied", () => {
     expect(entriesOfVisits(timeline, new Set(["001-write-1"]))).not.toContainEqual(reviewOpened);
   });
+
+  it("drops an event_received entry when 001-write-1 and 002-review-1 are copied", () => {
+    const eventReceived: TimelineEntry = { "at": "2026-12-03T10:00:03.500Z", type: "event_received", event: "approved", payload: {}, answered: ["002-review-1"] };
+
+    expect(entriesOfVisits([...timeline, eventReceived], new Set(["001-write-1", "002-review-1"]))).not.toContainEqual(eventReceived);
+  });
 });

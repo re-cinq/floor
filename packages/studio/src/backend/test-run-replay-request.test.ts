@@ -5,6 +5,7 @@ import { z } from "zod";
 import { resultFrame } from "../protocol.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { answerFrame } from "./requests.js";
+import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { readRunSummary } from "./test-run-timeline.js";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
 import { allRunsIdle, replayedReviewLoop, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
@@ -177,6 +178,45 @@ describe("test.replay", () => {
         const { oldFolder, folder } = await replayedReviewLoop(setup);
 
         expect(replaySource.parse(await readRunSummary(folder)).replayOf).toEqual({ run: oldFolder, visit: "002-review-1" });
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "snapshots the edited draft-writer.md into the replayed run while the old run's snapshot keeps the original text",
+    async () => {
+      await withRememberedSetup(async (setup) => {
+        const { collectionDir } = setup;
+        const agentPath = join("review-loop", "agents", "draft-writer.md");
+        const oldFolder = startedFolderOf(await startReviewLoop(setup.workspace, setup.context));
+        const originalText = readFileSync(join(collectionDir, agentPath), "utf8");
+        const editedText = `${originalText}\nWrite in haiku.\n`;
+
+        settleRunOnDisk(oldFolder);
+        writeFileSync(join(collectionDir, agentPath), editedText);
+
+        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), setup.context));
+        await allRunsIdle(setup.context);
+        const snapshotText = (runFolder: string) => readFileSync(join(runFolder, SNAPSHOT_FOLDER, agentPath), "utf8");
+
+        expect({ replayed: snapshotText(folder), old: snapshotText(oldFolder) }).toEqual({ replayed: editedText, old: originalText });
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "answers a new run beside the old folder for test.replay from 002-review-1 of a run a restart left stopped",
+    async () => {
+      await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
+        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
+        const { context: restarted } = contextOver(collectionDir, context.runEnv);
+
+        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), restarted));
+        await allRunsIdle(restarted);
+
+        expect({ besideOldFolder: dirname(folder) === dirname(oldFolder), differs: folder !== oldFolder }).toEqual({ besideOldFolder: true, differs: true });
       });
     },
     10_000,
