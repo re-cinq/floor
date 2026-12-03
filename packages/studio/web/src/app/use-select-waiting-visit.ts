@@ -7,7 +7,13 @@ export function useSelectWaitingVisit(state: TestReadResult | undefined, selecte
   const selection = useRef({ selectedVisit, onSelectVisit });
   selection.current = { selectedVisit, onSelectVisit };
 
+  const lastWaitingId = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (waitingId && !selection.current.selectedVisit) selection.current.onSelectVisit(waitingId);
+    if (!waitingId) return;
+    const { selectedVisit: current, onSelectVisit: select } = selection.current;
+    const followsLastWaiting = !current || current === lastWaitingId.current;
+    lastWaitingId.current = waitingId;
+    if (followsLastWaiting) select(waitingId);
   }, [waitingId]);
 }

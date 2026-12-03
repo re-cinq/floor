@@ -34,6 +34,17 @@ describe("App test run waiting visit", () => {
     });
   }, 20_000);
 
+  it("moves the Inspector to 004-review-2 after 002-review-1 is answered from it", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await screen.findByRole("complementary", { name: "Visit 2, review" });
+      await answerInInspector("changes_requested", { review_feedback: "tighter" });
+
+      expect(await screen.findByRole("complementary", { name: "Visit 4, review" })).toBeTruthy();
+    });
+  }, 20_000);
+
   it("reports changes_requested from 002-review-1's Inspector and the walk reaches 004-review-2", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
