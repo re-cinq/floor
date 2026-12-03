@@ -223,7 +223,7 @@ describe("test.replay", () => {
   );
 
   it(
-    "refuses test.replay from 002-review-1 with a reason naming 001-write-1's outputs folder and leaves no new run folder when the old run's outputs folder cannot be read",
+    "refuses test.replay from 002-review-1 with the EACCES of 001-write-1's unreadable outputs folder and leaves no new run folder",
     async () => {
       await withRememberedSetup(async ({ context, workspace }) => {
         const run = startedFolderOf(await startReviewLoop(workspace, context));

@@ -11,8 +11,17 @@ export function replayRefusalOf(line: TestLine, visits: readonly TestVisit[], fr
 
 function refusalAt(line: TestLine, replayed: readonly TestVisit[], step: number): string | undefined {
   const past = replayed.slice(0, step);
+  const previous = past.at(-1);
+
+  return previous?.report === null ? neverReportedRefusal(previous, replayed[step]) : walkRefusalAt(line, past, replayed[step]);
+}
+
+function neverReportedRefusal(previous: TestVisit, visit: TestVisit): string {
+  return `${previous.id} never reported, so the run cannot go on from ${visit.id}`;
+}
+
+function walkRefusalAt(line: TestLine, past: readonly TestVisit[], visit: TestVisit): string | undefined {
   const next = nextTransitionOf({ line, startItems: {}, visits: past });
-  const visit = replayed[step];
   const isLaunched = next.kind === "launch" && next.nodeId === visit.nodeId && next.iteration === visit.iteration;
 
   return isLaunched ? undefined : `the line on disk no longer ${breakOf(past, visit)}`;

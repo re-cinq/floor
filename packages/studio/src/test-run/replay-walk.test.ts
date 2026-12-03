@@ -64,4 +64,12 @@ describe("replayRefusalOf", () => {
 
     expect(replayRefusalOf(movedAndRerouted, visits, 2)).toBe("the line on disk no longer starts at write");
   });
+
+  it("names 001-write-1 as never reported when its visit has no report and the run goes on from 002-review-1", () => {
+    const visits = [{ ...writeVisit(1, 1), report: null }, reviewVisit(2, 1, "approved")];
+
+    expect(replayRefusalOf(reviewLoopLine, visits, 1)).toBe(
+      "001-write-1 never reported, so the run cannot go on from 002-review-1",
+    );
+  });
 });
