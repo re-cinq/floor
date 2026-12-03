@@ -40,7 +40,7 @@ describe("App test run opened after a studio restart", () => {
         stopped: (await screen.findAllByText("stopped")).map((element) => element.tagName),
         cancel: screen.queryByRole("button", { name: "Cancel" }),
         waiting: screen.queryByRole("heading", { name: "Waiting for you" }),
-      }).toEqual({ stopped: ["P", "TD"], cancel: null, waiting: null });
+      }).toEqual({ stopped: ["SPAN", "TD"], cancel: null, waiting: null });
     });
   }, 20_000);
 
