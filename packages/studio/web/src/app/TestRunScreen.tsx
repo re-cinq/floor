@@ -15,6 +15,7 @@ import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
+import { latestVisitOf } from "./test-visit-wording";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
@@ -27,11 +28,16 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
   const overlay = useMemo(() => overlayOf(state?.visits ?? [], state?.status), [state]);
   const waiting = useMemo(() => waitingOf(state), [state]);
 
+  const selectLatestVisit = (nodeId: string) => {
+    const latest = latestVisitOf(state?.visits ?? [], nodeId);
+    if (latest) onSelectVisit(latest.id);
+  };
+
   return (
     <div className={`${styles.screen} ${styles.testRun}`}>
       <RunTitle lineId={line.id} state={state} cancel={cancel} />
       <div className={styles.runGraph}>
-        <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" />
+        <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" onSelectNode={selectLatestVisit} />
       </div>
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />

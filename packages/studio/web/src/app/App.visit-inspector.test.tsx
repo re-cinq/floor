@@ -112,12 +112,22 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("shows the result entry ending 8.4 s, $0.0421 when the Transcript tab of Visit 1, write is selected", async () => {
+  it("shows the result entry 1 turn, 8.4 s, $0.0421 when the Transcript tab of Visit 1, write is selected", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
       await userEvent.click(within(inspector).getByRole("tab", { name: "Transcript" }));
 
-      expect(within(within(inspector).getByRole("tabpanel")).getByText(/8\.4 s/).textContent).toMatch(/, 8\.4 s, \$0\.0421$/);
+      expect(within(within(inspector).getByRole("tabpanel")).getByText(/8\.4 s/).textContent).toEqual("1 turn, 8.4 s, $0.0421");
+    });
+  }, 20_000);
+
+  it("opens Visit 1, write when the write node of the graph is clicked", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await userEvent.click(document.querySelector('[data-node="write"]') as HTMLElement);
+
+      expect(await screen.findByRole("complementary", { name: "Visit 1, write" })).toBeTruthy();
     });
   }, 20_000);
 

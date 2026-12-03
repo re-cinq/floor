@@ -73,6 +73,10 @@ export function runRelative(folder: string | undefined, value: string): string {
   return folder !== undefined && value.startsWith(prefix) ? value.slice(prefix.length) : value;
 }
 
+export function latestVisitOf<Row extends Pick<Visit, "id" | "nodeId">>(visits: readonly Row[], nodeId: string): Row | undefined {
+  return visits.findLast((candidate) => candidate.nodeId === nodeId);
+}
+
 export function nextVisitOf<Row extends Pick<Visit, "id" | "nodeId">>(visits: readonly Row[], visit: Pick<Visit, "id">, nextNode: string | undefined): Row | undefined {
   const afterIndex = visits.findIndex((candidate) => candidate.id === visit.id) + 1;
 
