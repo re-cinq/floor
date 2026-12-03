@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import BagTable from "./BagTable";
+import TestFloorPanel from "./TestFloorPanel";
 import WorkspaceField from "./WorkspaceField";
 import { useTestPreview, useTestStart, type TestStartControls } from "./use-test-start";
 import { enteredAfterLast, workspaceAfterLast } from "./last-test-fill";
@@ -24,6 +25,7 @@ export default function TestStartScreen({ line, controls, onStarted }: Props) {
     <div className={`${styles.screen} ${styles.testStart}`}>
       <h1>Test {line.id} locally</h1>
       {preview && <BagTable line={line} asked={preview.asked} entered={entered} missing={missing} onEnter={setEntered} listFolder={controls?.listFolder} />}
+      <TestFloorPanel line={line} controls={controls} />
       <WorkspaceField controls={controls} workspace={workspace} onChange={setWorkspace} error={workspace ? undefined : "Choose a workspace folder"} />
       {refusal && <p role="alert">{refusal}</p>}
       <button type="button" onClick={start} disabled={missing.length > 0 || !workspace}>Start</button>

@@ -102,3 +102,14 @@ Floor serves no page for a `human` station. Your page reads the visit and report
 ## 6. When the worker fails or is slow
 
 Report `{"outcome":"failed","error":"cannot shout this"}` and the run takes the `failed` edge. The SDK does this when your function throws. A `service` visit has a deadline of 60 minutes, and a visit nobody claims fails after 30. See [A visit](/floor/specs/run-semantics/#3-a-visit).
+
+## 7. Test it with Studio
+
+Studio runs the line on your machine and stands in for the floor, so the worker needs no floor at all. Put the YAML in a collection folder and open it:
+
+```
+$ mkdir -p shouts/shout-line && cp shout.yaml shouts/shout-line/assembly-line.yaml
+$ npx @re-cinq/floor-studio shouts
+```
+
+Studio prints two `export` lines, also shown in the line's Test floor panel. Run them in the worker's terminal and start the worker. Press Test locally, enter `text` and Start. The shout visit shows that a worker claimed it, and the run settles with `HELLO FLOOR`. Its buttons stay, so you can answer in the worker's place. See [The floor-studio command](/floor/reference/studio/).

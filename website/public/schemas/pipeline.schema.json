@@ -306,6 +306,16 @@
             },
             "description": "The outcomes the station reports. `failed` can be reported whether it is listed or not."
           },
+          "outcome_descriptions": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Outcome to what picking it means, for a person who reports for the station. `failed` may be described whether it is listed or not. The floor does not act on it, and changing it makes no new version."
+          },
           "must_change": {
             "type": "boolean",
             "description": "Accepted and not acted on."
@@ -390,6 +400,17 @@
                   "type": "string",
                   "const": "output",
                   "description": "Agent stations only. The file is everything the agent said last. For kind `file`, and with no `path`."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "What the item holds, for a person who fills it in or reads it. The floor does not act on it, and changing it makes no new version."
+                },
+                "enum": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "`value` items only. The values the item may hold. A report that gives another value is refused."
                 }
               },
               "required": [

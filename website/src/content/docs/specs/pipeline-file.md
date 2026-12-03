@@ -164,6 +164,7 @@ A station pinned as `name@hash` is not checked for outcomes and counts as a guar
 | `conversation` | `new` or `continue` | no | Agent stations only. `continue` resumes the conversation of this node's last visit in the run that did not fail. |
 | `conversation_key` | string | no | With `conversation: continue`. The name of a bag item. The conversation resumed is one from a run on the same repo that holds the same value under that name. |
 | `outcomes` | list of string | yes | The outcomes the station reports. `failed` can be reported whether it is listed or not. |
+| `outcome_descriptions` | map of string | no | Outcome to what picking it means, for a person who reports for the station. `failed` may be described whether it is listed or not. The floor does not act on it, and changing it makes no new version. |
 | `must_change` | boolean | no | Accepted and not acted on. |
 | `result_required` | boolean | no | Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success`. |
 | `needs` | list of object | yes | The bag items a visit is given. |
@@ -199,6 +200,8 @@ An entry of `produces`:
 | `kind` | `value` or `file` | yes | The kind of item written. |
 | `path` | string | no | Agent stations only. The file the agent writes, relative to `/workspace`. |
 | `from` | `output` | no | Agent stations only. The file is everything the agent said last. For kind `file`, and with no `path`. |
+| `description` | string | no | What the item holds, for a person who fills it in or reads it. The floor does not act on it, and changing it makes no new version. |
+| `enum` | list of string | no | `value` items only. The values the item may hold. A report that gives another value is refused. |
 
 <!-- /generated -->
 

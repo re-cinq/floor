@@ -6,7 +6,7 @@ import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_OK } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, forbidden, notFound } from "../problem.js";
-import { startRunSchema } from "../schemas.js";
+import { startRunSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { isUuid } from "./own-visit.js";
 
 type Refused = ReturnType<ResponseToolkit["response"]>;

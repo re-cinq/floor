@@ -137,3 +137,90 @@ export const ESCAPING_WRITER_COLLECTION: readonly CollectionFile[] = reviewLoopD
 
 /** The review-loop collection whose draft-writer produces draft at notes/draft.md. */
 export const NOTES_WRITER_COLLECTION: readonly CollectionFile[] = reviewLoopDraftingAt("notes/draft.md");
+
+const SERVICE_LINE = `line:
+  id: service-line
+  entry: build
+  exit: done
+  fail: stopped
+  nodes:
+    - id: build
+      station: builder
+    - id: done
+    - id: stopped
+  edges:
+    - from: build
+      to: done
+      on: success
+    - from: build
+      to: stopped
+      on: failed
+stations:
+  builder:
+    description: A worker of yours builds the digest.
+    kind: service
+    outcomes:
+      - success
+      - failed
+    needs: []
+    produces: []
+`;
+
+/** A collection whose line service-line opens with the service station builder, reporting success or failed. */
+export const SERVICE_LINE_COLLECTION: readonly CollectionFile[] = [{ path: "service-line/assembly-line.yaml", text: SERVICE_LINE }];
+
+/** The service-line collection whose node build is also answered by the event build.done with status ok, outcome success. */
+export const SERVICE_EVENT_COLLECTION: readonly CollectionFile[] = [
+  { path: "service-line/assembly-line.yaml", text: SERVICE_LINE.replace("      station: builder\n", "      station: builder\n      reports:\n        - on: build.done\n          when:\n            status: ok\n          outcome: success\n") },
+];
+
+/** The service-line collection whose builder produces the value digest, a required need of the person's node publish after success. */
+export const DIGEST_SERVICE_COLLECTION: readonly CollectionFile[] = [
+  {
+    path: "service-line/assembly-line.yaml",
+    text: SERVICE_LINE.replace("    - id: done\n", "    - id: publish\n      station: publisher\n    - id: done\n")
+      .replace("      to: done\n      on: success\n", "      to: publish\n      on: success\n    - from: publish\n      to: done\n      on: approved\n")
+      .replace("    produces: []\n", "    produces:\n      - name: digest\n        kind: value\n  publisher:\n    description: A person publishes the digest.\n    kind: human\n    outcomes:\n      - approved\n    needs:\n      - name: digest\n        kind: value\n    produces: []\n"),
+  },
+];
+
+/** The service-line collection whose builder produces the file notes. */
+export const NOTES_SERVICE_COLLECTION: readonly CollectionFile[] = [
+  { path: "service-line/assembly-line.yaml", text: SERVICE_LINE.replace("    produces: []\n", "    produces:\n      - name: notes\n        kind: file\n") },
+];
+
+const GREET_LINE = `line:
+  id: greet
+  entry: greeting
+  exit: done
+  fail: stopped
+  args:
+    name:
+      kind: value
+  nodes:
+    - id: greeting
+      station: greeter
+    - id: done
+    - id: stopped
+  edges:
+    - from: greeting
+      to: done
+      on: success
+    - from: greeting
+      to: stopped
+      on: failed
+stations:
+  greeter:
+    description: A worker of yours greets the name.
+    kind: service
+    outcomes:
+      - success
+      - failed
+    needs:
+      - name: name
+        kind: value
+    produces: []
+`;
+
+/** The service-line collection plus the line greet, which takes the required value arg name at start. */
+export const GREET_COLLECTION: readonly CollectionFile[] = [...SERVICE_LINE_COLLECTION, { path: "greet/assembly-line.yaml", text: GREET_LINE }];

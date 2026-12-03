@@ -99,4 +99,22 @@ describe("unknownKeys", () => {
 
     expect(unknownKeysOf(withCamelCaseStation)).toEqual([unknownKeyOnSound('stations.agentDefinition: unknown key "colour"')]);
   });
+
+  it("reports nothing for outcome_descriptions on a station and description and enum on a produce", () => {
+    const withTypedProduce = SOUND.replace("    produces: []\n", "    produces:\n      - name: review_mode\n        kind: value\n        description: How much of the change the reviewer reads.\n        enum: [links_only, whole_diff]\n").replace(
+      "    produces:",
+      "    outcome_descriptions:\n      links_only: Only the links changed.\n    produces:",
+    );
+
+    expect(unknownKeysOf(withTypedProduce)).toEqual([]);
+  });
+
+  it("reports unknown-key for values on a produce", () => {
+    const withValues = SOUND.replace(
+      "    produces: []\n",
+      "    produces:\n      - name: review_mode\n        kind: value\n        values: [a]\n",
+    );
+
+    expect(unknownKeysOf(withValues)).toEqual([unknownKeyOnSound('stations.work.produces[0]: unknown key "values"')]);
+  });
 });

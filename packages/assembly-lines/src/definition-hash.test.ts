@@ -90,6 +90,13 @@ describe("definitionHash", () => {
 });
 
 describe("definitionHash ignores prose but not order", () => {
+  const body = {
+    kind: "human",
+    outcomes: ["links_only", "whole_diff"],
+    needs: [],
+    produces: [{ name: "review_mode", kind: "value" }],
+  };
+
   it("ignores a reworded description, at the top level and on a node", () => {
     const reworded = line({
       description: "a completely different sentence",
@@ -100,6 +107,41 @@ describe("definitionHash ignores prose but not order", () => {
     });
 
     expect(definitionHash(reworded)).toBe(definitionHash(line()));
+  });
+
+  it("ignores outcomeDescriptions on a station body", () => {
+    const described = {
+      ...body,
+      outcomeDescriptions: { links_only: "Only the links changed." },
+    };
+
+    expect(definitionHash(described)).toBe(definitionHash(body));
+  });
+
+  it("ignores a description on a produce", () => {
+    const described = {
+      ...body,
+      produces: [
+        {
+          name: "review_mode",
+          kind: "value",
+          description: "How much of the change the reviewer reads.",
+        },
+      ],
+    };
+
+    expect(definitionHash(described)).toBe(definitionHash(body));
+  });
+
+  it("changes when a produce enum changes", () => {
+    const withEnum = (values: string[]) => ({
+      ...body,
+      produces: [{ name: "review_mode", kind: "value", enum: values }],
+    });
+
+    expect(definitionHash(withEnum(["links_only", "full"]))).not.toBe(
+      definitionHash(withEnum(["links_only", "whole_diff"])),
+    );
   });
 
   it("changes when edges are reordered, because the first candidate can win", () => {

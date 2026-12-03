@@ -1,6 +1,7 @@
 // The queue every worker pulls from: the floor's own loop claims every name except station_run.dispatch/abort, a cluster agent claims only those, by tag.
 
 import type { Pool, PoolClient } from "pg";
+import { MAX_EVENT_ATTEMPTS, backoffMs } from "@re-cinq/floor-assembly-lines";
 import { addCondition } from "./rows.js";
 
 export interface EnqueueInput {
@@ -32,20 +33,11 @@ export interface FloorEvent {
   droppedAt: Date | null;
 }
 
-const MAX_ATTEMPTS = 8;
 const MS_PER_MINUTE = 60_000;
-const BASE_BACKOFF_MS = 1_000;
-const MAX_BACKOFF_MINUTES = 10;
-const MAX_BACKOFF_MS = MAX_BACKOFF_MINUTES * MS_PER_MINUTE;
 const CLAIM_STALE_MINUTES = 5;
 const CLAIM_STALE_MS = CLAIM_STALE_MINUTES * MS_PER_MINUTE;
 const UNCLAIMED_DISPATCH_MINUTES = 30;
 const UNCLAIMED_DISPATCH_MS = UNCLAIMED_DISPATCH_MINUTES * MS_PER_MINUTE;
-
-/** min(base * 2^attempts, max). */
-export function backoffMs(attempts: number, base = BASE_BACKOFF_MS, max = MAX_BACKOFF_MS): number {
-  return Math.min(base * 2 ** Math.max(0, attempts), max);
-}
 
 export interface EventStoreDeps {
   connection: Pool | PoolClient;
@@ -139,7 +131,7 @@ export class EventStore {
   async fail(id: string, error: string): Promise<void> {
     const attempts = await this.attemptsOf(id);
 
-    if (attempts + 1 >= MAX_ATTEMPTS) return this.deadLetter(id, error);
+    if (attempts + 1 >= MAX_EVENT_ATTEMPTS) return this.deadLetter(id, error);
 
     const availableAt = new Date(this.now().getTime() + backoffMs(attempts));
 

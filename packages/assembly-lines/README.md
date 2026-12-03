@@ -52,6 +52,9 @@ getNextTransition(
 | `promptParameters`, `runParameters`, `WORKSPACE` | the values a prompt's `{placeholders}` are filled with |
 | `declaredParameters`, `needPathOf`, `RUN_PARAMETER_NAMES`, `BROKER_PARAMETER_NAMES` | the names those values have, worked out from a station's declaration instead of a brief. `floor-pipeline lint` and the tools that draw an assembly line share `declaredParameters`, so they name a prompt's parameters the same way |
 | `nodeEvents`, `CollectionLine`, `DISPATCH_EVENT`, `REPORTED_EVENT`, `RUN_SETTLED_EVENT` | the events that start a node, answer it and leave it |
+| `WORKER_EVENT_NAMES` | the event names workers claim by tag; every other name is the floor's own loop's |
+| `BYTES_PER_MIB`, `MAX_BLOB_BYTES`, `blobHashOf`, `wasGivenBlob` | the byte size of a MiB, the 64 MiB cap on one blob that the floor and Studio both enforce, the `sha256-<hex>` address of bytes, and whether a brief gave a blob to the visit as a file need |
+| `backoffMs`, `MAX_EVENT_ATTEMPTS` | the floor's event retry rules: the wait before attempt n (1 second doubled per attempt, capped at 10 minutes) and the attempt count at which an event dead-letters |
 | `needCoverage`, `coverageContextOf`, `needMissesOf`, `EXEMPT_NEEDS` | how one need at one node is covered: seeded, filled on every path, sometimes empty (with one path), never filled, and the rest |
 | `placeholderPattern` | the `{name}` rule as a fresh `RegExp`, also at the browser-safe subpath `@re-cinq/floor-assembly-lines/placeholder-pattern`, which loads no Node module |
 | `promptPlaceholders`, `placeholderNames` | each `{name}` a prompt reads, what supplies it, whether it is filled on every path into the node, and the needs it never mentions |
@@ -90,6 +93,8 @@ nodeEvents(line, line.nodes[0], [], bodies);
 `checkReport({ line, nodeId, stationOf, report })` refuses a report that is wrong whatever the run holds, by throwing a `Refusal`. The four wordings are `node X is not in the line`, `node X names no station, so it takes no report`, `X cannot report O: its station S has the outcomes ...` and `P is not an output of station S`.
 
 `reportRefusalOf` takes the same arguments and returns that reason, or `undefined` for a report that is right, so a caller that answers a refusal needs no `try`. A `stationOf` that returns `undefined` is read as a node with no station.
+
+A value outside a `value` produce's `enum` is refused with `<name> cannot be <value>: station <id> allows <a>, <b>`. `enumValueRefusalOf` is that one check, exported.
 
 Missing required needs are not its job. They depend on the run's bag, so the caller checks them.
 

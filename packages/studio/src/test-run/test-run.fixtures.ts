@@ -48,6 +48,19 @@ export const reviewLoopLine: TestLine = {
   ]),
 };
 
+export const serviceLine: TestLine = {
+  id: "service-line",
+  body: {
+    entry: "publish",
+    exit: "published",
+    fail: "published",
+    args: {},
+    nodes: [{ id: "publish", station: "publisher" }, { id: "published" }],
+    edges: [{ from: "publish", to: "published", on: "success" }],
+  },
+  stations: new Map([["publisher", { kind: "service", outcomes: ["success"], needs: [], produces: [] }]]),
+};
+
 export const humanApprovalLine: TestLine = {
   id: "human-approval",
   body: {
@@ -84,6 +97,21 @@ export const humanApprovalLine: TestLine = {
       },
     ],
   ]),
+};
+
+export const reportingServiceLine: TestLine = {
+  ...serviceLine,
+  body: {
+    ...serviceLine.body,
+    nodes: [
+      {
+        id: "publish",
+        station: "publisher",
+        reports: [{ on: "release.published", when: { status: "ok" }, outcome: "success" }],
+      },
+      { id: "published" },
+    ],
+  },
 };
 
 export const writeVisit = (sequence: number, iteration: number): TestVisit => {
