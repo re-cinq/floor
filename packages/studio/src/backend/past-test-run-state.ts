@@ -2,7 +2,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pastStateOf } from "../test-run/past-state.js";
-import type { RunSummary } from "../test-run/run-summary.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import type { TimelineEntry } from "../test-run/timeline.js";
 import type { VisitRecord } from "../test-run/visit-record.js";
@@ -10,7 +9,7 @@ import { parseJsonText } from "./parse-json-text.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readTestLine } from "./read-test-line.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
-import { RUN_FILE, TIMELINE_FILE } from "./test-run-timeline.js";
+import { readRunSummary, TIMELINE_FILE } from "./test-run-timeline.js";
 import { readVisitInputs, readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
 
 export async function readPastRun(collectionDir: string, folder: string): Promise<TestRunState | undefined> {
@@ -20,7 +19,7 @@ export async function readPastRun(collectionDir: string, folder: string): Promis
 }
 
 async function stateIn(folder: string): Promise<TestRunState> {
-  const summary = JSON.parse(await readFile(join(folder, RUN_FILE), "utf8")) as RunSummary;
+  const summary = await readRunSummary(folder);
   const [timeline, { records, needs }, line] = await Promise.all([
     timelineEntriesIn(folder),
     visitFilesIn(folder),

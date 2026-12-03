@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { vi } from "vitest";
+import { z } from "zod";
 import { dirname, join } from "node:path";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
-import type { ServerFrame } from "../protocol.js";
+import { resultFrame, type ServerFrame } from "../protocol.js";
 import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { answerFrame, type StudioContext } from "./requests.js";
@@ -189,6 +190,13 @@ export function startedFolderOf(started: unknown): string {
   return (started as { result: { folder: string } }).result.folder;
 }
 
+const startedRun = z.object({ run: z.string(), folder: z.string() });
+
+/** The run and folder a test.start or test.replay answered with. */
+export function startedRunOf(answer: ServerFrame): z.infer<typeof startedRun> {
+  return startedRun.parse(resultFrame.parse(answer).result);
+}
+
 export async function startedReviewLoop(client: Client, folder: string) {
   mkdirSync(folder);
   client.send({ id: "t1", type: "test.start", line: "review-loop", workspace: folder, entered: { topic: "tides" }, permission: "acceptEdits" });
@@ -205,4 +213,19 @@ export async function changedFrame(client: Client, status: TestRunState["status"
   while (changed.state.status !== status) changed = await client.nextOfType("test.changed");
 
   return changed;
+}
+
+/** `withTestRunSetup` over WRITES_DRAFT with review-loop started on tides, registered with the context and idle. */
+export async function withRegisteredReviewLoop(
+  body: (setup: TestRunSetup, session: TestRunSession) => Promise<void>,
+  files: readonly CollectionFile[] = REVIEW_LOOP_COLLECTION,
+) {
+  await withTestRunSetup(WRITES_DRAFT, async (setup) => {
+    const { testRuns } = setup.context;
+    const session = await startReviewLoopOnTides(setup);
+
+    testRuns.set(session.id, session);
+    await session.idle();
+    await body(setup, session);
+  }, files);
 }

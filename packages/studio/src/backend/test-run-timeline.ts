@@ -1,5 +1,5 @@
 // The timeline file of a local test run: one JSON entry per line, only ever appended to.
-import { appendFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunSummary } from "../test-run/run-summary.js";
 import type { TimelineEntry } from "../test-run/timeline.js";
@@ -14,4 +14,8 @@ export function appendTimeline(runFolder: string, entry: TimelineEntry): Promise
 
 export function writeRunSummary(runFolder: string, summary: RunSummary): Promise<void> {
   return writeFile(join(runFolder, RUN_FILE), jsonFileText(summary));
+}
+
+export async function readRunSummary(runFolder: string): Promise<RunSummary> {
+  return JSON.parse(await readFile(join(runFolder, RUN_FILE), "utf8")) as RunSummary;
 }

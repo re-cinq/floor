@@ -1,11 +1,10 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { contextOver } from "./agent-run.fixtures.js";
 import { EVENT_REVIEW_COLLECTION, PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
-import { RUN_FOLDER, SLEEPS_THEN_WRITES, startedReviewLoop, changedFrame, settleRunOnDisk, startedFolderOf, startReviewLoop, startReviewLoopOnTides, withRememberedSetup, withTestRunSetup, WRITES_DRAFT, type TestRunSetup } from "./test-run-session.fixtures.js";
+import { RUN_FOLDER, SLEEPS_THEN_WRITES, startedReviewLoop, changedFrame, withRegisteredReviewLoop, WRITES_DRAFT } from "./test-run-session.fixtures.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
-import type { TestRunSession } from "./test-run-session.js";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 import { closeStartedStudios, collectionOnDisk, withFakeClaude } from "./studio.fixtures.js";
@@ -230,65 +229,6 @@ describe("test.event", () => {
   );
 });
 
-describe("test.replay", () => {
-  it(
-    "refuses test.replay from 002-review-1 of a review-loop run still waiting, with 'cancel run <run> before replaying from it', and creates no run folder",
-    async () => {
-      await withRegisteredReviewLoop(async ({ context, workspace }, session) => {
-        const foldersBefore = readdirSync(workspace);
-        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: session.id, visit: "002-review-1" }), context);
-
-        expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
-          answer: { id: "r1", type: "refused", reason: `cancel run ${session.id} before replaying from it` },
-          newFolders: [],
-        });
-      });
-    },
-    10_000,
-  );
-
-  it(
-    "refuses test.replay from 002-review-1 of a finished past run with 'the line on disk no longer sends 001-write-1's success to review', and creates no run folder",
-    async () => {
-      await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
-        const run = startedFolderOf(await startReviewLoop(workspace, context));
-        settleRunOnDisk(run);
-        const { context: restarted } = contextOver(collectionDir, context.runEnv);
-        const lineFile = join(collectionDir, "review-loop", "assembly-line.yaml");
-        writeFileSync(lineFile, readFileSync(lineFile, "utf8").replace("to: review\n      on: success", "to: abandoned\n      on: success"));
-        const foldersBefore = readdirSync(workspace);
-
-        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "002-review-1" }), restarted);
-
-        expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
-          answer: { id: "r1", type: "refused", reason: "the line on disk no longer sends 001-write-1's success to review" },
-          newFolders: [],
-        });
-      });
-    },
-    10_000,
-  );
-
-  it(
-    "refuses test.replay from 009-nope-1, a visit the run does not have, with 'run <run> has no visit 009-nope-1', and creates no run folder",
-    async () => {
-      await withRememberedSetup(async ({ context, workspace }) => {
-        const run = startedFolderOf(await startReviewLoop(workspace, context));
-        settleRunOnDisk(run);
-        const foldersBefore = readdirSync(workspace);
-
-        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "009-nope-1" }), context);
-
-        expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
-          answer: { id: "r1", type: "refused", reason: `run ${run} has no visit 009-nope-1` },
-          newFolders: [],
-        });
-      });
-    },
-    10_000,
-  );
-});
-
 describe("a test run the studio does not have", () => {
   it.each([
     { id: "q1", type: "test.report", run: "no-such-run", visit: "002-review-1", outcome: "approved", produced: {} },
@@ -299,17 +239,3 @@ describe("a test run the studio does not have", () => {
     expect(await answerFrame(JSON.stringify(request), IDLE_CONTEXT)).toEqual({ id: "q1", type: "refused", reason: "there is no test run no-such-run" });
   });
 });
-
-async function withRegisteredReviewLoop(
-  body: (setup: TestRunSetup, session: TestRunSession) => Promise<void>,
-  files: Parameters<typeof withTestRunSetup>[2] = REVIEW_LOOP_COLLECTION,
-) {
-  await withTestRunSetup(WRITES_DRAFT, async (setup) => {
-    const { testRuns } = setup.context;
-    const session = await startReviewLoopOnTides(setup);
-
-    testRuns.set(session.id, session);
-    await session.idle();
-    await body(setup, session);
-  }, files);
-}

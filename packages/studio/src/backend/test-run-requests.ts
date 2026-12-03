@@ -14,9 +14,11 @@ import { readPastRun } from "./past-test-run-state.js";
 import { rememberLastTest } from "./last-tests.js";
 import { enforceAbsolute, isFolder } from "./test-run-folder.js";
 import { readTestLine } from "./read-test-line.js";
+import { readRunSummary } from "./test-run-timeline.js";
 import { snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
+import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
@@ -47,7 +49,7 @@ export const testStartHandler: Handler<TestStartRequest> = {
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
   handle: async (context, { run, visit }) => {
-    const { status, visits, lineId } = await runStateOf(context, run);
+    const { status, visits, lineId, folder } = await runStateOf(context, run);
 
     enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
 
@@ -59,7 +61,12 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     const refusal = replayRefusalOf(line, visits, index);
 
     enforce(refusal === undefined, refusal ?? "");
-    throw new Error(`replaying run ${run} is not built yet`);
+    const { startItems } = await readRunSummary(folder);
+    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, copied: visits.slice(0, index) });
+
+    context.testRuns.set(session.id, session);
+
+    return { run: session.id, folder: session.state().folder };
   },
 };
 

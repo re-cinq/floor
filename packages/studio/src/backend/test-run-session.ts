@@ -70,23 +70,26 @@ interface RunWork {
 }
 
 export async function startTestRun(context: StudioContext, start: TestRunStart, clock: () => Date = () => new Date()): Promise<TestRunSession> {
-  const { collectionDir, lineId, workspace, entered } = start;
+  const { collectionDir, lineId, entered } = start;
   const liveLine = await readTestLine(collectionDir, lineId);
   const { items: startItems, missing } = startItemsOf(liveLine, entered);
 
   enforceStartable(lineId, liveLine, missing);
 
-  const startedAt = clock();
-  const folder = await createRunFolder(workspace, runFolderName(lineId, startedAt));
-
-  const work = await openRun(context, start, { folder, startedAt, startItems, clock }).catch(async (error: unknown) => {
-    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
-    throw error;
-  });
+  const work = await createRun(context, start, { startedAt: clock(), startItems, clock });
 
   void trackStep(work, stepRun(work));
 
   return sessionOf(work);
+}
+
+export async function createRun(context: StudioContext, start: TestRunStart, created: Omit<CreatedRun, "folder">): Promise<RunWork> {
+  const folder = await createRunFolder(start.workspace, runFolderName(start.lineId, created.startedAt));
+
+  return openRun(context, start, { ...created, folder }).catch(async (error: unknown) => {
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  });
 }
 
 interface CreatedRun {
@@ -112,7 +115,7 @@ async function openRun(context: StudioContext, start: TestRunStart, created: Cre
   return work;
 }
 
-function sessionOf(work: RunWork): TestRunSession {
+export function sessionOf(work: RunWork): TestRunSession {
   return {
     id: work.id,
     startedAt: work.startedAt,
@@ -243,7 +246,7 @@ function acceptReport({ run, state }: RunWork, visitId: string, answer: StandInA
   return { visit, report: accepted, targets };
 }
 
-function trackStep(work: RunWork, step: Promise<void>): Promise<void> {
+export function trackStep(work: RunWork, step: Promise<void>): Promise<void> {
   work.stepping = step.catch((cause: unknown) => settleFailedRun(work, cause));
 
   return work.stepping;
@@ -265,7 +268,7 @@ async function noteThenStep(work: RunWork, reported: ReportedVisit[]): Promise<v
   return stepRun(work);
 }
 
-async function stepRun(work: RunWork): Promise<void> {
+export async function stepRun(work: RunWork): Promise<void> {
   if (work.cancelled) return settleRun(work, { outcome: "cancelled" });
 
   const transition = nextTransitionOf(work.run);
