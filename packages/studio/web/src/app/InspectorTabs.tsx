@@ -24,7 +24,7 @@ export default function InspectorTabs({ tabs, panels, tabChoice }: { tabs: Inspe
   const idPrefix = useId();
   const [pressedTab, setPressedTab] = useState<InspectorTab>();
   const selectedTab = selectTab(tabs, tabChoice ? tabChoice.tab : pressedTab);
-  const tabId = (tabName: InspectorTab) => `${idPrefix}-${tabName}`;
+  const tabId = (tabName: InspectorTab) => `${idPrefix}-${tabName.replace(/[^a-zA-Z0-9]+/g, "-")}`;
   const pressTab = (tabName: InspectorTab) => { setPressedTab(tabName); tabChoice?.choose(tabName); };
 
   const pressKey = (key: string, currentTab: InspectorTab) => {

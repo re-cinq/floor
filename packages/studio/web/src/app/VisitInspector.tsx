@@ -40,12 +40,13 @@ export default function VisitInspector({ run, folder, visit, station, controls, 
 
   return (
     <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} onClose={onClose}>
-      <InspectorBody answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} />
+      <InspectorBody controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} />
     </InspectorSheet>
   );
 }
 
 interface InspectorBodyProps {
+  controls: TestRunControls | undefined;
   answer: VisitAnswer;
   visit: VisitRow;
   outcomeLine: string | undefined;
@@ -55,7 +56,7 @@ interface InspectorBodyProps {
   answering: Answering | undefined;
 }
 
-function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVisit, answering }: InspectorBodyProps) {
+function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering }: InspectorBodyProps) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
   return (
@@ -63,18 +64,18 @@ function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVis
       <Pane title="What went in">
         <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <VisitPrompt text={answer.detail.prompt} cut={answer.detail.promptCut} />, Transcript: answer.detail.transcript && <VisitTranscript lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
       </Pane>
-      <OutcomePane visit={visit} answering={answering} cameOut={<CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
+      <OutcomePane controls={controls} visit={visit} answering={answering} cameOut={<CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
     </div>
   );
 }
 
-function OutcomePane({ visit, answering, cameOut }: { visit: VisitRow; answering: Answering | undefined; cameOut: ReactNode }) {
+function OutcomePane({ controls, visit, answering, cameOut }: { controls: TestRunControls | undefined; visit: VisitRow; answering: Answering | undefined; cameOut: ReactNode }) {
   if (!answering) return cameOut;
   const form = <AnswerForm key={visit.id} {...answering} />;
 
   return (
     <Pane title="What came out">
-      {visit.kind === "service" ? <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": <EventJsonTab floorVisitId={visit.floorVisitId} actions={answering.actions} /> }} /> : form}
+      {visit.kind === "service" ? <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": <EventJsonTab controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} /> }} /> : form}
     </Pane>
   );
 }

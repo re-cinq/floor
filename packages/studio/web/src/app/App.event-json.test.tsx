@@ -48,6 +48,24 @@ describe("App waiting visit answer tabs", () => {
     });
   }, 20_000);
 
+  it("lists the worker's brief, blob and event steps with the test floor's URL for 001-build-1", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace);
+      const text = await openEventJson();
+      const { visitId } = JSON.parse(text).payload;
+      const exportLine = await screen.findByText(/export FLOOR_API_URL=/);
+      const url = exportLine.textContent.replace("export FLOOR_API_URL=", "");
+      const steps = screen.getByRole("list", { name: "Worker steps" });
+      const stepTexts = within(steps).getAllByRole("listitem").map((step) => step.textContent);
+
+      expect(stepTexts).toEqual([
+        expect.stringContaining(`GET ${url}/station-runs/${visitId}/brief`),
+        expect.stringContaining(`POST ${url}/blobs`),
+        expect.stringContaining(`POST ${url}/events with Authorization: Bearer $FLOOR_SERVICE_TOKEN`),
+      ]);
+    });
+  }, 20_000);
+
   it("indents the 001-build-1 event JSON by two spaces", async () => {
     await withServiceWorkspace(async (workspace) => {
       await startServiceLine(workspace);
