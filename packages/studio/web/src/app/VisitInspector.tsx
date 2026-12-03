@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
 import RunTranscript from "./RunTranscript";
@@ -38,7 +38,9 @@ function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVis
 
   return (
     <>
-      <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p>, Transcript: answer.detail.transcript && <RunTranscript lines={answer.detail.transcript} /> }} />
+      <Pane title="What went in">
+        <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p>, Transcript: answer.detail.transcript && <RunTranscript lines={answer.detail.transcript} /> }} />
+      </Pane>
       <CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
     </>
   );
@@ -51,16 +53,25 @@ function tabsOf(detail: VisitDetail): InspectorTab[] {
 }
 
 function CameOut({ outcomeLine, error, produced, folder, nextVisit, onSelectVisit }: { outcomeLine: string | undefined; error: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
-  const headingId = useId();
   const values = Object.entries(produced).map(([name, value]) => ({ name, value: runRelative(folder, value) }));
 
   return (
-    <section aria-labelledby={headingId}>
-      <h3 id={headingId}>What came out</h3>
+    <Pane title="What came out">
       {outcomeLine && <p>{outcomeLine}</p>}
       {error && <p>{error}</p>}
       {values.length > 0 && <NamedValues values={values} />}
       {nextVisit && <button type="button" onClick={() => onSelectVisit(nextVisit.id)}>Next: {visitTitleOf(nextVisit)}</button>}
+    </Pane>
+  );
+}
+
+function Pane({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+
+  return (
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId}>{title}</h3>
+      {children}
     </section>
   );
 }

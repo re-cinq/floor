@@ -98,6 +98,15 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("holds the tabs Given, Prompt, Transcript under What went in when Visit 1, write is open", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      const wentIn = within(inspector).getByRole("region", { name: "What went in" });
+
+      expect(within(wentIn).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Given", "Prompt", "Transcript"]);
+    });
+  }, 20_000);
+
   it("opens Visit 2, review when Next: review, round 1 is clicked under What came out of Visit 1, write", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
