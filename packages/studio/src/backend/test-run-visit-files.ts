@@ -1,7 +1,11 @@
 // The files of one visit in a local test run's folder: visits/<id>/visit.json, inputs.json, prompt.md and transcript.jsonl.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { RunLine } from "../run/run-process.js";
+import type { BagEntry } from "../test-run/test-run-state.js";
+import { GIVEN_TEXT_LIMIT, givenOf, type FileHead } from "../test-run/visit-detail.js";
+import type { GivenNeed } from "../protocol.js";
 import type { VisitRecord } from "../test-run/visit-record.js";
 import { jsonFileText } from "./test-run-folder.js";
 
@@ -21,6 +25,19 @@ export function writeVisitInputs(runFolder: string, visitId: string, needs: Read
   return writeVisitFile(runFolder, visitId, "inputs.json", jsonFileText(needs));
 }
 
+export async function readVisitInputs(runFolder: string, visitId: string): Promise<Record<string, string>> {
+  return JSON.parse(await readFile(join(visitFolderOf(runFolder, visitId), "inputs.json"), "utf8")) as Record<string, string>;
+}
+
+export async function readVisitGiven(runFolder: string, visitId: string, bag: readonly BagEntry[]): Promise<GivenNeed[]> {
+  const needs = await readVisitInputs(runFolder, visitId);
+  const fileNames = Object.keys(needs).filter((name) => bag.find((entry) => entry.name === name)?.kind === "file");
+  const heads = await Promise.all(fileNames.map((name) => readFileHeadIfPresent(needs[name]!)));
+  const present = fileNames.flatMap((name, index) => (heads[index] === undefined ? [] : [[name, heads[index]]]));
+
+  return givenOf(needs, bag, Object.fromEntries(present));
+}
+
 export function writeVisitPrompt(runFolder: string, visitId: string, prompt: string): Promise<void> {
   return writeVisitFile(runFolder, visitId, "prompt.md", prompt);
 }
@@ -34,4 +51,26 @@ async function writeVisitFile(runFolder: string, visitId: string, fileName: stri
 
   await mkdir(visitFolder, { recursive: true });
   await writeFile(join(visitFolder, fileName), content);
+}
+
+async function readFileHeadIfPresent(path: string): Promise<FileHead | undefined> {
+  return readFileHead(path).catch((error: NodeJS.ErrnoException) => {
+    enforce(error.code === "ENOENT", `cannot read ${path}: ${error.message}`);
+
+    return undefined;
+  });
+}
+
+async function readFileHead(path: string): Promise<FileHead> {
+  const file = await open(path);
+
+  try {
+    const { size } = await file.stat();
+    const head = Buffer.alloc(Math.min(size, GIVEN_TEXT_LIMIT));
+    await file.read(head, 0, head.length, 0);
+
+    return { text: head.toString("utf8"), size, binary: head.includes(0) };
+  } finally {
+    await file.close();
+  }
 }

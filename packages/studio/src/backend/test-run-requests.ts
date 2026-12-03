@@ -4,9 +4,9 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { FolderListing } from "../folder-listing.js";
-import type { Request } from "../protocol.js";
+import type { Request, VisitDetail } from "../protocol.js";
 import type { Handler, StudioContext } from "./requests.js";
-import type { TestRunState } from "../test-run/test-run-state.js";
+import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readPastRun } from "./past-test-run-state.js";
@@ -14,6 +14,7 @@ import { rememberLastTest } from "./last-tests.js";
 import { enforceAbsolute, isFolder } from "./test-run-folder.js";
 import { readTestLine } from "./read-test-line.js";
 import { snapshotPathsIn } from "./test-run-snapshot.js";
+import { readVisitGiven } from "./test-run-visit-files.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
@@ -21,6 +22,7 @@ export type TestReportRequest = Extract<Request, { type: "test.report" }>;
 export type TestCancelRequest = Extract<Request, { type: "test.cancel" }>;
 export type TestReadRequest = Extract<Request, { type: "test.read" }>;
 
+export type TestVisitRequest = Extract<Request, { type: "test.visit" }>;
 export type TestPreviewRequest = Extract<Request, { type: "test.preview" }>;
 export type FolderOpenRequest = Extract<Request, { type: "folder.open" }>;
 export type FolderListRequest = Extract<Request, { type: "folder.list" }>;
@@ -69,9 +71,18 @@ export const testPreviewHandler: Handler<TestPreviewRequest> = {
 export const testReadHandler: Handler<TestReadRequest> = {
   type: "test.read",
   handle: async (context, { run }) => {
-    const session = context.testRuns.get(run);
+    return runStateOf(context, run);
+  },
+};
 
-    return session ? session.state() : await pastRunOf(context, run);
+export const testVisitHandler: Handler<TestVisitRequest> = {
+  type: "test.visit",
+  handle: async (context, { run, visit }): Promise<VisitDetail> => {
+    const state = await runStateOf(context, run);
+
+    enforceVisitIn(state, visit);
+
+    return { visit, given: await readVisitGiven(state.folder, visit, state.bag ?? []) };
   },
 };
 
@@ -79,6 +90,12 @@ export const testEventHandler: Handler<TestEventRequest> = {
   type: "test.event",
   handle: async (context, { run, event, payload }) => sessionOf(context, run).event({ name: event, payload }),
 };
+
+async function runStateOf(context: StudioContext, run: string): Promise<TestRunState> {
+  const session = context.testRuns.get(run);
+
+  return session ? session.state() : pastRunOf(context, run);
+}
 
 async function pastRunOf(context: StudioContext, run: string): Promise<TestRunState> {
   const past = await readPastRun(context.collectionDir, run);

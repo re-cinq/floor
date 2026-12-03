@@ -8,7 +8,8 @@ import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { answerFrame, type StudioContext } from "./requests.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
-import { collectionOnDisk, fakeClaudeScratch } from "./studio.fixtures.js";
+import { collectionOnDisk, fakeClaudeScratch, type Client } from "./studio.fixtures.js";
+import type { TestRunState } from "../test-run/test-run-state.js";
 import { REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
 
 const RESULT_LINE = { type: "result", result: "Done.\nLORE_NODE_RESULT: success", total_cost_usd: 0.0421, duration_ms: 8400 };
@@ -186,4 +187,22 @@ export function settleRunOnDisk(folder: string): void {
 
 export function startedFolderOf(started: unknown): string {
   return (started as { result: { folder: string } }).result.folder;
+}
+
+export async function startedReviewLoop(client: Client, folder: string) {
+  mkdirSync(folder);
+  client.send({ id: "t1", type: "test.start", line: "review-loop", workspace: folder, entered: { topic: "tides" }, permission: "acceptEdits" });
+  const started = await client.nextOfType("result");
+
+  const draftPath = join((started.result as { folder: string }).folder, "visits", "001-write-1", "outputs", "draft.md");
+
+  return { started, changed: await changedFrame(client, "waiting"), draftPath };
+}
+
+export async function changedFrame(client: Client, status: TestRunState["status"]) {
+  let changed = await client.nextOfType("test.changed");
+
+  while (changed.state.status !== status) changed = await client.nextOfType("test.changed");
+
+  return changed;
 }
