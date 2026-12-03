@@ -37,12 +37,12 @@ function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVis
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
   return (
-    <>
+    <div className={styles.visitSplit}>
       <Pane title="What went in">
         <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p>, Transcript: answer.detail.transcript && <TranscriptPanel lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
       </Pane>
       <CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
-    </>
+    </div>
   );
 }
 
@@ -67,9 +67,9 @@ function CameOut({ outcomeLine, error, produced, folder, nextVisit, onSelectVisi
   return (
     <Pane title="What came out">
       {outcomeLine && <p>{outcomeLine}</p>}
-      {error && <p>{error}</p>}
+      {error && <p data-error>{error}</p>}
       {values.length > 0 && <NamedValues values={values} />}
-      {nextVisit && <button type="button" onClick={() => onSelectVisit(nextVisit.id)}>Next: {visitTitleOf(nextVisit)}</button>}
+      {nextVisit && <button type="button" className={styles.nextVisit} onClick={() => onSelectVisit(nextVisit.id)}>Next: {visitTitleOf(nextVisit)}</button>}
     </Pane>
   );
 }
@@ -78,7 +78,7 @@ function Pane({ title, children }: { title: string; children: ReactNode }) {
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId}>
+    <section className={styles.visitPane} aria-labelledby={headingId}>
       <h3 id={headingId}>{title}</h3>
       {children}
     </section>
@@ -86,16 +86,16 @@ function Pane({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function GivenList({ given }: { given: VisitDetail["given"] }) {
-  return <NamedValues values={given.map(({ name, text, ref }) => ({ name, value: text ?? ref }))} valueClass={styles.givenText} />;
+  return <NamedValues values={given.map(({ name, kind, text, ref }) => ({ name, value: text ?? ref, isExcerpt: kind === "file" && text !== undefined }))} />;
 }
 
-function NamedValues({ values, valueClass }: { values: ReadonlyArray<{ name: string; value: string }>; valueClass?: string }) {
+function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean }> }) {
   return (
     <dl>
-      {values.map(({ name, value }) => (
+      {values.map(({ name, value, isExcerpt }) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd className={valueClass}>{value}</dd>
+          <dd className={isExcerpt ? styles.givenText : undefined}>{value}</dd>
         </div>
       ))}
     </dl>

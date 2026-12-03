@@ -215,3 +215,7 @@
   color: var(--danger);
   background: var(--danger-bg);
 }
+
+.visits tr[aria-selected="true"] {
+  background: var(--bg-hover);
+}
