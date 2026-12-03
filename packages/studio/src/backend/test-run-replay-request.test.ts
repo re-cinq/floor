@@ -1,12 +1,21 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { resultFrame } from "../protocol.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { answerFrame } from "./requests.js";
+import { readRunSummary } from "./test-run-timeline.js";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
-import { allRunsIdle, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+import { allRunsIdle, replayedReviewLoop, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+
+const replaySource = z.object({ replayOf: z.object({ run: z.string(), visit: z.string() }) });
+
+function filesUnder(folder: string): Record<string, string> {
+  const paths = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((path) => lstatSync(join(folder, path)).isFile());
+
+  return Object.fromEntries(paths.sort().map((path) => [path, readFileSync(join(folder, path)).toString("base64")]));
+}
 
 const pastRun = z.object({ visits: z.array(z.object({ id: z.string(), report: z.object({ outcome: z.string() }).nullish() })) });
 
@@ -71,16 +80,10 @@ describe("test.replay", () => {
   it(
     "replays a settled review-loop run from 002-review-1 into a new folder beside it, with 001-write-1 copied and 002-review-1 waiting again",
     async () => {
-      await withRememberedSetup(async ({ context, workspace }) => {
-        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
-        settleRunOnDisk(oldFolder);
-
-        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context);
-        const { run, folder } = startedRunOf(answer);
-        const session = context.testRuns.get(run);
-
-        await session?.idle();
-        const { status, visits } = session?.state() ?? { status: undefined, visits: [] };
+      await withRememberedSetup(async (setup) => {
+        const { testRuns } = setup.context;
+        const { oldFolder, run, folder } = await replayedReviewLoop(setup);
+        const { status, visits } = testRuns.get(run)?.state() ?? { status: undefined, visits: [] };
 
         expect({
           status,
@@ -99,13 +102,10 @@ describe("test.replay", () => {
   it(
     "copies 001-write-1's visit.json with its draft ref pointing into the new run folder, the draft text unchanged",
     async () => {
-      await withRememberedSetup(async ({ context, workspace }) => {
-        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
-        settleRunOnDisk(oldFolder);
+      await withRememberedSetup(async (setup) => {
+        const { oldFolder, folder } = await replayedReviewLoop(setup);
         const producedOf = async (runFolder: string) => (await readVisitRecord(visitFolderOf(runFolder, "001-write-1")))?.produced;
         const oldDraft = readFileSync((await producedOf(oldFolder))?.draft ?? "", "utf8");
-
-        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context));
         const copiedDraft = join(folder, "visits", "001-write-1", "outputs", "draft.md");
 
         expect({ produced: await producedOf(folder), draftText: readFileSync(copiedDraft, "utf8") }).toEqual({
@@ -120,16 +120,63 @@ describe("test.replay", () => {
   it(
     "reads the replayed run back as a past run with 001-write-1 success and 002-review-1 unreported, after a restart",
     async () => {
-      await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
-        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
-        settleRunOnDisk(oldFolder);
-        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context));
-        await allRunsIdle(context);
+      await withRememberedSetup(async (setup) => {
+        const { context, collectionDir } = setup;
+        const { folder } = await replayedReviewLoop(setup);
         const { context: restarted } = contextOver(collectionDir, context.runEnv);
 
         const { visits } = pastRun.parse(resultFrame.parse(await answerFrame(JSON.stringify({ id: "r2", type: "test.read", run: folder }), restarted)).result);
 
         expect(visits.map(({ id, report }) => ({ id, outcome: report?.outcome ?? null }))).toEqual([{ id: "001-write-1", outcome: "success" }, { id: "002-review-1", outcome: null }]);
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "leaves every file of the old run folder byte for byte the same after replaying from 002-review-1",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
+        settleRunOnDisk(oldFolder);
+        const filesBefore = filesUnder(oldFolder);
+
+        await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context);
+        await allRunsIdle(context);
+
+        expect(filesUnder(oldFolder)).toEqual(filesBefore);
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "answers two different folders beside the old run for two replays from 002-review-1",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
+        settleRunOnDisk(oldFolder);
+        const replayFrame = JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" });
+
+        const first = startedRunOf(await answerFrame(replayFrame, context)).folder;
+        const second = startedRunOf(await answerFrame(replayFrame, context)).folder;
+
+        expect({ differ: first !== second, parents: [dirname(first), dirname(second)] }).toEqual({
+          differ: true,
+          parents: [dirname(oldFolder), dirname(oldFolder)],
+        });
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "records replayOf the old run folder and 002-review-1 in the new run's run.json",
+    async () => {
+      await withRememberedSetup(async (setup) => {
+        const { oldFolder, folder } = await replayedReviewLoop(setup);
+
+        expect(replaySource.parse(await readRunSummary(folder)).replayOf).toEqual({ run: oldFolder, visit: "002-review-1" });
       });
     },
     10_000,

@@ -191,10 +191,6 @@ export function settleRunOnDisk(folder: string): void {
   writeFileSync(summaryFile, JSON.stringify({ ...summary, status: "settled", ending: { outcome: "finished" } }));
 }
 
-export function startedFolderOf(started: unknown): string {
-  return (started as { result: { folder: string } }).result.folder;
-}
-
 const startedRun = z.object({ run: z.string(), folder: z.string() });
 
 /** The run and folder a test.start or test.replay answered with. */
@@ -202,12 +198,32 @@ export function startedRunOf(answer: ServerFrame): z.infer<typeof startedRun> {
   return startedRun.parse(resultFrame.parse(answer).result);
 }
 
+export function startedFolderOf(answer: ServerFrame): string {
+  return startedRunOf(answer).folder;
+}
+
+/** Starts review-loop, settles it on disk, replays it from `visit` and waits for the new run to idle. */
+export async function replayedReviewLoop(
+  { context, workspace }: Pick<TestRunSetup, "context" | "workspace">,
+  visit = "002-review-1",
+): Promise<{ oldFolder: string; run: string; folder: string }> {
+  const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
+
+  settleRunOnDisk(oldFolder);
+
+  const { run, folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit }), context));
+
+  await allRunsIdle(context);
+
+  return { oldFolder, run, folder };
+}
+
 export async function startedReviewLoop(client: Client, folder: string) {
   mkdirSync(folder);
   client.send({ id: "t1", type: "test.start", line: "review-loop", workspace: folder, entered: { topic: "tides" }, permission: "acceptEdits" });
   const started = await client.nextOfType("result");
 
-  const draftPath = join((started.result as { folder: string }).folder, "visits", "001-write-1", "outputs", "draft.md");
+  const draftPath = join(startedFolderOf(started), "visits", "001-write-1", "outputs", "draft.md");
 
   return { started, changed: await changedFrame(client, "waiting"), draftPath };
 }

@@ -16,7 +16,7 @@ import { bagEntriesOf } from "../test-run/run-bag.js";
 import { waitingActionsOf } from "../test-run/stand-in-actions.js";
 import { nodeAt, stationAt } from "../test-run/test-line.js";
 import { modeOf, type TimelineEntry } from "../test-run/timeline.js";
-import { enforceVisitIn, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
+import { enforceVisitIn, type ReplaySource, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
 import { visitRecordOf } from "../test-run/visit-record.js";
 import { visitKindOf, waitsForAnswer } from "../test-run/visit-kind.js";
@@ -97,16 +97,17 @@ interface CreatedRun {
   startedAt: Date;
   startItems: TestRun["startItems"];
   clock: () => Date;
+  replayOf?: ReplaySource;
 }
 
 async function openRun(context: StudioContext, start: TestRunStart, created: CreatedRun): Promise<RunWork> {
-  const { folder, startedAt, startItems, clock } = created;
+  const { folder, startedAt, startItems, clock, replayOf } = created;
   const { collectionDir, lineId } = start;
   const snapshotDir = join(folder, SNAPSHOT_FOLDER);
 
   await snapshotCollection(collectionDir, folder);
   const [line, view] = await Promise.all([readTestLine(snapshotDir, lineId), readCollectionView(snapshotDir, [])]);
-  const state: RunWork["state"] = { folder, lineId, status: "running", visits: [] };
+  const state: RunWork["state"] = { folder, lineId, status: "running", ...(replayOf ? { replayOf } : {}), visits: [] };
   const run: TestRun = { line, startItems, visits: state.visits };
   const work: RunWork = { id: randomUUID(), context, start, view, run, state, clock, startedAt: startedAt.toISOString(), cancelled: false, stepping: Promise.resolve(), timelineWrites: inOrder() };
 

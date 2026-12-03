@@ -19,12 +19,13 @@ export interface TestRunReplay {
   permission: "acceptEdits" | "bypass";
   startItems: TestRun["startItems"];
   from: string;
+  visit: string;
   copied: readonly VisitState[];
 }
 
 export async function replayTestRun(context: StudioContext, replay: TestRunReplay, clock: () => Date = () => new Date()): Promise<TestRunSession> {
-  const { startItems, copied, from, ...start } = replay;
-  const work = await createRun(context, { ...start, entered: {} }, { startedAt: clock(), startItems, clock });
+  const { startItems, copied, from, visit, ...start } = replay;
+  const work = await createRun(context, { ...start, entered: {} }, { startedAt: clock(), startItems, clock, replayOf: { run: from, visit } });
   const { run, state } = work;
 
   const rehomed = copied.map((visit) => rehomedVisitOf(visit, from, state.folder));
