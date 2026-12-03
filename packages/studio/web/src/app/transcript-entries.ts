@@ -61,7 +61,10 @@ function toolLine(name: string, input: Fields): string {
 function resultSummary(event: Fields): string {
   const seconds = (Number(event.duration_ms) / MS_PER_SECOND).toFixed(1);
 
-  return `${String(event.num_turns)} turns, ${seconds} s, $${Number(event.total_cost_usd).toFixed(COST_DIGITS)}`;
+  const turns = Number(event.num_turns);
+  const turnLabel = turns === 1 ? "turn" : "turns";
+
+  return `${String(turns)} ${turnLabel}, ${seconds} s, $${Number(event.total_cost_usd).toFixed(COST_DIGITS)}`;
 }
 
 function resultText(content: unknown): string {
