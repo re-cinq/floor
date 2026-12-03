@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { startServiceLine, withScratchWorkspace as withServiceWorkspace } from "./service-run-page.fixtures";
 import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
+
+async function openEventJson(): Promise<string> {
+  const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+  await userEvent.click(within(inspector).getByRole("tab", { name: "Event JSON" }));
+
+  return (await within(inspector).findByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value;
+}
 
 describe("App waiting visit answer tabs", () => {
   it("offers Fields and Event JSON tabs on the answer of 001-build-1", async () => {
@@ -26,6 +34,26 @@ describe("App waiting visit answer tabs", () => {
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
 
       expect(within(inspector).queryByRole("tab", { name: "Event JSON" })).toBeNull();
+    });
+  }, 20_000);
+
+  it("prefills the 001-build-1 event JSON with a success report", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace);
+
+      expect(JSON.parse(await openEventJson())).toEqual({
+        name: "station_run.reported",
+        payload: { visitId: expect.stringMatching(/^.+$/), worker: "studio", report: { outcome: "success", produced: {} } },
+      });
+    });
+  }, 20_000);
+
+  it("indents the 001-build-1 event JSON by two spaces", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace);
+      const text = await openEventJson();
+
+      expect(text).toBe(JSON.stringify(JSON.parse(text), null, 2));
     });
   }, 20_000);
 });

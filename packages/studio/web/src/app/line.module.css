@@ -743,3 +743,8 @@
     overflow: visible;
   }
 }
+
+.eventJson {
+  width: 100%;
+  font-family: var(--font-mono);
+}

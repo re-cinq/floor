@@ -74,7 +74,7 @@ function OutcomePane({ visit, answering, cameOut }: { visit: VisitRow; answering
 
   return (
     <Pane title="What came out">
-      {visit.kind === "service" ? <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": <EventJsonTab /> }} /> : form}
+      {visit.kind === "service" ? <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": <EventJsonTab floorVisitId={visit.floorVisitId} actions={answering.actions} /> }} /> : form}
     </Pane>
   );
 }
