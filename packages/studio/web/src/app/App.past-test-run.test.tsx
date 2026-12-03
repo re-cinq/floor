@@ -25,8 +25,10 @@ async function reopenStoppedRun(whenOpen: () => Promise<void>): Promise<void> {
     cleanup();
 
     await openPage(REVIEW_LOOP_COLLECTION.slice(), { dir, hash: "&line=review-loop", runEnv });
-    const runsList = await screen.findByRole("list", { name: "Test runs" });
-    await userEvent.click(await within(runsList).findByRole("button", { name: /^stopped/ }));
+    const picker = await screen.findByRole("combobox", { name: "Runs" });
+    const stoppedRun = await within(picker).findByRole("option", { name: /stopped/ });
+    await userEvent.selectOptions(picker, stoppedRun);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
     await whenOpen();
   } finally {
     rmSync(scratch, { recursive: true, force: true });

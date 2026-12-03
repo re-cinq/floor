@@ -41,7 +41,7 @@ Runs and typed needs are kept in `.floor-studio/` in the collection, which ignor
 
 ## Testing a whole line
 
-Test locally runs the line as saved on disk. The start screen shows the bag at start, with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
+Start, on New run under Runs, tests the line as saved on disk. Its start screen shows the bag at start, with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
 
 A station Studio cannot run waits under Waiting for you, below its `description`. An outcome whose next node reads the station's produces gets a box of fields; the other outcomes share a row, and answering events get buttons. A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and an outcome's description shows in its box or on hover:
 
@@ -61,6 +61,6 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. The line lists its test runs, past ones too; the sidebar counts running ones.
+The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. Runs also opens past runs; the sidebar counts running ones.
 
 A line with a `kind: service` station also shows a Test floor panel: the `export` lines to start your worker with, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up; its buttons stay.

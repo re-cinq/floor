@@ -84,9 +84,9 @@ describe("App breadcrumbs", () => {
 
     await waitFor(() =>
       expect({
-        testLocally: screen.queryByRole("button", { name: "Test locally" }) !== null,
+        start: screen.queryByRole("button", { name: "Start" }) !== null,
         test: new URLSearchParams(window.location.hash.slice(1)).get("test"),
-      }).toEqual({ testLocally: true, test: null }),
+      }).toEqual({ start: true, test: null }),
     );
   });
 });

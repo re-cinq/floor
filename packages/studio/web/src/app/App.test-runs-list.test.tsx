@@ -20,7 +20,7 @@ afterEach(async () => {
 
 afterAll(() => rmSync(configHome, { recursive: true, force: true }));
 
-async function showRunsListOfWaitingRun(workspace: string): Promise<{ runsList: HTMLElement; run: string }> {
+async function showRunsListOfWaitingRun(workspace: string): Promise<{ picker: HTMLElement; run: string }> {
   await startReviewLoop(workspace);
   await findWaitingReview();
 
@@ -30,24 +30,24 @@ async function showRunsListOfWaitingRun(workspace: string): Promise<{ runsList: 
   window.location.hash = hash.toString();
   reloadPage();
 
-  return { runsList: await screen.findByRole("list", { name: "Test runs" }), run };
+  return { picker: await screen.findByRole("combobox", { name: "Runs" }), run };
 }
 
-function rowsOf(runsList: HTMLElement): (string | null)[] {
-  return within(runsList)
-    .getAllByRole("listitem")
-    .map((row) => row.textContent);
+function pastRunsOf(picker: HTMLElement): (string | null)[] {
+  return within(picker)
+    .getAllByRole("option")
+    .filter((option) => option.textContent !== "New run")
+    .map((option) => option.textContent);
 }
 
-describe("App line screen, test runs list", () => {
+describe("App line screen, runs picker", () => {
   it("lists the started review-loop run as waiting with its run folder name", async () => {
     vi.stubEnv("XDG_CONFIG_HOME", configHome);
 
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const { runsList } = await showRunsListOfWaitingRun(workspace);
-      const rows = rowsOf(runsList);
+      const { picker } = await showRunsListOfWaitingRun(workspace);
 
-      expect(rows).toEqual([expect.stringMatching(/^waiting.*review-loop-\d/)]);
+      expect(pastRunsOf(picker)).toEqual([expect.stringMatching(/^\S.* · waiting · review-loop-\d{8}-\d{6}$/)]);
     });
   }, 20_000);
 
@@ -55,26 +55,27 @@ describe("App line screen, test runs list", () => {
     vi.stubEnv("XDG_CONFIG_HOME", configHome);
 
     await withScratchWorkspace(WRITES_DRAFT, async (workspace, openedFolders, studio) => {
-      const { runsList, run } = await showRunsListOfWaitingRun(workspace);
+      const { picker, run } = await showRunsListOfWaitingRun(workspace);
       const { connection } = await secondClientOf(studio);
 
       try {
         await connection.reportTest({ run, visit: "002-review-1", outcome: "approved", produced: {} });
 
-        await waitFor(() => expect(rowsOf(runsList)).toEqual([expect.stringMatching(/^finished.*review-loop-\d/)]));
+        await waitFor(() => expect(pastRunsOf(picker)).toEqual([expect.stringMatching(/^\S.* · finished · review-loop-\d{8}-\d{6}$/)]));
       } finally {
         connection.close();
       }
     });
   }, 20_000);
 
-  it("opens the run screen of review-loop when its row is clicked", async () => {
+  it("opens the run screen of review-loop when its run is chosen and Open is clicked", async () => {
     vi.stubEnv("XDG_CONFIG_HOME", configHome);
 
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const { runsList, run } = await showRunsListOfWaitingRun(workspace);
+      const { picker, run } = await showRunsListOfWaitingRun(workspace);
 
-      await userEvent.click(within(runsList).getByRole("button"));
+      await userEvent.selectOptions(picker, run);
+      await userEvent.click(screen.getByRole("button", { name: "Open" }));
 
       const heading = await screen.findByRole("heading", { name: "review-loop test run" });
 
@@ -82,7 +83,7 @@ describe("App line screen, test runs list", () => {
     });
   }, 20_000);
 
-  it("shows no test runs on the flow line when only review-loop has a run", async () => {
+  it("lists only New run on the flow line when only review-loop has a run", async () => {
     vi.stubEnv("XDG_CONFIG_HOME", configHome);
 
     await withScratchWorkspace(
@@ -95,7 +96,9 @@ describe("App line screen, test runs list", () => {
         reloadPage();
         await pageCatchesUp();
 
-        expect(screen.queryByRole("list", { name: "Test runs" })).toBeNull();
+        const picker = await screen.findByRole("combobox", { name: "Runs" });
+
+        expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["New run"]);
       },
       [...REVIEW_LOOP_COLLECTION, ...WORKER_COLLECTION],
     );

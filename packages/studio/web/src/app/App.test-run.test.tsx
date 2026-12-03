@@ -15,7 +15,7 @@ describe("App test locally", () => {
   it("shows the start screen 'Test review-loop locally' when Test locally is clicked on review-loop", async () => {
     await openPage([...REVIEW_LOOP_COLLECTION], { hash: "&line=review-loop" });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Test locally" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Start" }));
 
     expect(await screen.findByRole("heading", { name: "Test review-loop locally" })).toBeTruthy();
   });
