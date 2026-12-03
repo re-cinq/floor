@@ -12,18 +12,27 @@ export interface FileHead {
   binary: boolean;
 }
 
-export function givenOf(needs: Readonly<Record<string, string>>, bag: readonly BagEntry[], fileHeads: Readonly<Partial<Record<string, FileHead>>>): GivenNeed[] {
+export interface UnreadableHead {
+  unreadable: string;
+}
+
+export function givenOf(needs: Readonly<Record<string, string>>, bag: readonly BagEntry[], fileHeads: Readonly<Partial<Record<string, FileHead | UnreadableHead>>>): GivenNeed[] {
   return Object.entries(needs).map(([name, ref]) => {
     const { kind } = bag.find((entry) => entry.name === name) ?? { kind: "value" as const };
     const head = fileHeads[name];
 
     if (kind === "file" && head === undefined) return { name, kind, ref, missing: true };
 
-    return { name, kind, ref, ...(head ? shownOf(head) : { size: Buffer.byteLength(ref) }) };
+    return { name, kind, ref, ...shownOf(head, ref) };
   });
 }
 
-function shownOf({ text, size, binary }: FileHead): Pick<GivenNeed, "text" | "size" | "cut" | "binary"> {
+function shownOf(head: FileHead | UnreadableHead | undefined, ref: string): Pick<GivenNeed, "text" | "size" | "cut" | "binary" | "unreadable"> {
+  if (head === undefined) return { size: Buffer.byteLength(ref) };
+  if ("unreadable" in head) return head;
+
+  const { text, size, binary } = head;
+
   if (binary) return { size, binary: true };
 
   return { text, size, ...(isCut(size) && { cut: true as const }) };
@@ -35,8 +44,14 @@ function isCut(size: number): boolean {
 
 export function transcriptOf(fileText: string): { lines: RunLine[]; cut: boolean } {
   const lines = fileText.split("\n").filter(Boolean).map((text): RunLine => ({ stream: "stdout", text }));
-  const runningBytes = lines.reduce<number[]>((totals, { text }) => [...totals, (totals.at(-1) ?? 0) + Buffer.byteLength(text)], []);
-  const kept = lines.slice(0, runningBytes.filter((total) => total <= TRANSCRIPT_LIMIT).length);
+  let runningBytes = 0;
+  const kept: RunLine[] = [];
+
+  for (const line of lines) {
+    runningBytes += Buffer.byteLength(line.text);
+    if (runningBytes > TRANSCRIPT_LIMIT) break;
+    kept.push(line);
+  }
 
   return { lines: kept, cut: kept.length < lines.length };
 }
