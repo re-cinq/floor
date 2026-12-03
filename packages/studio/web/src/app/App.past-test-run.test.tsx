@@ -36,13 +36,13 @@ async function reopenStoppedRun(whenOpen: () => Promise<void>): Promise<void> {
 }
 
 describe("App test run opened after a studio restart", () => {
-  it("shows review-loop and its unreported visit as stopped with no Cancel and no Waiting for you", async () => {
+  it("shows review-loop and its unreported visit as stopped with no Cancel and no answer form", async () => {
     await reopenStoppedRun(async () => {
       expect({
         stopped: (await screen.findAllByText("stopped")).map((element) => element.tagName),
         cancel: screen.queryByRole("button", { name: "Cancel" }),
-        waiting: screen.queryByRole("heading", { name: "Waiting for you" }),
-      }).toEqual({ stopped: ["SPAN", "TD"], cancel: null, waiting: null });
+        answer: screen.queryByRole("radiogroup", { name: "Your answer" }),
+      }).toEqual({ stopped: ["SPAN", "TD"], cancel: null, answer: null });
     });
   }, 20_000);
 

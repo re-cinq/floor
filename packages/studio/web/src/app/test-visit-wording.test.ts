@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
+import { costWording, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -21,6 +21,29 @@ describe("outcomeWording", () => {
 describe("outcomeWording in a stopped run", () => {
   it("words write's unreported agent visit stopped when the run is stopped", () => {
     expect(outcomeWording({ report: null, kind: "agent" }, "stopped")).toEqual("stopped");
+  });
+});
+
+describe("isCurrentVisit", () => {
+  const agentRunning = { kind: "agent", report: null };
+  const standInWaiting = { kind: "stand-in", report: null };
+  const reported = { kind: "agent", report: { outcome: "success" } };
+
+  it.each([
+    { name: "returns true for an agent visit still running in a running run", visit: agentRunning, runStatus: "running" as const, expected: true },
+    { name: "returns true for a stand-in visit waiting for a person in a waiting run", visit: standInWaiting, runStatus: "waiting" as const, expected: true },
+    { name: "returns false for a reported visit in a running run", visit: reported, runStatus: "running" as const, expected: false },
+    { name: "returns false for an unreported visit in a settled run", visit: agentRunning, runStatus: "settled" as const, expected: false },
+    { name: "returns false for an unreported visit in a stopped run", visit: agentRunning, runStatus: "stopped" as const, expected: false },
+    { name: "returns false for an unreported visit when the run state is not read yet", visit: agentRunning, runStatus: undefined, expected: false },
+  ])("$name", ({ visit, runStatus, expected }) => {
+    expect(isCurrentVisit(visit, runStatus)).toBe(expected);
+  });
+
+  it("returns true for both unreported visits of parallel branches in a running run", () => {
+    const branches = [{ kind: "agent", report: null }, { kind: "agent", report: null }];
+
+    expect(branches.map((visit) => isCurrentVisit(visit, "running"))).toEqual([true, true]);
   });
 });
 

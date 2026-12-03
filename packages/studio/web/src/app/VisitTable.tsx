@@ -1,6 +1,6 @@
 import styles from "./screens.module.css";
 import type { TestReadResult } from "@/socket/studio-connection";
-import { costWording, dispatchWording, outcomeWording, timeWording, totalOf } from "./test-visit-wording";
+import { costWording, dispatchWording, isCurrentVisit, outcomeWording, timeWording, totalOf } from "./test-visit-wording";
 
 interface VisitSelection {
   selectedVisit: string | undefined;
@@ -34,7 +34,7 @@ export default function VisitTable({ visits, runStatus, openVisitFolder, selecte
 
 function VisitRow({ visit, runStatus, openVisitFolder, selectedVisit, onSelectVisit }: { visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void } & VisitSelection) {
   return (
-    <tr aria-selected={visit.id === selectedVisit} onClick={() => onSelectVisit(visit.id)}>
+    <tr aria-selected={visit.id === selectedVisit} aria-current={isCurrentVisit(visit, runStatus) ? "step" : undefined} onClick={() => onSelectVisit(visit.id)}>
       <td>{visit.id}</td>
       <td>{visit.nodeId}</td>
       <td>

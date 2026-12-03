@@ -1,6 +1,9 @@
 import { useId, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
+import AnswerForm from "./AnswerForm";
+import type { ListFolder } from "./PathPicker";
+import type { ReportOutcome, SendEvent, StandInAction } from "./stand-in-report";
 import RunTranscript from "./RunTranscript";
 import styles from "./line.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
@@ -11,6 +14,13 @@ import type { LineView } from "@protocol";
 
 type VisitRow = TestReadResult["visits"][number];
 
+export interface Answering {
+  actions: StandInAction[];
+  report: ReportOutcome;
+  sendEvent: SendEvent;
+  listFolder: ListFolder | undefined;
+}
+
 interface VisitInspectorProps {
   run: string;
   folder: string | undefined;
@@ -20,20 +30,31 @@ interface VisitInspectorProps {
   visits: readonly VisitRow[];
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
+  answering?: Answering;
 }
 
-export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose }: VisitInspectorProps) {
+export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose, answering }: VisitInspectorProps) {
   const answer = useVisitAnswer(controls, run, visit?.id ?? "");
   if (!visit || !station || !answer) return null;
 
   return (
     <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} onClose={onClose}>
-      <InspectorBody answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} />
+      <InspectorBody answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} />
     </InspectorSheet>
   );
 }
 
-function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVisit }: { answer: VisitAnswer; visit: VisitRow; outcomeLine: string | undefined; visits: readonly VisitRow[]; folder: string | undefined; onSelectVisit: (visit: string) => void }) {
+interface InspectorBodyProps {
+  answer: VisitAnswer;
+  visit: VisitRow;
+  outcomeLine: string | undefined;
+  visits: readonly VisitRow[];
+  folder: string | undefined;
+  onSelectVisit: (visit: string) => void;
+  answering: Answering | undefined;
+}
+
+function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVisit, answering }: InspectorBodyProps) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
   return (
@@ -41,8 +62,18 @@ function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVis
       <Pane title="What went in">
         <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <VisitPrompt text={answer.detail.prompt} cut={answer.detail.promptCut} />, Transcript: answer.detail.transcript && <VisitTranscript lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
       </Pane>
-      <CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
+      <OutcomePane visitId={visit.id} answering={answering} cameOut={<CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
     </div>
+  );
+}
+
+function OutcomePane({ visitId, answering, cameOut }: { visitId: string; answering: Answering | undefined; cameOut: ReactNode }) {
+  if (!answering) return cameOut;
+
+  return (
+    <Pane title="What came out">
+      <AnswerForm key={visitId} {...answering} />
+    </Pane>
   );
 }
 

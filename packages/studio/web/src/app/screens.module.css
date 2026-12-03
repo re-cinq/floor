@@ -219,3 +219,7 @@
 .visits tr[aria-selected="true"] {
   background: var(--bg-hover);
 }
+
+.visits tr[aria-current="step"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--wait);
+}

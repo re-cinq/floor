@@ -29,6 +29,24 @@ export async function findWaitingReview(): Promise<HTMLElement> {
   return screen.findByRole("row", { name: /002-review-1.*waiting/ });
 }
 
+export async function chooseAnswerInInspector(outcome: string, fields: Record<string, string> = {}, inspectorName = "Visit 2, review"): Promise<HTMLElement> {
+  const inspector = await screen.findByRole("complementary", { name: inspectorName });
+  await userEvent.click(await within(inspector).findByRole("radio", { name: outcome }));
+  for (const [name, text] of Object.entries(fields)) await userEvent.type(await within(inspector).findByRole("textbox", { name }), text);
+
+  return within(inspector).getByRole("button", { name: /^(Report|Send) / });
+}
+
+export async function answerInInspector(outcome: string, fields: Record<string, string> = {}, inspectorName = "Visit 2, review"): Promise<void> {
+  await userEvent.click(await chooseAnswerInInspector(outcome, fields, inspectorName));
+}
+
+export async function openVisitInspector(visitId: string, inspectorName: string): Promise<void> {
+  const row = await screen.findByRole("row", { name: new RegExp(`^${visitId}`) });
+  await userEvent.click(within(row).getByText(visitId));
+  await screen.findByRole("complementary", { name: inspectorName });
+}
+
 export function cellsOf(row: HTMLElement): string[] {
   return within(row)
     .getAllByRole("cell")

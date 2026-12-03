@@ -1,3 +1,7 @@
+import type { TestReadResult } from "@/socket/studio-connection";
+
+export type StandInAction = TestReadResult["actions"][string][number];
+
 export type Produced = Record<string, string>;
 
 export type SuppliedFiles = Record<string, { pasted: string } | { picked: string }>;
