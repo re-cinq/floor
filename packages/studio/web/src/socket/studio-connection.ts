@@ -44,6 +44,9 @@ export type TestPreviewResult = ResultOf<TestPreviewRequest>;
 type TestStartRequest = Extract<Request, { type: "test.start" }>;
 export type TestStartFields = Omit<TestStartRequest, "id" | "type">;
 export type TestStartResult = ResultOf<TestStartRequest>;
+type TestReplayRequest = Extract<Request, { type: "test.replay" }>;
+export type TestReplayFields = Omit<TestReplayRequest, "id" | "type">;
+export type TestReplayResult = ResultOf<TestReplayRequest>;
 type TestLastRequest = Extract<Request, { type: "test.last" }>;
 export type LastTest = NonNullable<ResultOf<TestLastRequest>>;
 export type FloorConnection = ResultOf<Extract<Request, { type: "floor.connection" }>>;
@@ -147,6 +150,11 @@ export class StudioConnection {
   /** Asks the backend to start a test run of a whole line. */
   startTest(fields: TestStartFields): Promise<TestStartResult> {
     return this.request("test.start", fields) as Promise<TestStartResult>;
+  }
+
+  /** Asks the backend to start a new test run that replays an earlier one from a visit. */
+  replayTest(fields: TestReplayFields): Promise<TestReplayResult> {
+    return this.request("test.replay", fields) as Promise<TestReplayResult>;
   }
 
   /** Asks which workspace and inputs a line was last tested with. */

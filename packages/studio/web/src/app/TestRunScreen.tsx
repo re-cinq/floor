@@ -26,12 +26,13 @@ interface TestRunScreenProps {
   barActions: HTMLElement | null;
   selectedVisit: string | undefined;
   onSelectVisit: (visit: string | undefined) => void;
+  onReplayed: (run: string) => void;
 }
 
-export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit }: TestRunScreenProps) {
+export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit, onReplayed }: TestRunScreenProps) {
   const closeVisit = () => onSelectVisit(undefined);
   useCloseOnEscape(closeVisit);
-  const { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder } = useTestRun(controls, run);
+  const { state, refusal, report, sendEvent, cancel, replay, openRunFolder, openVisitFolder } = useTestRun(controls, run);
   useSelectWaitingVisit(state, selectedVisit, onSelectVisit);
 
   return (
@@ -42,7 +43,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <RunBag state={state} />
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit) => replay(visit, onReplayed)} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
@@ -83,14 +84,15 @@ interface SelectedVisitInspectorProps {
   sendEvent: SendEvent;
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
+  onRunAgain: ((visit: string) => void) | undefined;
 }
 
-function SelectedVisitInspector({ line, run, state, selectedVisit, controls, report, sendEvent, onSelectVisit, onClose }: SelectedVisitInspectorProps) {
+function SelectedVisitInspector({ line, run, state, selectedVisit, controls, report, sendEvent, onSelectVisit, onClose, onRunAgain }: SelectedVisitInspectorProps) {
   const visit = visitOf(state, selectedVisit);
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
   const answering = answeringFor(state, visit, station?.station, { report, sendEvent, listFolder: controls?.listFolder });
 
-  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} answering={answering} />;
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} onRunAgain={onRunAgain} answering={answering} />;
 }
 
 function answeringFor(state: TestReadResult | undefined, visit: TestReadResult["visits"][number] | undefined, stationId: string | undefined, tools: AnsweringTools) {

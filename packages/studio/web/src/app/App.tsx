@@ -199,7 +199,7 @@ function useTestControls(connection: StudioConnection | undefined, line: string 
 function testRunControls(connection: StudioConnection | undefined): TestRunControls | undefined {
   if (!connection) return undefined;
 
-  return { cancel: (run) => connection.cancelTest(run), read: (run) => connection.readTest(run), readVisit: (run, visit) => connection.readVisit(run, visit), report: (fields) => connection.reportTest(fields), sendEvent: (fields) => connection.sendTestEvent(fields), follow: (listener) => connection.onTestChanged(listener), floorConnection: () => connection.floorConnection(), postToFloor: (text) => connection.postToFloor(text), reopened: (listener) => connection.onOpened(listener),openFolder: (path) => connection.openFolder(path), listFolder: (path) => connection.listFolder(path) };
+  return { cancel: (run) => connection.cancelTest(run), replay: (fields) => connection.replayTest(fields), read: (run) => connection.readTest(run), readVisit: (run, visit) => connection.readVisit(run, visit), report: (fields) => connection.reportTest(fields), sendEvent: (fields) => connection.sendTestEvent(fields), follow: (listener) => connection.onTestChanged(listener), floorConnection: () => connection.floorConnection(), postToFloor: (text) => connection.postToFloor(text), reopened: (listener) => connection.onOpened(listener),openFolder: (path) => connection.openFolder(path), listFolder: (path) => connection.listFolder(path) };
 }
 
 /** A test run is previewed and started over a live connection, for the selected line. */
@@ -291,5 +291,5 @@ function loadedScreen(collection: CollectionView, { requestedLine, inspector, re
 }
 
 function testScreen(line: LineView, testing: string, { controls, runControls, barActions, onStarted, selectedVisit, onSelectVisit }: { controls: TestStartControls | undefined; runControls: TestRunControls | undefined; barActions: HTMLElement | null; onStarted: (run: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string | undefined) => void }): ReactElement {
-  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} barActions={barActions} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
+  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} barActions={barActions} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} onReplayed={onStarted} />;
 }
