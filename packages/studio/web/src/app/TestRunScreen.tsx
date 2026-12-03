@@ -10,6 +10,7 @@ import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
 import VisitInspector from "./VisitInspector";
+import { useCloseOnEscape } from "./use-close-on-escape";
 import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
@@ -17,7 +18,9 @@ import { overlayOf, waitingOf } from "./run-overlay";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
-export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit }: { line: LineView; run: string; controls: TestRunControls | undefined; barActions: HTMLElement | null; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
+export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit }: { line: LineView; run: string; controls: TestRunControls | undefined; barActions: HTMLElement | null; selectedVisit: string | undefined; onSelectVisit: (visit: string | undefined) => void }) {
+  const closeVisit = () => onSelectVisit(undefined);
+  useCloseOnEscape(closeVisit);
   const { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder } = useTestRun(controls, run);
 
   const definition = useMemo(() => graphOf(line), [line]);
@@ -33,7 +36,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      <VisitInspector run={run} visit={state?.visits.find((candidate) => candidate.id === selectedVisit)} controls={controls} />
+      <VisitInspector run={run} visit={state?.visits.find((candidate) => candidate.id === selectedVisit)} controls={controls} onClose={closeVisit} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>

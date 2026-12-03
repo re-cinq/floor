@@ -8,6 +8,15 @@ import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test
 
 afterEach(closeStudios);
 
+async function openReviewVisit(workspace: string): Promise<HTMLElement> {
+  await startReviewLoop(workspace);
+  await findWaitingReview();
+  const row = await screen.findByRole("row", { name: /^002-review-1/ });
+  await userEvent.click(within(row).getByText("002-review-1"));
+
+  return screen.findByRole("complementary", { name: "Visit 2, review" });
+}
+
 describe("App test run visit selection", () => {
   it("marks the 001-write-1 row selected and puts visit=001-write-1 in the address when clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -26,18 +35,27 @@ describe("App test run visit selection", () => {
 
   it("opens Visit 2, review with the draft need and its text A draft about tides. when the 002-review-1 row is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      await startReviewLoop(workspace);
-      await findWaitingReview();
-
-      const row = await screen.findByRole("row", { name: /^002-review-1/ });
-      await userEvent.click(within(row).getByText("002-review-1"));
-
-      const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
+      const inspector = await openReviewVisit(workspace);
 
       expect({
         need: within(inspector).getByText("draft").textContent,
         text: within(inspector).getByText("A draft about tides.").textContent,
       }).toEqual({ need: "draft", text: "A draft about tides.\n" });
+    });
+  }, 20_000);
+
+  it.each([
+    { way: "Escape is pressed", close: () => userEvent.keyboard("{Escape}") },
+    { way: "Close is clicked", close: (inspector: HTMLElement) => userEvent.click(within(inspector).getByRole("button", { name: "Close" })) },
+  ])("closes Visit 2, review and takes visit out of the address when $way", async ({ close }) => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openReviewVisit(workspace);
+      await close(inspector);
+
+      expect({
+        open: screen.queryByRole("complementary", { name: "Visit 2, review" }) !== null,
+        visit: new URLSearchParams(window.location.hash.replace(/^#/, "")).get("visit"),
+      }).toEqual({ open: false, visit: null });
     });
   }, 20_000);
 });

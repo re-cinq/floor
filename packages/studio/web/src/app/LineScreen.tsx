@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { LineEdge } from "@re-cinq/floor-contracts";
 import type { LineView, NodeView } from "@protocol";
 import { graphOf } from "@/graph/graph-of";
@@ -8,6 +8,7 @@ import LineHeader from "./LineHeader";
 import LineInspector from "./LineInspector";
 import ProblemsList from "./ProblemsList";
 import TestRunPicker from "./TestRunPicker";
+import { useCloseOnEscape } from "./use-close-on-escape";
 import { useCoveredBelow } from "./use-covered-below";
 import type { TestRunListings } from "@/socket/studio-connection";
 import styles from "./line.module.css";
@@ -33,13 +34,7 @@ export default function LineScreen({ line, node, inspector, takenEdge, onSelectN
   const graphRef = useRef<HTMLDivElement>(null);
   const coveredBelow = useCoveredBelow(screenRef, graphRef, node);
 
-  useEffect(() => {
-    const clearOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onSelectNode(undefined);
-
-    window.addEventListener("keydown", clearOnEscape);
-
-    return () => window.removeEventListener("keydown", clearOnEscape);
-  }, [onSelectNode]);
+  useCloseOnEscape(() => onSelectNode(undefined));
 
   return (
     <div ref={screenRef} className={styles.screen} data-inspecting={node ? "" : undefined}>

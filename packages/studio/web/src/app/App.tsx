@@ -263,7 +263,7 @@ interface Place {
   onTestStarted: (run: string) => void;
   testing: string | undefined;
   selectedVisit: string | undefined;
-  onSelectVisit: (visit: string) => void;
+  onSelectVisit: (visit: string | undefined) => void;
   selectedLineKey: string | undefined;
 }
 
@@ -290,6 +290,6 @@ function loadedScreen(collection: CollectionView, { requestedLine, inspector, re
   return requestedLine ? <MissingLine lineId={requestedLine} /> : <ChooseLine collection={collection} />;
 }
 
-function testScreen(line: LineView, testing: string, { controls, runControls, barActions, onStarted, selectedVisit, onSelectVisit }: { controls: TestStartControls | undefined; runControls: TestRunControls | undefined; barActions: HTMLElement | null; onStarted: (run: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }): ReactElement {
+function testScreen(line: LineView, testing: string, { controls, runControls, barActions, onStarted, selectedVisit, onSelectVisit }: { controls: TestStartControls | undefined; runControls: TestRunControls | undefined; barActions: HTMLElement | null; onStarted: (run: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string | undefined) => void }): ReactElement {
   return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} barActions={barActions} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
 }
