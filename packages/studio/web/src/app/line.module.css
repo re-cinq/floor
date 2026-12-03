@@ -275,6 +275,15 @@
   margin-right: var(--space-3);
 }
 
+.inspector [role="tabpanel"] button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.workerSteps {
+  padding-inline-start: 1.5em;
+}
+
 /* A prompt file fills the panel's free height: heading, then its text or editor stretching, then its buttons in one row. */
 .inspector section[aria-labelledby]:not(.visitPane) {
   display: flex;
@@ -468,7 +477,8 @@
 
 /* Buttons inside a field (Override, Use env, Add, Remove) are quiet: the field, not the button, is the point. */
 .inspector [role="tabpanel"] label button,
-.inspector [role="tabpanel"] fieldset button {
+.inspector [role="tabpanel"] fieldset button,
+.inspector [role="tabpanel"] button[data-quiet] {
   flex: none;
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--border);
@@ -478,7 +488,8 @@
 }
 
 .inspector [role="tabpanel"] label button:hover,
-.inspector [role="tabpanel"] fieldset button:hover {
+.inspector [role="tabpanel"] fieldset button:hover,
+.inspector [role="tabpanel"] button[data-quiet]:hover {
   border-color: var(--text-muted);
   background: var(--bg);
   color: var(--text);
@@ -742,4 +753,9 @@
   .visitPane {
     overflow: visible;
   }
+}
+
+.eventJson {
+  width: 100%;
+  font-family: var(--font-mono);
 }

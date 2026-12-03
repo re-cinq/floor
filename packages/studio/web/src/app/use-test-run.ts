@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAskOnReopen } from "./use-ask-on-reopen";
-import type { FloorConnection, VisitDetail, TestChangedListener, TestReadResult, TestEventFields, TestReportFields } from "@/socket/studio-connection";
+import type { FloorAnswer, FloorConnection, VisitDetail, TestChangedListener, TestReadResult, TestEventFields, TestReportFields } from "@/socket/studio-connection";
 import type { ListFolder } from "./PathPicker";
 import type { ReportVisit, SendEvent } from "./stand-in-report";
 
@@ -15,6 +15,7 @@ export interface TestRunControls {
   cancel: (run: string) => Promise<unknown>;
   follow: (listener: TestChangedListener) => () => void;
   floorConnection: () => Promise<FloorConnection>;
+  postToFloor: (text: string) => Promise<FloorAnswer>;
   reopened: (listener: () => void) => () => void;
 }
 

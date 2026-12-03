@@ -1,14 +1,8 @@
-import { useId, useState } from "react";
-import { useAskOnReopen } from "./use-ask-on-reopen";
+import { useId } from "react";
+import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
 import { serviceStationsOf } from "./service-stations-of";
 import type { LineView } from "@protocol";
 import type { FloorConnection } from "@/socket/studio-connection";
-
-/** What the panel needs of a live connection. */
-export interface TestFloorControls {
-  floorConnection: () => Promise<FloorConnection>;
-  reopened: (listener: () => void) => () => void;
-}
 
 interface Props {
   line: LineView;
@@ -23,11 +17,7 @@ export default function TestFloorPanel({ line, controls }: Props) {
 
 function ServiceFloorPanel({ stations, controls }: { stations: string[]; controls: TestFloorControls | undefined }) {
   const headingId = useId();
-  const [connection, setConnection] = useState<FloorConnection | string>();
-
-  const ask = () => void controls?.floorConnection().then(setConnection, (reason: Error) => setConnection(reason.message));
-
-  useAskOnReopen(controls?.reopened, ask, [controls]);
+  const connection = useFloorConnection(controls);
 
   return connection && (
     <section aria-labelledby={headingId}>

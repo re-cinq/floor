@@ -67,10 +67,12 @@ export function visitLabelOf(visit: Pick<Visit, "id" | "nodeId">): string {
 }
 
 export function visitMetaOf(visit: Pick<Visit, "id">, station: Pick<LineView["nodes"][number], "station" | "description" | "kind">): string {
-  const role = station.kind === "agent" ? "agent" : "you stand in for";
+  const role = (station.kind && ROLE_WORDING[station.kind]) ?? "you stand in for";
 
-  return `Visit ${visitNumberOf(visit)} · ${role} ${station.station} · ${station.description}`;
+  return [`Visit ${visitNumberOf(visit)}`, `${role} ${station.station}`, station.description].filter(Boolean).join(" · ");
 }
+
+const ROLE_WORDING: Record<string, string> = { agent: "agent", service: "worker of" };
 
 export function runRelative(folder: string | undefined, value: string): string {
   const prefix = `${folder}/`;

@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import EventJsonTab from "./EventJsonTab";
+import type { StandInAction } from "./stand-in-report";
+import type { FloorAnswer } from "@/socket/studio-connection";
+
+const floorUrl = "http://127.0.0.1:4100";
+const reviewMode = { name: "review_mode", kind: "value" as const, required: true, enum: ["links_only", "whole_diff"] };
+const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [reviewMode], others: [] }];
+
+const controls = {
+  floorConnection: () => Promise.resolve({ url: floorUrl, token: "secret" }),
+  reopened: () => () => undefined,
+  postToFloor: () => Promise.resolve({ status: 200, body: "" }),
+};
+
+const renderTab = () => render(<EventJsonTab controls={controls} floorVisitId="visit-1" actions={actions} />);
+const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" });
+const brokenJson = '{ "name": ';
+
+describe("EventJsonTab", () => {
+  it("says the test floor has not queued the visit yet when it has no floor visit id", () => {
+    render(<EventJsonTab controls={controls} floorVisitId={undefined} actions={actions} />);
+
+    expect(screen.queryByText("Waiting for the test floor to queue this visit.")).not.toBeNull();
+  });
+
+  it("turns Send as the worker off when the event JSON does not parse", () => {
+    renderTab();
+
+    fireEvent.change(editor(), { target: { value: brokenJson } });
+
+    expect((screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("names the JSON error under the editor when the event JSON does not parse", () => {
+    renderTab();
+
+    fireEvent.change(editor(), { target: { value: brokenJson } });
+
+    expect(screen.getByRole("status").textContent).toMatch(/^Not JSON: .+/);
+  });
+
+  it("copies a curl command posting the event JSON with the service token", async () => {
+    const user = userEvent.setup();
+    renderTab();
+
+    await user.click(screen.getByRole("button", { name: "Copy as curl" }));
+
+    const expected = `curl -X POST '${floorUrl}/events' -H 'Content-Type: application/json' -H "Authorization: Bearer $FLOOR_SERVICE_TOKEN" --data-binary @- <<'EOF'\n${editor().value}\nEOF`;
+    expect(await navigator.clipboard.readText()).toBe(expected);
+  });
+
+  it("starts the event JSON empty when the visit offers only event actions", () => {
+    const eventActions: StandInAction[] = [{ kind: "event", outcome: "approved", event: "review.answered", payload: {} }];
+
+    render(<EventJsonTab controls={controls} floorVisitId="visit-1" actions={eventActions} />);
+
+    expect(editor().value).toBe("");
+  });
+
+  it("puts the example event back when Reset to the example is clicked", async () => {
+    renderTab();
+    const example = editor().value;
+    fireEvent.change(editor(), { target: { value: "something else" } });
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset to the example" }));
+
+    expect(editor().value).toBe(example);
+  });
+
+  it("shows the studio's refusal when Send as the worker is refused", async () => {
+    const refusing = { ...controls, postToFloor: () => Promise.reject(new Error("the test floor is not running")) };
+    render(<EventJsonTab controls={refusing} floorVisitId="visit-1" actions={actions} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Send as the worker" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("the test floor is not running");
+  });
+
+  it("shows the editor without worker steps and with Copy as curl off when there are no controls", () => {
+    render(<EventJsonTab controls={undefined} floorVisitId="visit-1" actions={actions} />);
+
+    expect({ steps: screen.queryByRole("list", { name: "Worker steps" }), copyOff: (screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled }).toEqual({ steps: null, copyOff: true });
+  });
+
+  it("keeps Copy as curl off when the floor connection is refused", async () => {
+    const refused = { ...controls, floorConnection: () => Promise.reject(new Error("no floor")) };
+    render(<EventJsonTab controls={refused} floorVisitId="visit-1" actions={actions} />);
+    await act(() => Promise.resolve());
+
+    expect((screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("clears the floor's 400 alert when a later Send is answered 201", async () => {
+    const answers: FloorAnswer[] = [{ status: 400, body: '{"detail":"bad report"}' }, { status: 201, body: "" }];
+    const queued = { ...controls, postToFloor: () => Promise.resolve(answers.shift() as FloorAnswer) };
+    render(<EventJsonTab controls={queued} floorVisitId="visit-1" actions={actions} />);
+    const send = screen.getByRole("button", { name: "Send as the worker" });
+    await userEvent.click(send);
+    await screen.findByRole("alert");
+
+    await userEvent.click(send);
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+});

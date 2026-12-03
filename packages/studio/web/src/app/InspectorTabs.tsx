@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import type { SettingsSection } from "./settings-sections";
 
-export type InspectorTab = "Given" | "Station" | "Events" | "Prompt" | "Transcript" | "Run" | SettingsSection;
+export type InspectorTab = "Given" | "Station" | "Events" | "Prompt" | "Transcript" | "Run" | "Fields" | "Event JSON" | SettingsSection;
 
 /** The tab the address names and how a press records a new one there. */
 export interface TabChoice {
@@ -24,7 +24,7 @@ export default function InspectorTabs({ tabs, panels, tabChoice }: { tabs: Inspe
   const idPrefix = useId();
   const [pressedTab, setPressedTab] = useState<InspectorTab>();
   const selectedTab = selectTab(tabs, tabChoice ? tabChoice.tab : pressedTab);
-  const tabId = (tabName: InspectorTab) => `${idPrefix}-${tabName}`;
+  const tabId = (tabName: InspectorTab) => `${idPrefix}-${tabName.replace(/[^a-zA-Z0-9]+/g, "-")}`;
   const pressTab = (tabName: InspectorTab) => { setPressedTab(tabName); tabChoice?.choose(tabName); };
 
   const pressKey = (key: string, currentTab: InspectorTab) => {
