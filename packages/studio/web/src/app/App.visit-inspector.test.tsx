@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -269,6 +269,22 @@ describe("App test run visit selection", () => {
       const cameOut = within(inspector).getByRole("region", { name: "What came out" });
 
       expect(within(cameOut).queryByText("the agent exited with code 3")?.textContent).toEqual("the agent exited with code 3");
+    });
+  }, 20_000);
+
+  it("shows unreadable: EISDIR: illegal operation on a directory, read in place of the draft text when the draft file is a folder", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      const [runFolder] = readdirSync(workspace);
+      const draftPath = join(workspace, runFolder!, "visits", "001-write-1", "outputs", "draft.md");
+      rmSync(draftPath);
+      mkdirSync(draftPath);
+      const row = await screen.findByRole("row", { name: /^002-review-1/ });
+      await userEvent.click(within(row).getByText("002-review-1"));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
+
+      expect(within(inspector).getByText("unreadable: EISDIR: illegal operation on a directory, read").textContent).toEqual("unreadable: EISDIR: illegal operation on a directory, read");
     });
   }, 20_000);
 });

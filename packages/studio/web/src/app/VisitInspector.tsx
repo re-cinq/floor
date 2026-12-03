@@ -99,7 +99,11 @@ function Pane({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function GivenList({ given }: { given: VisitDetail["given"] }) {
-  return <NamedValues values={given.map(({ name, kind, text, ref }) => ({ name, value: text ?? ref, isExcerpt: kind === "file" && text !== undefined }))} />;
+  return <NamedValues values={given.map(({ name, kind, text, ref, unreadable }) => ({ name, value: givenValueOf(text, ref, unreadable), isExcerpt: kind === "file" && text !== undefined }))} />;
+}
+
+function givenValueOf(text: string | undefined, ref: string, unreadable: string | undefined): string {
+  return unreadable === undefined ? (text ?? ref) : `unreadable: ${unreadable}`;
 }
 
 function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean }> }) {
