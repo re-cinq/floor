@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { appendFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -24,6 +24,19 @@ function graphNode(nodeId: string): HTMLElement {
   if (!node) throw new Error(`no graph node ${nodeId}`);
 
   return node;
+}
+
+async function openWriteTabAfterEditing(workspace: string, tab: string, edit: (visitFolder: string) => void): Promise<HTMLElement> {
+  await startReviewLoop(workspace);
+  await findWaitingReview();
+  const [runFolder] = readdirSync(workspace);
+  edit(join(workspace, runFolder!, "visits", "001-write-1"));
+  const row = await screen.findByRole("row", { name: /^001-write-1/ });
+  await userEvent.click(within(row).getByText("001-write-1"));
+  const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+  await userEvent.click(within(inspector).getByRole("tab", { name: tab }));
+
+  return within(inspector).getByRole("tabpanel");
 }
 
 function openReviewVisit(workspace: string): Promise<HTMLElement> {
@@ -139,17 +152,18 @@ describe("App test run visit selection", () => {
 
   it("says Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder. when the transcript of Visit 1, write is over 1 MiB", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      await startReviewLoop(workspace);
-      await findWaitingReview();
-      const [runFolder] = readdirSync(workspace);
       const bulkyLine = `${JSON.stringify({ type: "assistant", message: "x".repeat(400_000) })}\n`;
-      appendFileSync(join(workspace, runFolder!, "visits", "001-write-1", "transcript.jsonl"), bulkyLine.repeat(3));
-      const row = await screen.findByRole("row", { name: /^001-write-1/ });
-      await userEvent.click(within(row).getByText("001-write-1"));
-      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Transcript" }));
+      const panel = await openWriteTabAfterEditing(workspace, "Transcript", (visitFolder) => appendFileSync(join(visitFolder, "transcript.jsonl"), bulkyLine.repeat(3)));
 
-      expect(within(within(inspector).getByRole("tabpanel")).queryByText(/^Cut at 1 MiB/)?.textContent).toEqual("Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder.");
+      expect(within(panel).queryByText(/^Cut at 1 MiB/)?.textContent).toEqual("Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder.");
+    });
+  }, 20_000);
+
+  it("says Cut at 64 KiB; the whole prompt is in prompt.md in the visit's folder. when the prompt of Visit 1, write is over 64 KiB", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const panel = await openWriteTabAfterEditing(workspace, "Prompt", (visitFolder) => writeFileSync(join(visitFolder, "prompt.md"), "x".repeat(100 * 1024)));
+
+      expect(within(panel).queryByText(/^Cut at 64 KiB/)?.textContent).toEqual("Cut at 64 KiB; the whole prompt is in prompt.md in the visit's folder.");
     });
   }, 20_000);
 
