@@ -31,6 +31,8 @@ The tool is a client of a [floor](https://github.com/re-cinq/floor) and nothing 
 
 [`@floor/lore-converter`](https://github.com/re-cinq/floor/blob/main/packages/lore-converter/README.md) brings an assembly line in from lore. This tool moves a whole pipeline between a file and a floor, to review it, to keep it in git, or to put the same one into another floor. It moves definitions only. Assembly runs stay where they happened.
 
+The subpaths `@re-cinq/floor-pipeline/definition-schemas` and `@re-cinq/floor-pipeline/wire-schemas` export the zod schemas of the definition bodies and of what a station worker sends the floor, so the floor and Studio's test floor read a request alike.
+
 See [the map](https://github.com/re-cinq/floor/blob/main/README.md).
 
 ## The file

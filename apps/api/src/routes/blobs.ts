@@ -1,5 +1,6 @@
 // Content-addressed bytes (docs/api_sketch.md, "Blobs"). GET has no size limit beyond the store's own; POST caps at BlobsStore's MAX_BLOB_BYTES.
 import type { Server } from "@hapi/hapi";
+import { wasGivenBlob } from "@re-cinq/floor-assembly-lines";
 import { MAX_BLOB_BYTES } from "@floor/store";
 import { VISITS_TOO, type Credentials } from "../auth.js";
 import type { Deps } from "../deps.js";
@@ -47,10 +48,14 @@ const NOTED_UPLOADS = 200;
 async function covers(deps: Deps, credentials: Credentials, hash: string): Promise<boolean> {
   if (credentials.kind !== "visit") return true;
   const given = await deps.briefs.briefFor(credentials.visitId, deps.config.baseUrl);
-  const needs = given?.needs ?? [];
-
-  if (needs.some((need) => need.kind === "file" && need.url.endsWith(`/blobs/${hash}`))) return true;
+  if (wasGivenBlob(hash, given?.needs ?? [])) return true;
   const uploads = await deps.records.list(credentials.visitId, "produced", { limit: NOTED_UPLOADS });
 
-  return uploads.items.some((upload) => (upload.body as { ref?: string }).ref === hash);
+  return refsOf(uploads.items).includes(hash);
+}
+
+function refsOf(uploads: { body: unknown }[]): string[] {
+  const refs = uploads.map((upload) => (upload.body as { ref?: string }).ref);
+
+  return refs.filter((ref): ref is string => ref !== undefined);
 }

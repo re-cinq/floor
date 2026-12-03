@@ -1,16 +1,15 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { enforce, scheduleOfTick, type LineBody, type StationBody, type Visit } from "@floor/store";
-import { reportRefusalOf } from "@re-cinq/floor-assembly-lines";
+import { WORKER_EVENT_NAMES, reportRefusalOf } from "@re-cinq/floor-assembly-lines";
 import type { Report } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
 import { VISITS_TOO, type Credentials } from "../auth.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, forbidden, notFound } from "../problem.js";
-import { claimEventsSchema, enqueueEventSchema, failEventSchema } from "../schemas.js";
+import { claimEventsSchema, enqueueEventSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { routeReported } from "../engine/route.js";
-import { WORKER_EVENT_NAMES } from "../worker-events.js";
 
 
 

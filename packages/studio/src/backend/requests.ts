@@ -10,9 +10,11 @@ import { runCancelHandler, type RunCancelRequest } from "./run-cancel-request.js
 import { runStartHandler, type RunStartRequest } from "./run-start-request.js";
 import { runReadHandler, type RunReadRequest } from "./run-read-request.js";
 import { testListHandler, type TestListRequest } from "./test-list-requests.js";
+import { floorConnectionHandler, type FloorConnectionRequest } from "./floor-connection-request.js";
 import { testLastHandler, type TestLastRequest } from "./test-last-requests.js";
 import { folderListHandler, testEventHandler, folderOpenHandler, testCancelHandler, testPreviewHandler, testReadHandler, testReportHandler, testStartHandler, type FolderListRequest, type TestEventRequest, type FolderOpenRequest, type TestCancelRequest, type TestPreviewRequest, type TestReadRequest, type TestReportRequest, type TestStartRequest } from "./test-run-requests.js";
 import type { TestRunSession } from "./test-run-session.js";
+import type { DispatchQueue } from "../test-floor/dispatch-queue.js";
 import type { RunRecord, RunTranscript } from "../run/run-records.js";
 
 export interface StudioContext {
@@ -34,6 +36,10 @@ export interface StudioContext {
   testRuns: Map<string, TestRunSession>;
   /** Environment laid over the studio's own for each started process. */
   runEnv?: Record<string, string>;
+  /** The test floor's queue: a service visit's dispatch waits there for the user's own worker. */
+  testFloor: DispatchQueue;
+  /** Where the test floor is serving; absent while it is not. */
+  floorConnection?: { url: string; token: string };
   /** Sends a frame to every open socket. */
   broadcast(frame: ServerFrame): void;
   /** Opens a folder in the desktop's file manager. */
@@ -94,7 +100,7 @@ type CollectionRead = Extract<Request, { type: "collection.read" }>;
 const collectionRead: Handler<CollectionRead> = { type: "collection.read", handle: (context) => context.readCollection() };
 
 /** One handler for each request type: a test holds the list to `REQUEST_TYPES`. */
-export const HANDLERS: (Handler<CollectionRead> | Handler<AgentWrite> | Handler<ExtraWrite> | Handler<FixtureWrite> | Handler<FixtureRead> | Handler<RunPreviewRequest> | Handler<RunStartRequest> | Handler<RunCancelRequest> | Handler<RunReadRequest> | Handler<TestStartRequest> | Handler<TestReportRequest> | Handler<TestCancelRequest> | Handler<TestReadRequest> | Handler<TestPreviewRequest> | Handler<FolderOpenRequest> | Handler<FolderListRequest> | Handler<TestEventRequest> | Handler<TestLastRequest> | Handler<TestListRequest>)[] = [collectionRead, agentWrite, extraWrite, fixtureWrite, fixtureRead, runPreviewHandler, runStartHandler, runCancelHandler, runReadHandler, testStartHandler, testReportHandler, testCancelHandler, testReadHandler, testPreviewHandler, folderOpenHandler, folderListHandler, testEventHandler, testLastHandler, testListHandler];
+export const HANDLERS: (Handler<CollectionRead> | Handler<AgentWrite> | Handler<ExtraWrite> | Handler<FixtureWrite> | Handler<FixtureRead> | Handler<RunPreviewRequest> | Handler<RunStartRequest> | Handler<RunCancelRequest> | Handler<RunReadRequest> | Handler<TestStartRequest> | Handler<TestReportRequest> | Handler<TestCancelRequest> | Handler<TestReadRequest> | Handler<TestPreviewRequest> | Handler<FolderOpenRequest> | Handler<FolderListRequest> | Handler<TestEventRequest> | Handler<TestLastRequest> | Handler<TestListRequest> | Handler<FloorConnectionRequest>)[] = [collectionRead, agentWrite, extraWrite, fixtureWrite, fixtureRead, runPreviewHandler, runStartHandler, runCancelHandler, runReadHandler, testStartHandler, testReportHandler, testCancelHandler, testReadHandler, testPreviewHandler, folderOpenHandler, folderListHandler, testEventHandler, testLastHandler, testListHandler, floorConnectionHandler];
 
 export async function answerFrame(text: string, context: StudioContext): Promise<ServerFrame> {
   const held = parsedJson(text);

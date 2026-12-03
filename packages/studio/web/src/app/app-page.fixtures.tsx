@@ -26,6 +26,7 @@ interface PageOptions {
   openFolder?: (path: string) => void;
   socketOf?: (studio: Studio) => string;
   watchDebounceMs?: number;
+  floor?: { url: string; token: string };
 }
 
 export async function openPage(files: CollectionFile[], options: PageOptions = {}): Promise<OpenedPage> {
@@ -33,6 +34,7 @@ export async function openPage(files: CollectionFile[], options: PageOptions = {
   const studio = await startStudio({ dir, port: 0, hostKeys: [], origins: [], runEnv: options.runEnv, openFolder: options.openFolder, watchDebounceMs: options.watchDebounceMs });
 
   running.push(studio);
+  if (options.floor) studio.serveFloor(options.floor);
   window.location.hash = hashOf(studio, options);
   render(<App />);
 

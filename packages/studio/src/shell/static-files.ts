@@ -1,10 +1,9 @@
 // The built page as static files over plain HTTP on the loopback address: nothing but the files under one folder, and never cached, so a rebuilt page is the page.
 import { readFile, realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { extname, resolve, sep } from "node:path";
+import { closeServer, listenOnLoopback, LOOPBACK } from "./loopback-server.js";
 
-const LOOPBACK = "127.0.0.1";
 const SUCCESS = 200;
 const BAD_REQUEST = 400;
 const NOT_FOUND = 404;
@@ -48,12 +47,9 @@ export function contentTypeOf(path: string): string {
 export async function startPageServer(root: string): Promise<PageServer> {
   const server = createServer((request, response) => void respond(root, request, response));
 
-  await new Promise<void>((listening) => server.listen(0, LOOPBACK, listening));
+  const port = await listenOnLoopback(server, 0);
 
-  return {
-    origin: `http://${LOOPBACK}:${(server.address() as AddressInfo).port}`,
-    close: () => new Promise<void>((closed) => (server.closeAllConnections(), server.close(() => closed()))),
-  };
+  return { origin: `http://${LOOPBACK}:${port}`, close: () => closeServer(server) };
 }
 
 async function respond(root: string, request: IncomingMessage, response: ServerResponse): Promise<void> {

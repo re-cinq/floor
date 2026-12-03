@@ -1,16 +1,11 @@
 // Content-addressed bytes behind every `file` item (docs/api_sketch.md, "Blobs"): a Postgres bytea store, sha256 the primary key.
 
-import { createHash } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { enforce } from "@re-cinq/floor-assembly-lines";
+import { BYTES_PER_MIB, MAX_BLOB_BYTES, blobHashOf, enforce } from "@re-cinq/floor-assembly-lines";
 
-const BYTES_PER_KIB = 1024;
-const KIB_PER_MIB = 1024;
-const BYTES_PER_MIB = KIB_PER_MIB * BYTES_PER_KIB;
-const MAX_BLOB_MIB = 64;
 const MAX_ARCHIVE_MIB = 256;
-export const MAX_BLOB_BYTES = MAX_BLOB_MIB * BYTES_PER_MIB;
 export const MAX_ARCHIVE_BYTES = MAX_ARCHIVE_MIB * BYTES_PER_MIB;
+export { MAX_BLOB_BYTES };
 
 export interface Blob {
   hash: string;
@@ -42,7 +37,7 @@ export class BlobsStore {
   }
 
   private async store(bytes: Buffer, contentType?: string): Promise<{ hash: string; size: number }> {
-    const hash = `sha256-${createHash("sha256").update(bytes).digest("hex")}`;
+    const hash = blobHashOf(bytes);
 
     await this.deps.connection.query(
       `insert into blobs (hash, bytes, size, content_type) values ($1, $2, $3, $4) on conflict (hash) do nothing`,

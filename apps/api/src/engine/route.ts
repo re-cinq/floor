@@ -1,6 +1,7 @@
 // Pure: what one claimed event asks the floor to do, read from its name and payload alone.
 import { z } from "zod";
 import type { FloorEvent, Report, RunRef } from "@floor/store";
+import { reportedPayloadSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { issuesOf } from "../parse.js";
 
 export type Route =
@@ -9,17 +10,6 @@ export type Route =
   | { kind: "holding"; clusterId: string; definitionId: string; body: Record<string, unknown> }
   | { kind: "outside" }
   | { kind: "invalid"; reason: string };
-
-const reportedPayload = z.object({
-  visitId: z.uuid(),
-  worker: z.string().optional(),
-  report: z.object({
-    outcome: z.string().min(1),
-    produced: z.record(z.string(), z.string()).optional(),
-    sessionRef: z.string().optional(),
-    error: z.string().optional(),
-  }),
-});
 
 export const AGENT_DEFINITION_REPORTED = "agent_definition.reported";
 
@@ -50,7 +40,7 @@ export function routeEvent(event: Pick<FloorEvent, "name" | "payload">): Route {
 
 // Shared with the door that takes a report, so a malformed one is refused in the same words either way.
 export function routeReported(payload: unknown): Extract<Route, { kind: "report" | "invalid" }> {
-  const parsed = reportedPayload.safeParse(payload);
+  const parsed = reportedPayloadSchema.safeParse(payload);
 
   if (!parsed.success) return { kind: "invalid", reason: `station_run.reported: ${reasonOf(parsed.error)}` };
 

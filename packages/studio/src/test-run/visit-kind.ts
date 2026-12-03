@@ -1,7 +1,7 @@
-// What opening a node of the line means in a local test run: an agent runs, a person stands in, or nothing happens.
+// What opening a node of the line means in a local test run: an agent runs, a service runs, a person stands in, or nothing happens.
 import { nodeAt, stationOfNode, type TestLine } from "./test-line.js";
 
-export type VisitKind = "agent" | "stand-in" | "marker";
+export type VisitKind = "agent" | "service" | "stand-in" | "marker";
 
 export function visitKindOf(line: TestLine, nodeId: string): VisitKind {
   const node = nodeAt(line, nodeId);
@@ -10,5 +10,11 @@ export function visitKindOf(line: TestLine, nodeId: string): VisitKind {
     return "marker";
   }
 
-  return stationOfNode(line, node).kind === "agent" ? "agent" : "stand-in";
+  const stationKind = stationOfNode(line, node).kind;
+
+  return stationKind === "agent" || stationKind === "service" ? stationKind : "stand-in";
+}
+
+export function waitsForAnswer(kind: VisitKind): boolean {
+  return kind === "stand-in" || kind === "service";
 }

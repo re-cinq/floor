@@ -184,6 +184,22 @@ describe("layoutWithElk", () => {
     expect(centreYOf(exit) - centreYOf(entry)).toBeGreaterThan(60);
   });
 
+  it("draws feature planning wider than tall in an 8:1 box and taller than wide in a 1:3 box", async () => {
+    const shapeOf = async (boxAspect: number) => {
+      const { contentBox } = await layoutWithElk(featurePlanningDefinition, undefined, { boxAspect });
+
+      return contentBox.maxX / contentBox.maxY > 1 ? "wide" : "tall";
+    };
+
+    expect({ wideBox: await shapeOf(8), tallBox: await shapeOf(1 / 3) }).toEqual({ wideBox: "wide", tallBox: "tall" });
+  });
+
+  it("draws feature planning taller in a 600 px wide box than in a 3000 px wide one", async () => {
+    const heightIn = async (boxWidth: number) => (await layoutWithElk(featurePlanningDefinition, undefined, { boxWidth })).contentBox.maxY;
+
+    expect(await heightIn(600)).toBeGreaterThan(await heightIn(3000));
+  });
+
   it("calls push to open-pr on the right-to-left row of feature planning a forward edge", async () => {
     const { edges } = await layoutWithElk(featurePlanningDefinition);
 

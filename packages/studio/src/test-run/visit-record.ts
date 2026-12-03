@@ -11,6 +11,7 @@ export interface VisitRecord {
   station: string | null;
   iteration: number;
   mode: VisitMode;
+  worker?: string;
   openedAt: string;
   reportedAt: string;
   durationMs: number;
@@ -23,7 +24,7 @@ export interface VisitRecord {
 }
 
 export function visitRecordOf(line: TestLine, visit: VisitState, { outcome, produced, error }: Report): VisitRecord {
-  const { id, nodeId, station, iteration, kind, openedAt, agentDurationMs, costUsd } = visit;
+  const { id, nodeId, station, iteration, kind, openedAt, agentDurationMs, costUsd, answeredBy } = visit;
   const reportedAt = visit.reportedAt as string;
   const next = selectEdge(walkGraphOfLine(line), nodeId, outcome)?.to;
 
@@ -32,12 +33,12 @@ export function visitRecordOf(line: TestLine, visit: VisitState, { outcome, prod
     node: nodeId,
     station,
     iteration,
-    mode: modeOf(kind),
+    mode: answeredBy ? "worker" : modeOf(kind),
     openedAt,
     reportedAt,
     durationMs: wallTimeOf(openedAt, reportedAt),
     outcome,
-    ...statedOnly({ agentDurationMs, costUsd, produced, error, next }),
+    ...statedOnly({ worker: answeredBy?.worker, agentDurationMs, costUsd, produced, error, next }),
   };
 }
 
@@ -45,7 +46,7 @@ export function wallTimeOf(openedAt: string, reportedAt: string): number {
   return Date.parse(reportedAt) - Date.parse(openedAt);
 }
 
-type OptionalRecordField = "agentDurationMs" | "costUsd" | "produced" | "error" | "next";
+type OptionalRecordField = "worker" | "agentDurationMs" | "costUsd" | "produced" | "error" | "next";
 type MaybeStated = { [Field in OptionalRecordField]: VisitRecord[Field] | undefined };
 
 function statedOnly(optional: MaybeStated): Partial<MaybeStated> {

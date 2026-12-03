@@ -43,6 +43,18 @@ describe("GET /blobs/:hash, with a visit's token", () => {
     expect(response.statusCode).toBe(404);
   });
 
+  it("answers 404 for a held blob when the visit is a marker with no brief", async () => {
+    const visit = await visitGiven("the spec");
+    const { visit: marker } = await deps().runs.openVisit((await deps().runs.visit(visit.visitId))!.runId, "done", 1);
+    const token = mintVisitToken(marker.id, DEADLINE, VISIT_TOKEN_SECRET);
+    const response = await injectJson(server(), { method: "GET", url: `/blobs/${visit.given}`, headers: { authorization: `Bearer ${token}` } });
+
+    expect({ statusCode: response.statusCode, body: response.result }).toEqual({
+      statusCode: 404,
+      body: { type: "about:blank", title: "Not Found", status: 404, detail: `no blob "${visit.given}"` },
+    });
+  });
+
   it("reads a file the visit has itself uploaded", async () => {
     const visit = await visitGiven("the spec");
 

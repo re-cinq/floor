@@ -1,6 +1,6 @@
 import styles from "./screens.module.css";
 import type { TestReadResult } from "@/socket/studio-connection";
-import { costWording, outcomeWording, timeWording, totalOf } from "./test-visit-wording";
+import { costWording, dispatchWording, outcomeWording, timeWording, totalOf } from "./test-visit-wording";
 
 export default function VisitTable({ visits, runStatus, openVisitFolder }: { visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void }) {
   return (
@@ -32,7 +32,10 @@ function VisitRow({ visit, runStatus, openVisitFolder }: { visit: TestReadResult
     <tr>
       <td>{visit.id}</td>
       <td>{visit.nodeId}</td>
-      <td>{outcomeWording(visit, runStatus)}</td>
+      <td>
+        {outcomeWording(visit, runStatus)}
+        <span className={styles.dispatch}>{dispatchWording(visit.dispatch)}</span>
+      </td>
       <td>{timeWording(visit)}</td>
       <td>{costWording(visit.costUsd)}</td>
       <td>
