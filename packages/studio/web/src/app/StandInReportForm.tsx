@@ -41,7 +41,7 @@ export default function StandInReportForm({ outcome, description, fields, report
 
 type ReportFieldsProps = { fields: ReportField[]; entered: Produced; picked: Produced; setEntered: (entered: Produced) => void; setPicked: (picked: Produced) => void; listFolder: ListFolder | undefined };
 
-function ReportFields({ fields, entered, picked, setEntered, setPicked, listFolder }: ReportFieldsProps) {
+export function ReportFields({ fields, entered, picked, setEntered, setPicked, listFolder }: ReportFieldsProps) {
   return fields.map((field) => (
     <Fragment key={field.name}>
       <EnteredField field={field} value={entered[field.name] ?? ""} onChange={(value) => setEntered({ ...entered, [field.name]: value })} />
