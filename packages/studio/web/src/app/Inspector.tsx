@@ -27,13 +27,13 @@ export interface InspectorActions {
 }
 
 /** The node inspector's place. It names the selected node and its station and offers its tabs. */
-export default function Inspector({ node, actions = {}, onClose }: { node: NodeView | undefined; actions?: InspectorActions; onClose?: () => void }) {
+export default function Inspector({ node, actions = {}, onClose }: { node: NodeView; actions?: InspectorActions; onClose?: () => void }) {
   const [pressedTab, setPressedTab] = useState<string>();
   const tabChoice = actions.tabChoice ?? { tab: pressedTab, choose: setPressedTab };
 
   return (
-    <InspectorSheet label="Node inspector" heading="node" title={node && <NodeTitle node={node} />} onClose={onClose}>
-      {node ? <NodeTabs key={node.id} node={node} actions={actions} tabChoice={tabChoice} /> : <p className="muted">Select a node in the graph to inspect it.</p>}
+    <InspectorSheet label="Node inspector" heading="node" title={<NodeTitle node={node} />} onClose={onClose}>
+      <NodeTabs key={node.id} node={node} actions={actions} tabChoice={tabChoice} />
     </InspectorSheet>
   );
 }

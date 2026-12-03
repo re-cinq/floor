@@ -105,5 +105,5 @@ function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: 
 function outcomeLineFor(visit: VisitRow, station: LineView["nodes"][number]): string | undefined {
   const outcome = visit.report?.outcome;
 
-  return outcomeLineOf(outcome, station.outcomeDescriptions?.[outcome ?? ""]);
+  return outcome === undefined ? undefined : outcomeLineOf(outcome, station.outcomeDescriptions?.[outcome]);
 }
