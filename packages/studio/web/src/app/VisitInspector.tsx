@@ -17,6 +17,7 @@ import type { LineView } from "@protocol";
 type VisitRow = TestReadResult["visits"][number];
 
 export interface Answering {
+  stationId: string;
   actions: StandInAction[];
   report: ReportOutcome;
   sendEvent: SendEvent;
@@ -41,13 +42,12 @@ export default function VisitInspector({ run, folder, visit, station, controls, 
 
   return (
     <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} onClose={onClose}>
-      <InspectorBody station={station} controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} />
+      <InspectorBody controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} />
     </InspectorSheet>
   );
 }
 
 interface InspectorBodyProps {
-  station: LineView["nodes"][number];
   controls: TestRunControls | undefined;
   answer: VisitAnswer;
   visit: VisitRow;
@@ -58,7 +58,7 @@ interface InspectorBodyProps {
   answering: Answering | undefined;
 }
 
-function InspectorBody({ station, controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering }: InspectorBodyProps) {
+function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering }: InspectorBodyProps) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
   return (
@@ -66,17 +66,17 @@ function InspectorBody({ station, controls, answer, visit, outcomeLine, visits, 
       <Pane title="What went in">
         <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <VisitPrompt text={answer.detail.prompt} cut={answer.detail.promptCut} />, Transcript: answer.detail.transcript && <VisitTranscript lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
       </Pane>
-      <OutcomePane controls={controls} visit={visit} stationId={station.station} answering={answering} cameOut={<CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
+      <OutcomePane controls={controls} visit={visit} answering={answering} cameOut={<CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
     </div>
   );
 }
 
-function OutcomePane({ controls, visit, stationId, answering, cameOut }: { controls: TestRunControls | undefined; visit: VisitRow; stationId: string | undefined; answering: Answering | undefined; cameOut: ReactNode }) {
+function OutcomePane({ controls, visit, answering, cameOut }: { controls: TestRunControls | undefined; visit: VisitRow; answering: Answering | undefined; cameOut: ReactNode }) {
   if (!answering) return cameOut;
 
   return (
     <Pane title="What came out">
-      <AnswerTabs key={visit.id} controls={controls} visit={visit} stationId={stationId ?? ""} answering={answering} />
+      <AnswerTabs key={visit.id} controls={controls} visit={visit} answering={answering} />
     </Pane>
   );
 }
@@ -84,13 +84,13 @@ function OutcomePane({ controls, visit, stationId, answering, cameOut }: { contr
 interface AnswerTabsProps {
   controls: TestRunControls | undefined;
   visit: VisitRow;
-  stationId: string;
   answering: Answering;
 }
 
-function AnswerTabs({ controls, visit, stationId, answering }: AnswerTabsProps) {
+function AnswerTabs({ controls, visit, answering }: AnswerTabsProps) {
+  const { stationId, ...formTools } = answering;
   const answer = useAnswer(answering.actions);
-  const form = <AnswerForm {...answering} answer={answer} />;
+  const form = <AnswerForm {...formTools} answer={answer} />;
   if (visit.kind !== "service") return form;
 
   const eventJson = <EventJsonTab controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} answer={answer} nodeId={visit.nodeId} stationId={stationId} />;

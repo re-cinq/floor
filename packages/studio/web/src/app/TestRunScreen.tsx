@@ -89,7 +89,7 @@ function SelectedVisitInspector({ line, run, state, selectedVisit, controls, rep
   const visit = visitOf(state, selectedVisit);
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
 
-  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} answering={answeringOf(state, visit, { report, sendEvent, listFolder: controls?.listFolder })} />;
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} answering={answeringOf(state, visit, station?.station, { report, sendEvent, listFolder: controls?.listFolder })} />;
 }
 
 interface AnsweringTools {
@@ -98,11 +98,11 @@ interface AnsweringTools {
   listFolder: ListFolder | undefined;
 }
 
-function answeringOf(state: TestReadResult | undefined, visit: TestReadResult["visits"][number] | undefined, { report, sendEvent, listFolder }: AnsweringTools): Answering | undefined {
+function answeringOf(state: TestReadResult | undefined, visit: TestReadResult["visits"][number] | undefined, stationId: string | undefined, { report, sendEvent, listFolder }: AnsweringTools): Answering | undefined {
   const actions = visit && offeredTo(state, visit.id);
-  if (!visit || !actions?.length) return undefined;
+  if (!visit || !stationId || !actions?.length) return undefined;
 
-  return { actions, report: (answer: StandInAnswer) => report(visit.id, answer), sendEvent, listFolder };
+  return { stationId, actions, report: (answer: StandInAnswer) => report(visit.id, answer), sendEvent, listFolder };
 }
 
 function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
