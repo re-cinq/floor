@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
+import { costWording, nextVisitOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
 
 describe("outcomeWording", () => {
   it.each([
@@ -43,5 +43,23 @@ describe("runRelative", () => {
     { name: "keeps a path as given when the run folder is unknown", folder: undefined, value: "runs/abc/draft.md" },
   ])("$name", ({ folder, value }) => {
     expect(runRelative(folder, value)).toBe(value);
+  });
+});
+
+describe("nextVisitOf", () => {
+  const loop = [
+    { id: "001-write-1", nodeId: "write" },
+    { id: "002-review-1", nodeId: "review" },
+    { id: "003-write-2", nodeId: "write" },
+    { id: "004-review-2", nodeId: "review" },
+  ] as unknown as Parameters<typeof nextVisitOf>[0];
+
+  it.each([
+    { name: "returns undefined when the walk ended with no next node", from: "001-write-1", nextNode: undefined, expected: undefined },
+    { name: "returns undefined when the run has not opened the next node yet", from: "001-write-1", nextNode: "publish", expected: undefined },
+    { name: "returns 004-review-2 not 002-review-1 when looping from 003-write-2 to review", from: "003-write-2", nextNode: "review", expected: "004-review-2" },
+    { name: "returns undefined when the given visit is the last one", from: "004-review-2", nextNode: "review", expected: undefined },
+  ])("$name", ({ from, nextNode, expected }) => {
+    expect(nextVisitOf(loop, { id: from }, nextNode)?.id).toEqual(expected);
   });
 });
