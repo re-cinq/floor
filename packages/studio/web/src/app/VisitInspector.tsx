@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
 import AnswerForm from "./AnswerForm";
+import EventJsonTab from "./EventJsonTab";
 import type { ListFolder } from "./PathPicker";
 import type { ReportOutcome, SendEvent, StandInAction } from "./stand-in-report";
 import RunTranscript from "./RunTranscript";
@@ -62,17 +63,18 @@ function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVis
       <Pane title="What went in">
         <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <VisitPrompt text={answer.detail.prompt} cut={answer.detail.promptCut} />, Transcript: answer.detail.transcript && <VisitTranscript lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
       </Pane>
-      <OutcomePane visitId={visit.id} answering={answering} cameOut={<CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
+      <OutcomePane visit={visit} answering={answering} cameOut={<CameOut outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
     </div>
   );
 }
 
-function OutcomePane({ visitId, answering, cameOut }: { visitId: string; answering: Answering | undefined; cameOut: ReactNode }) {
+function OutcomePane({ visit, answering, cameOut }: { visit: VisitRow; answering: Answering | undefined; cameOut: ReactNode }) {
   if (!answering) return cameOut;
+  const form = <AnswerForm key={visit.id} {...answering} />;
 
   return (
     <Pane title="What came out">
-      <AnswerForm key={visitId} {...answering} />
+      {visit.kind === "service" ? <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": <EventJsonTab /> }} /> : form}
     </Pane>
   );
 }
