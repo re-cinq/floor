@@ -20,7 +20,7 @@ npx @re-cinq/floor-studio .
 
 From elsewhere, give its path.
 
-Studio opens in the browser, or open the printed URL. Ctrl+C stops it.
+Studio opens in the browser, or at the printed URL. Ctrl+C stops it.
 
 ## Options
 
@@ -35,13 +35,13 @@ Exit codes: 0 on `--help`, 1 for a missing directory, 2 for a bad argument.
 
 ## Running a station
 
-The Run tab takes a value for each need, a working folder and a permission (`acceptEdits` or `bypass`, as in the pod). Preview shows the exact prompt and command and what blocks the run. The transcript streams live and ends with the outcome, the produces and the lit edge.
+The Run tab takes a value for each need, a working folder and a permission (`acceptEdits` or `bypass`, as in the pod). Preview shows the exact prompt and command and what blocks the run. The transcript streams live and ends with the outcome, produces and lit edge.
 
 Runs and typed needs are kept in `.floor-studio/` in the collection; it ignores itself in git.
 
 ## Testing a whole line
 
-Start, on New run under Runs, tests the line as saved on disk. Its start screen shows the bag at start with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
+Start, on New run under Runs, tests the line as saved on disk. Its start screen shows the bag with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
 
 A station Studio cannot run waits for you in the Inspector: pick an outcome, fill its fields, press Report (Send for answering events). A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and outcome descriptions show under their choice:
 
@@ -61,6 +61,6 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-Under the graph, the run screen lists each visit with its outcome and cost, marks the current one, and shows the growing bag. Select a visit, by row or graph node, to open an Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit). It then follows the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
+Under the graph, the run screen lists each visit with its outcome and cost, marks the current one, shows the growing bag, and opens the run or visit folder. Select a visit, by row or graph node, to open an Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit). It then follows the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
 
-A line with a `kind: service` station also shows a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up. Its Event JSON tab shows the body your worker posts, matching the Fields tab and checked as you type, to send or copy as curl.
+A line with a `kind: service` station also shows a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up. Its Event JSON tab shows the body your worker posts, matching Fields and checked as you type, to send or copy as curl.
