@@ -122,6 +122,17 @@ describe("startStudio", () => {
     expect(await refusalStatus(url, { token, origin: "https://evil.example" })).toBe(403);
   });
 
+  it("answers a plain HTTP GET with 426, text/plain and a note to open a socket", async () => {
+    const { url } = await started();
+    const response = await fetch(url.replace(/^ws:/, "http:"), { signal: AbortSignal.timeout(5000) });
+
+    expect({ status: response.status, contentType: response.headers.get("content-type"), body: await response.text() }).toEqual({
+      status: 426,
+      contentType: "text/plain",
+      body: "this is a WebSocket backend: open a socket with the launch token\n",
+    });
+  });
+
   it("accepts a socket from an allowed origin with the token", async () => {
     const { url, token } = await started([PAGE]);
     const client = await openClient(url, { token, origin: PAGE });
