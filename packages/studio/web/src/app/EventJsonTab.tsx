@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { eventTextOf, exampleEventOf } from "./event-json";
+import { eventTextOf, exampleEventOf, type ReportAction } from "./event-json";
 import type { StandInAction } from "./stand-in-report";
 import styles from "./line.module.css";
 
@@ -11,10 +11,10 @@ interface EventJsonTabProps {
 export default function EventJsonTab({ floorVisitId, actions }: EventJsonTabProps) {
   if (floorVisitId === undefined) return <p>Waiting for the test floor to queue this visit.</p>;
 
-  return <EventJsonEditor floorVisitId={floorVisitId} firstAction={actions[0]} />;
+  return <EventJsonEditor floorVisitId={floorVisitId} firstAction={actions.find((action): action is ReportAction => action.kind === "report")} />;
 }
 
-function EventJsonEditor({ floorVisitId, firstAction }: { floorVisitId: string; firstAction: StandInAction | undefined }) {
+function EventJsonEditor({ floorVisitId, firstAction }: { floorVisitId: string; firstAction: ReportAction | undefined }) {
   const [text, setText] = useState(firstAction ? eventTextOf(exampleEventOf(floorVisitId, firstAction)) : "");
 
   return (
