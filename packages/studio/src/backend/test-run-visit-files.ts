@@ -11,6 +11,7 @@ import { parseJsonText } from "./parse-json-text.js";
 import { jsonFileText } from "./test-run-folder.js";
 
 const VISIT_FILE = "visit.json";
+const INPUTS_FILE = "inputs.json";
 const PROMPT_FILE = "prompt.md";
 const TRANSCRIPT_FILE = "transcript.jsonl";
 
@@ -27,11 +28,13 @@ export function writeVisitRecord(runFolder: string, record: VisitRecord): Promis
 }
 
 export function writeVisitInputs(runFolder: string, visitId: string, needs: Readonly<Record<string, string>>): Promise<void> {
-  return writeVisitFile(runFolder, visitId, "inputs.json", jsonFileText(needs));
+  return writeVisitFile(runFolder, visitId, INPUTS_FILE, jsonFileText(needs));
 }
 
 export async function readVisitInputs(runFolder: string, visitId: string): Promise<Record<string, string>> {
-  return JSON.parse(await readFile(join(visitFolderOf(runFolder, visitId), "inputs.json"), "utf8")) as Record<string, string>;
+  const text = await readFile(join(visitFolderOf(runFolder, visitId), INPUTS_FILE), "utf8").catch(() => undefined);
+
+  return (text === undefined ? null : parseJsonText<Record<string, string>>(text)) ?? {};
 }
 
 export async function readVisitGiven(runFolder: string, visitId: string, bag: readonly BagEntry[]): Promise<GivenNeed[]> {

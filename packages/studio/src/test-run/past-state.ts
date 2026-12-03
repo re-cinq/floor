@@ -9,15 +9,16 @@ import type { VisitRecord } from "./visit-record.js";
 
 interface PastFiles {
   records: Record<string, VisitRecord>;
+  needs: Record<string, Record<string, string>>;
   line?: TestLine;
 }
 
 type OpenedVisit = Extract<TimelineEntry, { type: "visit_opened" }>;
 
-export function pastStateOf(folder: string, summary: RunSummary, timeline: TimelineEntry[], { records, line }: PastFiles): TestRunState {
+export function pastStateOf(folder: string, summary: RunSummary, timeline: TimelineEntry[], { records, needs, line }: PastFiles): TestRunState {
   const settled = summary.status === "settled";
   const opened = timeline.filter((entry): entry is OpenedVisit => entry.type === "visit_opened");
-  const visits = opened.map((entry) => visitOf(entry, records[entry.visit]));
+  const visits = opened.map((entry) => visitOf(entry, records[entry.visit], needs[entry.visit] ?? {}));
 
   return {
     folder,
@@ -30,14 +31,14 @@ export function pastStateOf(folder: string, summary: RunSummary, timeline: Timel
   };
 }
 
-function visitOf({ visit, node, iteration, at: openedAt, mode }: OpenedVisit, record: VisitRecord | undefined): VisitState {
+function visitOf({ visit, node, iteration, at: openedAt, mode }: OpenedVisit, record: VisitRecord | undefined, needs: Record<string, string>): VisitState {
   return {
     id: visit,
     nodeId: node,
     iteration,
     station: record?.station ?? null,
     kind: mode === "local" ? "agent" : "stand-in",
-    needs: {},
+    needs,
     openedAt,
     report: record ? { outcome: record.outcome, produced: record.produced, error: record.error } : null,
     ...(record && { reportedAt: record.reportedAt, agentDurationMs: record.agentDurationMs, costUsd: record.costUsd }),
