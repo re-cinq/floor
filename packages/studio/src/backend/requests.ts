@@ -40,7 +40,7 @@ export interface StudioContext {
   /** The test floor's queue: a service visit's dispatch waits there for the user's own worker. */
   testFloor: DispatchQueue;
   /** Where the test floor is serving; absent while it is not. */
-  floorConnection?: { url: string; token: string };
+  floorConnection?: { url: string; token: string; timeoutMs?: number };
   /** Sends a frame to every open socket. */
   broadcast(frame: ServerFrame): void;
   /** Opens a folder in the desktop's file manager. */

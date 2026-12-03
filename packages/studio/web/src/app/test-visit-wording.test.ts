@@ -112,6 +112,10 @@ describe("visitMetaOf", () => {
     expect(visitMetaOf({ id: "001-review-1" }, { kind: "human", station: "review", description: undefined })).toEqual("Visit 1 · you stand in for review");
   });
 
+  it("names an agent station and its description in visit 2's meta line", () => {
+    expect(visitMetaOf({ id: "002-write-1" }, { kind: "agent", station: "write", description: "Drafts the post." })).toEqual("Visit 2 · agent write · Drafts the post.");
+  });
+
   it("names a service station's worker in 1's meta line", () => {
     expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: undefined })).toEqual("Visit 1 · worker of hello");
   });

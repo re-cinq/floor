@@ -1,4 +1,6 @@
+import { createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
+import { closeServer, LOOPBACK, listenOnLoopback } from "../shell/loopback-server.js";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 import { floorHarness, knownVisits, SERVICE_TOKEN, WAITING_VISIT_ID } from "./test-floor.fixtures.js";
@@ -57,6 +59,16 @@ describe("floor.post", () => {
 
     expect(answer).toEqual({ id: "p6", type: "refused", reason: `cannot reach the test floor at ${closedUrl}: fetch failed` });
   });
+
+  it("refuses with the abort message when the floor accepts the connection and never answers", async () => {
+    const silentFloor = createServer();
+    const silentUrl = `http://${LOOPBACK}:${await listenOnLoopback(silentFloor, 0)}`;
+
+    const answer = await answerFrame(JSON.stringify({ id: "p7", type: "floor.post", text: "{}" }), { ...IDLE_CONTEXT, floorConnection: { url: silentUrl, token: SERVICE_TOKEN, timeoutMs: 50 } });
+    await closeServer(silentFloor);
+
+    expect(answer).toEqual({ id: "p7", type: "refused", reason: `cannot reach the test floor at ${silentUrl}: The operation was aborted due to timeout` });
+  }, 1000);
 
   it("refuses the frame when its text is not a string", async () => {
     const answer = await answerFrame(JSON.stringify({ id: "p5", type: "floor.post", text: 5 }), IDLE_CONTEXT);

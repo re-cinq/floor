@@ -15,7 +15,7 @@ export const floorPostHandler: Handler<FloorPostRequest> = {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${floorConnection.token}` },
       body: text,
-      signal: AbortSignal.timeout(FLOOR_POST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(floorConnection.timeoutMs ?? FLOOR_POST_TIMEOUT_MS),
     }).catch((error: Error) => {
       throw new Error(`cannot reach the test floor at ${floorConnection.url}: ${error.message}`);
     });
