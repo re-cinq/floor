@@ -8,8 +8,14 @@ export function overlayOf(visits: TestReadResult["visits"], runStatus: TestReadR
   };
 }
 
-export function waitingOf(state: TestReadResult | undefined): Record<string, string> {
-  const waitingVisits = (state?.visits ?? []).filter((visit) => (state?.actions[visit.id] ?? []).length > 0);
+export function waitingVisitsOf(state: TestReadResult | undefined): TestReadResult["visits"] {
+  return (state?.visits ?? []).filter((visit) => (state?.actions[visit.id] ?? []).length > 0);
+}
 
-  return Object.fromEntries(waitingVisits.map((visit) => [visit.nodeId, WAITING_LABEL]));
+export function waitingOf(state: TestReadResult | undefined): Record<string, string> {
+  return Object.fromEntries(waitingVisitsOf(state).map((visit) => [visit.nodeId, WAITING_LABEL]));
+}
+
+export function firstWaitingVisitIdOf(state: TestReadResult | undefined): string | undefined {
+  return waitingVisitsOf(state)[0]?.id;
 }

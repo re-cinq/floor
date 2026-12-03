@@ -11,10 +11,11 @@ import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
 import VisitInspector from "./VisitInspector";
 import { useCloseOnEscape } from "./use-close-on-escape";
+import { useSelectWaitingVisit } from "./use-select-waiting-visit";
 import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
-import { overlayOf, waitingOf } from "./run-overlay";
+import { overlayOf, waitingOf, waitingVisitsOf } from "./run-overlay";
 import { latestVisitOf, visitOf } from "./test-visit-wording";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
@@ -32,7 +33,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
   const closeVisit = () => onSelectVisit(undefined);
   useCloseOnEscape(closeVisit);
   const { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder } = useTestRun(controls, run);
-
+  useSelectWaitingVisit(state, selectedVisit, onSelectVisit);
 
   return (
     <div className={`${styles.screen} ${styles.testRun}`}>
@@ -149,7 +150,7 @@ function runStatus(state: TestReadResult | undefined): string | undefined {
 }
 
 function WaitingForYou({ line, state, report, sendEvent, listFolder }: { line: LineView; state: TestReadResult | undefined; report: ReportVisit; sendEvent: SendEvent; listFolder: ListFolder | undefined }) {
-  const waiting = (state?.visits ?? []).filter((visit) => offeredTo(state, visit.id).length > 0);
+  const waiting = waitingVisitsOf(state);
   if (waiting.length === 0) return null;
 
   return (
