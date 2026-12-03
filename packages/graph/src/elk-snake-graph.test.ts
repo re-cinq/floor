@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ElkNode } from "elkjs/lib/elk-api";
-import { anchoredRowsOf, columnsOf, rowsOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
+import { anchoredRowsOf, aspectBucketOf, columnsOf, columnsPerRowFor, rowShapeOf, rowsOf, widthBucketOf, snakeGraphOf, wrappedRowsOf } from "./elk-snake-graph";
 import { elkGraphOf } from "./elk-graph";
 import { markerLine } from "./metro/line.fixtures";
 
@@ -67,6 +67,110 @@ describe("rowsOf", () => {
 
   it("splits a 6-column line at 5 per row into two rows of 3", () => {
     expect(rowsOf(6, 5)).toEqual([0, 0, 0, 1, 1, 1]);
+  });
+});
+
+describe("columnsPerRowFor", () => {
+  const thirteenColumns = { columnCount: 13, columnWidth: 200, rowHeight: 100 };
+
+  it("puts 7 of 13 columns in a row of an 8:1 box, two rows", () => {
+    expect(columnsPerRowFor({ ...thirteenColumns, boxAspect: 8 })).toEqual(7);
+  });
+
+  it("puts 3 of 13 columns in a row of a square box, five rows", () => {
+    expect(columnsPerRowFor({ ...thirteenColumns, boxAspect: 1 })).toEqual(3);
+  });
+
+  it("keeps 5 columns per row when the box is not measured", () => {
+    expect(columnsPerRowFor(thirteenColumns)).toEqual(5);
+  });
+
+  it("puts 7 of 13 200 px columns in a row of a 1400 px wide box, two rows", () => {
+    expect(columnsPerRowFor({ ...thirteenColumns, boxWidth: 1400 })).toEqual(7);
+  });
+
+  it("splits 13 columns into three even rows of 5 in a 1000 px wide box", () => {
+    expect(columnsPerRowFor({ ...thirteenColumns, boxWidth: 1000 })).toEqual(5);
+  });
+
+  it("puts 1 column in a row of a box narrower than one column", () => {
+    expect(columnsPerRowFor({ ...thirteenColumns, boxWidth: 150 })).toEqual(1);
+  });
+
+  it("follows the box's width over its aspect when given both", () => {
+    expect(columnsPerRowFor({ ...thirteenColumns, boxWidth: 1400, boxAspect: 1 })).toEqual(7);
+  });
+
+  it("keeps a line of no width on one row of 13 in a 1000 px wide box", () => {
+    expect(columnsPerRowFor({ columnCount: 13, columnWidth: 0, rowHeight: 0, boxWidth: 1000 })).toEqual(13);
+  });
+
+  it("keeps 5 columns per row for a line with no columns in a measured square box", () => {
+    expect(columnsPerRowFor({ columnCount: 0, columnWidth: 0, rowHeight: 0, boxAspect: 1 })).toEqual(5);
+  });
+
+  it("keeps 5 columns per row for a line with no columns in a 1000 px wide box", () => {
+    expect(columnsPerRowFor({ columnCount: 0, columnWidth: 0, rowHeight: 0, boxWidth: 1000 })).toEqual(5);
+  });
+
+  it("keeps a line of no size on one row of 13", () => {
+    expect(columnsPerRowFor({ columnCount: 13, columnWidth: 0, rowHeight: 0, boxAspect: 1 })).toEqual(13);
+  });
+
+  it("keeps a 1-column line at 1 per row in any box", () => {
+    expect(columnsPerRowFor({ columnCount: 1, columnWidth: 200, rowHeight: 100, boxAspect: 1 / 8 })).toEqual(1);
+  });
+});
+
+describe("rowShapeOf", () => {
+  const threeColumns = new Map([["plan", 0], ["code", 1], ["test", 2]]);
+
+  it("measures a 600x100 one-row line of 3 columns as 200 wide columns on a 100 tall row", () => {
+    expect(rowShapeOf({ id: "root", width: 600, height: 100 }, threeColumns, { boxAspect: 2 })).toEqual({ columnCount: 3, columnWidth: 200, rowHeight: 100, boxAspect: 2 });
+  });
+
+  it("measures a line ELK gave no size as 0 wide columns on a 0 tall row", () => {
+    expect(rowShapeOf({ id: "root" }, threeColumns)).toEqual({ columnCount: 3, columnWidth: 0, rowHeight: 0 });
+  });
+});
+
+describe("widthBucketOf", () => {
+  it("rounds a 1013 px wide box down to 1000", () => {
+    expect(widthBucketOf({ width: 1013, height: 50 })).toEqual(1000);
+  });
+
+  it("puts 1039 px in the same bucket as 1000 px", () => {
+    expect(widthBucketOf({ width: 1039, height: 50 })).toEqual(widthBucketOf({ width: 1000, height: 50 }));
+  });
+
+  it("returns undefined for a box not measured yet", () => {
+    expect(widthBucketOf(null)).toBeUndefined();
+  });
+
+  it("returns undefined for a box with no width", () => {
+    expect(widthBucketOf({ width: 0, height: 50 })).toBeUndefined();
+  });
+});
+
+describe("aspectBucketOf", () => {
+  it("rounds an 800x200 box to the 4:1 bucket", () => {
+    expect(aspectBucketOf({ width: 800, height: 200 })).toEqual(4);
+  });
+
+  it("puts 810x200 in the same bucket as 800x200", () => {
+    expect(aspectBucketOf({ width: 810, height: 200 })).toEqual(aspectBucketOf({ width: 800, height: 200 }));
+  });
+
+  it("returns undefined for a box not measured yet", () => {
+    expect(aspectBucketOf(null)).toBeUndefined();
+  });
+
+  it("returns undefined for a box with no width", () => {
+    expect(aspectBucketOf({ width: 0, height: 200 })).toBeUndefined();
+  });
+
+  it("returns undefined for a box with no height", () => {
+    expect(aspectBucketOf({ width: 800, height: 0 })).toBeUndefined();
   });
 });
 
