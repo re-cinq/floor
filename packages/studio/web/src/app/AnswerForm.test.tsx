@@ -30,6 +30,26 @@ describe("AnswerForm", () => {
     expect(screen.queryByRole("combobox", { name: "review_mode", description })).not.toBeNull();
   });
 
+  it("describes the review_feedback textbox with its description when the changes_requested radio is chosen", async () => {
+    const description = "What the author should change.";
+    const actions: StandInAction[] = [{ kind: "report", outcome: "changes_requested", fields: [{ ...reviewFeedback, description }], others: [] }];
+    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+
+    await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
+
+    expect(screen.queryByRole("textbox", { name: "review_feedback", description })).not.toBeNull();
+  });
+
+  it("describes the test_evidence (paste) textbox with its description when test_evidence is a file field", () => {
+    const description = "The test runner's output.";
+    const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: false, description };
+    const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [testEvidence], others: [] }];
+
+    render(<AnswerForm actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+
+    expect(screen.queryByRole("textbox", { name: "test_evidence (paste)", description })).not.toBeNull();
+  });
+
   it("describes the changes_requested radio with the outcome's description when the action has one", () => {
     const description = "The draft needs another pass; say what to change.";
     const actions: StandInAction[] = [{ kind: "report", outcome: "changes_requested", description, fields: [reviewFeedback], others: [] }];
