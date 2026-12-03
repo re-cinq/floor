@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, latestVisitOf, nextVisitOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
+import { costWording, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -71,5 +71,15 @@ describe("latestVisitOf", () => {
     { name: "returns undefined when the run has no visits", visits: [], nodeId: "write", expected: undefined },
   ])("$name", ({ visits, nodeId, expected }) => {
     expect(latestVisitOf(visits, nodeId)?.id).toEqual(expected);
+  });
+});
+
+describe("outcomeLineOf", () => {
+  it.each([
+    { name: "returns success · The draft is written to draft.md. when success with that description", outcome: "success", description: "The draft is written to draft.md.", expected: "success · The draft is written to draft.md." },
+    { name: "returns success alone when success without description", outcome: "success", description: undefined, expected: "success" },
+    { name: "returns undefined when no outcome and no description", outcome: undefined, description: undefined, expected: undefined },
+  ])("$name", ({ outcome, description, expected }) => {
+    expect(outcomeLineOf(outcome, description)).toEqual(expected);
   });
 });

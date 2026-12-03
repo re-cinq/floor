@@ -86,3 +86,7 @@ export function nextVisitOf<Row extends Pick<Visit, "id" | "nodeId">>(visits: re
 
   return visits.slice(afterIndex).find((candidate) => candidate.nodeId === nextNode);
 }
+
+export function outcomeLineOf(outcome: string | undefined, description: string | undefined): string | undefined {
+  return outcome && [outcome, description].filter(Boolean).join(" · ");
+}

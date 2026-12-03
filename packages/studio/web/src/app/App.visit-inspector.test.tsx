@@ -78,12 +78,12 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("shows the outcome success under What came out when Visit 1, write is open", async () => {
+  it("shows the outcome success with its description The draft is written to draft.md. under What came out when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
       const cameOut = within(inspector).getByRole("region", { name: "What came out" });
 
-      expect(within(cameOut).getByText("success").textContent).toEqual("success");
+      expect(within(cameOut).getByText(/^success/).textContent).toEqual("success \u00b7 The draft is written to draft.md.");
     });
   }, 20_000);
 

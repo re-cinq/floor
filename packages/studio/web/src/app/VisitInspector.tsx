@@ -6,7 +6,7 @@ import styles from "./line.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
-import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf } from "./test-visit-wording";
+import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf } from "./test-visit-wording";
 import type { LineView } from "@protocol";
 
 type VisitRow = TestReadResult["visits"][number];
@@ -28,18 +28,18 @@ export default function VisitInspector({ run, folder, visit, station, controls, 
 
   return (
     <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} onClose={onClose}>
-      <InspectorBody answer={answer} visit={visit} visits={visits} folder={folder} onSelectVisit={onSelectVisit} />
+      <InspectorBody answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} />
     </InspectorSheet>
   );
 }
 
-function InspectorBody({ answer, visit, visits, folder, onSelectVisit }: { answer: VisitAnswer; visit: VisitRow; visits: readonly VisitRow[]; folder: string | undefined; onSelectVisit: (visit: string) => void }) {
+function InspectorBody({ answer, visit, outcomeLine, visits, folder, onSelectVisit }: { answer: VisitAnswer; visit: VisitRow; outcomeLine: string | undefined; visits: readonly VisitRow[]; folder: string | undefined; onSelectVisit: (visit: string) => void }) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
   return (
     <>
       <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p>, Transcript: answer.detail.transcript && <RunTranscript lines={answer.detail.transcript} /> }} />
-      <CameOut outcome={visit.report?.outcome} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
+      <CameOut outcomeLine={outcomeLine} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
     </>
   );
 }
@@ -50,14 +50,14 @@ function tabsOf(detail: VisitDetail): InspectorTab[] {
   return detail.transcript === undefined ? tabs : [...tabs, "Transcript"];
 }
 
-function CameOut({ outcome, produced, folder, nextVisit, onSelectVisit }: { outcome: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
+function CameOut({ outcomeLine, produced, folder, nextVisit, onSelectVisit }: { outcomeLine: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
   const headingId = useId();
   const values = Object.entries(produced).map(([name, value]) => ({ name, value: runRelative(folder, value) }));
 
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId}>What came out</h3>
-      {outcome && <p>{outcome}</p>}
+      {outcomeLine && <p>{outcomeLine}</p>}
       {values.length > 0 && <NamedValues values={values} />}
       {nextVisit && <button type="button" onClick={() => onSelectVisit(nextVisit.id)}>Next: {visitTitleOf(nextVisit)}</button>}
     </section>
@@ -79,4 +79,10 @@ function NamedValues({ values, valueClass }: { values: ReadonlyArray<{ name: str
       ))}
     </dl>
   );
+}
+
+function outcomeLineFor(visit: VisitRow, station: LineView["nodes"][number]): string | undefined {
+  const outcome = visit.report?.outcome;
+
+  return outcomeLineOf(outcome, station.outcomeDescriptions?.[outcome ?? ""]);
 }

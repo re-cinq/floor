@@ -40,6 +40,8 @@ stations:
     outcomes:
       - success
       - failed
+    outcome_descriptions:
+      success: The draft is written to draft.md.
     needs:
       - name: topic
         kind: value
