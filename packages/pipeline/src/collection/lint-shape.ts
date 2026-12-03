@@ -9,10 +9,12 @@ export const PIPELINE_RULES = [
   "ambiguous-edge",
   "dangling-edge",
   "dead-end",
+  "malformed-enum",
   "undeclared-agent",
   "undeclared-bag",
   "outcome-without-edge",
   "undeclared-outcome",
+  "undescribed-outcome",
   "unbounded-retry",
   "unkeyed-line",
   "unknown-key",
@@ -38,6 +40,7 @@ const bagItemSchema = z
     optional: z.boolean().optional(),
     fresh: z.boolean().optional(),
     collect: z.unknown().optional(),
+    enum: z.unknown().optional(),
   })
   .loose();
 
@@ -46,6 +49,7 @@ const stationSchema = z
     kind: z.string().optional(),
     agent_definition: z.string().optional(),
     outcomes: z.array(z.string()).default([]),
+    outcome_descriptions: z.unknown().optional(),
     needs: z.array(bagItemSchema).optional(),
     produces: z.array(bagItemSchema).optional(),
     conversation: z.string().optional(),

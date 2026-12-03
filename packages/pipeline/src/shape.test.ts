@@ -83,6 +83,27 @@ describe("pipelineOf", () => {
     expect(codeReview().stations).toMatchObject([{ id: "code-review", body: { agentDefinition: "reviewer", conversationKey: "pr_url", resultRequired: true } }]);
   });
 
+  it("keeps the outcome names a person chose as the keys of a station's outcome descriptions", () => {
+    const outcomeDescriptions = { links_only: "Only the links changed.", must_change: "The change needs work." };
+    const file = readPipelineFile(
+      "stations:\n  reviewer:\n    kind: human\n    outcomes: [links_only, must_change]\n    outcome_descriptions:\n      links_only: Only the links changed.\n      must_change: The change needs work.\n    needs: []\n    produces: []\n",
+    );
+    const [reviewer] = pipelineOf(file).stations;
+
+    expect(reviewer!.body).toMatchObject({ outcomeDescriptions });
+  });
+
+  it.each([
+    { given: "null", yaml: "null", outcomeDescriptions: null },
+    { given: "a list", yaml: "[links_only]", outcomeDescriptions: ["links_only"] },
+    { given: "a number as a description", yaml: "{ links_only: 5 }", outcomeDescriptions: { links_only: 5 } },
+  ])("hands a station's outcome_descriptions given as $given on unchanged", ({ yaml, outcomeDescriptions }) => {
+    const file = readPipelineFile(`stations:\n  reviewer:\n    kind: human\n    outcomes: [links_only]\n    outcome_descriptions: ${yaml}\n    needs: []\n    produces: []\n`);
+    const [reviewer] = pipelineOf(file).stations;
+
+    expect(reviewer!.body).toMatchObject({ outcomeDescriptions });
+  });
+
   it("spells an agent's timeout and its prices as the floor does", () => {
     expect(reviewerOf().settings).toMatchObject({
       timeoutMinutes: 25,
@@ -158,6 +179,23 @@ describe("fileOf", () => {
     const written = fileOf({ ...codeReview(), stations: [{ id: "code-review", body: alphabetical }] });
 
     expect(Object.keys(written.stations!["code-review"]!).slice(0, 3)).toEqual(["kind", "description", "agent_definition"]);
+  });
+
+  it("writes a station's outcome_descriptions after its outcomes, keeping the map's keys", () => {
+    const body = {
+      outcomeDescriptions: { links_only: "Only the links changed.", must_change: "The change needs work." },
+      produces: [],
+      needs: [],
+      outcomes: ["links_only", "must_change"],
+      kind: "human",
+    };
+    const written = fileOf({ ...codeReview(), stations: [{ id: "reviewer", body }] });
+    const station = written.stations!.reviewer!;
+
+    expect([Object.keys(station), station.outcome_descriptions]).toEqual([
+      ["kind", "outcomes", "outcome_descriptions", "needs", "produces"],
+      body.outcomeDescriptions,
+    ]);
   });
 
   it("writes an agent's prompt last, after the model it is for", () => {

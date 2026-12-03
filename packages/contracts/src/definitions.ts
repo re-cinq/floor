@@ -98,6 +98,10 @@ export interface ProduceSpec {
   path?: string;
   /** Agent kind, `file` only: the file is what the agent said last, whole, and not something it wrote to `path`. How a prompt that answers in its output, as lore's do, hands that answer on. */
   from?: "output";
+  /** What the item holds, for a person who fills it in or reads it. The floor keeps it and acts on nothing in it. */
+  description?: string;
+  /** `value` only: the values the item may hold. */
+  enum?: string[];
 }
 
 export interface StationBody {
@@ -109,6 +113,8 @@ export interface StationBody {
   conversation?: "new" | "continue";
   conversationKey?: string;
   outcomes: string[];
+  /** Outcome to what picking it means, for a person who reports for the station. */
+  outcomeDescriptions?: Record<string, string>;
   mustChange?: boolean;
   /** Agent kind only: an agent that ends with neither a `LORE_NODE_RESULT:` line nor a `REVIEW_RESULT:` verdict has failed its visit, instead of being read as `success`. */
   resultRequired?: boolean;

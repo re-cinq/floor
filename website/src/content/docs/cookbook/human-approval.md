@@ -54,6 +54,9 @@ stations:
     outcomes:
       - approved
       - rejected
+    outcome_descriptions:
+      approved: The release may go out.
+      rejected: The release stays back.
     needs:
       - name: release
         kind: value

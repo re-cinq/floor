@@ -87,12 +87,36 @@ A collection is stricter than a pipeline file on its own. `floor-pipeline lint` 
 | `unsupplied-input` | Every `{name}` in an agent's prompt MUST be a need or a produce of the station, or a name the floor fills. See [Placeholders](/floor/specs/placeholders/#2-prompt-placeholders). |
 | `outcome-without-edge` | Every outcome a station lists MUST have an edge from the node, or the node an `always` edge. |
 | `undeclared-outcome` | An edge's `on` MUST be an outcome the node's station lists, or `always`. |
+| `undescribed-outcome` | A station's `outcome_descriptions` MUST name only outcomes the station lists, or `failed`. |
+| `malformed-enum` | A produce's `enum` MUST be a non-empty list of distinct, non-empty values, on a `value` item only. |
 | `ambiguous-edge` | Two edges MUST NOT leave one node on the same `on`. |
 | `dangling-edge` | Both ends of an edge MUST name a node. |
 | `dead-end` | A node other than the exit and the fail node MUST have an outgoing edge. |
 | `unreachable` | Every node MUST be reachable from the entry, or from a node that sets `start`. |
 | `unbounded-retry` | An edge from a node to itself MUST set `iteration_max` or `unattended_max`. |
 | `unresolvable-conversation-key` | A station's `conversation_key` MUST be a declared argument. |
+
+This station breaks two of them:
+
+```yaml
+stations:
+  approve-release:
+    kind: human
+    outcomes: [approved, rejected]
+    outcome_descriptions:
+      approved: The release may go out.
+      declined: The release stays back.
+    needs:
+      - { name: release, kind: value }
+    produces:
+      - { name: decision, kind: value, enum: [approved, approved] }
+```
+
+`floor-pipeline lint` refuses it with one line for the file:
+
+```text
+release/assembly-line.yaml: station approve-release: produce decision lists approved twice in its enum; outcome_descriptions names declined, which its station does not declare
+```
 
 ## 3. Environment variables
 

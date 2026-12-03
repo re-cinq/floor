@@ -117,11 +117,13 @@ A key that belongs to the host is named in the collection's `floor-collection.ya
 
 The same file may hold `groups`, a list of group folder names. A line or an agent held in several listed groups is read from the group listed last, and the earlier files are left out. A duplicate the list does not settle is refused with `<name> is already set by <path>`. `collectionSettingsOf(text)` reads `{ hostKeys, groups }` from the file's text, and `collectionSettingsIn(directory)` from a directory.
 
-`lint` asks the same questions the floor asks of an assembly line, through [`@re-cinq/floor-assembly-lines`](../assembly-lines/README.md). Two of its rules:
+`lint` asks the same questions the floor asks of an assembly line, through [`@re-cinq/floor-assembly-lines`](../assembly-lines/README.md). Some of its rules:
 
 - `unseeded-need` is a need that is neither a line argument or file nor produced on every path into its node. Its message gives one path that arrives without it.
 - `unsupplied-input` is a `{name}` in an agent's prompt that the station does not give.
 - `unknown-key` is a key the floor does not know and would drop without a word, such as `optional` on a produce or a misspelt `iteration-max`. Its message names the key and where it is.
+- `undescribed-outcome` is a key of a station's `outcome_descriptions` that is neither one of its outcomes nor `failed`.
+- `malformed-enum` is a produce's `enum` that is empty, holds an empty or repeated value, or sits on a `file` item.
 
 What a station gives a prompt:
 

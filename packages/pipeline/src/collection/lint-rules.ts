@@ -10,11 +10,14 @@ import {
   unreachableNodes,
   unroutedOutcomes,
 } from "./graph-rules.js";
+import { enumRefusalOf, undescribableOutcomeOf } from "../definition-schemas.js";
+import { fieldsOf } from "../shape.js";
 import { supplyOf, unseededNeeds, unsuppliedInputs, type Supply } from "./lint-supply.js";
 import {
   problem,
   readPipeline,
   stationOf,
+  type BagItem,
   type Checked,
   type Node,
   type PipelineProblem,
@@ -38,6 +41,7 @@ export function pipelineProblems(
   return [
     ...agentDeclarationProblems(checked, prompts),
     ...unkeyedLine(checked),
+    ...malformedEnums(checked),
     ...undeclaredBags(checked),
     ...allNodeProblems(checked, prompts),
     ...graphRuleProblems(checked),
@@ -169,9 +173,54 @@ function nodeProblems(
 
   return [
     ...unroutedOutcomes(checked, node, station),
+    ...undescribedOutcome(checked, node, station),
     ...unsuppliedInputs(supply, stationNode, { definition, text: prompts.get(definition) }),
     ...unseededNeeds(supply, stationNode),
   ];
+}
+
+function undescribedOutcome(
+  checked: Checked,
+  node: Node,
+  station: Station,
+): PipelineProblem[] {
+  const name = undescribableOutcomeOf(station.outcomes, Object.keys(fieldsOf(station.outcome_descriptions)));
+
+  return name === undefined
+    ? []
+    : [
+        problem(
+          checked,
+          node.id,
+          "undescribed-outcome",
+          `outcome_descriptions names ${name}, which its station does not declare`,
+        ),
+      ];
+}
+
+interface EnumProduce {
+  name: string;
+  kind: string;
+  enum: string[];
+}
+
+function malformedEnums(checked: Checked): PipelineProblem[] {
+  return Object.entries(checked.stations).flatMap(([id, station]) =>
+    (station.produces ?? [])
+      .filter(isEnumProduce)
+      .map(enumRefusalOf)
+      .filter((reason) => reason !== undefined)
+      .map((reason) => problem(checked, undefined, "malformed-enum", `station ${id}: ${reason}`)),
+  );
+}
+
+function isEnumProduce(produce: BagItem): produce is BagItem & EnumProduce {
+  return (
+    typeof produce.name === "string" &&
+    typeof produce.kind === "string" &&
+    Array.isArray(produce.enum) &&
+    produce.enum.every((value) => typeof value === "string")
+  );
 }
 
 // A walk revisiting a node needs iteration_max or unattended_max to bound the loop.
