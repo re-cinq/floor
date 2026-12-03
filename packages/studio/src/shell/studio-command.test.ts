@@ -172,7 +172,7 @@ describe("studioCommand", () => {
     expect(await (await fetch(started.pageUrl, { signal: AbortSignal.timeout(WAIT_MS) })).text()).toBe("<h1>built</h1>");
   });
 
-  it("frees its --floor-port when the running studio closes", { timeout: WAIT_MS }, async () => {
+  it("frees its --floor-port when the running studio closes", async () => {
     const floorPort = await freePort();
     const { running: started } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--floor-port", String(floorPort)], collected().shell);
 
@@ -187,20 +187,20 @@ describe("studioCommand", () => {
     expect({ outcome, err }).toEqual({ outcome: { exitCode: 1 }, err: [`floor-studio: the test floor cannot listen on 127.0.0.1:${port}: the port is in use`] });
   });
 
-  it("exits 1 with the listen error when --port is taken", { timeout: WAIT_MS }, async () => {
+  it("exits 1 with the listen error when --port is taken", async () => {
     const { port, err, outcome } = await failedOnTakenPort("--port");
 
     expect({ outcome, err }).toEqual({ outcome: { exitCode: 1 }, err: [`floor-studio: listen EADDRINUSE: address already in use 127.0.0.1:${port}`] });
   });
 
-  it("frees its --port again when --floor-port is taken", { timeout: WAIT_MS }, async () => {
+  it("frees its --port again when --floor-port is taken", async () => {
     const backendPort = await freePort();
     const outcome = await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--port", String(backendPort), "--floor-port", String(await heldPort())], collected().shell);
 
     expect({ outcome, rebound: await rebindResult(backendPort) }).toEqual({ outcome: { exitCode: 1 }, rebound: true });
   });
 
-  it("exits 1 with EISDIR and frees its --port when .floor-studio/test-floor.json is a folder", { timeout: WAIT_MS }, async () => {
+  it("exits 1 with EISDIR and frees its --port when .floor-studio/test-floor.json is a folder", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
     const port = await freePort();
     const { err, shell } = collected();
@@ -211,7 +211,7 @@ describe("studioCommand", () => {
     expect({ outcome, failedOnFolder: err.map((line) => line.startsWith("floor-studio: EISDIR")), rebound: await rebindResult(port) }).toEqual({ outcome: { exitCode: 1 }, failedOnFolder: [true], rebound: true });
   });
 
-  it("exits 1 with EEXIST and frees its page and its --port when .floor-studio/blobs is a file", { timeout: WAIT_MS }, async () => {
+  it("exits 1 with EEXIST and frees its page and its --port when .floor-studio/blobs is a file", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
     const listeningServers = () => process.getActiveResourcesInfo().filter((resource) => resource === "TCPServerWrap").length;
     const port = await freePort();

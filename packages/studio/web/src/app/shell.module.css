@@ -266,10 +266,16 @@
   padding: var(--space-1) 0 0 var(--space-4);
 }
 
-.breadcrumbs {
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: var(--space-5);
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--border);
+}
+
+.breadcrumbs {
   font-size: var(--fs-xs);
 }
 

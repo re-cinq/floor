@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { createPortal } from "react-dom";
 import styles from "./screens.module.css";
 import type { LineView } from "@protocol";
 import type { ListFolder } from "./PathPicker";
@@ -7,13 +8,15 @@ import type { TestReadResult } from "@/socket/studio-connection";
 import type { ReportVisit, SendEvent } from "./stand-in-report";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
+import { FolderIcon } from "./icons";
 import VisitTable from "./VisitTable";
+import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
-export default function TestRunScreen({ line, run, controls }: { line: LineView; run: string; controls: TestRunControls | undefined }) {
+export default function TestRunScreen({ line, run, controls, barActions }: { line: LineView; run: string; controls: TestRunControls | undefined; barActions: HTMLElement | null }) {
   const { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder } = useTestRun(controls, run);
 
   const definition = useMemo(() => graphOf(line), [line]);
@@ -22,34 +25,42 @@ export default function TestRunScreen({ line, run, controls }: { line: LineView;
 
   return (
     <div className={`${styles.screen} ${styles.testRun}`}>
-      <h1>{line.id} test run</h1>
+      <RunTitle lineId={line.id} state={state} cancel={cancel} />
       <div className={styles.runGraph}>
         <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" />
       </div>
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
-      <RunDetails state={state} cancel={cancel} openRunFolder={openRunFolder} openVisitFolder={openVisitFolder} />
+      <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
+      <RunDetails state={state} openVisitFolder={openVisitFolder} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
 }
 
-function RunDetails({ state, cancel, openRunFolder, openVisitFolder }: { state: TestReadResult | undefined; cancel: () => void; openRunFolder: () => void; openVisitFolder: (visit: string) => void }) {
+function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
+  const status = runStatus(state);
+
   return (
-    <>
-      <RunHeader state={state} cancel={cancel} openRunFolder={openRunFolder} />
-      <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} />
-      <RunBag bag={state?.bag} />
-    </>
+    <header className={styles.runTitle}>
+      <h1>{lineId} test run</h1>
+      {state && status && <span role="status" className={styles.statusPill} data-tone={statusTone(state)}>{status}</span>}
+      {isInProgress(state?.status) && <button onClick={cancel}>Cancel</button>}
+    </header>
   );
 }
 
-function RunHeader({ state, cancel, openRunFolder }: { state: TestReadResult | undefined; cancel: () => void; openRunFolder: () => void }) {
+function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; visible: boolean; onOpen: () => void }) {
+  if (!slot || !visible) return null;
+
+  return createPortal(<button className={styles.openRunFolder} onClick={onOpen}><FolderIcon />Open run folder</button>, slot);
+}
+
+function RunDetails({ state, openVisitFolder }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void }) {
   return (
     <>
-      <p>{runStatus(state)}</p>
-      {isInProgress(state?.status) && <button onClick={cancel}>Cancel</button>}
-      {state && <button onClick={openRunFolder}>Open run folder</button>}
+      <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} />
+      <RunBag bag={state?.bag} />
     </>
   );
 }

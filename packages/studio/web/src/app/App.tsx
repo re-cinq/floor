@@ -38,6 +38,7 @@ export default function App() {
   const testRuns = allTestRuns.filter((listing) => listing.line === lineId);
   const nodeRuns = useNodeRuns(connection, { selection, select, resolved });
   const scheme = useColorScheme();
+  const [barActions, setBarActions] = useState<HTMLElement | null>(null);
 
   return (
     <div className={shell.shell}>
@@ -50,9 +51,18 @@ export default function App() {
         scheme={{ pref: scheme.pref, onChoose: scheme.choose }}
       />
       <main className={shell.main}>
-        <Breadcrumbs crumbs={trailOf(snapshot.collection, { line: lineId, test: selection.test }, allTestRuns)} />
-        {address ? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns })) : <AddressNeeded />}
+        <TopBar crumbs={trailOf(snapshot.collection, { line: lineId, test: selection.test }, allTestRuns)} actionsRef={setBarActions} />
+        {address ? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns, barActions })) : <AddressNeeded />}
       </main>
+    </div>
+  );
+}
+
+function TopBar({ crumbs, actionsRef }: { crumbs: Crumb[]; actionsRef: (slot: HTMLElement | null) => void }) {
+  return (
+    <div className={shell.topBar}>
+      <Breadcrumbs crumbs={crumbs} />
+      <div ref={actionsRef} />
     </div>
   );
 }
@@ -69,9 +79,10 @@ interface PlaceInput {
   nodeRuns: ReturnType<typeof useNodeRuns>;
   test: ReturnType<typeof useTestControls>;
   testRuns: TestRunListings;
+  barActions: HTMLElement | null;
 }
 
-function placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns }: PlaceInput): Place {
+function placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns, barActions }: PlaceInput): Place {
   const line = resolved.line?.id;
 
   return {
@@ -84,6 +95,7 @@ function placeOf({ connection, selection, select, resolved, nodeRuns, test, test
     onTestStarted: test.onStarted,
     onTestLocally: () => select({ line, test: "new" }),
     testRuns,
+    barActions,
     onOpenTestRun: (run) => select({ line, test: run }),
     testing: selection.test,
     onSelectLine: (key) => select({ line, edge: key }),
@@ -92,7 +104,7 @@ function placeOf({ connection, selection, select, resolved, nodeRuns, test, test
   };
 }
 
-function inspectorActions({ connection, selection, select, resolved, nodeRuns }: Omit<PlaceInput, "test" | "testRuns">): InspectorActions {
+function inspectorActions({ connection, selection, select, resolved, nodeRuns }: Omit<PlaceInput, "test" | "testRuns" | "barActions">): InspectorActions {
   const line = resolved.line?.id;
   const node = resolved.node;
 
@@ -244,6 +256,7 @@ interface Place {
   onSelectLine: (key: string) => void;
   onTestLocally: () => void;
   testRuns: TestRunListings;
+  barActions: HTMLElement | null;
   onOpenTestRun: (run: string) => void;
   onTestStarted: (run: string) => void;
   testing: string | undefined;
@@ -265,14 +278,14 @@ function unloadedScreen({ connection, readError }: StudioSnapshot): ReactElement
   return readError ? <Unreadable reason={readError} /> : <Connecting />;
 }
 
-function loadedScreen(collection: CollectionView, { requestedLine, inspector, resolved, takenEdge, onSelectNode, onSelectLine, onTestLocally, testRuns, onOpenTestRun, onTestStarted, testStart, testRun, testing, selectedLineKey }: Place): ReactElement {
+function loadedScreen(collection: CollectionView, { requestedLine, inspector, resolved, takenEdge, onSelectNode, onSelectLine, onTestLocally, testRuns, barActions, onOpenTestRun, onTestStarted, testStart, testRun, testing, selectedLineKey }: Place): ReactElement {
   if (collection.lines.length === 0) return <EmptyCollection />;
-  if (resolved.line && testing) return testScreen(resolved.line, testing, { controls: testStart, runControls: testRun, onStarted: onTestStarted });
+  if (resolved.line && testing) return testScreen(resolved.line, testing, { controls: testStart, runControls: testRun, barActions, onStarted: onTestStarted });
   if (resolved.line) return <LineScreen line={resolved.line} node={resolved.node} takenEdge={takenEdge} inspector={{ ...inspector, skillNames: collection.skills }} onSelectNode={onSelectNode} onTestLocally={onTestLocally} testRuns={testRuns} onOpenTestRun={onOpenTestRun} onSelectLine={onSelectLine} selectedLineKey={selectedLineKey} selectedLine={resolved.edge} />;
 
   return requestedLine ? <MissingLine lineId={requestedLine} /> : <ChooseLine collection={collection} />;
 }
 
-function testScreen(line: LineView, testing: string, { controls, runControls, onStarted }: { controls: TestStartControls | undefined; runControls: TestRunControls | undefined; onStarted: (run: string) => void }): ReactElement {
-  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} />;
+function testScreen(line: LineView, testing: string, { controls, runControls, barActions, onStarted }: { controls: TestStartControls | undefined; runControls: TestRunControls | undefined; barActions: HTMLElement | null; onStarted: (run: string) => void }): ReactElement {
+  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} barActions={barActions} />;
 }
