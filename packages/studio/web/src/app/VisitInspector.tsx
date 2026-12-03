@@ -1,6 +1,7 @@
 import { useId } from "react";
 import InspectorSheet from "./InspectorSheet";
 import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
+import RunTranscript from "./RunTranscript";
 import styles from "./line.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
@@ -37,14 +38,16 @@ function InspectorBody({ answer, visit, visits, folder, onSelectVisit }: { answe
 
   return (
     <>
-      <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p> }} />
+      <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p>, Transcript: answer.detail.transcript && <RunTranscript lines={answer.detail.transcript} /> }} />
       <CameOut outcome={visit.report?.outcome} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
     </>
   );
 }
 
 function tabsOf(detail: VisitDetail): InspectorTab[] {
-  return detail.prompt === undefined ? ["Given"] : ["Given", "Prompt"];
+  const tabs: InspectorTab[] = detail.prompt === undefined ? ["Given"] : ["Given", "Prompt"];
+
+  return detail.transcript === undefined ? tabs : [...tabs, "Transcript"];
 }
 
 function CameOut({ outcome, produced, folder, nextVisit, onSelectVisit }: { outcome: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {

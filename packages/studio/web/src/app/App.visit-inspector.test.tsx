@@ -112,6 +112,15 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("shows the result entry ending 8.4 s, $0.0421 when the Transcript tab of Visit 1, write is selected", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Transcript" }));
+
+      expect(within(within(inspector).getByRole("tabpanel")).getByText(/8\.4 s/).textContent).toMatch(/, 8\.4 s, \$0\.0421$/);
+    });
+  }, 20_000);
+
   it.each([
     { way: "Escape is pressed", close: () => userEvent.keyboard("{Escape}") },
     { way: "Close is clicked", close: (inspector: HTMLElement) => userEvent.click(within(inspector).getByRole("button", { name: "Close" })) },

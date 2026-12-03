@@ -12,7 +12,7 @@ import { collectionOnDisk, fakeClaudeScratch, type Client } from "./studio.fixtu
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
 
-const RESULT_LINE = { type: "result", result: "Done.\nLORE_NODE_RESULT: success", total_cost_usd: 0.0421, duration_ms: 8400 };
+const RESULT_LINE = { type: "result", result: "Done.\nLORE_NODE_RESULT: success", num_turns: 1, total_cost_usd: 0.0421, duration_ms: 8400 };
 
 /** A fake claude that leaves 'A draft about tides.' in draft.md and states success, 0.0421 dollars and 8400 ms. */
 export const WRITES_DRAFT = `#!/bin/sh\nprintf 'A draft about tides.\\n' > draft.md\nprintf '%s\\n' '${JSON.stringify(RESULT_LINE)}'\n`;

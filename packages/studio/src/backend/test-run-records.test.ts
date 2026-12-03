@@ -115,7 +115,7 @@ describe("visit inputs", () => {
         writeInputs: { topic: "tides" },
         reviewInputs: { draft },
         promptFirstLine: `Write a short draft about tides into the file ${join(visits, "001-write-1", "work", "draft.md")}.`,
-        transcript: [{ type: "result", result: "Done.\nLORE_NODE_RESULT: success", total_cost_usd: 0.0421, duration_ms: 8400 }],
+        transcript: [{ type: "result", result: "Done.\nLORE_NODE_RESULT: success", num_turns: 1, total_cost_usd: 0.0421, duration_ms: 8400 }],
       });
     });
   }, 10_000);
