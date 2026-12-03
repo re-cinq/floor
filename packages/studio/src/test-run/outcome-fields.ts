@@ -8,6 +8,8 @@ export interface OutcomeField {
   kind: "value" | "file";
   required: boolean;
   path?: string;
+  description?: string;
+  enum?: string[];
 }
 
 export function outcomeFieldsOf(line: TestLine, nodeId: string, outcome: string): OutcomeField[] {
@@ -22,11 +24,13 @@ export function outcomeFieldsOf(line: TestLine, nodeId: string, outcome: string)
 
   return produces
     .filter((produce) => reads.has(produce.name))
-    .map(({ name, kind, path }) => ({
+    .map(({ name, kind, path, description, enum: allowed }) => ({
       name,
       kind,
       required: isRequired(reads.get(name)!),
       ...(path === undefined ? {} : { path }),
+      ...(description === undefined ? {} : { description }),
+      ...(allowed === undefined ? {} : { enum: allowed }),
     }));
 }
 

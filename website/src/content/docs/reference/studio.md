@@ -1,7 +1,7 @@
 ---
 title: The floor-studio command
 description: A local page that draws a collection's assembly lines, runs one agent station on your machine, and tests a whole line locally.
-wordBudget: 380
+wordBudget: 415
 sidebar:
   order: 4
 ---
@@ -43,6 +43,24 @@ Runs and typed needs are kept in `.floor-studio/` in the collection, which ignor
 
 Test locally runs the line as saved on disk. The start screen shows the bag at start, with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
 
-A station Studio cannot run waits under Waiting for you, with a button per outcome and per answering event, and a form for what it produces. The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. The line lists its test runs, past ones too; the sidebar counts running ones.
+A station Studio cannot run waits under Waiting for you, below its `description`. An outcome whose next node reads the station's produces gets a box of fields; the other outcomes share a row, and answering events get buttons. A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and an outcome's description shows in its box or on hover:
+
+```yaml
+reviewer:
+  kind: human
+  description: Reads the change and decides how deep the review goes.
+  outcomes: [links_only, superseded]
+  outcome_descriptions:
+    links_only: Only the links changed; check they resolve.
+    superseded: A newer change replaces this one.
+  needs: []
+  produces:
+    - name: review_mode
+      kind: value
+      description: How much of the change the reviewer reads.
+      enum: [links_only, whole_diff]
+```
+
+The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Cancel stops the run. The line lists its test runs, past ones too; the sidebar counts running ones.
 
 A line with a `kind: service` station also shows a Test floor panel: the `export` lines to start your worker with, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up; its buttons stay.

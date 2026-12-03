@@ -97,11 +97,11 @@ function extraOf(agentName: string | undefined, line: ReadLine, files: readonly 
   return text === undefined ? {} : { extra: { file, text, version: textVersion(text) } };
 }
 
-function stationFacts(station: StationBody | undefined, { node, line, needContext }: { node: LineNode; line: ReadLine; needContext: NeedContext }): Pick<NodeView, "kind" | "description" | "outcomes" | "needs" | "produces" | "agentDefinition" | "resultRequired"> {
-  const { kind, description, agentDefinition, resultRequired, outcomes = [], needs = [], produces = [] } = station ?? {};
+function stationFacts(station: StationBody | undefined, { node, line, needContext }: { node: LineNode; line: ReadLine; needContext: NeedContext }): Pick<NodeView, "kind" | "description" | "outcomeDescriptions" | "outcomes" | "needs" | "produces" | "agentDefinition" | "resultRequired"> {
+  const { kind, description, outcomeDescriptions, agentDefinition, resultRequired, outcomes = [], needs = [], produces = [] } = station ?? {};
 
   return {
-    ...present({ kind, description, agentDefinition, resultRequired }),
+    ...present({ kind, description, outcomeDescriptions, agentDefinition, resultRequired }),
     outcomes,
     needs: needs.map((need) => ({ ...need, coverage: needCoverage(node, need, needContext) })),
     produces: produces.map((produce) => ({ ...produce, readBy: readersOf(produce.name, node, line) })),

@@ -6,7 +6,7 @@ import type { VisitState } from "./test-visit.js";
 import { waitsForAnswer } from "./visit-kind.js";
 
 export type StandInAction =
-  | { kind: "report"; outcome: string; fields: OutcomeField[]; others: OutcomeField[] }
+  | { kind: "report"; outcome: string; description?: string; fields: OutcomeField[]; others: OutcomeField[] }
   | { kind: "event"; outcome: string; event: string; payload: Record<string, WhenValue> };
 
 export function standInActionsOf(line: TestLine, nodeId: string): StandInAction[] {
@@ -41,7 +41,9 @@ function reportActionsOf(
 
 function reportActionOf(line: TestLine, nodeId: string, outcome: string): StandInAction {
   const fields = outcomeFieldsOf(line, nodeId, outcome);
-  const others = otherOutputsOf(stationAt(line, nodeId).station.produces, fields);
+  const { produces, outcomeDescriptions } = stationAt(line, nodeId).station;
+  const others = otherOutputsOf(produces, fields);
+  const description = outcomeDescriptions?.[outcome];
 
-  return { kind: "report", outcome, fields, others };
+  return { kind: "report", outcome, ...(description === undefined ? {} : { description }), fields, others };
 }

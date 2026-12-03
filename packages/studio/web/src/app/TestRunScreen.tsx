@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import styles from "./screens.module.css";
 import type { LineView } from "@protocol";
 import type { ListFolder } from "./PathPicker";
-import StandInActions from "./StandInActions";
+import WaitingVisit from "./WaitingVisit";
 import type { TestReadResult } from "@/socket/studio-connection";
 import type { ReportVisit, SendEvent } from "./stand-in-report";
 import { useTestRun, type TestRunControls } from "./use-test-run";
@@ -32,7 +32,7 @@ export default function TestRunScreen({ line, run, controls, barActions }: { lin
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <RunDetails state={state} openVisitFolder={openVisitFolder} />
-      <WaitingForYou state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
+      <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
@@ -96,7 +96,7 @@ function runStatus(state: TestReadResult | undefined): string | undefined {
   return state?.ending?.outcome ?? state?.status;
 }
 
-function WaitingForYou({ state, report, sendEvent, listFolder }: { state: TestReadResult | undefined; report: ReportVisit; sendEvent: SendEvent; listFolder: ListFolder | undefined }) {
+function WaitingForYou({ line, state, report, sendEvent, listFolder }: { line: LineView; state: TestReadResult | undefined; report: ReportVisit; sendEvent: SendEvent; listFolder: ListFolder | undefined }) {
   const waiting = (state?.visits ?? []).filter((visit) => offeredTo(state, visit.id).length > 0);
   if (waiting.length === 0) return null;
 
@@ -104,13 +104,24 @@ function WaitingForYou({ state, report, sendEvent, listFolder }: { state: TestRe
     <>
       <h2>Waiting for you</h2>
       {waiting.map((visit) => (
-        <section key={visit.id} aria-label={visit.id}>
-          <h3>{visit.id}</h3>
-          <StandInActions actions={offeredTo(state, visit.id)} report={(answer) => report(visit.id, answer)} sendEvent={sendEvent} listFolder={listFolder} />
-        </section>
+        <WaitingVisit
+          key={visit.id}
+          visitId={visit.id}
+          description={descriptionOf(line, visit.nodeId)}
+          actions={offeredTo(state, visit.id)}
+          report={(answer) => report(visit.id, answer)}
+          sendEvent={sendEvent}
+          listFolder={listFolder}
+        />
       ))}
     </>
   );
+}
+
+function descriptionOf(line: LineView, nodeId: string) {
+  const station = line.nodes.find((node) => node.id === nodeId);
+
+  return station?.description;
 }
 
 function offeredTo(state: TestReadResult | undefined, visitId: string) {
