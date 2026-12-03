@@ -1,4 +1,4 @@
-import { chmodSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -16,6 +16,29 @@ function filesUnder(folder: string): Record<string, string> {
   const paths = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((path) => lstatSync(join(folder, path)).isFile());
 
   return Object.fromEntries(paths.sort().map((path) => [path, readFileSync(join(folder, path)).toString("base64")]));
+}
+
+interface UnreadableOutputsReplay {
+  context: Parameters<typeof answerFrame>[1];
+  workspace: string;
+  run: string;
+  visit: string;
+  settleMs?: number;
+}
+
+async function replayWithUnreadableOutputs({ context, workspace, run, visit, settleMs = 0 }: UnreadableOutputsReplay) {
+  const outputsFolder = join(run, "visits", "001-write-1", "outputs");
+  chmodSync(outputsFolder, 0o000);
+  const foldersBefore = readdirSync(workspace);
+
+  try {
+    const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit }), context);
+    await new Promise((resolve) => setTimeout(resolve, settleMs));
+
+    return { answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
+  } finally {
+    chmodSync(outputsFolder, 0o755);
+  }
 }
 
 const pastRun = z.object({ visits: z.array(z.object({ id: z.string(), report: z.object({ outcome: z.string() }).nullish() })) });
@@ -227,21 +250,34 @@ describe("test.replay", () => {
     async () => {
       await withRememberedSetup(async ({ context, workspace }) => {
         const run = startedFolderOf(await startReviewLoop(workspace, context));
-        const outputsFolder = join(run, "visits", "001-write-1", "outputs");
         settleRunOnDisk(run);
-        chmodSync(outputsFolder, 0o000);
-        const foldersBefore = readdirSync(workspace);
 
-        try {
-          const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "002-review-1" }), context);
+        expect(await replayWithUnreadableOutputs({ context, workspace, run, visit: "002-review-1" })).toEqual({
+          answer: { id: "r1", type: "refused", reason: expect.stringContaining("EACCES") },
+          newFolders: [],
+        });
+      });
+    },
+    10_000,
+  );
 
-          expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
-            answer: { id: "r1", type: "refused", reason: expect.stringContaining("EACCES") },
-            newFolders: [],
-          });
-        } finally {
-          chmodSync(outputsFolder, 0o755);
-        }
+  it(
+    "refuses test.replay from 003-write-2 with the EACCES of 001-write-1 and leaves no new run folder after 002-review-1's slower copy finishes",
+    async () => {
+      await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
+        const { run, folder } = startedRunOf(await startReviewLoop(workspace, context));
+        const session = context.testRuns.get(run);
+        await session?.report("002-review-1", { outcome: "changes_requested", produced: { review_feedback: "Shorter." } });
+        await allRunsIdle(context);
+        mkdirSync(join(folder, "visits", "002-review-1", "bulk"));
+        for (let index = 0; index < 10000; index++) writeFileSync(join(folder, "visits", "002-review-1", "bulk", `${index}.txt`), "x");
+        settleRunOnDisk(folder);
+        const { context: restarted } = contextOver(collectionDir, context.runEnv);
+
+        expect(await replayWithUnreadableOutputs({ context: restarted, workspace, run: folder, visit: "003-write-2", settleMs: 500 })).toEqual({
+          answer: { id: "r1", type: "refused", reason: expect.stringContaining("EACCES") },
+          newFolders: [],
+        });
       });
     },
     10_000,

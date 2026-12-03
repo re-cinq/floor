@@ -34,7 +34,10 @@ export async function replayTestRun(context: StudioContext, replay: TestRunRepla
 async function seedCopiedVisits({ run, state }: RunWork, from: string, copied: readonly VisitState[]): Promise<void> {
   const rehomed = copied.map((visit) => rehomedVisitOf(visit, from, state.folder));
 
-  await Promise.all(rehomed.map((visit) => copyVisitFiles(run.line, from, state.folder, visit)));
+  for (const visit of rehomed) {
+    await copyVisitFiles(run.line, from, state.folder, visit);
+  }
+
   state.visits.push(...rehomed.map((visit) => ({ ...visit, kind: visitKindOf(run.line, visit.nodeId), floorVisitId: undefined, answeredBy: undefined })));
   await copyTimeline(from, state.folder, rehomed);
 }
