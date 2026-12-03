@@ -37,4 +37,15 @@ describe("StandInActions", () => {
       afterGroup: Boolean(group.compareDocumentPosition(superseded) & Node.DOCUMENT_POSITION_FOLLOWING),
     }).toEqual({ sameRow: true, rowHoldsOnlyButtons: true, afterGroup: true });
   });
+
+  it("describes the changes_requested group with the outcome's description when the action has one", () => {
+    const description = "The draft needs another pass; say what to change.";
+    const actions: StandInAction[] = [
+      { kind: "report", outcome: "changes_requested", description, fields: [{ name: "review_feedback", kind: "value", required: true }], others: [] },
+    ];
+
+    render(<StandInActions actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+
+    expect(screen.getByRole("group", { name: "changes_requested", description })).toBeTruthy();
+  });
 });
