@@ -110,17 +110,20 @@ describe("GET /stations/:id/versions", () => {
 });
 
 describe("PUT /stations/:id", () => {
-  it("creates a new version without changing the id", async () => {
+  async function putWithOutcomes(headers: Record<string, string> | undefined, outcomes: string[]) {
     await injectJson(server(), { method: "POST", url: "/stations", headers: authHeaders(), payload: STATION_BODY });
+    const put = await injectJson(server(), { method: "PUT", url: "/stations/review", headers, payload: { ...STATION_BODY, id: undefined, outcomes } });
+    const { result } = await injectJson<DefinitionRow>(server(), { method: "GET", url: "/stations/review", headers: authHeaders() });
 
-    const { id, ...rest } = STATION_BODY;
-    void id;
-    await injectJson(server(), { method: "PUT", url: "/stations/review", headers: authHeaders(), payload: { ...rest, outcomes: ["success", "failed"] } });
-    const latest = await injectJson<DefinitionRow>(server(), { method: "GET", url: "/stations/review", headers: authHeaders() });
-    const body = latest.result.body;
+    return { status: put.statusCode, latest: result.body };
+  }
 
-    expect(body.outcomes).toEqual(["success", "failed"]);
-  });
+  it("creates a new version without changing the id", async () => expect(await putWithOutcomes(authHeaders(), ["success", "failed"])).toMatchObject({ status: 200, latest: { outcomes: ["success", "failed"] } }));
+
+  it.each([
+    { label: "no bearer token", headers: undefined },
+    { label: "a bearer token the floor never issued", headers: { authorization: "Bearer not-a-floor-token" } },
+  ])("answers 401 and leaves the station unchanged for $label", async ({ headers }) => expect(await putWithOutcomes(headers, ["success", "failed"])).toMatchObject({ status: 401, latest: { outcomes: ["success"] } }));
 });
 
 describe("DELETE /stations/:id", () => {
