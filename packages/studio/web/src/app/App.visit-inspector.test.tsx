@@ -163,6 +163,15 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("keeps Visit 1, write open when the abandoned node of the graph, which has no visit, is clicked", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await openVisit(workspace, "001-write-1", "Visit 1, write");
+      await userEvent.click(graphNode("abandoned"));
+
+      expect(screen.queryByRole("complementary", { name: "Visit 1, write" })).not.toBeNull();
+    });
+  }, 20_000);
+
   it("marks the write node of the graph selected when the 001-write-1 row is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await openVisit(workspace, "001-write-1", "Visit 1, write");

@@ -2,9 +2,11 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
-import { WRITES_DRAFT, startedReviewLoop } from "./test-run-session.fixtures.js";
+import { WRITES_DRAFT, startReviewLoop, startedFolderOf, startedReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
+import { contextOver } from "./agent-run.fixtures.js";
+import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { closeStartedStudios, withFakeClaude, type Client } from "./studio.fixtures.js";
 
 afterEach(closeStartedStudios);
@@ -86,6 +88,22 @@ describe("test.visit", () => {
     const { given, draftPath } = await givenOf002AfterChanging((path) => writeFile(path, pngHeader));
 
     expect(given).toEqual([{ name: "draft", kind: "file", ref: draftPath, size: 12, binary: true }]);
+  }, 10_000);
+});
+
+describe("test.visit of a past run whose definitions folder is gone", () => {
+  it("still gives 002-review-1 its draft need as a value with ref of the draft path and no text, after a restart", async () => {
+    await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
+      const folder = startedFolderOf(await startReviewLoop(workspace, context));
+      const draftPath = join(folder, "visits", "001-write-1", "outputs", "draft.md");
+
+      await rm(join(folder, SNAPSHOT_FOLDER), { recursive: true, force: true });
+
+      const request = { id: "v1", type: "test.visit", run: folder, visit: "002-review-1" };
+      const { result } = (await answerFrame(JSON.stringify(request), contextOver(collectionDir, context.runEnv).context)) as { result: { given: unknown } };
+
+      expect(result.given).toEqual([{ name: "draft", kind: "value", ref: draftPath, size: draftPath.length }]);
+    });
   }, 10_000);
 });
 
