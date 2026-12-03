@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, outcomeWording, totalOf } from "./test-visit-wording";
+import { costWording, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
 
 describe("outcomeWording", () => {
   it.each([
@@ -33,5 +33,15 @@ describe("totalOf", () => {
     { name: "returns no cost and no duration when no visit states one", visits: [{}, {}], total: { costUsd: undefined, agentDurationMs: undefined } },
   ])("$name", ({ visits, total }) => {
     expect(totalOf(visits)).toStrictEqual(total);
+  });
+});
+
+describe("runRelative", () => {
+  it.each([
+    { name: "keeps a value outside the run folder as given", folder: "runs/abc", value: "approved" },
+    { name: "keeps a path in a sibling folder sharing the run folder's name as given", folder: "runs/abc", value: "runs/abc-old/draft.md" },
+    { name: "keeps a path as given when the run folder is unknown", folder: undefined, value: "runs/abc/draft.md" },
+  ])("$name", ({ folder, value }) => {
+    expect(runRelative(folder, value)).toBe(value);
   });
 });
