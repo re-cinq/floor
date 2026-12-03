@@ -7,6 +7,7 @@ import type { FolderListing } from "../folder-listing.js";
 import type { Request, VisitDetail } from "../protocol.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
+import { replayRefusalOf } from "../test-run/replay-walk.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readPastRun } from "./past-test-run-state.js";
@@ -19,6 +20,7 @@ import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } f
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
+export type TestReplayRequest = Extract<Request, { type: "test.replay" }>;
 export type TestReportRequest = Extract<Request, { type: "test.report" }>;
 export type TestCancelRequest = Extract<Request, { type: "test.cancel" }>;
 export type TestReadRequest = Extract<Request, { type: "test.read" }>;
@@ -39,6 +41,21 @@ export const testStartHandler: Handler<TestStartRequest> = {
     await rememberLastTest(context.collectionDir, line, { workspace, entered }).catch(() => undefined);
 
     return { run: session.id, folder: session.state().folder };
+  },
+};
+
+export const testReplayHandler: Handler<TestReplayRequest> = {
+  type: "test.replay",
+  handle: async (context, { run, visit }) => {
+    const { status, visits, lineId } = await runStateOf(context, run);
+
+    enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
+
+    const line = await readTestLine(context.collectionDir, lineId);
+    const refusal = replayRefusalOf(line, visits, visits.findIndex(({ id }) => id === visit));
+
+    enforce(refusal === undefined, refusal ?? "");
+    throw new Error(`replaying run ${run} is not built yet`);
   },
 };
 
