@@ -237,6 +237,14 @@ describe("a test run's service visit", () => {
     });
   }, 10_000);
 
+  it("offers no actions once the run waiting at 001-build-1 is cancelled", async () => {
+    await withIdleServiceLine(async (session) => {
+      await session.cancel();
+
+      expect(session.state().actions).toEqual({});
+    });
+  }, 10_000);
+
   it("carries no dispatch on 001-build-1 once the run waiting at it is cancelled", async () => {
     await withIdleServiceLine(async (session) => {
       await session.cancel();

@@ -150,7 +150,11 @@ async function reportFromWorker(work: RunWork, floorVisitId: string, answer: Sta
 function stateOf({ state, run, context }: RunWork): TestRunState {
   const visits = state.visits.map((visit) => (visit.floorVisitId === undefined ? visit : { ...visit, dispatch: context.testFloor.dispatchOf(visit.floorVisitId) }));
 
-  return { ...state, visits, actions: waitingActionsOf(run.line, state.visits), bag: bagEntriesOf(run) };
+  return { ...state, visits, actions: actionsOf(state, run), bag: bagEntriesOf(run) };
+}
+
+function actionsOf(state: RunWork["state"], run: RunWork["run"]): TestRunState["actions"] {
+  return state.status === "settled" ? {} : waitingActionsOf(run.line, state.visits);
 }
 
 function cancelWork(work: RunWork): Promise<void> {
