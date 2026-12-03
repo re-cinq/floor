@@ -268,6 +268,25 @@ describe("test.replay", () => {
     },
     10_000,
   );
+
+  it(
+    "refuses test.replay from 009-nope-1, a visit the run does not have, with 'run <run> has no visit 009-nope-1', and creates no run folder",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const run = startedFolderOf(await startReviewLoop(workspace, context));
+        settleRunOnDisk(run);
+        const foldersBefore = readdirSync(workspace);
+
+        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "009-nope-1" }), context);
+
+        expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
+          answer: { id: "r1", type: "refused", reason: `run ${run} has no visit 009-nope-1` },
+          newFolders: [],
+        });
+      });
+    },
+    10_000,
+  );
 });
 
 describe("a test run the studio does not have", () => {

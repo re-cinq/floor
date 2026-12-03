@@ -52,7 +52,11 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
 
     const line = await readTestLine(context.collectionDir, lineId);
-    const refusal = replayRefusalOf(line, visits, visits.findIndex(({ id }) => id === visit));
+    const index = visits.findIndex(({ id }) => id === visit);
+
+    enforce(index !== -1, `run ${run} has no visit ${visit}`);
+
+    const refusal = replayRefusalOf(line, visits, index);
 
     enforce(refusal === undefined, refusal ?? "");
     throw new Error(`replaying run ${run} is not built yet`);
