@@ -102,6 +102,15 @@ describe("AnswerForm", () => {
     expect({ alert: screen.getByRole("alert").textContent, reported }).toEqual({ alert: "review_mode is required", reported: [] });
   });
 
+  it("clears the review_mode is required alert when the changes_requested radio is chosen after it", async () => {
+    render(<AnswerForm actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    await userEvent.click(screen.getByRole("button", { name: "Report reviewed" }));
+
+    await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("reports review_mode whole_diff with the reviewed outcome when whole_diff is picked", async () => {
     const reported: unknown[] = [];
     render(<AnswerForm actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);

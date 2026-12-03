@@ -30,7 +30,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder }: A
   return (
     <form onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <div role="radiogroup" aria-label="Your answer">
-        {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => setChosenOutcome(action.outcome)} />)}
+        {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { setChosenOutcome(action.outcome); setRefusal(undefined); }} />)}
       </div>
       <ReportFields fields={fields} entered={entered} picked={picked} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">
