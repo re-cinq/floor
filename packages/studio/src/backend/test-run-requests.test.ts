@@ -3,12 +3,12 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { contextOver } from "./agent-run.fixtures.js";
 import { EVENT_REVIEW_COLLECTION, PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
-import { RUN_FOLDER, SLEEPS_THEN_WRITES, startReviewLoopOnTides, withTestRunSetup, WRITES_DRAFT, type TestRunSetup } from "./test-run-session.fixtures.js";
+import { RUN_FOLDER, SLEEPS_THEN_WRITES, startedReviewLoop, changedFrame, startReviewLoopOnTides, withTestRunSetup, WRITES_DRAFT, type TestRunSetup } from "./test-run-session.fixtures.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import type { TestRunSession } from "./test-run-session.js";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
-import { closeStartedStudios, collectionOnDisk, withFakeClaude, type Client } from "./studio.fixtures.js";
+import { closeStartedStudios, collectionOnDisk, withFakeClaude } from "./studio.fixtures.js";
 
 afterEach(closeStartedStudios);
 
@@ -240,22 +240,6 @@ describe("a test run the studio does not have", () => {
     expect(await answerFrame(JSON.stringify(request), IDLE_CONTEXT)).toEqual({ id: "q1", type: "refused", reason: "there is no test run no-such-run" });
   });
 });
-
-async function startedReviewLoop(client: Client, folder: string) {
-  mkdirSync(folder);
-  client.send({ id: "t1", type: "test.start", line: "review-loop", workspace: folder, entered: { topic: "tides" }, permission: "acceptEdits" });
-  const started = await client.nextOfType("result");
-
-  return { started, changed: await changedFrame(client, "waiting") };
-}
-
-async function changedFrame(client: Client, status: TestRunState["status"]) {
-  let changed = await client.nextOfType("test.changed");
-
-  while (changed.state.status !== status) changed = await client.nextOfType("test.changed");
-
-  return changed;
-}
 
 async function withRegisteredReviewLoop(
   body: (setup: TestRunSetup, session: TestRunSession) => Promise<void>,

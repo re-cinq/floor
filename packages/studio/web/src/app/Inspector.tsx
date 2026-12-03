@@ -1,6 +1,7 @@
 import type { NodeView } from "@protocol";
 import { useState } from "react";
 import EventsPanel from "./EventsPanel";
+import InspectorSheet from "./InspectorSheet";
 import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTabs";
 import styles from "./line.module.css";
 import type { SavePrompt } from "./PromptEditor";
@@ -26,37 +27,24 @@ export interface InspectorActions {
 }
 
 /** The node inspector's place. It names the selected node and its station and offers its tabs. */
-export default function Inspector({ node, actions = {}, onClose }: { node: NodeView | undefined; actions?: InspectorActions; onClose?: () => void }) {
-  const [isMaximized, setIsMaximized] = useState(false);
+export default function Inspector({ node, actions = {}, onClose }: { node: NodeView; actions?: InspectorActions; onClose?: () => void }) {
   const [pressedTab, setPressedTab] = useState<string>();
   const tabChoice = actions.tabChoice ?? { tab: pressedTab, choose: setPressedTab };
 
   return (
-    <aside className={styles.inspector} aria-label="Node inspector" data-maximized={isMaximized ? "" : undefined}>
-      <h2>node</h2>
-      {node ? (
-        <>
-          <TitleBar node={node} isMaximized={isMaximized} onToggleMaximize={() => setIsMaximized(!isMaximized)} onClose={onClose} />
-          <NodeTabs key={node.id} node={node} actions={actions} tabChoice={tabChoice} />
-        </>
-      ) : (
-        <p className="muted">Select a node in the graph to inspect it.</p>
-      )}
-    </aside>
+    <InspectorSheet label="Node inspector" heading="node" title={<NodeTitle node={node} />} onClose={onClose}>
+      <NodeTabs key={node.id} node={node} actions={actions} tabChoice={tabChoice} />
+    </InspectorSheet>
   );
 }
 
-/** The node's name and station, with the Maximize toggle and, when the page allows it, Close. */
-function TitleBar({ node, isMaximized, onToggleMaximize, onClose }: { node: NodeView; isMaximized: boolean; onToggleMaximize: () => void; onClose?: () => void }) {
+/** The node's name and station. */
+function NodeTitle({ node }: { node: NodeView }) {
   return (
-    <header>
-      <div>
-        <p className={styles.inspectorNode}>{node.id}</p>
-        <p className="muted">{node.station ? `station ${node.station}` : "a marker, with no station"}</p>
-      </div>
-      <button type="button" aria-pressed={isMaximized} onClick={onToggleMaximize}>Maximize</button>
-      {onClose && <button type="button" onClick={onClose}>Close</button>}
-    </header>
+    <>
+      <p className={styles.inspectorNode}>{node.id}</p>
+      <p className="muted">{node.station ? `station ${node.station}` : "a marker, with no station"}</p>
+    </>
   );
 }
 

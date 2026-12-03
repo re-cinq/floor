@@ -1,3 +1,4 @@
+import type { LineView } from "@protocol";
 import type { TestReadResult } from "@/socket/studio-connection";
 
 export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"]): string {
@@ -44,4 +45,48 @@ export function dispatchWording(dispatch: TestReadResult["visits"][number]["disp
   if (dispatch.claimedBy) return `claimed by ${dispatch.claimedBy}`;
 
   return dispatch.claimedAt ? "claimed" : `waiting for ${dispatch.tag}`;
+}
+
+type Visit = TestReadResult["visits"][number];
+
+export function visitTitleOf(visit: Pick<Visit, "nodeId" | "iteration">): string {
+  return `${visit.nodeId}, round ${visit.iteration}`;
+}
+
+export function visitNumberOf(visit: Pick<Visit, "id">): number {
+  return Number.parseInt(visit.id, 10);
+}
+
+export function visitLabelOf(visit: Pick<Visit, "id" | "nodeId">): string {
+  return `Visit ${visitNumberOf(visit)}, ${visit.nodeId}`;
+}
+
+export function visitMetaOf(visit: Pick<Visit, "id">, station: Pick<LineView["nodes"][number], "station" | "description" | "kind">): string {
+  const role = station.kind === "agent" ? "agent" : "you stand in for";
+
+  return `Visit ${visitNumberOf(visit)} · ${role} ${station.station} · ${station.description}`;
+}
+
+export function runRelative(folder: string | undefined, value: string): string {
+  const prefix = `${folder}/`;
+
+  return folder !== undefined && value.startsWith(prefix) ? value.slice(prefix.length) : value;
+}
+
+export function visitOf(state: TestReadResult | undefined, visitId: string | undefined): Visit | undefined {
+  return state?.visits.find((candidate) => candidate.id === visitId);
+}
+
+export function latestVisitOf<Row extends Pick<Visit, "id" | "nodeId">>(visits: readonly Row[], nodeId: string): Row | undefined {
+  return visits.findLast((candidate) => candidate.nodeId === nodeId);
+}
+
+export function nextVisitOf<Row extends Pick<Visit, "id" | "nodeId">>(visits: readonly Row[], visit: Pick<Visit, "id">, nextNode: string | undefined): Row | undefined {
+  const afterIndex = visits.findIndex((candidate) => candidate.id === visit.id) + 1;
+
+  return visits.slice(afterIndex).find((candidate) => candidate.nodeId === nextNode);
+}
+
+export function outcomeLineOf(outcome: string | undefined, description: string | undefined): string | undefined {
+  return outcome && [outcome, description].filter(Boolean).join(" · ");
 }

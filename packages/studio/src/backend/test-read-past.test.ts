@@ -13,7 +13,7 @@ import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup,
 afterEach(() => vi.unstubAllEnvs());
 
 interface Answer {
-  result?: { folder: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; report?: { outcome: string }; dispatch?: { tag: string } }[]; bag?: BagEntry[] };
+  result?: { folder: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; needs?: Record<string, string>; report?: { outcome: string }; dispatch?: { tag: string } }[]; bag?: BagEntry[] };
 }
 
 interface RunPaths {
@@ -111,6 +111,37 @@ describe("test.read of a past run", () => {
     await withPastRunRead(settleRunOnDisk, ({ folder, result }) => {
       expect(result).toMatchObject({ folder, lineId: "review-loop", status: "settled", ending: { outcome: "finished" } });
     });
+  });
+
+  it("answers 002-review-1 of review-loop's past run with the needs draft from its inputs.json after a restart", async () => {
+    await withPastRunRead(keepAsIs, ({ folder, result }) => {
+      const draftPath = join(folder, "visits", "001-write-1", "outputs", "draft.md");
+
+      expect(result?.visits.find(({ id }) => id === "002-review-1")).toMatchObject({ needs: { draft: draftPath } });
+    });
+  });
+
+  it.each([
+    { label: "not JSON", spoil: (inputsPath: string) => writeFileSync(inputsPath, '{"draft":"/tmp/dra') },
+    { label: "missing", spoil: (inputsPath: string) => rmSync(inputsPath) },
+  ])("opens review-loop's past run with 002-review-1 needing {} when its inputs.json is $label after a restart", async ({ spoil }) => {
+    await withPastRunRead(
+      (folder) => spoil(join(folder, "visits", "002-review-1", "inputs.json")),
+      ({ result }) => {
+        const reviewVisit = result?.visits.find(({ id }) => id === "002-review-1");
+
+        expect(reviewVisit?.needs).toEqual({});
+      },
+    );
+  });
+
+  it("opens review-loop's past run with 002-review-1 needing {} and unreported when its visit folder is gone after a restart", async () => {
+    await withPastRunRead(
+      (folder) => rmSync(join(folder, "visits", "002-review-1"), { recursive: true, force: true }),
+      ({ result }) => {
+        expect(result?.visits.find(({ id }) => id === "002-review-1")).toMatchObject({ needs: {}, report: null });
+      },
+    );
   });
 
   it("opens review-loop's past run folder after a restart", async () => {

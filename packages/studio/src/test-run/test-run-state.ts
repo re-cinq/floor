@@ -1,4 +1,5 @@
 // The state of a local test run that goes to the page: where it is, how it ended and the visits so far.
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { Item } from "@re-cinq/floor-contracts";
 import type { DispatchStatus } from "../test-floor/dispatch-queue.js";
 import type { StandInAction } from "./stand-in-actions.js";
@@ -35,4 +36,12 @@ export interface TestRunListing {
 export interface TestRunEnding {
   outcome: "finished" | "iteration_max" | "error" | "failed" | "cancelled";
   reason?: string;
+}
+
+export function enforceVisitIn({ visits }: Pick<TestRunState, "visits">, visitId: string): VisitState {
+  const visit = visits.find(({ id }) => id === visitId);
+
+  enforce(visit, `the run has no visit ${visitId}`);
+
+  return visit;
 }

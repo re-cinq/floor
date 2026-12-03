@@ -9,33 +9,85 @@ import type { ReportVisit, SendEvent } from "./stand-in-report";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
+import VisitInspector from "./VisitInspector";
+import { useCloseOnEscape } from "./use-close-on-escape";
 import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
+import { latestVisitOf, visitOf } from "./test-visit-wording";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
-export default function TestRunScreen({ line, run, controls, barActions }: { line: LineView; run: string; controls: TestRunControls | undefined; barActions: HTMLElement | null }) {
+interface TestRunScreenProps {
+  line: LineView;
+  run: string;
+  controls: TestRunControls | undefined;
+  barActions: HTMLElement | null;
+  selectedVisit: string | undefined;
+  onSelectVisit: (visit: string | undefined) => void;
+}
+
+export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit }: TestRunScreenProps) {
+  const closeVisit = () => onSelectVisit(undefined);
+  useCloseOnEscape(closeVisit);
   const { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder } = useTestRun(controls, run);
 
-  const definition = useMemo(() => graphOf(line), [line]);
-  const overlay = useMemo(() => overlayOf(state?.visits ?? [], state?.status), [state]);
-  const waiting = useMemo(() => waitingOf(state), [state]);
 
   return (
     <div className={`${styles.screen} ${styles.testRun}`}>
       <RunTitle lineId={line.id} state={state} cancel={cancel} />
-      <div className={styles.runGraph}>
-        <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" />
-      </div>
+      <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <RunDetails state={state} openVisitFolder={openVisitFolder} />
+      <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} onSelectVisit={onSelectVisit} onClose={closeVisit} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
+}
+
+interface RunGraphProps {
+  line: LineView;
+  state: TestReadResult | undefined;
+  selectedVisit: string | undefined;
+  onSelectVisit: (visit: string) => void;
+}
+
+function RunGraph({ line, state, selectedVisit, onSelectVisit }: RunGraphProps) {
+  const definition = useMemo(() => graphOf(line), [line]);
+  const visits = useMemo(() => state?.visits ?? [], [state]);
+  const overlay = useMemo(() => overlayOf(visits, state?.status), [visits, state]);
+  const waiting = useMemo(() => waitingOf(state), [state]);
+
+  const selectLatestVisit = (nodeId: string) => {
+    const latest = latestVisitOf(visits, nodeId);
+    if (latest) onSelectVisit(latest.id);
+  };
+
+  return (
+    <div className={styles.runGraph}>
+      <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" selectedNodeId={visitOf(state, selectedVisit)?.nodeId} onSelectNode={selectLatestVisit} />
+    </div>
+  );
+}
+
+interface SelectedVisitInspectorProps {
+  line: LineView;
+  run: string;
+  state: TestReadResult | undefined;
+  selectedVisit: string | undefined;
+  controls: TestRunControls | undefined;
+  onSelectVisit: (visit: string) => void;
+  onClose: () => void;
+}
+
+function SelectedVisitInspector({ line, run, state, selectedVisit, controls, onSelectVisit, onClose }: SelectedVisitInspectorProps) {
+  const visit = visitOf(state, selectedVisit);
+  const station = line.nodes.find((node) => node.id === visit?.nodeId);
+
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} />;
 }
 
 function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
@@ -56,10 +108,10 @@ function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; vi
   return createPortal(<button className={styles.openRunFolder} onClick={onOpen}><FolderIcon />Open run folder</button>, slot);
 }
 
-function RunDetails({ state, openVisitFolder }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void }) {
+function RunDetails({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
   return (
     <>
-      <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} />
+      <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
       <RunBag bag={state?.bag} />
     </>
   );

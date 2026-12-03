@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useAskOnReopen } from "./use-ask-on-reopen";
-import type { FloorConnection, TestChangedListener, TestReadResult, TestEventFields, TestReportFields } from "@/socket/studio-connection";
+import type { FloorConnection, VisitDetail, TestChangedListener, TestReadResult, TestEventFields, TestReportFields } from "@/socket/studio-connection";
 import type { ListFolder } from "./PathPicker";
 import type { ReportVisit, SendEvent } from "./stand-in-report";
 
 /** What the run screen needs of a live connection. */
 export interface TestRunControls {
   read: (run: string) => Promise<TestReadResult>;
+  readVisit: (run: string, visit: string) => Promise<VisitDetail>;
   report: (fields: TestReportFields) => Promise<unknown>;
   sendEvent: (fields: TestEventFields) => Promise<unknown>;
   openFolder: (path: string) => Promise<unknown>;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { RunFrame, RunReadResult } from "@/socket/studio-connection";
+import type { RunFrame } from "@/socket/server-frames";
+import type { RunReadResult } from "@/socket/studio-connection";
 import type { RunControls, RunFields } from "./RunPanel";
 
 export type RunOutput = Extract<RunFrame, { type: "run.output" }>["line"];

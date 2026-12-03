@@ -1,6 +1,6 @@
 // Every frame between a client and the backend. No Node import here: a browser bundle takes this file, and the types of `view.ts`, which are erased.
 import { z } from "zod";
-import type { LineArgSpec, LineEdge, LineStart, StationKind } from "@re-cinq/floor-contracts";
+import type { ItemKind, LineArgSpec, LineEdge, LineStart, StationKind } from "@re-cinq/floor-contracts";
 import type { NodeEvents, PromptPlaceholders } from "@re-cinq/floor-assembly-lines";
 import type { RunLine } from "./run/run-process.js";
 import type { RunEnding } from "./run/run-records.js";
@@ -45,6 +45,7 @@ export const testReportRequest = z.strictObject({ id: requestId, type: z.literal
 
 export const testCancelRequest = z.strictObject({ id: requestId, type: z.literal("test.cancel"), run: z.string() });
 
+export const testVisitRequest = z.strictObject({ id: requestId, type: z.literal("test.visit"), run: z.string(), visit: z.string() });
 export const testReadRequest = z.strictObject({ id: requestId, type: z.literal("test.read"), run: z.string() });
 
 export const testPreviewRequest = z.strictObject({ id: requestId, type: z.literal("test.preview"), line: z.string(), entered: z.record(z.string(), z.string()) });
@@ -62,7 +63,7 @@ export const folderListRequest = z.strictObject({ id: requestId, type: z.literal
 export const testEventRequest = z.strictObject({ id: requestId, type: z.literal("test.event"), run: z.string(), event: z.string(), payload: z.record(z.string(), z.unknown()) });
 
 /** A new request type is one schema here and one handler in the backend's table. */
-export const requestSchema = z.discriminatedUnion("type", [collectionReadRequest, agentWriteRequest, extraWriteRequest, fixtureWriteRequest, fixtureReadRequest, runPreviewRequest, runStartRequest, runCancelRequest, runReadRequest, testStartRequest, testReportRequest, testCancelRequest, testReadRequest, testPreviewRequest, folderOpenRequest, folderListRequest, testEventRequest, testLastRequest, testListRequest, floorConnectionRequest]);
+export const requestSchema = z.discriminatedUnion("type", [collectionReadRequest, agentWriteRequest, extraWriteRequest, fixtureWriteRequest, fixtureReadRequest, runPreviewRequest, runStartRequest, runCancelRequest, runReadRequest, testStartRequest, testReportRequest, testCancelRequest, testReadRequest, testVisitRequest, testPreviewRequest, folderOpenRequest, folderListRequest, testEventRequest, testLastRequest, testListRequest, floorConnectionRequest]);
 
 export type Request = z.infer<typeof requestSchema>;
 export type RequestKind = Request["type"];
@@ -70,7 +71,21 @@ export type RequestKind = Request["type"];
 export const REQUEST_TYPES: RequestKind[] = requestSchema.options.map(({ shape }) => shape.type.value);
 
 /** What a request is answered with, in a `result` frame. */
-export type ResultOf<Asked extends Request> = Asked extends { type: "collection.read" } ? CollectionView : Asked extends { type: "agent.write" | "extra.write" } ? { written: string } : Asked extends { type: "fixture.write" } ? { written: string } : Asked extends { type: "fixture.read" } ? { needs: Record<string, string> } : Asked extends { type: "run.preview" } ? RunPreview : Asked extends { type: "run.start" } ? { run: string } : Asked extends { type: "run.cancel" } ? { cancelled: string } : Asked extends { type: "run.read" } ? { lines: RunLine[]; ended?: RunEnding } : Asked extends { type: "test.start" } ? { run: string; folder: string } : Asked extends { type: "test.report" } ? { reported: string } : Asked extends { type: "test.cancel" } ? { cancelled: string } : Asked extends { type: "test.read" } ? TestRunState : Asked extends { type: "test.preview" } ? TestPreview : Asked extends { type: "folder.open" } ? { opened: string } : Asked extends { type: "folder.list" } ? FolderListing : Asked extends { type: "test.event" } ? { answered: string[] } : Asked extends { type: "test.last" } ? { workspace: string; entered: Record<string, string> } | null : Asked extends { type: "test.list" } ? TestRunListing[] : Asked extends { type: "floor.connection" } ? { url: string; token: string } : never;
+export interface GivenNeed {
+  name: string;
+  kind: ItemKind;
+  ref: string;
+  text?: string;
+  size?: number;
+  cut?: true;
+  binary?: true;
+  missing?: true;
+  unreadable?: string;
+}
+
+export type VisitDetail = { visit: string; given: GivenNeed[]; next?: string; prompt?: string; promptCut?: true; transcript?: RunLine[]; transcriptCut?: true };
+
+export type ResultOf<Asked extends Request> = Asked extends { type: "collection.read" } ? CollectionView : Asked extends { type: "agent.write" | "extra.write" } ? { written: string } : Asked extends { type: "fixture.write" } ? { written: string } : Asked extends { type: "fixture.read" } ? { needs: Record<string, string> } : Asked extends { type: "run.preview" } ? RunPreview : Asked extends { type: "run.start" } ? { run: string } : Asked extends { type: "run.cancel" } ? { cancelled: string } : Asked extends { type: "run.read" } ? { lines: RunLine[]; ended?: RunEnding } : Asked extends { type: "test.start" } ? { run: string; folder: string } : Asked extends { type: "test.report" } ? { reported: string } : Asked extends { type: "test.cancel" } ? { cancelled: string } : Asked extends { type: "test.read" } ? TestRunState : Asked extends { type: "test.visit" } ? VisitDetail : Asked extends { type: "test.preview" } ? TestPreview : Asked extends { type: "folder.open" } ? { opened: string } : Asked extends { type: "folder.list" } ? FolderListing : Asked extends { type: "test.event" } ? { answered: string[] } : Asked extends { type: "test.last" } ? { workspace: string; entered: Record<string, string> } | null : Asked extends { type: "test.list" } ? TestRunListing[] : Asked extends { type: "floor.connection" } ? { url: string; token: string } : never;
 
 // Strict down to a node's agent; events, placeholders, needs, produces, edges, args, start and kind come from other packages and are only checked to be objects where required.
 const presentObject = <Shape>() => z.custom<Shape>((value) => typeof value === "object" && value !== null);

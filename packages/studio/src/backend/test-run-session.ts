@@ -16,7 +16,7 @@ import { bagEntriesOf } from "../test-run/run-bag.js";
 import { waitingActionsOf } from "../test-run/stand-in-actions.js";
 import { nodeAt, stationAt } from "../test-run/test-line.js";
 import { modeOf, type TimelineEntry } from "../test-run/timeline.js";
-import type { TestRunEnding, TestRunState } from "../test-run/test-run-state.js";
+import { enforceVisitIn, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
 import { visitRecordOf } from "../test-run/visit-record.js";
 import { visitKindOf, waitsForAnswer } from "../test-run/visit-kind.js";
@@ -223,9 +223,8 @@ interface AcceptedReport extends ReportedVisit {
 }
 
 function acceptReport({ run, state }: RunWork, visitId: string, answer: StandInAnswer): AcceptedReport {
-  const visit = state.visits.find(({ id }) => id === visitId);
+  const visit = enforceVisitIn(state, visitId);
 
-  enforce(visit, `the run has no visit ${visitId}`);
   enforce(waitsForAnswer(visit.kind), `visit ${visitId} was run by an agent, and a person cannot answer for it`);
   enforce(visit.report === null, `visit ${visitId} has already reported ${visit.report?.outcome}`);
   enforceTakesAnswers(state);

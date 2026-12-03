@@ -276,7 +276,7 @@
 }
 
 /* A prompt file fills the panel's free height: heading, then its text or editor stretching, then its buttons in one row. */
-.inspector section[aria-labelledby] {
+.inspector section[aria-labelledby]:not(.visitPane) {
   display: flex;
   flex: 1 0 16rem;
   flex-direction: column;
@@ -291,7 +291,7 @@
   gap: var(--space-3);
 }
 
-.inspector section[aria-labelledby] h3 {
+.inspector section[aria-labelledby]:not(.visitPane) h3 {
   width: 100%;
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -300,7 +300,7 @@
 }
 
 /* A prompt is read as written: its line breaks, lists and fenced blocks stay. */
-.inspector section[aria-labelledby] p,
+.inspector section[aria-labelledby]:not(.visitPane) p,
 .inspector section[aria-labelledby] textarea {
   box-sizing: border-box;
   width: 100%;
@@ -630,4 +630,116 @@
   font-size: var(--fs-md);
   font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
+}
+
+.givenText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.visitSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.visitPane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-3) var(--space-5) var(--space-5);
+}
+
+.visitPane + .visitPane {
+  border-left: 1px solid var(--border);
+}
+
+.visitPane h3 {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text);
+}
+
+.visitPane [role="tabpanel"] {
+  flex: none;
+  overflow: visible;
+}
+
+.inspector .visitPane [role="tabpanel"] section[aria-label="Transcript"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.visitPane p {
+  font-size: var(--fs-sm);
+}
+
+.visitPane p[data-error] {
+  color: var(--danger);
+}
+
+.visitPane dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3) var(--space-5);
+  align-items: baseline;
+  margin: 0;
+}
+
+.visitPane dl > div {
+  display: contents;
+}
+
+.visitPane dt {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.visitPane dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.visitPane .givenText {
+  max-width: 72ch;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border);
+  line-height: 1.6;
+}
+
+.nextVisit {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, currentColor);
+  text-decoration: underline;
+}
+
+.nextVisit:hover {
+  background: none;
+  color: var(--text);
+}
+
+@media (max-width: 60rem) {
+  .visitSplit {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+
+  .visitPane + .visitPane {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .visitPane {
+    overflow: visible;
+  }
 }

@@ -7,6 +7,7 @@ export interface Selection {
   tab?: string;
   run?: string;
   test?: string;
+  visit?: string;
 }
 
 export interface PageLocation extends Selection {
@@ -14,7 +15,7 @@ export interface PageLocation extends Selection {
   token?: string;
 }
 
-const SELECTION_KEYS = ["line", "node", "edge", "tab", "run", "test"] as const;
+const SELECTION_KEYS = ["line", "node", "edge", "tab", "run", "test", "visit"] as const;
 const KNOWN_KEYS = ["socket", "token", ...SELECTION_KEYS] as const;
 
 export function parseFragment(hash: string): PageLocation {
@@ -23,6 +24,11 @@ export function parseFragment(hash: string): PageLocation {
   const held = KNOWN_KEYS.map((key) => [key, params.get(key)] as const).filter(([, value]) => value);
 
   return Object.fromEntries(held) as PageLocation;
+}
+
+/** The selection part of a page location, whatever else the fragment holds. */
+export function selectionOf(location: PageLocation): Selection {
+  return Object.fromEntries(SELECTION_KEYS.map((key) => [key, location[key]]));
 }
 
 /** The fragment with the line and node set and the tab kept unless a new one is given; every other part, `socket` and `token` first, kept as it was. */

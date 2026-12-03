@@ -37,6 +37,10 @@ describe("transcriptEntries", () => {
     expect(transcriptEntries([out({ type: "result", num_turns: 3, duration_ms: 5655, total_cost_usd: 0.1027117 })])).toEqual([{ kind: "result", text: "3 turns, 5.7 s, $0.1027" }]);
   });
 
+  it("sums a one-turn run up with the singular: 1 turn, 8.4 s, $0.0421", () => {
+    expect(transcriptEntries([out({ type: "result", result: "Done.", num_turns: 1, total_cost_usd: 0.0421, duration_ms: 8400 })])).toEqual([{ kind: "result", text: "1 turn, 8.4 s, $0.0421" }]);
+  });
+
   it("shows stderr and a line that is not JSON as they are", () => {
     expect(transcriptEntries([{ stream: "stderr", text: "auth expired" }, { stream: "stdout", text: "plain words" }])).toEqual([
       { kind: "error", text: "auth expired" },
@@ -65,7 +69,7 @@ describe("transcriptEntries", () => {
   it("keeps the last message as said when the result event answers other words", () => {
     expect(transcriptEntries([said("Final words."), out({ type: "result", result: "Other.", num_turns: 1, duration_ms: 1000, total_cost_usd: 0.01 })])).toEqual([
       { kind: "said", text: "Final words." },
-      { kind: "result", text: "1 turns, 1.0 s, $0.0100" },
+      { kind: "result", text: "1 turn, 1.0 s, $0.0100" },
     ]);
   });
 

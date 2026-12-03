@@ -2,7 +2,12 @@ import styles from "./screens.module.css";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { costWording, dispatchWording, outcomeWording, timeWording, totalOf } from "./test-visit-wording";
 
-export default function VisitTable({ visits, runStatus, openVisitFolder }: { visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void }) {
+interface VisitSelection {
+  selectedVisit: string | undefined;
+  onSelectVisit: (visit: string) => void;
+}
+
+export default function VisitTable({ visits, runStatus, openVisitFolder, selectedVisit, onSelectVisit }: { visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void } & VisitSelection) {
   return (
     <table className={styles.visits}>
       <thead>
@@ -17,7 +22,7 @@ export default function VisitTable({ visits, runStatus, openVisitFolder }: { vis
       </thead>
       <tbody>
         {visits.map((visit) => (
-          <VisitRow key={visit.id} visit={visit} runStatus={runStatus} openVisitFolder={openVisitFolder} />
+          <VisitRow key={visit.id} visit={visit} runStatus={runStatus} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         ))}
       </tbody>
       <tfoot>
@@ -27,9 +32,9 @@ export default function VisitTable({ visits, runStatus, openVisitFolder }: { vis
   );
 }
 
-function VisitRow({ visit, runStatus, openVisitFolder }: { visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void }) {
+function VisitRow({ visit, runStatus, openVisitFolder, selectedVisit, onSelectVisit }: { visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void } & VisitSelection) {
   return (
-    <tr>
+    <tr aria-selected={visit.id === selectedVisit} onClick={() => onSelectVisit(visit.id)}>
       <td>{visit.id}</td>
       <td>{visit.nodeId}</td>
       <td>
@@ -39,7 +44,10 @@ function VisitRow({ visit, runStatus, openVisitFolder }: { visit: TestReadResult
       <td>{timeWording(visit)}</td>
       <td>{costWording(visit.costUsd)}</td>
       <td>
-        <button aria-label={`Open visit folder ${visit.id}`} onClick={() => openVisitFolder(visit.id)}>
+        <button aria-label={`Open visit folder ${visit.id}`} onClick={(event) => {
+            event.stopPropagation();
+            openVisitFolder(visit.id);
+          }}>
           Open
         </button>
       </td>

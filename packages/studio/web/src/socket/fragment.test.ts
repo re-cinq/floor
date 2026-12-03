@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseFragment, withExactSelection, withSelection } from "./fragment";
+import { parseFragment, selectionOf, withExactSelection, withSelection } from "./fragment";
 
 const SOCKET = "ws://127.0.0.1:4100";
 
@@ -16,6 +16,12 @@ describe("parseFragment", () => {
 
   it("leaves out a part that is empty", () => {
     expect(parseFragment("#socket=&token=abc&line=")).toEqual({ token: "abc" });
+  });
+});
+
+describe("selectionOf", () => {
+  it("keeps visit 001-write-1 from #line=review-loop&test=r1&visit=001-write-1", () => {
+    expect(selectionOf(parseFragment("#line=review-loop&test=r1&visit=001-write-1"))).toEqual({ line: "review-loop", test: "r1", visit: "001-write-1" });
   });
 });
 
