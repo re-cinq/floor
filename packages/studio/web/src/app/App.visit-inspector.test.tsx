@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { mkdirSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -81,6 +83,20 @@ describe("App test run visit selection", () => {
         open: screen.queryByRole("complementary", { name: "Visit 2, review" }) !== null,
         visit: new URLSearchParams(window.location.hash.replace(/^#/, "")).get("visit"),
       }).toEqual({ open: false, visit: null });
+    });
+  }, 20_000);
+
+  it("shows the refusal cannot read the transcript, illegal operation on a directory, when the transcript of Visit 2, review is a folder", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      const [runFolder] = readdirSync(workspace);
+      const transcript = join(workspace, runFolder!, "visits", "002-review-1", "transcript.jsonl");
+      mkdirSync(transcript, { recursive: true });
+      const row = await screen.findByRole("row", { name: /^002-review-1/ });
+      await userEvent.click(within(row).getByText("002-review-1"));
+
+      expect((await screen.findByRole("alert")).textContent).toEqual(`cannot read ${transcript}: EISDIR: illegal operation on a directory, read`);
     });
   }, 20_000);
 });
