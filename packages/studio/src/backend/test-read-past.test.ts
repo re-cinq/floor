@@ -135,6 +135,15 @@ describe("test.read of a past run", () => {
     );
   });
 
+  it("opens review-loop's past run with 002-review-1 needing {} and unreported when its visit folder is gone after a restart", async () => {
+    await withPastRunRead(
+      (folder) => rmSync(join(folder, "visits", "002-review-1"), { recursive: true, force: true }),
+      ({ result }) => {
+        expect(result?.visits.find(({ id }) => id === "002-review-1")).toMatchObject({ needs: {}, report: null });
+      },
+    );
+  });
+
   it("opens review-loop's past run folder after a restart", async () => {
     await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
       const folder = startedFolderOf(await startReviewLoop(workspace, context));
