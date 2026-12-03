@@ -128,4 +128,54 @@ describe("App waiting visit answer tabs", () => {
       expect((within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value).toBe("def456");
     });
   }, 20_000);
+
+  it("checks the failed radio on the 001-build-1 Fields tab when the event JSON outcome is edited to failed", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const event = JSON.parse(await openEventJson());
+      const editedEvent = { ...event, payload: { ...event.payload, report: { outcome: "failed", produced: {} } } };
+      const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(editedEvent, null, 2) } });
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
+
+      expect((within(inspector).getByRole("radio", { name: "failed" }) as HTMLInputElement).checked).toBe(true);
+    });
+  }, 20_000);
+
+  it("keeps my-worker in the 001-build-1 event JSON when the tab is left for Fields and reopened", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const event = JSON.parse(await openEventJson());
+      const editedText = JSON.stringify({ ...event, payload: { ...event.payload, worker: "my-worker" } }, null, 2);
+      const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: editedText } });
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Event JSON" }));
+
+      expect((within(inspector).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).toBe(editedText);
+    });
+  }, 20_000);
+
+  it("shows the studio example with digest ghi789 in the 001-build-1 event JSON when my-worker was edited and digest is then typed on the Fields tab", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const event = JSON.parse(await openEventJson());
+      const editedText = JSON.stringify({ ...event, payload: { ...event.payload, worker: "my-worker" } }, null, 2);
+      const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: editedText } });
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "digest" }), "ghi789");
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Event JSON" }));
+      const { payload } = JSON.parse((within(inspector).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value);
+      const { worker, report } = payload;
+
+      expect({ worker, produced: report.produced }).toEqual({ worker: "studio", produced: { digest: "ghi789" } });
+    });
+  }, 20_000);
 });

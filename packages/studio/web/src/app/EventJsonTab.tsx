@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { answerOfEventText, type EventCheck, type EventRead, curlOf, eventTextOf, exampleActionOf, exampleEventOf, floorAnswerOf } from "./event-json";
+import { answerOfEventText, type EventCheck, curlOf, eventTextOf, exampleActionOf, exampleEventOf, floorAnswerOf } from "./event-json";
 import type { FloorAnswer } from "@/socket/studio-connection";
 import type { StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
@@ -52,14 +52,9 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
   const { chosen, entered } = answer;
   const exampleAction = exampleActionOf(chosen, actions);
   const example = exampleAction ? eventTextOf(exampleEventOf(floorVisitId, exampleAction, entered)) : "";
-  const [text, setText] = useState(example);
+  const text = answer.eventText ?? example;
   const read = answerOfEventText(text, check);
   const [refusal, setRefusal] = useState<string>();
-
-  const editText = (edited: string) => {
-    setText(edited);
-    applyEventText(answerOfEventText(edited, check), answer);
-  };
 
   const send = () => void controls?.postToFloor(text).then((floor) => setRefusal(floorAnswerOf(floor.status, floor.body)), (reason: Error) => setRefusal(reason.message));
 
@@ -69,22 +64,15 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
     <>
       <label>
         Event JSON
-        <textarea className={styles.eventJson} spellCheck={false} rows={text.split("\n").length} value={text} onChange={(event) => editText(event.target.value)} />
+        <textarea className={styles.eventJson} spellCheck={false} rows={text.split("\n").length} value={text} onChange={(event) => answer.editEventText(event.target.value, answerOfEventText(event.target.value, check))} />
       </label>
       {"refusal" in read ? <p role="status">{read.refusal}</p> : null}
       <div data-actions>
         <button type="button" disabled={"refusal" in read} onClick={send}>Send as the worker</button>
         <button type="button" data-quiet disabled={copyCurl === undefined} onClick={copyCurl}>Copy as curl</button>
-        <button type="button" data-quiet onClick={() => setText(example)}>Reset to the example</button>
+        <button type="button" data-quiet onClick={() => answer.resetEventText()}>Reset to the example</button>
       </div>
       {refusal === undefined ? null : <p role="alert">{refusal}</p>}
     </>
   );
-}
-
-function applyEventText(read: EventRead, answer: Answer) {
-  if ("refusal" in read) return;
-
-  answer.choose(read.outcome);
-  answer.setEntered({ ...answer.entered, ...read.produced });
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { EventRead } from "./event-json";
 import type { Produced, StandInAction } from "./stand-in-report";
 
 export interface Answer {
@@ -8,13 +9,38 @@ export interface Answer {
   setEntered: (entered: Produced) => void;
   picked: Produced;
   setPicked: (picked: Produced) => void;
+  eventText: string | undefined;
+  editEventText: (text: string, read: EventRead) => void;
+  resetEventText: () => void;
 }
 
 export function useAnswer(actions: StandInAction[]): Answer {
-  const [chosenOutcome, choose] = useState<string>();
-  const [entered, setEntered] = useState<Produced>({});
-  const [picked, setPicked] = useState<Produced>({});
+  const [chosenOutcome, setChosenOutcome] = useState<string>();
+  const [entered, setEnteredProduced] = useState<Produced>({});
+  const [eventText, setEventText] = useState<string>();
   const chosen = actions.find((action) => action.outcome === chosenOutcome) ?? actions[0];
 
-  return { chosen, choose, entered, setEntered, picked, setPicked };
+  const choose = (outcome: string) => {
+    setChosenOutcome(outcome);
+    setEventText(undefined);
+  };
+
+  const setEntered = (next: Produced) => {
+    setEnteredProduced(next);
+    setEventText(undefined);
+  };
+
+  const editEventText = (text: string, read: EventRead) => {
+    setEventText(text);
+    if ("refusal" in read) return;
+
+    setChosenOutcome(read.outcome);
+    setEnteredProduced({ ...entered, ...read.produced });
+  };
+
+  const resetEventText = () => setEventText(undefined);
+
+  const [picked, setPicked] = useState<Produced>({});
+
+  return { chosen, choose, entered, setEntered, picked, setPicked, eventText, editEventText, resetEventText };
 }
