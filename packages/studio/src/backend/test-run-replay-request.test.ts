@@ -1,10 +1,14 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { resultFrame } from "../protocol.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { answerFrame } from "./requests.js";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
-import { settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+import { allRunsIdle, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+
+const pastRun = z.object({ visits: z.array(z.object({ id: z.string(), report: z.object({ outcome: z.string() }).nullish() })) });
 
 describe("test.replay", () => {
   it(
@@ -108,6 +112,24 @@ describe("test.replay", () => {
           produced: { draft: copiedDraft },
           draftText: oldDraft,
         });
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "reads the replayed run back as a past run with 001-write-1 success and 002-review-1 unreported, after a restart",
+    async () => {
+      await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
+        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
+        settleRunOnDisk(oldFolder);
+        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context));
+        await allRunsIdle(context);
+        const { context: restarted } = contextOver(collectionDir, context.runEnv);
+
+        const { visits } = pastRun.parse(resultFrame.parse(await answerFrame(JSON.stringify({ id: "r2", type: "test.read", run: folder }), restarted)).result);
+
+        expect(visits.map(({ id, report }) => ({ id, outcome: report?.outcome ?? null }))).toEqual([{ id: "001-write-1", outcome: "success" }, { id: "002-review-1", outcome: null }]);
       });
     },
     10_000,

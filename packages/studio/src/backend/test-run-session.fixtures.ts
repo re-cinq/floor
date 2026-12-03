@@ -160,9 +160,14 @@ export async function startReviewLoop(workspace: string, context: TestRunContext
   const start = { id: "t1", type: "test.start", line: "review-loop", workspace, entered: { topic: "tides" }, permission: "acceptEdits" };
   const answer = await answerFrame(JSON.stringify(start), context);
 
-  await Promise.all([...context.testRuns.values()].map((session) => session.idle()));
+  await allRunsIdle(context);
 
   return answer;
+}
+
+/** Resolves once every run the context started has idled. */
+export async function allRunsIdle(context: TestRunContext): Promise<void> {
+  await Promise.all([...context.testRuns.values()].map((session) => session.idle()));
 }
 
 /** `withTestRunSetup` over WRITES_DRAFT with XDG_CONFIG_HOME stubbed to a scratch folder, removed after `body`. */

@@ -15,3 +15,7 @@ export type TimelineEntry =
 export function modeOf(kind: VisitKind): VisitMode {
   return kind === "agent" ? "local" : "simulated";
 }
+
+export function entriesOfVisits(timeline: readonly TimelineEntry[], visitIds: ReadonlySet<string>): TimelineEntry[] {
+  return timeline.filter((entry) => "visit" in entry && visitIds.has(entry.visit));
+}
