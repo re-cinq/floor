@@ -44,6 +44,18 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("titles Visit 2, review as review, round 1 with a meta line naming visit 2, you standing in for reviewer and the station description", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openReviewVisit(workspace);
+      const meta = "Visit 2 \u00b7 you stand in for reviewer \u00b7 A person reads the draft and approves it or asks for changes.";
+
+      expect({
+        title: within(inspector).getByText("review, round 1").textContent,
+        meta: within(inspector).getByText(meta).textContent,
+      }).toEqual({ title: "review, round 1", meta });
+    });
+  }, 20_000);
+
   it.each([
     { way: "Escape is pressed", close: () => userEvent.keyboard("{Escape}") },
     { way: "Close is clicked", close: (inspector: HTMLElement) => userEvent.click(within(inspector).getByRole("button", { name: "Close" })) },

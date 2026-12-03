@@ -45,3 +45,13 @@ export function dispatchWording(dispatch: TestReadResult["visits"][number]["disp
 
   return dispatch.claimedAt ? "claimed" : `waiting for ${dispatch.tag}`;
 }
+
+type Visit = TestReadResult["visits"][number];
+
+export function visitTitleOf(visit: Pick<Visit, "nodeId" | "iteration">): string {
+  return `${visit.nodeId}, round ${visit.iteration}`;
+}
+
+export function visitMetaOf(visit: Pick<Visit, "id">, station: { station?: string; description?: string }): string {
+  return `Visit ${Number.parseInt(visit.id, 10)} · you stand in for ${station.station} · ${station.description}`;
+}

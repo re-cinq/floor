@@ -26,6 +26,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
   const definition = useMemo(() => graphOf(line), [line]);
   const overlay = useMemo(() => overlayOf(state?.visits ?? [], state?.status), [state]);
   const waiting = useMemo(() => waitingOf(state), [state]);
+  const selected = state?.visits.find((candidate) => candidate.id === selectedVisit);
 
   return (
     <div className={`${styles.screen} ${styles.testRun}`}>
@@ -36,7 +37,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      <VisitInspector run={run} visit={state?.visits.find((candidate) => candidate.id === selectedVisit)} controls={controls} onClose={closeVisit} />
+      <VisitInspector run={run} visit={selected} station={line.nodes.find((node) => node.id === selected?.nodeId)} controls={controls} onClose={closeVisit} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
