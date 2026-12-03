@@ -287,8 +287,14 @@ describe("POST /station-runs/:id/sink", () => {
     expect(await reportAfterSaying("Looks fine.\nREVIEW_RESULT: APPROVED", station)).toEqual({ outcome: "failed", error: `the agent ended without a LORE_NODE_RESULT line and without producing ${name} (findings.md)` });
   });
 
-  it.each(["3", "null", "true", '{"depth":2}'])("fails a visit whose agent produced %s under review_mode, a value the station declares", async (json) => {
+  it.each(["3", "null", "true", '{"depth":2}', '["a"]'])("fails a visit whose agent produced %s under review_mode, a value the station declares", async (json) => {
     expect(await reportAfterSaying(producing(`{"review_mode":${json}}`), VALUE_STATION)).toEqual({ outcome: "failed", error: `produced review_mode is ${json}, not text` });
+  });
+
+  it("cuts the error to its first 300 characters when review_mode is an object of 10000 characters", async () => {
+    const huge = JSON.stringify({ blob: "x".repeat(10_000) });
+
+    expect(await reportAfterSaying(producing(`{"review_mode":${huge}}`), VALUE_STATION)).toEqual({ outcome: "failed", error: `produced review_mode is {"blob":"${"x".repeat(267)}` });
   });
 
   it("ignores a non-text 3 under stray, a name the station does not declare, beside a text review_mode", async () => {
