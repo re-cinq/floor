@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { costWording, nextVisitOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
+import { costWording, latestVisitOf, nextVisitOf, outcomeWording, runRelative, totalOf } from "./test-visit-wording";
+
+const loop = [
+  { id: "001-write-1", nodeId: "write" },
+  { id: "002-review-1", nodeId: "review" },
+  { id: "003-write-2", nodeId: "write" },
+  { id: "004-review-2", nodeId: "review" },
+];
 
 describe("outcomeWording", () => {
   it.each([
@@ -47,13 +54,6 @@ describe("runRelative", () => {
 });
 
 describe("nextVisitOf", () => {
-  const loop = [
-    { id: "001-write-1", nodeId: "write" },
-    { id: "002-review-1", nodeId: "review" },
-    { id: "003-write-2", nodeId: "write" },
-    { id: "004-review-2", nodeId: "review" },
-  ];
-
   it.each([
     { name: "returns undefined when the walk ended with no next node", from: "001-write-1", nextNode: undefined, expected: undefined },
     { name: "returns undefined when the run has not opened the next node yet", from: "001-write-1", nextNode: "publish", expected: undefined },
@@ -61,5 +61,15 @@ describe("nextVisitOf", () => {
     { name: "returns undefined when the given visit is the last one", from: "004-review-2", nextNode: "review", expected: undefined },
   ])("$name", ({ from, nextNode, expected }) => {
     expect(nextVisitOf(loop, { id: from }, nextNode)?.id).toEqual(expected);
+  });
+});
+
+describe("latestVisitOf", () => {
+  it.each([
+    { name: "returns undefined when the node has no visit", visits: loop, nodeId: "publish", expected: undefined },
+    { name: "returns 003-write-2 when write was visited twice", visits: loop, nodeId: "write", expected: "003-write-2" },
+    { name: "returns undefined when the run has no visits", visits: [], nodeId: "write", expected: undefined },
+  ])("$name", ({ visits, nodeId, expected }) => {
+    expect(latestVisitOf(visits, nodeId)?.id).toEqual(expected);
   });
 });
