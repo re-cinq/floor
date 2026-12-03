@@ -37,7 +37,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
     <div className={`${styles.screen} ${styles.testRun}`}>
       <RunTitle lineId={line.id} state={state} cancel={cancel} />
       <div className={styles.runGraph}>
-        <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" onSelectNode={selectLatestVisit} />
+        <RunGraphView definition={definition} run={overlay} waiting={waiting} show="all" selectedNodeId={nodeOfVisit(state, selectedVisit)} onSelectNode={selectLatestVisit} />
       </div>
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
@@ -54,6 +54,12 @@ function SelectedVisitInspector({ line, run, state, selectedVisit, controls, onS
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
 
   return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} />;
+}
+
+function nodeOfVisit(state: TestReadResult | undefined, visitId: string | undefined) {
+  const visit = state?.visits.find((candidate) => candidate.id === visitId);
+
+  return visit?.nodeId;
 }
 
 function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {

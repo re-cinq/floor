@@ -131,6 +131,14 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("marks the write node of the graph selected when the 001-write-1 row is clicked", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await openVisit(workspace, "001-write-1", "Visit 1, write");
+
+      expect(document.querySelector('[data-node="write"]')?.getAttribute("data-selected")).toEqual("true");
+    });
+  }, 20_000);
+
   it("offers only the Given tab for Visit 2, review, answered by a person", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openReviewVisit(workspace);
