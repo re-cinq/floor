@@ -275,6 +275,15 @@
   margin-right: var(--space-3);
 }
 
+.inspector [role="tabpanel"] button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.workerSteps {
+  padding-inline-start: 1.5em;
+}
+
 /* A prompt file fills the panel's free height: heading, then its text or editor stretching, then its buttons in one row. */
 .inspector section[aria-labelledby]:not(.visitPane) {
   display: flex;

@@ -12,7 +12,7 @@ export function eventTextOf(event: ReportedEvent): string {
 }
 
 export function exampleEventOf(floorVisitId: string, action: ReportAction): ReportedEvent {
-  const produced = Object.fromEntries(action.fields.map((field) => [field.name, placeholderOf(field)]));
+  const produced = Object.fromEntries([...action.fields, ...action.others].map((field) => [field.name, placeholderOf(field)]));
 
   return { name: "station_run.reported", payload: { visitId: floorVisitId, worker: "studio", report: { outcome: action.outcome, produced } } };
 }

@@ -33,6 +33,15 @@ describe("exampleEventOf", () => {
     expect(produced).toEqual({ test_evidence: "<blob hash>" });
   });
 
+  it("fills greeting with an empty string when it is one of the action's other outputs", () => {
+    const greeting: ReportField = { name: "greeting", kind: "value", required: true };
+    const event = exampleEventOf("visit-1", { kind: "report", outcome: "success", fields: [], others: [greeting] });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ greeting: "" });
+  });
+
   it("leaves produced empty for an outcome with no fields", () => {
     const event = exampleEventOf("visit-1", reportWith([]));
 

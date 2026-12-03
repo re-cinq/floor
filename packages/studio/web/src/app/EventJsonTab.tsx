@@ -35,7 +35,7 @@ function WorkerSteps({ floorUrl, floorVisitId }: { floorUrl: string | undefined;
   return (
     <>
       <small id={headingId}>Worker steps</small>
-      <ol aria-labelledby={headingId}>
+      <ol className={styles.workerSteps} aria-labelledby={headingId}>
         <li>GET <code>{floorUrl}/station-runs/{floorVisitId}/brief</code> to read the brief</li>
         <li>POST <code>{floorUrl}/blobs</code> to store each file output and put its hash in produced</li>
         <li>POST <code>{floorUrl}/events</code> with Authorization: Bearer $FLOOR_SERVICE_TOKEN</li>
