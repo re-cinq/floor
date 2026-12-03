@@ -18,7 +18,7 @@ import { runFilesIn } from "./run-files.js";
 import { answerFrame, type StudioContext } from "./requests.js";
 import { readCollectionView } from "./read-collection-view.js";
 import { watchCollection } from "./watcher.js";
-import { floorVisitsOf, type ReportFromWorker, workerReportOf } from "./floor-visits.js";
+import { floorVisitsOf, type ReportFromWorker, type StartFromVisit, workerReportOf, workerStartOf } from "./floor-visits.js";
 import type { FloorVisits } from "./floor-brief-route.js";
 import { createDispatchQueue, type DispatchQueue } from "../test-floor/dispatch-queue.js";
 
@@ -56,6 +56,7 @@ export interface Studio {
   dispatchChanged(floorVisitIds: string[]): void;
   /** Hands a worker's report to the test run that owns the visit. */
   reportFromWorker: ReportFromWorker;
+  startFromVisit: StartFromVisit;
   /** Tells the pages where the test floor listens, once it does. */
   serveFloor(connection: { url: string; token: string }): void;
   close(): Promise<void>;
@@ -115,12 +116,13 @@ async function writeAgentFile({ dir, hostKeys, file, edit }: { dir: string; host
   await writeFile(path, text);
 }
 
-function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "testFloor" | "dispatchChanged" | "reportFromWorker" | "serveFloor"> {
+function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "testFloor" | "dispatchChanged" | "reportFromWorker" | "startFromVisit" | "serveFloor"> {
   return {
     floorVisits: floorVisitsOf(context.testRuns),
     testFloor: context.testFloor,
     dispatchChanged: (floorVisitIds) => changedRunsOf(context, floorVisitIds),
     reportFromWorker: workerReportOf(context.testRuns),
+    startFromVisit: workerStartOf(context),
     serveFloor: (connection) => void (context.floorConnection = connection),
   };
 }

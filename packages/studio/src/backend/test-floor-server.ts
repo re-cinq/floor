@@ -6,9 +6,10 @@ import type { BlobStore } from "../test-floor/blob-store.js";
 import type { DispatchQueue } from "../test-floor/dispatch-queue.js";
 import type { VisitTokens } from "../test-floor/visit-tokens.js";
 import { blobRoutesOf } from "./floor-blob-routes.js";
-import type { ReportFromWorker } from "./floor-visits.js";
+import type { ReportFromWorker, StartFromVisit } from "./floor-visits.js";
 import { briefRouteOf, type FloorVisits, type GivenNeeds } from "./floor-brief-route.js";
 import { recordsRouteOf } from "./floor-records-route.js";
+import { startRouteOf } from "./floor-start-route.js";
 import { answerInternalError, answerUnauthorized } from "./floor-answers.js";
 import { credentialsOf } from "./floor-credentials.js";
 import { eventRoutesOf } from "./floor-event-routes.js";
@@ -28,6 +29,8 @@ export interface TestFloorOptions {
   dispatchChanged: (floorVisitIds: string[]) => void;
   /** Hands a worker's report to the run that owns the visit. */
   reportFromWorker: ReportFromWorker;
+  /** Starts a run of a line for a worker, from its visit. */
+  startFromVisit: StartFromVisit;
 }
 
 export interface TestFloor {
@@ -36,11 +39,11 @@ export interface TestFloor {
   close(): Promise<void>;
 }
 
-export async function startTestFloor({ port, token, queue, visits, tokens, blobs, dispatchChanged, reportFromWorker }: TestFloorOptions): Promise<TestFloor> {
+export async function startTestFloor({ port, token, queue, visits, tokens, blobs, dispatchChanged, reportFromWorker, startFromVisit }: TestFloorOptions): Promise<TestFloor> {
   enforce(token !== "", "the test floor needs a service token to start");
   const own = { url: "" };
   const givenNeeds: GivenNeeds = new Map();
-  const routes: Route[] = [...eventRoutesOf({ queue, visits, blobs, dispatchChanged, reportFromWorker }), briefRouteOf({ visits, tokens, blobs, givenNeeds, floorUrl: () => own.url }), ...blobRoutesOf({ blobs, givenNeeds }), recordsRouteOf(visits)];
+  const routes: Route[] = [...eventRoutesOf({ queue, visits, blobs, dispatchChanged, reportFromWorker }), briefRouteOf({ visits, tokens, blobs, givenNeeds, floorUrl: () => own.url }), ...blobRoutesOf({ blobs, givenNeeds }), recordsRouteOf(visits), startRouteOf(visits, startFromVisit)];
   const server = createServer((request, response) => {
     const credentials = credentialsOf(request, { token, tokens });
 

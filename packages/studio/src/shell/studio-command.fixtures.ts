@@ -50,7 +50,8 @@ export function printedExport(out: readonly string[], name: string): string | un
 
 export async function waitingServiceVisit(collection: readonly CollectionFile[] = SERVICE_LINE_COLLECTION) {
   const { out, shell } = collected();
-  const { fragment, origin } = await startedStudio([collectionOnDisk(collection), "--no-open"], shell);
+  const collectionDir = collectionOnDisk(collection);
+  const { fragment, origin } = await startedStudio([collectionDir, "--no-open"], shell);
   const client = recordingClient(await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin }));
   const { run, visit } = await waitingServiceRun(client);
   const visitId = visit.floorVisitId;
@@ -64,7 +65,7 @@ export async function waitingServiceVisit(collection: readonly CollectionFile[] 
       signal: AbortSignal.timeout(WAIT_MS),
     });
 
-  return { client, claimStationBuilder, visitId, run, buildVisit: visit.id, floorUrl, floorToken };
+  return { client, claimStationBuilder, collectionDir, visitId, run, buildVisit: visit.id, floorUrl, floorToken };
 }
 
 export function recordingClient(client: Client) {

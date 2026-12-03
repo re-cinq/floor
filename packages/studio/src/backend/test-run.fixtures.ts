@@ -188,3 +188,39 @@ export const DIGEST_SERVICE_COLLECTION: readonly CollectionFile[] = [
 export const NOTES_SERVICE_COLLECTION: readonly CollectionFile[] = [
   { path: "service-line/assembly-line.yaml", text: SERVICE_LINE.replace("    produces: []\n", "    produces:\n      - name: notes\n        kind: file\n") },
 ];
+
+const GREET_LINE = `line:
+  id: greet
+  entry: greeting
+  exit: done
+  fail: stopped
+  args:
+    name:
+      kind: value
+  nodes:
+    - id: greeting
+      station: greeter
+    - id: done
+    - id: stopped
+  edges:
+    - from: greeting
+      to: done
+      on: success
+    - from: greeting
+      to: stopped
+      on: failed
+stations:
+  greeter:
+    description: A worker of yours greets the name.
+    kind: service
+    outcomes:
+      - success
+      - failed
+    needs:
+      - name: name
+        kind: value
+    produces: []
+`;
+
+/** The service-line collection plus the line greet, which takes the required value arg name at start. */
+export const GREET_COLLECTION: readonly CollectionFile[] = [...SERVICE_LINE_COLLECTION, { path: "greet/assembly-line.yaml", text: GREET_LINE }];

@@ -53,7 +53,7 @@ export function visitsKnowing(knownRun: TestRun, ...visits: VisitState[]): Floor
     visitOf: (floorVisitId) => {
       const visit = visits.find((candidate) => candidate.floorVisitId === floorVisitId);
 
-      return visit && { run: knownRun, runId: RUN_ID, runFolder: NO_RUN_FOLDER, visit, ended: visit.report !== null };
+      return visit && { run: knownRun, runId: RUN_ID, runFolder: NO_RUN_FOLDER, permission: "acceptEdits", visit, ended: visit.report !== null };
     },
   };
 }
@@ -71,6 +71,17 @@ export function visitsOfStoppedRun(knownRun: TestRun, ...visits: VisitState[]): 
 }
 
 export const knownVisits = visitsKnowing(run, waitingVisit);
+
+export function visitsChangingTo(before: FloorVisits, after: FloorVisits): { visits: FloorVisits; change: () => void } {
+  let hasChanged = false;
+
+  return {
+    visits: { visitOf: (floorVisitId) => (hasChanged ? after : before).visitOf(floorVisitId) },
+    change: () => {
+      hasChanged = true;
+    },
+  };
+}
 
 export function briefWith(floor: { url: string }, token: string, visitId: string = WAITING_VISIT_ID): Promise<Response> {
   return fetch(`${floor.url}/station-runs/${visitId}/brief`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -146,6 +157,9 @@ const defaultOptions = (blobFolder: string): TestFloorOptions => ({
   blobs: createBlobStore(blobFolder),
   dispatchChanged: () => undefined,
   reportFromWorker: async () => undefined,
+  startFromVisit: async () => {
+    throw new Error("no run to start");
+  },
 });
 
 function countingTokens(): () => string {

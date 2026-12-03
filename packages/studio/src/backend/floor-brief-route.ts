@@ -4,6 +4,7 @@ import type { VisitBrief } from "@re-cinq/floor-contracts";
 import { visitBriefOf } from "../test-floor/visit-brief.js";
 import type { VisitTokens } from "../test-floor/visit-tokens.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
+import type { TestRunStart } from "./test-run-session.js";
 import { answerConflict, answerJson, answerNotFound, answerRefusalWith } from "./floor-answers.js";
 import { forOwnVisit, type Route } from "./floor-route.js";
 
@@ -13,6 +14,7 @@ export interface FloorVisit {
   visit: VisitState;
   ended: boolean;
   runFolder: string;
+  permission: TestRunStart["permission"];
 }
 
 export interface FloorVisits {

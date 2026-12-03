@@ -48,6 +48,7 @@ it("finds the waiting build visit of a service-line run by its floor visit id, n
       run: expect.objectContaining({ line: expect.objectContaining({ id: "service-line" }) }),
       runId: run.id,
       runFolder: run.state().folder,
+      permission: "acceptEdits",
       visit,
       ended: false,
     });

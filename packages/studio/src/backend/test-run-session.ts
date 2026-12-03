@@ -126,10 +126,10 @@ function sessionOf(work: RunWork): TestRunSession {
   };
 }
 
-function floorVisitOf({ id, run, state, cancelled }: RunWork, floorVisitId: string): FloorVisit | undefined {
+function floorVisitOf({ id, run, state, cancelled, start }: RunWork, floorVisitId: string): FloorVisit | undefined {
   const visit = state.visits.find((candidate) => candidate.floorVisitId === floorVisitId);
 
-  return visit && { run, runId: id, visit, ended: cancelled || visit.report !== null, runFolder: state.folder };
+  return visit && { run, runId: id, visit, ended: cancelled || visit.report !== null, runFolder: state.folder, permission: start.permission };
 }
 
 async function reportFromWorker(work: RunWork, floorVisitId: string, answer: StandInAnswer, worker?: string): Promise<void> {
