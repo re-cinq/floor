@@ -77,6 +77,12 @@
   border-radius: var(--radius-sm);
 }
 
+.screen > section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .screen > section h3 {
   margin: 0;
   font-size: var(--fs-sm);
