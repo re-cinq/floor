@@ -5,6 +5,12 @@
   flex: 1;
   min-height: 0;
 }
+/* Fitted to its width, the canvas is as tall as its drawing, and the panel as tall as the canvas: a page that holds it caps the height and the viewport fits the drawing into what is left. */
+.fitWidth,
+.fitWidth .canvas {
+  flex: 0 1 auto;
+}
+
 .heading {
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
