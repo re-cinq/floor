@@ -8,13 +8,14 @@ import { join } from "node:path";
 import { REQUIRED_ANNOTATION_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
-import { cellsOf, findWaitingReview, startReviewLoop, withScratchFolder, withScratchWorkspace } from "./test-run-page.fixtures";
+import { answerInInspector, cellsOf, chooseAnswerInInspector, findWaitingReview, startReviewLoop, withScratchFolder, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 afterEach(() => vi.unstubAllEnvs());
 
 async function openChooseAFile(workspace: string): Promise<HTMLElement> {
   await reachWaitingReview(workspace);
+  await chooseAnswerInInspector("changes_requested");
   await userEvent.click(await screen.findByRole("button", { name: "Browse for annotated" }));
 
   return screen.findByRole("dialog", { name: "Choose a file" });
@@ -32,10 +33,8 @@ async function reachWaitingReview(workspace: string): Promise<void> {
 async function requestChangesPickingFile(workspace: string, pickedPath: string, pastedText = ""): Promise<void> {
   await reachWaitingReview(workspace);
 
-  await userEvent.type(await screen.findByRole("textbox", { name: "review_feedback" }), "Shorter.");
-  if (pastedText) await userEvent.type(await screen.findByRole("textbox", { name: "annotated (paste)" }), pastedText);
-  await userEvent.type(await screen.findByRole("textbox", { name: "annotated (file on disk)" }), pickedPath);
-  await userEvent.click(await screen.findByRole("button", { name: "changes_requested" }));
+  const pasted: Record<string, string> = pastedText ? { "annotated (paste)": pastedText } : {};
+  await answerInInspector("changes_requested", { review_feedback: "Shorter.", ...pasted, "annotated (file on disk)": pickedPath });
 }
 
 describe("App test locally with a picked file", () => {

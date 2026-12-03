@@ -1,8 +1,7 @@
 import { useId, useState } from "react";
 import type { ListFolder } from "./PathPicker";
-import { ReportFields } from "./StandInReportForm";
-import type { StandInAction } from "./StandInActions";
-import { filesOf, producedOf, refusalOf, type Produced, type ReportOutcome, type SendEvent } from "./stand-in-report";
+import ReportFields from "./ReportFields";
+import { filesOf, producedOf, refusalOf, type Produced, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
 
 interface AnswerFormProps {
   actions: StandInAction[];

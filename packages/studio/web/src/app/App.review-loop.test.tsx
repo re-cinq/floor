@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { WRITES_ITS_PROMPT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { findWaitingReview, startReviewLoop } from "./test-run-page.fixtures";
+import { answerInInspector, findWaitingReview, openVisitInspector, startReviewLoop } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -20,7 +20,7 @@ describe("App review-loop cookbook example, tested locally", () => {
     await withExampleRun(async (workspace) => {
       await findWaitingReview();
 
-      await userEvent.click(await screen.findByRole("button", { name: "approved" }));
+      await answerInInspector("approved");
 
       const status = (await screen.findByText("finished")).textContent;
       const runFolder = runFolderOf(workspace);
@@ -41,10 +41,10 @@ describe("App review-loop cookbook example, tested locally", () => {
   it("hands the reason to 003-write-2 and keeps the first draft when changes_requested is sent with a reason", async () => {
     await withExampleRun(async (workspace) => {
       await findWaitingReview();
-      await userEvent.type(await screen.findByRole("textbox", { name: "review_feedback" }), REASON);
-      await userEvent.click(await screen.findByRole("button", { name: "changes_requested" }));
+      await answerInInspector("changes_requested", { review_feedback: REASON });
       await screen.findByRole("row", { name: /004-review-2.*waiting/ });
-      await userEvent.click(await screen.findByRole("button", { name: "approved" }));
+      await openVisitInspector("004-review-2", "Visit 4, review");
+      await answerInInspector("approved", {}, "Visit 4, review");
       await screen.findByText("finished");
 
       const runFolder = runFolderOf(workspace);

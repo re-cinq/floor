@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AnswerForm from "./AnswerForm";
-import type { StandInAction } from "./StandInActions";
-import type { ReportField } from "./stand-in-report";
+import type { ReportField, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
 const reviewFeedback: ReportField = { name: "review_feedback", kind: "value", required: true };

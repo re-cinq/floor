@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { EVENT_REVIEW_COLLECTION, REQUIRED_ANNOTATION_COLLECTION, REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
 import { SLEEPS_THEN_WRITES, WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
-import { cellsOf, findWaitingReview, marksOfCard, openedFolders, openStartScreen, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { answerInInspector, chooseAnswerInInspector, cellsOf, findWaitingReview, marksOfCard, openedFolders, openStartScreen, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -144,7 +144,7 @@ describe("App test locally", () => {
       await startReviewLoop(workspace);
       await findWaitingReview();
 
-      await userEvent.click(await screen.findByRole("button", { name: "approved" }));
+      await answerInInspector("approved");
 
       expect({
         review: cellsOf(await screen.findByRole("row", { name: /002-review-1.*approved/ })),
@@ -158,7 +158,7 @@ describe("App test locally", () => {
       await startReviewLoop(workspace);
       await findWaitingReview();
 
-      await userEvent.dblClick(await screen.findByRole("button", { name: "approved" }));
+      await userEvent.dblClick(await chooseAnswerInInspector("approved"));
 
       expect({ alert: (await screen.findByRole("alert")).textContent, status: (await screen.findByText("finished")).textContent }).toEqual({
         alert: "visit 002-review-1 has already reported approved",
@@ -171,9 +171,8 @@ describe("App test locally", () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
       await findWaitingReview();
-      await screen.findByRole("textbox", { name: "review_feedback" });
 
-      await userEvent.click(await screen.findByRole("button", { name: "changes_requested" }));
+      await answerInInspector("changes_requested");
 
       expect({ alert: (await screen.findByRole("alert")).textContent, review: cellsOf(await findWaitingReview()) }).toMatchObject({
         alert: "review_feedback is required",
@@ -187,8 +186,7 @@ describe("App test locally", () => {
       await startReviewLoop(workspace);
       await findWaitingReview();
 
-      await userEvent.type(await screen.findByRole("textbox", { name: "review_feedback" }), "Cut the second paragraph; it repeats the first.");
-      await userEvent.click(await screen.findByRole("button", { name: "changes_requested" }));
+      await answerInInspector("changes_requested", { review_feedback: "Cut the second paragraph; it repeats the first." });
 
       expect({
         review: cellsOf(await screen.findByRole("row", { name: /002-review-1.*changes_requested/ })),
@@ -207,9 +205,7 @@ describe("App test locally", () => {
         await startReviewLoop(workspace);
         await findWaitingReview();
 
-        await userEvent.type(await screen.findByRole("textbox", { name: "review_feedback" }), "Shorter.");
-        await userEvent.type(await screen.findByRole("textbox", { name: "annotated (paste)" }), "Marked up.");
-        await userEvent.click(await screen.findByRole("button", { name: "changes_requested" }));
+        await answerInInspector("changes_requested", { review_feedback: "Shorter.", "annotated (paste)": "Marked up." });
 
         const revision = cellsOf(await screen.findByRole("row", { name: /003-write-2/ }))[0];
         const [runFolder] = readdirSync(workspace);
@@ -303,7 +299,7 @@ describe("App test locally", () => {
         await startReviewLoop(workspace);
         await findWaitingReview();
 
-        await userEvent.click(await screen.findByRole("button", { name: "Send review.answered" }));
+        await answerInInspector("approved");
 
         expect({
           review: cellsOf(await screen.findByRole("row", { name: /002-review-1.*approved/ })),
@@ -319,7 +315,7 @@ describe("App test locally", () => {
       await startReviewLoop(workspace);
       await findWaitingReview();
 
-      await userEvent.click(await screen.findByRole("button", { name: "approved" }));
+      await answerInInspector("approved");
       await screen.findByText("finished");
 
       expect({
