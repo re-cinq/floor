@@ -92,6 +92,16 @@ describe("AnswerForm", () => {
     expect(reported).toEqual([{ outcome: "reviewed", produced: { review_mode: "whole_diff" }, files: {} }]);
   });
 
+  it("reports changes_requested with its reason when Enter is pressed in review_feedback", async () => {
+    const reported: unknown[] = [];
+    render(<AnswerForm actions={reviewActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+
+    await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "review_feedback" }), "Cut the intro{Enter}");
+
+    expect(reported).toEqual([{ outcome: "changes_requested", produced: { review_feedback: "Cut the intro" }, files: {} }]);
+  });
+
   it("reports the superseded outcome with empty produced and files when superseded has no fields", async () => {
     const actions: StandInAction[] = [{ kind: "report", outcome: "superseded", fields: [], others: [] }];
     const reported: unknown[] = [];
