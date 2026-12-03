@@ -22,7 +22,7 @@ export function useSelection(): [Selection, (next: Selection) => void] {
 }
 
 function selectionInAddress(): Selection {
-  const { line, node, edge, tab, run, test } = parseFragment(window.location.hash);
+  const { line, node, edge, tab, run, test, visit } = parseFragment(window.location.hash);
 
-  return { line, node, edge, tab, run, test };
+  return { line, node, edge, tab, run, test, visit };
 }

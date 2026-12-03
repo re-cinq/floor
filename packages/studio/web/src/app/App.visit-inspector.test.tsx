@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
-import { closeStudios } from "./app-page.fixtures";
+import { closeStudios, reloadPage } from "./app-page.fixtures";
 import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
@@ -166,6 +166,24 @@ describe("App test run visit selection", () => {
         open: screen.queryByRole("complementary", { name: "Visit 2, review" }) !== null,
         visit: new URLSearchParams(window.location.hash.replace(/^#/, "")).get("visit"),
       }).toEqual({ open: false, visit: null });
+    });
+  }, 20_000);
+
+  it("reopens Visit 1, write when the page is reloaded with visit=001-write-1 in the address", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await openVisit(workspace, "001-write-1", "Visit 1, write");
+      reloadPage();
+
+      expect(await screen.findByRole("complementary", { name: "Visit 1, write" })).toBeTruthy();
+    });
+  }, 20_000);
+
+  it("leaves the write node of the graph unmarked when Visit 1, write is closed with Close", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      await userEvent.click(within(inspector).getByRole("button", { name: "Close" }));
+
+      expect(graphNode("write").getAttribute("data-selected")).toBeNull();
     });
   }, 20_000);
 
