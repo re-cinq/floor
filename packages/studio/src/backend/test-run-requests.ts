@@ -62,7 +62,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
 
     enforce(refusal === undefined, refusal ?? "");
     const { startItems } = await readRunSummary(folder);
-    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, copied: visits.slice(0, index) });
+    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, copied: visits.slice(0, index) });
 
     context.testRuns.set(session.id, session);
 

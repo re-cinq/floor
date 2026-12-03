@@ -90,4 +90,26 @@ describe("test.replay", () => {
     },
     10_000,
   );
+
+  it(
+    "copies 001-write-1's visit.json with its draft ref pointing into the new run folder, the draft text unchanged",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
+        settleRunOnDisk(oldFolder);
+        const visitFile = (folder: string) => join(folder, "visits", "001-write-1", "visit.json");
+        const producedOf = (folder: string) => (JSON.parse(readFileSync(visitFile(folder), "utf8")) as { produced: Record<string, string> }).produced;
+        const oldDraft = readFileSync(producedOf(oldFolder).draft, "utf8");
+
+        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context));
+        const copiedDraft = join(folder, "visits", "001-write-1", "outputs", "draft.md");
+
+        expect({ produced: producedOf(folder), draftText: readFileSync(copiedDraft, "utf8") }).toEqual({
+          produced: { draft: copiedDraft },
+          draftText: oldDraft,
+        });
+      });
+    },
+    10_000,
+  );
 });
