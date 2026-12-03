@@ -52,6 +52,14 @@ describe("EventJsonTab", () => {
     expect(await navigator.clipboard.readText()).toBe(expected);
   });
 
+  it("starts the event JSON empty when the visit offers only event actions", () => {
+    const eventActions: StandInAction[] = [{ kind: "event", outcome: "approved", event: "review.answered", payload: {} }];
+
+    render(<EventJsonTab controls={controls} floorVisitId="visit-1" actions={eventActions} />);
+
+    expect(editor().value).toBe("");
+  });
+
   it("puts the example event back when Reset to the example is clicked", async () => {
     renderTab();
     const example = editor().value;

@@ -29,7 +29,7 @@ export function jsonErrorOf(text: string): string | undefined {
 
     return undefined;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return String(error).replace(/^SyntaxError: /, "");
   }
 }
 

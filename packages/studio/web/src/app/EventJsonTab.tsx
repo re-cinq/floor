@@ -47,12 +47,11 @@ function EventJsonEditor({ controls, floorVisitId, firstAction }: { controls: Ev
   const example = firstAction ? eventTextOf(exampleEventOf(floorVisitId, firstAction)) : "";
   const [text, setText] = useState(example);
   const connection = useFloorConnection(controls);
+  const floorUrl = typeof connection === "object" ? connection.url : "";
   const jsonError = jsonErrorOf(text);
   const [refusal, setRefusal] = useState<string>();
 
   const send = () => void controls?.postToFloor(text).then((answer) => setRefusal(floorAnswerOf(answer.status, answer.body)), (reason: Error) => setRefusal(reason.message));
-
-  const copyCurl = () => typeof connection === "object" ? void navigator.clipboard.writeText(curlOf(connection.url, text)) : undefined;
 
   return (
     <>
@@ -63,7 +62,7 @@ function EventJsonEditor({ controls, floorVisitId, firstAction }: { controls: Ev
       {jsonError === undefined ? null : <p role="status">Not JSON: {jsonError}</p>}
       <div data-actions>
         <button type="button" disabled={jsonError !== undefined} onClick={send}>Send as the worker</button>
-        <button type="button" data-quiet disabled={typeof connection !== "object"} onClick={copyCurl}>Copy as curl</button>
+        <button type="button" data-quiet disabled={floorUrl === ""} onClick={() => void navigator.clipboard.writeText(curlOf(floorUrl, text))}>Copy as curl</button>
         <button type="button" data-quiet onClick={() => setText(example)}>Reset to the example</button>
       </div>
       {refusal === undefined ? null : <p role="alert">{refusal}</p>}
