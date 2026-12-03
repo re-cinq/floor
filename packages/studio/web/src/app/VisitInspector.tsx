@@ -2,7 +2,7 @@ import InspectorSheet from "./InspectorSheet";
 import styles from "./line.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
-import { useVisitDetail, type VisitAnswer } from "./use-visit-detail";
+import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
 import { visitLabelOf, visitMetaOf, visitTitleOf } from "./test-visit-wording";
 import type { LineView } from "@protocol";
 
@@ -15,7 +15,7 @@ interface VisitInspectorProps {
 }
 
 export default function VisitInspector({ run, visit, station, controls, onClose }: VisitInspectorProps) {
-  const answer = useVisitDetail(controls, run, visit?.id ?? "");
+  const answer = useVisitAnswer(controls, run, visit?.id ?? "");
   if (!visit || !station || !answer) return null;
 
   return (
@@ -26,7 +26,7 @@ export default function VisitInspector({ run, visit, station, controls, onClose 
 }
 
 function InspectorBody({ answer }: { answer: VisitAnswer }) {
-  return answer.refusal ? <p role="alert">{answer.refusal}</p> : <GivenList given={answer.detail?.given ?? []} />;
+  return "refusal" in answer ? <p role="alert">{answer.refusal}</p> : <GivenList given={answer.detail.given} />;
 }
 
 function GivenList({ given }: { given: VisitDetail["given"] }) {
