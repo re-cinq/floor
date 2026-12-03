@@ -1,5 +1,6 @@
 import { useId } from "react";
 import InspectorSheet from "./InspectorSheet";
+import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
 import styles from "./line.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
@@ -36,10 +37,14 @@ function InspectorBody({ answer, visit, visits, folder, onSelectVisit }: { answe
 
   return (
     <>
-      <GivenList given={answer.detail.given} />
+      <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <p className={styles.givenText}>{answer.detail.prompt}</p> }} />
       <CameOut outcome={visit.report?.outcome} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />
     </>
   );
+}
+
+function tabsOf(detail: VisitDetail): InspectorTab[] {
+  return detail.prompt === undefined ? ["Given"] : ["Given", "Prompt"];
 }
 
 function CameOut({ outcome, produced, folder, nextVisit, onSelectVisit }: { outcome: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {

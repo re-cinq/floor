@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -98,6 +98,17 @@ describe("App test run visit selection", () => {
       await userEvent.click(within(cameOut).getByRole("button", { name: "Next: review, round 1" }));
 
       expect(await screen.findByRole("complementary", { name: "Visit 2, review" })).toBeTruthy();
+    });
+  }, 20_000);
+
+  it("shows the text of the prompt.md the agent of Visit 1, write was given when the Prompt tab is selected", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      const [runFolder] = readdirSync(workspace);
+      const prompt = readFileSync(join(workspace, runFolder!, "visits", "001-write-1", "prompt.md"), "utf8");
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Prompt" }));
+
+      expect(within(inspector).getByRole("tabpanel").textContent).toEqual(prompt);
     });
   }, 20_000);
 
