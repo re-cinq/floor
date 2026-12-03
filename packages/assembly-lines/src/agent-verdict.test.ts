@@ -42,6 +42,13 @@ describe("readAgentVerdict", () => {
     expect(readAgentVerdict(output, OUTCOMES).produced).toEqual({ name: "x" });
   });
 
+  it.each([
+    ["hands over count 3 as nonText beside the text name x", '{"count":3,"name":"x"}', { outcome: "success", produced: { name: "x" }, nonText: { count: 3 }, spoke: "marker" }],
+    ["leaves nonText off when only the text name x was produced", '{"name":"x"}', { outcome: "success", produced: { name: "x" }, spoke: "marker" }],
+  ])("%s", (title, produced, verdict) => {
+    expect(readAgentVerdict(`LORE_NODE_RESULT: {"outcome":"success","produced":${produced}}`, OUTCOMES)).toEqual(verdict);
+  });
+
   it("takes the last marker when the agent printed several", () => {
     const output = "LORE_NODE_RESULT: success\nOn reflection:\nLORE_NODE_RESULT: changes_requested";
 
