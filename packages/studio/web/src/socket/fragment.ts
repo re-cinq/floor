@@ -26,6 +26,11 @@ export function parseFragment(hash: string): PageLocation {
   return Object.fromEntries(held) as PageLocation;
 }
 
+/** The selection part of a page location, whatever else the fragment holds. */
+export function selectionOf(location: PageLocation): Selection {
+  return Object.fromEntries(SELECTION_KEYS.map((key) => [key, location[key]]));
+}
+
 /** The fragment with the line and node set and the tab kept unless a new one is given; every other part, `socket` and `token` first, kept as it was. */
 export function withSelection(hash: string, selection: Selection): string {
   return withExactSelection(hash, { ...selection, tab: selection.tab ?? parseFragment(hash).tab });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { parseFragment, withExactSelection, type Selection } from "@/socket/fragment";
+import { parseFragment, selectionOf, withExactSelection, type Selection } from "@/socket/fragment";
 
 /** The selected line, node and tab live in the fragment, so a reload keeps the place; writing a selection replaces it whole, replaces the history entry and never touches `socket` or `token`. */
 export function useSelection(): [Selection, (next: Selection) => void] {
@@ -22,7 +22,5 @@ export function useSelection(): [Selection, (next: Selection) => void] {
 }
 
 function selectionInAddress(): Selection {
-  const { line, node, edge, tab, run, test, visit } = parseFragment(window.location.hash);
-
-  return { line, node, edge, tab, run, test, visit };
+  return selectionOf(parseFragment(window.location.hash));
 }
