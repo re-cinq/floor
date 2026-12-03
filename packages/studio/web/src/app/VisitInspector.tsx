@@ -42,32 +42,28 @@ function InspectorBody({ answer, visit, folder }: { answer: VisitAnswer; visit: 
 
 function CameOut({ outcome, produced, folder }: { outcome: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined }) {
   const headingId = useId();
+  const values = Object.entries(produced).map(([name, value]) => ({ name, value: runRelative(folder, value) }));
 
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId}>What came out</h3>
-      <p>{outcome}</p>
-      {Object.keys(produced).length > 0 && (
-        <dl>
-          {Object.entries(produced).map(([name, value]) => (
-            <div key={name}>
-              <dt>{name}</dt>
-              <dd>{runRelative(folder, value)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {outcome && <p>{outcome}</p>}
+      {values.length > 0 && <NamedValues values={values} />}
     </section>
   );
 }
 
 function GivenList({ given }: { given: VisitDetail["given"] }) {
+  return <NamedValues values={given.map(({ name, text, ref }) => ({ name, value: text ?? ref }))} valueClass={styles.givenText} />;
+}
+
+function NamedValues({ values, valueClass }: { values: ReadonlyArray<{ name: string; value: string }>; valueClass?: string }) {
   return (
     <dl>
-      {given.map(({ name, text, ref }) => (
+      {values.map(({ name, value }) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd className={styles.givenText}>{text ?? ref}</dd>
+          <dd className={valueClass}>{value}</dd>
         </div>
       ))}
     </dl>

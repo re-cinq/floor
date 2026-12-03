@@ -26,7 +26,6 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
   const definition = useMemo(() => graphOf(line), [line]);
   const overlay = useMemo(() => overlayOf(state?.visits ?? [], state?.status), [state]);
   const waiting = useMemo(() => waitingOf(state), [state]);
-  const selected = state?.visits.find((candidate) => candidate.id === selectedVisit);
 
   return (
     <div className={`${styles.screen} ${styles.testRun}`}>
@@ -37,15 +36,18 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      <VisitInspector run={run} folder={folderOf(state)} visit={selected} station={line.nodes.find((node) => node.id === selected?.nodeId)} controls={controls} onClose={closeVisit} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} onClose={closeVisit} />
       <WaitingForYou line={line} state={state} report={report} sendEvent={sendEvent} listFolder={controls?.listFolder} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
 }
 
-function folderOf(state: TestReadResult | undefined): string | undefined {
-  return state?.folder;
+function SelectedVisitInspector({ line, run, state, selectedVisit, controls, onClose }: { line: LineView; run: string; state: TestReadResult | undefined; selectedVisit: string | undefined; controls: TestRunControls | undefined; onClose: () => void }) {
+  const visit = state?.visits.find((candidate) => candidate.id === selectedVisit);
+  const station = line.nodes.find((node) => node.id === visit?.nodeId);
+
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} onClose={onClose} />;
 }
 
 function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
