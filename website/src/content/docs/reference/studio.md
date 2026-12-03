@@ -43,7 +43,7 @@ Runs and typed needs are kept in `.floor-studio/` in the collection; it ignores 
 
 Start, on New run under Runs, tests the line as saved on disk. Its start screen shows the bag at start with your last values, and a workspace folder. Start copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`; the floor's routing picks each step.
 
-A station Studio cannot run waits under Waiting for you, below its `description`. An outcome whose next node reads the station's produces gets a box of fields; the other outcomes share a row, and answering events get buttons. A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and an outcome's description shows in its box or on hover:
+A station Studio cannot run waits for you in the Inspector: pick an outcome, fill its fields, press Report (Send for answering events). A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and outcome descriptions show under their choice:
 
 ```yaml
 reviewer:
@@ -61,6 +61,6 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-The run screen lists each visit with its outcome and cost, shows the growing bag, and opens the run or visit folder. Select a visit, by row or graph node, to open an Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit). Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
+Under the graph, the run screen lists each visit with its outcome and cost, marking the current one, shows the growing bag, and opens the run or visit folder. Select a visit, by row or graph node, to open an Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit). It then follows the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
 
-A line with a `kind: service` station also shows a Test floor panel: the `export` lines to start your worker with, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up; its buttons stay.
+A line with a `kind: service` station also shows a Test floor panel: the `export` lines to start your worker with, and the `station:<name>` tag it claims. A service visit's row shows whether a worker claimed it or gave up; its answer form stays.

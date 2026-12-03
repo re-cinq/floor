@@ -38,9 +38,10 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
     <div className={`${styles.screen} ${styles.testRun}`}>
       <RunTitle lineId={line.id} state={state} cancel={cancel} />
       <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+      <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
+      <RunBag state={state} />
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <RunDetails state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
       <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
@@ -122,16 +123,12 @@ function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; vi
   return createPortal(<button className={styles.openRunFolder} onClick={onOpen}><FolderIcon />Open run folder</button>, slot);
 }
 
-function RunDetails({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
-  return (
-    <>
-      <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      <RunBag bag={state?.bag} />
-    </>
-  );
+function RunVisits({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
+  return <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
 }
 
-function RunBag({ bag }: { bag: TestReadResult["bag"] }) {
+function RunBag({ state }: { state: TestReadResult | undefined }) {
+  const bag = state?.bag;
   if (!bag) return null;
 
   return (
