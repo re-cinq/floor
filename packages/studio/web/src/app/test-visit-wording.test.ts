@@ -52,7 +52,7 @@ describe("nextVisitOf", () => {
     { id: "002-review-1", nodeId: "review" },
     { id: "003-write-2", nodeId: "write" },
     { id: "004-review-2", nodeId: "review" },
-  ] as unknown as Parameters<typeof nextVisitOf>[0];
+  ];
 
   it.each([
     { name: "returns undefined when the walk ended with no next node", from: "001-write-1", nextNode: undefined, expected: undefined },
