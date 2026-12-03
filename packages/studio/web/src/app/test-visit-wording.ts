@@ -1,11 +1,16 @@
 import type { LineView } from "@protocol";
 import type { TestReadResult } from "@/socket/studio-connection";
+import { isInProgress } from "./in-progress-counts";
 
 export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"]): string {
   if (visit.report) return visit.report.outcome;
   if (runStatus === "stopped") return "stopped";
 
   return visit.kind === "agent" ? "running" : "waiting";
+}
+
+export function isCurrentVisit(visit: { report: unknown }, runStatus: TestReadResult["status"] | undefined): boolean {
+  return !visit.report && isInProgress(runStatus);
 }
 
 export function costWording(costUsd: number | undefined): string {

@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
-import { answerInInspector, findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { answerInInspector, cellsOf, findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -52,6 +52,31 @@ describe("App test run waiting visit", () => {
       await answerInInspector("changes_requested", { review_feedback: "tighter" });
 
       expect(await screen.findByRole("row", { name: /004-review-2.*waiting/ })).toBeTruthy();
+    });
+  }, 20_000);
+
+  it("marks only 002-review-1 as the current step while the run waits on it", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await screen.findByRole("row", { name: /^002-review-1/ });
+
+      const currentRows = screen.getAllByRole("row").filter((row) => row.getAttribute("aria-current") === "step");
+
+      expect(currentRows.map((row) => cellsOf(row)[0])).toEqual(["002-review-1"]);
+    });
+  }, 20_000);
+
+  it("marks no row as the current step once the run is finished", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await answerInInspector("approved");
+      await screen.findByText("finished");
+
+      const currentRows = screen.getAllByRole("row").filter((row) => row.getAttribute("aria-current") === "step");
+
+      expect(currentRows).toEqual([]);
     });
   }, 20_000);
 
