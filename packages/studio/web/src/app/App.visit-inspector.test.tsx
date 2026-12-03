@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { EXITS_WITH_3, WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
 import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
@@ -198,6 +198,18 @@ describe("App test run visit selection", () => {
       await userEvent.click(within(row).getByText("002-review-1"));
 
       expect((await screen.findByRole("alert")).textContent).toEqual(`cannot read ${transcript}: EISDIR: illegal operation on a directory, read`);
+    });
+  }, 20_000);
+
+  it("shows the error the agent exited with code 3 under What came out when Visit 1, write failed", async () => {
+    await withScratchWorkspace(EXITS_WITH_3, async (workspace) => {
+      await startReviewLoop(workspace);
+      const row = await screen.findByRole("row", { name: /^001-write-1.*failed/ });
+      await userEvent.click(within(row).getByText("001-write-1"));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+
+      expect(within(cameOut).queryByText("the agent exited with code 3")?.textContent).toEqual("the agent exited with code 3");
     });
   }, 20_000);
 });
