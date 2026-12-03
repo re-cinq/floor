@@ -171,6 +171,12 @@ describe("answerOfEventText", () => {
 
     expect(answerOfEventText(text, check)).toEqual({ refusal: "Not a station_run.reported event with payload.report.outcome" });
   });
+
+  it("refuses success with summary 5, a number, as not a station_run.reported event", () => {
+    const text = '{"name":"station_run.reported","payload":{"report":{"outcome":"success","produced":{"summary":5}}}}';
+
+    expect(answerOfEventText(text, check)).toEqual({ refusal: "Not a station_run.reported event with payload.report.outcome" });
+  });
 });
 
 describe("enteredOfEvent", () => {
