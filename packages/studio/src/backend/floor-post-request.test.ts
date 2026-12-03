@@ -48,6 +48,16 @@ describe("floor.post", () => {
     expect(answer).toMatchObject({ id: "p4", type: "result", result: { status: 400, body: expect.stringContaining("Invalid request payload JSON format") } });
   });
 
+  it("refuses naming the floor's url when nothing listens there", async () => {
+    const floor = await harness.start({ visits: knownVisits });
+    const closedUrl = floor.url;
+    await harness.cleanUp();
+
+    const answer = await answerFrame(JSON.stringify({ id: "p6", type: "floor.post", text: "{}" }), { ...IDLE_CONTEXT, floorConnection: { url: closedUrl, token: SERVICE_TOKEN } });
+
+    expect(answer).toEqual({ id: "p6", type: "refused", reason: `cannot reach the test floor at ${closedUrl}: fetch failed` });
+  });
+
   it("refuses the frame when its text is not a string", async () => {
     const answer = await answerFrame(JSON.stringify({ id: "p5", type: "floor.post", text: 5 }), IDLE_CONTEXT);
 
