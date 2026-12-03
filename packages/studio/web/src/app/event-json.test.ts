@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exampleEventOf, type ReportAction } from "./event-json";
+import { exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
 import type { ReportField } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
@@ -48,5 +48,37 @@ describe("exampleEventOf", () => {
       name: "station_run.reported",
       payload: { visitId: "visit-1", worker: "studio", report: { outcome: "reviewed", produced: {} } },
     });
+  });
+});
+
+describe("floorAnswerOf", () => {
+  it("returns undefined for 201", () => {
+    expect(floorAnswerOf(201, "")).toBeUndefined();
+  });
+
+  it("returns undefined for 299, the top of the 2xx range", () => {
+    expect(floorAnswerOf(299, "")).toBeUndefined();
+  });
+
+  it("answers with the body for 300, just past the 2xx range", () => {
+    expect(floorAnswerOf(300, "moved")).toBe("The floor answered 300: moved");
+  });
+
+  it("answers with the detail of a problem+json body for 400", () => {
+    const body = JSON.stringify({ type: "about:blank", title: "Bad Request", status: 400, detail: "build cannot report bogus: ..." });
+
+    expect(floorAnswerOf(400, body)).toBe("The floor answered 400: build cannot report bogus: ...");
+  });
+
+  it("answers with the text for 400 when the body is not JSON", () => {
+    expect(floorAnswerOf(400, "Invalid request payload JSON format")).toBe("The floor answered 400: Invalid request payload JSON format");
+  });
+
+  it("answers with the raw body for 400 when the detail is not a string", () => {
+    expect(floorAnswerOf(400, '{"detail":5}')).toBe('The floor answered 400: {"detail":5}');
+  });
+
+  it.each(['"oops"', "null"])("answers with the raw body for 400 when the JSON body is %s", (body) => {
+    expect(floorAnswerOf(400, body)).toBe(`The floor answered 400: ${body}`);
   });
 });
