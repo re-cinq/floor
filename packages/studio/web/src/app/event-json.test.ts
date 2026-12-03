@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerOfEventText, exampleActionOf, exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
+import { answerOfEventText, enteredOfEvent, exampleActionOf, exampleEventOf, floorAnswerOf, type ReportAction } from "./event-json";
 import type { ReportField, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
@@ -170,5 +170,28 @@ describe("answerOfEventText", () => {
     const text = '{"name":"build.done","payload":{"report":{"outcome":"success","produced":{}}}}';
 
     expect(answerOfEventText(text, check)).toEqual({ refusal: "Not a station_run.reported event with payload.report.outcome" });
+  });
+});
+
+describe("enteredOfEvent", () => {
+  it("drops the deleted value and keeps the pasted file text when produced holds only a file hash", () => {
+    const summary: ReportField = { name: "summary", kind: "value", required: true };
+    const report: ReportField = { name: "report", kind: "file", required: false };
+
+    const entered = enteredOfEvent({ summary: "old", report: "# pasted" }, { report: "9f86d081884c7d65" }, [summary, report]);
+
+    expect(entered).toEqual({ report: "# pasted" });
+  });
+
+  it("replaces the entered summary old with the produced new", () => {
+    const summary: ReportField = { name: "summary", kind: "value", required: true };
+
+    expect(enteredOfEvent({ summary: "old" }, { summary: "new" }, [summary])).toEqual({ summary: "new" });
+  });
+
+  it("sets the produced summary new although nothing was entered for it", () => {
+    const summary: ReportField = { name: "summary", kind: "value", required: true };
+
+    expect(enteredOfEvent({}, { summary: "new" }, [summary])).toEqual({ summary: "new" });
   });
 });

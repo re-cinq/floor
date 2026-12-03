@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { EventRead } from "./event-json";
+import { enteredOfEvent, outputFieldsOf, type EventRead } from "./event-json";
 import type { Produced, StandInAction } from "./stand-in-report";
 
 export interface Answer {
@@ -35,7 +35,7 @@ export function useAnswer(actions: StandInAction[]): Answer {
     if ("refusal" in read) return;
 
     setChosenOutcome(read.outcome);
-    setEnteredProduced({ ...entered, ...read.produced });
+    setEnteredProduced(enteredOfEvent(entered, read.produced, outputFieldsOf(actions)));
   };
 
   const resetEventText = () => setEventText(undefined);

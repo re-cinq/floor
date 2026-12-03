@@ -99,8 +99,18 @@ function outcomeRefusalOf(check: EventCheck, outcome: string): string | undefine
     : `${check.nodeId} cannot report ${outcome}: its station ${check.stationId} has the outcomes ${outcomes.join(", ")}`;
 }
 
-function outputFieldsOf(actions: StandInAction[]): ReportField[] {
+export function outputFieldsOf(actions: StandInAction[]): ReportField[] {
   return actions.flatMap((action) => (action.kind === "report" ? [...action.fields, ...action.others] : []));
+}
+
+export function enteredOfEvent(entered: Produced, produced: Produced, outputs: ReportField[]): Produced {
+  const kept = outputs.flatMap((field): [string, string][] => {
+    const source = field.kind === "file" ? entered : produced;
+
+    return field.name in source ? [[field.name, source[field.name]]] : [];
+  });
+
+  return Object.fromEntries(kept);
 }
 
 function undeclaredRefusalOf(stationId: string, produced: Produced, outputs: ReportField[]): string | undefined {

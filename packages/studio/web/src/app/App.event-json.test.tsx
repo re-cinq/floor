@@ -144,6 +144,56 @@ describe("App waiting visit answer tabs", () => {
     });
   }, 20_000);
 
+  it("puts failed in the 001-build-1 event JSON outcome when the failed radio is chosen on the Fields tab", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      await userEvent.click(within(inspector).getByRole("radio", { name: "failed" }));
+      const { payload } = JSON.parse(await openEventJson());
+      const { outcome } = payload.report;
+
+      expect(outcome).toBe("failed");
+    });
+  }, 20_000);
+
+  it("keeps keep1 and the failed radio on the 001-build-1 Fields tab when the event JSON is edited to one the live check refuses", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "digest" }), "keep1");
+      await userEvent.click(within(inspector).getByRole("radio", { name: "failed" }));
+      const event = JSON.parse(await openEventJson());
+      const refusedEvent = { ...event, payload: { ...event.payload, report: { outcome: "shipped", produced: { digest: "lost2" } } } };
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(refusedEvent, null, 2) } });
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
+      const failed = (within(inspector).getByRole("radio", { name: "failed" }) as HTMLInputElement).checked;
+      await userEvent.click(within(inspector).getByRole("radio", { name: "success" }));
+      const digest = (within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value;
+
+      expect({ digest, failed }).toEqual({ digest: "keep1", failed: true });
+    });
+  }, 20_000);
+
+  it("empties the 001-build-1 digest field when the event JSON is edited to produced {} after abc was typed", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "digest" }), "abc");
+      const event = JSON.parse(await openEventJson());
+      const emptiedEvent = { ...event, payload: { ...event.payload, report: { outcome: "success", produced: {} } } };
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(emptiedEvent, null, 2) } });
+      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
+
+      expect((within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value).toBe("");
+    });
+  }, 20_000);
+
   it("keeps my-worker in the 001-build-1 event JSON when the tab is left for Fields and reopened", async () => {
     await withServiceWorkspace(async (workspace) => {
       await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
