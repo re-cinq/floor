@@ -1,7 +1,7 @@
 // Lays out a line as a metro map: stations in snaking bands, hops drawn on a grid.
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import type { ElkGraphOptions, NodeSize } from "./elk-graph";
-import type { ElkLayout } from "./elk-layout";
+import type { LayoutOptions, NodeSize } from "./cards";
+import type { GraphLayout } from "./layout";
 import { enforce } from "./enforce";
 import { bentEdgesOf, crossingsOf, linesThroughStations, uselessTurnsOf } from "./layout-geometry";
 import { boxOf, placedAt, type BandStation } from "./metro/band-station";
@@ -22,7 +22,7 @@ import { stubbedDefinitionOf } from "./metro/stubbed-line";
 import { wireLengthOf } from "./metro/wire-length";
 
 /** Lays out a line as a metro map: the stations, one grid-routed path per hop, and the canvas box. */
-export async function layoutMetro(definition: AssemblyLineDefinition, size?: NodeSize, options: ElkGraphOptions = {}): Promise<ElkLayout> {
+export async function layoutMetro(definition: AssemblyLineDefinition, size?: NodeSize, options: LayoutOptions = {}): Promise<GraphLayout> {
   const stubbed = stubbedDefinitionOf(definition);
   if (!stubbed.nodes.length) return NO_STATIONS_LAYOUT;
   const line = lineToDrawOf(definition, stubbed, size, options);
@@ -37,13 +37,13 @@ export async function layoutMetro(definition: AssemblyLineDefinition, size?: Nod
 }
 
 /** What a line with no stations lays out as: nothing, in an empty canvas. */
-const NO_STATIONS_LAYOUT: ElkLayout = { nodes: [], edges: [], contentBox: { minX: 0, minY: 0, maxX: 0, maxY: 0 } };
+const NO_STATIONS_LAYOUT: GraphLayout = { nodes: [], edges: [], contentBox: { minX: 0, minY: 0, maxX: 0, maxY: 0 } };
 
 /** The estimate's breathing room around the placed cards, in pixels (the prototype's value). */
 const ESTIMATE_MARGIN = 60;
 
 /** The band count whose placed cards best fit the box, trying only counts where every band holds at least two main stations except the last, which holds one when the count is odd. */
-function bandCountOf(line: LineToDraw, { boxAspect, boxWidth }: ElkGraphOptions): number {
+function bandCountOf(line: LineToDraw, { boxAspect, boxWidth }: LayoutOptions): number {
   const mostBands = Math.ceil(line.main.length / 2);
   const counts = [...Array(mostBands).keys()].map((index) => index + 1);
 
@@ -91,7 +91,7 @@ const PLACEMENTS_IMPROVED = 3;
 
 /** A placement's drawing, absent when a line found no room for its label, with what the placement costs. */
 interface ScoredDrawing extends PlacementScore {
-  readonly layout: ElkLayout | undefined;
+  readonly layout: GraphLayout | undefined;
   readonly firstUnlabelled: string | undefined;
 }
 
@@ -146,13 +146,13 @@ function scoredDrawingOf({ stations, wire }: WiredPlacement, routed: readonly Ro
 }
 
 /** How many problems the check finds in the layout; infinitely many when there is no layout. */
-function problemsIn(layout: ElkLayout | undefined, check: (drawn: ElkLayout) => readonly unknown[]): number {
+function problemsIn(layout: GraphLayout | undefined, check: (drawn: GraphLayout) => readonly unknown[]): number {
   return layout ? check(layout).length : Infinity;
 }
 
 /** A placement drawn as a layout, or without one when some lines found no room for their label, with the keys of those lines. */
 interface Drawing {
-  readonly layout: ElkLayout | undefined;
+  readonly layout: GraphLayout | undefined;
   readonly unlabelled: readonly string[];
 }
 

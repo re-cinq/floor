@@ -2,18 +2,18 @@ import { describe, it, expect } from "vitest";
 import { layoutMetro } from "./metro-layout";
 import { edgeKeyOf } from "./metro/edge-key";
 import { lineOf } from "./metro/bands.fixtures";
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import { cardOf, drawnKeysOf, isCrossing, isOverlapping, isTargetStub } from "./metro-layout.fixtures";
 
 const WARNING_GAP = 8;
 const WARNING_WIDTH = 144;
 const WARNING_HEIGHT = 16;
 
-function stationIdsOf({ nodes }: ElkLayout): string[] {
+function stationIdsOf({ nodes }: GraphLayout): string[] {
   return nodes.filter((node) => !isTargetStub(node)).map(({ id }) => id);
 }
 
-function stationsPerBandOf({ nodes }: ElkLayout): number[] {
+function stationsPerBandOf({ nodes }: GraphLayout): number[] {
   const counts = new Map<number, number>();
   nodes.forEach(({ y: top }) => counts.set(top, (counts.get(top) ?? 0) + 1));
 

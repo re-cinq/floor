@@ -1,5 +1,5 @@
 // The viewport's behavior over time, held with `useReducer`; adding an action is its payload in `ViewportEvents` and its rule in `RULES`.
-import type { Box } from "./elk-layout";
+import type { Box } from "./layout";
 import { fitTransform, IDENTITY, isSameTransform, keepInView, panBy, revealArea, UNMEASURED, wholeFitTransform, zoomAt, type BoxOffset, type BoxPoint, type Size, type ViewportTransform } from "./viewport";
 
 export interface ViewportState {
@@ -9,9 +9,9 @@ export interface ViewportState {
   follows: ViewFollows;
 }
 
-export type ViewFollows = "readable" | "whole" | "person";
+type ViewFollows = "readable" | "whole" | "person";
 
-export type ZoomDirection = "in" | "out";
+type ZoomDirection = "in" | "out";
 
 // `{ type: "fit" } & unknown` is just `{ type: "fit" }`, and extra fields are still rejected.
 type NoPayload = unknown;

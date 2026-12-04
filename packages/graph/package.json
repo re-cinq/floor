@@ -45,8 +45,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@re-cinq/floor-contracts": "*",
-    "elkjs": "0.9.3"
+    "@re-cinq/floor-contracts": "*"
   },
   "peerDependencies": {
     "react": ">=19",

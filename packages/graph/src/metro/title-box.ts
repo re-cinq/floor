@@ -1,6 +1,6 @@
 // Where each station's title sits on the drawing, shared by routing, labelling and the drawn nodes.
-import type { ElkLabel, ElkNode } from "elkjs/lib/elk.bundled.js";
-import type { Box as TitleBox } from "../elk-layout";
+import type { Card } from "../cards";
+import type { Box as TitleBox } from "../layout";
 import type { BandStation } from "./band-station";
 import type { Box } from "./box";
 
@@ -23,16 +23,16 @@ function boxFrom({ minX, minY, maxX, maxY }: TitleBox): Box {
   return { left: minX, top: minY, right: maxX, bottom: maxY };
 }
 
-/** The space between a card's bottom edge and its title below it; matches ELK's spacing for outside-bottom node labels. */
+/** The space between a card's bottom edge and its title below it. */
 const TITLE_GAP = 5;
 
-/** Each titled station's title box relative to its centre. */
-export function titleOffsetsOf({ children = [] }: ElkNode): Map<string, TitleBox> {
-  return new Map(children.filter(({ labels = [] }) => labels.length).map(({ id, height = 0, labels = [] }): [string, TitleBox] => [id, titleBelow(height, labels[0])]));
+/** Each titled card's title box relative to its centre. */
+export function titleOffsetsOf(cards: Card[]): Map<string, TitleBox> {
+  return new Map(cards.flatMap(({ id, height, title }): [string, TitleBox][] => (title ? [[id, titleBelow(height, title)]] : [])));
 }
 
 /** A title box centred on its card, a fixed gap below the card's bottom edge. */
-function titleBelow(cardHeight: number, { width = 0, height = 0 }: ElkLabel): TitleBox {
+function titleBelow(cardHeight: number, { width, height }: NonNullable<Card["title"]>): TitleBox {
   const minY = cardHeight / 2 + TITLE_GAP;
 
   return { minX: -width / 2, minY, maxX: width / 2, maxY: minY + height };

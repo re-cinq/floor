@@ -1,8 +1,8 @@
 // One step in the graph: the box, its type mark, its badges, selection, and its title over its kind — the aria-label says the same in words.
 import type { KeyboardEvent } from "react";
 import type { KeyboardCursor } from "./use-keyboard-cursor";
-import type { LaidOutNode } from "./elk-layout";
-import { STOP_PORT_Y } from "./elk-graph";
+import type { LaidOutNode } from "./layout";
+import { STOP_PORT_Y } from "./cards";
 import type { ConnectorTone, VisibleNode } from "./graph-view-model";
 import NodeBadges from "./NodeBadges";
 import NodeBox from "./NodeBox";

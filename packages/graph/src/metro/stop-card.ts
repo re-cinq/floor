@@ -1,5 +1,5 @@
 // A stop on the metro map: routed as its circle, drawn so the circle sits where the lines meet it.
-import { STOP_PORT_Y } from "../elk-graph";
+import { STOP_PORT_Y } from "../cards";
 import { boxOf, placedAt, snapToGrid, type BandStation } from "./band-station";
 import type { Box } from "./box";
 

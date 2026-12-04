@@ -1,7 +1,7 @@
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import styles from "./run-graph.module.css";
 
-type StubNode = ElkLayout["nodes"][number];
+type StubNode = GraphLayout["nodes"][number];
 
 interface DanglingStubProps {
   node: StubNode;

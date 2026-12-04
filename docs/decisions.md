@@ -273,19 +273,19 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 ## The graph
 
-**The graph left ELK's routing for snaking bands and its own grid router.** On lore's code-review line (12 stations, 28 lines) the ELK snake drew 36 to 53 crossings and 68 to 102 useless turns. The metro layout draws 3, 3 and 5 crossings in a square, 2:1 and 4:1 box, with 2 useless turns each and every main hop straight, in about 1 to 1.5 s. The cards keep the sizes of the graph built for ELK, rounded up to the 24 px grid; the metro layout does not run ELK, and `layoutWithElk` stays in the package.
+**The graph left ELK's routing for snaking bands and its own grid router.** On lore's code-review line (12 stations, 28 lines) the ELK snake drew 36 to 53 crossings and 68 to 102 useless turns. The metro layout draws 3, 3 and 5 crossings in a square, 2:1 and 4:1 box, with 2 useless turns each and every main hop straight, in about 1 to 1.5 s. The cards keep the sizes they had under ELK, rounded up to the 24 px grid.
 
 **A line meets a card at any border point, not at fixed ports.** The middle is preferred.
 
 **The view a graph opens with never goes below scale 0.8.** A bigger drawing starts at the box's edge and pans, because cards below that scale stop reading. The Fit button and the `0` key are the way out: they show the whole drawing, down to the zoom's lower limit of 0.1, and the view keeps following the whole drawing until the person moves it. With the floor on the button too, pressing Fit on a large drawing changed nothing.
 
-**When the metro layout refuses a line, the view falls back to `layoutWithElk`.** A drawing with more crossings beats a blank canvas. When the fallback rejects too, the view ends with no layout and draws nothing, so a line neither layout can draw never shows the previous line's drawing as if it were current.
+**The ELK layout is deleted, and the package does not depend on `elkjs`.** It stayed at first as the fallback for a line the metro layout refuses, on the grounds that a drawing with more crossings beats a blank canvas. Two layouts were more to keep true than the fallback was worth, so the metro layout is the only one. When it refuses a line, the view ends with no layout and draws nothing, so such a line never shows the previous line's drawing as if it were current. The exit dots went with it: only ELK's graph had them.
 
 **Every band holds at least two main stations, except the last when the count is odd.** Forbidding the lone last card was tried: a tall box then gets too few bands to be taller than wide.
 
 **Each line's search builds its own step-cost table.** Keeping one table across a routing pass was tried and dropped: no fixture got faster, because the search itself is the cost, not the table. The search's other per-grid tables are allocated per line for the same reason, until a profile of a real line says otherwise.
 
-**Two rules are pinned in the geometry test and still to be confirmed.** Two lines ending at one port of a station may merge into it when its borders have no room at 24 px (feature-planning's Done). A main-line drop that leaves a compact stop goes round the stop's title.
+**Two rules pinned in the geometry test were confirmed on 2026-12-04.** Two lines ending at one port of a station may merge into it when its borders have no room at 24 px (feature-planning's Done). A main-line drop that leaves a compact stop goes round the stop's title.
 
 ## Known and accepted, for now
 

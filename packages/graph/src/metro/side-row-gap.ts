@@ -1,6 +1,6 @@
 // Side-row gap rule: lines count when two or more join the same two stations, either direction, one a main station and the other a side station; the same rule widens the gap under a band's side row to the next band's main row.
 import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition";
-import { edgeLabelOf } from "../elk-graph";
+import { edgeLabelOf } from "../cards";
 import { pairKeyOf } from "./edge-key";
 import { GRID } from "./grid-cell";
 

@@ -1,4 +1,4 @@
-import type { LaidOutEdge, LaidOutNode } from "./elk-layout";
+import type { LaidOutEdge, LaidOutNode } from "./layout";
 import type { Drawing } from "./run-graph-drawing";
 import type { MainPath } from "./metro/main-path";
 import { edgeKeyOf } from "./metro/edge-key";
@@ -46,7 +46,6 @@ export interface LineMarks {
 export interface GraphSvgProps {
   laid: Drawing;
   name: string;
-  exit: string;
   /** The node whose tooltip is up, which points at it through aria-describedby. */
   describedNode: DescribedNode | null;
   onSelectNode: ((nodeId: string) => void) | undefined;
@@ -83,7 +82,7 @@ export default function GraphSvg(props: GraphSvgProps) {
   );
 }
 
-/** ELK lays out one path per outcome and the model has one edge per outcome: each laid-out edge draws its own path and label, matched to the model by `edgeKeyOf`. An edge with no model draws neutral rather than disappearing. */
+/** The layout draws one path per outcome and the model has one edge per outcome: each laid-out edge draws its own path and label, matched to the model by `edgeKeyOf`. An edge with no model draws neutral rather than disappearing. */
 function GraphEdges({
   laid,
   selectedNodeId,
@@ -193,7 +192,7 @@ function GraphStation({
   const model = laid.nodeById.get(node.id);
 
   return (
-    markerOf(node, props.exit) ??
+    markerOf(node) ??
     (model && (
       <GraphNode
         node={node}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeLabelOf } from "./elk-graph";
+import { edgeLabelOf } from "./cards";
 import { layoutMetro } from "./metro-layout";
 import { lineOf } from "./metro/bands.fixtures";
 import { edgeKeyOf } from "./metro/edge-key";

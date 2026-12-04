@@ -1,6 +1,6 @@
 // Turns placed stations, routed hops and label spots into the layout the drawing shows.
 import type { DefinitionEdge } from "../assembly-line-definition";
-import { centreOf, type Box as TitleBox, type ElkLayout, type LaidOutEdge, type LaidOutNode } from "../elk-layout";
+import { centreOf, type Box as TitleBox, type GraphLayout, type LaidOutEdge, type LaidOutNode } from "../layout";
 import { boxOf, type BandStation } from "./band-station";
 import { boundsOf, type Box, type Point } from "./box";
 import type { EdgeKind } from "./edge-kinds";
@@ -21,7 +21,7 @@ export interface RoutedHop {
 const MARGIN = 16;
 
 /** The drawing moved so its least x and y are the margin, with the content box closing a margin past its greatest. */
-export function drawingLayoutOf(stations: readonly BandStation[], hops: readonly RoutedHop[], labelSpots: readonly LabelSpot[], titleOffsets: ReadonlyMap<string, TitleBox>): ElkLayout {
+export function drawingLayoutOf(stations: readonly BandStation[], hops: readonly RoutedHop[], labelSpots: readonly LabelSpot[], titleOffsets: ReadonlyMap<string, TitleBox>): GraphLayout {
   const drawn = boundsOf([...stations.map(boxOf), ...titleRoomsOf(stations, titleOffsets), ...stubWarningRoomsOf(stations), ...hops.flatMap(({ line }) => line.points.map(boxAt)), ...labelSpots.map(({ box }) => box)]);
   const shift = { x: MARGIN - drawn.left, y: MARGIN - drawn.top };
   const movedHops = hops.map(({ edge, ends, kind, line }): RoutedHop => ({ edge, ends, kind, line: { key: line.key, points: line.points.map((point) => movedBy(point, shift)) } }));

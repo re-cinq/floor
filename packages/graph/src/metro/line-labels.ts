@@ -16,11 +16,6 @@ export interface LabelSize { width: number; height: number }
 /** The stretch to label, the label's size, and what the label must keep clear of. */
 export interface LabelRequest { points: readonly Point[]; size: LabelSize; lines: readonly (readonly Point[])[]; blockers: readonly Box[] }
 
-/** The first spot clear of blockers and lines, trying the longest stretch first, sliding along it, on both sides. */
-export function labelSpotOf({ points, size, lines, blockers }: LabelRequest): LabelSpot | undefined {
-  return spotClearOf(points, size, [...blockers, ...lineBoxesOf(lines)]);
-}
-
 /** The first spot clear of the obstacles, trying the longest stretch first, sliding along it, on both sides. */
 export function spotClearOf(points: readonly Point[], size: LabelSize, obstacles: readonly Box[]): LabelSpot | undefined {
   const stretches = stretchesLongestFirst(points);

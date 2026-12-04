@@ -1,5 +1,5 @@
 // One connector between two steps; its tone carries the branch's meaning, and a hop that branches or loops says its outcome in a label beside it (EdgeLabel), so colour is never the only signal. The selected node's outgoing hops draw bold and the others step back.
-import type { LaidOutEdge } from "./elk-layout";
+import type { LaidOutEdge } from "./layout";
 import { COUNT_GAP, countTextOf, countWidthOf } from "./metro/taken-count";
 import type { VisibleEdge } from "./graph-view-model";
 import { ARROW_MARKER_URL } from "./ArrowMarkerDefs";
