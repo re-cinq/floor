@@ -17,13 +17,21 @@ export interface LabelSize { width: number; height: number }
 export interface LabelRequest { points: readonly Point[]; size: LabelSize; lines: readonly (readonly Point[])[]; blockers: readonly Box[] }
 
 /** The first spot clear of blockers and lines, trying the longest stretch first, sliding along it, on both sides. */
-export function labelSpotOf(request: LabelRequest): LabelSpot | undefined {
-  const obstacles = [...request.blockers, ...request.lines.flatMap(segmentBoxesOf)];
+export function labelSpotOf({ points, size, lines, blockers }: LabelRequest): LabelSpot | undefined {
+  return spotClearOf(points, size, [...blockers, ...lineBoxesOf(lines)]);
+}
 
-  const stretches = stretchesLongestFirst(request.points);
-  const candidates = [...stretches.flatMap(([start, end]) => slidesAlong(start, end, request.size)), ...stretches.flatMap((stretch) => flatSpotsBeside(stretch, request.size))];
+/** The first spot clear of the obstacles, trying the longest stretch first, sliding along it, on both sides. */
+export function spotClearOf(points: readonly Point[], size: LabelSize, obstacles: readonly Box[]): LabelSpot | undefined {
+  const stretches = stretchesLongestFirst(points);
+  const candidates = [...stretches.flatMap(([start, end]) => slidesAlong(start, end, size)), ...stretches.flatMap((stretch) => flatSpotsBeside(stretch, size))];
 
   return candidates.find((spot) => !obstacles.some((obstacle) => overlaps(obstacle, spot.box)));
+}
+
+/** The flat boxes of every stretch of every line. */
+export function lineBoxesOf(lines: readonly (readonly Point[])[]): Box[] {
+  return lines.flatMap(segmentBoxesOf);
 }
 
 /** The flat spots east then west of a vertical stretch, centred on it, when the stretch is as tall as the text. */

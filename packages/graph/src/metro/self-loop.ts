@@ -2,7 +2,7 @@
 
 import { isWithin, type Box, type Point } from "./box";
 import { isVertical, move, type Grid, type Heading } from "./grid-cell";
-import { labelSpotOf, type LabelRequest } from "./line-labels";
+import { lineBoxesOf, spotClearOf, type LabelRequest } from "./line-labels";
 import { cellsOfPath, crossingKeysOf } from "./line-tracks";
 import { borderPortsOf, offMiddleCost, stubCellsOf, type Port } from "./ports";
 import { isOpen, type Terrain } from "./grid-search";
@@ -18,14 +18,17 @@ export type LoopLabel = Omit<LabelRequest, "points">;
 
 /** The first loop on the card, nearest in reach and then gap, that lies on no taken track, clear of the zones and with a spot for its label, which it keeps as its label box; nothing when none is free. */
 export function loopOn(card: Box, terrain: Terrain, label?: LoopLabel): Loop | undefined {
-  const loop = REACHES.flatMap((reach) => GAPS.flatMap((gap) => loopsOf(card, reach, gap))).find((candidate) => isFree(candidate, terrain) && (!label || labelSpotOf(labelRequestOf(label, candidate))));
+  const free = REACHES.flatMap((reach) => GAPS.flatMap((gap) => loopsOf(card, reach, gap))).filter((candidate) => isFree(candidate, terrain));
+  if (!label) return free[0];
 
-  return loop && { ...loop, labelBox: label && labelSpotOf(labelRequestOf(label, loop))?.box };
-}
+  const obstacles = [...label.blockers, ...lineBoxesOf(label.lines)];
 
-/** The request for the spot of a loop's label. */
-function labelRequestOf(label: LoopLabel, { points }: Loop): LabelRequest {
-  return { ...label, points };
+  for (const candidate of free) {
+    const spot = spotClearOf(candidate.points, label.size, obstacles);
+    if (spot) return { ...candidate, labelBox: spot.box };
+  }
+
+  return undefined;
 }
 
 /** Every loop of the reach and gap, from each port to the port the gap along its border, the one centred nearest the border's middle first. */

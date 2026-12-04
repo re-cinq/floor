@@ -2,7 +2,7 @@
 import { enforce } from "../enforce";
 import type { Box } from "./box";
 import type { RoutedHop } from "./drawing-layout";
-import { labelSpotOf, type LabelSize, type LabelSpot } from "./line-labels";
+import { lineBoxesOf, spotClearOf, type LabelSize, type LabelSpot } from "./line-labels";
 
 /** The spots found for the hops' labels, and the keys of the lines with no room for theirs. */
 export interface HopLabelSpots {
@@ -12,12 +12,12 @@ export interface HopLabelSpots {
 
 /** The spots found for the hops' labels, placed one hop at a time clear of lines, stations, titles and the labels before it, and the keys of the lines with no room. */
 export function hopLabelSpotsOf(hops: readonly RoutedHop[], fixedBoxes: readonly Box[], labelSizes: ReadonlyMap<string, LabelSize>): HopLabelSpots {
-  const lines = hops.map(({ line }) => line.points);
+  const standing = [...fixedBoxes, ...lineBoxesOf(hops.map(({ line }) => line.points))];
 
   return hops.reduce<HopLabelSpots>(({ spots, unlabelled }, { line: { key, points } }) => {
     const size = labelSizes.get(key);
     enforce(size, `Line ${key} has no label size`);
-    const spot = labelSpotOf({ points, size, lines, blockers: [...fixedBoxes, ...spots.map(({ box }) => box)] });
+    const spot = spotClearOf(points, size, [...standing, ...spots.map(({ box }) => box)]);
 
     return spot ? { spots: [...spots, spot], unlabelled } : { spots, unlabelled: [...unlabelled, key] };
   }, { spots: [], unlabelled: [] });
