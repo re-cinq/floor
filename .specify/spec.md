@@ -8,7 +8,7 @@ It is a TypeScript (Node >= 22) npm-workspaces monorepo backed by Postgres (pgve
 
 Components:
 
-- `apps/api`: HTTP routes plus the loop (route, dispatch, sweep). The only code that links the store.
+- `apps/api`: HTTP routes plus the loop (route, dispatch, sweep). The only app that links the store; `packages/lore-converter` also imports it, for line validation and types.
 - `apps/cluster-agent`: one per cluster; claims agent-station work and creates Agent resources in Kubernetes.
 - `packages/contracts`: wire and definition types. `packages/client`: typed HTTP client and live socket.
 - `packages/assembly-lines`: the pure walk kernel. `packages/store`: Postgres tables and the events queue.

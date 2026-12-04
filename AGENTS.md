@@ -14,7 +14,7 @@ Read these first, in order:
 6. The README of the package you are changing (`packages/*/README.md`, `deploy/chart/README.md`).
 7. `CLAUDE.md`, if present, written by the owners; it takes precedence.
 
-Layout: `apps/api` (HTTP routes and the loop; the only code that links the store), `apps/cluster-agent`, `packages/{contracts,client,assembly-lines,graph,store,station,lore-converter,pipeline,studio,docs-reference}`, `deploy/` (Helm chart, clusters, agent subsystem), `website/` (docs site), `examples/`, `plugins/floor`, `scripts/`.
+Layout: `apps/api` (HTTP routes and the loop; the only app that links the store, which `packages/lore-converter` also imports for line validation), `apps/cluster-agent`, `packages/{contracts,client,assembly-lines,graph,store,station,lore-converter,pipeline,studio,docs-reference}`, `deploy/` (Helm chart, clusters, agent subsystem), `website/` (docs site), `examples/`, `plugins/floor`, `scripts/`.
 
 Invariants (from the README) that changes must not break:
 
