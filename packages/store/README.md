@@ -83,3 +83,15 @@ npm test -w @floor/store
 ```
 
 The suites run in their own database, `floor_test`, created on first use. Every suite truncates its tables between tests, which on the database a floor is running against would delete its runs from under it. `FLOOR_TEST_DATABASE_URL` overrides the default `postgres://postgres:floor@localhost:5433/floor_test`.
+
+### Shared suites
+
+`store-harness.fixtures.ts` lists the store implementations (Postgres today) and `describeOnEachStore` runs a suite body once per entry, titled "<suite> on <name>".
+A shared suite seeds and checks only through store methods, so an in-memory store plugs in without a test change.
+
+| Test files | Kind |
+| --- | --- |
+| `events*.test.ts` | shared suite (converted); its two concurrent-claim tests move to a Postgres-only file when the in-memory store arrives |
+| `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `definitions`, `clusters`, `schedules`, `blobs`, `line-files`, `records`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
+| `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
+| `agent-presence`, `event-match`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |

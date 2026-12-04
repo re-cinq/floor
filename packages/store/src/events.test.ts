@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { type FloorEvent } from "./events.js";
-import { FIXED_NOW, setupEventsFixture } from "./events.fixtures.js";
+import { expect, it } from "vitest";
+import { type EventStore, type FloorEvent } from "./events.js";
+import { describeOnEachStore, FIXED_NOW, fakeRunId } from "./store-harness.fixtures.js";
 
-const { pool, store, fakeRunId } = setupEventsFixture();
+async function enqueueFiveReviewStarts(events: EventStore): Promise<void> {
+  for (let index = 0; index < 5; index++) {
+    await events.enqueue({ name: "node.review.start", payload: { index } });
+  }
+}
 
-describe("EventStore.enqueue", () => {
+describeOnEachStore("EventStore.enqueue", ({ events: store }) => {
   it("writes a row under the given name", async () => {
     const event = await store().enqueue({ name: "node.review.start", payload: { runId: "r1" } });
 
@@ -28,9 +32,35 @@ describe("EventStore.enqueue", () => {
     await store().enqueue({ name: "assembly_run.start", payload: {}, dedupeKey: "run:r1:start" });
     await store().enqueue({ name: "assembly_run.start", payload: {}, dedupeKey: "run:r1:start" });
 
-    const { rows } = await pool().query("select count(*) from events where dedupe_key = $1", ["run:r1:start"]);
+    const claimed = await store().claim({ names: ["assembly_run.start"], limit: 10, claimedBy: "floor-1" });
 
-    expect(Number(rows[0].count)).toBe(1);
+    expect(claimed).toHaveLength(1);
+  });
+
+  it("stamps createdAt with the store's clock", async () => {
+    const past = new Date("2025-01-01T00:00:00Z");
+
+    const event = await store(() => past).enqueue({ name: "node.review.start", payload: {} });
+
+    expect(event.createdAt).toEqual(past);
+  });
+
+  it("keeps the first createdAt when a dedupe key repeats under a later clock", async () => {
+    const january = new Date("2025-01-01T00:00:00Z");
+    const june = new Date("2025-06-01T00:00:00Z");
+
+    const first = await store(() => january).enqueue({ name: "assembly_run.start", payload: {}, dedupeKey: "run:r1:start" });
+    const second = await store(() => june).enqueue({ name: "assembly_run.start", payload: {}, dedupeKey: "run:r1:start" });
+
+    expect({ id: second.id, createdAt: second.createdAt }).toEqual({ id: first.id, createdAt: january });
+  });
+
+  it("stamps availableAt with the store's clock when none is given", async () => {
+    const past = new Date("2025-01-01T00:00:00Z");
+
+    const event = await store(() => past).enqueue({ name: "node.review.start", payload: {} });
+
+    expect(event.availableAt).toEqual(past);
   });
 
   it("is not claimable before its availableAt", async () => {
@@ -43,37 +73,31 @@ describe("EventStore.enqueue", () => {
   });
 });
 
-async function claimOneScenario(): Promise<FloorEvent[]> {
-  await store().enqueue({ name: "node.review.start", payload: {} });
+describeOnEachStore("EventStore.claim", ({ events: store }) => {
+  async function claimOneScenario(): Promise<FloorEvent[]> {
+    await store().enqueue({ name: "node.review.start", payload: {} });
 
-  return store().claim({ names: ["node.review.start"], limit: 10, claimedBy: "floor-1" });
-}
-
-async function concurrentClaimScenario(): Promise<[FloorEvent[], FloorEvent[]]> {
-  await enqueueFiveReviewStarts();
-
-  return Promise.all([
-    store().claim({ names: ["node.review.start"], limit: 3, claimedBy: "agent-a" }),
-    store().claim({ names: ["node.review.start"], limit: 3, claimedBy: "agent-b" }),
-  ]);
-}
-
-async function enqueueFiveReviewStarts(): Promise<void> {
-  for (let index = 0; index < 5; index++) {
-    await store().enqueue({ name: "node.review.start", payload: { index } });
+    return store().claim({ names: ["node.review.start"], limit: 10, claimedBy: "floor-1" });
   }
-}
 
-async function reclaimScenario(): Promise<FloorEvent[]> {
-  await store().enqueue({ name: "node.review.start", payload: {} });
-  await store().claim({ names: ["node.review.start"], limit: 10, claimedBy: "dead-worker" });
+  async function concurrentClaimScenario(): Promise<[FloorEvent[], FloorEvent[]]> {
+    await enqueueFiveReviewStarts(store());
 
-  const tenMinutesLater = store(() => new Date(FIXED_NOW.getTime() + 10 * 60_000));
+    return Promise.all([
+      store().claim({ names: ["node.review.start"], limit: 3, claimedBy: "agent-a" }),
+      store().claim({ names: ["node.review.start"], limit: 3, claimedBy: "agent-b" }),
+    ]);
+  }
 
-  return tenMinutesLater.claim({ names: ["node.review.start"], limit: 10, claimedBy: "live-worker" });
-}
+  async function reclaimScenario(): Promise<FloorEvent[]> {
+    await store().enqueue({ name: "node.review.start", payload: {} });
+    await store().claim({ names: ["node.review.start"], limit: 10, claimedBy: "dead-worker" });
 
-describe("EventStore.claim", () => {
+    const tenMinutesLater = store(() => new Date(FIXED_NOW.getTime() + 10 * 60_000));
+
+    return tenMinutesLater.claim({ names: ["node.review.start"], limit: 10, claimedBy: "live-worker" });
+  }
+
   it("claims a due, unclaimed event by name", async () => {
     const claimed = await claimOneScenario();
 
@@ -178,26 +202,26 @@ describe("EventStore.claim", () => {
   });
 });
 
-async function concurrentClaimExceptScenario(): Promise<[FloorEvent[], FloorEvent[]]> {
-  await enqueueFiveReviewStarts();
+describeOnEachStore("EventStore.claimExcept", ({ events: store }) => {
+  async function concurrentClaimExceptScenario(): Promise<[FloorEvent[], FloorEvent[]]> {
+    await enqueueFiveReviewStarts(store());
 
-  return Promise.all([
-    store().claimExcept({ excludedNames: ["station_run.dispatch", "station_run.abort"], limit: 3, claimedBy: "agent-a" }),
-    store().claimExcept({ excludedNames: ["station_run.dispatch", "station_run.abort"], limit: 3, claimedBy: "agent-b" }),
-  ]);
-}
+    return Promise.all([
+      store().claimExcept({ excludedNames: ["station_run.dispatch", "station_run.abort"], limit: 3, claimedBy: "agent-a" }),
+      store().claimExcept({ excludedNames: ["station_run.dispatch", "station_run.abort"], limit: 3, claimedBy: "agent-b" }),
+    ]);
+  }
 
-async function claimExceptScenario(name: string): Promise<FloorEvent[]> {
-  await store().enqueue({ name, payload: {} });
+  async function claimExceptScenario(name: string): Promise<FloorEvent[]> {
+    await store().enqueue({ name, payload: {} });
 
-  return store().claimExcept({
-    excludedNames: ["station_run.dispatch", "station_run.abort"],
-    limit: 10,
-    claimedBy: "floor-1",
-  });
-}
+    return store().claimExcept({
+      excludedNames: ["station_run.dispatch", "station_run.abort"],
+      limit: 10,
+      claimedBy: "floor-1",
+    });
+  }
 
-describe("EventStore.claimExcept", () => {
   it("never returns an excluded name", async () => {
     await store().enqueue({ name: "station_run.dispatch", payload: {}, tags: ["kind:agent"] });
     await store().enqueue({ name: "station_run.abort", payload: {} });
@@ -231,15 +255,15 @@ describe("EventStore.claimExcept", () => {
   });
 });
 
-async function failedOnceScenario(): Promise<FloorEvent> {
-  const event = await store().enqueue({ name: "node.review.start", payload: {} });
+describeOnEachStore("EventStore.fail", ({ events: store }) => {
+  async function failedOnceScenario(): Promise<FloorEvent> {
+    const event = await store().enqueue({ name: "node.review.start", payload: {} });
 
-  await store().fail(event.id, "transient error");
+    await store().fail(event.id, "transient error");
 
-  return (await store().get(event.id))!;
-}
+    return (await store().get(event.id))!;
+  }
 
-describe("EventStore.fail", () => {
   it("counts the attempt and clears the claim", async () => {
     const event = await store().enqueue({ name: "node.review.start", payload: {} });
 
@@ -276,15 +300,15 @@ describe("EventStore.fail", () => {
   });
 });
 
-async function deadLetteredScenario(): Promise<FloorEvent> {
-  const event = await store().enqueue({ name: "totally.unknown.event", payload: {} });
+describeOnEachStore("EventStore.deadLetter", ({ events: store }) => {
+  async function deadLetteredScenario(): Promise<FloorEvent> {
+    const event = await store().enqueue({ name: "totally.unknown.event", payload: {} });
 
-  await store().deadLetter(event.id, "no handler for this name");
+    await store().deadLetter(event.id, "no handler for this name");
 
-  return (await store().get(event.id))!;
-}
+    return (await store().get(event.id))!;
+  }
 
-describe("EventStore.deadLetter", () => {
   it("marks the event dead", async () => {
     const after = await deadLetteredScenario();
 
@@ -298,7 +322,7 @@ describe("EventStore.deadLetter", () => {
   });
 });
 
-describe("EventStore.dropQueued", () => {
+describeOnEachStore("EventStore.dropQueued", ({ events: store }) => {
   it("drops an unclaimed event of the run", async () => {
     const runId = fakeRunId();
 
@@ -317,10 +341,9 @@ describe("EventStore.dropQueued", () => {
     await store().claim({ names: ["node.review.start"], limit: 10, claimedBy: "worker-1" });
     await store().dropQueued(runId);
 
-    const result = await pool().query("select dropped_at from events where run_id = $1", [runId]);
-    const row = result.rows[0];
+    const [event] = await store().listByRun(runId);
 
-    expect(row.dropped_at).toBeNull();
+    expect(event.droppedAt).toBeNull();
   });
 
   it("never touches an event of another run", async () => {
@@ -341,7 +364,7 @@ describe("EventStore.dropQueued", () => {
   });
 });
 
-describe("EventStore.listByRun", () => {
+describeOnEachStore("EventStore.listByRun", ({ events: store }) => {
   it("returns a run's events in order, the reconstruction feed for one run", async () => {
     const runId = fakeRunId();
 
