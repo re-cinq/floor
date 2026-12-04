@@ -130,7 +130,15 @@ describe("givenMarkOf", () => {
     expect(givenMarkOf({ missing: true })).toEqual({ text: "missing", tone: "danger" });
   });
 
-  it("rounds a 1536-byte binary file up to 2 KiB", () => {
-    expect(givenMarkOf({ binary: true, size: 1_536 })).toEqual({ text: "binary, 2 KiB" });
+  it("rounds a 1300-byte binary file to the nearest KiB, 1 KiB", () => {
+    expect(givenMarkOf({ binary: true, size: 1_300 })).toEqual({ text: "binary, 1 KiB" });
+  });
+
+  it("gives no mark for a 12-byte text file that is whole", () => {
+    expect(givenMarkOf({ size: 12 })).toBeUndefined();
+  });
+
+  it("marks a 100 KiB file that is both binary and cut as binary, 100 KiB", () => {
+    expect(givenMarkOf({ binary: true, cut: true, size: 102_400 })).toEqual({ text: "binary, 100 KiB" });
   });
 });
