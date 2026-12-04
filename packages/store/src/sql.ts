@@ -14,15 +14,15 @@ import type { Page, RunFilter, RunStart, StartRunInput } from "./run-shapes.js";
 export async function insertRun(
   client: PoolClient,
   input: StartRunInput,
-  lineHash: string,
-  subjectKey: string | null,
+  derived: { lineHash: string; subjectKey: string | null; createdAt: Date },
 ): Promise<Run | null> {
+  const { lineHash, subjectKey, createdAt } = derived;
   const { rows } = await client.query(
-    `insert into assembly_runs (id, line_id, line_hash, repo, subject_key, start_items, started_by_schedule)
-     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, $6)
+    `insert into assembly_runs (id, line_id, line_hash, repo, subject_key, start_items, started_by_schedule, created_at)
+     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, $6, $7)
      on conflict (repo, subject_key) where subject_key is not null and finished_at is null do nothing
      returning *`,
-    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null],
+    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null, createdAt],
   );
 
   return rows[0] ? toRun(rows[0]) : null;
@@ -119,7 +119,8 @@ export async function currentNodeOf(connection: Queryable, runId: string): Promi
   return rows[0]?.node_id ?? null;
 }
 
-export async function insertVisit(client: PoolClient, runId: string, context: OpenContext): Promise<{ visit: Visit; created: boolean }> {
+export async function insertVisit(client: PoolClient, opening: { runId: string; context: OpenContext; openedAt: Date }): Promise<{ visit: Visit; created: boolean }> {
+  const { runId, context, openedAt } = opening;
   const input = {
     brief: context.brief,
     agentSettings: context.agentSettings,
@@ -128,21 +129,11 @@ export async function insertVisit(client: PoolClient, runId: string, context: Op
   };
 
   const { rows } = await client.query(
-    `insert into station_runs (station_run_id, assembly_run_id, node_id, iteration, station_hash, agent_definition_hash, input, requested_by, deadline, branch)
-     values (gen_random_uuid(), $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)
+    `insert into station_runs (station_run_id, assembly_run_id, node_id, iteration, station_hash, agent_definition_hash, input, requested_by, deadline, branch, opened_at)
+     values (gen_random_uuid(), $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10)
      on conflict (assembly_run_id, node_id, iteration, (coalesce(branch, -1))) do update set input = station_runs.input
      returning *, (xmax = 0) as created`,
-    [
-      runId,
-      context.nodeId,
-      context.iteration,
-      context.stationHash,
-      context.agentDefinitionHash,
-      JSON.stringify(input),
-      context.requestedBy,
-      context.deadline,
-      context.branch,
-    ],
+    [runId, context.nodeId, context.iteration, context.stationHash, context.agentDefinitionHash, JSON.stringify(input), context.requestedBy, context.deadline, context.branch, openedAt],
   );
   const row = rows[0] as StationRunRow & { created: boolean };
 
