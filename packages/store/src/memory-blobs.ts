@@ -2,6 +2,7 @@
 
 import { CappedBlobStorage, type BlobToSave } from "./blob-caps.js";
 import type { Blob, BlobStorage } from "./blobs.js";
+import { isReapableBlob } from "./memory-named-blobs.js";
 
 export interface MemoryBlobState {
   blobs: Map<string, Blob>;
@@ -14,6 +15,8 @@ export function createMemoryBlobState(): MemoryBlobState {
 export interface MemoryBlobStorageDeps {
   state: MemoryBlobState;
   now: () => Date;
+  /** The hashes the runs, records and definitions name: what a reap must keep. */
+  namedBlobs: () => Set<string>;
 }
 
 export class MemoryBlobStorage extends CappedBlobStorage implements BlobStorage {
@@ -33,7 +36,12 @@ export class MemoryBlobStorage extends CappedBlobStorage implements BlobStorage 
     return blob ? { ...blob, bytes: Buffer.from(blob.bytes), createdAt: new Date(blob.createdAt) } : null;
   }
 
-  async reapUnreferenced(): Promise<string[]> {
-    throw new Error("MemoryBlobStorage.reapUnreferenced: waits for the in-memory run store, which knows which blobs are named");
+  async reapUnreferenced(storedBefore: Date): Promise<string[]> {
+    const named = this.deps.namedBlobs();
+    const reaped = [...this.deps.state.blobs.values()].filter((blob) => isReapableBlob(blob,storedBefore, named)).map(({ hash }) => hash);
+
+    for (const hash of reaped) this.deps.state.blobs.delete(hash);
+
+    return reaped;
   }
 }

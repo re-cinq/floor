@@ -15,6 +15,13 @@ export function createMemoryEventState(): MemoryEventState {
 export interface MemoryEventStoreDeps {
   state: MemoryEventState;
   now: () => Date;
+  /** When a run settled (null while open, undefined if unknown). */
+  settledAt: (runId: string) => Date | null | undefined;
+}
+
+/** The delete in events-retention.ts: a non-internal event of a run that settled before the cutoff. */
+function isReapableEvent(event: FloorEvent, settledAt: Date | null | undefined, settledBefore: Date): boolean {
+  return event.runId !== null && !event.name.startsWith("internal.") && settledAt !== undefined && settledAt !== null && settledAt < settledBefore;
 }
 
 function toNewEvent(id: string, input: EnqueueInput, now: Date): FloorEvent {
@@ -88,6 +95,20 @@ function isOfVisit(event: FloorEvent, visitId: string | undefined): boolean {
 export class MemoryEventStore implements EventQueue {
   constructor(private readonly deps: MemoryEventStoreDeps) {}
 
+  async claimedDispatchTags(visitId: string): Promise<string[] | null> {
+    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && isOfVisit(event, visitId) && (event.claimedAt !== null || event.ackedAt !== null));
+
+    return claimed ? [...claimed.tags] : null;
+  }
+
+  async deferPendingAgentDispatches(heldUntil: Date): Promise<void> {
+    const pending = this.deps.state.events.filter((event) => event.name === "station_run.dispatch" && event.tags.includes("kind:agent") && isUnclaimed(event) && !isSettled(event));
+
+    for (const event of pending) {
+      if (event.availableAt < heldUntil) event.availableAt = heldUntil;
+    }
+  }
+
   /** Idempotent on `dedupeKey`, like the Postgres store. */
   async enqueue(input: EnqueueInput): Promise<FloorEvent> {
     const { state } = this.deps;
@@ -108,8 +129,14 @@ export class MemoryEventStore implements EventQueue {
     return found ? structuredClone(found) : null;
   }
 
-  async reapSettledRunEvents(): Promise<number> {
-    throw new Error("MemoryEventStore.reapSettledRunEvents: waits for the in-memory run store, which knows which runs are settled");
+  async reapSettledRunEvents(settledBefore: Date): Promise<number> {
+    const { state, settledAt } = this.deps;
+    const kept = state.events.filter((event) => !isReapableEvent(event, settledAt(event.runId ?? ""), settledBefore));
+    const reaped = state.events.length - kept.length;
+
+    state.events = kept;
+
+    return reaped;
   }
 
   async claim(input: { names: string[]; tags?: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]> {

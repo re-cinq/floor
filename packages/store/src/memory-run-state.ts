@@ -1,0 +1,60 @@
+// What the runs in memory hold, shared by every store and history over the same state.
+
+import { enforce } from "@re-cinq/floor-assembly-lines";
+import type { StoredVisit } from "./memory-open-visit.js";
+import { canonicalRepoOrNull } from "./repo-name.js";
+import type { Run } from "./types.js";
+
+export interface StoredRun {
+  run: Run;
+  /** The schedule whose tick started the run, null for a run a service started. */
+  schedule: string | null;
+}
+
+export interface MemoryRunState {
+  runs: StoredRun[];
+  visits: StoredVisit[];
+}
+
+export function createMemoryRunState(): MemoryRunState {
+  return { runs: [], visits: [] };
+}
+
+/** The hashes the start items' refs and the reported values and sessions name. */
+export function blobsNamedByRuns(state: MemoryRunState): string[] {
+  const startRefs = state.runs.flatMap(({ run }) => Object.values(run.startItems).map((startItem) => startItem.ref));
+  const reportRefs = state.visits.flatMap((visit) => [...Object.values(visit.report?.produced ?? {}), visit.report?.sessionRef]);
+
+  return [...startRefs, ...reportRefs].filter((hash): hash is string => typeof hash === "string");
+}
+
+export function findRun(state: MemoryRunState, runId: string): StoredRun | undefined {
+  return state.runs.find((candidate) => candidate.run.id === runId);
+}
+
+export function storedRunOf(state: MemoryRunState, runId: string): StoredRun {
+  const stored = findRun(state, runId);
+
+  enforce(stored, `no run "${runId}"`);
+
+  return stored;
+}
+
+export function visitsOfRun(state: MemoryRunState, runId: string): StoredVisit[] {
+  return state.visits.filter((visit) => visit.runId === runId);
+}
+
+/** The run lock's key for starts on one subject, which the unique index serialises in SQL. */
+export function subjectLockKey(repo: string | null, subjectKey: string): string {
+  return `subject:${canonicalRepoOrNull(repo)}:${subjectKey}`;
+}
+
+/** When the run settled: null while open, undefined for a run the state does not hold. */
+export function settledAtOf(state: MemoryRunState, runId: string): Date | null | undefined {
+  return findRun(state, runId)?.run.finishedAt;
+}
+
+/** The unique index in SQL: one open run per repo and subject key. */
+export function openRunBySubject(state: MemoryRunState, repo: string | null, subjectKey: string): StoredRun | undefined {
+  return state.runs.find(({ run }) => run.repo === canonicalRepoOrNull(repo) && run.subjectKey === subjectKey && run.finishedAt === null);
+}

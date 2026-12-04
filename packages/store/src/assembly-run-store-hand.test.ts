@@ -205,6 +205,15 @@ describeOnEachStore("RunStore.cancel", (harness) => {
   const scenarios = runScenarios(harness);
   const { store } = scenarios;
 
+  it("aborts an open human visit with no tags", async () => {
+    const runId = await runWaitingOnAuthor(scenarios);
+
+    await store().cancel(runId, "not needed");
+    const aborts = (await scenarios.events().listByRun(runId)).filter((event) => event.name === "station_run.abort");
+
+    expect(aborts.map((event) => event.tags)).toEqual([[]]);
+  });
+
   it("posts internal.run.settled", async () => {
     const runId = await runWaitingOnAuthor(scenarios);
 

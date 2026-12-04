@@ -1,12 +1,11 @@
 // Resolution at open (docs/assembly_run_storage.md, "Resolution at open"): station, agent definition and variant, needs from the bag, conversation, failure context, deadline.
 
-import { BlobsStore } from "./blobs.js";
+import type { BlobStorage } from "./blobs.js";
 import { collectNeeds, itemNeed, type CollectReaders } from "./fan-needs.js";
 import { forRepo } from "./repo-name.js";
-import type { Pool } from "pg";
 import type { DefinitionCatalog } from "./definitions.js";
-import { Refusal, enforce, previousErrorNeed, previousFailuresNeed, requireNode, visitIdsSincePersonActed } from "@re-cinq/floor-assembly-lines";
-import { visitsWith, type Queryable } from "./rows.js";
+import { Refusal, VisitAlreadyOpen, enforce, previousErrorNeed, previousFailuresNeed, requireNode, visitIdsSincePersonActed } from "@re-cinq/floor-assembly-lines";
+import type { VisitHistory } from "./visit-history.js";
 import { buildWalkGraph } from "./walk-graph.js";
 import { mergeAgentSettings, resolveNeeds } from "./resolve.js";
 import type {
@@ -51,11 +50,19 @@ export interface OpenContext {
 }
 
 export interface OpenVisitDeps {
-  pool: Pool;
+  history: VisitHistory;
+  blobs: BlobStorage;
   definitions: DefinitionCatalog;
   now: () => Date;
+  /** The store's own `visits(runId)`, oldest first. */
+  visits(runId: string): Promise<Visit[]>;
   /** The same fold the store's own `bag()` exposes; injected so there is exactly one implementation of it. */
   bag(runId: string): Promise<Record<string, Item>>;
+}
+
+/** A node runs one iteration at a time: opening another while one is open is refused, in every store. */
+export function enforceNoOtherOpenIteration(openVisit: Visit | null, opening: { nodeId: string; iteration: number }): void {
+  if (openVisit && openVisit.iteration !== opening.iteration) throw new VisitAlreadyOpen(`node "${opening.nodeId}" already has an open visit, iteration ${openVisit.iteration}`);
 }
 
 interface ResolvedStation {
@@ -78,7 +85,7 @@ export class OpenVisitResolver {
   private async resolveStationOpen(request: OpenRequest, node: LineNode): Promise<OpenContext> {
     const station = await this.stationRef(node.station!);
     const bag = await this.deps.bag(request.run.id);
-    const visits = await visitsWith(this.deps.pool, request.run.id);
+    const visits = await this.deps.visits(request.run.id);
     const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds(node, station.body, visits, this.collectReaders())) };
     const { needs: resolvedNeeds, missing } = resolveNeeds(
       station.body.needs,
@@ -131,7 +138,7 @@ export class OpenVisitResolver {
   }
 
   private collectReaders(): CollectReaders {
-    const blobs = new BlobsStore({ connection: this.deps.pool });
+    const { blobs } = this.deps;
     // Every branch of a fan-out ran the same station, so one open looks it up once.
     const stations = new Map<string, Promise<StationBody | undefined>>();
 
@@ -181,7 +188,7 @@ export class OpenVisitResolver {
   }
 
   private async injectFailureContext(runId: string, nodeId: string, needs: Record<string, string>): Promise<void> {
-    const priorErrors = await priorErrorsOf(this.deps.pool, runId, nodeId);
+    const priorErrors = await this.deps.history.priorErrors(runId, nodeId);
     const previousError = previousErrorNeed(priorErrors[0]);
     const previousFailures = previousFailuresNeed(priorErrors);
 
@@ -194,7 +201,7 @@ export class OpenVisitResolver {
 
     return station.conversationKey
       ? this.resolveConversationByKey(run, nodeId, station.conversationKey)
-      : resolveConversationInRun(this.deps.pool, run.id, nodeId);
+      : this.deps.history.latestSession(run.id, nodeId);
   }
 
   private async resolveConversationByKey(run: Run, nodeId: string, key: string): Promise<string | null> {
@@ -202,7 +209,7 @@ export class OpenVisitResolver {
     const value = bagRef(bag, key);
 
     if (value === undefined) return null;
-    const candidates = await conversationCandidates(this.deps.pool, run.repo, nodeId);
+    const candidates = await this.deps.history.conversationCandidates(run.repo, nodeId);
 
     for (const candidate of candidates) {
       const candidateBag = await this.deps.bag(candidate.runId);
@@ -220,57 +227,6 @@ function bagRef(bag: Record<string, Item>, key: string): string | undefined {
 
   return found?.ref;
 }
-
-async function priorErrorsOf(connection: Queryable, runId: string, nodeId: string): Promise<(string | null)[]> {
-  const { rows } = await connection.query(
-    `select report->>'error' as error from station_runs
-     where assembly_run_id = $1 and node_id = $2 and outcome = 'failed'
-     order by id desc`,
-    [runId, nodeId],
-  );
-
-  return rows.map((row: { error: string | null }) => row.error);
-}
-
-async function resolveConversationInRun(connection: Queryable, runId: string, nodeId: string): Promise<string | null> {
-  const { rows } = await connection.query(
-    `select session_ref from station_runs
-     where assembly_run_id = $1 and node_id = $2 and outcome is not null and outcome <> 'failed'
-     order by id desc limit 1`,
-    [runId, nodeId],
-  );
-
-  return rows[0]?.session_ref ?? null;
-}
-
-interface ConversationCandidate {
-  runId: string;
-  sessionRef: string;
-}
-
-async function conversationCandidates(
-  connection: Queryable,
-  repo: string | null,
-  nodeId: string,
-): Promise<ConversationCandidate[]> {
-  const { rows } = await connection.query(
-    `select s.assembly_run_id as run_id, s.session_ref
-     from station_runs s join assembly_runs r on r.id = s.assembly_run_id
-     where r.repo is not distinct from $1 and s.node_id = $2 and s.outcome is not null and s.outcome <> 'failed'
-       and s.session_ref is not null
-     order by s.id desc`,
-    [repo, nodeId],
-  );
-
-  return rows.map(toConversationCandidate);
-}
-
-// snake_case mirrors Postgres's own column name verbatim, a third-party shape rather than ours to rename.
-/* eslint-disable @typescript-eslint/naming-convention */
-function toConversationCandidate(row: { run_id: string; session_ref: string }): ConversationCandidate {
-  return { runId: row.run_id, sessionRef: row.session_ref };
-}
-/* eslint-enable @typescript-eslint/naming-convention */
 
 function markerContext(request: OpenRequest): OpenContext {
   return {

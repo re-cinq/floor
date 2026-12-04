@@ -1,14 +1,13 @@
 // What a visit's report sets off beyond the visit itself: letting its worker go, raising a missing cost, pausing the queue when a provider is out of credit.
 
-import type { PoolClient } from "pg";
-import type { EventStore } from "./events.js";
+import type { EventQueue } from "./events.js";
 import { CREDIT_PAUSE_MS, isProviderOutOfCredit } from "./provider-credit.js";
-import { claimedDispatchTags, deferPendingAgentDispatches, pricedCallExists } from "./sql.js";
+import type { RecordTrail } from "./records.js";
 import type { Report, Visit } from "./types.js";
 
 export interface ReportEffects {
-  client: PoolClient;
-  events: EventStore;
+  events: EventQueue;
+  records: RecordTrail;
   now: Date;
   visit: Visit;
   report: Report;
@@ -21,16 +20,16 @@ export async function runReportEffects(effects: ReportEffects): Promise<void> {
 }
 
 // docs/assembly_run_storage.md, "Dispatch": a provider out of credit fails every visit at once, so the queue waits. The gate is the rows' own not_before, which a restart keeps.
-async function pauseAgentDispatchesWhenOutOfCredit({ client, visit, report, now }: ReportEffects): Promise<void> {
+async function pauseAgentDispatchesWhenOutOfCredit({ events, visit, report, now }: ReportEffects): Promise<void> {
   if (!visit.agentDefinitionHash || !isProviderOutOfCredit(report)) return;
 
-  await deferPendingAgentDispatches(client, new Date(now.getTime() + CREDIT_PAUSE_MS));
+  await events.deferPendingAgentDispatches(new Date(now.getTime() + CREDIT_PAUSE_MS));
 }
 
 // docs/assembly_run_storage.md, "Costs": an agent visit that ends with nothing priced is an anomaly, never a failure of the visit. Deduplicated, so a replayed report raises it once.
-async function noteMissingCost({ client, events, visit }: ReportEffects): Promise<void> {
+async function noteMissingCost({ events, records, visit }: ReportEffects): Promise<void> {
   if (!visit.agentDefinitionHash) return;
-  if (await pricedCallExists(client, visit.id)) return;
+  if (await records.pricedCallExists(visit.id)) return;
 
   await events.enqueue({
     name: "internal.cost.missing",
@@ -41,8 +40,8 @@ async function noteMissingCost({ client, events, visit }: ReportEffects): Promis
 }
 
 // A worker that claimed the dispatch holds something for this visit (a pod, a secret); the visit being done, it is told to let go. Deduplicated, so a replayed report tells it once.
-async function releaseWorker({ client, events, visit }: ReportEffects): Promise<void> {
-  const tags = await claimedDispatchTags(client, visit.id);
+async function releaseWorker({ events, visit }: ReportEffects): Promise<void> {
+  const tags = await events.claimedDispatchTags(visit.id);
 
   if (!tags) return;
 

@@ -2,7 +2,7 @@
 
 import type { Pool, PoolClient } from "pg";
 import { enforceBodySize, groupByKind } from "./record-caps.js";
-import { withTransaction } from "./rows.js";
+import { withTransaction, type Queryable } from "./rows.js";
 
 /** `produced` and `session` are the sink's own notes on a visit still running: what it has uploaded so far, and where its conversation was saved. */
 export type RecordKind = "log" | "turn" | "llm_call" | "produced" | "session";
@@ -33,6 +33,8 @@ export interface RecordsPage {
 
 export interface RecordsStoreDeps {
   pool: Pool;
+  /** A connection inside someone else's transaction: reads then run on it, in that transaction, rather than on the pool. Appends always open a transaction of their own on the pool. */
+  connection?: Queryable;
 }
 
 /** A visit's append-only trail of records, whatever holds it. */
@@ -40,6 +42,7 @@ export interface RecordTrail {
   append(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]>;
   latest(visitId: string, kind: RecordKind): Promise<StationRunRecord | null>;
   list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage>;
+  pricedCallExists(visitId: string): Promise<boolean>;
 }
 
 export class RecordsStore implements RecordTrail {
@@ -61,9 +64,13 @@ export class RecordsStore implements RecordTrail {
     });
   }
 
+  private get connection(): Queryable {
+    return this.deps.connection ?? this.deps.pool;
+  }
+
   /** The newest record of a kind, or null: what the sink last noted. */
   async latest(visitId: string, kind: RecordKind): Promise<StationRunRecord | null> {
-    const { rows } = await this.deps.pool.query(
+    const { rows } = await this.connection.query(
       `select * from station_run_records where station_run_id = $1 and kind = $2 order by seq desc limit 1`,
       [visitId, kind],
     );
@@ -72,13 +79,25 @@ export class RecordsStore implements RecordTrail {
   }
 
   async list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage> {
-    const { rows } = await this.deps.pool.query(
+    const { rows } = await this.connection.query(
       `select * from station_run_records where station_run_id = $1 and kind = $2 and seq > $3 order by seq limit $4`,
       [visitId, kind, options.after ?? 0, options.limit],
     );
     const records = rows.map(toRecord);
 
     return { items: records, nextCursor: records.length === options.limit ? records.at(-1)!.seq : null };
+  }
+
+  /** Whether this visit counted a model call that says what it cost: what makes its cost present rather than missing (docs/assembly_run_storage.md, "Costs"). The same reading as `CostsStore.summary`'s own missing-cost count, so the two never disagree. */
+  async pricedCallExists(visitId: string): Promise<boolean> {
+    const { rows } = await this.connection.query(
+      `select 1 from station_run_records
+       where station_run_id = $1 and kind = 'llm_call' and body->>'costUsd' is not null
+       limit 1`,
+      [visitId],
+    );
+
+    return rows.length > 0;
   }
 }
 

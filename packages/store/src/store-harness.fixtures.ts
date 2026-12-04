@@ -5,10 +5,8 @@ import { BlobsStore, type BlobStorage } from "./blobs.js";
 import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
 import { DispatchBriefs, type BriefSource } from "./dispatch-brief.js";
 import { EventStore, type EventQueue } from "./events.js";
-import { MemoryBlobStorage, createMemoryBlobState } from "./memory-blobs.js";
-import { MemoryDefinitionCatalog, createMemoryDefinitionState } from "./memory-definitions.js";
-import { MemoryEventStore, createMemoryEventState } from "./memory-events.js";
-import { MemoryRecordTrail, createMemoryRecordState } from "./memory-records.js";
+import { createMemoryStores } from "./memory-stores.js";
+import { PgVisitHistory } from "./visit-history.js";
 import type { PgPool } from "./pg.js";
 import { RecordsStore, type RecordTrail } from "./records.js";
 import { openTestPool } from "./test-database.js";
@@ -57,33 +55,26 @@ function createPostgresHarness(): StoreHarness {
     definitions,
     blobs: () => new BlobsStore({ connection: pool }),
     records: () => new RecordsStore({ pool }),
-    briefs: () => new DispatchBriefs({ pool, runs: runs(), definitions: definitions() }),
+    briefs: () => new DispatchBriefs({ runs: runs(), definitions: definitions(), history: new PgVisitHistory(pool) }),
   };
 }
 
 function createMemoryHarness(): StoreHarness {
-  let state = createMemoryEventState();
-  let blobState = createMemoryBlobState();
-  let recordState = createMemoryRecordState();
-  let definitionState = createMemoryDefinitionState();
+  let stores = createMemoryStores({ now: () => FIXED_NOW });
 
   return {
     name: "memory",
-    open: () => Promise.resolve(),
-    reset: () => {
-      state = createMemoryEventState();
-      blobState = createMemoryBlobState();
-      recordState = createMemoryRecordState();
-      definitionState = createMemoryDefinitionState();
-
-      return Promise.resolve();
+    open: async () => {},
+    reset: async () => {
+      stores = createMemoryStores({ now: () => FIXED_NOW });
     },
-    close: () => Promise.resolve(),
-    events: (now = () => FIXED_NOW) => new MemoryEventStore({ state, now }),
-    definitions: () => new MemoryDefinitionCatalog({ state: definitionState, now: () => FIXED_NOW }),
-    blobs: () => new MemoryBlobStorage({ state: blobState, now: () => FIXED_NOW }),
-    records: () => new MemoryRecordTrail({ state: recordState }),
-    // No runs or briefs yet: run-store suites run on Postgres only until the in-memory run store lands.
+    close: async () => {},
+    events: (now) => stores.events(now),
+    runs: (now) => stores.runs(now),
+    definitions: () => stores.definitions(),
+    blobs: () => stores.blobs(),
+    records: () => stores.records(),
+    briefs: () => stores.briefs(),
   };
 }
 
@@ -95,9 +86,7 @@ export function describeOnEachStore<Needs extends StoreName = never>(
   body: (harness: StoreHarnessWith<Needs>) => void,
   options: { needs: Needs[] } = { needs: [] },
 ): void {
-  const providing = storeHarnesses.filter((harness): harness is StoreHarnessWith<Needs> =>
-    options.needs.every((store) => harness[store]),
-  );
+  const providing = storeHarnesses.filter((harness): harness is StoreHarnessWith<Needs> => options.needs.every((store) => harness[store]));
 
   describe.each(providing)(`${title} on $name`, (harness) => {
     beforeAll(harness.open);

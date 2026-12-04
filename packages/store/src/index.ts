@@ -28,6 +28,7 @@ export {
   type DispatchConversation,
   type DispatchNeed,
 } from "./dispatch-brief.js";
+export { PgVisitHistory, type VisitHistory } from "./visit-history.js";
 export { OutsideEvents, type OutsideEvent, type OutsideEventsDeps, type RunRef } from "./outside-events.js";
 export { SchedulesStore, isValidCron, isValidTimezone, scheduleOfTick, type SchedulesStoreDeps } from "./schedules.js";
 export {
@@ -92,3 +93,4 @@ export type {
 export { AGENT_DEFINITION_CHANGED, ClusterStore, clusterTag, type ClusterBuild, type ClusterHoldingRow, type ClusterVersionsRow, type ClusterStoreDeps, type RecordedHolding } from "./clusters.js";
 export { CLUSTER_LIVE_MINUTES, presenceState, type AgentPresence, type ClusterPresence, type PresenceState } from "./agent-presence.js";
 export { mergeAgentSettings } from "./resolve.js";
+export { createMemoryStores, type MemoryState, type MemoryStores, type MemoryStoresDeps } from "./memory-stores.js";
