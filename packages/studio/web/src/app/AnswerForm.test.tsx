@@ -46,16 +46,6 @@ describe("AnswerForm", () => {
     expect(screen.queryByRole("textbox", { name: "review_feedback", description })).not.toBeNull();
   });
 
-  it("describes the test_evidence (paste) textbox with its description when test_evidence is a file field", () => {
-    const description = "The test runner's output.";
-    const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: false, description };
-    const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [testEvidence], others: [] }];
-
-    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
-
-    expect(screen.queryByRole("textbox", { name: "test_evidence (paste)", description })).not.toBeNull();
-  });
-
   it("describes the changes_requested radio with the outcome's description when the action has one", () => {
     const description = "The draft needs another pass; say what to change.";
     const actions: StandInAction[] = [{ kind: "report", outcome: "changes_requested", description, fields: [reviewFeedback], others: [] }];
@@ -189,5 +179,77 @@ describe("AnswerForm without sendEvent", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send build.failed" }));
 
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("AnswerForm file output", () => {
+  const draft: ReportField = { name: "draft", kind: "file", required: false, description: "The draft text." };
+  const draftActions: StandInAction[] = [{ kind: "report", outcome: "written", fields: [draft], others: [] }];
+  const renderDraftForm = (reported: unknown[] = []) =>
+    render(<AnswerFormWithAnswer actions={draftActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+  const giveItAs = () => screen.getByRole("radiogroup", { name: "draft: give it as" });
+
+  it("names the outcome group Outcome", () => {
+    renderDraftForm();
+
+    expect(screen.queryByRole("radiogroup", { name: "Outcome" })).not.toBeNull();
+  });
+
+  it("offers File on disk first for a file output draft and no paste textbox", () => {
+    renderDraftForm();
+
+    expect({
+      onDisk: within(giveItAs()).queryByRole("radio", { name: "File on disk", checked: true }) !== null,
+      path: screen.queryByRole("textbox", { name: "draft path" }) !== null,
+      paste: screen.queryByRole("textbox", { name: "draft" }) !== null,
+    }).toEqual({ onDisk: true, path: true, paste: false });
+  });
+
+  it("shows the paste textbox draft and no draft path when Paste text is chosen", async () => {
+    renderDraftForm();
+
+    await userEvent.click(within(giveItAs()).getByRole("radio", { name: "Paste text" }));
+
+    expect({
+      path: screen.queryByRole("textbox", { name: "draft path" }) !== null,
+      browse: screen.queryByRole("button", { name: "Browse for draft" }) !== null,
+      paste: screen.queryByRole("textbox", { name: "draft" }) !== null,
+    }).toEqual({ path: false, browse: false, paste: true });
+  });
+
+  it("reports only the pasted text of draft when Paste text is chosen after a path was typed", async () => {
+    const reported: unknown[] = [];
+    renderDraftForm(reported);
+    await userEvent.type(screen.getByRole("textbox", { name: "draft path" }), "/tmp/draft.md");
+
+    await userEvent.click(within(giveItAs()).getByRole("radio", { name: "Paste text" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "draft" }), "A pasted draft.");
+    await userEvent.click(screen.getByRole("button", { name: "Report written" }));
+
+    expect(reported).toEqual([{ outcome: "written", produced: {}, files: { draft: { pasted: "A pasted draft." } } }]);
+  });
+
+  it("reports only the path of draft when File on disk is chosen after text was pasted", async () => {
+    const reported: unknown[] = [];
+    renderDraftForm(reported);
+    await userEvent.click(within(giveItAs()).getByRole("radio", { name: "Paste text" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "draft" }), "A pasted draft.");
+
+    await userEvent.click(within(giveItAs()).getByRole("radio", { name: "File on disk" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "draft path" }), "/tmp/draft.md");
+    await userEvent.click(screen.getByRole("button", { name: "Report written" }));
+
+    expect(reported).toEqual([{ outcome: "written", produced: {}, files: { draft: { picked: "/tmp/draft.md" } } }]);
+  });
+
+  it("shows draft's description once, above the switch", () => {
+    const { container } = renderDraftForm();
+
+    const occurrences = screen.getAllByText("The draft text.");
+    expect({
+      count: occurrences.length,
+      aboveSwitch: Boolean(occurrences[0].compareDocumentPosition(giveItAs()) & Node.DOCUMENT_POSITION_FOLLOWING),
+      inForm: container.contains(occurrences[0]),
+    }).toEqual({ count: 1, aboveSwitch: true, inForm: true });
   });
 });

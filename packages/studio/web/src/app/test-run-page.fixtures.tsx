@@ -49,7 +49,12 @@ export async function chooseAnswerInInspector(outcome: string, fields: Record<st
   const inspector = await screen.findByRole("complementary", { name: inspectorName });
   const cameOut = await inspectorTab(inspector, "What came out");
   await userEvent.click(await within(cameOut).findByRole("radio", { name: outcome }));
-  for (const [name, text] of Object.entries(fields)) await userEvent.type(await within(cameOut).findByRole("textbox", { name }), text);
+  for (const [key, text] of Object.entries(fields)) {
+    const pasted = key.startsWith("paste:");
+    const name = pasted ? key.slice("paste:".length) : key;
+    if (pasted) await userEvent.click(await within(within(cameOut).getByRole("radiogroup", { name: `${name}: give it as` })).findByRole("radio", { name: "Paste text" }));
+    await userEvent.type(await within(cameOut).findByRole("textbox", { name }), text);
+  }
 
   return within(cameOut).getByRole("button", { name: /^(Report|Send) / });
 }

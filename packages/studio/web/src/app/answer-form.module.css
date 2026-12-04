@@ -1,0 +1,63 @@
+.outcomeLabel,
+.outputName {
+  margin: 0;
+  font-weight: var(--fw-semibold);
+}
+
+.outcomes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-3) var(--space-5);
+  align-items: baseline;
+}
+
+.outcome {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  cursor: pointer;
+}
+
+.outcomeName {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.description {
+  color: var(--text-muted);
+}
+
+.help {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.switch label {
+  position: relative;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+}
+
+.switch label:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.switch label:has(input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--accent);
+}

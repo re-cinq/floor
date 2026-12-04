@@ -31,8 +31,8 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
 
       expect({
         selected: within(inspector).getByRole("tab", { name: "What came out" }).getAttribute("aria-selected"),
-        answer: within(within(inspector).getByRole("tabpanel", { name: "What came out" })).queryByRole("radiogroup", { name: "Your answer" })?.getAttribute("aria-label"),
-      }).toEqual({ selected: "true", answer: "Your answer" });
+        answer: within(within(inspector).getByRole("tabpanel", { name: "What came out" })).queryByRole("radiogroup", { name: "Outcome" })?.getAttribute("aria-label"),
+      }).toEqual({ selected: "true", answer: "Outcome" });
     });
   }, 20_000);
 

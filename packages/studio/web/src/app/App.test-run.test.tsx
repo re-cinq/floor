@@ -205,7 +205,7 @@ describe("App test locally", () => {
         await startReviewLoop(workspace);
         await findWaitingReview();
 
-        await answerInInspector("changes_requested", { review_feedback: "Shorter.", "annotated (paste)": "Marked up." });
+        await answerInInspector("changes_requested", { review_feedback: "Shorter.", "paste:annotated": "Marked up." });
 
         const revision = cellsOf(await screen.findByRole("row", { name: /003-write-2/ }))[0];
         const [runFolder] = readdirSync(workspace);

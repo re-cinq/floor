@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
 import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
+import styles from "./answer-form.module.css";
 import EditedNote from "./EditedNote";
 import ReportFields, { type Was } from "./ReportFields";
-import { filesOf, producedOf, refusalOf, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
+import { filesOf, initialSidesOf, producedOf, refusalOf, shownOf, type Sides, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
 
 interface AnswerFormProps {
   actions: StandInAction[];
@@ -20,22 +21,25 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
   const fields = chosen.kind === "report" ? chosen.fields : [];
+  const [sides, setSides] = useState<Sides>(() => initialSidesOf(fields, entered, picked));
 
   const submit = () => {
     if (chosen.kind === "event") return sendEvent?.(chosen.event, chosen.payload);
-    const refused = refusalOf(fields, entered, picked);
+    const shown = shownOf(fields, sides, entered, picked);
+    const refused = refusalOf(fields, shown.entered, shown.picked);
     setRefusal(refused);
     if (refused) return;
-    report({ outcome: chosen.outcome, produced: producedOf(fields, entered), files: filesOf(fields, entered, picked) });
+    report({ outcome: chosen.outcome, produced: producedOf(fields, shown.entered), files: filesOf(fields, shown.entered, shown.picked) });
   };
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <div role="radiogroup" aria-label="Your answer">
+      <p className={styles.outcomeLabel}>Outcome</p>
+      <div role="radiogroup" aria-label="Outcome" className={styles.outcomes}>
         {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { choose(action.outcome); setRefusal(undefined); }} />)}
       </div>
       <OutcomeChange was={was?.outcome} chosen={chosen.outcome} />
-      <ReportFields fields={fields} entered={entered} picked={picked} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
+      <ReportFields fields={fields} entered={entered} picked={picked} sides={sides} setSide={(name, side) => setSides({ ...sides, [name]: side })} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">
         {chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}
       </button>
@@ -50,15 +54,16 @@ function OutcomeChange({ was, chosen }: { was: string | undefined; chosen: strin
 
 function ActionChoice({ action, groupName, isChosen, onChoose }: { action: StandInAction; groupName: string; isChosen: boolean; onChoose: () => void }) {
   const descriptionId = useId();
+  const nameId = useId();
   const description = action.kind === "report" ? action.description : undefined;
 
   return (
-    <div>
-      <label>
-        <input type="radio" name={groupName} checked={isChosen} onChange={onChoose} aria-describedby={description ? descriptionId : undefined} />
-        {action.outcome}
-      </label>
-      {description && <p id={descriptionId}>{description}</p>}
-    </div>
+    <label className={styles.outcome}>
+      <span className={styles.outcomeName}>
+        <input type="radio" name={groupName} checked={isChosen} onChange={onChoose} aria-labelledby={nameId} aria-describedby={description ? descriptionId : undefined} />
+        <span id={nameId}>{action.outcome}</span>
+      </span>
+      {description && <span id={descriptionId} className={styles.description}>{description}</span>}
+    </label>
   );
 }

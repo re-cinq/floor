@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { refusalOf } from "./stand-in-report";
+import { initialSidesOf, refusalOf, shownOf } from "./stand-in-report";
 
 const fields = [
   { name: "review_feedback", required: true },
@@ -15,15 +15,34 @@ describe("refusalOf", () => {
     expect(refusalOf(fields, { review_feedback: "tighten it" })).toBeUndefined();
   });
 
-  it("refuses annotated given both pasted and picked, saying not both", () => {
+  it("returns undefined for annotated given both pasted and picked", () => {
     const fileFields = [{ name: "annotated", kind: "file" as const, required: false }];
 
-    expect(refusalOf(fileFields, { annotated: "pasted text" }, { annotated: "/tmp/annotated.md" })).toBe(
-      "annotated: paste its contents or give a file on disk, not both",
-    );
+    expect(refusalOf(fileFields, { annotated: "pasted text" }, { annotated: "/tmp/annotated.md" })).toBeUndefined();
   });
 
   it("returns undefined when there are no fields", () => {
     expect(refusalOf([], {})).toBeUndefined();
+  });
+});
+
+describe("shownOf and initialSidesOf", () => {
+  const files = [
+    { name: "draft", kind: "file" as const, required: false },
+    { name: "log", kind: "file" as const, required: false },
+    { name: "note", kind: "value" as const, required: false },
+  ];
+
+  it("starts a file on disk unless only text was entered for it", () => {
+    expect(initialSidesOf(files, { draft: "text", log: "text", note: "n" }, { log: "/tmp/log" })).toEqual({ draft: "paste", log: "disk" });
+  });
+
+  it("drops the hidden side of each file and keeps value fields", () => {
+    const sides = { draft: "paste" as const, log: "disk" as const };
+
+    expect(shownOf(files, sides, { draft: "text", log: "stale", note: "n" }, { draft: "/stale", log: "/tmp/log" })).toEqual({
+      entered: { draft: "text", note: "n" },
+      picked: { log: "/tmp/log" },
+    });
   });
 });
