@@ -25,7 +25,7 @@ See [the map](../../README.md) for what sits either side of it.
 
 ### The run journal
 
-- `run-journal.ts` has `RunJournal.since(runId, after, limit)`: the journal's entries after a cursor, each with its visit and, for a record, the record, joined in at read time. A `visit_opened` entry tells the visit as it was opened, with no report. It answers null for a run that does not exist. It reads runs and visits through `RunStore` and the journal's rows through `JournalFeed` (`journal-feed.ts`): `PgJournalFeed` reads `run_feed`, and `MemoryJournalFeed` (`memory-journal-feed.ts`) reads a per-run journal the in-memory stores append to at the moments the four triggers fire, so its numbering is the same.
+- `run-journal.ts` has `RunJournal.since(runId, after, limit)`: the journal's entries after a cursor, each with its visit and, for a record, the record, joined in at read time. A `visit_opened` entry tells the visit as it was opened, with no report. It answers null for a run that does not exist. It reads runs and visits through `RunStore` and the journal's rows through `JournalFeed` (`journal-feed.ts`): `PgJournalFeed` reads `run_feed`, and `MemoryJournalFeed` (`memory-journal-feed.ts`) reads a per-run journal the in-memory stores append to at the moments the five triggers fire, so its numbering is the same.
 - `run-notifier.ts` has `PgRunNotifier`, which tells listeners when a run's journal grows. It keeps one listening connection per process, outside the pool, named `floor-run-listener` and opened by the first `subscribe`. A notice from another schema is dropped. When the connection is lost it listens again with backoff and calls every listener's `resync`. `close()` ends it.
 
 ### Events

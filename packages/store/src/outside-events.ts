@@ -70,10 +70,11 @@ export class OutsideEvents {
 
     enforce(line, `line "${run.lineId}"@${run.lineHash} is gone`);
     const answers = answersOf(line.body, event.name, event.payload);
+    const visits = await this.deps.runs.visits(run.id);
     const reported: Visit[] = [];
 
     for (const given of answers) {
-      const openVisit = (await this.deps.runs.visits(run.id)).find((visit) => visit.nodeId === given.nodeId && visit.report === null);
+      const openVisit = openVisitOf(visits, given.nodeId, reported);
 
       if (!openVisit) continue;
       reported.push(await this.deps.runs.report(openVisit.id, { outcome: given.outcome }, `event:${event.name}`));
@@ -88,6 +89,13 @@ export class OutsideEvents {
 
     await this.deps.events.noteAnswered(event.id, visitId);
   }
+}
+
+// The visits were read before any answer was written, so the ones this call already reported still look open in them.
+function openVisitOf(visits: Visit[], nodeId: string, alreadyReported: Visit[]): Visit | undefined {
+  const reportedIds = new Set(alreadyReported.map((visit) => visit.id));
+
+  return visits.find((visit) => visit.nodeId === nodeId && visit.report === null && !reportedIds.has(visit.id));
 }
 
 // A line never starts on an internal event of its own runs: its own settling would start it again, forever.
