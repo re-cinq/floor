@@ -31,6 +31,19 @@ describeOnEachStore("DefinitionsStore.put", ({ definitions }) => {
     expect({ created: back.created, latest: latest?.body.kind }).toEqual({ created: true, latest: "agent" });
   });
 
+  it("makes an archived body the latest again when it is put once more, and reports it created", async () => {
+    const first = await definitions().put("station", "review", { kind: "agent" });
+    await definitions().archive("station", "review");
+    const back = await definitions().put("station", "review", { kind: "agent" });
+    const latest = await definitions().latest<{ kind: string }>("station", "review");
+
+    expect({ hash: back.hash, created: back.created, latest: latest?.body.kind }).toEqual({
+      hash: first.hash,
+      created: true,
+      latest: "agent",
+    });
+  });
+
   it("keeps the hash of a version brought to the front again", async () => {
     const first = await definitions().put("station", "review", { kind: "agent" });
     await definitions().put("station", "review", { kind: "service" });
