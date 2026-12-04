@@ -23,6 +23,17 @@ describeOnEachStore("EventStore, on an event id it never issued", ({ events: sto
     }).toEqual({ result: undefined, claimableDelta: 0, deadDelta: 0 });
   });
 
+  it("ignores noteAnswered on an unknown id and leaves the run's events as they were", async () => {
+    const runId = fakeRunId();
+
+    await store().enqueue({ name: `node.${runId}.start`, payload: {}, runId });
+    const eventsBefore = await store().listByRun(runId);
+
+    await store().noteAnswered("900000000000093", "visit-that-never-was");
+
+    expect(await store().listByRun(runId)).toEqual(eventsBefore);
+  });
+
   it("finds nothing for get on an unknown id", async () => {
     await store().enqueue({ name: `node.${fakeRunId()}.start`, payload: {}, runId: fakeRunId() });
 

@@ -356,7 +356,7 @@ describe("Dispatcher: schedule ticks", () => {
   it("enqueues the next occurrence once when a tick that failed is handled a second time", async () => {
     await deps().definitions.put("schedule", "nightly", SCHEDULE_BODY);
     const tick = (await deps().schedules.trigger("nightly"))!;
-    const failing = dispatcher(new LinesOutOfReach({ pool: pool(), runs: deps().runs, definitions: deps().definitions }));
+    const failing = dispatcher(new LinesOutOfReach({ runs: deps().runs, definitions: deps().definitions, events: deps().events }));
 
     await failing.tick();
     await pool().query("update events set not_before = $1 where id = $2", [deps().now(), tick.id]);

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { setupStoreFixture } from "./assembly-run-store.fixtures.js";
-import { OutsideEvents } from "./outside-events.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 import type { LineBody, StationBody } from "./types.js";
-
-const { pool, store, definitions, events } = setupStoreFixture();
 
 const OPENED = "github.pull_request.opened";
 const CLOSED = "github.pull_request.closed";
@@ -42,186 +39,214 @@ const TWO_WAITERS_LINE: LineBody = {
 
 const HUMAN_STATION: StationBody = { kind: "human", outcomes: ["success"], needs: [], produces: [] };
 
-function outside(): OutsideEvents {
-  return new OutsideEvents({ pool: pool(), runs: store(), definitions: definitions() });
-}
+describeOnEachStore(
+  "outside events",
+  (harness) => {
+    const { events, definitions } = harness;
+    const store = () => harness.runs();
+    const outside = () => harness.outside();
 
-async function seed(): Promise<void> {
-  await definitions().put("line", "merge", MERGE_LINE);
-  await definitions().put("line", "notify", NOTIFY_LINE);
-  await definitions().put("station", "pr-merged", HUMAN_STATION);
-}
+    async function seed(): Promise<void> {
+      await definitions().put("line", "merge", MERGE_LINE);
+      await definitions().put("line", "notify", NOTIFY_LINE);
+      await definitions().put("station", "pr-merged", HUMAN_STATION);
+    }
 
-async function startedByPullRequest() {
-  await seed();
-  const started = await outside().startLines({ name: OPENED, payload: PR_OPENED });
+    async function startedByPullRequest() {
+      await seed();
+      const started = await outside().startLines({ name: OPENED, payload: PR_OPENED });
 
-  return started.map((result) => result.run);
-}
+      return started.map((result) => result.run);
+    }
 
-async function waitingOnMerge() {
-  const [run] = await startedByPullRequest();
+    async function waitingOnMerge() {
+      const [run] = await startedByPullRequest();
 
-  await store().openVisit(run!.id, "merged", 1);
+      await store().openVisit(run!.id, "merged", 1);
 
-  return run!;
-}
+      return run!;
+    }
 
-describe("OutsideEvents.startLines", () => {
-  it("starts the line declaring the event, with items rendered from the payload", async () => {
-    const runs = await startedByPullRequest();
+    describe("OutsideEvents.startLines", () => {
+      it("starts the line declaring the event, with items rendered from the payload", async () => {
+        const runs = await startedByPullRequest();
 
-    expect(runs).toMatchObject([{ lineId: "merge", repo: "github.com/re-cinq/lore", subjectKey: "pr_url:https://pr/412" }]);
-  });
+        expect(runs).toMatchObject([{ lineId: "merge", repo: "github.com/re-cinq/lore", subjectKey: "pr_url:https://pr/412" }]);
+      });
 
-  it("joins the open run on a second event for the same subject", async () => {
-    await startedByPullRequest();
+      it("joins the open run on a second event for the same subject", async () => {
+        await startedByPullRequest();
 
-    const again = await outside().startLines({ name: OPENED, payload: PR_OPENED });
+        const again = await outside().startLines({ name: OPENED, payload: PR_OPENED });
 
-    expect(again.map((result) => result.joined)).toEqual([true]);
-  });
+        expect(again.map((result) => result.joined)).toEqual([true]);
+      });
 
-  it("starts nothing for a payload its when excludes", async () => {
-    await seed();
+      it("starts nothing for a payload its when excludes", async () => {
+        await seed();
 
-    expect(await outside().startLines({ name: OPENED, payload: { ...PR_OPENED, draft: true } })).toEqual([]);
-  });
+        expect(await outside().startLines({ name: OPENED, payload: { ...PR_OPENED, draft: true } })).toEqual([]);
+      });
 
-  it("starts nothing once a newer version of the line drops the event", async () => {
-    await seed();
-    await definitions().put("line", "merge", { ...MERGE_LINE, start: undefined });
+      it("starts nothing once a newer version of the line drops the event", async () => {
+        await seed();
+        await definitions().put("line", "merge", { ...MERGE_LINE, start: undefined });
 
-    expect(await outside().startLines({ name: OPENED, payload: PR_OPENED })).toEqual([]);
-  });
+        expect(await outside().startLines({ name: OPENED, payload: PR_OPENED })).toEqual([]);
+      });
 
-  it("refuses, naming the line, when the payload lacks a field the mapping names", async () => {
-    await seed();
+      it("refuses, naming the line, when the payload lacks a field the mapping names", async () => {
+        await seed();
 
-    await expect(outside().startLines({ name: OPENED, payload: { draft: false } })).rejects.toThrow(/line "merge": a template names/);
-  });
+        await expect(outside().startLines({ name: OPENED, payload: { draft: false } })).rejects.toThrow(/line "merge": a template names/);
+      });
 
-  it("starts a line on another line's settling, in that run's repo", async () => {
-    await seed();
-    const settled = { runId: "r-1", lineId: "merge", repo: "github.com/re-cinq/lore", outcome: "success" };
+      it("starts a line on another line's settling, in that run's repo", async () => {
+        await seed();
+        const settled = { runId: "r-1", lineId: "merge", repo: "github.com/re-cinq/lore", outcome: "success" };
 
-    const started = await outside().startLines({ name: "internal.run.settled", payload: settled });
+        const started = await outside().startLines({ name: "internal.run.settled", payload: settled });
 
-    expect(started.map((result) => result.run)).toMatchObject([{ lineId: "notify", repo: "github.com/re-cinq/lore" }]);
-  });
+        expect(started.map((result) => result.run)).toMatchObject([{ lineId: "notify", repo: "github.com/re-cinq/lore" }]);
+      });
 
-  it("never starts a line on the settling of its own run", async () => {
-    await seed();
-    const settled = { runId: "r-1", lineId: "notify", repo: "github.com/re-cinq/lore", outcome: "success" };
+      it("never starts a line on the settling of its own run", async () => {
+        await seed();
+        const settled = { runId: "r-1", lineId: "notify", repo: "github.com/re-cinq/lore", outcome: "success" };
 
-    expect(await outside().startLines({ name: "internal.run.settled", payload: settled })).toEqual([]);
-  });
-});
+        expect(await outside().startLines({ name: "internal.run.settled", payload: settled })).toEqual([]);
+      });
+    });
 
-describe("OutsideEvents.runFor", () => {
-  it("finds the open run holding a subject on a repo", async () => {
-    const run = await waitingOnMerge();
+    describe("OutsideEvents.runFor", () => {
+      it("finds nothing for a subject no open run holds", async () => {
+        await seed();
 
-    const found = await outside().runFor(SUBJECT);
+        expect(await outside().runFor(SUBJECT)).toBeNull();
+      });
 
-    expect(found?.id).toBe(run.id);
-  });
+      it("finds nothing for a subject whose only run is settled", async () => {
+        const run = await waitingOnMerge();
 
-  it("finds nothing for a subject no open run holds", async () => {
-    await seed();
+        await store().cancel(run.id, "no longer wanted");
 
-    expect(await outside().runFor(SUBJECT)).toBeNull();
-  });
+        expect(await outside().runFor(SUBJECT)).toBeNull();
+      });
 
-  it("finds a run on re-cinq/lore for an event that spells it re-cinq/Lore", async () => {
-    const run = await waitingOnMerge();
+      it("finds nothing for a run id that does not exist", async () => {
+        expect(await outside().runFor({ runId: "11111111-2222-3333-4444-555555555555" })).toBeNull();
+      });
 
-    const found = await outside().runFor({ ...SUBJECT, repo: "github.com/re-cinq/Lore" });
+      it("finds the open run holding a subject on a repo", async () => {
+        const run = await waitingOnMerge();
 
-    expect(found?.id).toBe(run.id);
-  });
-});
+        const found = await outside().runFor(SUBJECT);
 
-describe("a repository spelled two ways", () => {
-  it("is one repository: a second pull request event joins the run the first one started", async () => {
-    await seed();
-    const [first] = await outside().startLines({ name: OPENED, payload: PR_OPENED });
-    const [second] = await outside().startLines({ name: OPENED, payload: { ...PR_OPENED, repository: "github.com/re-cinq/Lore" } });
+        expect(found?.id).toBe(run.id);
+      });
 
-    expect({ joined: second!.joined, run: second!.run.id }).toEqual({ joined: true, run: first!.run.id });
-  });
+      it("finds a run on re-cinq/lore for an event that spells it re-cinq/Lore", async () => {
+        const run = await waitingOnMerge();
 
-  it("is kept lowered on the run, and in the git item it was started with", async () => {
-    await seed();
-    const [started] = await outside().startLines({ name: OPENED, payload: { ...PR_OPENED, repository: "github.com/re-cinq/Lore", head_ref: "Feat" } });
-    const bag = await store().bag(started!.run.id);
+        const found = await outside().runFor({ ...SUBJECT, repo: "github.com/re-cinq/Lore" });
 
-    expect({ repo: started!.run.repo, item: bag.repo.ref }).toEqual({ repo: "github.com/re-cinq/lore", item: "github.com/re-cinq/lore@Feat" });
-  });
+        expect(found?.id).toBe(run.id);
+      });
+    });
 
-  it("is found by either spelling when runs are listed", async () => {
-    await seed();
-    const [started] = await outside().startLines({ name: OPENED, payload: PR_OPENED });
-    const listed = await store().list({ repo: "github.com/RE-CINQ/lore" }, { limit: 10 });
+    describe("a repository spelled two ways", () => {
+      it("is one repository: a second pull request event joins the run the first one started", async () => {
+        await seed();
+        const [first] = await outside().startLines({ name: OPENED, payload: PR_OPENED });
+        const [second] = await outside().startLines({ name: OPENED, payload: { ...PR_OPENED, repository: "github.com/re-cinq/Lore" } });
 
-    expect(listed.items.map((run) => run.id)).toEqual([started!.run.id]);
-  });
-});
+        expect({ joined: second!.joined, run: second!.run.id }).toEqual({ joined: true, run: first!.run.id });
+      });
 
-describe("OutsideEvents.answer", () => {
-  it("writes the outcome on the waiting node's open visit", async () => {
-    const run = await waitingOnMerge();
+      it("is kept lowered on the run, and in the git item it was started with", async () => {
+        await seed();
+        const [started] = await outside().startLines({ name: OPENED, payload: { ...PR_OPENED, repository: "github.com/re-cinq/Lore", head_ref: "Feat" } });
+        const bag = await store().bag(started!.run.id);
 
-    const reported = await outside().answer(run, { name: CLOSED, payload: { merged: true } });
+        expect({ repo: started!.run.repo, item: bag.repo.ref }).toEqual({ repo: "github.com/re-cinq/lore", item: "github.com/re-cinq/lore@Feat" });
+      });
 
-    expect(reported).toMatchObject([{ nodeId: "merged", report: { outcome: "success" }, worker: `event:${CLOSED}` }]);
-  });
+      it("is found by either spelling when runs are listed", async () => {
+        await seed();
+        const [started] = await outside().startLines({ name: OPENED, payload: PR_OPENED });
+        const listed = await store().list({ repo: "github.com/RE-CINQ/lore" }, { limit: 10 });
 
-  it("moves the run on: the walk settles it", async () => {
-    const run = await waitingOnMerge();
+        expect(listed.items.map((run) => run.id)).toEqual([started!.run.id]);
+      });
+    });
 
-    await outside().answer(run, { name: CLOSED, payload: { merged: true } });
-    const settled = await store().get(run.id);
+    describe("OutsideEvents.answer", () => {
+      it("writes nothing, and notes nothing on the event, for a run with no open visit at the node", async () => {
+        const [run] = await startedByPullRequest();
+        const posted = await events().enqueue({ name: CLOSED, payload: { merged: true }, runId: run!.id });
 
-    expect(settled!.outcome).toBe("success");
-  });
+        const reported = await outside().answer(run!, { id: posted.id, name: CLOSED, payload: { merged: true } });
+        const unstamped = await events().get(posted.id);
 
-  it("stamps the answering event with the visit it answered", async () => {
-    const run = await waitingOnMerge();
-    const posted = await events().enqueue({ name: CLOSED, payload: { merged: true }, runId: run.id });
+        expect({ reported, payload: unstamped?.payload }).toEqual({ reported: [], payload: { merged: true } });
+      });
 
-    const [answered] = await outside().answer(run, { id: posted.id, name: CLOSED, payload: { merged: true } });
-    const stamped = await events().get(posted.id);
+      it("writes nothing when the payload does not satisfy the node's when", async () => {
+        const run = await waitingOnMerge();
 
-    expect(stamped?.payload).toEqual({ merged: true, answeredVisitIds: [answered.id] });
-  });
+        expect(await outside().answer(run, { name: CLOSED, payload: { merged: false } })).toEqual([]);
+      });
 
-  it("stamps the answering event with both visits when it answers merged and noted", async () => {
-    await seed();
-    await definitions().put("line", "merge", TWO_WAITERS_LINE);
-    const [started] = await outside().startLines({ name: OPENED, payload: PR_OPENED });
-    const run = started!.run;
-    await store().openVisit(run.id, "merged", 1);
-    await store().openVisit(run.id, "noted", 1);
-    const posted = await events().enqueue({ name: CLOSED, payload: { merged: true }, runId: run.id });
+      it("writes nothing on a redelivery, the visit being already reported", async () => {
+        const run = await waitingOnMerge();
 
-    const answered = await outside().answer(run, { id: posted.id, name: CLOSED, payload: { merged: true } });
-    const stamped = await events().get(posted.id);
+        await outside().answer(run, { name: CLOSED, payload: { merged: true } });
 
-    expect(stamped?.payload).toEqual({ merged: true, answeredVisitIds: answered.map((visit) => visit.id) });
-  });
+        expect(await outside().answer(run, { name: CLOSED, payload: { merged: true } })).toEqual([]);
+      });
 
-  it("writes nothing when the payload does not satisfy the node's when", async () => {
-    const run = await waitingOnMerge();
+      it("writes the outcome on the waiting node's open visit", async () => {
+        const run = await waitingOnMerge();
 
-    expect(await outside().answer(run, { name: CLOSED, payload: { merged: false } })).toEqual([]);
-  });
+        const reported = await outside().answer(run, { name: CLOSED, payload: { merged: true } });
 
-  it("writes nothing on a redelivery, the visit being already reported", async () => {
-    const run = await waitingOnMerge();
+        expect(reported).toMatchObject([{ nodeId: "merged", report: { outcome: "success" }, worker: `event:${CLOSED}` }]);
+      });
 
-    await outside().answer(run, { name: CLOSED, payload: { merged: true } });
+      it("moves the run on: the walk settles it", async () => {
+        const run = await waitingOnMerge();
 
-    expect(await outside().answer(run, { name: CLOSED, payload: { merged: true } })).toEqual([]);
-  });
-});
+        await outside().answer(run, { name: CLOSED, payload: { merged: true } });
+        const settled = await store().get(run.id);
+
+        expect(settled!.outcome).toBe("success");
+      });
+
+      it("stamps the answering event with the visit it answered", async () => {
+        const run = await waitingOnMerge();
+        const posted = await events().enqueue({ name: CLOSED, payload: { merged: true }, runId: run.id });
+
+        const [answered] = await outside().answer(run, { id: posted.id, name: CLOSED, payload: { merged: true } });
+        const stamped = await events().get(posted.id);
+
+        expect(stamped?.payload).toEqual({ merged: true, answeredVisitIds: [answered.id] });
+      });
+
+      it("stamps the answering event with both visits when it answers merged and noted", async () => {
+        await seed();
+        await definitions().put("line", "merge", TWO_WAITERS_LINE);
+        const [started] = await outside().startLines({ name: OPENED, payload: PR_OPENED });
+        const run = started!.run;
+        await store().openVisit(run.id, "merged", 1);
+        await store().openVisit(run.id, "noted", 1);
+        const posted = await events().enqueue({ name: CLOSED, payload: { merged: true }, runId: run.id });
+
+        const answered = await outside().answer(run, { id: posted.id, name: CLOSED, payload: { merged: true } });
+        const stamped = await events().get(posted.id);
+
+        expect(stamped?.payload).toEqual({ merged: true, answeredVisitIds: answered.map((visit) => visit.id) });
+      });
+    });
+  },
+  { needs: ["runs", "definitions", "outside"] },
+);

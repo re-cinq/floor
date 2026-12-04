@@ -1,7 +1,7 @@
 // The run journal, read (docs/assembly_run_storage.md, "The run journal"): everything that happened in a run, in one order and under one cursor. Postgres writes it, by trigger; this only reads.
-import type { Pool } from "pg";
-import type { RecordKind, StationRunRecord } from "./records.js";
-import { getWith, toVisit, type StationRunRow } from "./rows.js";
+import type { FeedRow, JournalFeed } from "./journal-feed.js";
+import type { StationRunRecord } from "./records.js";
+import type { RunStore } from "./run-store.js";
 import type { Run, Visit } from "./types.js";
 
 interface Entered {
@@ -25,22 +25,9 @@ export interface JournalPage {
 }
 
 export interface RunJournalDeps {
-  pool: Pool;
+  runs: RunStore;
+  feed: JournalFeed;
 }
-
-// snake_case mirrors Postgres's own column names verbatim, a third-party shape rather than ours to rename.
-/* eslint-disable @typescript-eslint/naming-convention */
-interface FeedRow {
-  seq: string;
-  kind: "record" | "visit_opened" | "visit_reported" | "run_settled" | "run_reopened";
-  visit_id: string | null;
-  record_kind: RecordKind | null;
-  record_seq: number | null;
-  at: Date;
-  record_body: unknown;
-  record_at: Date | null;
-}
-/* eslint-enable @typescript-eslint/naming-convention */
 
 interface Read {
   run: Run;
@@ -52,10 +39,10 @@ export class RunJournal {
 
   /** Null for a run that does not exist. */
   async since(runId: string, after: number, limit: number): Promise<JournalPage | null> {
-    const run = await getWith(this.deps.pool, runId);
+    const run = await this.deps.runs.get(runId);
 
     if (!run) return null;
-    const rows = await this.rowsSince(runId, after, limit);
+    const rows = await this.deps.feed.rowsSince(runId, after, limit);
     const read = { run, visits: await this.visitsOf(rows) };
     const entries = rows.flatMap((row) => entryOf(row, read));
     const last = rows.at(-1);
@@ -63,25 +50,9 @@ export class RunJournal {
     return { items: entries, nextCursor: last && rows.length === limit ? Number(last.seq) : null };
   }
 
-  private async rowsSince(runId: string, after: number, limit: number): Promise<FeedRow[]> {
-    const { rows } = await this.deps.pool.query(
-      `select feed.seq, feed.kind, feed.visit_id, feed.record_kind, feed.record_seq, feed.at, record.body as record_body, record.at as record_at
-       from run_feed feed
-       left join station_run_records record
-         on record.station_run_id = feed.visit_id and record.kind = feed.record_kind and record.seq = feed.record_seq
-       where feed.run_id = $1 and feed.seq > $2
-       order by feed.seq
-       limit $3`,
-      [runId, after, limit],
-    );
-
-    return rows as FeedRow[];
-  }
-
   private async visitsOf(rows: FeedRow[]): Promise<Map<string, Visit>> {
     const ids = [...new Set(rows.flatMap((row) => row.visit_id ?? []))];
-    const found = await this.deps.pool.query(`select * from station_runs where station_run_id = any($1::uuid[])`, [ids]);
-    const visits = (found.rows as StationRunRow[]).map(toVisit);
+    const visits = await this.deps.runs.visitsByIds(ids);
 
     return new Map(visits.map((visit) => [visit.id, visit]));
   }

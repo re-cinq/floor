@@ -32,4 +32,8 @@ export interface RunStore {
   overdueVisits(now: Date): Promise<Visit[]>;
   metrics(now: Date): Promise<RunMetrics>;
   visit(visitId: string): Promise<Visit | null>;
+  /** The visits with these ids, in no particular order; an id that names no visit is left out. */
+  visitsByIds(visitIds: string[]): Promise<Visit[]>;
+  /** The run still open that holds this subject on this repo (null matches runs without one); null when none does. */
+  openRunBySubject(repo: string | null, subjectKey: string): Promise<Run | null>;
 }

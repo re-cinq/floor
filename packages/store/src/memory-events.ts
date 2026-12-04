@@ -240,6 +240,15 @@ export class MemoryEventStore implements EventQueue {
     return this.deps.state.events.filter((event) => event.deadAt !== null).length;
   }
 
+  async noteAnswered(id: string, visitId: string): Promise<void> {
+    const event = this.deps.state.events.find((candidate) => candidate.id === id);
+
+    if (!event) return;
+    const payload = event.payload as { answeredVisitIds?: string[] };
+
+    event.payload = { ...payload, answeredVisitIds: [...(payload.answeredVisitIds ?? []), visitId] };
+  }
+
   async listByRun(runId: string): Promise<FloorEvent[]> {
     return structuredClone(this.deps.state.events.filter((event) => event.runId === runId));
   }

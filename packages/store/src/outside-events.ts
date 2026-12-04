@@ -1,13 +1,11 @@
 // Events from outside the walk (docs/assembly_run_storage.md, "Starting a run", "An event may answer for a person"): they start lines that declare them, and answer nodes that wait on them.
-import type { Pool } from "pg";
 import type { RunStore } from "./assembly-run-store.js";
+import type { EventQueue } from "./events.js";
 import type { StartResult } from "./run-shapes.js";
 import type { DefinitionRow, DefinitionCatalog } from "./definitions.js";
 import { repoFrom, startItemsFrom } from "./event-match.js";
 import { Refusal, answersOf, enforce, startsOn, type Payload } from "@re-cinq/floor-assembly-lines";
-import { getWith } from "./rows.js";
 import { scheduleOfTick } from "./schedules.js";
-import { nodeVisitCount, openRunBySubject } from "./sql.js";
 import type { LineBody, Run, Visit } from "./types.js";
 
 export type RunRef = { runId: string } | { subjectKey: string; repo: string | null };
@@ -20,9 +18,9 @@ export interface OutsideEvent {
 }
 
 export interface OutsideEventsDeps {
-  pool: Pool;
   runs: RunStore;
   definitions: DefinitionCatalog;
+  events: EventQueue;
 }
 
 export class OutsideEvents {
@@ -30,9 +28,9 @@ export class OutsideEvents {
 
   /** The run an event acts on: by id, or the open run holding that subject on that repo, or among the runs that have no repo when it is null. */
   async runFor(ref: RunRef): Promise<Run | null> {
-    if ("runId" in ref) return getWith(this.deps.pool, ref.runId);
+    if ("runId" in ref) return this.deps.runs.get(ref.runId);
 
-    return openRunBySubject(this.deps.pool, ref.repo, ref.subjectKey);
+    return this.deps.runs.openRunBySubject(ref.repo, ref.subjectKey);
   }
 
   /** Starts every line declaring this event. A line that cannot start does not stop the others; what went wrong is thrown once they have all had their turn. */
@@ -72,10 +70,11 @@ export class OutsideEvents {
 
     enforce(line, `line "${run.lineId}"@${run.lineHash} is gone`);
     const answers = answersOf(line.body, event.name, event.payload);
+    const visits = await this.deps.runs.visits(run.id);
     const reported: Visit[] = [];
 
     for (const given of answers) {
-      const { openVisit } = await nodeVisitCount(this.deps.pool, run.id, given.nodeId);
+      const openVisit = openVisitOf(visits, given.nodeId, reported);
 
       if (!openVisit) continue;
       reported.push(await this.deps.runs.report(openVisit.id, { outcome: given.outcome }, `event:${event.name}`));
@@ -88,12 +87,16 @@ export class OutsideEvents {
   private async noteAnswered(event: OutsideEvent, visitId: string): Promise<void> {
     if (event.id === undefined) return;
 
-    await this.deps.pool.query(NOTE_ANSWERED, [event.id, visitId]);
+    await this.deps.events.noteAnswered(event.id, visitId);
   }
 }
 
-// Written back onto the event so a reader of the queue can tell which visits it answered; the visit itself only says `event:<name>`. A list, since one event can answer several waiting nodes.
-const NOTE_ANSWERED = `update events set payload = payload || jsonb_build_object('answeredVisitIds', coalesce(payload->'answeredVisitIds', '[]'::jsonb) || jsonb_build_array($2::text)) where id = $1`;
+// The visits were read before any answer was written, so the ones this call already reported still look open in them.
+function openVisitOf(visits: Visit[], nodeId: string, alreadyReported: Visit[]): Visit | undefined {
+  const reportedIds = new Set(alreadyReported.map((visit) => visit.id));
+
+  return visits.find((visit) => visit.nodeId === nodeId && visit.report === null && !reportedIds.has(visit.id));
+}
 
 // A line never starts on an internal event of its own runs: its own settling would start it again, forever.
 function isStartedBy(line: DefinitionRow<LineBody>, event: OutsideEvent): boolean {

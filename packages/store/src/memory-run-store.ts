@@ -1,16 +1,15 @@
 // The runs in memory, for runs with no database: its behaviour mirrors the SQL in sql.ts and assembly-run-store.ts and changes with them.
 
-import { randomUUID } from "node:crypto";
 import { enforce, nodeStartedBy, type Transition } from "@re-cinq/floor-assembly-lines";
 import { lineOfRun } from "./line-of-run.js";
-import { isAfterCursor, matchesFilter, newestFirst, positionOf } from "./memory-run-list.js";
-import { decodeRunCursor, encodeRunCursor } from "./run-cursor.js";
+import { pageOfRuns } from "./memory-run-list.js";
+import { newRun } from "./memory-new-run.js";
 import type { VisitFilter } from "./rows.js";
 import { bagReaders, type BagReaders } from "./bag.js";
 import type { BlobStorage } from "./blobs.js";
 import type { DefinitionCatalog } from "./definitions.js";
 import type { EventQueue } from "./events.js";
-import { toJsonForm } from "./json-form.js";
+import { appendToJournal, type JournalEvent, type MemoryJournalState } from "./memory-journal-feed.js";
 import { MemoryRunLock } from "./memory-run-lock.js";
 import { findRun, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
@@ -18,7 +17,6 @@ import { MemoryVisitHistory } from "./memory-visit-history.js";
 import { currentNodeOfVisits, existingOrRefuse, isOverdue, newVisit, visitOf, visitsMatching, type StoredVisit } from "./memory-open-visit.js";
 import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
 import type { RunMetrics } from "./metrics-sql.js";
-import { canonicalItems, canonicalRepoOrNull } from "./repo-name.js";
 import type { OpenVisitResult, RunStore } from "./run-store.js";
 import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 import { announceStart, scheduleOfNewRun } from "./start-args.js";
@@ -28,7 +26,7 @@ import { settled, type SettleInput } from "./run-settling.js";
 import type { RecordTrail } from "./records.js";
 import { runReportEffects } from "./report-effects.js";
 import { applyReport } from "./visit-report.js";
-import type { Item, LineBody, Report, Run, Visit } from "./types.js";
+import type { LineBody, Report, Run, Visit } from "./types.js";
 
 export interface MemoryRunStoreDeps {
   state: MemoryRunState;
@@ -39,6 +37,7 @@ export interface MemoryRunStoreDeps {
   events: EventQueue;
   blobs: BlobStorage;
   records: RecordTrail;
+  journal: MemoryJournalState;
 }
 
 export class MemoryRunStore implements RunStore {
@@ -65,24 +64,14 @@ export class MemoryRunStore implements RunStore {
     return subjectKey === null ? this.joinOrCreateRun(input, prepared) : this.deps.lock.run(subjectLockKey(input.repo, subjectKey), () => this.joinOrCreateRun(input, prepared));
   }
 
-  private async joinOrCreateRun(input: StartRunInput, { input: prepared, lineHash, entry, subjectKey }: PreparedStart): Promise<StartResult> {
+  private async joinOrCreateRun(input: StartRunInput, prepared: PreparedStart): Promise<StartResult> {
+    const { entry, subjectKey } = prepared;
     const existing = subjectKey === null ? undefined : openRunBySubject(this.deps.state, input.repo, subjectKey);
 
     if (existing) return { run: structuredClone(existing.run), joined: true };
 
     const schedule = (await scheduleOfNewRun(input, (runId) => this.startOf(runId))) ?? null;
-    const run: Run = {
-      id: randomUUID(),
-      lineId: input.lineId,
-      lineHash,
-      repo: canonicalRepoOrNull(input.repo),
-      subjectKey,
-      startItems: toJsonForm(canonicalItems(prepared.startItems)) as Record<string, Item>,
-      outcome: null,
-      reason: null,
-      createdAt: this.deps.now(),
-      finishedAt: null,
-    };
+    const run = newRun(input, prepared, this.deps.now());
 
     this.deps.state.runs.push({ run, schedule });
     await announceStart(this.deps.events, run, entry);
@@ -112,16 +101,7 @@ export class MemoryRunStore implements RunStore {
   }
 
   async list(filter: RunFilter, page: Page): Promise<PageOf<Run>> {
-    const cursor = page.cursor ? decodeRunCursor(page.cursor) : undefined;
-    const runs = this.deps.state.runs
-      .map(({ run }) => run)
-      .filter((run) => matchesFilter(run, filter) && (!cursor || isAfterCursor(run, cursor)))
-      .sort(newestFirst)
-      .slice(0, page.limit)
-      .map((run) => structuredClone(run));
-    const last = runs.at(-1);
-
-    return { items: runs, nextCursor: last && runs.length === page.limit ? encodeRunCursor(positionOf(last)) : null };
+    return pageOfRuns(this.deps.state.runs.map(({ run }) => run), filter, page);
   }
 
   async cancel(runId: string, reason: string): Promise<Run> {
@@ -178,6 +158,7 @@ export class MemoryRunStore implements RunStore {
     const stored = storedRunOf(this.deps.state, input.runId);
 
     Object.assign(stored.run, settled(stored.run, input));
+    this.appendToRunJournal(input.runId, { kind: "run_settled" });
 
     return structuredClone(stored.run);
   }
@@ -204,7 +185,7 @@ export class MemoryRunStore implements RunStore {
       await clearTheWayByHand(run, { ...this.deps, requestedBy });
       const opened = newVisit(runId, opening, this.deps.now());
 
-      this.deps.state.visits.push(opened);
+      this.pushVisit(opened);
 
       return { visit: opened, context: opening };
     });
@@ -226,7 +207,7 @@ export class MemoryRunStore implements RunStore {
 
     const visit = newVisit(runId, context, this.deps.now());
 
-    this.deps.state.visits.push(visit);
+    this.pushVisit(visit);
 
     await this.dispatchOpened(visit, context);
 
@@ -252,7 +233,10 @@ export class MemoryRunStore implements RunStore {
 
     // Branches of a fan-out report at the same moment: one at a time, each sees the others' reports, so exactly one of them launches the join.
     return this.deps.lock.run(stored.runId, async () => {
+      const isFirstReport = stored.report === null;
+
       Object.assign(stored, applyReport(stored, { visitId, report, worker, now: this.deps.now() }));
+      if (isFirstReport) this.appendToRunJournal(stored.runId, { kind: "visit_reported", visitId });
       const visit = visitOf(stored);
 
       await runReportEffects({ events: this.deps.events, records: this.deps.records, now: this.deps.now(), visit, report });
@@ -294,5 +278,25 @@ export class MemoryRunStore implements RunStore {
     const stored = this.deps.state.visits.find((candidate) => candidate.id === visitId);
 
     return stored ? visitOf(stored) : null;
+  }
+
+  async visitsByIds(visitIds: string[]): Promise<Visit[]> {
+    return this.deps.state.visits.filter((visit) => visitIds.includes(visit.id)).map(visitOf);
+  }
+
+  async openRunBySubject(repo: string | null, subjectKey: string): Promise<Run | null> {
+    const stored = openRunBySubject(this.deps.state, repo, subjectKey);
+
+    return stored ? structuredClone(stored.run) : null;
+  }
+
+  private appendToRunJournal(runId: string, event: JournalEvent): void {
+    appendToJournal(this.deps.journal, runId, event, this.deps.now());
+  }
+
+  /** The one way a visit comes to exist, as the insert into station_runs is: the journal's visit_opened follows it. */
+  private pushVisit(visit: StoredVisit): void {
+    this.deps.state.visits.push(visit);
+    this.appendToRunJournal(visit.runId, { kind: "visit_opened", visitId: visit.id });
   }
 }

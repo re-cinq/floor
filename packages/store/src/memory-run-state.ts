@@ -44,6 +44,13 @@ export function visitsOfRun(state: MemoryRunState, runId: string): StoredVisit[]
   return state.visits.filter((visit) => visit.runId === runId);
 }
 
+/** The run a visit was opened for, undefined for a visit nobody opened. */
+export function runOfVisit(state: MemoryRunState, visitId: string): string | undefined {
+  const opened = state.visits.find((visit) => visit.id === visitId);
+
+  return opened?.runId;
+}
+
 /** The run lock's key for starts on one subject, which the unique index serialises in SQL. */
 export function subjectLockKey(repo: string | null, subjectKey: string): string {
   return `subject:${canonicalRepoOrNull(repo)}:${subjectKey}`;

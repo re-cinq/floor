@@ -20,8 +20,16 @@ export function blobsNamedByRecords(state: MemoryRecordState): string[] {
   return refs.filter((hash): hash is string => typeof hash === "string");
 }
 
+export function findRecord(state: MemoryRecordState, visitId: string, kind: RecordKind, seq: number | null): StationRunRecord | undefined {
+  const trail = state.trails.get(trailKey(visitId, kind));
+
+  return trail?.find((record) => record.seq === seq);
+}
+
 export interface MemoryRecordTrailDeps {
   state: MemoryRecordState;
+  /** Told of every batch once it is stored, as the trigger on station_run_records is. */
+  onAppended: (records: StationRunRecord[]) => void;
 }
 
 export class MemoryRecordTrail implements RecordTrail {
@@ -41,6 +49,8 @@ export class MemoryRecordTrail implements RecordTrail {
       trail.push(...added);
       stored.push(...added);
     }
+
+    this.deps.onAppended(stored);
 
     return structuredClone(stored);
   }

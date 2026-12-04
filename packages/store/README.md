@@ -25,7 +25,7 @@ See [the map](../../README.md) for what sits either side of it.
 
 ### The run journal
 
-- `run-journal.ts` has `RunJournal.since(runId, after, limit)`: the journal's entries after a cursor, each with its visit and, for a record, the record, joined in at read time. A `visit_opened` entry tells the visit as it was opened, with no report. It answers null for a run that does not exist.
+- `run-journal.ts` has `RunJournal.since(runId, after, limit)`: the journal's entries after a cursor, each with its visit and, for a record, the record, joined in at read time. A `visit_opened` entry tells the visit as it was opened, with no report. It answers null for a run that does not exist. It reads runs and visits through `RunStore` and the journal's rows through `JournalFeed` (`journal-feed.ts`): `PgJournalFeed` reads `run_feed`, and `MemoryJournalFeed` (`memory-journal-feed.ts`) reads a per-run journal the in-memory stores append to at the moments the five triggers fire, so its numbering is the same.
 - `run-notifier.ts` has `PgRunNotifier`, which tells listeners when a run's journal grows. It keeps one listening connection per process, outside the pool, named `floor-run-listener` and opened by the first `subscribe`. A notice from another schema is dropped. When the connection is lost it listens again with backoff and calls every listener's `resync`. `close()` ends it.
 
 ### Events
@@ -40,7 +40,7 @@ See [the map](../../README.md) for what sits either side of it.
   - `unclaimedDispatches` is every `station_run.dispatch` no worker has claimed in 30 minutes, a sweep's cue that no worker offers its tags.
 - `memory-events.ts` has `MemoryEventStore`, the same `EventQueue` held in memory (state from `createMemoryEventState()`); it runs the same shared suites as `EventStore`, and its `reapSettledRunEvents` asks the in-memory run state when each run settled.
 - `events-retention.ts` holds the query behind `EventStore.reapSettledRunEvents`, which deletes the events of runs settled before a cutoff (30 days, `EVENT_RETENTION_MS`), never an `internal.*` event nor one of no run.
-- `event-match.ts` and `outside-events.ts` handle events from outside the walk. Whether an event starts a line (`startsOn`) and which waiting node it answers (`answersOf`) are rules of `@re-cinq/floor-assembly-lines`; `event-match.ts` keeps the start items rendered from a payload and the run's repo. `OutsideEvents.startLines` starts every assembly line whose latest version declares the event under `start.on` (`when` is equality, `args` are templates over the payload). `answer` writes the outcome a waiting node's `reports` declares for it. `runFor` finds the run by id, or by subject and repo, a subject alone naming a run with no repo. An event whose payload names no repo starts a run with none, on an assembly line that has no `git` argument. An assembly line never starts on an internal event of its own runs.
+- `event-match.ts` and `outside-events.ts` handle events from outside the walk. Whether an event starts a line (`startsOn`) and which waiting node it answers (`answersOf`) are rules of `@re-cinq/floor-assembly-lines`; `event-match.ts` keeps the start items rendered from a payload and the run's repo. `OutsideEvents.startLines` starts every assembly line whose latest version declares the event under `start.on` (`when` is equality, `args` are templates over the payload). `answer` writes the outcome a waiting node's `reports` declares for it. `runFor` finds the run by id, or by subject and repo, a subject alone naming a run with no repo. An event whose payload names no repo starts a run with none, on an assembly line that has no `git` argument. An assembly line never starts on an internal event of its own runs. `OutsideEvents` reads and writes through `RunStore`, `DefinitionCatalog` and `EventQueue` only (`openRunBySubject`, `visits`, `noteAnswered`), so the same class serves both stores.
 
 ### Definitions and lines
 
@@ -105,8 +105,9 @@ A suite that also needs the run or definitions store says so with `describeOnEac
 | --- | --- |
 | `events*.test.ts` | shared suite (converted); the event suites run on both the Postgres and the in-memory store |
 | `blobs` (put, putArchive, get), `records`, `definitions` | shared suite (converted); run on both the Postgres and the in-memory store |
-| `assembly-run-store*` (but the two below), `blobs-reap`, `dispatch-brief`, `open-visit-fresh`, `line-files` (but its `OutsideEvents` test) | shared suite (converted); run on both the Postgres and the in-memory store |
+| `assembly-run-store*` (but the two below), `blobs-reap`, `dispatch-brief`, `open-visit-fresh`, `line-files` | shared suite (converted); run on both the Postgres and the in-memory store |
 | `assembly-run-store-read-pg` | Postgres only: two tests rewrite rows with SQL, to put runs within one millisecond and to order two open visits |
-| `assembly-run-store-model`, `outside-events`, `run-journal`, `clusters`, `schedules`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
+| `outside-events`, `run-journal` | shared suite (converted); run on both the Postgres and the in-memory store |
+| `assembly-run-store-model`, `clusters`, `schedules`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
 | `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `memory-definitions`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `run-cursor`, `start-args`, `template`, `memory-stores` | no database |
