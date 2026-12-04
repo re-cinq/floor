@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import BagTable from "./BagTable";
+import PermissionChoice, { type Permission } from "./PermissionChoice";
 import TestFloorPanel from "./TestFloorPanel";
 import WorkspaceField from "./WorkspaceField";
 import { useTestPreview, useTestStart, type TestStartControls } from "./use-test-start";
@@ -16,10 +17,11 @@ interface Props {
 
 export default function TestStartScreen({ line, controls, onStarted }: Props) {
   const [workspace, setWorkspace] = useState("");
+  const [permission, setPermission] = useState<Permission>("acceptEdits");
   const [entered, setEntered] = useState<TestPreviewFields["entered"]>({});
   useLastTest(controls, setWorkspace, setEntered);
   const { preview, missing, refusal: previewRefusal } = useTestPreview(controls, entered);
-  const { start, refusal } = useTestStart(controls, { workspace, entered, permission: "acceptEdits" }, previewRefusal, onStarted);
+  const { start, refusal } = useTestStart(controls, { workspace, entered, permission }, previewRefusal, onStarted);
 
   return (
     <div className={`${styles.screen} ${styles.testStart}`}>
@@ -27,6 +29,7 @@ export default function TestStartScreen({ line, controls, onStarted }: Props) {
       {preview && <BagTable line={line} asked={preview.asked} entered={entered} missing={missing} onEnter={setEntered} listFolder={controls?.listFolder} />}
       <TestFloorPanel line={line} controls={controls} />
       <WorkspaceField controls={controls} workspace={workspace} onChange={setWorkspace} error={workspace ? undefined : "Choose a workspace folder"} />
+      <PermissionChoice value={permission} onChange={setPermission} />
       {refusal && <p role="alert">{refusal}</p>}
       <button type="button" onClick={start} disabled={missing.length > 0 || !workspace}>Start</button>
     </div>
