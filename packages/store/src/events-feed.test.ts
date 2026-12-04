@@ -1,9 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { setupEventsFixture } from "./events.fixtures.js";
+import { expect, it } from "vitest";
+import { describeOnEachStore, fakeRunId } from "./store-harness.fixtures.js";
 
-const { store, fakeRunId } = setupEventsFixture();
-
-describe("EventStore.feed", () => {
+describeOnEachStore("EventStore.feed", ({ events: store }) => {
   it("pages forward by cursor without skipping or repeating", async () => {
     const runId = fakeRunId();
 

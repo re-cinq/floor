@@ -58,9 +58,10 @@ export class EventStore {
 
   /** Idempotent on `dedupeKey`: a redelivered enqueue returns the existing row rather than inserting a second one. */
   async enqueue(input: EnqueueInput): Promise<FloorEvent> {
+    const now = this.now();
     const { rows } = await this.deps.connection.query(
-      `insert into events (name, payload, dedupe_key, tags, run_id, not_before)
-       values ($1, $2::jsonb, $3, coalesce($4::text[], '{}'), $5, $6::timestamptz)
+      `insert into events (name, payload, dedupe_key, tags, run_id, not_before, created_at)
+       values ($1, $2::jsonb, $3, coalesce($4::text[], '{}'), $5, $6::timestamptz, $7::timestamptz)
        on conflict (dedupe_key) do update set dedupe_key = events.dedupe_key
        returning *`,
       [
@@ -69,7 +70,8 @@ export class EventStore {
         input.dedupeKey ?? null,
         input.tags ?? null,
         input.runId ?? null,
-        input.availableAt ?? this.now(),
+        input.availableAt ?? now,
+        now,
       ],
     );
 
