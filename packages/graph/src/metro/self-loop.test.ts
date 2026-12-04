@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { routeLines, type Box } from "./grid-router";
 import { isStrictlyInside, type Point } from "./box";
-import { labelSpotOf } from "./line-labels";
+import { spotClearOf } from "./line-labels";
 import { borderOf, distanceBetween, lastPointOf } from "./routing.fixtures";
 
 function reachOutside(points: readonly Point[], { left, top, right, bottom }: Box): number {
@@ -42,7 +42,7 @@ describe("routeLines self loops", () => {
 
     expect({
       isOffEast: borderOf(cardWide, points[0]) !== "east",
-      isLabelFitting: labelSpotOf({ points, size: labelSize, lines: [], blockers: [cardWide, cardRight] }) !== undefined,
+      isLabelFitting: spotClearOf(points, labelSize, [cardWide, cardRight]) !== undefined,
     }).toEqual({ isOffEast: true, isLabelFitting: true });
   });
 
@@ -77,7 +77,7 @@ describe("routeLines self loops", () => {
     const [{ points }] = routeLines([cardWide, cardEast, cardWest], [{ key: "a-a", from: cardWide, to: cardWide, labelSize }]);
 
     expect({
-      isLabelFitting: labelSpotOf({ points, size: labelSize, lines: [], blockers: [cardWide, cardEast, cardWest] }) !== undefined,
+      isLabelFitting: spotClearOf(points, labelSize, [cardWide, cardEast, cardWest]) !== undefined,
       sameBorder: borderOf(cardWide, points[0]) === borderOf(cardWide, lastPointOf(points)),
       isEndsApart: distanceBetween(points[0], lastPointOf(points)) >= 24,
       turns: points.length - 2,

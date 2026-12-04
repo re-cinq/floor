@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { Box, GraphLayout, LaidOutNode } from "./layout";
 import { crossingsOf, linesAlongside, linesOverLabels, linesThroughStations, linesThroughTitles, tinyTurns, uselessTurnsOf } from "./layout-geometry";
 import { compactStopDropsPinned, metroCases, pinnedCounts, type MetroCase } from "./metro-layout.geometry.fixtures";
-import { STOP_PORT_Y } from "./elk-graph";
+import { STOP_PORT_Y } from "./cards";
 import { layoutMetro } from "./metro-layout";
 import { boxOf } from "./metro/band-station";
 import { edgeKeyOf } from "./metro/edge-key";

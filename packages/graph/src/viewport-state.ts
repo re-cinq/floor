@@ -9,9 +9,9 @@ export interface ViewportState {
   follows: ViewFollows;
 }
 
-export type ViewFollows = "readable" | "whole" | "person";
+type ViewFollows = "readable" | "whole" | "person";
 
-export type ZoomDirection = "in" | "out";
+type ZoomDirection = "in" | "out";
 
 // `{ type: "fit" } & unknown` is just `{ type: "fit" }`, and extra fields are still rejected.
 type NoPayload = unknown;

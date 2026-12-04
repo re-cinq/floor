@@ -2,7 +2,7 @@
 import type { KeyboardEvent } from "react";
 import type { KeyboardCursor } from "./use-keyboard-cursor";
 import type { LaidOutNode } from "./layout";
-import { STOP_PORT_Y } from "./elk-graph";
+import { STOP_PORT_Y } from "./cards";
 import type { ConnectorTone, VisibleNode } from "./graph-view-model";
 import NodeBadges from "./NodeBadges";
 import NodeBox from "./NodeBox";

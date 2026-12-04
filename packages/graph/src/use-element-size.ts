@@ -1,4 +1,4 @@
-// The rendered size of one element, followed as it resizes: the viewport fits the drawing to it, and the graph picks its wrap from it (run-viz FR4.1a). Null until measured — on the server and in a browser without ResizeObserver — which the graph reads as "one row".
+// The rendered size of one element, followed as it resizes: the viewport fits the drawing to it, and the graph picks its band count from it (run-viz FR4.1a). Null until measured — on the server and in a browser without ResizeObserver — which the graph reads as one band.
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Size } from "./viewport";
 

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useToggle } from "./use-toggle";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { useLayout } from "./use-layout";
-import type { ElkGraphOptions } from "./elk-graph";
+import type { LayoutOptions } from "./cards";
 import type { GraphLayout } from "./layout";
 import { useElementSize } from "./use-element-size";
 import { aspectBucketOf, widthBucketOf } from "./metro/box-bucket";
@@ -233,7 +233,7 @@ function useLineMarkings({
 function useStopsLayout(
   { definition, compactStops: initialCompactStops }: RunGraphViewProps,
   graph: VisibleGraph,
-  { visits, taken, box }: Pick<LineMarks, "visits" | "taken"> & { box: Pick<ElkGraphOptions, "boxAspect" | "boxWidth"> },
+  { visits, taken, box }: Pick<LineMarks, "visits" | "taken"> & { box: Pick<LayoutOptions, "boxAspect" | "boxWidth"> },
 ) {
   const [compactStops, toggleCompactStops] = useToggle({
     initiallyOn: initialCompactStops,

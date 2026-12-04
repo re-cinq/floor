@@ -1,5 +1,5 @@
 // The room east of a target stub station that the view's warning text needs.
-import { isTargetStubId } from "../elk-graph";
+import { isTargetStubId } from "../cards";
 import { boxOf, type BandStation } from "./band-station";
 import type { Box } from "./box";
 

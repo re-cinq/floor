@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { Box, Point } from "./box";
-import { labelSpotOf } from "./line-labels";
+import { lineBoxesOf, spotClearOf } from "./line-labels";
 
 const LABEL_SIZE = { width: 60, height: 16 };
 
 function lonelySpotOf(line: Point[], blockers: Box[] = [], otherLines: Point[][] = []) {
-  return labelSpotOf({ points: line, size: LABEL_SIZE, lines: [line, ...otherLines], blockers });
+  return spotClearOf(line, LABEL_SIZE, [...blockers, ...lineBoxesOf([line, ...otherLines])]);
 }
 
 function flatSpotOf(blockers: Box[] = []) {
-  return labelSpotOf({ points: [{ x: 0, y: 0 }, { x: 0, y: 48 }], size: { width: 100, height: 16 }, lines: [], blockers });
+  return spotClearOf([{ x: 0, y: 0 }, { x: 0, y: 48 }], { width: 100, height: 16 }, blockers);
 }
 
-describe("labelSpotOf", () => {
+describe("spotClearOf", () => {
   it("puts the label above a horizontal line, centred, 3 px clear and not upright", () => {
     const spot = lonelySpotOf([{ x: 0, y: 0 }, { x: 200, y: 0 }]);
 

@@ -1,6 +1,6 @@
 // A line with a stub station standing in for every station its lines name but no node declares.
 import type { AssemblyLineDefinition, DefinitionEdge, DefinitionNode } from "../assembly-line-definition";
-import { sourceStubIdOf, targetStubIdOf } from "../elk-graph";
+import { sourceStubIdOf, targetStubIdOf } from "../cards";
 import { declaredIdsOf } from "./declared-ids";
 
 /** The line with a stub station as the source of every line from, and the target of every line to, a station no node declares. */

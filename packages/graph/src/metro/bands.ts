@@ -1,6 +1,6 @@
 // Where each station of the metro map sits when the main line snakes through bands.
 import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { edgeLabelOf } from "../elk-graph";
+import { edgeLabelOf } from "../cards";
 import { enforce } from "../enforce";
 import type { LabelSize } from "./line-labels";
 import { edgeKeyOf, pairKeyOf } from "./edge-key";

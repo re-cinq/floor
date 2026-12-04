@@ -1,6 +1,6 @@
 // Lays out a line as a metro map: stations in snaking bands, hops drawn on a grid.
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import type { ElkGraphOptions, NodeSize } from "./elk-graph";
+import type { LayoutOptions, NodeSize } from "./cards";
 import type { GraphLayout } from "./layout";
 import { enforce } from "./enforce";
 import { bentEdgesOf, crossingsOf, linesThroughStations, uselessTurnsOf } from "./layout-geometry";
@@ -22,7 +22,7 @@ import { stubbedDefinitionOf } from "./metro/stubbed-line";
 import { wireLengthOf } from "./metro/wire-length";
 
 /** Lays out a line as a metro map: the stations, one grid-routed path per hop, and the canvas box. */
-export async function layoutMetro(definition: AssemblyLineDefinition, size?: NodeSize, options: ElkGraphOptions = {}): Promise<GraphLayout> {
+export async function layoutMetro(definition: AssemblyLineDefinition, size?: NodeSize, options: LayoutOptions = {}): Promise<GraphLayout> {
   const stubbed = stubbedDefinitionOf(definition);
   if (!stubbed.nodes.length) return NO_STATIONS_LAYOUT;
   const line = lineToDrawOf(definition, stubbed, size, options);
@@ -43,7 +43,7 @@ const NO_STATIONS_LAYOUT: GraphLayout = { nodes: [], edges: [], contentBox: { mi
 const ESTIMATE_MARGIN = 60;
 
 /** The band count whose placed cards best fit the box, trying only counts where every band holds at least two main stations except the last, which holds one when the count is odd. */
-function bandCountOf(line: LineToDraw, { boxAspect, boxWidth }: ElkGraphOptions): number {
+function bandCountOf(line: LineToDraw, { boxAspect, boxWidth }: LayoutOptions): number {
   const mostBands = Math.ceil(line.main.length / 2);
   const counts = [...Array(mostBands).keys()].map((index) => index + 1);
 

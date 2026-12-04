@@ -1,9 +1,7 @@
 // What a metro map draws: the line with its stubs, its main path, and the size of every card, title and label.
-import type { ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { elkGraphOf, labelSizesOf, type ElkGraphOptions, type NodeSize } from "../elk-graph";
+import { cardsOf, labelSizesOf, type Card, type LayoutOptions, type NodeSize } from "../cards";
 import type { Box as TitleBox } from "../layout";
-import { enforce } from "../enforce";
 import type { CardSize } from "./band-station";
 import type { LabelSize } from "./line-labels";
 import { mainPathOf, type MainPath } from "./main-path";
@@ -24,10 +22,10 @@ export interface LineToDraw {
 }
 
 
-/** The line to draw: the stubbed line, its main path, and the sizes ELK gives its cards, titles and labels. */
-export function lineToDrawOf(definition: AssemblyLineDefinition, stubbed: AssemblyLineDefinition, size: NodeSize | undefined, options: ElkGraphOptions): LineToDraw {
+/** The line to draw: the stubbed line, its main path, and the sizes of its cards, titles and labels. */
+export function lineToDrawOf(definition: AssemblyLineDefinition, stubbed: AssemblyLineDefinition, size: NodeSize | undefined, options: LayoutOptions): LineToDraw {
   const mainPath = mainPathWithAnchorOf(definition, stubbed);
-  const elkGraph = elkGraphOf(definition, size, options);
+  const cards = cardsOf(definition, size, options);
   const nodeIds = stubbed.nodes.map(({ id }) => id);
 
   return {
@@ -35,8 +33,8 @@ export function lineToDrawOf(definition: AssemblyLineDefinition, stubbed: Assemb
     stubbed,
     main: [...mainPath.nodes],
     mainEdges: mainPath.edges,
-    sizes: cardSizesOf(elkGraph),
-    titleOffsets: titleOffsetsOf(elkGraph),
+    sizes: cardSizesOf(cards),
+    titleOffsets: titleOffsetsOf(cards),
     stopIds: stopIdsOf(definition, options),
     sideIds: nodeIds.filter((id) => !mainPath.nodes.has(id)),
     labelSizes: labelSizesOf(definition, options),
@@ -52,23 +50,16 @@ function mainPathWithAnchorOf(definition: AssemblyLineDefinition, stubbed: Assem
 }
 
 /** The stations drawn as stops: the pass-through stations when the options compact them. */
-function stopIdsOf(definition: AssemblyLineDefinition, { compactStops }: ElkGraphOptions): Set<string> {
+function stopIdsOf(definition: AssemblyLineDefinition, { compactStops }: LayoutOptions): Set<string> {
   const { nodes } = definition;
   const relays = nodes.filter(({ id }) => isPassThrough(definition, id));
 
   return new Set(compactStops ? relays.map(({ id }) => id) : []);
 }
 
-/** The size of each station's card as ELK was given it, rounded up to the grid. */
-function cardSizesOf({ children }: ElkNode): Map<string, CardSize> {
-  enforce(children, "The ELK graph has no stations");
-
-  return new Map(children.map(({ id, width, height }): [string, CardSize] => {
-    enforce(width, `Station ${id} has no card size`);
-    enforce(height, `Station ${id} has no card size`);
-
-    return [id, { width: gridLengthOf(width), height: gridLengthOf(height) }];
-  }));
+/** The size of each card, rounded up to the grid. */
+function cardSizesOf(cards: Card[]): Map<string, CardSize> {
+  return new Map(cards.map(({ id, width, height }): [string, CardSize] => [id, { width: gridLengthOf(width), height: gridLengthOf(height) }]));
 }
 
 /** Cards are sized in multiples of 24 so their sides land on the router's 12 px grid once their centres snap to it. */

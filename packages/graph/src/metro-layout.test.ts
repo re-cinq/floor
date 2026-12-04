@@ -4,7 +4,7 @@ import { layoutMetro } from "./metro-layout";
 import { edgeKeyOf } from "./metro/edge-key";
 import { lineOf } from "./metro/bands.fixtures";
 import { linesOverLabels, linesThroughStations } from "./layout-geometry";
-import { edgeLabelOf } from "./elk-graph";
+import { edgeLabelOf } from "./cards";
 import { LINE_GAP } from "./metro/line-labels";
 import { cardOf, isCrossing, isOverlapping, pointsOf } from "./metro-layout.fixtures";
 

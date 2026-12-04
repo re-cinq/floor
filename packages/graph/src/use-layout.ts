@@ -1,7 +1,7 @@
 // The layout of one assembly line: null until it resolves, and null when the layout function rejects.
 import { useEffect, useState } from "react";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import type { ElkGraphOptions, NodeSize } from "./elk-graph";
+import type { LayoutOptions, NodeSize } from "./cards";
 import type { GraphLayout } from "./layout";
 import { layoutMetro } from "./metro-layout";
 
@@ -10,7 +10,7 @@ export function useLayout(
   definition: AssemblyLineDefinition,
   size?: NodeSize,
   layout: typeof layoutMetro = layoutMetro,
-  options?: ElkGraphOptions,
+  options?: LayoutOptions,
 ): GraphLayout | null {
   const [laidOut, setLaidOut] = useState<GraphLayout | null>(null);
 
