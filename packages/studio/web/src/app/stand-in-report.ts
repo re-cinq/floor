@@ -25,6 +25,8 @@ export type ReportOutcome = (answer: StandInAnswer) => void;
 
 export type SendEvent = (event: string, payload: Record<string, unknown>) => void;
 
+export type RunAgainHandler = (visit: string, answer?: StandInAnswer) => void;
+
 export type ReportVisit = (visit: string, answer: StandInAnswer) => void;
 
 export function refusalOf(fields: Pick<ReportField, "name" | "required">[], entered: Produced, picked: Produced = {}): string | undefined {

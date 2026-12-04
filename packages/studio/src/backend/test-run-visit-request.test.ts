@@ -39,6 +39,27 @@ describe("test.visit", () => {
     });
   }, 10_000);
 
+  it("gives the agent visit 001-write-1 of the started review-loop run answerActions, a report for success with its draft field and one for failed with draft among the others", async () => {
+    await inStartedReviewLoop(async (client, started) => {
+      expect(await askVisit(client, started, "001-write-1")).toMatchObject({
+        id: "v1",
+        result: {
+          visit: "001-write-1",
+          answerActions: [
+            {
+              kind: "report",
+              outcome: "success",
+              description: "The draft is written to draft.md.",
+              fields: [{ name: "draft", kind: "file", required: true, path: "draft.md" }],
+              others: [],
+            },
+            { kind: "report", outcome: "failed", fields: [], others: [{ name: "draft", kind: "file", required: false }] },
+          ],
+        },
+      });
+    });
+  }, 10_000);
+
   it("gives the agent visit 001-write-1 of the started review-loop run its prompt, the text of its prompt.md about tides", async () => {
     await inStartedReviewLoop(async (client, started) => {
       const prompt = await readFile(visitFilePath(started, "001-write-1", "prompt.md"), "utf8");
@@ -125,19 +146,31 @@ describe("test.visit", () => {
 
 describe("test.visit of a past run whose definitions folder is gone", () => {
   it("still gives 002-review-1 its draft need as a value with ref of the draft path and no text, after a restart", async () => {
-    await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
-      const folder = startedFolderOf(await startReviewLoop(workspace, context));
+    await withRememberedSetup(async (setup) => {
+      const { folder, result } = await visitAfterSnapshotGone(setup);
       const draftPath = join(folder, "visits", "001-write-1", "outputs", "draft.md");
-
-      await rm(join(folder, SNAPSHOT_FOLDER), { recursive: true, force: true });
-
-      const request = { id: "v1", type: "test.visit", run: folder, visit: "002-review-1" };
-      const { result } = (await answerFrame(JSON.stringify(request), contextOver(collectionDir, context.runEnv).context)) as { result: { given: unknown } };
 
       expect(result.given).toEqual([{ name: "draft", kind: "value", ref: draftPath, size: draftPath.length }]);
     });
   }, 10_000);
+
+  it("answers answerActions [] for 002-review-1, after a restart", async () => {
+    await withRememberedSetup(async (setup) => {
+      expect((await visitAfterSnapshotGone(setup)).result.answerActions).toEqual([]);
+    });
+  }, 10_000);
 });
+
+async function visitAfterSnapshotGone({ context, collectionDir, workspace }: Parameters<Parameters<typeof withRememberedSetup>[0]>[0]) {
+  const folder = startedFolderOf(await startReviewLoop(workspace, context));
+
+  await rm(join(folder, SNAPSHOT_FOLDER), { recursive: true, force: true });
+
+  const request = { id: "v1", type: "test.visit", run: folder, visit: "002-review-1" };
+  const { result } = (await answerFrame(JSON.stringify(request), contextOver(collectionDir, context.runEnv).context)) as { result: { given: unknown; answerActions: unknown } };
+
+  return { folder, result };
+}
 
 describe("a test run the studio does not have", () => {
   it("refuses test.visit for run no-such-run with 'there is no test run no-such-run'", async () => {

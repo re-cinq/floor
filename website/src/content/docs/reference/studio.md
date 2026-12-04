@@ -35,9 +35,9 @@ Exit codes: 0 on `--help`, 1 for a missing directory, 2 for a bad argument.
 
 ## Running a station
 
-The Run tab takes a value for each need, a working folder and a permission (`acceptEdits` or `bypass`, as in the pod). Preview shows the exact prompt and command and what blocks the run. The transcript streams live and ends with the outcome, produces and lit edge.
+The Run tab takes a value for each need, a working folder and a permission (`acceptEdits` or `bypass`, as in the pod). Preview shows the exact prompt, command and any blocker. The transcript streams live and ends with the outcome, produces and lit edge.
 
-Runs and typed needs are kept in `.floor-studio/` in the collection; it ignores itself in git.
+Runs and typed needs live in the collection's `.floor-studio/`, which git ignores.
 
 ## Testing a whole line
 
@@ -63,6 +63,6 @@ reviewer:
 
 Under the graph, the run screen lists visits with outcome and cost, marks the current one, shows the growing bag, and opens folders. A row or node opens its Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit), following the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
 
-An ended run's Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved now.
+An ended run's Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved now. Edit the answer replays with a changed answer.
 
 A line with a `kind: service` station also shows a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. Its visit rows show a worker's claim or give-up. Its Event JSON tab shows the body your worker posts, matching Fields and checked as you type, to send or copy as curl.

@@ -7,19 +7,20 @@ import { filesOf, producedOf, refusalOf, type StandInAction, type ReportOutcome,
 interface AnswerFormProps {
   actions: StandInAction[];
   report: ReportOutcome;
-  sendEvent: SendEvent;
+  sendEvent?: SendEvent;
   listFolder: ListFolder | undefined;
   answer: Answer;
+  verb?: string;
 }
 
-export default function AnswerForm({ actions, report, sendEvent, listFolder, answer }: AnswerFormProps) {
+export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report" }: AnswerFormProps) {
   const { chosen, choose, entered, setEntered, picked, setPicked } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
   const fields = chosen.kind === "report" ? chosen.fields : [];
 
   const submit = () => {
-    if (chosen.kind === "event") return sendEvent(chosen.event, chosen.payload);
+    if (chosen.kind === "event") return sendEvent?.(chosen.event, chosen.payload);
     const refused = refusalOf(fields, entered, picked);
     setRefusal(refused);
     if (refused) return;
@@ -33,7 +34,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
       </div>
       <ReportFields fields={fields} entered={entered} picked={picked} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">
-        {chosen.kind === "event" ? `Send ${chosen.event}` : `Report ${chosen.outcome}`}
+        {chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}
       </button>
       {refusal && <p role="alert">{refusal}</p>}
     </form>

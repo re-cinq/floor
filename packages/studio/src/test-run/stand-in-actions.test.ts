@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { standInActionsOf, waitingActionsOf } from "./stand-in-actions.js";
+import { answerActionsOf, standInActionsOf, waitingActionsOf } from "./stand-in-actions.js";
 import type { VisitState } from "./test-visit.js";
 import { humanApprovalLine, reviewLoopLine, serviceLine } from "./test-run.fixtures.js";
 
@@ -43,6 +43,16 @@ describe("standInActionsOf", () => {
     expect(standInActionsOf(describedLine, "review")).toEqual([
       { ...approvedAction, description: "The draft can go out as it is." },
       changesRequestedAction,
+    ]);
+  });
+});
+
+describe("answerActionsOf", () => {
+  it("offers approve a report action for each of approved, rejected and escalated, and no event action, though events answer it", () => {
+    expect(answerActionsOf(humanApprovalLine, "approve")).toEqual([
+      { kind: "report", outcome: "approved", fields: [], others: [] },
+      { kind: "report", outcome: "rejected", fields: [], others: [] },
+      { kind: "report", outcome: "escalated", fields: [], others: [] },
     ]);
   });
 });

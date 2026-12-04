@@ -11,10 +11,10 @@ import { nextTransitionOf } from "../test-run/next-transition.js";
 import { enforceStartable } from "../test-run/start-blockers.js";
 import { runSummaryOf } from "../test-run/run-summary.js";
 import { startItemsOf } from "../test-run/start-items.js";
-import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.js";
+import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { bagEntriesOf } from "../test-run/run-bag.js";
 import { waitingActionsOf } from "../test-run/stand-in-actions.js";
-import { nodeAt, stationAt } from "../test-run/test-line.js";
+import { nodeAt } from "../test-run/test-line.js";
 import { modeOf, type TimelineEntry } from "../test-run/timeline.js";
 import { enforceVisitIn, type ReplaySource, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
@@ -28,11 +28,12 @@ import { readTestLine } from "./read-test-line.js";
 import type { StudioContext } from "./requests.js";
 import { cancelRun } from "./run-cancel-request.js";
 import { runAgentVisit } from "./test-run-agent-visit.js";
+import { answeredReportOf, type AcceptedReport } from "./test-run-answered-report.js";
 import { createRunFolder } from "./test-run-folder.js";
 import { SNAPSHOT_FOLDER, snapshotCollection } from "./test-run-snapshot.js";
-import { enforcePickedFilesOnDisk, suppliedTargets, writeSuppliedFiles } from "./test-run-supplied-files.js";
+import { enforcePickedFilesOnDisk, writeSuppliedFiles } from "./test-run-supplied-files.js";
 import { appendTimeline, writeRunSummary } from "./test-run-timeline.js";
-import { outputsFolderOf, writeVisitInputs, writeVisitRecord } from "./test-run-visit-files.js";
+import { writeVisitInputs, writeVisitRecord } from "./test-run-visit-files.js";
 
 export interface TestRunStart {
   collectionDir: string;
@@ -230,11 +231,8 @@ interface ReportedVisit {
   report: Report;
 }
 
-interface AcceptedReport extends ReportedVisit {
-  targets: Record<string, string>;
-}
-
-function acceptReport({ run, state }: RunWork, visitId: string, answer: StandInAnswer): AcceptedReport {
+function acceptReport(work: RunWork, visitId: string, answer: StandInAnswer): AcceptedReport {
+  const { state } = work;
   const visit = enforceVisitIn(state, visitId);
 
   enforce(waitsForAnswer(visit.kind), `visit ${visitId} was run by an agent, and a person cannot answer for it`);
@@ -242,17 +240,12 @@ function acceptReport({ run, state }: RunWork, visitId: string, answer: StandInA
   enforceTakesAnswers(state);
   enforcePickedFilesOnDisk(answer.files ?? {});
 
-  const report = standInReport(run.line, visit.nodeId, answer);
-  const outputsFolder = outputsFolderOf(state.folder, visitId);
-  const targets = suppliedTargets(stationAt(run.line, visit.nodeId).station, answer.files ?? {}, outputsFolder);
-  const produced = { ...report.produced, ...targets };
+  const accepted = answeredReportOf(work, visit, answer);
 
-  const accepted = Object.keys(produced).length === 0 ? report : { ...report, produced };
-
-  visit.report = accepted;
+  visit.report = accepted.report;
   state.status = "running";
 
-  return { visit, report: accepted, targets };
+  return accepted;
 }
 
 export function trackStep(work: RunWork, step: Promise<void>): Promise<void> {
@@ -350,11 +343,19 @@ function noteInTimeline(work: RunWork, entry: TimelineEntry): Promise<void> {
   });
 }
 
-function noteOpened(work: RunWork, { id, nodeId, iteration, kind, needs, openedAt }: VisitState): Promise<void> {
+export function noteOpened(work: RunWork, { id, nodeId, iteration, kind, needs, openedAt }: VisitState): Promise<void> {
   return Promise.all([
     noteInTimeline(work, { "at": openedAt, type: "visit_opened", visit: id, node: nodeId, iteration, mode: modeOf(kind) }),
     writeVisitInputs(work.state.folder, id, needs),
   ]).then(() => undefined);
+}
+
+export function openNextVisit(work: RunWork): VisitState {
+  const transition = nextTransitionOf(work.run);
+
+  enforce(transition.kind === "launch", "the replayed visit has no station to open");
+
+  return openVisit(work, transition);
 }
 
 function openVisit({ run, state, clock }: RunWork, { nodeId, iteration }: Extract<Transition, { kind: "launch" }>): VisitState {
@@ -372,7 +373,7 @@ function openVisit({ run, state, clock }: RunWork, { nodeId, iteration }: Extrac
   };
 }
 
-async function noteReported(work: RunWork, visit: VisitState, report: Report): Promise<void> {
+export async function noteReported(work: RunWork, visit: VisitState, report: Report): Promise<void> {
   const { state, run } = work;
   const reportedAt = work.clock().toISOString();
 

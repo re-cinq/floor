@@ -8,7 +8,7 @@ import { answerFrame } from "./requests.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { readRunSummary } from "./test-run-timeline.js";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
-import { allRunsIdle, replayedReviewLoop, settleRunOnDisk, SLEEPS_THEN_WRITES, startedFolderOf, startedRunOf, startReviewLoop, startReviewLoopOnTides, untilAgentSpeaks, withRegisteredReviewLoop, withRememberedSetup, withTestRunSetup, WRITES_ITS_PROMPT } from "./test-run-session.fixtures.js";
+import { allRunsIdle, replayAnswerAndNewFolders, replayedReviewLoop, settleRunOnDisk, SLEEPS_THEN_WRITES, startedFolderOf, startedRunOf, startReviewLoop, startReviewLoopOnTides, untilAgentSpeaks, withRegisteredReviewLoop, withRememberedSetup, withTestRunSetup, WRITES_ITS_PROMPT } from "./test-run-session.fixtures.js";
 
 const replaySource = z.object({ replayOf: z.object({ run: z.string(), visit: z.string() }) });
 
@@ -39,20 +39,6 @@ async function replayWithUnreadableOutputs({ context, workspace, run, visit, set
   } finally {
     chmodSync(outputsFolder, 0o755);
   }
-}
-
-interface ReplayRequest {
-  context: Parameters<typeof answerFrame>[1];
-  workspace: string;
-  run: string;
-  visit: string;
-}
-
-async function replayAnswerAndNewFolders({ context, workspace, run, visit }: ReplayRequest) {
-  const foldersBefore = readdirSync(workspace);
-  const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit }), context);
-
-  return { answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
 }
 
 const pastRun = z.object({ visits: z.array(z.object({ id: z.string(), report: z.object({ outcome: z.string() }).nullish() })) });

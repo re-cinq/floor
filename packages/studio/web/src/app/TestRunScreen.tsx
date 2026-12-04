@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import styles from "./screens.module.css";
 import type { LineView } from "@protocol";
-import type { ReportVisit, SendEvent } from "./stand-in-report";
+import type { ReportVisit, RunAgainHandler, SendEvent } from "./stand-in-report";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
@@ -44,7 +44,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <RunBag state={state} />
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit) => replay(visit, onReplayed)} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit, answer) => replay(visit, onReplayed, answer)} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
@@ -85,7 +85,7 @@ interface SelectedVisitInspectorProps {
   sendEvent: SendEvent;
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
-  onRunAgain: ((visit: string) => void) | undefined;
+  onRunAgain: RunAgainHandler | undefined;
 }
 
 function SelectedVisitInspector({ line, run, state, selectedVisit, controls, report, sendEvent, onSelectVisit, onClose, onRunAgain }: SelectedVisitInspectorProps) {
