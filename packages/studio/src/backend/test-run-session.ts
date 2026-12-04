@@ -112,7 +112,7 @@ async function openRun(context: StudioContext, start: TestRunStart, created: Cre
 
   await snapshotCollection(collectionDir, folder);
   const [line, view] = await Promise.all([readTestLine(snapshotDir, lineId), readCollectionView(snapshotDir, [])]);
-  const state: RunWork["state"] = { folder, lineId, status: "running", ...(replayOf ? { replayOf } : {}), visits: [] };
+  const state: RunWork["state"] = { folder, lineId, status: "running", ...(replayOf ? { replayOf } : {}), permission: start.permission, visits: [] };
   const run: TestRun = { line, startItems, visits: state.visits };
   const work: RunWork = { id: randomUUID(), context, start, view, run, state, clock, startedAt: startedAt.toISOString(), cancelled: false, stepping: Promise.resolve(), timelineWrites: inOrder() };
 

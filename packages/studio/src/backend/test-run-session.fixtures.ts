@@ -156,8 +156,8 @@ export function jsonLinesIn(path: string): unknown[] {
 }
 
 /** Starts review-loop on tides in `workspace` and waits for the run to idle; the answer to the start. */
-export async function startReviewLoop(workspace: string, context: TestRunContext): ReturnType<typeof answerFrame> {
-  const start = { id: "t1", type: "test.start", line: "review-loop", workspace, entered: { topic: "tides" }, permission: "acceptEdits" };
+export async function startReviewLoop(workspace: string, context: TestRunContext, permission: "acceptEdits" | "bypass" = "acceptEdits"): ReturnType<typeof answerFrame> {
+  const start = { id: "t1", type: "test.start", line: "review-loop", workspace, entered: { topic: "tides" }, permission };
   const answer = await answerFrame(JSON.stringify(start), context);
 
   await allRunsIdle(context);

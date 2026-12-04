@@ -122,7 +122,7 @@ describe("visit inputs", () => {
 });
 
 describe("run summary", () => {
-  it("summarises review-loop in run.json as settled finished, 2 visits taking 90000 ms and costing $0.0421 in all", async () => {
+  it("summarises review-loop in run.json as settled finished under acceptEdits, 2 visits taking 90000 ms and costing $0.0421 in all", async () => {
     await withTestRunSetup(WRITES_DRAFT, async (setup) => {
       await approveAfter90Seconds(setup);
 
@@ -131,6 +131,7 @@ describe("run summary", () => {
       expect(summary).toEqual({
         line: "review-loop",
         startedAt: "2026-11-27T14:12:30.000Z",
+        permission: "acceptEdits",
         startItems: { topic: { kind: "value", ref: "tides", by: "start" } },
         status: "settled",
         ending: { outcome: "finished" },

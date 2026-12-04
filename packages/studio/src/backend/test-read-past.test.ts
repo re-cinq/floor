@@ -13,7 +13,7 @@ import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup,
 afterEach(() => vi.unstubAllEnvs());
 
 interface Answer {
-  result?: { folder: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; needs?: Record<string, string>; report?: { outcome: string }; dispatch?: { tag: string } }[]; bag?: BagEntry[] };
+  result?: { folder: string; permission?: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; needs?: Record<string, string>; report?: { outcome: string }; dispatch?: { tag: string } }[]; bag?: BagEntry[] };
 }
 
 interface RunPaths {
@@ -58,6 +58,18 @@ describe("test.read of a past run", () => {
           ["002-review-1", null],
         ],
       });
+    });
+  });
+
+  it("answers permission bypass for a review-loop run started with bypass", async () => {
+    await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
+      const folder = startedFolderOf(await startReviewLoop(workspace, context, "bypass"));
+
+      settleRunOnDisk(folder);
+
+      const { result } = await readAnswer(folder, contextOver(collectionDir, context.runEnv).context);
+
+      expect(result?.permission).toBe("bypass");
     });
   });
 
