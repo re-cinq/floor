@@ -67,7 +67,7 @@ See [the map](../../README.md) for what sits either side of it.
 - `rows.ts`, `sql.ts` and `open-visit.ts` are the row mapping, the mutation and query SQL, and resolution-at-open behind the store. The SQL includes `blobHashesExist`, checked against a line's `files` before a run starts on them. Resolution-at-open covers the station, the agent definition and repo variant, needs, conversation continuation, failure context, deadline and dispatch tags.
 - Each decision about a single row is a pure function, so the store around it only loads and saves, and a second store implementation can call the same rule:
   - `event-retry.ts`, `nextAttempt`: a failed event either waits out its backoff or, on its last allowed attempt, is dead-lettered. `EventStore.fail` reads the attempt count, calls it and updates, with no row lock.
-  - `visit-report.ts`, `applyReport`: the first report on a visit wins; the same report sent again, compared field by field, keeps the first worker and time; a different one is refused.
+  - `visit-report.ts`, `applyReport`: the first report on a visit wins; the same report sent again, compared field by field, keeps the first time and worker, filling in the worker only when the first report had none; a different one is refused.
   - `run-settling.ts`, `settled` and `reopened`: a finished run refuses a second settle; reopening clears the outcome, reason and finish time, and gives nothing for a run still open.
   - `writeReport`, `settleRun` and `reopenRun` (`sql.ts`) lock the row (`select ... for update`), call the function, then write what it returns.
   - A run started by another run takes that run's schedule unless it names its own (`AssemblyRunStore.start`).

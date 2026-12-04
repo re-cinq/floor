@@ -66,4 +66,24 @@ describe("applyReport", () => {
       finishedAt: new Date("2026-12-04T10:00:00Z"),
     });
   });
+
+  it("fills in the worker a first report left empty when the same report comes again from ben", () => {
+    const stored = {
+      report: { outcome: "success" },
+      worker: null,
+      finishedAt: new Date("2026-12-04T10:00:00Z"),
+    };
+    const write = {
+      visitId: "v1",
+      report: { outcome: "success" },
+      worker: "ben",
+      now: new Date("2026-12-04T11:00:00Z"),
+    };
+
+    expect(applyReport(stored, write)).toEqual({
+      report: { outcome: "success" },
+      worker: "ben",
+      finishedAt: new Date("2026-12-04T10:00:00Z"),
+    });
+  });
 });

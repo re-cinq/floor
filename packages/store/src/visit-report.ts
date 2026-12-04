@@ -8,7 +8,7 @@ export function applyReport(stored: ReportedFields, write: ReportWrite): Reporte
   if (!stored.report) return { report: write.report, worker: write.worker ?? null, finishedAt: write.now };
   requireEqualReport(write.visitId, stored.report, write.report);
 
-  return stored;
+  return { ...stored, worker: stored.worker ?? write.worker ?? null };
 }
 
 // Structural, not JSON.stringify: Postgres's jsonb does not preserve key insertion order, so two semantically equal reports can round-trip with their keys in a different order.
