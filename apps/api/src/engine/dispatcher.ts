@@ -4,7 +4,7 @@ import {
   Refusal,
   VisitAlreadyOpen,
   scheduleOfTick,
-  type AssemblyRunStore,
+  type RunStore,
   type ClusterStore,
   type EventQueue,
   type FloorEvent,
@@ -18,7 +18,7 @@ import { routeEvent, type Route } from "./route.js";
 const DEFAULT_BATCH_SIZE = 20;
 
 export interface DispatcherDeps {
-  runs: AssemblyRunStore;
+  runs: RunStore;
   events: EventQueue;
   outside: OutsideEvents;
   schedules: SchedulesStore;

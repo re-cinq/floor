@@ -10,11 +10,13 @@ import {
   DefinitionsStore,
   type DefinitionCatalog,
   DispatchBriefs,
+  type BriefSource,
   EventStore,
   type EventQueue,
   OutsideEvents,
   PgRunNotifier,
   RecordsStore,
+  type RunStore,
   type RecordTrail,
   RunJournal,
   SchedulesStore,
@@ -27,13 +29,13 @@ import type { Config } from "./config.js";
 export interface Deps {
   config: Config;
   now: () => Date;
-  runs: AssemblyRunStore;
+  runs: RunStore;
   definitions: DefinitionCatalog;
   clusters: ClusterStore;
   events: EventQueue;
   blobs: BlobStorage;
   records: RecordTrail;
-  briefs: DispatchBriefs;
+  briefs: BriefSource;
   outside: OutsideEvents;
   costs: CostsStore;
   schedules: SchedulesStore;

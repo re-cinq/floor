@@ -5,39 +5,9 @@ import { AssemblyRunStore } from "./assembly-run-store.js";
 import { BlobsStore } from "./blobs.js";
 import { DefinitionsStore } from "./definitions.js";
 import { OutsideEvents } from "./outside-events.js";
+import { runScenarios } from "./assembly-run-store.fixtures.js";
+import { FIXED_NOW, describeOnEachStore } from "./store-harness.fixtures.js";
 import type { LineBody, Run, StationBody } from "./types.js";
-
-const FIXED_NOW = new Date("2026-01-01T00:00:00Z");
-
-let pool: PgPool;
-
-beforeAll(async () => {
-  pool = await openTestPool();
-});
-
-beforeEach(async () => {
-  await pool.query("truncate definitions, assembly_runs, station_runs, events, blobs restart identity cascade");
-});
-
-afterAll(async () => {
-  await pool.end();
-});
-
-function store(): AssemblyRunStore {
-  return new AssemblyRunStore({ pool, now: () => FIXED_NOW });
-}
-
-function definitions(): DefinitionsStore {
-  return new DefinitionsStore({ connection: pool });
-}
-
-function blobs(): BlobsStore {
-  return new BlobsStore({ connection: pool });
-}
-
-function outside(): OutsideEvents {
-  return new OutsideEvents({ pool, runs: store(), definitions: definitions() });
-}
 
 const REVIEWER_STATION: StationBody = { kind: "human", outcomes: ["success"], needs: [{ name: "plan", kind: "file" }], produces: [] };
 
@@ -53,21 +23,23 @@ function lineWithFile(hash: string, start?: LineBody["start"]): LineBody {
   };
 }
 
-async function seedLineWithFile(hash: string): Promise<void> {
-  await definitions().put("line", "with-file", lineWithFile(hash));
-  await definitions().put("station", "reviewer", REVIEWER_STATION);
-}
+describeOnEachStore("RunStore.start: a line's files", (harness) => {
+  const { store, definitions } = runScenarios(harness);
 
-async function startedRunWithFile(): Promise<{ hash: string; run: Run }> {
-  const { hash } = await blobs().put(Buffer.from("plan text"));
+  async function seedLineWithFile(hash: string): Promise<void> {
+    await definitions().put("line", "with-file", lineWithFile(hash));
+    await definitions().put("station", "reviewer", REVIEWER_STATION);
+  }
 
-  await seedLineWithFile(hash);
-  const { run } = await store().start({ lineId: "with-file", repo: "r", startItems: {} });
+  async function startedRunWithFile(): Promise<{ hash: string; run: Run }> {
+    const { hash } = await harness.blobs().put(Buffer.from("plan text"));
 
-  return { hash, run };
-}
+    await seedLineWithFile(hash);
+    const { run } = await store().start({ lineId: "with-file", repo: "r", startItems: {} });
 
-describe("AssemblyRunStore.start: a line's files", () => {
+    return { hash, run };
+  }
+
   it("seeds a line's file into the bag as a file item by \"line\"", async () => {
     const { hash, run } = await startedRunWithFile();
 
@@ -77,7 +49,7 @@ describe("AssemblyRunStore.start: a line's files", () => {
   });
 
   it("lets the caller's start item of the same name win over the line's file", async () => {
-    const { hash } = await blobs().put(Buffer.from("plan text"));
+    const { hash } = await harness.blobs().put(Buffer.from("plan text"));
     await seedLineWithFile(hash);
 
     const { run } = await store().start({ lineId: "with-file", repo: "r", startItems: { plan: { kind: "value", ref: "override", by: "start" } } });
@@ -100,16 +72,33 @@ describe("AssemblyRunStore.start: a line's files", () => {
 
     expect(needs.plan).toBe(`/blobs/${hash}`);
   });
-});
+}, { needs: ["runs", "definitions", "blobs"] });
 
 describe("OutsideEvents.startLines: a line's files", () => {
-  it("seeds a line's file into the bag of a run started by an event", async () => {
-    const { hash } = await blobs().put(Buffer.from("plan text"));
-    await definitions().put("line", "event-line", lineWithFile(hash, { on: ["e"], args: {} }));
-    await definitions().put("station", "reviewer", REVIEWER_STATION);
+  let pool: PgPool;
 
-    const [started] = await outside().startLines({ name: "e", payload: { repo: "github.com/re-cinq/lore" } });
-    const bag = await store().bag(started!.run.id);
+  beforeAll(async () => {
+    pool = await openTestPool();
+  });
+
+  beforeEach(async () => {
+    await pool.query("truncate definitions, assembly_runs, station_runs, events, blobs restart identity cascade");
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  it("seeds a line's file into the bag of a run started by an event", async () => {
+    const runs = new AssemblyRunStore({ pool, now: () => FIXED_NOW });
+    const definitions = new DefinitionsStore({ connection: pool });
+    const { hash } = await new BlobsStore({ connection: pool }).put(Buffer.from("plan text"));
+
+    await definitions.put("line", "event-line", lineWithFile(hash, { on: ["e"], args: {} }));
+    await definitions.put("station", "reviewer", REVIEWER_STATION);
+
+    const [started] = await new OutsideEvents({ pool, runs, definitions }).startLines({ name: "e", payload: { repo: "github.com/re-cinq/lore" } });
+    const bag = await runs.bag(started!.run.id);
 
     expect(bag.plan).toEqual({ kind: "file", ref: hash, by: "line" });
   });

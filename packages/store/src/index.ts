@@ -21,6 +21,7 @@ export { LISTENER_NAME, PgRunNotifier, type FloorListener, type FloorNotice, typ
 export { CostsStore, type CostsFilter, type CostsGroupBy, type CostsRow, type CostsStoreDeps } from "./costs.js";
 export {
   DispatchBriefs,
+  type BriefSource,
   dispatchNeeds,
   type DispatchBrief,
   type DispatchBriefsDeps,
@@ -57,6 +58,7 @@ export {
 } from "./records.js";
 export {
   AssemblyRunStore,
+  type RunStore,
   type OpenVisitResult,
   type AssemblyRunStoreDeps,
 } from "./assembly-run-store.js";

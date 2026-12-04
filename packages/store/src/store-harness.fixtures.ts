@@ -1,8 +1,9 @@
 // The store implementations a shared suite runs over. A shared suite seeds and checks only through store methods; what differs per backend (open, reset, close) lives here.
 import { afterAll, beforeAll, beforeEach, describe } from "vitest";
-import { AssemblyRunStore } from "./assembly-run-store.js";
+import { AssemblyRunStore, type RunStore } from "./assembly-run-store.js";
 import { BlobsStore, type BlobStorage } from "./blobs.js";
 import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
+import { DispatchBriefs, type BriefSource } from "./dispatch-brief.js";
 import { EventStore, type EventQueue } from "./events.js";
 import { MemoryBlobStorage, createMemoryBlobState } from "./memory-blobs.js";
 import { MemoryDefinitionCatalog, createMemoryDefinitionState } from "./memory-definitions.js";
@@ -18,10 +19,11 @@ const RUN_ID_SEQUENCE_DIGITS = 12;
 
 /** The stores beyond the event queue, which every implementation offers; one that does not yet offer a store leaves it out. */
 interface OptionalStores {
-  runs: (now?: () => Date) => AssemblyRunStore;
+  runs: (now?: () => Date) => RunStore;
   definitions: () => DefinitionCatalog;
   blobs: () => BlobStorage;
   records: () => RecordTrail;
+  briefs: () => BriefSource;
 }
 
 export type StoreName = keyof OptionalStores;
@@ -38,6 +40,8 @@ export type StoreHarnessWith<Needs extends StoreName> = StoreHarness & Required<
 
 function createPostgresHarness(): StoreHarness {
   let pool: PgPool;
+  const runs = (now: () => Date = () => FIXED_NOW) => new AssemblyRunStore({ pool, now });
+  const definitions = () => new DefinitionsStore({ connection: pool });
 
   return {
     name: "postgres",
@@ -49,10 +53,11 @@ function createPostgresHarness(): StoreHarness {
     },
     close: () => pool.end(),
     events: (now = () => FIXED_NOW) => new EventStore({ connection: pool, now }),
-    runs: (now = () => FIXED_NOW) => new AssemblyRunStore({ pool, now }),
-    definitions: () => new DefinitionsStore({ connection: pool }),
+    runs,
+    definitions,
     blobs: () => new BlobsStore({ connection: pool }),
     records: () => new RecordsStore({ pool }),
+    briefs: () => new DispatchBriefs({ pool, runs: runs(), definitions: definitions() }),
   };
 }
 

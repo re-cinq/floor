@@ -1,13 +1,15 @@
-// Shared Postgres-backed fixture for the AssemblyRunStore test files, so the pool lifecycle and the review line never drift into two copies.
+// Scenarios for the run-store test files, written against the ports so a shared suite runs them on every store implementation; the Postgres-only setupStoreFixture serves the files that still read the pool.
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import type { PgPool } from "./pg.js";
 import { openTestPool } from "./test-database.js";
 import { AssemblyRunStore } from "./assembly-run-store.js";
-import { DefinitionsStore } from "./definitions.js";
-import { EventStore } from "./events.js";
+import type { RunStore } from "./run-store.js";
+import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
+import { EventStore, type EventQueue } from "./events.js";
+import { FIXED_NOW, type StoreHarnessWith } from "./store-harness.fixtures.js";
 import type { AgentDefinitionBody, Item, LineBody, StationBody } from "./types.js";
 
-export const FIXED_NOW = new Date("2026-01-01T00:00:00Z");
+export { FIXED_NOW };
 
 export const REVIEW_LINE: LineBody = {
   entry: "review",
@@ -51,18 +53,32 @@ export function startItems(): Record<string, Item> {
   };
 }
 
+/** Starts a run of the seeded review line on `repo`, subject to the pull request `prUrl`; returns its id. */
+export async function startReviewRunOn(store: () => RunStore, repo: string, prUrl: string): Promise<string> {
+  const { run } = await store().start({
+    lineId: "code-review",
+    repo,
+    startItems: { ...startItems(), pr_url: { kind: "value", ref: prUrl, by: "start" } },
+  });
+
+  return run.id;
+}
+
 export interface RetrospectiveOpened {
   runId: string;
-  opened: Awaited<ReturnType<AssemblyRunStore["openVisit"]>>;
-  run: Awaited<ReturnType<AssemblyRunStore["get"]>>;
+  opened: Awaited<ReturnType<RunStore["openVisit"]>>;
+  run: Awaited<ReturnType<RunStore["get"]>>;
   runEvents: string[];
 }
 
-export interface StoreFixture {
-  pool: () => PgPool;
-  store: () => AssemblyRunStore;
-  definitions: () => DefinitionsStore;
-  events: () => EventStore;
+/** The ports a run-store scenario reads and writes through; each call hands back a store over the same state. */
+export interface RunPorts {
+  store: () => RunStore;
+  definitions: () => DefinitionCatalog;
+  events: () => EventQueue;
+}
+
+export interface RunScenarios extends RunPorts {
   seedReviewLine: (line?: LineBody, agent?: AgentDefinitionBody) => Promise<void>;
   /** A one-node line, "digest", whose entry is its exit: a run of it needs no station. */
   seedDigestLine: (args?: LineBody["args"]) => Promise<void>;
@@ -70,11 +86,27 @@ export interface StoreFixture {
   reviewSucceedsIntoRetrospective: () => Promise<RetrospectiveOpened>;
 }
 
+export interface StoreFixture extends RunScenarios {
+  pool: () => PgPool;
+}
+
+export function runScenarios(harness: StoreHarnessWith<"runs" | "definitions">): RunScenarios {
+  return scenariosOn({ store: () => harness.runs(), definitions: () => harness.definitions(), events: () => harness.events() });
+}
+
 export function setupStoreFixture(): StoreFixture {
   const pool = registerPoolLifecycle();
-  const store = (): AssemblyRunStore => new AssemblyRunStore({ pool: pool(), now: () => FIXED_NOW });
-  const definitions = (): DefinitionsStore => new DefinitionsStore({ connection: pool() });
-  const events = (): EventStore => new EventStore({ connection: pool(), now: () => FIXED_NOW });
+  const ports: RunPorts = {
+    store: () => new AssemblyRunStore({ pool: pool(), now: () => FIXED_NOW }),
+    definitions: () => new DefinitionsStore({ connection: pool() }),
+    events: () => new EventStore({ connection: pool(), now: () => FIXED_NOW }),
+  };
+
+  return { pool, ...scenariosOn(ports) };
+}
+
+function scenariosOn(ports: RunPorts): RunScenarios {
+  const { store, definitions, events } = ports;
 
   const seedReviewLine = async (line: LineBody = REVIEW_LINE, agent: AgentDefinitionBody = REVIEWER_AGENT_DEFINITION): Promise<void> => {
     await definitions().put("line", "code-review", line);
@@ -86,32 +118,6 @@ export function setupStoreFixture(): StoreFixture {
     await definitions().put("line", "digest", { entry: "done", exit: "done", args, nodes: [{ id: "done" }], edges: [] } satisfies LineBody);
   };
 
-  return { pool, store, definitions, events, seedReviewLine, seedDigestLine, ...buildScenarios(store, events, seedReviewLine) };
-}
-
-function registerPoolLifecycle(): () => PgPool {
-  let pool: PgPool;
-
-  beforeAll(async () => {
-    pool = await openTestPool();
-  });
-
-  beforeEach(async () => {
-    await pool.query("truncate definitions, assembly_runs, station_runs, station_run_records, events restart identity cascade");
-  });
-
-  afterAll(async () => {
-    await pool.end();
-  });
-
-  return () => pool;
-}
-
-function buildScenarios(
-  store: () => AssemblyRunStore,
-  events: () => EventStore,
-  seedReviewLine: StoreFixture["seedReviewLine"],
-): Pick<StoreFixture, "openEntryVisit" | "reviewSucceedsIntoRetrospective"> {
   const openEntryVisit = async (line: LineBody = REVIEW_LINE, agent?: AgentDefinitionBody): Promise<{ runId: string; visitId: string }> => {
     await seedReviewLine(line, agent);
     const { run } = await store().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems() });
@@ -131,5 +137,23 @@ function buildScenarios(
     return { runId, opened, run, runEvents };
   };
 
-  return { openEntryVisit, reviewSucceedsIntoRetrospective };
+  return { ...ports, seedReviewLine, seedDigestLine, openEntryVisit, reviewSucceedsIntoRetrospective };
+}
+
+function registerPoolLifecycle(): () => PgPool {
+  let pool: PgPool;
+
+  beforeAll(async () => {
+    pool = await openTestPool();
+  });
+
+  beforeEach(async () => {
+    await pool.query("truncate definitions, assembly_runs, station_runs, station_run_records, events restart identity cascade");
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  return () => pool;
 }

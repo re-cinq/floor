@@ -1,7 +1,7 @@
 // What a machine needs to run one visit (docs/assembly_run_storage.md, "The agent kind runs on the ai-agent-subsystem, with no code of ours in the pod"): the frozen brief again, but structured, since a Kubernetes manifest wants each need's kind, path and access, not its text.
 import { gitRefOf } from "./repo-name.js";
 import type { Pool } from "pg";
-import type { AssemblyRunStore } from "./assembly-run-store.js";
+import type { RunStore } from "./assembly-run-store.js";
 import type { DefinitionCatalog } from "./definitions.js";
 import { enforce, needPathOf } from "@re-cinq/floor-assembly-lines";
 import type { BriefNeed } from "@re-cinq/floor-contracts";
@@ -73,11 +73,19 @@ function cloneOf(held: Item): { repoUrl: string; ref: string } {
 
 export interface DispatchBriefsDeps {
   pool: Pool;
-  runs: AssemblyRunStore;
+  runs: RunStore;
   definitions: DefinitionCatalog;
 }
 
-export class DispatchBriefs {
+/** What a machine needs to run a visit, whatever holds the visits. */
+export interface BriefSource {
+  /** Null for a visit that does not exist, or one with no station to run: a marker is never dispatched. */
+  briefFor(visitId: string, baseUrl: string): Promise<DispatchBrief | null>;
+  /** The visit whose report carries this conversation archive. */
+  visitSavedAs(sessionRef: string): Promise<string | null>;
+}
+
+export class DispatchBriefs implements BriefSource {
   constructor(private readonly deps: DispatchBriefsDeps) {}
 
   /** Null for a visit that does not exist, or one with no station to run: a marker is never dispatched. */

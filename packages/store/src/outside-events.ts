@@ -1,6 +1,6 @@
 // Events from outside the walk (docs/assembly_run_storage.md, "Starting a run", "An event may answer for a person"): they start lines that declare them, and answer nodes that wait on them.
 import type { Pool } from "pg";
-import type { AssemblyRunStore } from "./assembly-run-store.js";
+import type { RunStore } from "./assembly-run-store.js";
 import type { StartResult } from "./run-shapes.js";
 import type { DefinitionRow, DefinitionCatalog } from "./definitions.js";
 import { repoFrom, startItemsFrom } from "./event-match.js";
@@ -21,7 +21,7 @@ export interface OutsideEvent {
 
 export interface OutsideEventsDeps {
   pool: Pool;
-  runs: AssemblyRunStore;
+  runs: RunStore;
   definitions: DefinitionCatalog;
 }
 

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { setupStoreFixture } from "./assembly-run-store.fixtures.js";
-import { DispatchBriefs, dispatchNeeds, type NeedSources } from "./dispatch-brief.js";
+import { runScenarios } from "./assembly-run-store.fixtures.js";
+import { dispatchNeeds, type NeedSources } from "./dispatch-brief.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 import type { StationBody } from "./types.js";
-
-const { pool, store, definitions, openEntryVisit } = setupStoreFixture();
 
 const BASE_URL = "http://floor.test";
 
@@ -74,11 +73,10 @@ describe("dispatchNeeds", () => {
   });
 });
 
-function briefs(): DispatchBriefs {
-  return new DispatchBriefs({ pool: pool(), runs: store(), definitions: definitions() });
-}
+describeOnEachStore("BriefSource.briefFor", (harness) => {
+  const { store, openEntryVisit } = runScenarios(harness);
+  const { briefs } = harness;
 
-describe("DispatchBriefs.briefFor", () => {
   it("returns the visit's needs, produces and resolved settings", async () => {
     const { visitId } = await openEntryVisit();
 
@@ -104,9 +102,12 @@ describe("DispatchBriefs.briefFor", () => {
 
     expect(await briefs().briefFor(visit.id, BASE_URL)).toBeNull();
   });
-});
+}, { needs: ["runs", "definitions", "briefs"] });
 
-describe("DispatchBriefs.visitSavedAs", () => {
+describeOnEachStore("BriefSource.visitSavedAs", (harness) => {
+  const { store, openEntryVisit } = runScenarios(harness);
+  const { briefs } = harness;
+
   it("finds the visit whose report saved the conversation", async () => {
     const { visitId } = await openEntryVisit();
 
@@ -118,4 +119,4 @@ describe("DispatchBriefs.visitSavedAs", () => {
   it("finds nothing for an archive no visit saved", async () => {
     expect(await briefs().visitSavedAs("sha256-nothing")).toBeNull();
   });
-});
+}, { needs: ["runs", "definitions", "briefs"] });

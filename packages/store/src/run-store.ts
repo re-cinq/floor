@@ -1,0 +1,35 @@
+// The port through which a run's state is read and changed, whatever holds the runs. See docs/assembly_run_storage.md, "The store".
+
+import type { Transition } from "@re-cinq/floor-assembly-lines";
+import type { RunMetrics } from "./metrics-sql.js";
+import type { VisitFilter } from "./rows.js";
+import type { Item, Report, Run, Visit } from "./types.js";
+import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
+
+export interface OpenVisitResult {
+  visit: Visit;
+  created: boolean;
+}
+
+export interface RunStore {
+  start(input: StartRunInput): Promise<StartResult>;
+  get(runId: string): Promise<Run | null>;
+  startOf(runId: string): Promise<RunStart | null>;
+  list(filter: RunFilter, page: Page): Promise<PageOf<Run>>;
+  cancel(runId: string, reason: string): Promise<Run>;
+  fail(runId: string, reason: string): Promise<Run>;
+  bag(runId: string): Promise<Record<string, Item>>;
+  bagOf(run: Run): Promise<Record<string, Item>>;
+  next(runId: string): Promise<Transition>;
+  nodeStartedBy(runId: string, eventName: string): Promise<string | null>;
+  settle(runId: string): Promise<Run>;
+  openVisit(runId: string, nodeId: string, iteration: number, branch?: number): Promise<OpenVisitResult>;
+  openVisitByHand(runId: string, nodeId: string, requestedBy: string): Promise<OpenVisitResult>;
+  report(visitId: string, report: Report, worker?: string): Promise<Visit>;
+  visits(runId: string, filter?: VisitFilter): Promise<Visit[]>;
+  hasOpenRun(lineId: string): Promise<boolean>;
+  currentNode(runId: string): Promise<string | null>;
+  overdueVisits(now: Date): Promise<Visit[]>;
+  metrics(now: Date): Promise<RunMetrics>;
+  visit(visitId: string): Promise<Visit | null>;
+}

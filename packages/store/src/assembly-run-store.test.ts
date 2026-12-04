@@ -1,17 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
 import type { LineBody } from "./types.js";
 import {
   FIXED_NOW,
   REVIEW_STATION,
   REVIEWER_AGENT_DEFINITION,
-  setupStoreFixture,
+  runScenarios,
   startItems,
 } from "./assembly-run-store.fixtures.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 
-const { store, definitions, events, seedReviewLine, seedDigestLine, openEntryVisit, reviewSucceedsIntoRetrospective } = setupStoreFixture();
+describeOnEachStore("RunStore.start", (harness) => {
+  const { store, definitions, events, seedReviewLine, seedDigestLine } = runScenarios(harness);
 
-describe("AssemblyRunStore.start", () => {
   it("writes a run referencing the line's latest version", async () => {
     await seedReviewLine();
     const line = await definitions().latest("line", "code-review");
@@ -179,9 +180,11 @@ describe("AssemblyRunStore.start", () => {
       store().start({ lineId: "missing-line", repo: "r", startItems: {} }),
     ).rejects.toThrow(/no line/);
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.openVisit", () => {
+describeOnEachStore("RunStore.openVisit", (harness) => {
+  const { store, definitions, events, seedReviewLine, openEntryVisit, reviewSucceedsIntoRetrospective } = runScenarios(harness);
+
   it("resolves the frozen brief from the bag", async () => {
     const { visitId } = await openEntryVisit();
     const visit = await store().visit(visitId);
@@ -326,4 +329,4 @@ describe("AssemblyRunStore.openVisit", () => {
 
     expect(run!.outcome).toBe("success");
   });
-});
+}, { needs: ["runs", "definitions"] });

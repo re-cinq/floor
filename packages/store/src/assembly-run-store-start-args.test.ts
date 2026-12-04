@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { InvalidStart } from "./start-args.js";
-import { REVIEW_LINE, setupStoreFixture, startItems } from "./assembly-run-store.fixtures.js";
+import { REVIEW_LINE, runScenarios, startItems, type RunScenarios } from "./assembly-run-store.fixtures.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 
-const { store, definitions, seedReviewLine } = setupStoreFixture();
 const repo = "github.com/re-cinq/lore";
 
-describe("AssemblyRunStore.start against the line's args", () => {
+describeOnEachStore("RunStore.start against the line's args", (harness) => {
+  const { store, seedReviewLine } = runScenarios(harness);
+
   it("refuses a start naming every problem when repo has the wrong kind and pr_url is missing", async () => {
     await seedReviewLine();
 
@@ -36,9 +38,9 @@ describe("AssemblyRunStore.start against the line's args", () => {
 
     expect({ id: second.run.id, joined: second.joined }).toEqual({ id: first.run.id, joined: true });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-async function seedPinnedVersionBehindALaterOne(): Promise<string> {
+async function seedPinnedVersionBehindALaterOne({ definitions, seedReviewLine }: RunScenarios): Promise<string> {
   await seedReviewLine();
   const pinned = await definitions().latest("line", "code-review");
 
@@ -47,9 +49,12 @@ async function seedPinnedVersionBehindALaterOne(): Promise<string> {
   return pinned!.hash;
 }
 
-describe("AssemblyRunStore.start naming a line version", () => {
+describeOnEachStore("RunStore.start naming a line version", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store, definitions, seedReviewLine } = scenarios;
+
   it("writes a run referencing the pinned version, whose args the start satisfies though the latest wants more", async () => {
-    const lineHash = await seedPinnedVersionBehindALaterOne();
+    const lineHash = await seedPinnedVersionBehindALaterOne(scenarios);
 
     const { run } = await store().start({ lineId: "code-review", repo, startItems: startItems(), lineHash });
 
@@ -57,7 +62,7 @@ describe("AssemblyRunStore.start naming a line version", () => {
   });
 
   it("refuses the same start against the latest, which also wants task_id", async () => {
-    await seedPinnedVersionBehindALaterOne();
+    await seedPinnedVersionBehindALaterOne(scenarios);
 
     await expect(store().start({ lineId: "code-review", repo, startItems: startItems() })).rejects.toThrow(
       new InvalidStart(['startItems.task_id: required by the line, as kind "value"']),
@@ -82,4 +87,4 @@ describe("AssemblyRunStore.start naming a line version", () => {
       store().start({ lineId: "code-review", repo, startItems: startItems(), lineHash: "sha256-nope" }),
     ).rejects.toThrow(new Error('"sha256-nope" is not a version of line "code-review"'));
   });
-});
+}, { needs: ["runs", "definitions"] });
