@@ -6,7 +6,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXITS_WITH_3, WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
-import { findWaitingReview, openedFolders, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findWaitingReview, openedFolders, openReviewInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -285,6 +285,23 @@ describe("App test run visit selection", () => {
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
 
       expect(within(inspector).getByText("unreadable: EISDIR: illegal operation on a directory, read").textContent).toEqual("unreadable: EISDIR: illegal operation on a directory, read");
+    });
+  }, 20_000);
+
+  it("shows the draft need as its path followed by a missing mark when the draft file was deleted", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      const [runFolder] = readdirSync(workspace);
+      const draftPath = join(workspace, runFolder!, "visits", "001-write-1", "outputs", "draft.md");
+      rmSync(draftPath);
+      const inspector = await openReviewInspector();
+      const draftValue = within(inspector).getByRole("definition");
+
+      expect({
+        path: draftValue.firstChild?.textContent,
+        mark: within(draftValue).getByText("missing").textContent,
+      }).toEqual({ path: draftPath, mark: "missing" });
     });
   }, 20_000);
 });

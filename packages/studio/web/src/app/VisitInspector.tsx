@@ -12,6 +12,7 @@ import type { ReportAction } from "./event-json";
 import RunTranscript from "./RunTranscript";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import styles from "./line.module.css";
+import screensStyles from "./screens.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
@@ -228,20 +229,20 @@ function GivenPanel({ given, replayInputs }: { given: VisitDetail["given"]; repl
 }
 
 function GivenList({ given }: { given: VisitDetail["given"] }) {
-  return <NamedValues values={given.map(({ name, kind, text, ref, unreadable }) => ({ name, value: givenValueOf(text, ref, unreadable), isExcerpt: kind === "file" && text !== undefined }))} />;
+  return <NamedValues values={given.map(({ name, kind, text, ref, unreadable, missing }) => ({ name, value: givenValueOf(text, ref, unreadable), isExcerpt: kind === "file" && text !== undefined, mark: missing ? "missing" : undefined }))} />;
 }
 
 function givenValueOf(text: string | undefined, ref: string, unreadable: string | undefined): string {
   return unreadable === undefined ? (text ?? ref) : `unreadable: ${unreadable}`;
 }
 
-function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean }> }) {
+function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean; mark?: string }> }) {
   return (
     <dl>
-      {values.map(({ name, value, isExcerpt }) => (
+      {values.map(({ name, value, isExcerpt, mark }) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd className={isExcerpt ? styles.givenText : undefined}>{value}</dd>
+          <dd className={isExcerpt ? styles.givenText : undefined}>{value}{mark && <> <span className={screensStyles.statusPill} data-tone="danger">{mark}</span></>}</dd>
         </div>
       ))}
     </dl>
