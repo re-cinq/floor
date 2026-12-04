@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { elkGraphOf, type ElkGraphOptions } from "./elk-graph";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import { codeReviewDefinition, implementationDefinition } from "./definition.fixtures";
+import { singleReviewDefinition, implementationDefinition } from "./definition.fixtures";
 import { nodeTitle } from "./node-tooltip";
 import { markerLine } from "./metro/line.fixtures";
 
@@ -162,7 +162,7 @@ describe("elkGraphOf", () => {
   });
 
   it("sizes the done marker 22x60 and the review agent 216x60 for the code-review line at 216x60", () => {
-    const { children } = elkGraphOf(codeReviewDefinition, { width: 216, height: 60 });
+    const { children } = elkGraphOf(singleReviewDefinition, { width: 216, height: 60 });
 
     expect(
       children?.filter(({ id }) => id === "review" || id === "done").map(({ id, width, height }) => ({ id, width, height })),

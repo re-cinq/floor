@@ -2,8 +2,11 @@
 import { describe, it, expect } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { markerLine } from "./metro/line.fixtures";
-import type { ElkLayout } from "./elk-layout";
+import { layoutWithElk, type ElkLayout } from "./elk-layout";
 import { useElkLayout } from "./use-elk-layout";
+import type { AssemblyLineDefinition } from "./assembly-line-definition";
+import { layoutMetro } from "./metro-layout";
+import { singleReviewDefinition } from "./definition.fixtures";
 import { LAYOUT_WAIT } from "./run-graph.test-helpers";
 
 describe("useElkLayout", () => {
@@ -53,4 +56,50 @@ describe("useElkLayout", () => {
 
     await waitFor(() => expect(calls).toEqual([[line, size, options]]));
   });
+
+  it("returns the metro layout when no layout function is given", async () => {
+    const metroLayout = await layoutMetro(singleReviewDefinition);
+    const { result } = renderHook(() => useElkLayout(singleReviewDefinition));
+
+    await waitFor(() => expect(result.current).toEqual(metroLayout), LAYOUT_WAIT);
+  });
+
+  it("returns the ELK layout when the layout function rejects, for a single-review line", async () => {
+    const elkLayout = await layoutWithElk(singleReviewDefinition);
+    const refusingLayout = () => Promise.reject(new Error("Line a|b|ok has no room for its label"));
+    const { result } = renderHook(() => useElkLayout(singleReviewDefinition, undefined, refusingLayout));
+
+    await waitFor(() => expect(result.current).toEqual(elkLayout), LAYOUT_WAIT);
+  });
+
+  it("gives the ELK fallback the size and the layout options when the layout function rejects", async () => {
+    const size = { width: 300, height: 120 };
+    const options = { compactStops: true };
+    const elkLayout = await layoutWithElk(singleReviewDefinition, size, options);
+    const refusingLayout = () => Promise.reject(new Error("Line a|b|ok has no room for its label"));
+    const { result } = renderHook(() => useElkLayout(singleReviewDefinition, size, refusingLayout, options));
+
+    await waitFor(() => expect(result.current).toEqual(elkLayout), LAYOUT_WAIT);
+  });
+
+  it("returns no layout when the layout function and the ELK fallback both reject", async () => {
+    const refusingLayout = () => Promise.reject(new Error("Line a|b|ok has no room for its label"));
+    const unreadableDefinition: AssemblyLineDefinition = {
+      ...singleReviewDefinition,
+      get nodes(): never {
+        throw new Error("unreadable");
+      },
+    };
+    const { result, rerender } = renderHook(({ definition, layout }) => useElkLayout(definition, undefined, layout), {
+      initialProps: { definition: singleReviewDefinition, layout: layoutMetro },
+    });
+    await waitForLayout(result);
+    rerender({ definition: unreadableDefinition, layout: refusingLayout });
+
+    await waitFor(() => expect(result.current).toBeNull(), LAYOUT_WAIT);
+  });
 });
+
+async function waitForLayout(result: { current: ElkLayout | null }): Promise<void> {
+  await waitFor(() => expect(result.current).not.toBeNull(), LAYOUT_WAIT);
+}

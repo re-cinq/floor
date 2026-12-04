@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { layoutWithElk } from "./elk-layout";
 import { edgeKeyOf } from "./metro/edge-key";
-import { codeReviewDefinition, featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
+import { singleReviewDefinition, featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
 import { markerLine } from "./metro/line.fixtures";
 
 function straightSegmentOf(path: string): number[] {
@@ -226,7 +226,7 @@ describe("layoutWithElk", () => {
   });
 
   it("ends code review's two off-path lines at one 120 px end", async () => {
-    const { nodes } = await layoutWithElk(codeReviewDefinition);
+    const { nodes } = await layoutWithElk(singleReviewDefinition);
 
     expect(endsOf(nodes)).toEqual([{ id: "row:0:exit", height: 120 }]);
   });

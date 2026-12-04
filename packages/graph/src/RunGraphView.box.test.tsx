@@ -2,8 +2,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 import RunGraphView from "./RunGraphView";
-import { layoutWithElk } from "./elk-layout";
-import { fitView } from "./run-graph-geometry";
 import { featurePlanningDefinition } from "./definition.fixtures";
 
 const WAIT_FOR_LAYOUT_BEFORE_AND_AFTER_MEASURING = { timeout: 15000 };
@@ -51,11 +49,10 @@ describe("RunGraphView fitted to its width", { timeout: 20000 }, () => {
     expect(narrowHeight).toBeGreaterThan(wide.drawingHeight());
   });
 
-  it("draws feature planning 5 columns to a row, its canvas as tall as the drawing, where the canvas cannot be measured", async () => {
-    const unmeasuredHeight = fitView((await layoutWithElk(featurePlanningDefinition)).contentBox).height;
+  it("makes the canvas 395 tall for feature planning in one row, where the canvas cannot be measured", async () => {
     const { container } = render(<RunGraphView definition={featurePlanningDefinition} fit="width" />);
 
-    await waitFor(() => expect(canvasHeightOf(container)).toBeCloseTo(unmeasuredHeight, 1), WAIT_FOR_LAYOUT_BEFORE_AND_AFTER_MEASURING);
+    await waitFor(() => expect(canvasHeightOf(container)).toBeCloseTo(395, 0), WAIT_FOR_LAYOUT_BEFORE_AND_AFTER_MEASURING);
   });
 
   it("leaves the canvas's height to its box when fitted to the box", async () => {

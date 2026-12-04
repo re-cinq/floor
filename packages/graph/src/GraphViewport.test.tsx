@@ -30,10 +30,10 @@ describe("GraphViewport", () => {
     expect(group?.getAttribute("transform")).toBe("translate(0 0) scale(1)");
   });
 
-  it("draws a 2000 x 1000 drawing at translate(0 250) scale(0.5) once its box measures 1000 x 1000", () => {
+  it("draws a 2000 x 1000 drawing at translate(0 100) scale(0.8) once its box measures 1000 x 1000", () => {
     const group = drawInBox(new DOMRect(0, 0, 1000, 1000), { width: 2000, height: 1000 });
 
-    expect(group?.getAttribute("transform")).toBe("translate(0 250) scale(0.5)");
+    expect(group?.getAttribute("transform")).toBe("translate(0 100) scale(0.8)");
   });
 
   it("moves a fitted 400 x 200 drawing from 300, 400 to 270, 350 for a wheel of 30, 50", () => {

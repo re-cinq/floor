@@ -33,7 +33,8 @@ export function mainPathOf(definition: AssemblyLineDefinition): MainPath {
   return { nodes, edges };
 }
 
-function forwardEdgeFrom(definition: AssemblyLineDefinition, nodeId: string): DefinitionEdge | undefined {
+/** The edge the main line follows out of a station: its `success` edge, else its `always` edge. */
+export function forwardEdgeFrom(definition: AssemblyLineDefinition, nodeId: string): DefinitionEdge | undefined {
   const outgoing = outgoingEdgesOf(definition, nodeId);
 
   return outgoing.find((edge) => edge.on === "success") ?? outgoing.find((edge) => edge.on === "always");

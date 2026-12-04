@@ -59,6 +59,7 @@ async function withSharedEnd(flat: ElkNode, oneLine: ElkNode): Promise<ElkNode> 
   return new ELK().layout(structuredClone(sharedFlat));
 }
 
+/** The nodes ELK laid out, as centres with their ports and title boxes. */
 function nodesOf(laidOut: ElkNode): LaidOutNode[] {
   return (laidOut.children ?? []).map(({ id, x: left = 0, y: top = 0, width = 0, height = 0, ports = [], labels }) => ({
     id,
@@ -122,7 +123,8 @@ function labelBoxOf(label?: ElkLabel): Box {
   return { minX: left, minY: top, maxX: left + width, maxY: top + height };
 }
 
-function centreOf({ minX, minY, maxX, maxY }: Box): LaidOutEdge["mid"] {
+/** The centre of a label box, drawn horizontally. */
+export function centreOf({ minX, minY, maxX, maxY }: Box): LaidOutEdge["mid"] {
   return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, vertical: false };
 }
 

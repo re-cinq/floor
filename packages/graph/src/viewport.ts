@@ -26,6 +26,9 @@ const NATURAL_SCALE = 1;
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 2;
 
+/** The smallest scale a fit may pick, so a large drawing stays readable and the user pans instead. */
+const READABLE_SCALE = 0.8;
+
 const VISIBLE_STRIP = 48;
 const REVEAL_MARGIN = 24;
 
@@ -36,17 +39,21 @@ export const UNMEASURED: Size = { width: 0, height: 0 };
 export function fitTransform(drawing: Size, box: Size): ViewportTransform {
   if (isUnmeasured(box)) return IDENTITY;
 
-  const scale = Math.min(
-    NATURAL_SCALE,
-    box.width / drawing.width,
-    box.height / drawing.height,
+  const scale = Math.max(
+    READABLE_SCALE,
+    Math.min(NATURAL_SCALE, box.width / drawing.width, box.height / drawing.height),
   );
 
   return {
     scale,
-    x: (box.width - drawing.width * scale) / 2,
-    y: (box.height - drawing.height * scale) / 2,
+    x: fitOffset(drawing.width * scale, box.width),
+    y: fitOffset(drawing.height * scale, box.height),
   };
+}
+
+/** Centres a length in the box, or starts it at the box's edge when it overflows. */
+function fitOffset(lengthOnScreen: number, boxLength: number): number {
+  return Math.max(0, (boxLength - lengthOnScreen) / 2);
 }
 
 export function zoomAt(current: ViewportTransform, anchor: BoxPoint, factor: number): ViewportTransform {

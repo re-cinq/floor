@@ -18,7 +18,8 @@ const PORT_SIZE = 8;
 const EXIT_DOT_SIZE = 14;
 const STUB_SIZE = 14;
 const STOP_HEIGHT = 46;
-const STOP_PORT_Y = 14;
+/** The height of a stop's circle centre from the top of its box. */
+export const STOP_PORT_Y = 14;
 const STOP_MIN_WIDTH = 32;
 const STOP_CHAR_WIDTH = 6.8;
 const STOP_PADDING = 10;
@@ -102,7 +103,7 @@ export function elkGraphOf(definition: AssemblyLineDefinition, size: NodeSize = 
       id: edgeKeyOf(edge),
       sources: [`${edgeKeyOf(edge)}:out`],
       targets: [`${edgeKeyOf(edge)}:in`],
-      labels: [edgeLabelOf(edge, options.takenCounts?.get(edgeKeyOf(edge)))],
+      labels: [takenLabelOf(edge, options)],
     })),
   };
 }
@@ -166,6 +167,21 @@ function undeclaredStubsOf(definition: AssemblyLineDefinition): ElkNode[] {
   ];
 }
 
+/** The id of the stub node ELK gives a line whose target no station declares. */
+export function targetStubIdOf(edge: DefinitionEdge): string {
+  return `${edgeKeyOf(edge)}:${TARGET_STUB.idSuffix}`;
+}
+
+/** The id of the stub node ELK gives a line whose source no station declares. */
+export function sourceStubIdOf(edge: DefinitionEdge): string {
+  return `${edgeKeyOf(edge)}:${SOURCE_STUB.idSuffix}`;
+}
+
+/** Whether the id is that of a stub node ELK gives a line whose target no station declares. */
+export function isTargetStubId(id: string): boolean {
+  return id.endsWith(`:${TARGET_STUB.idSuffix}`);
+}
+
 function stubOf(edge: DefinitionEdge, { idSuffix, direction, side }: StubEnd): ElkNode {
   return {
     id: `${edgeKeyOf(edge)}:${idSuffix}`,
@@ -185,7 +201,23 @@ function portOf(edge: DefinitionEdge, direction: "in" | "out", side: "WEST" | "E
   };
 }
 
-function edgeLabelOf(edge: DefinitionEdge, takenCount = 0): ElkLabel {
+/** The room a line's label takes: its text, and the size that text needs. */
+export interface EdgeLabel extends ElkLabel {
+  text: string;
+  width: number;
+  height: number;
+}
+
+/** The size of each line's label by `edgeKeyOf` key, the room ELK is given for it. */
+export function labelSizesOf(definition: AssemblyLineDefinition, options: ElkGraphOptions): Map<string, EdgeLabel> {
+  return new Map(definition.edges.map((edge) => [edgeKeyOf(edge), takenLabelOf(edge, options)]));
+}
+
+function takenLabelOf(edge: DefinitionEdge, { takenCounts }: ElkGraphOptions): EdgeLabel {
+  return edgeLabelOf(edge, takenCounts?.get(edgeKeyOf(edge)));
+}
+
+export function edgeLabelOf(edge: DefinitionEdge, takenCount = 0): EdgeLabel {
   const text = [edge.on, ...limitTextsOf(edge)].join(" · ");
 
   return {

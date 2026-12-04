@@ -4,6 +4,7 @@ import { useToggle } from "./use-toggle";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { useElkLayout } from "./use-elk-layout";
 import type { ElkGraphOptions } from "./elk-graph";
+import type { ElkLayout } from "./elk-layout";
 import { useElementSize } from "./use-element-size";
 import { aspectBucketOf, widthBucketOf } from "./elk-snake-graph";
 import { drawingOf, type Drawing } from "./run-graph-drawing";
@@ -29,7 +30,7 @@ import NodeTooltip from "./NodeTooltip";
 import { nodeTooltipOf } from "./node-tooltip";
 import { useNodeSize } from "./use-node-size";
 import RunGraphLegend from "./RunGraphLegend";
-import { NODE_HEIGHT, revealBoxOf } from "./run-graph-geometry";
+import { revealBoxOf } from "./run-graph-geometry";
 import styles from "./run-graph.module.css";
 
 export interface RunGraphViewProps {
@@ -53,7 +54,7 @@ export interface RunGraphViewProps {
   waiting?: Readonly<Record<string, string>>;
   /** Draws the whole line or only the part the run walked; defaults to the walked part when a run is given. */
   show?: "all" | "visited";
-  /** "box" (the default) wraps a long line into the rows that fit the box's shape; "width" wraps it into as many columns as fit the box's width and makes the canvas as tall as the drawing, for a page that caps the height itself. */
+  /** "box" (the default) cuts a long line into the number of bands whose drawing is closest in shape to the box; "width" cuts it into the fewest bands that still read at scale 0.8 in the box's width and makes the canvas as tall as the drawing, for a page that caps the height itself. */
   fit?: "box" | "width";
 }
 
@@ -167,11 +168,11 @@ function useGraphCanvasState(view: ShownView, graph: VisibleGraph) {
     useLineMarkings(view);
   const { lit, setHoveredId } = useHoverNeighbourhood(view.definition);
   const keyboard = useKeyboardCursor(view.definition);
-  const { elkLayout, changes, stops, compactStops, toggleCompactStops } =
+  const { elkLayout, laidGraph, changes, stops, compactStops, toggleCompactStops } =
     useStopsLayout(view, graph, { visits, taken, box });
   const laid = useMemo(
-    () => elkLayout && drawingOf(elkLayout, graph, view.definition.name, stops),
-    [elkLayout, graph, view.definition.name, stops],
+    () => elkLayout && drawingOf(elkLayout, laidGraph, view.definition.name, stops),
+    [elkLayout, laidGraph, view.definition.name, stops],
   );
   const toggles = {
     mainPathOn: mainPathOnly,
@@ -247,20 +248,21 @@ function useStopsLayout(
     [definition, compactStops, graph],
   );
 
-  const elkLayout = useElkLayout(
-    definition,
-    useNodeSize(definition, visits),
-    undefined,
-    layoutOptions,
-  );
+  const elkLayout = useElkLayout(definition, useNodeSize(definition, visits), undefined, layoutOptions);
 
   return {
     elkLayout,
+    laidGraph: useLaidGraph(elkLayout, graph),
     changes: useLayoutChanges(elkLayout, graph),
     stops,
     compactStops,
     toggleCompactStops,
   };
+}
+
+/** The graph the layout was made for: until a new layout resolves, the old one draws with its own stations rather than dropping those the new graph lacks, which would fade back in as removed. */
+function useLaidGraph(elkLayout: ElkLayout | null, graph: VisibleGraph) {
+  return useMemo(() => graph, [elkLayout]);
 }
 
 function stopsOf(
@@ -291,7 +293,7 @@ function revealOf(laid: Drawing, selectedNodeId: string | null | undefined) {
   const { nodes } = laid.layout;
   const selected = nodes.find((node) => node.id === selectedNodeId);
 
-  return selected && revealBoxOf(selected, laid.view, NODE_HEIGHT);
+  return selected && revealBoxOf(selected, laid.view, selected.height);
 }
 
 function familiesOf(graph: VisibleGraph) {

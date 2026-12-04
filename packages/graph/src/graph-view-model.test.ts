@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { deriveVisibleGraph, outcomeTone } from "./graph-view-model";
-import { codeReviewDefinition, implementationDefinition } from "./definition.fixtures";
+import { singleReviewDefinition, implementationDefinition } from "./definition.fixtures";
 
 describe("outcomeTone", () => {
   it("maps success to ok, changes_requested to warn, failed to err", () => {
@@ -20,13 +20,13 @@ describe("deriveVisibleGraph", () => {
   });
 
   it("lists the outcomes in the source node when all lead to one step", () => {
-    const [review] = deriveVisibleGraph(codeReviewDefinition).nodes;
+    const [review] = deriveVisibleGraph(singleReviewDefinition).nodes;
 
     expect(review.outcomes).toEqual(["success", "changes_requested", "failed"]);
   });
 
   it("draws one toned connector per outcome, in definition order, when all lead to one step", () => {
-    expect(deriveVisibleGraph(codeReviewDefinition).edges).toEqual([
+    expect(deriveVisibleGraph(singleReviewDefinition).edges).toEqual([
       { from: "review", to: "done", on: "success", tone: "ok", label: "success", branching: false },
       { from: "review", to: "done", on: "changes_requested", tone: "warn", label: "changes_requested", branching: false },
       { from: "review", to: "done", on: "failed", tone: "err", label: "failed", branching: false },
@@ -63,7 +63,7 @@ describe("deriveVisibleGraph", () => {
   });
 
   it("marks the entry, the exit and the fail node of the line", () => {
-    const line = { ...codeReviewDefinition, fail: "done" };
+    const line = { ...singleReviewDefinition, fail: "done" };
 
     expect(deriveVisibleGraph(line).nodes.map(({ id, isEntry, isExit, isFail }) => ({ id, isEntry, isExit, isFail }))).toEqual([
       { id: "review", isEntry: true, isExit: false, isFail: false },
@@ -73,8 +73,8 @@ describe("deriveVisibleGraph", () => {
 
   it("carries the fanout, the outside start and the problem flag of a node", () => {
     const line = {
-      ...codeReviewDefinition,
-      nodes: [{ id: "review", type: "agent" as const, fanout: { over: "files", to: "done" }, outsideStart: "pr.opened", hasProblem: true }, codeReviewDefinition.nodes[1]],
+      ...singleReviewDefinition,
+      nodes: [{ id: "review", type: "agent" as const, fanout: { over: "files", to: "done" }, outsideStart: "pr.opened", hasProblem: true }, singleReviewDefinition.nodes[1]],
     };
 
     expect(deriveVisibleGraph(line).nodes[0]).toMatchObject({ fanout: { over: "files", to: "done" }, outsideStart: "pr.opened", hasProblem: true });

@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { layoutWithElk } from "./elk-layout";
 import { linesAlongside, linesOverLabels, linesThroughStations, linesThroughTitles, tinyTurns } from "./layout-geometry";
-import { codeReviewDefinition, implementationDefinition, featurePlanningDefinition } from "./definition.fixtures";
+import { singleReviewDefinition, implementationDefinition, featurePlanningDefinition } from "./definition.fixtures";
 
-const oneRowLines = [{ name: "codeReviewDefinition", definition: codeReviewDefinition }];
+const oneRowLines = [{ name: "singleReviewDefinition", definition: singleReviewDefinition }];
 
 const wrappedLines = [
   { name: "implementationDefinition", definition: implementationDefinition },

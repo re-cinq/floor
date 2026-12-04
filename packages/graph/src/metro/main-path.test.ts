@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { codeReviewDefinition, implementationDefinition } from "../definition.fixtures";
+import { singleReviewDefinition, implementationDefinition } from "../definition.fixtures";
 import { markerLine } from "./line.fixtures";
 import { mainPathOf } from "./main-path";
 
 describe("mainPathOf", () => {
   it("returns review, done and the review to done success edge when the entry succeeds straight to the exit", () => {
-    expect(mainPathOf(codeReviewDefinition)).toEqual({
+    expect(mainPathOf(singleReviewDefinition)).toEqual({
       nodes: new Set(["review", "done"]),
       edges: new Set(["review|done|success"]),
     });
