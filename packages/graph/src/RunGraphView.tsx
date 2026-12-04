@@ -2,7 +2,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useToggle } from "./use-toggle";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import { useElkLayout } from "./use-elk-layout";
+import { useLayout } from "./use-layout";
 import type { ElkGraphOptions } from "./elk-graph";
 import type { ElkLayout } from "./elk-layout";
 import { useElementSize } from "./use-element-size";
@@ -248,7 +248,7 @@ function useStopsLayout(
     [definition, compactStops, graph],
   );
 
-  const elkLayout = useElkLayout(definition, useNodeSize(definition, visits), undefined, layoutOptions);
+  const elkLayout = useLayout(definition, useNodeSize(definition, visits), undefined, layoutOptions);
 
   return {
     elkLayout,
