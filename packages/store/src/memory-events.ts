@@ -131,7 +131,9 @@ export class MemoryEventStore implements EventQueue {
 
   async reapSettledRunEvents(settledBefore: Date): Promise<number> {
     const { state, settledAt } = this.deps;
-    const kept = state.events.filter((event) => !isReapableEvent(event, settledAt(event.runId ?? ""), settledBefore));
+    const runIds = new Set(state.events.flatMap((event) => (event.runId === null ? [] : [event.runId])));
+    const settledAtByRun = new Map([...runIds].map((runId) => [runId, settledAt(runId)]));
+    const kept = state.events.filter((event) => !isReapableEvent(event, settledAtByRun.get(event.runId ?? ""), settledBefore));
     const reaped = state.events.length - kept.length;
 
     state.events = kept;
