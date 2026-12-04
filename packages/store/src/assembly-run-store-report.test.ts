@@ -236,7 +236,7 @@ describeOnEachStore("RunStore.cancel", (harness) => {
     const runEvents = await events().listByRun(runId);
     const dispatch = runEvents.find((event) => event.name === "station_run.dispatch");
 
-    expect(dispatch?.droppedAt).not.toBeNull();
+    expect(dispatch).toMatchObject({ droppedAt: expect.any(Date) });
   });
 
   it("aborts each open visit", async () => {
