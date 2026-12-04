@@ -83,6 +83,7 @@ function createMemoryHarness(): StoreHarness {
     definitions: () => new MemoryDefinitionCatalog({ state: definitionState, now: () => FIXED_NOW }),
     blobs: () => new MemoryBlobStorage({ state: blobState, now: () => FIXED_NOW }),
     records: () => new MemoryRecordTrail({ state: recordState }),
+    // No runs or briefs yet: run-store suites skip this harness until the in-memory run store lands.
   };
 }
 
