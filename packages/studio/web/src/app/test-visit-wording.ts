@@ -101,3 +101,14 @@ export function outcomeLineOf(outcome: string | undefined, description: string |
 export function folderNameOf(folder: string): string {
   return folder.slice(folder.lastIndexOf("/") + 1);
 }
+
+export interface Mark {
+  text: string;
+  tone?: "danger";
+}
+
+export function givenMarkOf(need: { missing?: true; binary?: true; size?: number }): Mark | undefined {
+  if (need.missing) return { text: "missing", tone: "danger" };
+
+  return need.binary ? { text: `binary, ${need.size} B` } : undefined;
+}

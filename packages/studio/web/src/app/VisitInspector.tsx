@@ -16,7 +16,7 @@ import screensStyles from "./screens.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
-import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf } from "./test-visit-wording";
+import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf, givenMarkOf, type Mark } from "./test-visit-wording";
 import type { LineView } from "@protocol";
 
 type VisitRow = TestReadResult["visits"][number];
@@ -229,20 +229,20 @@ function GivenPanel({ given, replayInputs }: { given: VisitDetail["given"]; repl
 }
 
 function GivenList({ given }: { given: VisitDetail["given"] }) {
-  return <NamedValues values={given.map(({ name, kind, text, ref, unreadable, missing }) => ({ name, value: givenValueOf(text, ref, unreadable), isExcerpt: kind === "file" && text !== undefined, mark: missing ? "missing" : undefined }))} />;
+  return <NamedValues values={given.map((need) => ({ name: need.name, value: givenValueOf(need.text, need.ref, need.unreadable), isExcerpt: need.kind === "file" && need.text !== undefined, mark: givenMarkOf(need) }))} />;
 }
 
 function givenValueOf(text: string | undefined, ref: string, unreadable: string | undefined): string {
   return unreadable === undefined ? (text ?? ref) : `unreadable: ${unreadable}`;
 }
 
-function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean; mark?: string }> }) {
+function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean; mark?: Mark }> }) {
   return (
     <dl>
       {values.map(({ name, value, isExcerpt, mark }) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd className={isExcerpt ? styles.givenText : undefined}>{value}{mark && <> <span className={screensStyles.statusPill} data-tone="danger">{mark}</span></>}</dd>
+          <dd className={isExcerpt ? styles.givenText : undefined}>{value}{mark && <> <span className={screensStyles.statusPill} data-tone={mark.tone}>{mark.text}</span></>}</dd>
         </div>
       ))}
     </dl>

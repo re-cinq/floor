@@ -43,6 +43,17 @@ function openReviewVisit(workspace: string): Promise<HTMLElement> {
   return openVisit(workspace, "002-review-1", "Visit 2, review");
 }
 
+async function draftNeedAfterChanging(workspace: string, change: (draftPath: string) => void) {
+  await startReviewLoop(workspace);
+  await findWaitingReview();
+  const [runFolder] = readdirSync(workspace);
+  const draftPath = join(workspace, runFolder!, "visits", "001-write-1", "outputs", "draft.md");
+  change(draftPath);
+  const inspector = await openReviewInspector();
+
+  return { draftPath, draftValue: within(inspector).getByRole("definition") };
+}
+
 describe("App test run visit selection", () => {
   it("marks the 001-write-1 row selected and puts visit=001-write-1 in the address when clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -290,18 +301,24 @@ describe("App test run visit selection", () => {
 
   it("shows the draft need as its path followed by a missing mark when the draft file was deleted", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      await startReviewLoop(workspace);
-      await findWaitingReview();
-      const [runFolder] = readdirSync(workspace);
-      const draftPath = join(workspace, runFolder!, "visits", "001-write-1", "outputs", "draft.md");
-      rmSync(draftPath);
-      const inspector = await openReviewInspector();
-      const draftValue = within(inspector).getByRole("definition");
+      const { draftPath, draftValue } = await draftNeedAfterChanging(workspace, (path) => rmSync(path));
 
       expect({
         path: draftValue.firstChild?.textContent,
         mark: within(draftValue).getByText("missing").textContent,
       }).toEqual({ path: draftPath, mark: "missing" });
+    });
+  }, 20_000);
+
+  it("shows the draft need as its path followed by the mark binary, 12 B when the draft file is a PNG header with NUL bytes", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+      const { draftPath, draftValue } = await draftNeedAfterChanging(workspace, (path) => writeFileSync(path, pngHeader));
+
+      expect({
+        path: draftValue.firstChild?.textContent,
+        mark: within(draftValue).getByText(/^binary/).textContent,
+      }).toEqual({ path: draftPath, mark: "binary, 12 B" });
     });
   }, 20_000);
 });
