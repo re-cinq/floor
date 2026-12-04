@@ -19,8 +19,8 @@ const last: TargetIndex = (count) => count - 1;
 
 const KEY_TARGETS: Partial<Record<string, TargetIndex>> = { ArrowRight: nextWrapping, ArrowLeft: previousWrapping, Home: first, End: last };
 
-/** A tablist over the given tabs and the selected tab's panel; the address's tab when given a choice, else the last pressed, or the first when that is not offered. */
-export default function InspectorTabs({ tabs, panels, tabChoice }: { tabs: InspectorTab[]; tabChoice?: TabChoice; panels: Partial<Record<InspectorTab, ReactNode>> }) {
+/** A tablist over the given tabs and the selected tab's panel (every panel, the others hidden, when kept mounted); the address's tab when given a choice, else the last pressed, or the first when that is not offered. */
+export default function InspectorTabs({ tabs, panels, tabChoice, keepMounted }: { tabs: InspectorTab[]; tabChoice?: TabChoice; panels: Partial<Record<InspectorTab, ReactNode>>; keepMounted?: boolean }) {
   const idPrefix = useId();
   const [pressedTab, setPressedTab] = useState<InspectorTab>();
   const selectedTab = selectTab(tabs, tabChoice ? tabChoice.tab : pressedTab);
@@ -44,7 +44,9 @@ export default function InspectorTabs({ tabs, panels, tabChoice }: { tabs: Inspe
           </button>
         ))}
       </div>
-      {selectedTab && <div role="tabpanel" aria-labelledby={tabId(selectedTab)}>{panels[selectedTab]}</div>}
+      {tabs.filter((tabName) => keepMounted || tabName === selectedTab).map((tabName) => (
+        <div key={tabName} role="tabpanel" aria-labelledby={tabId(tabName)} hidden={tabName !== selectedTab}>{panels[tabName]}</div>
+      ))}
     </>
   );
 }

@@ -291,5 +291,5 @@ function loadedScreen(collection: CollectionView, { requestedLine, inspector, re
 }
 
 function testScreen(line: LineView, testing: string, { controls, runControls, barActions, onStarted, selectedVisit, onSelectVisit, onOpenRun }: { onOpenRun: (run: string) => void; controls: TestStartControls | undefined; runControls: TestRunControls | undefined; barActions: HTMLElement | null; onStarted: (run: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string | undefined) => void }): ReactElement {
-  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} barActions={barActions} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} onReplayed={onStarted} onOpenRun={onOpenRun} />;
+  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen key={testing} line={line} run={testing} controls={runControls} barActions={barActions} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} onReplayed={onStarted} onOpenRun={onOpenRun} />;
 }

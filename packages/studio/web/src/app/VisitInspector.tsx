@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import { ValueText } from "./ExternalLink";
 import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTabs";
@@ -58,7 +58,10 @@ export default function VisitInspector({ run, folder, visit, station, controls, 
 function useTabChoice(visit: VisitRow | undefined, answering: Answering | undefined): TabChoice {
   const [chosenTab, setChosenTab] = useState<InspectorTab>();
 
-  return { tab: chosenTab ?? (visit && openingTabOf({ report: visit.report, isAnswerable: Boolean(answering) })), choose: setChosenTab };
+  const openingTabs = useRef(new Map<string, InspectorTab>());
+  if (visit && !openingTabs.current.has(visit.id)) openingTabs.current.set(visit.id, openingTabOf({ report: visit.report, isAnswerable: Boolean(answering) }));
+
+  return { tab: chosenTab ?? (visit && openingTabs.current.get(visit.id)), choose: setChosenTab };
 }
 
 function RunAgain({ visit, onRunAgain }: { visit: string; onRunAgain: ReplayFrom | undefined }) {
@@ -92,7 +95,7 @@ function InspectorBody({ tabChoice, controls, answer, visit, outcomeLine, visits
 
   return (
     <div className={styles.visitTabs}>
-      <InspectorTabs tabs={["What went in", "What came out"]} tabChoice={tabChoice} panels={{ "What went in": wentIn, "What came out": cameOut }} />
+      <InspectorTabs keepMounted tabs={["What went in", "What came out"]} tabChoice={tabChoice} panels={{ "What went in": wentIn, "What came out": cameOut }} />
     </div>
   );
 }

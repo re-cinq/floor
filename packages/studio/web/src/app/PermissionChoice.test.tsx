@@ -105,4 +105,13 @@ describe("PermissionChoice", () => {
 
     expect(permissionDialog()).not.toBeNull();
   });
+
+  it("keeps the Permission help open when a click lands inside it", async () => {
+    renderChoice();
+
+    await userEvent.click(aboutPermission());
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Permission" })).getByText(/Applies to agent stations only/));
+
+    expect(permissionDialog()).not.toBeNull();
+  });
 });

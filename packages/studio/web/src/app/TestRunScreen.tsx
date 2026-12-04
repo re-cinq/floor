@@ -43,12 +43,11 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
   return (
     <div className={lineStyles.screen}>
       <div className={`${styles.screen} ${styles.testRun}`}>
-        <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} permission={{ chosen, onChange: setPicked }} />
+        <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} permission={{ chosen, onChange: setPicked }} refusal={refusal} />
         <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
         <RunBag state={state} />
-        {refusal && <p role="alert">{refusal}</p>}
       </div>
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={onRunAgain} />
@@ -128,9 +127,10 @@ interface RunTitleProps {
   cancel: () => void;
   onOpenRun: (run: string) => void;
   permission: ReplayPermission;
+  refusal: string | undefined;
 }
 
-function RunTitle({ lineId, state, cancel, onOpenRun, permission }: RunTitleProps) {
+function RunTitle({ lineId, state, cancel, onOpenRun, permission, refusal }: RunTitleProps) {
   const status = runStatus(state);
 
   return (
@@ -139,6 +139,7 @@ function RunTitle({ lineId, state, cancel, onOpenRun, permission }: RunTitleProp
       {state && status && <span role="status" className={styles.statusPill} data-tone={statusTone(state)}>{status}</span>}
       <ReplayOrigin replayOf={state?.replayOf} onOpenRun={onOpenRun} />
       <RunTitleAction status={state?.status} cancel={cancel} permission={permission} />
+      {refusal && <p role="alert">{refusal}</p>}
     </header>
   );
 }

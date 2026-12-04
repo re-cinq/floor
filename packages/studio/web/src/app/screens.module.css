@@ -156,8 +156,14 @@
 
 .runTitle {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+.runTitle [role="alert"] {
+  flex-basis: 100%;
+  color: var(--danger);
 }
 
 .runTitle p {
@@ -312,7 +318,7 @@
 .permissionHelp {
   position: absolute;
   top: calc(100% + var(--space-2));
-  right: 0;
+  left: 0;
   z-index: var(--z-popover);
   max-inline-size: 48ch;
   inline-size: max-content;
@@ -323,6 +329,11 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
   color: var(--text);
   text-align: start;
+}
+
+.runTitle .permissionHelp {
+  right: 0;
+  left: auto;
 }
 
 .permissionHelp dt {

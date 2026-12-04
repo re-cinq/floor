@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import styles from "./screens.module.css";
 
 export type Permission = "acceptEdits" | "bypass";
@@ -21,10 +21,17 @@ export default function PermissionChoice({ value, onChange }: { value: Permissio
   const helpId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const { isOpen, toggle } = usePopover(wrapperRef, buttonRef);
+  const { isOpen, toggle, close } = usePopover(wrapperRef);
+
+  const closeOnEscape = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || !isOpen) return;
+    event.stopPropagation();
+    close();
+    buttonRef.current?.focus();
+  };
 
   return (
-    <div className={styles.permission} ref={wrapperRef}>
+    <div className={styles.permission} ref={wrapperRef} onKeyDown={closeOnEscape}>
       <label htmlFor={selectId}>Permission</label>
       <select id={selectId} value={value} onChange={(event) => onChange(event.target.value === "bypass" ? "bypass" : "acceptEdits")}>
         {PERMISSION_LABELS.map(([permission, label]) => (
@@ -57,30 +64,22 @@ function PermissionHelp({ helpId }: { helpId: string }) {
   );
 }
 
-function usePopover(wrapperRef: RefObject<HTMLDivElement | null>, buttonRef: RefObject<HTMLButtonElement | null>) {
+function usePopover(wrapperRef: RefObject<HTMLDivElement | null>) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return undefined;
 
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setIsOpen(false);
-      buttonRef.current?.focus();
-    };
-
     const closeOutside = (event: Event) => {
       if (event.target instanceof Node && !wrapperRef.current?.contains(event.target)) setIsOpen(false);
     };
 
-    document.addEventListener("keydown", closeOnEscape);
     document.addEventListener("mousedown", closeOutside);
 
     return () => {
-      document.removeEventListener("keydown", closeOnEscape);
       document.removeEventListener("mousedown", closeOutside);
     };
-  }, [isOpen, wrapperRef, buttonRef]);
+  }, [isOpen, wrapperRef]);
 
-  return { isOpen, toggle: () => setIsOpen((open) => !open) };
+  return { isOpen, toggle: () => setIsOpen((open) => !open), close: () => setIsOpen(false) };
 }
