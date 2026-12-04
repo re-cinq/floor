@@ -1,8 +1,8 @@
 // The floor's own timeout loop: an overdue visit fails as a timeout; a dispatch no worker ever claimed fails its visit and dead-letters the event.
-import { Refusal, type AssemblyRunStore, type EventQueue, type FloorEvent } from "@floor/store";
+import { Refusal, type RunStore, type EventQueue, type FloorEvent } from "@floor/store";
 
 export interface SweeperDeps {
-  runs: AssemblyRunStore;
+  runs: RunStore;
   events: EventQueue;
   now: () => Date;
 }

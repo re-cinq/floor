@@ -60,6 +60,7 @@ See [the map](../../README.md) for what sits either side of it.
 
 ### The run store
 
+- `run-store.ts` has `RunStore`, the port of the run store; `AssemblyRunStore` implements it, and `runs` in `DispatchBriefsDeps`, `OutsideEventsDeps` and the API's `Deps` (`apps/api/src/deps.ts`) is typed by it. `dispatch-brief.ts` has `BriefSource`, the port `DispatchBriefs` implements.
 - `assembly-run-store.ts` has `AssemblyRunStore`: `start`, `get`, `list`, `cancel`, `fail`, `bag` (and `bagOf`, for a caller that already holds the run), `next`, `settle`, `openVisit`, `openVisitByHand`, `nodeStartedBy`, `report`, `visits`, `visit`, `hasOpenRun` and `overdueVisits`. `hasOpenRun` says whether any run of a line is still open, which is what refuses archiving that line. A report's side effects (letting the claiming worker go, the missing-cost note, the out-of-credit pause) are in `report-effects.ts`. `overdueVisits` is every open visit whose deadline has passed. A human visit's deadline is null, so it never matches. What a start, a list and a page take and answer is in `run-shapes.ts`, so the SQL beside the store does not import the store.
   - Every follow-up event is written in the same transaction as the row that caused it (docs/assembly_run_storage.md, "Every follow-up event is written in the transaction that caused it").
   - A report on a visit whose dispatch a worker claimed also posts `station_run.abort`, so the worker lets go of whatever it holds for the visit. Cancel and fail post it for every open visit.
@@ -94,7 +95,7 @@ The suites run in their own database, `floor_test`, created on first use. Every 
 
 ### Shared suites
 
-`store-harness.fixtures.ts` lists the store implementations (Postgres today) and `describeOnEachStore` runs a suite body once per entry, titled "<suite> on <name>".
+`store-harness.fixtures.ts` lists the store implementations (Postgres and memory) and `describeOnEachStore` runs a suite body once per entry that provides every store the suite `needs`, titled "<suite> on <name>". The memory entry has no `runs` or `briefs` yet, so the run-store, brief, open-visit and line-file suites run on Postgres only until the in-memory run store lands.
 A shared suite seeds and checks only through store methods, so an in-memory store plugs in without a test change.
 
 A suite that also needs the run or definitions store says so with `describeOnEachStore(title, body, { needs: ["runs", "definitions"] })` and runs only on implementations that provide them; without `needs` a suite uses only `events`.
@@ -104,6 +105,8 @@ A suite that also needs the run or definitions store says so with `describeOnEac
 | `events*.test.ts` | shared suite (converted); the event suites run on both the Postgres and the in-memory store |
 | `blobs` (put, putArchive, get), `records`, `definitions` | shared suite (converted); run on both the Postgres and the in-memory store |
 | `blobs-reap` | Postgres only until the in-memory run store exists: it seeds runs with raw SQL |
-| `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `clusters`, `schedules`, `line-files`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
+| `assembly-run-store*` (but the two below), `dispatch-brief`, `open-visit-fresh`, `line-files` (but its `OutsideEvents` test) | shared suite (converted); run on the Postgres store, on the in-memory one once it provides `runs` and `briefs` |
+| `assembly-run-store-read-pg` | Postgres only: the database stamps run and visit times, and some tests rewrite rows with SQL |
+| `assembly-run-store-model`, `outside-events`, `run-journal`, `clusters`, `schedules`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
 | `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `memory-definitions`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |

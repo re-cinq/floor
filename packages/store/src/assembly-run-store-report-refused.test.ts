@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
-import { FIXED_NOW, setupStoreFixture } from "./assembly-run-store.fixtures.js";
+import { FIXED_NOW, runScenarios } from "./assembly-run-store.fixtures.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 
-const { store, events, openEntryVisit } = setupStoreFixture();
+describeOnEachStore("RunStore.report, refusing a different report", (harness) => {
+  const { store, openEntryVisit } = runScenarios(harness);
 
-describe("AssemblyRunStore.report, refusing a different report", () => {
   it("keeps the first report, worker and finish time after refusing a different one", async () => {
     const { visitId } = await openEntryVisit();
 
@@ -14,9 +15,11 @@ describe("AssemblyRunStore.report, refusing a different report", () => {
 
     expect(visit).toMatchObject({ report: { outcome: "success" }, worker: "first-worker", finishedAt: FIXED_NOW });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.cancel, on a settled run", () => {
+describeOnEachStore("RunStore.cancel, on a settled run", (harness) => {
+  const { store, events, openEntryVisit } = runScenarios(harness);
+
   it("keeps the first outcome, reason and settle event when cancelled again", async () => {
     const { runId } = await openEntryVisit();
 
@@ -27,9 +30,11 @@ describe("AssemblyRunStore.cancel, on a settled run", () => {
 
     expect({ run, settleCount: settleEvents.length }).toMatchObject({ run: { outcome: "cancelled", reason: "first" }, settleCount: 1 });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.fail, on a settled run", () => {
+describeOnEachStore("RunStore.fail, on a settled run", (harness) => {
+  const { store, events, openEntryVisit } = runScenarios(harness);
+
   it("refuses failing a cancelled run and keeps its outcome, reason and one settle event", async () => {
     const { runId } = await openEntryVisit();
 
@@ -46,9 +51,11 @@ describe("AssemblyRunStore.fail, on a settled run", () => {
       settleCount: 1,
     });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.report, on an unknown visit", () => {
+describeOnEachStore("RunStore.report, on an unknown visit", (harness) => {
+  const { store, events, openEntryVisit } = runScenarios(harness);
+
   it("refuses a visit id the store never issued and posts nothing", async () => {
     const { runId } = await openEntryVisit();
     const eventsBefore = await events().listByRun(runId);
@@ -66,9 +73,11 @@ describe("AssemblyRunStore.report, on an unknown visit", () => {
       claimablePosted: 0,
     });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.settle, on an unknown run", () => {
+describeOnEachStore("RunStore.settle, on an unknown run", (harness) => {
+  const { store, events, openEntryVisit } = runScenarios(harness);
+
   it("refuses a run id the store never issued and posts nothing", async () => {
     await openEntryVisit();
     const claimableBefore = await events().claimableCount();
@@ -83,4 +92,4 @@ describe("AssemblyRunStore.settle, on an unknown run", () => {
       claimablePosted: 0,
     });
   });
-});
+}, { needs: ["runs", "definitions"] });

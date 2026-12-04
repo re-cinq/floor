@@ -33,19 +33,17 @@ import {
 } from "./sql.js";
 import { runMetricsSnapshot, type RunMetrics } from "./metrics-sql.js";
 import type { Item, LineBody, LineNode, Report, Run, Visit } from "./types.js";
+import type { OpenVisitResult, RunStore } from "./run-store.js";
 import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 
-export interface OpenVisitResult {
-  visit: Visit;
-  created: boolean;
-}
+export type { OpenVisitResult, RunStore } from "./run-store.js";
 
 export interface AssemblyRunStoreDeps {
   pool: Pool;
   now?: () => Date;
 }
 
-export class AssemblyRunStore {
+export class AssemblyRunStore implements RunStore {
   private readonly definitions: DefinitionsStore;
   private readonly openVisitResolver: OpenVisitResolver;
 

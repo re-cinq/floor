@@ -1,9 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import type { LineBody, Visit } from "./types.js";
-import { RecordsStore, type RecordInput } from "./records.js";
-import { FIXED_NOW, REVIEW_LINE, setupStoreFixture, startItems } from "./assembly-run-store.fixtures.js";
-
-const { pool, store, definitions, events, seedReviewLine, openEntryVisit, reviewSucceedsIntoRetrospective } = setupStoreFixture();
+import type { RecordInput } from "./records.js";
+import { FIXED_NOW, REVIEW_LINE, runScenarios, startItems } from "./assembly-run-store.fixtures.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 
 const FAIL_ROUTED_LINE: LineBody = {
   ...REVIEW_LINE,
@@ -22,7 +21,9 @@ const UNATTENDED_RETRY_LINE: LineBody = {
   edges: REVIEW_LINE.edges.map((edge) => (edge.from === "review" && edge.on === "failed" ? { from: "review", to: "review", on: "failed", unattendedMax: 1 } : edge)),
 };
 
-describe("AssemblyRunStore.report", () => {
+describeOnEachStore("RunStore.report", (harness) => {
+  const { store, definitions, events, openEntryVisit, reviewSucceedsIntoRetrospective } = runScenarios(harness);
+
   async function reportSuccessThenVisit(visitId: string, times: number): Promise<Visit | null> {
     for (let attempt = 0; attempt < times; attempt++) {
       await store().report(visitId, { outcome: "success" });
@@ -193,9 +194,11 @@ describe("AssemblyRunStore.report", () => {
 
     expect(visits.map((visit) => visit.nodeId)).toEqual(["review"]);
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore: failure context", () => {
+describeOnEachStore("RunStore: failure context", (harness) => {
+  const { store, openEntryVisit } = runScenarios(harness);
+
   it("carries the previous visit's error as previous_error on the retry", async () => {
     const { runId, visitId } = await openEntryVisit();
 
@@ -213,9 +216,11 @@ describe("AssemblyRunStore: failure context", () => {
 
     expect(needs.previous_error).toBeUndefined();
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.cancel", () => {
+describeOnEachStore("RunStore.cancel", (harness) => {
+  const { store, events, openEntryVisit } = runScenarios(harness);
+
   it("settles the run with the cancelled outcome", async () => {
     const { runId } = await openEntryVisit();
 
@@ -228,10 +233,10 @@ describe("AssemblyRunStore.cancel", () => {
     const { runId } = await openEntryVisit();
 
     await store().cancel(runId, "no longer needed");
-    const dispatch = await pool().query("select dropped_at from events where run_id = $1 and name = 'station_run.dispatch'", [runId]);
-    const row = dispatch.rows[0];
+    const runEvents = await events().listByRun(runId);
+    const dispatch = runEvents.find((event) => event.name === "station_run.dispatch");
 
-    expect(row.dropped_at).not.toBeNull();
+    expect(dispatch).toMatchObject({ droppedAt: expect.any(Date) });
   });
 
   it("aborts each open visit", async () => {
@@ -251,9 +256,11 @@ describe("AssemblyRunStore.cancel", () => {
 
     await expect(store().cancel(runId, "too late")).rejects.toThrow(/already finished/);
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.list", () => {
+describeOnEachStore("RunStore.list", (harness) => {
+  const { store, seedReviewLine, openEntryVisit } = runScenarios(harness);
+
   it("filters to one repo", async () => {
     await seedReviewLine();
     await store().start({ lineId: "code-review", repo: "github.com/a/a", startItems: startItems() });
@@ -276,9 +283,11 @@ describe("AssemblyRunStore.list", () => {
 
     expect(page.items).toHaveLength(0);
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.report: releasing the worker", () => {
+describeOnEachStore("RunStore.report: releasing the worker", (harness) => {
+  const { store, events, openEntryVisit } = runScenarios(harness);
+
   async function aborts(runId: string) {
     const runEvents = await events().listByRun(runId);
 
@@ -316,14 +325,15 @@ describe("AssemblyRunStore.report: releasing the worker", () => {
 
     expect(await aborts(runId)).toEqual([]);
   });
-});
+}, { needs: ["runs", "definitions"] });
 
+describeOnEachStore("RunStore.report, on an agent visit that cost nothing", (harness) => {
+  const { store, events, openEntryVisit, reviewSucceedsIntoRetrospective } = runScenarios(harness);
 
-describe("AssemblyRunStore.report, on an agent visit that cost nothing", () => {
   async function costEventsAfterReport(records: RecordInput[]): Promise<string[]> {
     const { runId, visitId } = await openEntryVisit();
 
-    if (records.length > 0) await new RecordsStore({ pool: pool() }).append(visitId, records);
+    if (records.length > 0) await harness.records().append(visitId, records);
     await store().report(visitId, { outcome: "success" });
 
     return (await events().listByRun(runId)).filter((event) => event.name === "internal.cost.missing").map((event) => event.name);
@@ -370,4 +380,4 @@ describe("AssemblyRunStore.report, on an agent visit that cost nothing", () => {
 
     expect(raised).toHaveLength(1);
   });
-});
+}, { needs: ["runs", "definitions", "records"] });

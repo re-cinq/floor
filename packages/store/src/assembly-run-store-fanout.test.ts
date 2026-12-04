@@ -1,52 +1,52 @@
-import { describe, expect, it } from "vitest";
-import { BlobsStore } from "./blobs.js";
+import { expect, it } from "vitest";
 import { FAN_STATIONS, fanLine } from "@re-cinq/floor-assembly-lines";
-import { setupStoreFixture } from "./assembly-run-store.fixtures.js";
+import { runScenarios } from "./assembly-run-store.fixtures.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 
-const { store, events, definitions, pool } = setupStoreFixture();
+describeOnEachStore("RunStore across a fan-out", (harness) => {
+  const { store, events, definitions } = runScenarios(harness);
 
-async function runAfterSplit(listed: string[]): Promise<string> {
-  await seedFanLine();
-  const { run } = await store().start({
-    lineId: "fan",
-    repo: null,
-    startItems: {},
-  });
-  const { visit } = await store().openVisit(run.id, "split", 1);
+  async function runAfterSplit(listed: string[]): Promise<string> {
+    await seedFanLine();
+    const { run } = await store().start({
+      lineId: "fan",
+      repo: null,
+      startItems: {},
+    });
+    const { visit } = await store().openVisit(run.id, "split", 1);
 
-  await store().report(visit.id, {
-    outcome: "success",
-    produced: { items: JSON.stringify(listed) },
-  });
+    await store().report(visit.id, {
+      outcome: "success",
+      produced: { items: JSON.stringify(listed) },
+    });
 
-  return run.id;
-}
+    return run.id;
+  }
 
-async function seedFanLine(): Promise<void> {
-  await definitions().put("line", "fan", fanLine());
-  for (const [id, body] of Object.entries(FAN_STATIONS))
-    await definitions().put("station", id, body);
-}
+  async function seedFanLine(): Promise<void> {
+    await definitions().put("line", "fan", fanLine());
+    for (const [id, body] of Object.entries(FAN_STATIONS))
+      await definitions().put("station", id, body);
+  }
 
-async function startsOf(runId: string, node: string) {
-  const all = await events().listByRun(runId);
+  async function startsOf(runId: string, node: string) {
+    const all = await events().listByRun(runId);
 
-  return all
-    .filter((event) => event.name === `node.${node}.start`)
-    .map((event) => event.payload);
-}
+    return all
+      .filter((event) => event.name === `node.${node}.start`)
+      .map((event) => event.payload);
+  }
 
-async function openBranches(runId: string, count: number): Promise<string[]> {
-  const opened = await Promise.all(
-    Array.from({ length: count }, (unused, branch) =>
-      store().openVisit(runId, "work", 1, branch),
-    ),
-  );
+  async function openBranches(runId: string, count: number): Promise<string[]> {
+    const opened = await Promise.all(
+      Array.from({ length: count }, (unused, branch) =>
+        store().openVisit(runId, "work", 1, branch),
+      ),
+    );
 
-  return opened.map(({ visit }) => visit.id);
-}
+    return opened.map(({ visit }) => visit.id);
+  }
 
-describe("AssemblyRunStore across a fan-out", () => {
   it("posts one start event per item, each naming its branch", async () => {
     const runId = await runAfterSplit(["a", "b", "c"]);
 
@@ -187,7 +187,7 @@ describe("AssemblyRunStore across a fan-out", () => {
     const { visit: entry } = await store().openVisit(run.id, "split", 1);
 
     await store().report(entry.id, { outcome: "success", produced: { items: JSON.stringify(["a", "b"]) } });
-    const blobs = new BlobsStore({ connection: pool() });
+    const blobs = harness.blobs();
     const branches = await openBranches(run.id, 2);
 
     for (const [index, visitId] of [...branches.entries()].reverse().map(([index, id]) => [index, id] as const)) {
@@ -201,4 +201,4 @@ describe("AssemblyRunStore across a fan-out", () => {
 
     expect(JSON.parse(needs.results!)).toEqual(["patch 0", "patch 1"]);
   });
-});
+}, { needs: ["runs", "definitions", "blobs"] });

@@ -1,8 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { setupStoreFixture } from "./assembly-run-store.fixtures.js";
+import { expect, it } from "vitest";
+import { runScenarios, type RunScenarios } from "./assembly-run-store.fixtures.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 import type { LineBody, StationBody } from "./types.js";
-
-const { store, definitions, events } = setupStoreFixture();
 
 const PLAN_LINE: LineBody = {
   entry: "author",
@@ -22,7 +21,7 @@ const PLAN_LINE: LineBody = {
 const AUTHOR_STATION: StationBody = { kind: "human", outcomes: ["success"], needs: [], produces: [], route: "/plans" };
 const VALIDATE_STATION: StationBody = { kind: "service", outcomes: ["success"], needs: [], produces: [] };
 
-async function startedPlanRun(): Promise<string> {
+async function startedPlanRun({ store, definitions }: RunScenarios): Promise<string> {
   await definitions().put("line", "plan", PLAN_LINE);
   await definitions().put("station", "plan-author", AUTHOR_STATION);
   await definitions().put("station", "plan-validate", VALIDATE_STATION);
@@ -31,16 +30,17 @@ async function startedPlanRun(): Promise<string> {
   return run.id;
 }
 
-async function runWaitingOnAuthor(): Promise<string> {
-  const runId = await startedPlanRun();
+async function runWaitingOnAuthor(scenarios: RunScenarios): Promise<string> {
+  const runId = await startedPlanRun(scenarios);
 
-  await store().openVisit(runId, "author", 1);
+  await scenarios.store().openVisit(runId, "author", 1);
 
   return runId;
 }
 
-async function validatedByHand() {
-  const runId = await runWaitingOnAuthor();
+async function validatedByHand(scenarios: RunScenarios) {
+  const { store } = scenarios;
+  const runId = await runWaitingOnAuthor(scenarios);
   const opened = await store().openVisitByHand(runId, "validate", "ana");
   const visits = await store().visits(runId);
   const run = await store().get(runId);
@@ -48,31 +48,37 @@ async function validatedByHand() {
   return { runId, opened, visits, run };
 }
 
-async function eventNames(runId: string): Promise<string[]> {
+async function eventNames({ events }: RunScenarios, runId: string): Promise<string[]> {
   const runEvents = await events().listByRun(runId);
 
   return runEvents.map((event) => event.name);
 }
 
-describe("AssemblyRunStore.start", () => {
+describeOnEachStore("RunStore.start", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { events } = scenarios;
+
   it("posts the entry node's start event at iteration 1", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
     const runEvents = await events().listByRun(runId);
     const entryStart = runEvents.find((event) => event.name === "node.author.start");
 
     expect(entryStart?.payload).toEqual({ runId, nodeId: "author", iteration: 1 });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.openVisit", () => {
+describeOnEachStore("RunStore.openVisit", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store } = scenarios;
+
   it("refuses iteration 2 of author while its iteration 1 visit is open", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     await expect(store().openVisit(runId, "author", 2)).rejects.toThrow(new Error('node "author" already has an open visit, iteration 1'));
   });
 
   it("opens no second visit of author when iteration 2 is refused", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     await store().openVisit(runId, "author", 2).catch(() => undefined);
     const visits = await store().visits(runId);
@@ -81,24 +87,27 @@ describe("AssemblyRunStore.openVisit", () => {
   });
 
   it("opens one visit of author when iterations 2 and 3 are started at the same time", async () => {
-    const runId = await startedPlanRun();
+    const runId = await startedPlanRun(scenarios);
 
     await Promise.allSettled([store().openVisit(runId, "author", 2), store().openVisit(runId, "author", 3)]);
     const visits = await store().visits(runId);
 
     expect(visits.filter((visit) => visit.nodeId === "author" && !visit.report)).toHaveLength(1);
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.openVisitByHand", () => {
+describeOnEachStore("RunStore.openVisitByHand", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store, events } = scenarios;
+
   it("closes the run's open human visit as cancelled", async () => {
-    const { visits } = await validatedByHand();
+    const { visits } = await validatedByHand(scenarios);
 
     expect(visits.map((visit) => visit.report?.outcome ?? null)).toEqual(["cancelled", null]);
   });
 
   it("leaves the open run's service visit open when a person starts another node", async () => {
-    const runId = await startedPlanRun();
+    const runId = await startedPlanRun(scenarios);
 
     await store().openVisitByHand(runId, "validate", "ana");
     await store().openVisitByHand(runId, "author", "ben");
@@ -111,19 +120,19 @@ describe("AssemblyRunStore.openVisitByHand", () => {
   });
 
   it("records who asked on the visit it opens", async () => {
-    const { opened } = await validatedByHand();
+    const { opened } = await validatedByHand(scenarios);
 
     expect(opened.visit).toMatchObject({ nodeId: "validate", iteration: 1, requestedBy: "ana" });
   });
 
   it("leaves the run open", async () => {
-    const { run } = await validatedByHand();
+    const { run } = await validatedByHand(scenarios);
 
     expect(run!.finishedAt).toBeNull();
   });
 
   it("dispatches a service station under its own name", async () => {
-    const { runId } = await validatedByHand();
+    const { runId } = await validatedByHand(scenarios);
     const runEvents = await events().listByRun(runId);
     const dispatch = runEvents.find((event) => event.name === "station_run.dispatch");
 
@@ -131,7 +140,7 @@ describe("AssemblyRunStore.openVisitByHand", () => {
   });
 
   it("returns the node's already-open visit on a redelivered start", async () => {
-    const { runId, opened } = await validatedByHand();
+    const { runId, opened } = await validatedByHand(scenarios);
 
     const again = await store().openVisitByHand(runId, "validate", "ana");
 
@@ -139,38 +148,44 @@ describe("AssemblyRunStore.openVisitByHand", () => {
   });
 
   it("hands back to the human node at its next iteration once the hand-run node reports", async () => {
-    const { runId, opened } = await validatedByHand();
+    const { runId, opened } = await validatedByHand(scenarios);
 
     await store().report(opened.visit.id, { outcome: "success" });
     const runEvents = await events().listByRun(runId);
 
     expect(runEvents.at(-1)).toMatchObject({ name: "node.author.start", payload: { nodeId: "author", iteration: 2 } });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.nodeStartedBy", () => {
+describeOnEachStore("RunStore.nodeStartedBy", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store } = scenarios;
+
   it("finds a node by the start name its line gives it", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     expect(await store().nodeStartedBy(runId, "manual.plan.validate")).toBe("validate");
   });
 
   it("finds a node by the default start name", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     expect(await store().nodeStartedBy(runId, "node.author.start")).toBe("author");
   });
 
   it("returns null for an event that starts no node in this line", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     expect(await store().nodeStartedBy(runId, "github.pull_request.closed")).toBeNull();
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.fail", () => {
+describeOnEachStore("RunStore.fail", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store } = scenarios;
+
   it("settles the run as error with the reason", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     const run = await store().fail(runId, "node can never open");
 
@@ -178,25 +193,30 @@ describe("AssemblyRunStore.fail", () => {
   });
 
   it("posts internal.run.settled", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     await store().fail(runId, "node can never open");
 
-    expect(await eventNames(runId)).toContain("internal.run.settled");
+    expect(await eventNames(scenarios, runId)).toContain("internal.run.settled");
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.cancel", () => {
+describeOnEachStore("RunStore.cancel", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store } = scenarios;
+
   it("posts internal.run.settled", async () => {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
 
     await store().cancel(runId, "not needed");
 
-    expect(await eventNames(runId)).toContain("internal.run.settled");
+    expect(await eventNames(scenarios, runId)).toContain("internal.run.settled");
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.cancel event payload", () => {
+describeOnEachStore("RunStore.cancel event payload", (harness) => {
+  const { store, definitions, events } = runScenarios(harness);
+
   it("tells a settled run's value arguments, and none of its files", async () => {
     await definitions().put("line", "plan", PLAN_LINE);
     await definitions().put("station", "plan-author", AUTHOR_STATION);
@@ -212,11 +232,14 @@ describe("AssemblyRunStore.cancel event payload", () => {
 
     expect(args).toEqual({ task_id: "42" });
   });
-});
+}, { needs: ["runs", "definitions"] });
 
-describe("AssemblyRunStore.report on a run already ended", () => {
+describeOnEachStore("RunStore.report on a run already ended", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store } = scenarios;
+
   async function reportedAfterCancel() {
-    const runId = await runWaitingOnAuthor();
+    const runId = await runWaitingOnAuthor(scenarios);
     const [authorVisit] = await store().visits(runId);
 
     await store().cancel(runId, "not needed");
@@ -237,4 +260,4 @@ describe("AssemblyRunStore.report on a run already ended", () => {
 
     expect(run!.outcome).toBe("cancelled");
   });
-});
+}, { needs: ["runs", "definitions"] });
