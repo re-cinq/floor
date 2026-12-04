@@ -141,4 +141,8 @@ describe("givenMarkOf", () => {
   it("marks a 100 KiB file that is both binary and cut as binary, 100 KiB", () => {
     expect(givenMarkOf({ binary: true, cut: true, size: 102_400 })).toEqual({ text: "binary, 100 KiB" });
   });
+
+  it("marks a file that is missing, binary and cut as missing", () => {
+    expect(givenMarkOf({ missing: true, binary: true, cut: true, size: 102_400 })).toEqual({ text: "missing", tone: "danger" });
+  });
 });
