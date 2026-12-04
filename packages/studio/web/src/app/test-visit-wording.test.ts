@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitMetaOf } from "./test-visit-wording";
+import { costWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitMetaOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -122,5 +122,15 @@ describe("visitMetaOf", () => {
 
   it("names a service station's worker and its description in 1's meta line", () => {
     expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: "Greets by name." })).toEqual("Visit 1 · worker of hello · Greets by name.");
+  });
+});
+
+describe("givenMarkOf", () => {
+  it("marks a missing file with the danger tone", () => {
+    expect(givenMarkOf({ missing: true })).toEqual({ text: "missing", tone: "danger" });
+  });
+
+  it("rounds a 1536-byte binary file up to 2 KiB", () => {
+    expect(givenMarkOf({ binary: true, size: 1_536 })).toEqual({ text: "binary, 2 KiB" });
   });
 });
