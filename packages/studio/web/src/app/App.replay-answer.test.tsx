@@ -76,6 +76,22 @@ describe("App visit Inspector of a finished review-loop run", () => {
     });
   }, 20_000);
 
+  it("offers Run again from here and no Edit the answer on 002-review-1 when the run is cancelled while it waits", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      await screen.findByText("cancelled");
+      await openVisitInspector("002-review-1", "Visit 2, review");
+      const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
+
+      expect({
+        runAgain: within(inspector).queryAllByRole("button", { name: "Run again from here" }).length,
+        editAnswer: within(inspector).queryAllByRole("button", { name: "Edit the answer" }).length,
+      }).toEqual({ runAgain: 1, editAnswer: 0 });
+    });
+  }, 20_000);
+
   it("shows the refusal in an alert and keeps the address on the old run when the line on disk no longer sends 001-write-1's success to review", async () => {
     const { scratch, runEnv } = fakeClaudeScratch("floor-test-page-", WRITES_DRAFT);
     const dir = collectionOnDisk(REVIEW_LOOP_COLLECTION);
