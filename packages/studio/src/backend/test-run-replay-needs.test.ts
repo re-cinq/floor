@@ -80,4 +80,34 @@ describe("test.replay with needs", () => {
     },
     10_000,
   );
+
+  it(
+    "refuses test.replay from 002-review-1 with the draft being an existing folder, as not a file on disk, and creates no run folder",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const run = await settledReviewLoop({ context, workspace });
+
+        expect(await replayAnswerAndNewFolders({ context, workspace, run, visit: "002-review-1", needs: { draft: workspace } })).toEqual({
+          answer: { id: "r1", type: "refused", reason: `draft: the file ${workspace} is not on disk` },
+          newFolders: [],
+        });
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "gives 001-write-1 the value storms as its topic when test.replay from 001-write-1 takes needs topic",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const run = await settledReviewLoop({ context, workspace });
+        const { answer: frame } = await replayAnswerAndNewFolders({ context, workspace, run, visit: "001-write-1", needs: { topic: "storms" } });
+
+        const visits = await replayedVisits(context, frame);
+
+        expect(visits.find(({ id }) => id === "001-write-1")?.needs).toMatchObject({ topic: "storms" });
+      });
+    },
+    10_000,
+  );
 });
