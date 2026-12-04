@@ -114,6 +114,24 @@ describe("App visit Inspector of a finished review-loop run", () => {
     });
   }, 20_000);
 
+  it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when bypass is chosen and topic is edited to storms before Run again with these inputs", async () => {
+    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      await openVisitInspector("001-write-1", "Visit 1, write");
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+
+      await userEvent.click(within(inspector).getByRole("radio", { name: "bypass, as in the pod" }));
+      await userEvent.click(within(inspector).getByRole("button", { name: "Edit inputs" }));
+      const topicField = await within(inspector).findByRole("textbox", { name: "topic" });
+      await userEvent.clear(topicField);
+      await userEvent.type(topicField, "storms");
+      await userEvent.click(within(inspector).getByRole("button", { name: "Run again with these inputs" }));
+      await findWaitingReview();
+
+      expect(readFileSync(join(workspace, readdirSync(workspace).sort().at(-1) ?? "", "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
+    });
+  }, 20_000);
+
   it("checks 'bypass, as in the pod' in the Inspector of a run started on bypass", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace, "bypass, as in the pod");
