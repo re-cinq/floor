@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
+import ReplayInputsForm from "./ReplayInputsForm";
 import AnswerForm from "./AnswerForm";
 import { useAnswer } from "./use-answer";
 import EventJsonTab from "./EventJsonTab";
@@ -74,7 +75,7 @@ function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, o
   return (
     <div className={styles.visitSplit}>
       <Pane title="What went in">
-        <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenList given={answer.detail.given} />, Prompt: <VisitPrompt text={answer.detail.prompt} cut={answer.detail.promptCut} />, Transcript: answer.detail.transcript && <VisitTranscript lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
+        <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenPanel given={answer.detail.given} replayInputs={replayInputsOf(visit, onRunAgain, controls)} />, Prompt: <VisitPrompt text={answer.detail.prompt} cut={answer.detail.promptCut} />, Transcript: answer.detail.transcript && <VisitTranscript lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
       </Pane>
       <OutcomePane controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
     </div>
@@ -84,7 +85,7 @@ function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, o
 function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: RunAgainHandler | undefined, controls: TestRunControls | undefined): Replaying | undefined {
   if (!onRunAgain || !visit.report || actions.length === 0) return undefined;
 
-  return { actions, initial: initialAnswerOf(visit.report, actions), listFolder: controls?.listFolder, onReplay: (answer) => onRunAgain(visit.id, answer) };
+  return { actions, initial: initialAnswerOf(visit.report, actions), listFolder: controls?.listFolder, onReplay: (answer) => onRunAgain(visit.id, { answer }) };
 }
 
 interface OutcomePaneProps {
@@ -184,6 +185,29 @@ function Pane({ title, children }: { title: string; children: ReactNode }) {
       <h3 id={headingId}>{title}</h3>
       {children}
     </section>
+  );
+}
+
+function replayInputsOf(visit: VisitRow, onRunAgain: RunAgainHandler | undefined, controls: TestRunControls | undefined): ReplayInputs | undefined {
+  if (!onRunAgain || !visit.report) return undefined;
+
+  return { listFolder: controls?.listFolder, onReplay: (needs) => onRunAgain(visit.id, { needs }) };
+}
+
+interface ReplayInputs {
+  listFolder: ListFolder | undefined;
+  onReplay: (needs: Record<string, string>) => void;
+}
+
+function GivenPanel({ given, replayInputs }: { given: VisitDetail["given"]; replayInputs: ReplayInputs | undefined }) {
+  const [isEditing, setIsEditing] = useState(false);
+  if (isEditing && replayInputs) return <ReplayInputsForm given={given} {...replayInputs} onCancel={() => setIsEditing(false)} />;
+
+  return (
+    <>
+      <GivenList given={given} />
+      {replayInputs && <button type="button" onClick={() => setIsEditing(true)}>Edit inputs</button>}
+    </>
   );
 }
 

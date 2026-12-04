@@ -25,7 +25,9 @@ export type ReportOutcome = (answer: StandInAnswer) => void;
 
 export type SendEvent = (event: string, payload: Record<string, unknown>) => void;
 
-export type RunAgainHandler = (visit: string, answer?: StandInAnswer) => void;
+export type ReplayChange = { answer: StandInAnswer } | { needs: Record<string, string> };
+
+export type RunAgainHandler = (visit: string, change?: ReplayChange) => void;
 
 export type ReportVisit = (visit: string, answer: StandInAnswer) => void;
 

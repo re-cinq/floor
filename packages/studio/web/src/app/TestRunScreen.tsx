@@ -44,7 +44,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <RunBag state={state} />
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit, answer) => replay(visit, onReplayed, answer)} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit, change) => replay(visit, onReplayed, change)} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );

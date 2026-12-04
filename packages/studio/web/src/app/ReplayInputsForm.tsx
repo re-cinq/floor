@@ -1,0 +1,24 @@
+import { useState } from "react";
+import NeedField from "./NeedField";
+import type { ListFolder } from "./PathPicker";
+import type { VisitDetail } from "@/socket/studio-connection";
+
+interface ReplayInputsFormProps {
+  given: VisitDetail["given"];
+  listFolder: ListFolder | undefined;
+  onReplay: (needs: Record<string, string>) => void;
+  onCancel: () => void;
+}
+
+export default function ReplayInputsForm({ given, listFolder, onReplay, onCancel }: ReplayInputsFormProps) {
+  const [entered, setEntered] = useState(() => Object.fromEntries(given.map(({ name, ref }) => [name, ref])));
+  const changed = () => Object.fromEntries(given.filter(({ name, ref }) => entered[name] !== ref).map(({ name }) => [name, entered[name]]));
+
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); onReplay(changed()); }}>
+      {given.map(({ name, kind }) => <NeedField key={name} name={name} kind={kind} value={entered[name]} onChange={(value) => setEntered({ ...entered, [name]: value })} listFolder={listFolder} />)}
+      <button type="submit">Run again with these inputs</button>
+      <button type="button" onClick={onCancel}>Cancel</button>
+    </form>
+  );
+}

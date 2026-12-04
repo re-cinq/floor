@@ -1,6 +1,5 @@
-import LabelledTextField from "./LabelledTextField";
-import PathField from "./PathField";
-import type { ListFolder, PathMode } from "./PathPicker";
+import NeedField from "./NeedField";
+import type { ListFolder } from "./PathPicker";
 import { filledFrom } from "./bag-at-start";
 import styles from "./screens.module.css";
 import type { LineView } from "@protocol";
@@ -54,11 +53,6 @@ export default function BagTable({ line, asked, entered, missing, onEnter, listF
   );
 }
 
-const PATH_MODES: Partial<Record<string, PathMode>> = { git: "folder", file: "file" };
-
 function ValueField({ name, kind, entered, missing, onEnter, listFolder }: Omit<Props, "line" | "asked"> & { name: string; kind: string }) {
-  const common = { labelClass: styles.visuallyHidden, label: name, value: entered[name] ?? "", onChange: (value: string) => onEnter({ ...entered, [name]: value }), error: missing.includes(name) ? `${name} is missing` : undefined };
-  const mode = PATH_MODES[kind];
-
-  return mode ? <PathField {...common} mode={mode} browseLabel={`Browse for ${name}`} listFolder={listFolder} /> : <LabelledTextField {...common} />;
+  return <NeedField name={name} kind={kind} labelClass={styles.visuallyHidden} value={entered[name] ?? ""} onChange={(value) => onEnter({ ...entered, [name]: value })} error={missing.includes(name) ? `${name} is missing` : undefined} listFolder={listFolder} />;
 }
