@@ -4,7 +4,7 @@ export default function EditedNote({ was }: { was: string }) {
   return (
     <>
       <span className={styles.statusPill}>edited</span>
-      <span>{`was: ${was}`}</span>
+      <span>{`was: ${was || "empty"}`}</span>
     </>
   );
 }

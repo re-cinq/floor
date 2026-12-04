@@ -186,6 +186,17 @@ describe("App visit Inspector of a finished review-loop run", () => {
       });
     });
   }, 20_000);
+
+  it("shows was: empty under draft (paste) when text is pasted into it on 001-write-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm("001-write-1", "Visit 1, write");
+
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "draft (paste)" }), "A pasted draft.");
+
+      expect(within(inspector).getByText("was: empty").textContent).toEqual("was: empty");
+    });
+  }, 20_000);
 });
 
 async function finishWithFeedback(workspace: string): Promise<void> {
