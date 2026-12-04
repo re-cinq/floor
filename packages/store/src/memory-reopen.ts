@@ -3,6 +3,7 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { DefinitionCatalog } from "./definitions.js";
 import type { EventQueue } from "./events.js";
+import { appendToJournal, type MemoryJournalState } from "./memory-journal-feed.js";
 import { isClosedByHand } from "./memory-open-visit.js";
 import { openRunBySubject, storedRunOf, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { runReopenedEvent } from "./run-args.js";
@@ -15,20 +16,25 @@ export interface HandClearing {
   events: EventQueue;
   now: () => Date;
   requestedBy: string;
+  journal: MemoryJournalState;
 }
 
 /** Refuses before changing anything: a settled run is reopened unless another open run holds its subject; open visits are closed, every one on a reopened run, only the human ones on an open run. */
 export async function clearTheWayByHand(run: Run, clearing: HandClearing): Promise<void> {
-  const { state, events, now, requestedBy } = clearing;
+  const { state, events, now, requestedBy, journal } = clearing;
   const humanStationHashes = await humanOpenStationHashes(clearing, run.id);
   const other = run.finishedAt && run.subjectKey !== null ? openRunBySubject(state, run.repo, run.subjectKey) : undefined;
 
   enforce(!other, `run "${run.id}" cannot reopen: run "${other?.run.id}" is open on its subject "${run.subjectKey}"`);
   const reopenedRun = reopenStored(state, run.id);
 
+  if (reopenedRun) appendToJournal(journal, run.id, { kind: "run_reopened" }, now());
   visitsOfRun(state, run.id)
     .filter((visit) => isClosedByHand(visit, { reopened: reopenedRun !== null, humanStationHashes }))
-    .forEach((visit) => Object.assign(visit, { report: { outcome: "cancelled" }, finishedAt: now() }));
+    .forEach((visit) => {
+      Object.assign(visit, { report: { outcome: "cancelled" }, finishedAt: now() });
+      appendToJournal(journal, run.id, { kind: "visit_reported", visitId: visit.id }, now());
+    });
   if (reopenedRun) await events.enqueue(runReopenedEvent(reopenedRun, requestedBy));
 }
 

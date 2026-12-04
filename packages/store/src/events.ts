@@ -65,6 +65,8 @@ export interface EventQueue {
   get(id: string): Promise<FloorEvent | null>;
   listByRun(runId: string): Promise<FloorEvent[]>;
   feed(filter: EventsFeedFilter): Promise<EventsFeedPage>;
+  /** Writes the visit's id onto the event's payload under `answeredVisitIds`, a list kept in the order the visits were answered. */
+  noteAnswered(id: string, visitId: string): Promise<void>;
 }
 
 export class EventStore implements EventQueue {
@@ -274,6 +276,10 @@ export class EventStore implements EventQueue {
     return rows[0] ? toEvent(rows[0]) : null;
   }
 
+  async noteAnswered(id: string, visitId: string): Promise<void> {
+    await this.deps.connection.query(NOTE_ANSWERED, [id, visitId]);
+  }
+
   async listByRun(runId: string): Promise<FloorEvent[]> {
     const { rows } = await this.deps.connection.query(
       `select * from events where run_id = $1 order by id`,
@@ -338,6 +344,9 @@ interface EventRow {
   dropped_at: Date | null;
 }
 /* eslint-enable @typescript-eslint/naming-convention */
+
+// Written back onto the event so a reader of the queue can tell which visits it answered; the visit itself only says `event:<name>`. A list, since one event can answer several waiting nodes.
+const NOTE_ANSWERED = `update events set payload = payload || jsonb_build_object('answeredVisitIds', coalesce(payload->'answeredVisitIds', '[]'::jsonb) || jsonb_build_array($2::text)) where id = $1`;
 
 function toEvent(row: EventRow): FloorEvent {
   return {

@@ -29,6 +29,7 @@ export {
   type DispatchNeed,
 } from "./dispatch-brief.js";
 export { PgVisitHistory, type VisitHistory } from "./visit-history.js";
+export { PgJournalFeed, type JournalFeed } from "./journal-feed.js";
 export { OutsideEvents, type OutsideEvent, type OutsideEventsDeps, type RunRef } from "./outside-events.js";
 export { SchedulesStore, isValidCron, isValidTimezone, scheduleOfTick, type SchedulesStoreDeps } from "./schedules.js";
 export {

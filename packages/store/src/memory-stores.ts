@@ -8,9 +8,12 @@ import { MemoryBlobStorage, createMemoryBlobState, type MemoryBlobState } from "
 import { MemoryDefinitionCatalog, createMemoryDefinitionState, type MemoryDefinitionState } from "./memory-definitions.js";
 import { MemoryEventStore, createMemoryEventState, type MemoryEventState } from "./memory-events.js";
 import { namedBlobs } from "./memory-named-blobs.js";
+import { MemoryJournalFeed, appendRecordsToJournal, createMemoryJournalState, type MemoryJournalState } from "./memory-journal-feed.js";
+import { OutsideEvents } from "./outside-events.js";
+import { RunJournal } from "./run-journal.js";
 import { MemoryRecordTrail, createMemoryRecordState, type MemoryRecordState } from "./memory-records.js";
 import { MemoryRunLock } from "./memory-run-lock.js";
-import { createMemoryRunState, settledAtOf, type MemoryRunState } from "./memory-run-state.js";
+import { createMemoryRunState, runOfVisit, settledAtOf, type MemoryRunState } from "./memory-run-state.js";
 import { MemoryRunStore } from "./memory-run-store.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
 import type { RecordTrail } from "./records.js";
@@ -22,6 +25,7 @@ export interface MemoryState {
   records: MemoryRecordState;
   definitions: MemoryDefinitionState;
   runs: MemoryRunState;
+  journal: MemoryJournalState;
 }
 
 export interface MemoryStores {
@@ -32,6 +36,8 @@ export interface MemoryStores {
   definitions: () => DefinitionCatalog;
   runs: (now?: () => Date) => RunStore;
   briefs: () => BriefSource;
+  journal: () => RunJournal;
+  outside: () => OutsideEvents;
 }
 
 export interface MemoryStoresDeps {
@@ -46,14 +52,17 @@ export function createMemoryStores({ now: defaultNow = () => new Date() }: Memor
     records: createMemoryRecordState(),
     definitions: createMemoryDefinitionState(),
     runs: createMemoryRunState(),
+    journal: createMemoryJournalState(),
   };
   const runLock = new MemoryRunLock();
   const events = (now = defaultNow) => new MemoryEventStore({ state: state.events, now, settledAt: (runId) => settledAtOf(state.runs, runId) });
   const blobs = () => new MemoryBlobStorage({ state: state.blobs, now: defaultNow, namedBlobs: () => namedBlobs({ runs: state.runs, records: state.records, definitions: state.definitions }) });
   const definitions = () => new MemoryDefinitionCatalog({ state: state.definitions, now: defaultNow });
-  const records = () => new MemoryRecordTrail({ state: state.records });
-  const runs = (now = defaultNow) => new MemoryRunStore({ state: state.runs, lock: runLock, now, definitions: definitions(), events: events(now), blobs: blobs(), records: records() });
+  const records = () => new MemoryRecordTrail({ state: state.records, onAppended: (appended) => appendRecordsToJournal(state.journal, (visitId) => runOfVisit(state.runs, visitId), appended, defaultNow()) });
+  const runs = (now = defaultNow) => new MemoryRunStore({ state: state.runs, lock: runLock, now, definitions: definitions(), events: events(now), blobs: blobs(), records: records(), journal: state.journal });
   const briefs = () => new DispatchBriefs({ runs: runs(), definitions: definitions(), history: new MemoryVisitHistory(state.runs) });
+  const journal = () => new RunJournal({ runs: runs(), feed: new MemoryJournalFeed({ journal: state.journal, records: state.records }) });
+  const outside = () => new OutsideEvents({ runs: runs(), definitions: definitions(), events: events() });
 
-  return { state, events, blobs, records, definitions, runs, briefs };
+  return { state, events, blobs, records, definitions, runs, briefs, journal, outside };
 }

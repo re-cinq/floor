@@ -10,7 +10,7 @@ interface LogBody {
 }
 
 function createTrail(): RecordTrail {
-  return new MemoryRecordTrail({ state: createMemoryRecordState() });
+  return new MemoryRecordTrail({ state: createMemoryRecordState(), onAppended: () => undefined });
 }
 
 function corrupt(body: unknown): void {

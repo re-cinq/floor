@@ -6,6 +6,9 @@ import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
 import { DispatchBriefs, type BriefSource } from "./dispatch-brief.js";
 import { EventStore, type EventQueue } from "./events.js";
 import { createMemoryStores } from "./memory-stores.js";
+import { PgJournalFeed } from "./journal-feed.js";
+import { OutsideEvents } from "./outside-events.js";
+import { RunJournal } from "./run-journal.js";
 import { PgVisitHistory } from "./visit-history.js";
 import type { PgPool } from "./pg.js";
 import { RecordsStore, type RecordTrail } from "./records.js";
@@ -22,6 +25,8 @@ interface OptionalStores {
   blobs: () => BlobStorage;
   records: () => RecordTrail;
   briefs: () => BriefSource;
+  journal: () => RunJournal;
+  outside: () => OutsideEvents;
 }
 
 export type StoreName = keyof OptionalStores;
@@ -56,6 +61,8 @@ function createPostgresHarness(): StoreHarness {
     blobs: () => new BlobsStore({ connection: pool }),
     records: () => new RecordsStore({ pool }),
     briefs: () => new DispatchBriefs({ runs: runs(), definitions: definitions(), history: new PgVisitHistory(pool) }),
+    journal: () => new RunJournal({ runs: runs(), feed: new PgJournalFeed(pool) }),
+    outside: () => new OutsideEvents({ runs: runs(), definitions: definitions(), events: new EventStore({ connection: pool, now: () => FIXED_NOW }) }),
   };
 }
 
@@ -75,6 +82,8 @@ function createMemoryHarness(): StoreHarness {
     blobs: () => stores.blobs(),
     records: () => stores.records(),
     briefs: () => stores.briefs(),
+    journal: () => stores.journal(),
+    outside: () => stores.outside(),
   };
 }
 

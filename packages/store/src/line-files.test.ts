@@ -1,12 +1,6 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { PgPool } from "./pg.js";
-import { openTestPool } from "./test-database.js";
-import { AssemblyRunStore } from "./assembly-run-store.js";
-import { BlobsStore } from "./blobs.js";
-import { DefinitionsStore } from "./definitions.js";
-import { OutsideEvents } from "./outside-events.js";
+import { expect, it } from "vitest";
 import { runScenarios } from "./assembly-run-store.fixtures.js";
-import { FIXED_NOW, describeOnEachStore } from "./store-harness.fixtures.js";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 import type { LineBody, Run, StationBody } from "./types.js";
 
 const REVIEWER_STATION: StationBody = { kind: "human", outcomes: ["success"], needs: [{ name: "plan", kind: "file" }], produces: [] };
@@ -74,32 +68,16 @@ describeOnEachStore("RunStore.start: a line's files", (harness) => {
   });
 }, { needs: ["runs", "definitions", "blobs"] });
 
-describe("OutsideEvents.startLines: a line's files", () => {
-  let pool: PgPool;
-
-  beforeAll(async () => {
-    pool = await openTestPool();
-  });
-
-  beforeEach(async () => {
-    await pool.query("truncate definitions, assembly_runs, station_runs, events, blobs restart identity cascade");
-  });
-
-  afterAll(async () => {
-    await pool.end();
-  });
-
+describeOnEachStore("OutsideEvents.startLines: a line's files", (harness) => {
   it("seeds a line's file into the bag of a run started by an event", async () => {
-    const runs = new AssemblyRunStore({ pool, now: () => FIXED_NOW });
-    const definitions = new DefinitionsStore({ connection: pool });
-    const { hash } = await new BlobsStore({ connection: pool }).put(Buffer.from("plan text"));
+    const { hash } = await harness.blobs().put(Buffer.from("plan text"));
 
-    await definitions.put("line", "event-line", lineWithFile(hash, { on: ["e"], args: {} }));
-    await definitions.put("station", "reviewer", REVIEWER_STATION);
+    await harness.definitions().put("line", "event-line", lineWithFile(hash, { on: ["e"], args: {} }));
+    await harness.definitions().put("station", "reviewer", REVIEWER_STATION);
 
-    const [started] = await new OutsideEvents({ pool, runs, definitions }).startLines({ name: "e", payload: { repo: "github.com/re-cinq/lore" } });
-    const bag = await runs.bag(started!.run.id);
+    const [started] = await harness.outside().startLines({ name: "e", payload: { repo: "github.com/re-cinq/lore" } });
+    const bag = await harness.runs().bag(started!.run.id);
 
     expect(bag.plan).toEqual({ kind: "file", ref: hash, by: "line" });
   });
-});
+}, { needs: ["runs", "definitions", "blobs", "outside"] });

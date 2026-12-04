@@ -270,6 +270,16 @@ export class AssemblyRunStore implements RunStore {
 
     return rows[0] ? toVisit(rows[0]) : null;
   }
+
+  async visitsByIds(visitIds: string[]): Promise<Visit[]> {
+    const { rows } = await this.deps.pool.query(`select * from station_runs where station_run_id = any($1::uuid[])`, [visitIds]);
+
+    return rows.map(toVisit);
+  }
+
+  async openRunBySubject(repo: string | null, subjectKey: string): Promise<Run | null> {
+    return openRunBySubject(this.deps.pool, repo, subjectKey);
+  }
 }
 
 async function enforceNoOtherOpenVisit(connection: Queryable, runId: string, nodeId: string, iteration: number): Promise<void> {
