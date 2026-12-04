@@ -1,0 +1,226 @@
+// The event queue in memory, for runs with no database: its filters mirror the SQL in events.ts and change with it.
+
+import { nextAttempt } from "./event-retry.js";
+import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
+
+export interface MemoryEventState {
+  events: FloorEvent[];
+  lastId: number;
+}
+
+export function createMemoryEventState(): MemoryEventState {
+  return { events: [], lastId: 0 };
+}
+
+export interface MemoryEventStoreDeps {
+  state: MemoryEventState;
+  now: () => Date;
+}
+
+function toNewEvent(id: string, input: EnqueueInput, now: Date): FloorEvent {
+  return {
+    id,
+    name: input.name,
+    payload: structuredClone(input.payload),
+    dedupeKey: input.dedupeKey ?? null,
+    tags: [...(input.tags ?? [])],
+    runId: input.runId ?? null,
+    availableAt: input.availableAt ?? now,
+    createdAt: now,
+    claimedAt: null,
+    claimedBy: null,
+    ackedAt: null,
+    attempts: 0,
+    lastError: null,
+    deadAt: null,
+    droppedAt: null,
+  };
+}
+
+interface ClaimRequest {
+  matchesName: (name: string) => boolean;
+  offeredTags?: string[];
+  now: Date;
+}
+
+function isClaimable(event: FloorEvent, request: ClaimRequest): boolean {
+  return request.matchesName(event.name) && isDue(event, request.now) && !isSettled(event) && !isHeld(event, request.now) && offersAllTags(event, request.offeredTags);
+}
+
+function isDue(event: FloorEvent, now: Date): boolean {
+  return event.availableAt <= now;
+}
+
+/** A claim younger than CLAIM_STALE_MS still belongs to its worker; an older one is up for grabs again. */
+function isHeld(event: FloorEvent, now: Date): boolean {
+  return event.claimedAt !== null && event.claimedAt.getTime() >= now.getTime() - CLAIM_STALE_MS;
+}
+
+function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): boolean {
+  return offeredTags === undefined || event.tags.every((tag) => offeredTags.includes(tag));
+}
+
+/** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of its creation. */
+function isOverdueDispatch(event: FloorEvent, now: Date): boolean {
+  return event.name === "station_run.dispatch" && isUnclaimed(event) && !isSettled(event) && event.createdAt.getTime() < now.getTime() - UNCLAIMED_DISPATCH_MS;
+}
+
+function isSettled(event: FloorEvent): boolean {
+  return event.ackedAt !== null || event.deadAt !== null || event.droppedAt !== null;
+}
+
+function isUnclaimed(event: FloorEvent): boolean {
+  return event.claimedAt === null;
+}
+
+function matchesFeedFilter(event: FloorEvent, filter: EventsFeedFilter): boolean {
+  return isAfterCursor(event, filter.after) && isOfVisit(event, filter.visitId) && (filter.name ?? event.name) === event.name && (filter.runId ?? event.runId) === event.runId;
+}
+
+function isAfterCursor(event: FloorEvent, after: string | undefined): boolean {
+  return after === undefined || Number(event.id) > Number(after);
+}
+
+function isOfVisit(event: FloorEvent, visitId: string | undefined): boolean {
+  return visitId === undefined || (event.payload as { visitId?: unknown }).visitId === visitId;
+}
+
+export class MemoryEventStore implements EventQueue {
+  constructor(private readonly deps: MemoryEventStoreDeps) {}
+
+  /** Idempotent on `dedupeKey`, like the Postgres store. */
+  async enqueue(input: EnqueueInput): Promise<FloorEvent> {
+    const { state } = this.deps;
+    const existing = input.dedupeKey === undefined ? undefined : state.events.find((event) => event.dedupeKey === input.dedupeKey);
+
+    if (existing) return structuredClone(existing);
+
+    state.lastId += 1;
+    const event = toNewEvent(String(state.lastId), input, this.deps.now());
+    state.events.push(event);
+
+    return structuredClone(event);
+  }
+
+  async get(id: string): Promise<FloorEvent | null> {
+    const found = this.find(id);
+
+    return found ? structuredClone(found) : null;
+  }
+
+  async reapSettledRunEvents(): Promise<number> {
+    throw new Error("MemoryEventStore.reapSettledRunEvents: waits for the in-memory run store, which knows which runs are settled");
+  }
+
+  async claim(input: { names: string[]; tags?: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]> {
+    return this.claimMatching({ matchesName: (name) => input.names.includes(name), offeredTags: input.tags }, input);
+  }
+
+  async claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]> {
+    return this.claimMatching({ matchesName: (name) => !input.excludedNames.includes(name) }, input);
+  }
+
+  private claimMatching(filter: Omit<ClaimRequest, "now">, input: { limit: number; claimedBy: string }): FloorEvent[] {
+    const now = this.deps.now();
+    const claimed = this.deps.state.events.filter((event) => isClaimable(event, { ...filter, now })).slice(0, input.limit);
+
+    for (const event of claimed) {
+      event.claimedAt = now;
+      event.claimedBy = input.claimedBy;
+    }
+
+    return structuredClone(claimed);
+  }
+
+  async ack(id: string): Promise<void> {
+    const event = this.find(id);
+
+    if (event) event.ackedAt = this.deps.now();
+  }
+
+  /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
+  async fail(id: string, error: string): Promise<void> {
+    const event = this.find(id);
+
+    if (!event) return;
+
+    const next = nextAttempt(event.attempts, this.deps.now());
+
+    if (next.kind === "dead") return this.deadLetter(id, error);
+
+    event.attempts += 1;
+    event.lastError = error;
+    event.availableAt = next.availableAt;
+    event.claimedAt = null;
+  }
+
+  async deadLetter(id: string, error: string): Promise<void> {
+    const event = this.find(id);
+
+    if (!event) return;
+
+    event.attempts += 1;
+    event.lastError = error;
+    event.deadAt = this.deps.now();
+    event.claimedAt = null;
+  }
+
+  private find(id: string): FloorEvent | undefined {
+    return this.deps.state.events.find((event) => event.id === id);
+  }
+
+  /** A claimed event is left for its worker to fail or ack. */
+  async dropQueued(runId: string): Promise<void> {
+    this.dropUnclaimed((event) => event.runId === runId, () => undefined);
+  }
+
+  async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {
+    return structuredClone(this.deps.state.events.filter((event) => isOverdueDispatch(event, now)));
+  }
+
+  async dropByName(name: string): Promise<void> {
+    this.dropUnclaimed(
+      (event) => event.name === name,
+      (event) => {
+        event.dedupeKey = null;
+      },
+    );
+  }
+
+  private dropUnclaimed(isTarget: (event: FloorEvent) => boolean, alsoUpdate: (event: FloorEvent) => void): void {
+    const now = this.deps.now();
+
+    for (const event of this.deps.state.events.filter((candidate) => isTarget(candidate) && !isSettled(candidate) && isUnclaimed(candidate))) {
+      event.droppedAt = now;
+      alsoUpdate(event);
+    }
+  }
+
+  async pendingByName(name: string): Promise<FloorEvent | null> {
+    const pending = this.deps.state.events.filter((event) => event.name === name && !isSettled(event));
+    const latest = pending.reduce<FloorEvent | null>((best, event) => (best === null || event.availableAt >= best.availableAt ? event : best), null);
+
+    return latest ? structuredClone(latest) : null;
+  }
+
+  async claimableCount(): Promise<number> {
+    return this.deps.state.events.filter((event) => !isSettled(event)).length;
+  }
+
+  async deadCount(): Promise<number> {
+    return this.deps.state.events.filter((event) => event.deadAt !== null).length;
+  }
+
+  async listByRun(runId: string): Promise<FloorEvent[]> {
+    return structuredClone(this.deps.state.events.filter((event) => event.runId === runId));
+  }
+
+  async feed(filter: EventsFeedFilter): Promise<EventsFeedPage> {
+    const matchedEvents = this.deps.state.events
+      .filter((event) => matchesFeedFilter(event, filter))
+      .sort((left, right) => Number(left.id) - Number(right.id))
+      .slice(0, filter.limit);
+
+    return { items: structuredClone(matchedEvents), nextCursor: matchedEvents.length === filter.limit ? matchedEvents.at(-1)!.id : null };
+  }
+}

@@ -36,16 +36,36 @@ export interface FloorEvent {
 
 const MS_PER_MINUTE = 60_000;
 const CLAIM_STALE_MINUTES = 5;
-const CLAIM_STALE_MS = CLAIM_STALE_MINUTES * MS_PER_MINUTE;
+export const CLAIM_STALE_MS = CLAIM_STALE_MINUTES * MS_PER_MINUTE;
 const UNCLAIMED_DISPATCH_MINUTES = 30;
-const UNCLAIMED_DISPATCH_MS = UNCLAIMED_DISPATCH_MINUTES * MS_PER_MINUTE;
+export const UNCLAIMED_DISPATCH_MS = UNCLAIMED_DISPATCH_MINUTES * MS_PER_MINUTE;
 
 export interface EventStoreDeps {
   connection: Pool | PoolClient;
   now?: () => Date;
 }
 
-export class EventStore {
+/** The queue every worker pulls from, whatever holds it. */
+export interface EventQueue {
+  reapSettledRunEvents(settledBefore: Date): Promise<number>;
+  enqueue(input: EnqueueInput): Promise<FloorEvent>;
+  claim(input: { names: string[]; tags?: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
+  claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
+  ack(id: string): Promise<void>;
+  fail(id: string, error: string): Promise<void>;
+  deadLetter(id: string, error: string): Promise<void>;
+  dropQueued(runId: string): Promise<void>;
+  unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
+  dropByName(name: string): Promise<void>;
+  pendingByName(name: string): Promise<FloorEvent | null>;
+  claimableCount(): Promise<number>;
+  deadCount(): Promise<number>;
+  get(id: string): Promise<FloorEvent | null>;
+  listByRun(runId: string): Promise<FloorEvent[]>;
+  feed(filter: EventsFeedFilter): Promise<EventsFeedPage>;
+}
+
+export class EventStore implements EventQueue {
   constructor(private readonly deps: EventStoreDeps) {}
 
   private now(): Date {
