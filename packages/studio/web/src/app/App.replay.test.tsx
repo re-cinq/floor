@@ -9,13 +9,9 @@ import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { answerInInspector, cellsOf, findWaitingReview, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, answerInInspector, cellsOf, finishReviewLoop, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
-
-function addressKey(key: string): string | null {
-  return new URLSearchParams(window.location.hash.replace(/^#/, "")).get(key);
-}
 
 describe("App visit Inspector of a finished review-loop run", () => {
   it("moves the address to a new test run when Run again from here is clicked on 002-review-1", async () => {
@@ -103,19 +99,6 @@ describe("App visit Inspector of a finished review-loop run", () => {
     }
   }, 20_000);
 });
-
-async function finishReviewLoop(workspace: string): Promise<void> {
-  await startReviewLoop(workspace);
-  await findWaitingReview();
-  await answerInInspector("approved");
-  await screen.findByText("finished");
-}
-
-async function openReviewInspector(): Promise<HTMLElement> {
-  await openVisitInspector("002-review-1", "Visit 2, review");
-
-  return screen.findByRole("complementary", { name: "Visit 2, review" });
-}
 
 async function finishAndReplayFromReview(workspace: string): Promise<string> {
   await finishReviewLoop(workspace);

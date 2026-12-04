@@ -14,9 +14,14 @@ export interface Answer {
   resetEventText: () => void;
 }
 
-export function useAnswer(actions: StandInAction[]): Answer {
-  const [chosenOutcome, setChosenOutcome] = useState<string>();
-  const [entered, setEnteredProduced] = useState<Produced>({});
+export interface InitialAnswer {
+  outcome: string;
+  entered: Produced;
+}
+
+export function useAnswer(actions: StandInAction[], initial?: InitialAnswer): Answer {
+  const [chosenOutcome, setChosenOutcome] = useState<string | undefined>(initial?.outcome);
+  const [entered, setEnteredProduced] = useState<Produced>(initial?.entered ?? {});
   const [eventText, setEventText] = useState<string>();
   const chosen = actions.find((action) => action.outcome === chosenOutcome) ?? actions[0];
 

@@ -10,9 +10,10 @@ interface AnswerFormProps {
   sendEvent: SendEvent;
   listFolder: ListFolder | undefined;
   answer: Answer;
+  verb?: string;
 }
 
-export default function AnswerForm({ actions, report, sendEvent, listFolder, answer }: AnswerFormProps) {
+export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report" }: AnswerFormProps) {
   const { chosen, choose, entered, setEntered, picked, setPicked } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
@@ -33,7 +34,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
       </div>
       <ReportFields fields={fields} entered={entered} picked={picked} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">
-        {chosen.kind === "event" ? `Send ${chosen.event}` : `Report ${chosen.outcome}`}
+        {chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}
       </button>
       {refusal && <p role="alert">{refusal}</p>}
     </form>

@@ -142,3 +142,20 @@ export async function withScratchFolder(body: (scratch: string) => Promise<void>
     rmSync(scratch, { recursive: true, force: true });
   }
 }
+
+export function addressKey(key: string): string | null {
+  return new URLSearchParams(window.location.hash.replace(/^#/, "")).get(key);
+}
+
+export async function finishReviewLoop(workspace: string): Promise<void> {
+  await startReviewLoop(workspace);
+  await findWaitingReview();
+  await answerInInspector("approved");
+  await screen.findByText("finished");
+}
+
+export async function openReviewInspector(): Promise<HTMLElement> {
+  await openVisitInspector("002-review-1", "Visit 2, review");
+
+  return screen.findByRole("complementary", { name: "Visit 2, review" });
+}
