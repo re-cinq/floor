@@ -1,0 +1,27 @@
+// The body cap and per-kind grouping every record trail applies before appending, so a trail only says where the records go.
+
+import { enforce } from "@re-cinq/floor-assembly-lines";
+import type { RecordInput, RecordKind } from "./records.js";
+
+const BYTES_PER_KIB = 1024;
+const MAX_RECORD_BODY_KIB = 64;
+export const MAX_RECORD_BODY_BYTES = MAX_RECORD_BODY_KIB * BYTES_PER_KIB;
+
+export function enforceBodySize(body: unknown): void {
+  const size = Buffer.byteLength(JSON.stringify(body));
+
+  enforce(size <= MAX_RECORD_BODY_BYTES, `record body of ${size} bytes exceeds the ${MAX_RECORD_BODY_BYTES}-byte cap`);
+}
+
+export function groupByKind(records: RecordInput[]): Map<RecordKind, RecordInput[]> {
+  const groups = new Map<RecordKind, RecordInput[]>();
+
+  for (const record of records) {
+    const group = groups.get(record.kind) ?? [];
+
+    group.push(record);
+    groups.set(record.kind, group);
+  }
+
+  return groups;
+}

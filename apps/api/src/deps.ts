@@ -3,6 +3,7 @@ import {
   acquireLease,
   AssemblyRunStore,
   BlobsStore,
+  type BlobStorage,
   ClusterStore,
   CostsStore,
   DatabaseProbe,
@@ -13,6 +14,7 @@ import {
   OutsideEvents,
   PgRunNotifier,
   RecordsStore,
+  type RecordTrail,
   RunJournal,
   SchedulesStore,
   type Lease,
@@ -28,8 +30,8 @@ export interface Deps {
   definitions: DefinitionsStore;
   clusters: ClusterStore;
   events: EventQueue;
-  blobs: BlobsStore;
-  records: RecordsStore;
+  blobs: BlobStorage;
+  records: RecordTrail;
   briefs: DispatchBriefs;
   outside: OutsideEvents;
   costs: CostsStore;
