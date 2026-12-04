@@ -1,13 +1,15 @@
 // The viewport's behavior over time, held with `useReducer`; adding an action is its payload in `ViewportEvents` and its rule in `RULES`.
 import type { Box } from "./elk-layout";
-import { fitTransform, IDENTITY, isSameTransform, keepInView, panBy, revealArea, UNMEASURED, zoomAt, type BoxOffset, type BoxPoint, type Size, type ViewportTransform } from "./viewport";
+import { fitTransform, IDENTITY, isSameTransform, keepInView, panBy, revealArea, UNMEASURED, wholeFitTransform, zoomAt, type BoxOffset, type BoxPoint, type Size, type ViewportTransform } from "./viewport";
 
 export interface ViewportState {
   drawing: Size;
   box: Size;
   transform: ViewportTransform;
-  fitted: boolean;
+  follows: ViewFollows;
 }
+
+export type ViewFollows = "readable" | "whole" | "person";
 
 export type ZoomDirection = "in" | "out";
 
@@ -38,7 +40,7 @@ const ZOOM_STEP = 1.25;
 const ZOOM_FACTORS: Record<ZoomDirection, number> = { in: ZOOM_STEP, out: 1 / ZOOM_STEP };
 
 export function initialViewport(drawing: Size): ViewportState {
-  return { drawing, box: UNMEASURED, transform: IDENTITY, fitted: true };
+  return { drawing, box: UNMEASURED, transform: IDENTITY, follows: "readable" };
 }
 
 export function viewportReducer(state: ViewportState, action: ViewportAction): ViewportState {
@@ -60,7 +62,7 @@ const RULES: { [Kind in ViewportKind]: Rule<Kind> } = {
   pinched: (state, { anchor, delta }) => movedByPerson(state, zoomAt(state.transform, anchor, pinchAsZoom(delta))),
   zoomed: (state, { direction }) => movedByPerson(state, zoomAt(state.transform, boxCenter(state.box), ZOOM_FACTORS[direction])),
   revealed: (state, { area, coveredBelow }) => movedIfChanged(state, revealArea(state.transform, area, state.box, coveredBelow)),
-  fit: (state) => settled({ ...state, fitted: true }),
+  fit: (state) => settled({ ...state, follows: "whole" }),
 };
 
 function movedIfChanged(state: ViewportState, transform: ViewportTransform): ViewportState {
@@ -68,14 +70,18 @@ function movedIfChanged(state: ViewportState, transform: ViewportTransform): Vie
 }
 
 function movedByPerson(state: ViewportState, transform: ViewportTransform): ViewportState {
-  return settled({ ...state, transform, fitted: false });
+  return settled({ ...state, transform, follows: "person" });
 }
 
-// A fitted view follows the drawing and the box; a view the person moved is only held in the box.
-function settled(state: ViewportState): ViewportState {
-  const { drawing, box, transform, fitted } = state;
+const TRANSFORMS: Record<ViewFollows,(state: ViewportState) => ViewportTransform> = {
+  readable: ({ drawing, box }) => fitTransform(drawing, box),
+  whole: ({ drawing, box }) => wholeFitTransform(drawing, box),
+  person: ({ transform, drawing, box }) => keepInView(transform, drawing, box),
+};
 
-  return { ...state, transform: fitted ? fitTransform(drawing, box) : keepInView(transform, drawing, box) };
+// A view follows the fit it was given until the person moves it; a view the person moved is only held in the box.
+function settled(state: ViewportState): ViewportState {
+  return { ...state, transform: TRANSFORMS[state.follows](state) };
 }
 
 function boxCenter(box: Size): BoxPoint {

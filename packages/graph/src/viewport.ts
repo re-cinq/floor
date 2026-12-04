@@ -26,7 +26,7 @@ const NATURAL_SCALE = 1;
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 2;
 
-/** The smallest scale a fit may pick, so a large drawing stays readable and the user pans instead. */
+/** The smallest scale the opening view may pick, so a large drawing stays readable and the user pans instead. */
 const READABLE_SCALE = 0.8;
 
 const VISIBLE_STRIP = 48;
@@ -36,11 +36,22 @@ export const IDENTITY: ViewportTransform = { scale: NATURAL_SCALE, x: 0, y: 0 };
 
 export const UNMEASURED: Size = { width: 0, height: 0 };
 
+/** The view a graph opens with: fitted, but never below the readable scale. */
 export function fitTransform(drawing: Size, box: Size): ViewportTransform {
+  return fitAtLeast(READABLE_SCALE, drawing, box);
+}
+
+/** The transform that shows the whole drawing in the box. */
+export function wholeFitTransform(drawing: Size, box: Size): ViewportTransform {
+  return fitAtLeast(MIN_SCALE, drawing, box);
+}
+
+/** Fits the drawing in the box without going below the lowest scale allowed. */
+function fitAtLeast(lowestScale: number, drawing: Size, box: Size): ViewportTransform {
   if (isUnmeasured(box)) return IDENTITY;
 
   const scale = Math.max(
-    READABLE_SCALE,
+    lowestScale,
     Math.min(NATURAL_SCALE, box.width / drawing.width, box.height / drawing.height),
   );
 

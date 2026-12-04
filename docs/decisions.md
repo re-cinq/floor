@@ -277,7 +277,7 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **A line meets a card at any border point, not at fixed ports.** The middle is preferred.
 
-**A fit never goes below scale 0.8.** A bigger drawing starts at the box's edge and pans, because cards below that scale stop reading.
+**The view a graph opens with never goes below scale 0.8.** A bigger drawing starts at the box's edge and pans, because cards below that scale stop reading. The Fit button and the `0` key are the way out: they show the whole drawing, down to the zoom's lower limit of 0.1, and the view keeps following the whole drawing until the person moves it. With the floor on the button too, pressing Fit on a large drawing changed nothing.
 
 **When the metro layout refuses a line, the view falls back to `layoutWithElk`.** A drawing with more crossings beats a blank canvas. When the fallback rejects too, the view ends with no layout and draws nothing, so a line neither layout can draw never shows the previous line's drawing as if it were current.
 

@@ -96,6 +96,13 @@ describe("GraphViewport", () => {
     expect(group?.getAttribute("transform")).toBe("translate(300 400) scale(1)");
   });
 
+  it("shows a 2000 x 1000 drawing whole at translate(0 250) scale(0.5) in a 1000 x 1000 box when Fit is pressed", () => {
+    const group = drawInBox(new DOMRect(0, 0, 1000, 1000), { width: 2000, height: 1000 });
+    fireEvent.click(screen.getByRole("button", { name: "Fit" }));
+
+    expect(group?.getAttribute("transform")).toBe("translate(0 250) scale(0.5)");
+  });
+
   it("pans a zoomed 800 x 400 drawing to x -586.5 when the area 760, 0 to 800, 40 is revealed past the right edge", () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1000, 1000));
     const drawing = { width: 800, height: 400 };
