@@ -41,7 +41,7 @@ Runs and typed needs live in the collection's `.floor-studio/`, which git ignore
 
 ## Testing a whole line
 
-Start, on New run under Runs, tests the line as saved: its screen shows the bag with your last values and a workspace folder. It copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude` along the floor's routing.
+Start, on New run under Runs, tests the line as saved: its screen shows the bag with your last values, a workspace folder and the permission. It copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`.
 
 A station Studio cannot run waits for you in the Inspector: pick an outcome, fill its fields, press Report (Send for answering events). A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and outcome descriptions show under their choice:
 
@@ -63,6 +63,6 @@ reviewer:
 
 Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the growing bag. A row or node opens its Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit), following the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
 
-An ended run's Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved now. Edit the answer or Edit inputs replays with your changes.
+An ended run's Inspector offers a permission and Run again from here: a new run from that visit, earlier visits copied, definitions as saved now. Edit the answer or Edit inputs replays with your changes.
 
-A line with a `kind: service` station also shows a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. Its visit rows show a worker's claim or give-up. Its Event JSON tab shows the body your worker posts, matching Fields and checked as you type, to send or copy as curl.
+A `kind: service` station adds a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. Its visit rows show a worker's claim or give-up. Its Event JSON tab shows the body your worker posts, matching Fields and checked as you type, to send or copy as curl.
