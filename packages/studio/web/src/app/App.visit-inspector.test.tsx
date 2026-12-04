@@ -321,4 +321,15 @@ describe("App test run visit selection", () => {
       }).toEqual({ path: draftPath, mark: "binary, 12 B" });
     });
   }, 20_000);
+
+  it("shows the draft need as its first 64 KiB followed by the mark cut at 64 KiB of 100 KiB when the draft file is 100 KiB of text", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const { draftValue } = await draftNeedAfterChanging(workspace, (path) => writeFileSync(path, "a".repeat(102_400)));
+
+      expect({
+        excerpt: draftValue.firstChild?.textContent,
+        mark: within(draftValue).getByText(/^cut at/).textContent,
+      }).toEqual({ excerpt: "a".repeat(65_536), mark: "cut at 64 KiB of 100 KiB" });
+    });
+  }, 20_000);
 });

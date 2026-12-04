@@ -107,8 +107,15 @@ export interface Mark {
   tone?: "danger";
 }
 
-export function givenMarkOf(need: { missing?: true; binary?: true; size?: number }): Mark | undefined {
-  if (need.missing) return { text: "missing", tone: "danger" };
+const BYTES_PER_KIB = 1024;
 
-  return need.binary ? { text: `binary, ${need.size} B` } : undefined;
+export function givenMarkOf({ missing, binary, cut, size = 0 }: { missing?: true; binary?: true; cut?: true; size?: number }): Mark | undefined {
+  if (missing) return { text: "missing", tone: "danger" };
+  if (binary) return { text: `binary, ${sizeWording(size)}` };
+
+  return cut ? { text: `cut at 64 KiB of ${sizeWording(size)}` } : undefined;
+}
+
+function sizeWording(bytes: number): string {
+  return bytes < BYTES_PER_KIB ? `${bytes} B` : `${Math.round(bytes / BYTES_PER_KIB)} KiB`;
 }
