@@ -55,7 +55,8 @@ export default function VisitInspector({ run, folder, visit, station, controls, 
 }
 
 function useChosenPermission(recorded: Permission | undefined, onRunAgain: RunAgainHandler | undefined) {
-  const [chosen, setChosen] = useState<Permission>(recorded ?? "acceptEdits");
+  const [picked, setChosen] = useState<Permission | undefined>(undefined);
+  const chosen = picked ?? recorded ?? "acceptEdits";
   const replayFrom: ReplayFrom | undefined = onRunAgain && ((visit, change) => onRunAgain(visit, chosen, change));
 
   return [chosen, setChosen, replayFrom] as const;

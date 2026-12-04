@@ -113,6 +113,19 @@ describe("App visit Inspector of a finished review-loop run", () => {
       expect(readFileSync(join(workspace, readdirSync(workspace).sort().at(-1) ?? "", "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
     });
   }, 20_000);
+
+  it("checks 'bypass, as in the pod' in the Inspector of a run started on bypass", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace, "bypass, as in the pod");
+      await findWaitingReview();
+      await answerInInspector("approved");
+      await screen.findByText("finished");
+      await openVisitInspector("001-write-1", "Visit 1, write");
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+
+      expect(await within(inspector).findByRole("radio", { name: "bypass, as in the pod", checked: true })).toBeDefined();
+    });
+  }, 20_000);
 });
 
 async function finishAndReplayFromReview(workspace: string): Promise<string> {
