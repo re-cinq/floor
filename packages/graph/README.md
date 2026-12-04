@@ -1,6 +1,6 @@
 # @re-cinq/floor-graph
 
-A React view of an assembly line as a graph: layout, pan and zoom, nodes and edges. [elkjs](https://github.com/kieler/elkjs) lays it out with stations left to right, and a longer line wraps into rows that alternate direction. Every edge gets its own ports and is routed at right angles around stations, labels and marker titles. The package ships compiled JS and its CSS modules, so use it from a bundler such as Vite.
+A React view of an assembly line as a graph: layout, pan and zoom, nodes and edges. The layout is a metro map: the main path snakes through bands sized to the box, the other stations sit in a side row under it, and every edge is routed on a 12 px grid at right angles around stations, labels and marker titles. The package ships compiled JS and its CSS modules, so use it from a bundler such as Vite.
 
 ```
 npm install @re-cinq/floor-graph
@@ -21,9 +21,9 @@ The controls hold zoom, fit and two toggles. The `mainPathOnly` and `compactStop
 
 ## Long lines
 
-With `fit="width"` a long line wraps into as many columns as fit the canvas's width at natural size (the width rounded down to 40 px, so a resize lays it out again only past a step), and the canvas is as tall as the drawing; the page caps the height, for example with a `max-height` on the element holding the view, and the viewport fits the drawing into what is left. With the default, `fit="box"`, a long line wraps into rows chosen from the shape of the box it is drawn in: the view measures its canvas and picks the row count whose drawing it can fit largest, the fewest rows on a tie, so a wide box gets one or two long rows and a tall one many short ones. A box that changes shape lays the line out again, in steps of a quarter of a doubling of its width over its height so a small resize does not. Until the box is measured, and wherever it cannot be (on the server, without `ResizeObserver`), a row holds 5 columns. The columns split evenly, so 13 in 3 rows become 5 + 4 + 4. The first row runs left to right, the next right to left, and so on. An edge between rows leaves its row at the far end and enters the next row at its start.
+With `fit="width"` the line is cut into the fewest bands that still read at scale 0.8 in the canvas's width (the width rounded down to 40 px, so a resize lays it out again only past a step), and the canvas is as tall as the drawing (a width too narrow for any cut to read at 0.8 gets the most bands, which pans sideways least); the page caps the height, for example with a `max-height` on the element holding the view, and the viewport fits the drawing into what is left. With the default, `fit="box"`, the view measures its canvas and cuts the line into the number of bands whose drawing is closest in shape to the box, so a wide box gets one or two long bands and a tall one many short ones. A box that changes shape lays the line out again, in steps of a quarter of a doubling of its width over its height so a small resize does not. Where the canvas cannot be measured (on the server, without `ResizeObserver`), the line is drawn as one band. Band 1 runs west to east, band 2 east to west, and so on, joined by a straight drop, save a drop that leaves a compact stop, which goes round the stop's title. A station off the main path sits in a side row under one of the bands, near its main-path neighbours along the row; the router picks the band (below). The gaps fit the labels. The fit never goes below scale 0.8: a bigger drawing starts at the box's edge and pans.
 
-Within a row, every edge that leaves the main path for the line's exit meets one shared end: a vertical bar with the end ring in its middle, 60 px tall for each line, so each line arrives in its own lane. An end dot or stub stays in its station's row.
+Lines meet a card at any point of its border, the middle preferred, and keep 24 px apart, save two lines that merge into one port of a station whose borders have no room. A line to or from an undeclared station ends at a stub. A self line is a loop with room for its label. A compact stop is met at its circle. There are no exit dots: lines into the exit run to it. This layout does not run [elkjs](https://github.com/kieler/elkjs): the cards keep the sizes of the graph built for it, rounded up to the 24 px grid. The router tries several placements of the side rows and keeps the one with the fewest unlabelled lines, lines through cards, crossings, useless turns and bent main hops, then the shortest wire. A second routing pass tries each crossing line again, and its drawing is kept only when it ranks better than the first. When this layout refuses a line it cannot draw, the view falls back to the older layout, drawn entirely by ELK. When that fails too, the view draws nothing.
 
 ## Selection and keyboard
 
@@ -33,7 +33,7 @@ On a focused station, Down and Up choose one of its outgoing edges, which is dra
 
 ## When the definition changes
 
-New stations and edges flash for 1.2 s (`diffLayouts` against the last layout, and the first draw flashes nothing). Moved edges slide to their new route, and a station that moves slides to its new place over 400 ms. Motion is off under `prefers-reduced-motion`.
+New stations and edges flash for 1.2 s (`diffLayouts` against the last layout, and the first draw flashes nothing). Moved edges slide to their new route, and a station that moves slides to its new place over 400 ms. Motion is off under `prefers-reduced-motion`. Until the new layout resolves, the view keeps drawing the old one with the stations it was made for.
 
 ## Overlaying an assembly run
 
@@ -44,7 +44,7 @@ Pass `run={{ visits }}` to overlay one assembly run. A `Visit` is `nodeId`, `ite
 - An unvisited station fades to 40%.
 - A visited card's border takes the colour of its last closed outcome. Its subtitle counts visits above one (`agent · 2 visits`). While a visit is open the subtitle adds ` · open` and the border's dashes march round it. `waiting={{ id: label }}` makes an open visit there read as that label, with a solid border.
 
-With a run, `show` defaults to `"visited"`. ELK then lays out only the entry, the visited stations, the edges the run took and the stations they reach (`visitedPartOf`), so the graph stays small. A "Whole line" toggle brings in the rest, faded, and `show="all"` starts there. A station removed by an edit, or hidden by turning "Whole line" off, fades out over 300 ms.
+With a run, `show` defaults to `"visited"`. The layout then draws only the entry, the visited stations, the edges the run took and the stations they reach (`visitedPartOf`), so the graph stays small. A "Whole line" toggle brings in the rest, faded, and `show="all"` starts there. A station removed by an edit, or hidden by turning "Whole line" off, fades out over 300 ms.
 
 ## Origin
 

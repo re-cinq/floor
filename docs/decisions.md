@@ -271,6 +271,22 @@ A flag on the station was chosen over failing every silent agent, because a prom
 - `claude plugin validate .` checks the marketplace file and the plugin manifest. It is run by hand before a change to either, because CI would have to install Claude Code to run it, and the lint job installs nothing from outside the lockfile. It warns that the plugin has no version, which is the choice above.
 - Starting and reading an assembly run from a skill is **not built yet**.
 
+## The graph
+
+**The graph left ELK's routing for snaking bands and its own grid router.** On lore's code-review line (12 stations, 28 lines) the ELK snake drew 36 to 53 crossings and 68 to 102 useless turns. The metro layout draws 3, 3 and 5 crossings in a square, 2:1 and 4:1 box, with 2 useless turns each and every main hop straight, in about 1 to 1.5 s. The cards keep the sizes of the graph built for ELK, rounded up to the 24 px grid; the metro layout does not run ELK, and `layoutWithElk` stays in the package.
+
+**A line meets a card at any border point, not at fixed ports.** The middle is preferred.
+
+**A fit never goes below scale 0.8.** A bigger drawing starts at the box's edge and pans, because cards below that scale stop reading.
+
+**When the metro layout refuses a line, the view falls back to `layoutWithElk`.** A drawing with more crossings beats a blank canvas. When the fallback rejects too, the view ends with no layout and draws nothing, so a line neither layout can draw never shows the previous line's drawing as if it were current.
+
+**Every band holds at least two main stations, except the last when the count is odd.** Forbidding the lone last card was tried: a tall box then gets too few bands to be taller than wide.
+
+**Each line's search builds its own step-cost table.** Keeping one table across a routing pass was tried and dropped: no fixture got faster, because the search itself is the cost, not the table. The search's other per-grid tables are allocated per line for the same reason, until a profile of a real line says otherwise.
+
+**Two rules are pinned in the geometry test and still to be confirmed.** Two lines ending at one port of a station may merge into it when its borders have no room at 24 px (feature-planning's Done). A main-line drop that leaves a compact stop goes round the stop's title.
+
 ## Known and accepted, for now
 
 - An event that starts a line with no subject starts it twice if its ack is lost after the start. A run has no dedupe key.
