@@ -2,7 +2,8 @@
 .screen {
   --sheet-height: 45vh;
   position: relative;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
 /* The graph takes the height the header and the problems leave, so the page itself never scrolls. */

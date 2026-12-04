@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import styles from "./screens.module.css";
+import lineStyles from "./line.module.css";
 import type { LineView } from "@protocol";
 import type { ReportVisit, RunAgainHandler, SendEvent } from "./stand-in-report";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
+import { ValueText } from "./ExternalLink";
 import VisitInspector from "./VisitInspector";
 import { answeringOf, type AnsweringTools } from "./answering";
 import { useCloseOnEscape } from "./use-close-on-escape";
@@ -37,15 +39,17 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
   useSelectWaitingVisit(state, selectedVisit, onSelectVisit);
 
   return (
-    <div className={`${styles.screen} ${styles.testRun}`}>
-      <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} />
-      <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-      {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
-      <RunBag state={state} />
+    <div className={lineStyles.screen}>
+      <div className={`${styles.screen} ${styles.testRun}`}>
+        <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} />
+        <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+        <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+        {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
+        <RunBag state={state} />
+        {refusal && <p role="alert">{refusal}</p>}
+      </div>
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
       <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit, permission, change) => replay(visit, onReplayed, permission, change)} />
-      {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
 }
@@ -160,7 +164,7 @@ function RunBag({ state }: { state: TestReadResult | undefined }) {
           <tr key={name}>
             <td>{name}</td>
             <td>{kind}</td>
-            <td>{ref}</td>
+            <td><ValueText value={ref} /></td>
             <td>{by}</td>
           </tr>
         ))}

@@ -102,6 +102,20 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("shows given topic https://example.com/tides in visit 1's Inspector as a link that opens in a new tab", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace, undefined, "https://example.com/tides");
+      await findWaitingReview();
+      const row = await screen.findByRole("row", { name: /^001-write-1/ });
+      await userEvent.click(within(row).getByText("001-write-1"));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+
+      const link = within(inspector).getByRole("link", { name: "https://example.com/tides (opens in a new tab)" });
+
+      expect({ href: link.getAttribute("href"), target: link.getAttribute("target") }).toEqual({ href: "https://example.com/tides", target: "_blank" });
+    });
+  }, 20_000);
+
   it("shows the outcome success with its description The draft is written to draft.md. under What came out when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");

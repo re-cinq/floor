@@ -1,4 +1,5 @@
 .screen {
+  width: 100%;
   max-width: var(--measure);
   margin: var(--space-8) auto 0;
 }
@@ -33,10 +34,18 @@
   color: var(--danger);
 }
 
-/* A run screen spans the whole main area, unlike the reading-width screens, so a long line's graph stays legible. */
+/* A run screen spans the whole main area, unlike the reading-width screens, so a long line's graph stays legible. It scrolls in its own column, so the window never does and the visit sheet stays on the screen's bottom edge. */
 .testRun {
   max-width: none;
-  margin: var(--space-8) var(--space-6) 0;
+  height: 100%;
+  margin: 0;
+  padding: var(--space-8) var(--space-6) 0;
+  overflow-y: auto;
+}
+
+/* With the visit sheet up, the column can still scroll its last rows above it. */
+.testRun:has(~ aside) {
+  padding-bottom: var(--sheet-height);
 }
 
 /* The graph sizes itself to its box, so the box needs a height of its own. */
@@ -240,4 +249,13 @@
 
 .visits tr[aria-current="step"] td:first-child {
   box-shadow: inset 3px 0 0 var(--wait);
+}
+
+/* Positioned, so its visually hidden "(opens in a new tab)" stays inside it and cannot stretch a scrolling box. */
+.externalLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
 }

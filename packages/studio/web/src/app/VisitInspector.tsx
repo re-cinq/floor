@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
+import { ValueText } from "./ExternalLink";
 import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
 import ReplayInputsForm from "./ReplayInputsForm";
 import AnswerForm from "./AnswerForm";
@@ -242,7 +243,7 @@ function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: 
       {values.map(({ name, value, isExcerpt, mark }) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd className={isExcerpt ? styles.givenText : undefined}>{value}{mark && <> <span className={screensStyles.statusPill} data-tone={mark.tone}>{mark.text}</span></>}</dd>
+          <dd className={isExcerpt ? styles.givenText : undefined}><ValueText value={value} />{mark && <> <span className={screensStyles.statusPill} data-tone={mark.tone}>{mark.text}</span></>}</dd>
         </div>
       ))}
     </dl>

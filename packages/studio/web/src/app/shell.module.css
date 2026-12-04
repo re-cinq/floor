@@ -211,7 +211,10 @@
   background: var(--warning);
 }
 
+/* A column: the top bar, then the screen, which takes the height the bar leaves, so a full-height screen never makes the main area scroll. */
 .main {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   overflow-y: auto;

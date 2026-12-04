@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { REPO_AND_BRIEF_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { closeStudios } from "./app-page.fixtures";
@@ -36,6 +36,19 @@ describe("App test locally start screen", () => {
     const brief = await pickerTitleOpenedBy(within(table).getByRole("button", { name: "Browse for brief" }));
 
     expect({ repo, brief }).toEqual({ repo: "Choose a folder", brief: "Choose a file" });
+  });
+
+  it("offers Open topic beside the topic field when https://example.com/tides is typed on the start screen", { timeout: 20_000 }, async () => {
+    await openStartScreen();
+    const table = await screen.findByRole("table", { name: "Bag at start" });
+
+    await userEvent.type(await within(table).findByRole("textbox", { name: "topic" }), "https://example.com/tides");
+
+    await waitFor(() => {
+      const link = within(table).getByRole("link", { name: "Open topic (opens in a new tab)" });
+
+      expect({ href: link.getAttribute("href"), target: link.getAttribute("target") }).toEqual({ href: "https://example.com/tides", target: "_blank" });
+    });
   });
 });
 

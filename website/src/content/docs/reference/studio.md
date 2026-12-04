@@ -61,7 +61,7 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the growing bag. A row or node opens its Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit), following the run to the next waiting visit. Cancel stops the run. Runs opens past runs; the sidebar counts running ones.
+Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the growing bag, web addresses as links. A row or node opens the Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit), following the run to the next waiting visit. Cancel stops it. Runs opens past runs; the sidebar counts running ones.
 
 An ended run's Inspector offers a permission and Run again from here: a new run from that visit, earlier visits copied, definitions as saved now. Edit the answer or Edit inputs replays with your changes.
 
