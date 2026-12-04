@@ -2,6 +2,7 @@
 import type { KeyboardEvent } from "react";
 import type { KeyboardCursor } from "./use-keyboard-cursor";
 import type { LaidOutNode } from "./elk-layout";
+import { STOP_PORT_Y } from "./elk-graph";
 import type { ConnectorTone, VisibleNode } from "./graph-view-model";
 import NodeBadges from "./NodeBadges";
 import NodeBox from "./NodeBox";
@@ -214,13 +215,12 @@ function TerminalBody({ node }: NodeBodyProps) {
   );
 }
 
-// The stop's circle centre from the box's top, and the title's drop below it.
+// The stop's circle radius (its centre drop is STOP_PORT_Y), and the title's drop below the centre.
 const STOP_RADIUS = 12;
-const STOP_CENTRE_DROP = 14;
 const STOP_TITLE_DROP = 26;
 
 function StopBody({ node, family, height }: NodeBodyProps) {
-  const cy = node.y - height / 2 + STOP_CENTRE_DROP;
+  const cy = node.y - height / 2 + STOP_PORT_Y;
 
   return (
     <>

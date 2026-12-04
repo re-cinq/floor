@@ -17,14 +17,14 @@ describe("viewportReducer", () => {
     fitted: false,
   };
 
-  it("fits a 2000 x 1000 drawing at scale 0.5 once a 1000 x 1000 box is measured", () => {
+  it("fits a 2000 x 1000 drawing at scale 0.8, 0, 100 once a 1000 x 1000 box is measured", () => {
     const drawing = { width: 2000, height: 1000 };
     const box = { width: 1000, height: 1000 };
 
     expect(viewportReducer(initialViewport(drawing), { type: "measured", box })).toEqual({
       drawing,
       box,
-      transform: { scale: 0.5, x: 0, y: 250 },
+      transform: { scale: 0.8, x: 0, y: 100 },
       fitted: true,
     });
   });

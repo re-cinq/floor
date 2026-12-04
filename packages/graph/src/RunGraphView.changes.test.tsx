@@ -215,4 +215,24 @@ describe("RunGraphView change marking", () => {
 
     expect(drawnNodeIds(container)).toEqual(["a", "done"]);
   });
+
+  it("keeps b drawn and a|done|success undrawn until the new layout resolves when b is dropped from a to b to done", async () => {
+    const before = markerLine({
+      entry: "a",
+      nodeIds: ["a", "b", "done"],
+      edges: [
+        ["a", "b", "success"],
+        ["b", "done", "success"],
+      ],
+    });
+    const after = markerLine({ entry: "a", nodeIds: ["a", "done"], edges: [["a", "done", "success"]] });
+
+    const { container, rerender } = await renderGraph(<RunGraphView definition={before} />);
+    rerender(<RunGraphView definition={after} />);
+
+    expect({ drawn: drawnNodeIds(container), newLine: container.querySelector('[data-edge="a|done|success"]') }).toEqual({
+      drawn: ["a", "b", "done"],
+      newLine: null,
+    });
+  });
 });

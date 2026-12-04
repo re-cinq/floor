@@ -7,6 +7,12 @@ const STATION_MARGIN = 2;
 type Station = ElkLayout["nodes"][number];
 type Edge = ElkLayout["edges"][number];
 type EdgePair = { edge: string; beside: string };
+type CrossingPair = { edge: string; crosses: string };
+/** An edge with its path's stretches, parsed once. */
+type RoutedEdge = { edge: Edge; stretches: Bounds[] };
+type TurnExcess = { edge: string; extra: number };
+/** A point, or a move or step between two points, on the drawing. */
+type Vector = { across: number; down: number };
 interface Bounds {
   left: number;
   right: number;
@@ -42,14 +48,131 @@ export function tinyTurns(layout: ElkLayout, minimum: number): { edge: string; l
 
 /** Lists each pair of different edges whose parallel stretches run closer than the minimum gap. */
 export function linesAlongside(layout: ElkLayout, minGap: number): EdgePair[] {
-  return layout.edges.flatMap((edge, index) => besideLaterEdges(edge, layout.edges.slice(index + 1), minGap));
+  const routed = routedEdgesOf(layout.edges, segmentsOf);
+
+  return routed.flatMap((one, index) => besideLaterEdges(one, routed.slice(index + 1), minGap));
+}
+
+/** Lists each point where two different edges' orthogonal paths cross; the edge is the earlier one in the layout, crosses the later one. */
+export function crossingsOf(layout: ElkLayout): CrossingPair[] {
+  const routed = routedEdgesOf(layout.edges, mergedStretchesOf);
+
+  return routed.flatMap((one, index) => crossedLaterEdges(one, routed.slice(index + 1)));
+}
+
+/** Lists each edge whose orthogonal path turns more often than the fewest an orthogonal path needs between its ends. */
+export function uselessTurnsOf(layout: ElkLayout): TurnExcess[] {
+  return layout.edges.flatMap((edge) => {
+    const corners = turningCornersOf(cornersOf(edge));
+    if (corners.length < 2) return [];
+    const extra = corners.length - 2 - fewestTurnsBetween(corners);
+
+    return extra > 0 ? [{ edge: edgeKeyOf(edge), extra }] : [];
+  });
+}
+
+/** Lists the key of each edge whose path is more than one straight segment. */
+export function bentEdgesOf(layout: ElkLayout): string[] {
+  const bent = layout.edges.filter(isBent);
+
+  return bent.map(edgeKeyOf);
+}
+
+/** Whether the edge's path is more than one straight segment. */
+function isBent(edge: Edge): boolean {
+  return turningCornersOf(cornersOf(edge)).length > 2;
+}
+
+/** The path's ends and the corners where it changes direction; repeated points and straight-on midpoints are not turns. */
+function turningCornersOf(corners: Vector[]): Vector[] {
+  const distinct = corners.filter(
+    (corner, index) => index === 0 || corner.across !== corners[index - 1].across || corner.down !== corners[index - 1].down,
+  );
+
+  return distinct.filter((corner, index) => {
+    const isEnd = index === 0 || index === distinct.length - 1;
+    if (isEnd) return true;
+    const arriving = stepBetween(distinct[index - 1], corner);
+    const leaving = stepBetween(corner, distinct[index + 1]);
+
+    return arriving.across !== leaving.across || arriving.down !== leaving.down;
+  });
+}
+
+/** The fewest turns a path needs to leave along its first move and arrive along its last. */
+function fewestTurnsBetween(corners: Vector[]): number {
+  const first = corners[0];
+  const last = corners[corners.length - 1];
+  const leave = stepBetween(first, corners[1]);
+  const arrive = stepBetween(corners[corners.length - 2], last);
+  const offset = { across: last.across - first.across, down: last.down - first.down };
+  const alignment = alongStep(leave, arrive);
+
+  const reachSideways = alongStep(offset, { across: leave.down, down: leave.across });
+
+  if (alignment < 0) return reachSideways === 0 ? 4 : 2;
+
+  const reachAlongLeave = alongStep(offset, leave);
+
+  if (alignment === 0) return fewestTurnsToPerpendicular(reachAlongLeave, alongStep(offset, arrive));
+
+  if (reachAlongLeave <= 0) return 4;
+
+  return reachSideways === 0 ? 0 : 2;
+}
+
+/** One turn when both the first and the last move head toward the end, else three. */
+function fewestTurnsToPerpendicular(reachAlongLeave: number, reachAlongArrive: number): number {
+  return reachAlongLeave > 0 && reachAlongArrive > 0 ? 1 : 3;
+}
+
+/** The direction, as -1, 0 or 1 along each axis, of the move from one point to another. */
+function stepBetween(from: Vector, to: Vector): Vector {
+  return { across: Math.sign(to.across - from.across), down: Math.sign(to.down - from.down) };
+}
+
+/** How far the vector reaches in the direction of the step; negative when it points away. */
+function alongStep(vector: Vector, step: Vector): number {
+  return vector.across * step.across + vector.down * step.down;
+}
+
+/** One pair per point where the edge crosses a later edge. */
+function crossedLaterEdges(one: RoutedEdge, laterEdges: RoutedEdge[]): CrossingPair[] {
+  return laterEdges.flatMap((later) =>
+    Array.from({ length: crossingPointsBetween(one.stretches, later.stretches) }, () => ({ edge: edgeKeyOf(one.edge), crosses: edgeKeyOf(later.edge) })),
+  );
+}
+
+/** Each edge paired with its stretches, so a pairwise check parses every path once. */
+function routedEdgesOf(edges: Edge[], stretchesOf: (edge: Edge) => Bounds[]): RoutedEdge[] {
+  return edges.map((edge) => ({ edge, stretches: stretchesOf(edge) }));
+}
+
+/** One bounding box per turn-to-turn stretch, straight-on midpoints folded away. */
+function mergedStretchesOf(edge: Edge): Bounds[] {
+  return stretchesBetween(turningCornersOf(cornersOf(edge)));
+}
+
+/** Counts the horizontal stretches of either path that run strictly through a vertical stretch of the other. */
+function crossingPointsBetween(first: Bounds[], second: Bounds[]): number {
+  return flatCrossingsOfUpright(first, second) + flatCrossingsOfUpright(second, first);
+}
+
+/** Counts the flat and upright stretch pairs that cross. */
+function flatCrossingsOfUpright(flats: Bounds[], uprights: Bounds[]): number {
+  return flats.flatMap((flat) => uprights.filter((upright) => horizontalCrossesVertical(flat, upright))).length;
+}
+
+/** A flat stretch whose span holds the upright stretch's column strictly inside, at a height strictly inside the upright's span. */
+function horizontalCrossesVertical(flat: Bounds, upright: Bounds): boolean {
+  return isHorizontal(flat) && flat.left < upright.left && upright.left < flat.right && upright.top < flat.top && flat.top < upright.bottom;
 }
 
 /** The pairs of the edge with each later edge that runs alongside it. */
-function besideLaterEdges(edge: Edge, laterEdges: Edge[], minGap: number): EdgePair[] {
-  const neighbours = laterEdges.filter((later) => runsAlongside(segmentsOf(edge), segmentsOf(later), minGap));
+function besideLaterEdges(one: RoutedEdge, laterEdges: RoutedEdge[], minGap: number): EdgePair[] {
+  const neighbours = laterEdges.filter((later) => runsAlongside(one.stretches, later.stretches, minGap));
 
-  return neighbours.map((later) => ({ edge: edgeKeyOf(edge), beside: edgeKeyOf(later) }));
+  return neighbours.map((later) => ({ edge: edgeKeyOf(one.edge), beside: edgeKeyOf(later.edge) }));
 }
 
 /** True when a horizontal or a vertical stretch of one path runs closer than the gap to a parallel stretch of the other, over a shared span. */
@@ -102,15 +225,24 @@ function stationsCrossedBy(edge: Edge, stations: Station[]): Station[] {
 }
 
 /** One bounding box per straight stretch of the edge's path. */
-function segmentsOf({ d }: Edge): Bounds[] {
-  const coordinates = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
-  const corners = Array.from({ length: coordinates.length / 2 }, (slot, index) => ({ across: coordinates[index * 2], down: coordinates[index * 2 + 1] }));
+function segmentsOf(edge: Edge): Bounds[] {
+  return stretchesBetween(cornersOf(edge));
+}
 
+/** One bounding box per stretch between consecutive corners. */
+function stretchesBetween(corners: Vector[]): Bounds[] {
   return corners.slice(1).map((end, index) => {
     const start = corners[index];
 
     return { left: Math.min(start.across, end.across), right: Math.max(start.across, end.across), top: Math.min(start.down, end.down), bottom: Math.max(start.down, end.down) };
   });
+}
+
+/** The points an edge's path passes through, in order. */
+function cornersOf({ d }: Edge): Vector[] {
+  const coordinates = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+
+  return Array.from({ length: coordinates.length / 2 }, (slot, index) => ({ across: coordinates[index * 2], down: coordinates[index * 2 + 1] }));
 }
 
 function labelBoxOf({ labelBox }: Edge): Bounds {

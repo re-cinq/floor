@@ -2,10 +2,22 @@ import { describe, it, expect } from "vitest";
 import { IDENTITY, fitTransform, keepInView, panBy, revealArea, zoomAt } from "./viewport";
 
 describe("fitTransform", () => {
-  it("scales a 2000 x 1000 drawing to 0.5 and centers it vertically in a 1000 x 1000 box", () => {
+  it("stops a 2000 x 1000 drawing at scale 0.8, flush left and centered vertically in a 1000 x 1000 box", () => {
     expect(
       fitTransform({ width: 2000, height: 1000 }, { width: 1000, height: 1000 }),
-    ).toEqual({ scale: 0.5, x: 0, y: 250 });
+    ).toEqual({ scale: 0.8, x: 0, y: 100 });
+  });
+
+  it("stops a 1000 x 2000 drawing at scale 0.8, centered horizontally and flush top in a 1000 x 1000 box", () => {
+    expect(
+      fitTransform({ width: 1000, height: 2000 }, { width: 1000, height: 1000 }),
+    ).toEqual({ scale: 0.8, x: 100, y: 0 });
+  });
+
+  it("shrinks a 1000 x 500 drawing to scale 0.9, flush left and centered vertically in a 900 x 900 box", () => {
+    expect(
+      fitTransform({ width: 1000, height: 500 }, { width: 900, height: 900 }),
+    ).toEqual({ scale: 0.9, x: 0, y: 225 });
   });
 
   it("keeps a 400 x 200 drawing at scale 1 and centers it in a 1000 x 1000 box", () => {

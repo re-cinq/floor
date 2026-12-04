@@ -11,7 +11,6 @@ import { markerOf } from "./graph-markers";
 import type { KeyboardCursor } from "./use-keyboard-cursor";
 import GraphNode from "./GraphNode";
 import type { RemovedStation } from "./metro/removed-stations";
-import { NODE_HEIGHT } from "./run-graph-geometry";
 import styles from "./run-graph.module.css";
 
 export interface DescribedNode {
@@ -182,7 +181,7 @@ function GraphNodes(props: GraphSvgProps) {
 
 /** A station the latest layout dropped, fading out where it stood. */
 function RemovedStationGhost({ node, model }: RemovedStation) {
-  return <GraphNode node={node} model={model} height={NODE_HEIGHT} isTerminal={false} removed />;
+  return <GraphNode node={node} model={model} height={node.height} isTerminal={false} removed />;
 }
 
 function GraphStation({
@@ -199,7 +198,7 @@ function GraphStation({
       <GraphNode
         node={node}
         model={model}
-        height={NODE_HEIGHT}
+        height={node.height}
         isTerminal={!laid.nodesWithOutgoing.has(node.id)}
         selected={node.id === selectedNodeId}
         isUnreachable={marks.unreachable.has(node.id)}

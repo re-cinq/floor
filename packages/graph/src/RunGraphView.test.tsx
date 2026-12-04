@@ -7,9 +7,8 @@ import RunGraphView from "./RunGraphView";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { markerLine } from "./metro/line.fixtures";
 import { nodeTitle } from "./node-tooltip";
-import { cardWidthOf } from "./run-graph-geometry";
 import { edgeEl, labelOf, LAYOUT_WAIT, nodeEl, renderGraph } from "./run-graph.test-helpers";
-import { codeReviewDefinition, featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
+import { singleReviewDefinition, featurePlanningDefinition, implementationDefinition } from "./definition.fixtures";
 
 function Selectable({ definition }: { definition: AssemblyLineDefinition }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -31,17 +30,17 @@ function roundedTransformOf(container: HTMLElement) {
   return roundedToHundredths(transform);
 }
 
-const waitForFittedView = (container: HTMLElement) => waitFor(() => expect(roundedTransformOf(container)).toBe("translate(0 41.99) scale(0.68)"));
+const waitForFittedView = (container: HTMLElement) => waitFor(() => expect(roundedTransformOf(container)).toBe("translate(0 70) scale(0.8)"));
 
 
 describe("RunGraphView", () => {
   it("draws every node and one connector per outcome, even when outcomes lead to the same node", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
 
     expect([container.querySelectorAll("[data-node]").length, container.querySelectorAll("[data-edge]").length]).toEqual([2, 3]);
   });
 
-  it("draws a card as wide as its full title when the station id is long", async () => {
+  it("draws a card 288 wide, its full title rounded up to the 24 px grid, when the station id is long", async () => {
     const stationId = "reviewTheWholeChangesetCarefully";
     const title = nodeTitle(stationId);
     const definition = markerLine({ entry: stationId, nodeIds: [stationId, "done"], edges: [[stationId, "done", "success"]], kind: "agent" });
@@ -49,20 +48,13 @@ describe("RunGraphView", () => {
     const card = nodeEl(container, stationId);
 
     expect({ width: card.querySelector("rect")?.getAttribute("width"), title: card.querySelector("text")?.textContent }).toEqual({
-      width: String(cardWidthOf(title)),
+      width: "288",
       title,
     });
   });
 
-  it("draws every station card 60 tall, even review with three outcomes", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
-    const boxHeights = [...container.querySelectorAll("[data-shape='card']")].map((card) => card.querySelector("rect")?.getAttribute("height"));
-
-    expect(boxHeights).toEqual(["60"]);
-  });
-
   it("draws done, a marker, as a terminal dot with no card rect, and review, an agent, as a card", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
     const shapeOf = (id: string) => ({
       shape: nodeEl(container, id).getAttribute("data-shape"),
       rects: [...nodeEl(container, id).querySelectorAll("rect")].filter((rect) => !rect.closest("[data-badge]")).length,
@@ -75,7 +67,7 @@ describe("RunGraphView", () => {
   });
 
   it("captions the done terminal dot with its title and draws its ring and core", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
     const terminal = nodeEl(container, "done");
     const texts = [...terminal.querySelectorAll("text")].filter((text) => !text.closest("[data-badge]")).map((text) => text.textContent);
 
@@ -83,7 +75,7 @@ describe("RunGraphView", () => {
   });
 
   it("draws review to done as three connectors keyed, toned and labelled by their outcome", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
     const drawn = [...container.querySelectorAll("[data-edge]")].map((edge) => {
       const key = edge.getAttribute("data-edge") ?? "";
 
@@ -98,7 +90,7 @@ describe("RunGraphView", () => {
   });
 
   it("shows the review card as its title Review over its kind agent, with no outcome list", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
     const cardTexts = [...nodeEl(container, "review").querySelectorAll("text")].filter((text) => !text.closest("[data-badge]")).map((text) => text.textContent);
 
     expect(cardTexts).toEqual(["Review", "agent"]);
@@ -130,21 +122,21 @@ describe("RunGraphView", () => {
   });
 
   it("names each node with its family, what it wears and its outcomes, so meaning does not rest on color", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
 
     expect(nodeEl(container, "review").getAttribute("aria-label")).toBe("review, agent, the line starts here, outcomes: success, changes_requested, failed");
   });
 
   it("describes the whole drawing to a screen reader as one picture with the line's name", async () => {
-    render(<RunGraphView definition={codeReviewDefinition} />);
+    render(<RunGraphView definition={singleReviewDefinition} />);
 
     expect(await screen.findByRole("img", { name: "Assembly line graph: code-review" }, LAYOUT_WAIT)).toBeTruthy();
   });
 
   it("wears a badge for the entry, the exit, a fan-out, an outside start event and a problem", async () => {
     const flagged: AssemblyLineDefinition = {
-      ...codeReviewDefinition,
-      nodes: [{ id: "review", type: "agent", fanout: { over: "files", to: "done" }, outsideStart: "pr.opened", hasProblem: true }, codeReviewDefinition.nodes[1]],
+      ...singleReviewDefinition,
+      nodes: [{ id: "review", type: "agent", fanout: { over: "files", to: "done" }, outsideStart: "pr.opened", hasProblem: true }, singleReviewDefinition.nodes[1]],
     };
     const { container } = await renderGraph(<RunGraphView definition={flagged} />);
     const words = (id: string) => [...nodeEl(container, id).querySelectorAll("[data-badge] text")].map((word) => word.textContent);
@@ -153,7 +145,7 @@ describe("RunGraphView", () => {
   });
 
   it("files the review node under agent and the done node under marker, and lists only those families in the legend", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
 
     expect({
       review: nodeEl(container, "review").getAttribute("data-family"),
@@ -163,26 +155,26 @@ describe("RunGraphView", () => {
   });
 
   it("says so when the line has no nodes", async () => {
-    render(<RunGraphView definition={{ ...codeReviewDefinition, nodes: [], edges: [] }} />);
+    render(<RunGraphView definition={{ ...singleReviewDefinition, nodes: [], edges: [] }} />);
 
     expect(screen.getByText("This assembly line has no nodes to draw.")).toBeTruthy();
   });
 
   it("draws the graph at its natural size instead of scaling it to the panel", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
     const svg = container.querySelector("svg[role='img']");
 
     expect([Number(svg?.getAttribute("width")) > 0, Number(svg?.getAttribute("height")) > 0]).toEqual([true, true]);
   });
 
   it("draws the node review of code-review inside the Graph viewport", async () => {
-    render(<RunGraphView definition={codeReviewDefinition} />);
+    render(<RunGraphView definition={singleReviewDefinition} />);
 
     expect(within(await screen.findByRole("group", { name: "Graph viewport" }, LAYOUT_WAIT)).getByRole("group", { name: /^review,/ })).toBeTruthy();
   });
 
-  it("draws three toned out-ports on review and one grey in-port on done for code review", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+  it("draws three toned out-ports on review and three in-ports on done for code review", async () => {
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
     const portsOf = (id: string) =>
       [...nodeEl(container, id).querySelectorAll("[data-port]")]
         .map((port) => ({ port: port.getAttribute("data-port"), tone: port.getAttribute("data-tone") }))
@@ -194,14 +186,18 @@ describe("RunGraphView", () => {
         { port: "review|done|failed:out", tone: "err" },
         { port: "review|done|success:out", tone: "ok" },
       ],
-      done: [{ port: "review|done|success:in", tone: "in" }],
+      done: [
+        { port: "review|done|changes_requested:in", tone: "in" },
+        { port: "review|done|failed:in", tone: "in" },
+        { port: "review|done|success:in", tone: "in" },
+      ],
     });
   });
 });
 
 describe("RunGraphView selection", () => {
   it("selects a node on click, pressing it and leaving the others unpressed", async () => {
-    const { container } = await renderGraph(<Selectable definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<Selectable definition={singleReviewDefinition} />);
 
     await userEvent.click(nodeEl(container, "review"));
 
@@ -222,7 +218,7 @@ describe("RunGraphView selection", () => {
   });
 
   it("selects nothing on a key other than Enter or Space", async () => {
-    const { container } = await renderGraph(<Selectable definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<Selectable definition={singleReviewDefinition} />);
 
     nodeEl(container, "review").focus();
     await userEvent.keyboard("a");
@@ -231,7 +227,7 @@ describe("RunGraphView selection", () => {
   });
 
   it("makes every node reachable by Tab", async () => {
-    const { container } = await renderGraph(<Selectable definition={codeReviewDefinition} />);
+    const { container } = await renderGraph(<Selectable definition={singleReviewDefinition} />);
 
     expect([...container.querySelectorAll("[data-node]")].map((node) => node.getAttribute("tabindex"))).toEqual(["0", "0"]);
   });
@@ -257,21 +253,21 @@ describe("RunGraphView selection", () => {
 describe("RunGraphView bringing a selected node into view", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("pans to translate(-519.04 -42.55) scale(1.66) when done, below the zoomed view, is selected", async () => {
+  it("pans to translate(-506.81 -45.31) scale(1.95) when done, right of the zoomed view, is selected", async () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
-    const { container, rerender } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
+    const { container, rerender } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
     await waitForFittedView(container);
     for (let press = 0; press < 4; press++) fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    rerender(<RunGraphView definition={codeReviewDefinition} selectedNodeId="done" />);
+    rerender(<RunGraphView definition={singleReviewDefinition} selectedNodeId="done" />);
 
-    await waitFor(() => expect(roundedTransformOf(container)).toBe("translate(-519.04 -42.55) scale(1.66)"));
+    await waitFor(() => expect(roundedTransformOf(container)).toBe("translate(-506.81 -45.31) scale(1.95)"));
   });
 });
 
 describe("RunGraphView station tooltip", () => {
   const described: AssemblyLineDefinition = {
-    ...codeReviewDefinition,
-    nodes: [{ id: "review", type: "agent", description: "An AI agent reviews the pull request." }, codeReviewDefinition.nodes[1]],
+    ...singleReviewDefinition,
+    nodes: [{ id: "review", type: "agent", description: "An AI agent reviews the pull request." }, singleReviewDefinition.nodes[1]],
   };
 
   it("shows what review does after a hover, tied to the node by aria-describedby", async () => {
@@ -287,7 +283,7 @@ describe("RunGraphView station tooltip", () => {
   });
 
   it("marks only the review to done line on failed as taken when takenEdge is review to done on failed", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} takenEdge={{ from: "review", to: "done", on: "failed" }} />);
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} takenEdge={{ from: "review", to: "done", on: "failed" }} />);
 
     expect(["review|done|success", "review|done|failed"].map((key) => edgeEl(container, key).getAttribute("data-taken"))).toEqual([null, "true"]);
   });
@@ -331,16 +327,10 @@ describe("RunGraphView station tooltip", () => {
     expect(drawn.sort()).toEqual(defined.sort());
   });
 
-  it("draws one shared end for code review's two off-path lines into done", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
-    const dotKeys = [...container.querySelectorAll("[data-exit-dot]")].map((dot) => dot.getAttribute("data-exit-dot"));
+  it("draws code review's off-path lines into done itself, with no exit dot", async () => {
+    const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
+    const portsOnDone = nodeEl(container, "done").querySelectorAll("[data-port]").length;
 
-    expect(dotKeys.sort()).toEqual(["row:0"]);
-  });
-
-  it("names the shared end of code review with the title ends the run at done", async () => {
-    const { container } = await renderGraph(<RunGraphView definition={codeReviewDefinition} />);
-
-    expect(container.querySelector("[data-exit-dot='row:0'] title")?.textContent).toEqual("ends the run at done");
+    expect({ exitDots: container.querySelectorAll("[data-exit-dot]").length, portsOnDone }).toEqual({ exitDots: 0, portsOnDone: 3 });
   });
 });

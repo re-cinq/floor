@@ -1,7 +1,7 @@
-// Small lines as test fixtures: one that retries, one that does not.
+// Lines as test fixtures: small ones that retry or do not, and real ones as lore runs them.
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 
-export const codeReviewDefinition: AssemblyLineDefinition = {
+export const singleReviewDefinition: AssemblyLineDefinition = {
   name: "code-review",
   description: "Review a pull request.",
   version: 1,
@@ -97,4 +97,57 @@ export const featurePlanningDefinition: AssemblyLineDefinition = {
   ],
 };
 
-export const builtinDefinitions: AssemblyLineDefinition[] = [codeReviewDefinition, implementationDefinition];
+/** The code-review line as lore runs it: a story review with a whole-diff fallback, 12 nodes and 28 edges, most of them off the main path. */
+export const codeReviewDefinition: AssemblyLineDefinition = {
+  name: "code-review",
+  description: "Review a pull request: tell the story the tests tell, check the implementation, the issue and the documents against it, and fall back to a whole-diff review.",
+  version: 1,
+  entry: "prepare",
+  exit: "done",
+  nodes: [
+    { id: "prepare", type: "service" },
+    { id: "tell-story", type: "agent" },
+    { id: "publish-story", type: "service" },
+    { id: "check-implementation", type: "agent" },
+    { id: "check-issue", type: "agent" },
+    { id: "publish-checks", type: "service" },
+    { id: "check-docs", type: "agent" },
+    { id: "finalize", type: "service" },
+    { id: "publish-incomplete", type: "service" },
+    { id: "review-whole", type: "agent" },
+    { id: "post-review", type: "service" },
+    { id: "done", type: "marker" },
+  ],
+  edges: [
+    { from: "prepare", to: "tell-story", on: "success" },
+    { from: "prepare", to: "publish-incomplete", on: "failed" },
+    { from: "prepare", to: "review-whole", on: "whole_diff" },
+    { from: "prepare", to: "done", on: "superseded" },
+    { from: "prepare", to: "check-docs", on: "docs_only" },
+    { from: "prepare", to: "finalize", on: "links_only" },
+    { from: "post-review", to: "done", on: "superseded" },
+    { from: "review-whole", to: "post-review", on: "success" },
+    { from: "review-whole", to: "post-review", on: "changes_requested" },
+    { from: "review-whole", to: "review-whole", on: "failed", iterationMax: 1 },
+    { from: "tell-story", to: "publish-story", on: "success" },
+    { from: "publish-story", to: "check-implementation", on: "success" },
+    { from: "check-implementation", to: "check-issue", on: "success" },
+    { from: "check-issue", to: "publish-checks", on: "success" },
+    { from: "publish-checks", to: "finalize", on: "success" },
+    { from: "publish-checks", to: "check-docs", on: "docs" },
+    { from: "check-docs", to: "finalize", on: "success" },
+    { from: "finalize", to: "post-review", on: "success" },
+    { from: "post-review", to: "done", on: "success" },
+    { from: "post-review", to: "review-whole", on: "failed", iterationMax: 1 },
+    { from: "tell-story", to: "publish-incomplete", on: "failed" },
+    { from: "publish-story", to: "publish-incomplete", on: "failed" },
+    { from: "check-implementation", to: "publish-incomplete", on: "failed" },
+    { from: "check-issue", to: "publish-incomplete", on: "failed" },
+    { from: "publish-checks", to: "publish-incomplete", on: "failed" },
+    { from: "check-docs", to: "publish-incomplete", on: "failed" },
+    { from: "finalize", to: "publish-incomplete", on: "failed" },
+    { from: "publish-incomplete", to: "review-whole", on: "always" },
+  ],
+};
+
+export const builtinDefinitions: AssemblyLineDefinition[] = [singleReviewDefinition, implementationDefinition];
