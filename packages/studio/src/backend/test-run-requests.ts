@@ -22,6 +22,7 @@ import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.j
 import type { TestLine } from "../test-run/test-line.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
+import { enforcePickedFilesOnDisk } from "./test-run-supplied-files.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
 export type TestReplayRequest = Extract<Request, { type: "test.replay" }>;
@@ -65,7 +66,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     enforce(refusal === undefined, refusal ?? "");
     enforceAnswerFits(line, visits[index].nodeId, answer);
     const { startItems } = await readRunSummary(folder);
-    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index) });
+    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index), answer });
 
     context.testRuns.set(session.id, session);
 
@@ -74,7 +75,10 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
 };
 
 function enforceAnswerFits(line: TestLine, nodeId: string, answer?: StandInAnswer): void {
-  if (answer) standInReport(line, nodeId, answer);
+  if (!answer) return;
+
+  enforcePickedFilesOnDisk(answer.files ?? {});
+  standInReport(line, nodeId, answer);
 }
 
 export const testReportHandler: Handler<TestReportRequest> = {

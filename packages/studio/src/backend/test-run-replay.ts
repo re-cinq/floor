@@ -10,7 +10,10 @@ import { visitKindOf } from "../test-run/visit-kind.js";
 import type { StudioContext } from "./requests.js";
 import { appendTimeline, readTimeline } from "./test-run-timeline.js";
 import { visitFolderOf, writeVisitInputs, writeVisitRecord } from "./test-run-visit-files.js";
-import { createRun, sessionOf, stepRun, trackStep, type RunWork, type TestRunSession } from "./test-run-session.js";
+import type { StandInAnswer } from "../test-run/stand-in-report.js";
+import { answeredReportOf } from "./test-run-answered-report.js";
+import { createRun, noteOpened, noteReported, openNextVisit, sessionOf, stepRun, trackStep, type RunWork, type TestRunSession } from "./test-run-session.js";
+import { writeSuppliedFiles } from "./test-run-supplied-files.js";
 
 export interface TestRunReplay {
   collectionDir: string;
@@ -21,14 +24,32 @@ export interface TestRunReplay {
   from: string;
   visit: string;
   copied: readonly VisitState[];
+  answer?: StandInAnswer;
 }
 
 export async function replayTestRun(context: StudioContext, replay: TestRunReplay, clock: () => Date = () => new Date()): Promise<TestRunSession> {
-  const { startItems, copied, from, visit, ...start } = replay;
-  const work = await createRun(context, { ...start, entered: {} }, { startedAt: clock(), startItems, clock, replayOf: { run: from, visit } }, (opened) => seedCopiedVisits(opened, from, copied));
+  const { startItems, copied, from, visit, answer, ...start } = replay;
+  const work = await createRun(context, { ...start, entered: {} }, { startedAt: clock(), startItems, clock, replayOf: { run: from, visit } }, (opened) => seedReplay(opened, from, copied, answer));
   void trackStep(work, stepRun(work));
 
   return sessionOf(work);
+}
+
+async function seedReplay(work: RunWork, from: string, copied: readonly VisitState[], answer?: StandInAnswer): Promise<void> {
+  await seedCopiedVisits(work, from, copied);
+  if (answer) await seedAnswer(work, answer);
+}
+
+async function seedAnswer(work: RunWork, answer: StandInAnswer): Promise<void> {
+  const { state } = work;
+  const visit = openNextVisit(work);
+  const { report, targets } = answeredReportOf(work, visit, answer);
+
+  state.visits.push(visit);
+  await noteOpened(work, visit);
+  visit.report = report;
+  await writeSuppliedFiles(targets, answer.files ?? {});
+  await noteReported(work, visit, report);
 }
 
 async function seedCopiedVisits({ run, state }: RunWork, from: string, copied: readonly VisitState[]): Promise<void> {
