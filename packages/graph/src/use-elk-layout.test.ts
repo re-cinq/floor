@@ -98,7 +98,32 @@ describe("useElkLayout", () => {
 
     await waitFor(() => expect(result.current).toBeNull(), LAYOUT_WAIT);
   });
+
+  it("runs ELK once when the layout function is ELK and rejects", async () => {
+    const single = countingDefinition();
+    await layoutWithElk(single.definition).catch(() => null);
+    const hooked = countingDefinition();
+    renderHook(() => useElkLayout(hooked.definition, undefined, layoutWithElk));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(hooked.reads()).toEqual(single.reads());
+  });
 });
+
+function countingDefinition(): { definition: AssemblyLineDefinition; reads: () => number } {
+  let reads = 0;
+  const definition: AssemblyLineDefinition = {
+    ...singleReviewDefinition,
+    get nodes(): never {
+      reads += 1;
+      throw new Error("unreadable");
+    },
+  };
+
+  return { definition, reads: () => reads };
+}
 
 async function waitForLayout(result: { current: ElkLayout | null }): Promise<void> {
   await waitFor(() => expect(result.current).not.toBeNull(), LAYOUT_WAIT);

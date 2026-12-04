@@ -16,8 +16,8 @@ export function useElkLayout(
 
   useEffect(() => {
     let isStale = false;
-    void layout(definition, size, options)
-      .catch(() => layoutWithElk(definition, size, options))
+    const attempt = layout(definition, size, options);
+    void (layout === layoutWithElk ? attempt : attempt.catch(() => layoutWithElk(definition, size, options)))
       .catch(() => null)
       .then((result) => {
       if (!isStale) setLaidOut(result);

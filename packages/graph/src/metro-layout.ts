@@ -45,14 +45,15 @@ const ESTIMATE_MARGIN = 60;
 /** The band count whose placed cards best fit the box, trying only counts where every band holds at least two main stations except the last, which holds one when the count is odd. */
 function bandCountOf(line: LineToDraw, { boxAspect, boxWidth }: ElkGraphOptions): number {
   const mostBands = Math.ceil(line.main.length / 2);
-  const estimates = [...Array(mostBands).keys()].map((index): BandEstimate => {
-    const count = index + 1;
+  const counts = [...Array(mostBands).keys()].map((index) => index + 1);
+
+  const estimateOf = (count: number): BandEstimate => {
     const { left, right, top, bottom } = grow(boundsOf([...placedInBands(line, count).values()].map(boxOf)), ESTIMATE_MARGIN);
 
     return { count, width: right - left, height: bottom - top };
-  });
+  };
 
-  return bandCountFor(estimates, { aspect: boxAspect, width: boxWidth });
+  return bandCountFor({ counts, estimateOf }, { aspect: boxAspect, width: boxWidth });
 }
 
 /** The stations placed in the given number of bands, the side stations dealt out one band after another. */
