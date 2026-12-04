@@ -3,6 +3,16 @@ import { Refusal } from "@re-cinq/floor-assembly-lines";
 import { FIXED_NOW, runScenarios } from "./assembly-run-store.fixtures.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 
+type Scenarios = ReturnType<typeof runScenarios>;
+
+async function attemptOnRun(scenarios: Scenarios, runId: string, attempt: () => Promise<unknown>) {
+  const refusal = await attempt().catch((error: unknown) => error);
+  const run = await scenarios.store().get(runId);
+  const settleEvents = (await scenarios.events().listByRun(runId)).filter((event) => event.name === "internal.run.settled");
+
+  return { refusal, run, settleCount: settleEvents.length };
+}
+
 describeOnEachStore("RunStore.report, refusing a different report", (harness) => {
   const { store, openEntryVisit } = runScenarios(harness);
 
@@ -33,19 +43,16 @@ describeOnEachStore("RunStore.cancel, on a settled run", (harness) => {
 }, { needs: ["runs", "definitions"] });
 
 describeOnEachStore("RunStore.fail, on a settled run", (harness) => {
-  const { store, events, openEntryVisit } = runScenarios(harness);
+  const scenarios = runScenarios(harness);
+  const { store, openEntryVisit } = scenarios;
 
   it("refuses failing a cancelled run and keeps its outcome, reason and one settle event", async () => {
     const { runId } = await openEntryVisit();
 
     await store().cancel(runId, "first");
-    const refusal = await store()
-      .fail(runId, "second")
-      .catch((error: unknown) => error);
-    const run = await store().get(runId);
-    const settleEvents = (await events().listByRun(runId)).filter((event) => event.name === "internal.run.settled");
+    const outcome = await attemptOnRun(scenarios, runId, () => store().fail(runId, "second"));
 
-    expect({ refusal, run, settleCount: settleEvents.length }).toMatchObject({
+    expect(outcome).toMatchObject({
       refusal: new Refusal(`run "${runId}" is already finished`),
       run: { outcome: "cancelled", reason: "first" },
       settleCount: 1,
@@ -72,6 +79,37 @@ describeOnEachStore("RunStore.report, on an unknown visit", (harness) => {
       eventsPosted: 0,
       claimablePosted: 0,
     });
+  });
+}, { needs: ["runs", "definitions"] });
+
+describeOnEachStore("RunStore.settle, on a run whose walk has not ended", (harness) => {
+  const scenarios = runScenarios(harness);
+  const { store, openEntryVisit } = scenarios;
+
+  it("refuses, leaves the run open and posts no internal.run.settled", async () => {
+    const { runId } = await openEntryVisit();
+
+    const outcome = await attemptOnRun(scenarios, runId, () => store().settle(runId));
+
+    expect(outcome).toMatchObject({
+      refusal: new Refusal(`run "${runId}" is not finished`),
+      run: { outcome: null, finishedAt: null },
+      settleCount: 0,
+    });
+  });
+}, { needs: ["runs", "definitions"] });
+
+describeOnEachStore("RunStore.settle, on a run whose walk has ended", (harness) => {
+  const { store, events, seedDigestLine } = runScenarios(harness);
+
+  it("settles the run with the walk's outcome and posts one internal.run.settled", async () => {
+    await seedDigestLine();
+    const { run: started } = await store().start({ lineId: "digest", repo: null, startItems: {} });
+
+    const run = await store().settle(started.id);
+    const settleEvents = (await events().listByRun(started.id)).filter((event) => event.name === "internal.run.settled");
+
+    expect({ run, settleCount: settleEvents.length }).toMatchObject({ run: { outcome: "success", finishedAt: FIXED_NOW }, settleCount: 1 });
   });
 }, { needs: ["runs", "definitions"] });
 

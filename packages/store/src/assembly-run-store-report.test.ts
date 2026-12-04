@@ -16,6 +16,11 @@ const REVIEW_TO_EXIT_LINE: LineBody = {
   edges: REVIEW_LINE.edges.map((edge) => (edge.from === "review" && edge.on === "success" ? { from: "review", to: "done", on: "success" } : edge)),
 };
 
+const THREE_TRIES_LINE: LineBody = {
+  ...REVIEW_LINE,
+  edges: REVIEW_LINE.edges.map((edge) => (edge.from === "review" && edge.on === "failed" ? { from: "review", to: "review", on: "failed", iterationMax: 3 } : edge)),
+};
+
 const UNATTENDED_RETRY_LINE: LineBody = {
   ...REVIEW_LINE,
   edges: REVIEW_LINE.edges.map((edge) => (edge.from === "review" && edge.on === "failed" ? { from: "review", to: "review", on: "failed", unattendedMax: 1 } : edge)),
@@ -207,6 +212,20 @@ describeOnEachStore("RunStore: failure context", (harness) => {
     const retryBrief = retry.visit.brief;
 
     expect(retryBrief.needs.previous_error).toBe("lint failed");
+  });
+
+  it("carries only the older failure as previous_failures when the latest failed visit reported no error", async () => {
+    const { runId, visitId } = await openEntryVisit(THREE_TRIES_LINE);
+
+    await store().report(visitId, { outcome: "failed", error: "lint failed" });
+    await store().openVisit(runId, "review", 2);
+    const [, secondVisit] = await store().visits(runId);
+
+    await store().report(secondVisit!.id, { outcome: "failed" });
+    const { visit } = await store().openVisit(runId, "review", 3);
+    const { previous_error: previousError, previous_failures: previousFailures } = visit.brief.needs;
+
+    expect({ previousError, previousFailures }).toEqual({ previousError: undefined, previousFailures: "lint failed" });
   });
 
   it("carries no previous_error into a fresh node's first visit", async () => {

@@ -2,20 +2,22 @@
 
 import type { Pool, PoolClient } from "pg";
 import { DefinitionsStore } from "./definitions.js";
+import { BlobsStore } from "./blobs.js";
+import { PgVisitHistory } from "./visit-history.js";
 import { unrunnableModelError } from "./clusters.js";
 import { EventStore } from "./events.js";
-import { buildWalkGraph } from "./walk-graph.js";
-import { foldBag } from "./bag.js";
-import { enforceStartArgs } from "./start-args.js";
-import { aboutRun } from "./run-args.js";
+import { RecordsStore } from "./records.js";
+import { advanceRun, announceSettled, announceStop, nextTransitionOf, settleInputFor } from "./run-advance.js";
+import { bagReaders, type BagReaders } from "./bag.js";
+import { announceStart, scheduleOfNewRun } from "./start-args.js";
 import { clearTheWayByHand, refuseBesideOpenRun } from "./reopen-run.js";
-import { deriveSubjectKey, foldLineFiles } from "./resolve.js";
-import { Refusal, VisitAlreadyOpen, endsRun, enforce, getNextTransition, isTerminalNode, nodeStartedBy, requireNode, startEventName, type Transition } from "@re-cinq/floor-assembly-lines";
+import { enforce, nodeStartedBy, type Transition } from "@re-cinq/floor-assembly-lines";
 import { runReportEffects } from "./report-effects.js";
-import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
-import { enforceFilesExist, lineToStart } from "./start-line.js";
+import { OpenVisitResolver, enforceNoOtherOpenIteration, type OpenContext, type OpenRequest } from "./open-visit.js";
+import { enforceFilesExist, prepareStart, type PreparedStart } from "./start-line.js";
+import { lineOfRun } from "./line-of-run.js";
 import { encodeRunCursor } from "./run-cursor.js";
-import { getWith, toNodeVisit, toRun, toVisit, visitsWith, withTransaction, type ListedRunRow, type Queryable, type VisitFilter } from "./rows.js";
+import { getWith, toRun, toVisit, visitsWith, withTransaction, type ListedRunRow, type Queryable, type VisitFilter } from "./rows.js";
 import {
   currentNodeOf,
   insertRun,
@@ -32,7 +34,7 @@ import {
   writeReport,
 } from "./sql.js";
 import { runMetricsSnapshot, type RunMetrics } from "./metrics-sql.js";
-import type { Item, LineBody, LineNode, Report, Run, Visit } from "./types.js";
+import type { LineBody, Report, Run, Visit } from "./types.js";
 import type { OpenVisitResult, RunStore } from "./run-store.js";
 import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 
@@ -46,13 +48,18 @@ export interface AssemblyRunStoreDeps {
 export class AssemblyRunStore implements RunStore {
   private readonly definitions: DefinitionsStore;
   private readonly openVisitResolver: OpenVisitResolver;
+  readonly bag: BagReaders["bag"];
+  readonly bagOf: BagReaders["bagOf"];
 
   constructor(private readonly deps: AssemblyRunStoreDeps) {
     this.definitions = new DefinitionsStore({ connection: deps.pool });
+    ({ bag: this.bag, bagOf: this.bagOf } = bagReaders({ runs: this, definitions: this.definitions }));
     this.openVisitResolver = new OpenVisitResolver({
-      pool: deps.pool,
+      history: new PgVisitHistory(deps.pool),
+      blobs: new BlobsStore({ connection: deps.pool }),
       definitions: this.definitions,
       now: this.now.bind(this),
+      visits: (runId) => this.visits(runId),
       bag: this.bag.bind(this),
     });
   }
@@ -66,27 +73,17 @@ export class AssemblyRunStore implements RunStore {
   }
 
   async start(input: StartRunInput): Promise<StartResult> {
-    const line = await lineToStart(this.definitions, input);
+    const prepared = await prepareStart(this.definitions, input, (files) => enforceFilesExist(this.deps.pool, files));
 
-    enforceStartArgs(line.body.args, input);
-    const entry = requireNode(line.body, input.entry ?? line.body.entry);
-
-    enforce(entry.id === line.body.entry || !isTerminalNode(line.body, entry.id), `line "${input.lineId}": node "${entry.id}" ends a run, so a run cannot start there`);
-    await enforceFilesExist(this.deps.pool, line.body.files);
-    const startItems = foldLineFiles(line.body.files, input.startItems);
-    const subjectKey = deriveSubjectKey(line.body, startItems);
-
-    return withTransaction(this.deps.pool, (client) =>
-      this.startInTransaction(client, { input: { ...input, startItems }, lineHash: line.hash, entry, subjectKey }),
-    );
+    return withTransaction(this.deps.pool, (client) => this.startInTransaction(client, prepared));
   }
 
   private async startInTransaction(client: PoolClient, prepared: PreparedStart): Promise<StartResult> {
-    const schedule = await scheduleOfNewRun(client, prepared.input);
+    const schedule = await scheduleOfNewRun(prepared.input, (runId) => runStartOf(client, runId));
     const inserted = await insertRun(client, { ...prepared.input, schedule }, { lineHash: prepared.lineHash, subjectKey: prepared.subjectKey, createdAt: this.now() });
 
     if (inserted) {
-      await this.announceStart(client, inserted, prepared.entry);
+      await announceStart(this.eventsOn(client), inserted, prepared.entry);
 
       return { run: inserted, joined: false };
     }
@@ -94,13 +91,6 @@ export class AssemblyRunStore implements RunStore {
     const existing = await openRunBySubject(client, prepared.input.repo, prepared.subjectKey!);
 
     return { run: existing!, joined: true };
-  }
-
-  private async announceStart(client: PoolClient, run: Run, entry: LineNode): Promise<void> {
-    const events = this.eventsOn(client);
-
-    await events.enqueue({ name: "internal.run.started", payload: aboutRun(run), runId: run.id });
-    await events.enqueue({ name: startEventName(entry), payload: { runId: run.id, nodeId: entry.id, iteration: 1 }, runId: run.id });
   }
 
   async get(runId: string): Promise<Run | null> {
@@ -131,39 +121,10 @@ export class AssemblyRunStore implements RunStore {
 
   private async stopInTransaction(client: PoolClient, stop: { runId: string; outcome: string; reason: string }): Promise<Run> {
     const run = await settleRun(client, { ...stop, now: this.now() });
-    const events = this.eventsOn(client);
 
-    await events.dropQueued(stop.runId);
-    await this.abortOpenVisits(client, events, stop.runId);
-    await events.enqueue({ name: "internal.run.settled", payload: aboutRun(run), runId: run.id });
+    await announceStop(this.eventsOn(client), run, await openVisitRows(client, stop.runId));
 
     return run;
-  }
-
-  private async abortOpenVisits(client: PoolClient, events: EventStore, runId: string): Promise<void> {
-    const openVisits = await openVisitRows(client, runId);
-
-    for (const visit of openVisits) {
-      await events.enqueue({
-        name: "station_run.abort",
-        payload: { visitId: visit.stationRunId },
-        dedupeKey: `station_run.abort:${visit.stationRunId}`,
-        tags: visit.dispatchTags,
-        runId,
-      });
-    }
-  }
-
-  async bag(runId: string): Promise<Record<string, Item>> {
-    const run = await this.get(runId);
-
-    enforce(run, `no run "${runId}"`);
-
-    return this.bagOf(run);
-  }
-
-  async bagOf(run: Run): Promise<Record<string, Item>> {
-    return foldBag(this.definitions, run.startItems, await this.visits(run.id));
   }
 
   async next(runId: string): Promise<Transition> {
@@ -173,23 +134,14 @@ export class AssemblyRunStore implements RunStore {
   }
 
   private async lineOf(connection: Queryable, runId: string): Promise<{ run: Run; line: LineBody }> {
-    const run = await getWith(connection, runId);
-
-    enforce(run, `no run "${runId}"`);
-    const line = await this.definitions.byHash<LineBody>("line", run.lineId, run.lineHash);
-
-    enforce(line, `line "${run.lineId}"@${run.lineHash} is gone`);
-
-    return { run, line: line.body };
+    return lineOfRun({ definitions: this.definitions, runById: (id) => getWith(connection, id) }, runId);
   }
 
   private async walkWith(connection: Queryable, runId: string): Promise<{ run: Run; line: LineBody; transition: Transition }> {
     const { run, line } = await this.lineOf(connection, runId);
-    const graph = await buildWalkGraph(this.definitions, run.lineId, line);
-    const fanOvers = new Map(line.nodes.flatMap((node) => (node.fanout ? [[node.id, node.fanout.over] as const] : [])));
-    const visits = (await visitsWith(connection, runId)).map((visit) => toNodeVisit(visit, fanOvers));
+    const visits = await visitsWith(connection, runId);
 
-    return { run, line, transition: getNextTransition(graph, visits) };
+    return { run, line, transition: await nextTransitionOf(this.definitions, { run, line, visits }) };
   }
 
   /** The node this event starts in this run's line, by its own start name or the default `node.<id>.start`; null when the event starts no node here. */
@@ -206,7 +158,7 @@ export class AssemblyRunStore implements RunStore {
     return withTransaction(this.deps.pool, async (client) => {
       const settled = await settleRun(client, settle);
 
-      await this.eventsOn(client).enqueue({ name: "internal.run.settled", payload: aboutRun(settled), runId });
+      await announceSettled(this.eventsOn(client), settled);
 
       return settled;
     });
@@ -272,50 +224,24 @@ export class AssemblyRunStore implements RunStore {
   private async reportInClient(client: PoolClient, visitId: string, report: Report, worker?: string): Promise<Visit> {
     const visit = await writeReport(client, { visitId, report, worker, now: this.now() });
 
-    await runReportEffects({ client, events: this.eventsOn(client), now: this.now(), visit, report });
+    await runReportEffects({
+      events: this.eventsOn(client),
+      records: new RecordsStore({ pool: this.deps.pool, connection: client }),
+      now: this.now(),
+      visit,
+      report,
+    });
     await this.advance(client, visit.runId, { visitId: visit.id });
 
     return visit;
   }
 
-  /** `causedBy` names the visit whose report moved the walk: every event this enqueues carries it, so a reader can tell which visit raised what. */
   private async advance(client: PoolClient, runId: string, causedBy: { visitId: string }): Promise<void> {
     // Branches of a fan-out report at the same moment: one at a time, each sees the others' reports, so exactly one of them launches the join.
     await lockRun(client, runId);
     const { run, line, transition } = await this.walkWith(client, runId);
-    const events = this.eventsOn(client);
 
-    if (run.finishedAt) return;
-
-    if (transition.kind === "launch-many") {
-      for (const branch of transition.branches) {
-        await events.enqueue({
-          name: startEventName(requireNode(line, transition.nodeId)),
-          payload: { runId, nodeId: transition.nodeId, iteration: transition.iteration, branch, causedBy },
-          runId,
-        });
-      }
-
-      return;
-    }
-
-    if (transition.kind === "launch") {
-      await events.enqueue({
-        name: startEventName(requireNode(line, transition.nodeId)),
-        payload: { runId, nodeId: transition.nodeId, iteration: transition.iteration, causedBy },
-        runId,
-      });
-
-      return;
-    }
-
-    if (endsRun(transition)) {
-      const settle = settleInputFor(runId, transition, this.now());
-
-      const settled = await settleRun(client, settle);
-
-      await events.enqueue({ name: "internal.run.settled", payload: { ...aboutRun(settled), causedBy }, runId });
-    }
+    await advanceRun({ events: this.eventsOn(client), settle: (input) => settleRun(client, input) }, { run, line, transition, now: this.now() }, causedBy);
   }
 
   async visits(runId: string, filter: VisitFilter = {}): Promise<Visit[]> {
@@ -346,36 +272,8 @@ export class AssemblyRunStore implements RunStore {
   }
 }
 
-interface PreparedStart {
-  input: StartRunInput;
-  lineHash: string;
-  entry: LineNode;
-  subjectKey: string | null;
-}
-
-function settleInputFor(runId: string, transition: Transition, now: Date): { runId: string; outcome: string; reason: string | null; now: Date } {
-  if (!endsRun(transition)) {
-    throw new Refusal(`run "${runId}" is not finished`);
-  }
-
-  const outcome = transition.kind === "finish" ? "success" : transition.outcome;
-  const reason = transition.kind === "halt" ? transition.reason : null;
-
-  return { runId, outcome, reason, now };
-}
-
-/** A run's own schedule, else the schedule of the run that started it; none when neither names one (an unknown starting run included). */
-async function scheduleOfNewRun(client: Queryable, input: StartRunInput): Promise<string | undefined> {
-  if (input.schedule !== undefined) return input.schedule;
-  if (!input.startedByRun) return undefined;
-
-  const parentStart = await runStartOf(client, input.startedByRun);
-
-  return parentStart?.kind === "schedule" ? parentStart.name : undefined;
-}
-
 async function enforceNoOtherOpenVisit(connection: Queryable, runId: string, nodeId: string, iteration: number): Promise<void> {
   const { openVisit } = await nodeVisitCount(connection, runId, nodeId);
 
-  if (openVisit && openVisit.iteration !== iteration) throw new VisitAlreadyOpen(`node "${nodeId}" already has an open visit, iteration ${openVisit.iteration}`);
+  enforceNoOtherOpenIteration(openVisit, { nodeId, iteration });
 }

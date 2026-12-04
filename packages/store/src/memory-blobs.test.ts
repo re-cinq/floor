@@ -5,7 +5,7 @@ import { createMemoryBlobState, MemoryBlobStorage } from "./memory-blobs.js";
 const now = new Date("2026-12-04T10:00:00Z");
 
 function createStorage(): BlobStorage {
-  return new MemoryBlobStorage({ state: createMemoryBlobState(), now: () => new Date(now) });
+  return new MemoryBlobStorage({ state: createMemoryBlobState(), namedBlobs: () => new Set(), now: () => new Date(now) });
 }
 
 it.each<{ handedOver: string; change: (context: { storage: BlobStorage; hash: string; putBytes: Buffer }) => Promise<void> }>([
@@ -18,18 +18,6 @@ it.each<{ handedOver: string; change: (context: { storage: BlobStorage; hash: st
   await change({ storage, hash, putBytes });
 
   expect((await storage.get(hash))!.bytes.toString()).toEqual("hello");
-});
-
-it("refuses to reap until it can tell which blobs are named, and keeps every blob", async () => {
-  const storage = createStorage();
-  const { hash } = await storage.put(Buffer.from("hello"));
-
-  const error = await storage.reapUnreferenced(new Date("2026-12-05T10:00:00Z")).catch((caught: unknown) => caught);
-
-  expect({ error, kept: (await storage.get(hash))?.bytes.toString() }).toEqual({
-    error: new Error("MemoryBlobStorage.reapUnreferenced: waits for the in-memory run store, which knows which blobs are named"),
-    kept: "hello",
-  });
 });
 
 it("returns the original createdAt from get after a caller changes the createdAt returned by get", async () => {

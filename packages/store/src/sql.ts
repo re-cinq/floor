@@ -9,6 +9,7 @@ import type { Run, Visit } from "./types.js";
 import { reopened, settled, type SettleInput } from "./run-settling.js";
 import { applyReport, type ReportWrite } from "./visit-report.js";
 import type { OpenContext } from "./open-visit.js";
+import type { OpenVisit } from "./run-advance.js";
 import type { Page, RunFilter, RunStart, StartRunInput } from "./run-shapes.js";
 
 export async function insertRun(
@@ -81,12 +82,7 @@ export async function reopenRun(client: PoolClient, runId: string): Promise<Run 
   return toRun(updated[0]);
 }
 
-export interface OpenVisitRow {
-  stationRunId: string;
-  dispatchTags: string[];
-}
-
-export async function openVisitRows(client: PoolClient, runId: string): Promise<OpenVisitRow[]> {
+export async function openVisitRows(client: PoolClient, runId: string): Promise<OpenVisit[]> {
   const { rows } = await client.query(
     `select station_run_id, input from station_runs where assembly_run_id = $1 and report is null`,
     [runId],
@@ -97,8 +93,8 @@ export async function openVisitRows(client: PoolClient, runId: string): Promise<
 
 // snake_case mirrors Postgres's own column name verbatim, a third-party shape rather than ours to rename.
 /* eslint-disable @typescript-eslint/naming-convention */
-function toOpenVisitRow(row: { station_run_id: string; input: { dispatchTags?: string[] } }): OpenVisitRow {
-  return { stationRunId: row.station_run_id, dispatchTags: row.input.dispatchTags ?? [] };
+function toOpenVisitRow(row: { station_run_id: string; input: { dispatchTags?: string[] } }): OpenVisit {
+  return { visitId: row.station_run_id, dispatchTags: row.input.dispatchTags ?? [] };
 }
 /* eslint-enable @typescript-eslint/naming-convention */
 
@@ -227,40 +223,6 @@ export async function nodeVisitCount(client: Queryable, runId: string, nodeId: s
   const visits = rows.map(toVisit);
 
   return { openVisit: visits.find((visit) => visit.report === null) ?? null, highestIteration: visits.at(0)?.iteration ?? 0 };
-}
-
-/** Whether this visit counted a model call that says what it cost: what makes its cost present rather than missing (docs/assembly_run_storage.md, "Costs"). The same reading as `CostsStore.summary`'s own missing-cost count, so the two never disagree. */
-export async function pricedCallExists(client: Queryable, visitId: string): Promise<boolean> {
-  const { rows } = await client.query(
-    `select 1 from station_run_records
-     where station_run_id = $1 and kind = 'llm_call' and body->>'costUsd' is not null
-     limit 1`,
-    [visitId],
-  );
-
-  return rows.length > 0;
-}
-
-/** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. */
-export async function claimedDispatchTags(client: Queryable, visitId: string): Promise<string[] | null> {
-  const { rows } = await client.query(
-    `select tags from events
-     where name = 'station_run.dispatch' and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null)
-     limit 1`,
-    [visitId],
-  );
-
-  return rows[0] ? (rows[0].tags as string[]) : null;
-}
-
-/** Pending agent dispatches only: one a worker has claimed is being worked on, and a service station's has nothing to do with a model provider. Never pulls a later `not_before` earlier. */
-export async function deferPendingAgentDispatches(client: Queryable, heldUntil: Date): Promise<void> {
-  await client.query(
-    `update events set not_before = greatest(not_before, $1)
-     where name = 'station_run.dispatch' and tags @> array['kind:agent']
-       and claimed_at is null and acked_at is null and dead_at is null and dropped_at is null`,
-    [heldUntil],
-  );
 }
 
 /** Serialises what follows within a transaction for one run, so work that reads the run's visits and acts on them sees every report already committed. */

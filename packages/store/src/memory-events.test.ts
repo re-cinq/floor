@@ -5,20 +5,8 @@ import { createMemoryEventState, MemoryEventStore } from "./memory-events.js";
 const now = new Date("2026-12-04T10:00:00Z");
 
 function createStore(): EventQueue {
-  return new MemoryEventStore({ state: createMemoryEventState(), now: () => now });
+  return new MemoryEventStore({ state: createMemoryEventState(), now: () => now, settledAt: () => undefined });
 }
-
-it("refuses to reap until it can tell which runs are settled, and keeps every event", async () => {
-  const store = createStore();
-  const event = await store.enqueue({ name: "node.run-1.start", payload: {}, runId: "run-1" });
-
-  const error = await store.reapSettledRunEvents(new Date("2026-12-05T10:00:00Z")).catch((caught: unknown) => caught);
-
-  expect({ error, kept: (await store.get(event.id)) !== null }).toMatchObject({
-    error: new Error("MemoryEventStore.reapSettledRunEvents: waits for the in-memory run store, which knows which runs are settled"),
-    kept: true,
-  });
-});
 
 it("hands out copies from enqueue and get, so changing one does not change the stored event", async () => {
   const store = createStore();

@@ -22,3 +22,14 @@ export function decodeRunCursor(cursor: string): RunPosition {
 
   return { createdAt, id };
 }
+
+/** A Date as Postgres writes created_at, so a memory cursor is one a Postgres cursor could be. */
+export function cursorTextOf(date: Date): string {
+  return date.toISOString().replace("T", " ").replace("Z", "+00");
+}
+
+export function dateOfCursorText(text: string): Date {
+  const [clock = "", offset = ""] = text.split(/(?=[+-]\d\d(?::\d\d)?$)/);
+
+  return new Date(`${clock.replace(" ", "T")}${/^[+-]\d\d$/.test(offset) ? `${offset}:00` : offset}`);
+}
