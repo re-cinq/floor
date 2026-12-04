@@ -97,3 +97,7 @@ export function nextVisitOf<Row extends Pick<Visit, "id" | "nodeId">>(visits: re
 export function outcomeLineOf(outcome: string | undefined, description: string | undefined): string | undefined {
   return outcome && [outcome, description].filter(Boolean).join(" · ");
 }
+
+export function folderNameOf(folder: string): string {
+  return folder.slice(folder.lastIndexOf("/") + 1);
+}

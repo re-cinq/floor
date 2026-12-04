@@ -15,7 +15,7 @@ import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
-import { latestVisitOf, visitOf } from "./test-visit-wording";
+import { folderNameOf, latestVisitOf, visitOf } from "./test-visit-wording";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
@@ -26,23 +26,25 @@ interface TestRunScreenProps {
   barActions: HTMLElement | null;
   selectedVisit: string | undefined;
   onSelectVisit: (visit: string | undefined) => void;
+  onReplayed: (run: string) => void;
+  onOpenRun: (run: string) => void;
 }
 
-export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit }: TestRunScreenProps) {
+export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit, onReplayed, onOpenRun }: TestRunScreenProps) {
   const closeVisit = () => onSelectVisit(undefined);
   useCloseOnEscape(closeVisit);
-  const { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder } = useTestRun(controls, run);
+  const { state, refusal, report, sendEvent, cancel, replay, openRunFolder, openVisitFolder } = useTestRun(controls, run);
   useSelectWaitingVisit(state, selectedVisit, onSelectVisit);
 
   return (
     <div className={`${styles.screen} ${styles.testRun}`}>
-      <RunTitle lineId={line.id} state={state} cancel={cancel} />
+      <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} />
       <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
       <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
       {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
       <RunBag state={state} />
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit) => replay(visit, onReplayed)} />
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
@@ -83,14 +85,15 @@ interface SelectedVisitInspectorProps {
   sendEvent: SendEvent;
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
+  onRunAgain: ((visit: string) => void) | undefined;
 }
 
-function SelectedVisitInspector({ line, run, state, selectedVisit, controls, report, sendEvent, onSelectVisit, onClose }: SelectedVisitInspectorProps) {
+function SelectedVisitInspector({ line, run, state, selectedVisit, controls, report, sendEvent, onSelectVisit, onClose, onRunAgain }: SelectedVisitInspectorProps) {
   const visit = visitOf(state, selectedVisit);
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
   const answering = answeringFor(state, visit, station?.station, { report, sendEvent, listFolder: controls?.listFolder });
 
-  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} answering={answering} />;
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} onRunAgain={onRunAgain} answering={answering} />;
 }
 
 function answeringFor(state: TestReadResult | undefined, visit: TestReadResult["visits"][number] | undefined, stationId: string | undefined, tools: AnsweringTools) {
@@ -100,15 +103,27 @@ function answeringFor(state: TestReadResult | undefined, visit: TestReadResult["
   return answeringOf({ visitId, stationId, actions }, tools);
 }
 
-function RunTitle({ lineId, state, cancel }: { lineId: string; state: TestReadResult | undefined; cancel: () => void }) {
+function RunTitle({ lineId, state, cancel, onOpenRun }: { lineId: string; state: TestReadResult | undefined; cancel: () => void; onOpenRun: (run: string) => void }) {
   const status = runStatus(state);
 
   return (
     <header className={styles.runTitle}>
       <h1>{lineId} test run</h1>
       {state && status && <span role="status" className={styles.statusPill} data-tone={statusTone(state)}>{status}</span>}
+      <ReplayOrigin replayOf={state?.replayOf} onOpenRun={onOpenRun} />
       {isInProgress(state?.status) && <button onClick={cancel}>Cancel</button>}
     </header>
+  );
+}
+
+function ReplayOrigin({ replayOf, onOpenRun }: { replayOf: { run: string; visit: string } | undefined; onOpenRun: (run: string) => void }) {
+  if (!replayOf) return null;
+
+  return (
+    <p>
+      Replayed from {replayOf.visit} of{" "}
+      <button type="button" onClick={() => onOpenRun(replayOf.run)}>{folderNameOf(replayOf.run)}</button>
+    </p>
   );
 }
 

@@ -3,9 +3,8 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { contextOver } from "./agent-run.fixtures.js";
 import { EVENT_REVIEW_COLLECTION, PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
-import { RUN_FOLDER, SLEEPS_THEN_WRITES, startedReviewLoop, changedFrame, startReviewLoopOnTides, withTestRunSetup, WRITES_DRAFT, type TestRunSetup } from "./test-run-session.fixtures.js";
+import { RUN_FOLDER, SLEEPS_THEN_WRITES, startedReviewLoop, changedFrame, withRegisteredReviewLoop, WRITES_DRAFT } from "./test-run-session.fixtures.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
-import type { TestRunSession } from "./test-run-session.js";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 import { closeStartedStudios, collectionOnDisk, withFakeClaude } from "./studio.fixtures.js";
@@ -240,17 +239,3 @@ describe("a test run the studio does not have", () => {
     expect(await answerFrame(JSON.stringify(request), IDLE_CONTEXT)).toEqual({ id: "q1", type: "refused", reason: "there is no test run no-such-run" });
   });
 });
-
-async function withRegisteredReviewLoop(
-  body: (setup: TestRunSetup, session: TestRunSession) => Promise<void>,
-  files: Parameters<typeof withTestRunSetup>[2] = REVIEW_LOOP_COLLECTION,
-) {
-  await withTestRunSetup(WRITES_DRAFT, async (setup) => {
-    const { testRuns } = setup.context;
-    const session = await startReviewLoopOnTides(setup);
-
-    testRuns.set(session.id, session);
-    await session.idle();
-    await body(setup, session);
-  }, files);
-}

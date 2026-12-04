@@ -25,6 +25,7 @@ export function pastStateOf(folder: string, summary: RunSummary, timeline: Timel
     lineId: summary.line,
     status: settled ? summary.status : "stopped",
     ...(settled && summary.ending && { ending: summary.ending }),
+    ...(summary.replayOf && { replayOf: summary.replayOf }),
     visits,
     actions: {},
     ...(line && { bag: bagEntriesOf({ line, startItems: summary.startItems, visits }) }),

@@ -33,18 +33,25 @@ interface VisitInspectorProps {
   visits: readonly VisitRow[];
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
+  onRunAgain?: (visit: string) => void;
   answering?: Answering;
 }
 
-export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose, answering }: VisitInspectorProps) {
+export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose, onRunAgain, answering }: VisitInspectorProps) {
   const answer = useVisitAnswer(controls, run, visit?.id ?? "");
   if (!visit || !station || !answer) return null;
 
   return (
-    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} onClose={onClose}>
+    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} actions={<RunAgain visit={visit.id} onRunAgain={onRunAgain} />} onClose={onClose}>
       <InspectorBody controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} />
     </InspectorSheet>
   );
+}
+
+function RunAgain({ visit, onRunAgain }: { visit: string; onRunAgain: ((visit: string) => void) | undefined }) {
+  if (!onRunAgain) return null;
+
+  return <button type="button" onClick={() => onRunAgain(visit)}>Run again from here</button>;
 }
 
 interface InspectorBodyProps {

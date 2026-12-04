@@ -10,9 +10,15 @@ export interface TestRunState {
   lineId: string;
   status: "running" | "waiting" | "settled" | "stopped";
   ending?: TestRunEnding;
+  replayOf?: ReplaySource;
   visits: DispatchedVisit[];
   actions: Record<string, StandInAction[]>;
   bag?: BagEntry[];
+}
+
+export interface ReplaySource {
+  run: string;
+  visit: string;
 }
 
 export type DispatchedVisit = VisitState & { dispatch?: DispatchStatus };

@@ -7,18 +7,22 @@ import type { FolderListing } from "../folder-listing.js";
 import type { Request, VisitDetail } from "../protocol.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
+import { replayRefusalOf } from "../test-run/replay-walk.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readPastRun } from "./past-test-run-state.js";
 import { rememberLastTest } from "./last-tests.js";
 import { enforceAbsolute, isFolder } from "./test-run-folder.js";
 import { readTestLine } from "./read-test-line.js";
+import { readRunSummary } from "./test-run-timeline.js";
 import { snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
+import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
+export type TestReplayRequest = Extract<Request, { type: "test.replay" }>;
 export type TestReportRequest = Extract<Request, { type: "test.report" }>;
 export type TestCancelRequest = Extract<Request, { type: "test.cancel" }>;
 export type TestReadRequest = Extract<Request, { type: "test.read" }>;
@@ -37,6 +41,30 @@ export const testStartHandler: Handler<TestStartRequest> = {
     context.testRuns.set(session.id, session);
     // Remembering is a convenience, the run has started.
     await rememberLastTest(context.collectionDir, line, { workspace, entered }).catch(() => undefined);
+
+    return { run: session.id, folder: session.state().folder };
+  },
+};
+
+export const testReplayHandler: Handler<TestReplayRequest> = {
+  type: "test.replay",
+  handle: async (context, { run, visit }) => {
+    const { status, visits, lineId, folder } = await runStateOf(context, run);
+
+    enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
+
+    const line = await readTestLine(context.collectionDir, lineId);
+    const index = visits.findIndex(({ id }) => id === visit);
+
+    enforce(index !== -1, `run ${run} has no visit ${visit}`);
+
+    const refusal = replayRefusalOf(line, visits, index);
+
+    enforce(refusal === undefined, refusal ?? "");
+    const { startItems } = await readRunSummary(folder);
+    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index) });
+
+    context.testRuns.set(session.id, session);
 
     return { run: session.id, folder: session.state().folder };
   },

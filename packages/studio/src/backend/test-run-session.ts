@@ -16,7 +16,7 @@ import { bagEntriesOf } from "../test-run/run-bag.js";
 import { waitingActionsOf } from "../test-run/stand-in-actions.js";
 import { nodeAt, stationAt } from "../test-run/test-line.js";
 import { modeOf, type TimelineEntry } from "../test-run/timeline.js";
-import { enforceVisitIn, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
+import { enforceVisitIn, type ReplaySource, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
 import { visitRecordOf } from "../test-run/visit-record.js";
 import { visitKindOf, waitsForAnswer } from "../test-run/visit-kind.js";
@@ -54,7 +54,7 @@ export interface TestRunSession {
   reportFromWorker(floorVisitId: string, answer: StandInAnswer, worker?: string): Promise<void>;
 }
 
-interface RunWork {
+export interface RunWork {
   id: string;
   context: StudioContext;
   start: TestRunStart;
@@ -70,23 +70,30 @@ interface RunWork {
 }
 
 export async function startTestRun(context: StudioContext, start: TestRunStart, clock: () => Date = () => new Date()): Promise<TestRunSession> {
-  const { collectionDir, lineId, workspace, entered } = start;
+  const { collectionDir, lineId, entered } = start;
   const liveLine = await readTestLine(collectionDir, lineId);
   const { items: startItems, missing } = startItemsOf(liveLine, entered);
 
   enforceStartable(lineId, liveLine, missing);
 
-  const startedAt = clock();
-  const folder = await createRunFolder(workspace, runFolderName(lineId, startedAt));
-
-  const work = await openRun(context, start, { folder, startedAt, startItems, clock }).catch(async (error: unknown) => {
-    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
-    throw error;
-  });
+  const work = await createRun(context, start, { startedAt: clock(), startItems, clock });
 
   void trackStep(work, stepRun(work));
 
   return sessionOf(work);
+}
+
+export async function createRun(context: StudioContext, start: TestRunStart, created: Omit<CreatedRun, "folder">, seed?: (work: RunWork) => Promise<void>): Promise<RunWork> {
+  const folder = await createRunFolder(start.workspace, runFolderName(start.lineId, created.startedAt));
+
+  return openRun(context, start, { ...created, folder }).then(async (work) => {
+    await seed?.(work);
+
+    return work;
+  }).catch(async (error: unknown) => {
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  });
 }
 
 interface CreatedRun {
@@ -94,16 +101,17 @@ interface CreatedRun {
   startedAt: Date;
   startItems: TestRun["startItems"];
   clock: () => Date;
+  replayOf?: ReplaySource;
 }
 
 async function openRun(context: StudioContext, start: TestRunStart, created: CreatedRun): Promise<RunWork> {
-  const { folder, startedAt, startItems, clock } = created;
+  const { folder, startedAt, startItems, clock, replayOf } = created;
   const { collectionDir, lineId } = start;
   const snapshotDir = join(folder, SNAPSHOT_FOLDER);
 
   await snapshotCollection(collectionDir, folder);
   const [line, view] = await Promise.all([readTestLine(snapshotDir, lineId), readCollectionView(snapshotDir, [])]);
-  const state: RunWork["state"] = { folder, lineId, status: "running", visits: [] };
+  const state: RunWork["state"] = { folder, lineId, status: "running", ...(replayOf ? { replayOf } : {}), visits: [] };
   const run: TestRun = { line, startItems, visits: state.visits };
   const work: RunWork = { id: randomUUID(), context, start, view, run, state, clock, startedAt: startedAt.toISOString(), cancelled: false, stepping: Promise.resolve(), timelineWrites: inOrder() };
 
@@ -112,7 +120,7 @@ async function openRun(context: StudioContext, start: TestRunStart, created: Cre
   return work;
 }
 
-function sessionOf(work: RunWork): TestRunSession {
+export function sessionOf(work: RunWork): TestRunSession {
   return {
     id: work.id,
     startedAt: work.startedAt,
@@ -146,7 +154,11 @@ async function reportFromWorker(work: RunWork, floorVisitId: string, answer: Sta
 function stateOf({ state, run, context }: RunWork): TestRunState {
   const visits = state.visits.map((visit) => (visit.floorVisitId === undefined ? visit : { ...visit, dispatch: context.testFloor.dispatchOf(visit.floorVisitId) }));
 
-  return { ...state, visits, actions: waitingActionsOf(run.line, state.visits), bag: bagEntriesOf(run) };
+  return { ...state, visits, actions: actionsOf(state, run), bag: bagEntriesOf(run) };
+}
+
+function actionsOf(state: RunWork["state"], run: RunWork["run"]): TestRunState["actions"] {
+  return state.status === "settled" ? {} : waitingActionsOf(run.line, state.visits);
 }
 
 function cancelWork(work: RunWork): Promise<void> {
@@ -243,7 +255,7 @@ function acceptReport({ run, state }: RunWork, visitId: string, answer: StandInA
   return { visit, report: accepted, targets };
 }
 
-function trackStep(work: RunWork, step: Promise<void>): Promise<void> {
+export function trackStep(work: RunWork, step: Promise<void>): Promise<void> {
   work.stepping = step.catch((cause: unknown) => settleFailedRun(work, cause));
 
   return work.stepping;
@@ -265,7 +277,7 @@ async function noteThenStep(work: RunWork, reported: ReportedVisit[]): Promise<v
   return stepRun(work);
 }
 
-async function stepRun(work: RunWork): Promise<void> {
+export async function stepRun(work: RunWork): Promise<void> {
   if (work.cancelled) return settleRun(work, { outcome: "cancelled" });
 
   const transition = nextTransitionOf(work.run);

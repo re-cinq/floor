@@ -199,7 +199,7 @@ function useTestControls(connection: StudioConnection | undefined, line: string 
 function testRunControls(connection: StudioConnection | undefined): TestRunControls | undefined {
   if (!connection) return undefined;
 
-  return { cancel: (run) => connection.cancelTest(run), read: (run) => connection.readTest(run), readVisit: (run, visit) => connection.readVisit(run, visit), report: (fields) => connection.reportTest(fields), sendEvent: (fields) => connection.sendTestEvent(fields), follow: (listener) => connection.onTestChanged(listener), floorConnection: () => connection.floorConnection(), postToFloor: (text) => connection.postToFloor(text), reopened: (listener) => connection.onOpened(listener),openFolder: (path) => connection.openFolder(path), listFolder: (path) => connection.listFolder(path) };
+  return { cancel: (run) => connection.cancelTest(run), replay: (fields) => connection.replayTest(fields), read: (run) => connection.readTest(run), readVisit: (run, visit) => connection.readVisit(run, visit), report: (fields) => connection.reportTest(fields), sendEvent: (fields) => connection.sendTestEvent(fields), follow: (listener) => connection.onTestChanged(listener), floorConnection: () => connection.floorConnection(), postToFloor: (text) => connection.postToFloor(text), reopened: (listener) => connection.onOpened(listener),openFolder: (path) => connection.openFolder(path), listFolder: (path) => connection.listFolder(path) };
 }
 
 /** A test run is previewed and started over a live connection, for the selected line. */
@@ -284,12 +284,12 @@ function unloadedScreen({ connection, readError }: StudioSnapshot): ReactElement
 
 function loadedScreen(collection: CollectionView, { requestedLine, inspector, resolved, takenEdge, onSelectNode, onSelectLine, onTestLocally, testRuns, barActions, onOpenTestRun, onTestStarted, testStart, testRun, testing, selectedVisit, onSelectVisit, selectedLineKey }: Place): ReactElement {
   if (collection.lines.length === 0) return <EmptyCollection />;
-  if (resolved.line && testing) return testScreen(resolved.line, testing, { controls: testStart, runControls: testRun, barActions, onStarted: onTestStarted, selectedVisit, onSelectVisit });
+  if (resolved.line && testing) return testScreen(resolved.line, testing, { onOpenRun: onOpenTestRun, controls: testStart, runControls: testRun, barActions, onStarted: onTestStarted, selectedVisit, onSelectVisit });
   if (resolved.line) return <LineScreen line={resolved.line} node={resolved.node} takenEdge={takenEdge} inspector={{ ...inspector, skillNames: collection.skills }} onSelectNode={onSelectNode} onTestLocally={onTestLocally} testRuns={testRuns} onOpenTestRun={onOpenTestRun} onSelectLine={onSelectLine} selectedLineKey={selectedLineKey} selectedLine={resolved.edge} />;
 
   return requestedLine ? <MissingLine lineId={requestedLine} /> : <ChooseLine collection={collection} />;
 }
 
-function testScreen(line: LineView, testing: string, { controls, runControls, barActions, onStarted, selectedVisit, onSelectVisit }: { controls: TestStartControls | undefined; runControls: TestRunControls | undefined; barActions: HTMLElement | null; onStarted: (run: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string | undefined) => void }): ReactElement {
-  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} barActions={barActions} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
+function testScreen(line: LineView, testing: string, { controls, runControls, barActions, onStarted, selectedVisit, onSelectVisit, onOpenRun }: { onOpenRun: (run: string) => void; controls: TestStartControls | undefined; runControls: TestRunControls | undefined; barActions: HTMLElement | null; onStarted: (run: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string | undefined) => void }): ReactElement {
+  return testing === "new" ? <TestStartScreen line={line} controls={controls} onStarted={onStarted} /> : <TestRunScreen line={line} run={testing} controls={runControls} barActions={barActions} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} onReplayed={onStarted} onOpenRun={onOpenRun} />;
 }

@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { vi } from "vitest";
+import { z } from "zod";
 import { dirname, join } from "node:path";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
-import type { ServerFrame } from "../protocol.js";
+import { resultFrame, type ServerFrame } from "../protocol.js";
 import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { contextOver } from "./agent-run.fixtures.js";
 import { answerFrame, type StudioContext } from "./requests.js";
@@ -159,19 +160,24 @@ export async function startReviewLoop(workspace: string, context: TestRunContext
   const start = { id: "t1", type: "test.start", line: "review-loop", workspace, entered: { topic: "tides" }, permission: "acceptEdits" };
   const answer = await answerFrame(JSON.stringify(start), context);
 
-  await Promise.all([...context.testRuns.values()].map((session) => session.idle()));
+  await allRunsIdle(context);
 
   return answer;
 }
 
-/** `withTestRunSetup` over WRITES_DRAFT with XDG_CONFIG_HOME stubbed to a scratch folder, removed after `body`. */
-export async function withRememberedSetup(body: (setup: TestRunSetup & { configFolder: string }) => Promise<void>): Promise<void> {
+/** Resolves once every run the context started has idled. */
+export async function allRunsIdle(context: TestRunContext): Promise<void> {
+  await Promise.all([...context.testRuns.values()].map((session) => session.idle()));
+}
+
+/** `withTestRunSetup` over `script` (WRITES_DRAFT by default) with XDG_CONFIG_HOME stubbed to a scratch folder, removed after `body`. */
+export async function withRememberedSetup(body: (setup: TestRunSetup & { configFolder: string }) => Promise<void>, script = WRITES_DRAFT): Promise<void> {
   const configFolder = mkdtempSync(join(tmpdir(), "floor-last-tests-"));
 
   vi.stubEnv("XDG_CONFIG_HOME", configFolder);
 
   try {
-    await withTestRunSetup(WRITES_DRAFT, (setup) => body({ ...setup, configFolder }));
+    await withTestRunSetup(script, (setup) => body({ ...setup, configFolder }));
   } finally {
     rmSync(configFolder, { recursive: true, force: true });
   }
@@ -185,8 +191,31 @@ export function settleRunOnDisk(folder: string): void {
   writeFileSync(summaryFile, JSON.stringify({ ...summary, status: "settled", ending: { outcome: "finished" } }));
 }
 
-export function startedFolderOf(started: unknown): string {
-  return (started as { result: { folder: string } }).result.folder;
+const startedRun = z.object({ run: z.string(), folder: z.string() });
+
+/** The run and folder a test.start or test.replay answered with. */
+export function startedRunOf(answer: ServerFrame): z.infer<typeof startedRun> {
+  return startedRun.parse(resultFrame.parse(answer).result);
+}
+
+export function startedFolderOf(answer: ServerFrame): string {
+  return startedRunOf(answer).folder;
+}
+
+/** Starts review-loop, settles it on disk, replays it from `visit` and waits for the new run to idle. */
+export async function replayedReviewLoop(
+  { context, workspace }: Pick<TestRunSetup, "context" | "workspace">,
+  visit = "002-review-1",
+): Promise<{ oldFolder: string; run: string; folder: string }> {
+  const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
+
+  settleRunOnDisk(oldFolder);
+
+  const { run, folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit }), context));
+
+  await allRunsIdle(context);
+
+  return { oldFolder, run, folder };
 }
 
 export async function startedReviewLoop(client: Client, folder: string) {
@@ -194,7 +223,7 @@ export async function startedReviewLoop(client: Client, folder: string) {
   client.send({ id: "t1", type: "test.start", line: "review-loop", workspace: folder, entered: { topic: "tides" }, permission: "acceptEdits" });
   const started = await client.nextOfType("result");
 
-  const draftPath = join((started.result as { folder: string }).folder, "visits", "001-write-1", "outputs", "draft.md");
+  const draftPath = join(startedFolderOf(started), "visits", "001-write-1", "outputs", "draft.md");
 
   return { started, changed: await changedFrame(client, "waiting"), draftPath };
 }
@@ -205,4 +234,19 @@ export async function changedFrame(client: Client, status: TestRunState["status"
   while (changed.state.status !== status) changed = await client.nextOfType("test.changed");
 
   return changed;
+}
+
+/** `withTestRunSetup` over WRITES_DRAFT with review-loop started on tides, registered with the context and idle. */
+export async function withRegisteredReviewLoop(
+  body: (setup: TestRunSetup, session: TestRunSession) => Promise<void>,
+  files: readonly CollectionFile[] = REVIEW_LOOP_COLLECTION,
+) {
+  await withTestRunSetup(WRITES_DRAFT, async (setup) => {
+    const { testRuns } = setup.context;
+    const session = await startReviewLoopOnTides(setup);
+
+    testRuns.set(session.id, session);
+    await session.idle();
+    await body(setup, session);
+  }, files);
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAskOnReopen } from "./use-ask-on-reopen";
-import type { FloorAnswer, FloorConnection, VisitDetail, TestChangedListener, TestReadResult, TestEventFields, TestReportFields } from "@/socket/studio-connection";
+import type { FloorAnswer, FloorConnection, VisitDetail, TestChangedListener, TestReadResult, TestEventFields, TestReportFields, TestReplayFields, TestReplayResult } from "@/socket/studio-connection";
 import type { ListFolder } from "./PathPicker";
 import type { ReportVisit, SendEvent } from "./stand-in-report";
 
@@ -13,6 +13,7 @@ export interface TestRunControls {
   openFolder: (path: string) => Promise<unknown>;
   listFolder: ListFolder;
   cancel: (run: string) => Promise<unknown>;
+  replay: (fields: TestReplayFields) => Promise<TestReplayResult>;
   follow: (listener: TestChangedListener) => () => void;
   floorConnection: () => Promise<FloorConnection>;
   postToFloor: (text: string) => Promise<FloorAnswer>;
@@ -34,8 +35,9 @@ export function useTestRun(controls: TestRunControls | undefined, run: string) {
 
   const sendEvent: SendEvent = (event, payload) => showRefusal(controls?.sendEvent({ run, event, payload }));
   const cancel = () => showRefusal(controls?.cancel(run));
+  const replay = (visit: string, onReplayed: (replayed: string) => void) => showRefusal(controls?.replay({ run, visit }).then((started) => onReplayed(started.run)));
   const openRunFolder = () => state && showRefusal(controls?.openFolder(state.folder));
   const openVisitFolder = (visitId: string) => state && showRefusal(controls?.openFolder(`${state.folder}/visits/${visitId}`));
 
-  return { state, refusal, report, sendEvent, cancel, openRunFolder, openVisitFolder };
+  return { state, refusal, report, sendEvent, cancel, replay, openRunFolder, openVisitFolder };
 }
