@@ -149,4 +149,4 @@ describeOnEachStore("EventStore retention", ({ events: store, runs: runStore, de
       expect({ reaped, left: await namesLeft() }).toEqual({ reaped: 2, left: ["internal.run.started"] });
     });
   });
-});
+}, { needs: ["runs", "definitions"] });

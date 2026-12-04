@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { type EventStore, type FloorEvent } from "./events.js";
+import { type EventQueue, type FloorEvent } from "./events.js";
 import { describeOnEachStore, FIXED_NOW, fakeRunId } from "./store-harness.fixtures.js";
 
-async function enqueueFiveReviewStarts(events: EventStore): Promise<void> {
+async function enqueueFiveReviewStarts(events: EventQueue): Promise<void> {
   for (let index = 0; index < 5; index++) {
     await events.enqueue({ name: "node.review.start", payload: { index } });
   }

@@ -38,6 +38,7 @@ See [the map](../../README.md) for what sits either side of it.
   - `dropQueued` is for `cancel`.
   - `listByRun`, and `feed`, the polled feed, which pages forward by id and filters by any of `after`/`name`/`runId`/`visitId`.
   - `unclaimedDispatches` is every `station_run.dispatch` no worker has claimed in 30 minutes, a sweep's cue that no worker offers its tags.
+- `memory-events.ts` has `MemoryEventStore`, the same `EventQueue` held in memory (state from `createMemoryEventState()`); it runs the same shared suites as `EventStore`, and its `reapSettledRunEvents` waits for the in-memory run store.
 - `events-retention.ts` holds the query behind `EventStore.reapSettledRunEvents`, which deletes the events of runs settled before a cutoff (30 days, `EVENT_RETENTION_MS`), never an `internal.*` event nor one of no run.
 - `event-match.ts` and `outside-events.ts` handle events from outside the walk. Whether an event starts a line (`startsOn`) and which waiting node it answers (`answersOf`) are rules of `@re-cinq/floor-assembly-lines`; `event-match.ts` keeps the start items rendered from a payload and the run's repo. `OutsideEvents.startLines` starts every assembly line whose latest version declares the event under `start.on` (`when` is equality, `args` are templates over the payload). `answer` writes the outcome a waiting node's `reports` declares for it. `runFor` finds the run by id, or by subject and repo, a subject alone naming a run with no repo. An event whose payload names no repo starts a run with none, on an assembly line that has no `git` argument. An assembly line never starts on an internal event of its own runs.
 
@@ -96,9 +97,11 @@ The suites run in their own database, `floor_test`, created on first use. Every 
 `store-harness.fixtures.ts` lists the store implementations (Postgres today) and `describeOnEachStore` runs a suite body once per entry, titled "<suite> on <name>".
 A shared suite seeds and checks only through store methods, so an in-memory store plugs in without a test change.
 
+A suite that also needs the run or definitions store says so with `describeOnEachStore(title, body, { needs: ["runs", "definitions"] })` and runs only on implementations that provide them; without `needs` a suite uses only `events`.
+
 | Test files | Kind |
 | --- | --- |
-| `events*.test.ts` | shared suite (converted); its two concurrent-claim tests move to a Postgres-only file when the in-memory store arrives |
+| `events*.test.ts` | shared suite (converted); the event suites run on both the Postgres and the in-memory store |
 | `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `definitions`, `clusters`, `schedules`, `blobs`, `line-files`, `records`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
-| `agent-presence`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |
+| `agent-presence`, `memory-events`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |

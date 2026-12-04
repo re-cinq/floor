@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, beforeEach, describe } from "vitest";
 import { AssemblyRunStore } from "./assembly-run-store.js";
 import { DefinitionsStore } from "./definitions.js";
-import { EventStore } from "./events.js";
+import { EventStore, type EventQueue } from "./events.js";
+import { MemoryEventStore, createMemoryEventState } from "./memory-events.js";
 import type { PgPool } from "./pg.js";
 import { openTestPool } from "./test-database.js";
 
@@ -10,15 +11,23 @@ export const FIXED_NOW = new Date("2026-01-01T00:00:00Z");
 
 const RUN_ID_SEQUENCE_DIGITS = 12;
 
-export interface StoreHarness {
+/** The stores beyond the event queue, which every implementation offers; one that does not yet offer a store leaves it out. */
+interface OptionalStores {
+  runs: (now?: () => Date) => AssemblyRunStore;
+  definitions: () => DefinitionsStore;
+}
+
+export type StoreName = keyof OptionalStores;
+
+export interface StoreHarness extends Partial<OptionalStores> {
   name: string;
   open: () => Promise<void>;
   reset: () => Promise<void>;
   close: () => Promise<void>;
-  events: (now?: () => Date) => EventStore;
-  runs: (now?: () => Date) => AssemblyRunStore;
-  definitions: () => DefinitionsStore;
+  events: (now?: () => Date) => EventQueue;
 }
+
+export type StoreHarnessWith<Needs extends StoreName> = StoreHarness & Required<Pick<OptionalStores, Needs>>;
 
 function createPostgresHarness(): StoreHarness {
   let pool: PgPool;
@@ -38,11 +47,35 @@ function createPostgresHarness(): StoreHarness {
   };
 }
 
-export const storeHarnesses: StoreHarness[] = [createPostgresHarness()];
+function createMemoryHarness(): StoreHarness {
+  let state = createMemoryEventState();
 
-/** Runs `body` once per store implementation, titled "<title> on <harness name>", with that harness opened, reset before each test and closed after. */
-export function describeOnEachStore(title: string, body: (harness: StoreHarness) => void): void {
-  describe.each(storeHarnesses)(`${title} on $name`, (harness) => {
+  return {
+    name: "memory",
+    open: () => Promise.resolve(),
+    reset: () => {
+      state = createMemoryEventState();
+
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+    events: (now = () => FIXED_NOW) => new MemoryEventStore({ state, now }),
+  };
+}
+
+export const storeHarnesses: StoreHarness[] = [createPostgresHarness(), createMemoryHarness()];
+
+/** Runs `body` once per store implementation that provides every store in `needs` (none: only events), titled "<title> on <harness name>", with that harness opened, reset before each test and closed after. */
+export function describeOnEachStore<Needs extends StoreName = never>(
+  title: string,
+  body: (harness: StoreHarnessWith<Needs>) => void,
+  options: { needs: Needs[] } = { needs: [] },
+): void {
+  const providing = storeHarnesses.filter((harness): harness is StoreHarnessWith<Needs> =>
+    options.needs.every((store) => harness[store]),
+  );
+
+  describe.each(providing)(`${title} on $name`, (harness) => {
     beforeAll(harness.open);
     beforeEach(harness.reset);
     afterAll(harness.close);

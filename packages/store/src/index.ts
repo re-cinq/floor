@@ -1,6 +1,7 @@
 export { createPool, migrate, schemaVersion, type PgPool, type PoolClient } from "./pg.js";
 export {
   EventStore,
+  type EventQueue,
   type EnqueueInput,
   type FloorEvent,
   type EventStoreDeps,

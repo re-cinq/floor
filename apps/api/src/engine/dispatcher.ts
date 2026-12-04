@@ -6,7 +6,7 @@ import {
   scheduleOfTick,
   type AssemblyRunStore,
   type ClusterStore,
-  type EventStore,
+  type EventQueue,
   type FloorEvent,
   type OutsideEvent,
   type OutsideEvents,
@@ -19,7 +19,7 @@ const DEFAULT_BATCH_SIZE = 20;
 
 export interface DispatcherDeps {
   runs: AssemblyRunStore;
-  events: EventStore;
+  events: EventQueue;
   outside: OutsideEvents;
   schedules: SchedulesStore;
   clusters: ClusterStore;

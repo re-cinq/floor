@@ -9,6 +9,7 @@ import {
   DefinitionsStore,
   DispatchBriefs,
   EventStore,
+  type EventQueue,
   OutsideEvents,
   PgRunNotifier,
   RecordsStore,
@@ -26,7 +27,7 @@ export interface Deps {
   runs: AssemblyRunStore;
   definitions: DefinitionsStore;
   clusters: ClusterStore;
-  events: EventStore;
+  events: EventQueue;
   blobs: BlobsStore;
   records: RecordsStore;
   briefs: DispatchBriefs;
