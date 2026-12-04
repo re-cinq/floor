@@ -287,6 +287,34 @@ describe("AssemblyRunStore.openVisit", () => {
     expect(laterVisit.visit).toMatchObject({ resumedFrom: "sha256-archive" });
   });
 
+  it("resumes the run's last unfailed session, skipping a failed visit's, when no key is set", async () => {
+    await definitions().put("line", "digest", {
+      entry: "post",
+      exit: "done",
+      args: {},
+      nodes: [{ id: "post", station: "poster" }, { id: "done" }],
+      edges: [{ from: "post", to: "post", on: "again" }, { from: "post", to: "post", on: "failed" }, { from: "post", to: "done", on: "success" }],
+    } satisfies LineBody);
+    await definitions().put("station", "poster", {
+      kind: "agent",
+      agentDefinition: "reviewer",
+      conversation: "continue",
+      outcomes: ["success", "again", "failed"],
+      needs: [],
+      produces: [],
+    });
+    await definitions().put("agent_definition", "reviewer", REVIEWER_AGENT_DEFINITION);
+    const { run } = await store().start({ lineId: "digest", repo: null, startItems: {} });
+    const first = await store().openVisit(run.id, "post", 1);
+    await store().report(first.visit.id, { outcome: "again", sessionRef: "sha256-first" });
+    const second = await store().openVisit(run.id, "post", 2);
+    await store().report(second.visit.id, { outcome: "failed", error: "boom", sessionRef: "sha256-failed" });
+
+    const third = await store().openVisit(run.id, "post", 3);
+
+    expect(third.visit).toMatchObject({ resumedFrom: "sha256-first" });
+  });
+
   it("opens a marker node and reports success in the same step, without anyone reporting on it", async () => {
     const { opened } = await reviewSucceedsIntoRetrospective();
 

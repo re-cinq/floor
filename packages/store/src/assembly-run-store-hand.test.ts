@@ -97,6 +97,19 @@ describe("AssemblyRunStore.openVisitByHand", () => {
     expect(visits.map((visit) => visit.report?.outcome ?? null)).toEqual(["cancelled", null]);
   });
 
+  it("leaves the open run's service visit open when a person starts another node", async () => {
+    const runId = await startedPlanRun();
+
+    await store().openVisitByHand(runId, "validate", "ana");
+    await store().openVisitByHand(runId, "author", "ben");
+    const visits = await store().visits(runId);
+
+    expect(visits.map((visit) => ({ nodeId: visit.nodeId, outcome: visit.report?.outcome ?? null }))).toEqual([
+      { nodeId: "validate", outcome: null },
+      { nodeId: "author", outcome: null },
+    ]);
+  });
+
   it("records who asked on the visit it opens", async () => {
     const { opened } = await validatedByHand();
 

@@ -65,6 +65,13 @@ See [the map](../../README.md) for what sits either side of it.
   - `openVisitByHand` on a finished run reopens it (`reopenRun`, then `closeOpenVisits` on everything its settling left open) and posts `internal.run.reopened`. Another open run on its subject refuses it.
 - `resolve.ts`, `bag.ts` and `walk-graph.ts` fetch what a rule needs and hand it to `@re-cinq/floor-assembly-lines`, which holds the rule. `resolveNeeds` takes the bag item of each need from `needItemsOf` and flattens it for a brief (a file is `/blobs/<hash>`). `foldBag` fetches the `produces` of each station a visit ran and calls `bagOf`. `buildWalkGraph` fetches the kind of each station a line names and calls `walkGraphOf`. `foldLineFiles` stays here: it turns a line's own `files` into `file` items `by: "line"`, seeded into `start` before the caller's own start items, which win on a name clash.
 - `rows.ts`, `sql.ts` and `open-visit.ts` are the row mapping, the mutation and query SQL, and resolution-at-open behind the store. The SQL includes `blobHashesExist`, checked against a line's `files` before a run starts on them. Resolution-at-open covers the station, the agent definition and repo variant, needs, conversation continuation, failure context, deadline and dispatch tags.
+- Each decision about a single row is a pure function, so the store around it only loads and saves, and a second store implementation can call the same rule:
+  - `event-retry.ts`, `nextAttempt`: a failed event either waits out its backoff or, on its last allowed attempt, is dead-lettered. `EventStore.fail` reads the attempt count, calls it and updates, with no row lock.
+  - `visit-report.ts`, `applyReport`: the first report on a visit wins; the same report sent again, compared field by field, keeps the first time and worker, filling in the worker only when the first report had none; a different one is refused.
+  - `run-settling.ts`, `settled` and `reopened`: a finished run refuses a second settle; reopening clears the outcome, reason and finish time, and gives nothing for a run still open.
+  - `writeReport`, `settleRun` and `reopenRun` (`sql.ts`) lock the row (`select ... for update`), call the function, then write what it returns.
+  - A run started by another run takes that run's schedule unless it names its own (`AssemblyRunStore.start`).
+  - Filters over many rows (claims, lists, the conversation to resume, the visits a start by hand closes) stay in SQL.
 - `dispatch-brief.ts` has `DispatchBriefs.briefFor`: a visit's needs for a machine. Values come from the brief the visit froze. Files and git repos are placed from the bag through the node's `bind`, a git need at the sha the visit was promised.
 
 ### Blobs, records and costs
@@ -94,4 +101,4 @@ A shared suite seeds and checks only through store methods, so an in-memory stor
 | `events*.test.ts` | shared suite (converted); its two concurrent-claim tests move to a Postgres-only file when the in-memory store arrives |
 | `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `definitions`, `clusters`, `schedules`, `blobs`, `line-files`, `records`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
-| `agent-presence`, `event-match`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |
+| `agent-presence`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |
