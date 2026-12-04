@@ -157,6 +157,23 @@ describe("App visit Inspector of a finished review-loop run", () => {
       });
     });
   }, 20_000);
+
+  it("marks the draft file edited and shows was: the old draft path when another path is typed on 001-write-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm("001-write-1", "Visit 1, write");
+      const draft = within(inspector).getByRole("textbox", { name: "draft (file on disk)" });
+      const oldDraftPath = (draft as HTMLInputElement).value;
+
+      await userEvent.clear(draft);
+      await userEvent.type(draft, join(workspace, "other.md"));
+
+      expect({ edited: within(inspector).getByText("edited").textContent, was: within(inspector).getByText(`was: ${oldDraftPath}`).textContent }).toEqual({
+        edited: "edited",
+        was: `was: ${oldDraftPath}`,
+      });
+    });
+  }, 20_000);
 });
 
 async function finishWithFeedback(workspace: string): Promise<void> {
