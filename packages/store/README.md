@@ -106,7 +106,7 @@ A suite that also needs the run or definitions store says so with `describeOnEac
 | `blobs` (put, putArchive, get), `records`, `definitions` | shared suite (converted); run on both the Postgres and the in-memory store |
 | `blobs-reap` | Postgres only until the in-memory run store exists: it seeds runs with raw SQL |
 | `assembly-run-store*` (but the two below), `dispatch-brief`, `open-visit-fresh`, `line-files` (but its `OutsideEvents` test) | shared suite (converted); run on the Postgres store, on the in-memory one once it provides `runs` and `briefs` |
-| `assembly-run-store-read-pg` | Postgres only: the database stamps run and visit times, and some tests rewrite rows with SQL |
+| `assembly-run-store-read-pg` | Postgres only: two tests rewrite rows with SQL, to put runs within one millisecond and to order two open visits |
 | `assembly-run-store-model`, `outside-events`, `run-journal`, `clusters`, `schedules`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
 | `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `memory-definitions`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |
