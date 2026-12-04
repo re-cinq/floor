@@ -95,7 +95,7 @@ The suites run in their own database, `floor_test`, created on first use. Every 
 
 ### Shared suites
 
-`store-harness.fixtures.ts` lists the store implementations (Postgres today) and `describeOnEachStore` runs a suite body once per entry, titled "<suite> on <name>".
+`store-harness.fixtures.ts` lists the store implementations (Postgres and memory) and `describeOnEachStore` runs a suite body once per entry that provides every store the suite `needs`, titled "<suite> on <name>". The memory entry has no `runs` or `briefs` yet, so the run-store, brief, open-visit and line-file suites run on Postgres only until the in-memory run store lands.
 A shared suite seeds and checks only through store methods, so an in-memory store plugs in without a test change.
 
 A suite that also needs the run or definitions store says so with `describeOnEachStore(title, body, { needs: ["runs", "definitions"] })` and runs only on implementations that provide them; without `needs` a suite uses only `events`.
