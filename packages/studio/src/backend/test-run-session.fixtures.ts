@@ -224,12 +224,13 @@ export interface ReplayRequest {
   run: string;
   visit: string;
   answer?: StandInAnswer;
+  needs?: Record<string, string>;
 }
 
 /** Sends test.replay and returns the frame answered with the run folders it created in `workspace`. */
-export async function replayAnswerAndNewFolders({ context, workspace, run, visit, answer }: ReplayRequest) {
+export async function replayAnswerAndNewFolders({ context, workspace, run, visit, answer, needs }: ReplayRequest) {
   const foldersBefore = readdirSync(workspace);
-  const frame = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit, answer }), context);
+  const frame = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit, answer, needs }), context);
 
   return { answer: frame, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
 }

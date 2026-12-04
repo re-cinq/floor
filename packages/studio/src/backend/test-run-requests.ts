@@ -8,6 +8,7 @@ import type { Request, VisitDetail } from "../protocol.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
 import { replayRefusalOf } from "../test-run/replay-walk.js";
+import { enforceNeedsDeclared } from "../test-run/replay-needs.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readPastRun } from "./past-test-run-state.js";
@@ -52,7 +53,7 @@ export const testStartHandler: Handler<TestStartRequest> = {
 
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
-  handle: async (context, { run, visit, answer }) => {
+  handle: async (context, { run, visit, answer, needs = {} }) => {
     const { status, visits, lineId, folder } = await runStateOf(context, run);
 
     enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
@@ -66,6 +67,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
 
     enforce(refusal === undefined, refusal ?? "");
     enforceAnswerFits(line, visits[index].nodeId, answer);
+    enforceNeedsDeclared(line, visits[index].nodeId, needs);
     const { startItems } = await readRunSummary(folder);
     const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index), answer });
 
