@@ -138,13 +138,14 @@ describe("DELETE /stations/:id", () => {
 });
 
 describe("DELETE /assembly-lines/:id", () => {
-  it("refuses to archive a line with an open run", async () => {
+  it("answers 409 naming the open runs and keeps the line when it has an open run", async () => {
     await injectJson(server(), { method: "POST", url: "/assembly-lines", headers: authHeaders(), payload: MARKER_LINE_BODY });
     await injectJson(server(), { method: "POST", url: "/assembly-lines/code-review/start", headers: authHeaders(), payload: { repo: "r", startItems: {} } });
 
-    const response = await injectJson(server(), { method: "DELETE", url: "/assembly-lines/code-review", headers: authHeaders() });
+    const response = await injectJson<{ detail?: string } | null>(server(), { method: "DELETE", url: "/assembly-lines/code-review", headers: authHeaders() });
+    const kept = await injectJson(server(), { method: "GET", url: "/assembly-lines/code-review", headers: authHeaders() });
 
-    expect(response.statusCode).toBe(409);
+    expect({ status: response.statusCode, detail: response.result?.detail, kept: kept.statusCode }).toEqual({ status: 409, detail: 'line "code-review" has open runs', kept: 200 });
   });
 });
 

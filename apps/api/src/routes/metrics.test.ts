@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { setupTestServer } from "../test-server.js";
 import { SERVICE_STATION, WORK_LINE, tickDispatcherUntilIdle, workStarted } from "../test-fixtures.js";
 
-const { server, deps } = setupTestServer();
+const { server, deps, pool } = setupTestServer();
 
 async function settledRunId(): Promise<string> {
   await deps().definitions.put("station", "work", SERVICE_STATION);
@@ -25,7 +25,7 @@ async function metricsText(): Promise<string> {
 }
 
 async function backdateVisitDeadline(visitId: string, deadline: Date): Promise<void> {
-  await deps().pool.query(`update station_runs set deadline = $1 where station_run_id = $2`, [deadline, visitId]);
+  await pool().query(`update station_runs set deadline = $1 where station_run_id = $2`, [deadline, visitId]);
 }
 
 function metricValue(text: string, metric: string): number {

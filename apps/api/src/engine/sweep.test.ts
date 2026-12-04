@@ -4,7 +4,7 @@ import { setupTestServer } from "../test-server.js";
 import { SERVICE_STATION } from "../test-fixtures.js";
 import { Sweeper } from "./sweep.js";
 
-const { deps } = setupTestServer();
+const { deps, pool } = setupTestServer();
 
 const HUMAN_STATION: StationBody = { kind: "human", outcomes: ["success"], needs: [], produces: [] };
 
@@ -42,7 +42,7 @@ async function overdueVisitScenario(): Promise<{ runId: string; visit: Visit }> 
 }
 
 async function backdateVisitDeadline(visitId: string, deadline: Date): Promise<void> {
-  await deps().pool.query(`update station_runs set deadline = $1 where station_run_id = $2`, [deadline, visitId]);
+  await pool().query(`update station_runs set deadline = $1 where station_run_id = $2`, [deadline, visitId]);
 }
 
 function past(minutes: number): Date {
@@ -97,7 +97,7 @@ async function unclaimedDispatchScenario(): Promise<{ visit: Visit; dispatchId: 
 }
 
 async function backdateEventCreatedAt(eventId: string, createdAt: Date): Promise<void> {
-  await deps().pool.query(`update events set created_at = $1 where id = $2`, [createdAt, eventId]);
+  await pool().query(`update events set created_at = $1 where id = $2`, [createdAt, eventId]);
 }
 
 describe("Sweeper: unclaimed dispatches", () => {

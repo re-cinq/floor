@@ -1,5 +1,6 @@
 // Everything a route handler needs: the stores, and the config values auth and token-minting read.
 import {
+  acquireLease,
   AssemblyRunStore,
   BlobsStore,
   ClusterStore,
@@ -13,13 +14,13 @@ import {
   RecordsStore,
   RunJournal,
   SchedulesStore,
+  type Lease,
   type PgPool,
   type RunNotifier,
 } from "@floor/store";
 import type { Config } from "./config.js";
 
 export interface Deps {
-  pool: PgPool;
   config: Config;
   now: () => Date;
   runs: AssemblyRunStore;
@@ -35,6 +36,8 @@ export interface Deps {
   journal: RunJournal;
   /** Holds a connection of its own once somebody watches a run: close it when the floor stops. */
   notifier: RunNotifier;
+  /** Takes the one lease that lets a single floor instance run the loop; null while another instance holds it. */
+  acquireLease: () => Promise<Lease | null>;
   /** Answers /readyz on a connection of its own: close it when the floor stops. */
   databaseProbe: DatabaseProbe;
 }
@@ -45,7 +48,6 @@ export function buildDeps(pool: PgPool, config: Config, now: () => Date = () => 
   const events = new EventStore({ connection: pool, now });
 
   return {
-    pool,
     config,
     now,
     runs,
@@ -59,6 +61,7 @@ export function buildDeps(pool: PgPool, config: Config, now: () => Date = () => 
     costs: new CostsStore({ connection: pool }),
     schedules: new SchedulesStore({ definitions, events, now }),
     journal: new RunJournal({ pool }),
+    acquireLease: () => acquireLease(pool, config.leaseKey),
     databaseProbe: new DatabaseProbe(config.databaseUrl),
     notifier: new PgRunNotifier({ connectionString: config.databaseUrl, onError: (error) => console.error("floor live channel: lost its listening connection", error) }),
   };

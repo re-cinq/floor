@@ -1,5 +1,5 @@
 // The floor's loop (docs/assembly_run_storage.md): it runs only on the instance holding the single-instance lease, and gives up the work the moment the lease is gone.
-import { acquireLease, EVENT_RETENTION_MS, reapSettledRunEvents, type Lease, type PgPool } from "@floor/store";
+import { EVENT_RETENTION_MS, type Lease } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { Dispatcher } from "./dispatcher.js";
 import { Sweeper } from "./sweep.js";
@@ -10,13 +10,12 @@ const MS_PER_HOUR = 3_600_000;
 const REAP_AFTER_MS = HOURS_PER_DAY * MS_PER_HOUR;
 
 export interface LoopDeps {
-  pool: PgPool;
   dispatcher: Pick<Dispatcher, "tick">;
   sweeper: Pick<Sweeper, "sweep">;
   /** Absent in a loop that has nothing to reap. */
   reaper?: Chore;
   now: () => Date;
-  leaseKey: bigint;
+  acquireLease: () => Promise<Lease | null>;
   pollMs: number;
   sweepMs: number;
   onError?: (error: unknown) => void;
@@ -84,7 +83,7 @@ export class FloorLoop {
   private async ensureLease(): Promise<boolean> {
     if (this.lease && !(await this.lease.isHeld())) this.lease = null;
 
-    this.lease ??= await acquireLease(this.deps.pool, this.deps.leaseKey);
+    this.lease ??= await this.deps.acquireLease();
 
     return this.lease !== null;
   }
@@ -122,12 +121,11 @@ function isDue(last: Date | null, now: Date, everyMs: number): boolean {
 
 export function buildLoop(deps: Deps, claimedBy: string): FloorLoop {
   return new FloorLoop({
-    pool: deps.pool,
+    acquireLease: deps.acquireLease,
     dispatcher: new Dispatcher({ runs: deps.runs, events: deps.events, outside: deps.outside, schedules: deps.schedules, clusters: deps.clusters, claimedBy }),
     sweeper: new Sweeper({ runs: deps.runs, events: deps.events, now: deps.now }),
     reaper: reaperOf(deps),
     now: deps.now,
-    leaseKey: deps.config.leaseKey,
     pollMs: deps.config.pollMs,
     sweepMs: deps.config.sweepMs,
     onError: (error) => {
@@ -143,7 +141,7 @@ function reaperOf(deps: Deps): Chore {
     run: () =>
       Promise.all([
         deps.blobs.reapUnreferenced(new Date(deps.now().getTime() - REAP_AFTER_MS)),
-        reapSettledRunEvents(deps.pool, new Date(deps.now().getTime() - EVENT_RETENTION_MS)),
+        deps.events.reapSettledRunEvents(new Date(deps.now().getTime() - EVENT_RETENTION_MS)),
       ]),
   };
 }

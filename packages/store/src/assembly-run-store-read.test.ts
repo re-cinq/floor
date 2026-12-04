@@ -241,3 +241,35 @@ describe("AssemblyRunStore.visits since and station", () => {
     expect(await store().visits(runId, { station: "nowhere" })).toEqual([]);
   });
 });
+
+describe("AssemblyRunStore.hasOpenRun", () => {
+  it("is false for a line with no runs", async () => {
+    await seedReviewLine();
+
+    expect(await store().hasOpenRun("code-review")).toBe(false);
+  });
+
+  it("is true while a run of the line is open", async () => {
+    await seedReviewLine();
+    await startRunOn("github.com/a/a", "https://github.com/a/a/pull/1");
+
+    expect(await store().hasOpenRun("code-review")).toBe(true);
+  });
+
+  it("is false once the line's only run is cancelled", async () => {
+    await seedReviewLine();
+    const runId = await startRunOn("github.com/a/a", "https://github.com/a/a/pull/1");
+
+    await store().cancel(runId, "no longer needed");
+
+    expect(await store().hasOpenRun("code-review")).toBe(false);
+  });
+
+  it("is false for a line while only another line has an open run", async () => {
+    await seedReviewLine();
+    await seedDigestLine();
+    await startRunOn("github.com/a/a", "https://github.com/a/a/pull/1");
+
+    expect(await store().hasOpenRun("digest")).toBe(false);
+  });
+});

@@ -11,23 +11,21 @@ import { aboutRun } from "./run-args.js";
 import { clearTheWayByHand, refuseBesideOpenRun } from "./reopen-run.js";
 import { deriveSubjectKey, foldLineFiles } from "./resolve.js";
 import { Refusal, VisitAlreadyOpen, endsRun, enforce, getNextTransition, isTerminalNode, nodeStartedBy, requireNode, startEventName, type Transition } from "@re-cinq/floor-assembly-lines";
-import { CREDIT_PAUSE_MS, isProviderOutOfCredit } from "./provider-credit.js";
+import { runReportEffects } from "./report-effects.js";
 import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
 import { enforceFilesExist, lineToStart } from "./start-line.js";
 import { encodeRunCursor } from "./run-cursor.js";
 import { getWith, toNodeVisit, toRun, toVisit, visitsWith, withTransaction, type ListedRunRow, type Queryable, type VisitFilter } from "./rows.js";
 import {
-  claimedDispatchTags,
   currentNodeOf,
-  deferPendingAgentDispatches,
   insertRun,
   insertVisit,
   listQuery,
+  lineHasOpenRun,
   lockRun,
   nodeVisitCount,
   openRunBySubject,
   openVisitRows,
-  pricedCallExists,
   overdueVisitRows,
   runStartOf,
   settleRun,
@@ -275,47 +273,10 @@ export class AssemblyRunStore {
   private async reportInClient(client: PoolClient, visitId: string, report: Report, worker?: string): Promise<Visit> {
     const visit = await writeReport(client, { visitId, report, worker, now: this.now() });
 
-    await this.releaseWorker(client, visit);
-    await this.noteMissingCost(client, visit);
-    await this.pauseAgentDispatchesWhenOutOfCredit(client, visit, report);
+    await runReportEffects({ client, events: this.eventsOn(client), now: this.now(), visit, report });
     await this.advance(client, visit.runId, { visitId: visit.id });
 
     return visit;
-  }
-
-  // docs/assembly_run_storage.md, "Dispatch": a provider out of credit fails every visit at once, so the queue waits. The gate is the rows' own not_before, which a restart keeps.
-  private async pauseAgentDispatchesWhenOutOfCredit(client: PoolClient, visit: Visit, report: Report): Promise<void> {
-    if (!visit.agentDefinitionHash || !isProviderOutOfCredit(report)) return;
-
-    await deferPendingAgentDispatches(client, new Date(this.now().getTime() + CREDIT_PAUSE_MS));
-  }
-
-  // docs/assembly_run_storage.md, "Costs": an agent visit that ends with nothing priced is an anomaly, never a failure of the visit. Deduplicated, so a replayed report raises it once.
-  private async noteMissingCost(client: PoolClient, visit: Visit): Promise<void> {
-    if (!visit.agentDefinitionHash) return;
-    if (await pricedCallExists(client, visit.id)) return;
-
-    await this.eventsOn(client).enqueue({
-      name: "internal.cost.missing",
-      payload: { visitId: visit.id, nodeId: visit.nodeId },
-      dedupeKey: `internal.cost.missing:${visit.id}`,
-      runId: visit.runId,
-    });
-  }
-
-  // A worker that claimed the dispatch holds something for this visit (a pod, a secret); the visit being done, it is told to let go. Deduplicated, so a replayed report tells it once.
-  private async releaseWorker(client: PoolClient, visit: Visit): Promise<void> {
-    const tags = await claimedDispatchTags(client, visit.id);
-
-    if (!tags) return;
-
-    await this.eventsOn(client).enqueue({
-      name: "station_run.abort",
-      payload: { visitId: visit.id },
-      dedupeKey: `station_run.abort:${visit.id}`,
-      tags,
-      runId: visit.runId,
-    });
   }
 
   /** `causedBy` names the visit whose report moved the walk: every event this enqueues carries it, so a reader can tell which visit raised what. */
@@ -360,6 +321,10 @@ export class AssemblyRunStore {
 
   async visits(runId: string, filter: VisitFilter = {}): Promise<Visit[]> {
     return visitsWith(this.deps.pool, runId, filter);
+  }
+
+  async hasOpenRun(lineId: string): Promise<boolean> {
+    return lineHasOpenRun(this.deps.pool, lineId);
   }
 
   async currentNode(runId: string): Promise<string | null> {

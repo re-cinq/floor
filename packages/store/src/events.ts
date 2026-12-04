@@ -3,6 +3,7 @@
 import type { Pool, PoolClient } from "pg";
 import { MAX_EVENT_ATTEMPTS, backoffMs } from "@re-cinq/floor-assembly-lines";
 import { addCondition } from "./rows.js";
+import { reapSettledRunEvents } from "./events-retention.js";
 
 export interface EnqueueInput {
   name: string;
@@ -49,6 +50,10 @@ export class EventStore {
 
   private now(): Date {
     return this.deps.now?.() ?? new Date();
+  }
+
+  async reapSettledRunEvents(settledBefore: Date): Promise<number> {
+    return reapSettledRunEvents(this.deps.connection, settledBefore);
   }
 
   /** Idempotent on `dedupeKey`: a redelivered enqueue returns the existing row rather than inserting a second one. */
