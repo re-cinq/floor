@@ -44,7 +44,7 @@ See [the map](../../README.md) for what sits either side of it.
 
 ### Definitions and lines
 
-- `definitions.ts` has `DefinitionsStore`: `put` (idempotent by content hash), `latest`, `byHash`, `byHashOnly` (hash alone with no id, since a visit only ever records a station's hash), `versions` and `archive`.
+- `definitions.ts` has `DefinitionsStore`: `put` (idempotent by content hash), `latest`, `byHash`, `byHashOnly` (hash alone with no id, since a visit only ever records a station's hash), `versions` and `archive`. `DefinitionCatalog` is its port. `memory-definitions.ts` has `MemoryDefinitionCatalog`, the same port in memory: each id keeps its versions in the order they became the latest, bodies are kept in JSON form as jsonb does (`json-form.ts`, shared with the in-memory record trail), and it hands out copies.
 - `run-args.ts` has `valueArgsOf`: a run's `value` start items by name, which `internal.run.started` and `internal.run.settled` carry as `args`. Files and repositories are left out.
 - `gitArgNames`, in `@re-cinq/floor-assembly-lines`' `line-args.ts`, says which of an assembly line's arguments are of kind `git`. It is the one place that is asked. A start with no repo is refused when there is one, and a station's `git` need is checked against them.
 - `validateLine`, in `@re-cinq/floor-assembly-lines`' `line-validation.ts` and re-exported here, reports every semantic problem in a line body, not only the first:
@@ -102,8 +102,8 @@ A suite that also needs the run or definitions store says so with `describeOnEac
 | Test files | Kind |
 | --- | --- |
 | `events*.test.ts` | shared suite (converted); the event suites run on both the Postgres and the in-memory store |
-| `blobs` (put, putArchive, get), `records` | shared suite (converted); run on both the Postgres and the in-memory store |
+| `blobs` (put, putArchive, get), `records`, `definitions` | shared suite (converted); run on both the Postgres and the in-memory store |
 | `blobs-reap` | Postgres only until the in-memory run store exists: it seeds runs with raw SQL |
-| `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `definitions`, `clusters`, `schedules`, `line-files`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
+| `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `clusters`, `schedules`, `line-files`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
-| `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |
+| `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `memory-definitions`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |

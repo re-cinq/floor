@@ -1,66 +1,68 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { DefinitionsStore } from "./definitions.js";
-import { setupTestPool } from "./pg-test-pool.js";
+import { expect, it } from "vitest";
+import { describeOnEachStore } from "./store-harness.fixtures.js";
 
-const pool = setupTestPool();
-
-beforeEach(async () => {
-  await pool().query("truncate definitions");
-});
-
-function store(): DefinitionsStore {
-  return new DefinitionsStore({ connection: pool() });
-}
-
-describe("DefinitionsStore.put", () => {
+describeOnEachStore("DefinitionsStore.put", ({ definitions }) => {
   it("returns created:true for a new body", async () => {
-    const result = await store().put("station", "review", { kind: "agent" });
+    const result = await definitions().put("station", "review", { kind: "agent" });
 
     expect(result.created).toBe(true);
   });
 
   it("returns the same hash for the same body put twice", async () => {
-    const first = await store().put("station", "review", { kind: "agent" });
-    const second = await store().put("station", "review", { kind: "agent" });
+    const first = await definitions().put("station", "review", { kind: "agent" });
+    const second = await definitions().put("station", "review", { kind: "agent" });
 
     expect(second.hash).toBe(first.hash);
   });
 
   it("returns created:false the second time an identical body is put", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    const second = await store().put("station", "review", { kind: "agent" });
+    await definitions().put("station", "review", { kind: "agent" });
+    const second = await definitions().put("station", "review", { kind: "agent" });
 
     expect(second.created).toBe(false);
   });
 
   it("makes a body the id held before a newer one the latest again, and reports it created", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    await store().put("station", "review", { kind: "service" });
-    const back = await store().put("station", "review", { kind: "agent" });
-    const latest = await store().latest<{ kind: string }>("station", "review");
+    await definitions().put("station", "review", { kind: "agent" });
+    await definitions().put("station", "review", { kind: "service" });
+    const back = await definitions().put("station", "review", { kind: "agent" });
+    const latest = await definitions().latest<{ kind: string }>("station", "review");
 
     expect({ created: back.created, latest: latest?.body.kind }).toEqual({ created: true, latest: "agent" });
   });
 
+  it("makes an archived body the latest again when it is put once more, and reports it created", async () => {
+    const first = await definitions().put("station", "review", { kind: "agent" });
+    await definitions().archive("station", "review");
+    const back = await definitions().put("station", "review", { kind: "agent" });
+    const latest = await definitions().latest<{ kind: string }>("station", "review");
+
+    expect({ hash: back.hash, created: back.created, latest: latest?.body.kind }).toEqual({
+      hash: first.hash,
+      created: true,
+      latest: "agent",
+    });
+  });
+
   it("keeps the hash of a version brought to the front again", async () => {
-    const first = await store().put("station", "review", { kind: "agent" });
-    await store().put("station", "review", { kind: "service" });
-    const back = await store().put("station", "review", { kind: "agent" });
+    const first = await definitions().put("station", "review", { kind: "agent" });
+    await definitions().put("station", "review", { kind: "service" });
+    const back = await definitions().put("station", "review", { kind: "agent" });
 
     expect(back.hash).toBe(first.hash);
   });
 
   it("returns a different hash for a changed body", async () => {
-    const first = await store().put("station", "review", { kind: "agent" });
-    const second = await store().put("station", "review", { kind: "service" });
+    const first = await definitions().put("station", "review", { kind: "agent" });
+    const second = await definitions().put("station", "review", { kind: "service" });
 
     expect(second.hash).not.toBe(first.hash);
   });
 
   it("stores the description Reviews the PR on a body that differs only in it, keeping its hash and reporting it not created", async () => {
-    const first = await store().put("station", "review", { kind: "agent" });
-    const reworded = await store().put("station", "review", { kind: "agent", description: "Reviews the PR" });
-    const latest = await store().latest<{ description?: string }>("station", "review");
+    const first = await definitions().put("station", "review", { kind: "agent" });
+    const reworded = await definitions().put("station", "review", { kind: "agent", description: "Reviews the PR" });
+    const latest = await definitions().latest<{ description?: string }>("station", "review");
 
     expect({ hash: reworded.hash, created: reworded.created, description: latest?.body.description }).toEqual({
       hash: first.hash,
@@ -70,112 +72,185 @@ describe("DefinitionsStore.put", () => {
   });
 
   it("keeps kinds separate, so a line and a station may share an id", async () => {
-    const line = await store().put("line", "review", { entry: "a" });
-    const station = await store().put("station", "review", { kind: "agent" });
+    const line = await definitions().put("line", "review", { entry: "a" });
+    const station = await definitions().put("station", "review", { kind: "agent" });
 
     expect(line.hash).not.toBe(station.hash);
   });
-});
 
-describe("DefinitionsStore.latest", () => {
+  it("records who put a version, and null when nobody is named", async () => {
+    await definitions().put("station", "named", { kind: "agent" }, "alice");
+    await definitions().put("station", "anonymous", { kind: "agent" });
+    const named = await definitions().latest("station", "named");
+    const anonymous = await definitions().latest("station", "anonymous");
+
+    expect({ named: named?.createdBy, anonymous: anonymous?.createdBy }).toEqual({ named: "alice", anonymous: null });
+  });
+}, { needs: ["definitions"] });
+
+describeOnEachStore("DefinitionsStore kinds", ({ definitions }) => {
+  it("does not find a line by its hash as a station, nor list it among stations", async () => {
+    const line = await definitions().put("line", "review", { entry: "a" });
+
+    expect({
+      found: await definitions().byHashOnly("station", line.hash),
+      listed: await definitions().listLatest("station"),
+    }).toEqual({ found: null, listed: [] });
+  });
+}, { needs: ["definitions"] });
+
+describeOnEachStore("DefinitionsStore.latest", ({ definitions }) => {
   it("returns null for an id that was never put", async () => {
-    expect(await store().latest("station", "missing")).toBeNull();
+    expect(await definitions().latest("station", "missing")).toBeNull();
   });
 
   it("returns the most recently put version", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    await store().put("station", "review", { kind: "service" });
+    await definitions().put("station", "review", { kind: "agent" });
+    await definitions().put("station", "review", { kind: "service" });
 
-    const latest = await store().latest<{ kind: string }>("station", "review");
+    const latest = await definitions().latest<{ kind: string }>("station", "review");
 
     expect(latest?.body.kind).toBe("service");
   });
 
   it("never returns an archived version", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    await store().archive("station", "review");
+    await definitions().put("station", "review", { kind: "agent" });
+    await definitions().archive("station", "review");
 
-    expect(await store().latest("station", "review")).toBeNull();
+    expect(await definitions().latest("station", "review")).toBeNull();
   });
-});
 
-describe("DefinitionsStore.byHash", () => {
+  it("returns the body as JSON: dates as ISO strings, undefined fields left out", async () => {
+    await definitions().put("station", "json-body", { prompt: "triage", when: new Date("2026-12-04T10:00:00Z"), dropped: undefined });
+
+    expect((await definitions().latest("station", "json-body"))?.body).toStrictEqual({ prompt: "triage", when: "2026-12-04T10:00:00.000Z" });
+  });
+}, { needs: ["definitions"] });
+
+describeOnEachStore("DefinitionsStore.byHash", ({ definitions }) => {
   it("returns the exact version named, even after a newer one exists", async () => {
-    const first = await store().put("station", "review", { kind: "agent" });
+    const first = await definitions().put("station", "review", { kind: "agent" });
 
-    await store().put("station", "review", { kind: "service" });
+    await definitions().put("station", "review", { kind: "service" });
 
-    const pinned = await store().byHash<{ kind: string }>("station", "review", first.hash);
+    const pinned = await definitions().byHash<{ kind: string }>("station", "review", first.hash);
 
     expect(pinned?.body.kind).toBe("agent");
   });
 
   it("returns null for a hash that was never put", async () => {
-    expect(await store().byHash("station", "review", "sha256-nonexistent")).toBeNull();
+    expect(await definitions().byHash("station", "review", "sha256-nonexistent")).toBeNull();
   });
-});
+}, { needs: ["definitions"] });
 
-describe("DefinitionsStore.byHashOnly", () => {
+describeOnEachStore("DefinitionsStore.byHashOnly", ({ definitions }) => {
   it("finds the version by hash alone, with no id given", async () => {
-    const put = await store().put("station", "review", { kind: "agent" });
+    const put = await definitions().put("station", "review", { kind: "agent" });
 
-    const found = await store().byHashOnly<{ kind: string }>("station", put.hash);
+    const found = await definitions().byHashOnly<{ kind: string }>("station", put.hash);
 
     expect(found?.body.kind).toBe("agent");
   });
 
   it("returns null for a hash that was never put", async () => {
-    expect(await store().byHashOnly("station", "sha256-nonexistent")).toBeNull();
+    expect(await definitions().byHashOnly("station", "sha256-nonexistent")).toBeNull();
   });
-});
+}, { needs: ["definitions"] });
 
-describe("DefinitionsStore.listLatest", () => {
+describeOnEachStore("DefinitionsStore.listLatest", ({ definitions }) => {
   it("returns the latest version of every id, one row each", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    await store().put("station", "review", { kind: "service" });
-    await store().put("station", "triage", { kind: "human" });
+    await definitions().put("station", "review", { kind: "agent" });
+    await definitions().put("station", "review", { kind: "service" });
+    await definitions().put("station", "triage", { kind: "human" });
 
-    const latest = await store().listLatest<{ kind: string }>("station");
+    const latest = await definitions().listLatest<{ kind: string }>("station");
 
     expect(latest.map((row) => ({ id: row.id, kind: row.body.kind }))).toEqual(
       expect.arrayContaining([{ id: "review", kind: "service" }, { id: "triage", kind: "human" }]),
     );
   });
 
-  it("narrows to one id when given", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    await store().put("station", "triage", { kind: "human" });
+  it("returns the ids in alphabetical order, whatever order they were put in", async () => {
+    await definitions().put("station", "triage", { kind: "human" });
+    await definitions().put("station", "review", { kind: "agent" });
 
-    const latest = await store().listLatest<{ kind: string }>("station", "review");
+    const latest = await definitions().listLatest("station");
+
+    expect(latest.map((row) => row.id)).toEqual(["review", "triage"]);
+  });
+
+  it("narrows to one id when given", async () => {
+    await definitions().put("station", "review", { kind: "agent" });
+    await definitions().put("station", "triage", { kind: "human" });
+
+    const latest = await definitions().listLatest<{ kind: string }>("station", "review");
 
     expect(latest.map((row) => row.id)).toEqual(["review"]);
   });
 
   it("excludes an archived id", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    await store().archive("station", "review");
+    await definitions().put("station", "review", { kind: "agent" });
+    await definitions().archive("station", "review");
 
-    expect(await store().listLatest("station")).toEqual([]);
+    expect(await definitions().listLatest("station")).toEqual([]);
   });
-});
+}, { needs: ["definitions"] });
 
-describe("DefinitionsStore.versions", () => {
+describeOnEachStore("DefinitionsStore.versions", ({ definitions }) => {
   it("returns every version, newest first", async () => {
-    await store().put("station", "review", { kind: "agent" });
-    await store().put("station", "review", { kind: "service" });
+    await definitions().put("station", "review", { kind: "agent" });
+    await definitions().put("station", "review", { kind: "service" });
 
-    const versions = await store().versions<{ kind: string }>("station", "review");
+    const versions = await definitions().versions<{ kind: string }>("station", "review");
 
     expect(versions.map((version) => version.body.kind)).toEqual(["service", "agent"]);
   });
-});
+}, { needs: ["definitions"] });
 
-describe("DefinitionsStore.archive", () => {
+describeOnEachStore("DefinitionsStore.archive", ({ definitions }) => {
   it("leaves an archived version reachable by its exact hash", async () => {
-    const put = await store().put("station", "review", { kind: "agent" });
+    const put = await definitions().put("station", "review", { kind: "agent" });
 
-    await store().archive("station", "review");
+    await definitions().archive("station", "review");
 
-    expect(await store().byHash("station", "review", put.hash)).not.toBeNull();
+    expect(await definitions().byHash("station", "review", put.hash)).not.toBeNull();
   });
-});
+}, { needs: ["definitions"] });
+
+describeOnEachStore("DefinitionsStore.linesStartedBy", ({ definitions }) => {
+  const OPENED = "lines-started-by.pull_request.opened";
+  const CLOSED = "lines-started-by.pull_request.closed";
+
+  it("omits a line whose older version declared the event but whose latest does not", async () => {
+    await definitions().put("line", "started-by-outdated", { start: { on: [OPENED] } });
+    await definitions().put("line", "started-by-outdated", { start: { on: [CLOSED] } });
+
+    expect(await definitions().linesStartedBy(OPENED)).toEqual([]);
+  });
+
+  it("omits an archived line that declares the event", async () => {
+    await definitions().put("line", "started-by-archived", { start: { on: [OPENED] } });
+    await definitions().archive("line", "started-by-archived");
+
+    expect(await definitions().linesStartedBy(OPENED)).toEqual([]);
+  });
+
+  it("omits a line whose latest body has no start, next to a line declaring the event", async () => {
+    await definitions().put("line", "started-by-no-start", { name: "no start" });
+    await definitions().put("line", "started-by-declaring", { start: { on: [OPENED] } });
+
+    const started = await definitions().linesStartedBy(OPENED);
+
+    expect(started.map((row) => row.id)).toEqual(["started-by-declaring"]);
+  });
+
+  it("returns only the line declaring the event, at its latest hash", async () => {
+    await definitions().put("line", "started-by-other", { start: { on: [CLOSED] } });
+    await definitions().put("line", "started-by-match", { start: { on: [CLOSED] } });
+    const latest = await definitions().put("line", "started-by-match", { start: { on: [OPENED, CLOSED] } });
+
+    const started = await definitions().linesStartedBy(OPENED);
+
+    expect(started.map((row) => ({ id: row.id, hash: row.hash }))).toEqual([{ id: "started-by-match", hash: latest.hash }]);
+  });
+}, { needs: ["definitions"] });

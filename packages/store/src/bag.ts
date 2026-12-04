@@ -2,11 +2,11 @@
 
 import { bagOf } from "@re-cinq/floor-assembly-lines";
 import type { ProduceSpec } from "@re-cinq/floor-contracts";
-import type { DefinitionsStore } from "./definitions.js";
+import type { DefinitionCatalog } from "./definitions.js";
 import type { Item, StationBody, Visit } from "./types.js";
 
 export async function foldBag(
-  definitions: DefinitionsStore,
+  definitions: DefinitionCatalog,
   startItems: Record<string, Item>,
   visits: Visit[],
 ): Promise<Record<string, Item>> {
@@ -16,7 +16,7 @@ export async function foldBag(
 }
 
 async function producesOfEachStation(
-  definitions: DefinitionsStore,
+  definitions: DefinitionCatalog,
   visits: Visit[],
 ): Promise<Map<string, readonly ProduceSpec[] | undefined>> {
   const stationHashes = new Set(visits.flatMap((visit) => (visit.stationHash ? [visit.stationHash] : [])));
@@ -25,7 +25,7 @@ async function producesOfEachStation(
   return new Map(entries);
 }
 
-async function producesOfStation(definitions: DefinitionsStore, hash: string) {
+async function producesOfStation(definitions: DefinitionCatalog, hash: string) {
   const station = await definitions.byHashOnly<StationBody>("station", hash);
 
   return [hash, station?.body.produces] as const;

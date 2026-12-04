@@ -4,7 +4,7 @@ import { BlobsStore } from "./blobs.js";
 import { collectNeeds, itemNeed, type CollectReaders } from "./fan-needs.js";
 import { forRepo } from "./repo-name.js";
 import type { Pool } from "pg";
-import { DefinitionsStore } from "./definitions.js";
+import type { DefinitionCatalog } from "./definitions.js";
 import { Refusal, enforce, previousErrorNeed, previousFailuresNeed, requireNode, visitIdsSincePersonActed } from "@re-cinq/floor-assembly-lines";
 import { visitsWith, type Queryable } from "./rows.js";
 import { buildWalkGraph } from "./walk-graph.js";
@@ -52,7 +52,7 @@ export interface OpenContext {
 
 export interface OpenVisitDeps {
   pool: Pool;
-  definitions: DefinitionsStore;
+  definitions: DefinitionCatalog;
   now: () => Date;
   /** The same fold the store's own `bag()` exposes; injected so there is exactly one implementation of it. */
   bag(runId: string): Promise<Record<string, Item>>;

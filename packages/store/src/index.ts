@@ -31,6 +31,7 @@ export { OutsideEvents, type OutsideEvent, type OutsideEventsDeps, type RunRef }
 export { SchedulesStore, isValidCron, isValidTimezone, scheduleOfTick, type SchedulesStoreDeps } from "./schedules.js";
 export {
   DefinitionsStore,
+  type DefinitionCatalog,
   type DefinitionKind,
   type DefinitionRow,
   type PutResult,
