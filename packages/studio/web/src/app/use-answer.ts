@@ -17,11 +17,14 @@ export interface Answer {
 export interface InitialAnswer {
   outcome: string;
   entered: Produced;
+  picked: Produced;
 }
 
-export function useAnswer(actions: StandInAction[], initial?: InitialAnswer): Answer {
-  const [chosenOutcome, setChosenOutcome] = useState<string | undefined>(initial?.outcome);
-  const [entered, setEnteredProduced] = useState<Produced>(initial?.entered ?? {});
+const blankAnswer: Partial<InitialAnswer> & Pick<InitialAnswer, "entered" | "picked"> = { entered: {}, picked: {} };
+
+export function useAnswer(actions: StandInAction[], initial = blankAnswer): Answer {
+  const [chosenOutcome, setChosenOutcome] = useState<string | undefined>(initial.outcome);
+  const [entered, setEnteredProduced] = useState<Produced>(initial.entered);
   const [eventText, setEventText] = useState<string>();
   const chosen = actions.find((action) => action.outcome === chosenOutcome) ?? actions[0];
 
@@ -45,7 +48,7 @@ export function useAnswer(actions: StandInAction[], initial?: InitialAnswer): An
 
   const resetEventText = () => setEventText(undefined);
 
-  const [picked, setPicked] = useState<Produced>({});
+  const [picked, setPicked] = useState<Produced>(initial.picked);
 
   return { chosen, choose, entered, setEntered, picked, setPicked, eventText, editEventText, resetEventText };
 }

@@ -25,8 +25,12 @@ export default function ReplayAnswerForm({ actions, initial, listFolder, onRepla
 export function initialAnswerOf(report: NonNullable<TestReadResult["visits"][number]["report"]>, actions: StandInAction[]): InitialAnswer {
   const reported = actions.find((action) => action.outcome === report.outcome);
   const fields = reported?.kind === "report" ? reported.fields : [];
-  const valueNames = fields.filter((field) => field.kind === "value").map((field) => field.name);
-  const entered = Object.fromEntries(Object.entries(report.produced ?? {}).filter(([name]) => valueNames.includes(name)));
 
-  return { outcome: report.outcome, entered };
+  const producedOfKind = (kind: string) => {
+    const names = fields.filter((field) => field.kind === kind).map((field) => field.name);
+
+    return Object.fromEntries(Object.entries(report.produced ?? {}).filter(([name]) => names.includes(name)));
+  };
+
+  return { outcome: report.outcome, entered: producedOfKind("value"), picked: producedOfKind("file") };
 }
