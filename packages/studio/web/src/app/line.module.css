@@ -300,6 +300,13 @@
   gap: var(--space-3);
 }
 
+.inspector [data-actions] fieldset {
+  display: flex;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
 .inspector section[aria-labelledby]:not(.visitPane) h3 {
   width: 100%;
   font-family: var(--font-mono);

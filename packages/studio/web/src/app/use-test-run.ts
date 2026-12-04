@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAskOnReopen } from "./use-ask-on-reopen";
 import type { FloorAnswer, FloorConnection, VisitDetail, TestChangedListener, TestReadResult, TestEventFields, TestReportFields, TestReplayFields, TestReplayResult } from "@/socket/studio-connection";
 import type { ListFolder } from "./PathPicker";
+import type { Permission } from "./PermissionChoice";
 import type { ReplayChange, ReportVisit, SendEvent } from "./stand-in-report";
 
 /** What the run screen needs of a live connection. */
@@ -35,7 +36,7 @@ export function useTestRun(controls: TestRunControls | undefined, run: string) {
 
   const sendEvent: SendEvent = (event, payload) => showRefusal(controls?.sendEvent({ run, event, payload }));
   const cancel = () => showRefusal(controls?.cancel(run));
-  const replay = (visit: string, onReplayed: (replayed: string) => void, change?: ReplayChange) => showRefusal(controls?.replay({ run, visit, ...change }).then((started) => onReplayed(started.run)));
+  const replay = (visit: string, onReplayed: (replayed: string) => void, permission: Permission, change?: ReplayChange) => showRefusal(controls?.replay({ run, visit, permission, ...change }).then((started) => onReplayed(started.run)));
   const openRunFolder = () => state && showRefusal(controls?.openFolder(state.folder));
   const openVisitFolder = (visitId: string) => state && showRefusal(controls?.openFolder(`${state.folder}/visits/${visitId}`));
 

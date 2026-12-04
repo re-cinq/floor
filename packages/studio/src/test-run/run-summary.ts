@@ -13,13 +13,14 @@ export interface RunSummary {
   status: TestRunState["status"];
   ending?: TestRunState["ending"];
   replayOf?: TestRunState["replayOf"];
+  permission?: TestRunState["permission"];
   totals: RunTotals;
 }
 
-export type RunProgress = Pick<TestRunState, "lineId" | "status" | "ending" | "replayOf" | "visits">;
+export type RunProgress = Pick<TestRunState, "lineId" | "status" | "ending" | "replayOf" | "permission" | "visits">;
 
 export function runSummaryOf(startedAt: string, startItems: Record<string, Item>, progress: RunProgress): RunSummary {
-  const { lineId, status, ending, replayOf, visits } = progress;
+  const { lineId, status, ending, replayOf, permission, visits } = progress;
 
   return {
     line: lineId,
@@ -28,6 +29,7 @@ export function runSummaryOf(startedAt: string, startItems: Record<string, Item>
     status,
     ...(ending ? { ending } : {}),
     ...(replayOf ? { replayOf } : {}),
+    ...(permission ? { permission } : {}),
     totals: totalsOf(visits.map(measureOf)),
   };
 }

@@ -43,7 +43,7 @@ export const testStartRequest = z.strictObject({ id: requestId, type: z.literal(
 
 const standInAnswerShape = { outcome: z.string(), produced: z.record(z.string(), z.string()), files: z.record(z.string(), z.union([z.strictObject({ picked: z.string() }), z.strictObject({ pasted: z.string() })])).optional() };
 
-export const testReplayRequest = z.strictObject({ id: requestId, type: z.literal("test.replay"), run: z.string(), visit: z.string(), answer: z.strictObject(standInAnswerShape).optional(), needs: z.record(z.string(), z.string()).optional() });
+export const testReplayRequest = z.strictObject({ id: requestId, type: z.literal("test.replay"), run: z.string(), visit: z.string(), permission: permissionSchema, answer: z.strictObject(standInAnswerShape).optional(), needs: z.record(z.string(), z.string()).optional() });
 export const testReportRequest = z.strictObject({ id: requestId, type: z.literal("test.report"), run: z.string(), visit: z.string(), ...standInAnswerShape });
 
 export const testCancelRequest = z.strictObject({ id: requestId, type: z.literal("test.cancel"), run: z.string() });
@@ -171,6 +171,7 @@ const testRunStateSchema: z.ZodType<TestRunState> = z.strictObject({
   status: z.enum(["running", "waiting", "settled"]),
   ending: z.strictObject({ outcome: z.enum(["finished", "iteration_max", "error", "failed", "cancelled"]), reason: z.string().optional() }).optional(),
   replayOf: z.strictObject({ run: z.string(), visit: z.string() }).optional(),
+  permission: permissionSchema.optional(),
   visits: z.array(presentObject<DispatchedVisit>()),
   actions: z.record(z.string(), z.array(presentObject<StandInAction>())),
   bag: z.optional(z.array(z.strictObject({ name: z.string(), kind: z.enum(["value", "file", "git"]), ref: z.string(), by: z.string() }))),

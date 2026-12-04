@@ -25,7 +25,7 @@ export function pastStateOf(folder: string, summary: RunSummary, timeline: Timel
     lineId: summary.line,
     status: settled ? summary.status : "stopped",
     ...(settled && summary.ending && { ending: summary.ending }),
-    ...(summary.replayOf && { replayOf: summary.replayOf }),
+    ...startOf(summary),
     visits,
     actions: {},
     ...(line && { bag: bagEntriesOf({ line, startItems: summary.startItems, visits }) }),
@@ -44,4 +44,8 @@ function visitOf({ visit, node, iteration, at: openedAt, mode }: OpenedVisit, re
     report: record ? { outcome: record.outcome, produced: record.produced, error: record.error } : null,
     ...(record && { reportedAt: record.reportedAt, agentDurationMs: record.agentDurationMs, costUsd: record.costUsd }),
   };
+}
+
+function startOf({ replayOf, permission }: RunSummary): Pick<TestRunState, "replayOf" | "permission"> {
+  return { ...(replayOf && { replayOf }), ...(permission && { permission }) };
 }

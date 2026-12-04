@@ -7,9 +7,10 @@ import { useAnswer } from "./use-answer";
 import EventJsonTab from "./EventJsonTab";
 import type { ListFolder } from "./PathPicker";
 import ReplayAnswerForm, { initialAnswerOf, type Replaying } from "./ReplayAnswerForm";
-import type { ReportOutcome, RunAgainHandler, SendEvent, StandInAction } from "./stand-in-report";
+import type { ReportOutcome, ReplayFrom, RunAgainHandler, SendEvent, StandInAction } from "./stand-in-report";
 import type { ReportAction } from "./event-json";
 import RunTranscript from "./RunTranscript";
+import PermissionChoice, { type Permission } from "./PermissionChoice";
 import styles from "./line.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
@@ -36,25 +37,40 @@ interface VisitInspectorProps {
   visits: readonly VisitRow[];
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
+  permission?: Permission;
   onRunAgain?: RunAgainHandler;
   answering?: Answering;
 }
 
-export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose, onRunAgain, answering }: VisitInspectorProps) {
+export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose, permission, onRunAgain, answering }: VisitInspectorProps) {
+  const [chosen, setChosen, replayFrom] = useChosenPermission(permission, onRunAgain);
   const answer = useVisitAnswer(controls, run, visit?.id ?? "");
   if (!visit || !station || !answer) return null;
 
   return (
-    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} actions={<RunAgain visit={visit.id} onRunAgain={onRunAgain} />} onClose={onClose}>
-      <InspectorBody controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} onRunAgain={onRunAgain} />
+    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} actions={<RunAgain visit={visit.id} onRunAgain={replayFrom} permission={chosen} onPermission={setChosen} />} onClose={onClose}>
+      <InspectorBody controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} onRunAgain={replayFrom} />
     </InspectorSheet>
   );
 }
 
-function RunAgain({ visit, onRunAgain }: { visit: string; onRunAgain: RunAgainHandler | undefined }) {
+function useChosenPermission(recorded: Permission | undefined, onRunAgain: RunAgainHandler | undefined) {
+  const [picked, setChosen] = useState<Permission | undefined>(undefined);
+  const chosen = picked ?? recorded ?? "acceptEdits";
+  const replayFrom: ReplayFrom | undefined = onRunAgain && ((visit, change) => onRunAgain(visit, chosen, change));
+
+  return [chosen, setChosen, replayFrom] as const;
+}
+
+function RunAgain({ visit, onRunAgain, permission, onPermission }: { visit: string; onRunAgain: ReplayFrom | undefined; permission: Permission; onPermission: (permission: Permission) => void }) {
   if (!onRunAgain) return null;
 
-  return <button type="button" onClick={() => onRunAgain(visit)}>Run again from here</button>;
+  return (
+    <div data-actions>
+      <PermissionChoice value={permission} onChange={onPermission} />
+      <button type="button" onClick={() => onRunAgain(visit)}>Run again from here</button>
+    </div>
+  );
 }
 
 interface InspectorBodyProps {
@@ -66,7 +82,7 @@ interface InspectorBodyProps {
   folder: string | undefined;
   onSelectVisit: (visit: string) => void;
   answering: Answering | undefined;
-  onRunAgain: RunAgainHandler | undefined;
+  onRunAgain: ReplayFrom | undefined;
 }
 
 function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering, onRunAgain }: InspectorBodyProps) {
@@ -82,7 +98,7 @@ function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, o
   );
 }
 
-function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: RunAgainHandler | undefined, controls: TestRunControls | undefined): Replaying | undefined {
+function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): Replaying | undefined {
   if (!onRunAgain || !visit.report || actions.length === 0) return undefined;
 
   return { actions, initial: initialAnswerOf(visit.report, actions), listFolder: controls?.listFolder, onReplay: (answer) => onRunAgain(visit.id, { answer }) };
@@ -188,7 +204,7 @@ function Pane({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function replayInputsOf(visit: VisitRow, onRunAgain: RunAgainHandler | undefined, controls: TestRunControls | undefined): ReplayInputs | undefined {
+function replayInputsOf(visit: VisitRow, onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): ReplayInputs | undefined {
   if (!onRunAgain || !visit.report) return undefined;
 
   return { listFolder: controls?.listFolder, onReplay: (needs) => onRunAgain(visit.id, { needs }) };

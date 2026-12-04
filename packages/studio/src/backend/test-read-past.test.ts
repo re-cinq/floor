@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +13,7 @@ import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup,
 afterEach(() => vi.unstubAllEnvs());
 
 interface Answer {
-  result?: { folder: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; needs?: Record<string, string>; report?: { outcome: string }; dispatch?: { tag: string } }[]; bag?: BagEntry[] };
+  result?: { folder: string; permission?: string; lineId: string; status: string; ending?: { outcome: string }; actions: unknown; visits: { id: string; needs?: Record<string, string>; report?: { outcome: string }; dispatch?: { tag: string } }[]; bag?: BagEntry[] };
 }
 
 interface RunPaths {
@@ -39,6 +39,15 @@ const withPastRunRead = async (
 
 const keepAsIs = (): void => undefined;
 
+const stripPermissionFromRunJson = (folder: string): void => {
+  settleRunOnDisk(folder);
+  const summaryPath = join(folder, "run.json");
+  const summary: Record<string, unknown> = JSON.parse(readFileSync(summaryPath, "utf8"));
+
+  delete summary.permission;
+  writeFileSync(summaryPath, JSON.stringify(summary));
+};
+
 describe("test.read of a past run", () => {
   it("answers review-loop's stopped state with 001-write-1 success and 002-review-1 unreported after a restart", async () => {
     await withPastRunRead(keepAsIs, ({ folder, result }) => {
@@ -58,6 +67,24 @@ describe("test.read of a past run", () => {
           ["002-review-1", null],
         ],
       });
+    });
+  });
+
+  it("answers permission bypass for a review-loop run started with bypass", async () => {
+    await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
+      const folder = startedFolderOf(await startReviewLoop(workspace, context, "bypass"));
+
+      settleRunOnDisk(folder);
+
+      const { result } = await readAnswer(folder, contextOver(collectionDir, context.runEnv).context);
+
+      expect(result?.permission).toBe("bypass");
+    });
+  });
+
+  it("answers no permission for a run whose run.json has none", async () => {
+    await withPastRunRead(stripPermissionFromRunJson, ({ result }) => {
+      expect(result && "permission" in result).toBe(false);
     });
   });
 

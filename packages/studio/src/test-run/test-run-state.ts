@@ -11,6 +11,7 @@ export interface TestRunState {
   status: "running" | "waiting" | "settled" | "stopped";
   ending?: TestRunEnding;
   replayOf?: ReplaySource;
+  permission?: "acceptEdits" | "bypass";
   visits: DispatchedVisit[];
   actions: Record<string, StandInAction[]>;
   bag?: BagEntry[];

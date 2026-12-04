@@ -8,6 +8,7 @@ import type {
   RunStartResult,
 } from "@/socket/studio-connection";
 import LabelledTextField from "./LabelledTextField";
+import PermissionChoice, { type Permission } from "./PermissionChoice";
 import RunAnswer from "./RunAnswer";
 import RunResult from "./RunResult";
 import { finalAnswer } from "./answer-parts";
@@ -19,7 +20,7 @@ import { useRun, type RunEnded } from "./use-run";
 export interface RunFields {
   fixture: Record<string, string>;
   folder: string;
-  permission: "acceptEdits" | "bypass";
+  permission: Permission;
 }
 
 /** Previews a run of the node's station for the given fields. */
@@ -44,11 +45,6 @@ export interface FixtureStore {
   write: (needs: Record<string, string>) => Promise<unknown>;
 }
 
-const PERMISSION_LABELS: [RunFields["permission"], string][] = [
-  ["acceptEdits", "acceptEdits"],
-  ["bypass", "bypass, as in the pod"],
-];
-
 export type { RunFrame };
 
 /** The inspector's Run panel: a value for each need, the folder, and the preview of what a run would do. */
@@ -56,7 +52,7 @@ export default function RunPanel({ node, onPreview, runs, fixtures }: { node: No
   const fixture = useFixture(fixtures);
   const { values } = fixture;
   const [folder, setFolder] = useState("");
-  const [permission, setPermission] = useState<RunFields["permission"]>("acceptEdits");
+  const [permission, setPermission] = useState<Permission>("acceptEdits");
   const [preview, setPreview] = useState<RunPreviewResult>();
   const run = useRun(runs);
   const fields: RunFields = { fixture: values, folder, permission };
@@ -127,31 +123,6 @@ function RunEnding({ ended, answer, raises }: { ended: RunEnded; answer?: string
       {answer && <RunAnswer text={answer} />}
       <RunResult ended={ended} raises={raises} />
     </>
-  );
-}
-
-function PermissionChoice({
-  value,
-  onChange,
-}: {
-  value: RunFields["permission"];
-  onChange: (permission: RunFields["permission"]) => void;
-}) {
-  return (
-    <fieldset role="radiogroup">
-      <legend>Permission</legend>
-      {PERMISSION_LABELS.map(([permission, label]) => (
-        <label key={permission}>
-          <input
-            type="radio"
-            name="permission"
-            checked={value === permission}
-            onChange={() => onChange(permission)}
-          />
-          {label}
-        </label>
-      ))}
-    </fieldset>
   );
 }
 

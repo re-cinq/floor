@@ -19,7 +19,8 @@ export async function openStartScreen(
   return openPage([...collection], { hash: "&line=review-loop&test=new", runEnv, openFolder, socketOf });
 }
 
-export async function startReviewLoop(workspace: string): Promise<void> {
+export async function startReviewLoop(workspace: string, permission?: string): Promise<void> {
+  if (permission) await userEvent.click(await screen.findByRole("radio", { name: permission }));
   await userEvent.type(await screen.findByRole("textbox", { name: "topic" }), "tides");
   await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
   await userEvent.click(await screen.findByRole("button", { name: "Start" }));
