@@ -30,6 +30,13 @@ export async function findWaitingReview(): Promise<HTMLElement> {
   return screen.findByRole("row", { name: /002-review-1.*waiting/ });
 }
 
+// The page selects the waiting visit in an effect that writes the address; a test that rewrites the address must wait for its Inspector, or that write lands after the reload and brings the run back.
+export async function findSelectedWaitingReview(): Promise<HTMLElement> {
+  await findWaitingReview();
+
+  return screen.findByRole("complementary", { name: "Visit 2, review" });
+}
+
 export async function chooseAnswerInInspector(outcome: string, fields: Record<string, string> = {}, inspectorName = "Visit 2, review"): Promise<HTMLElement> {
   const inspector = await screen.findByRole("complementary", { name: inspectorName });
   await userEvent.click(await within(inspector).findByRole("radio", { name: outcome }));
