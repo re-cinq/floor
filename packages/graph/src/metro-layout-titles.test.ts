@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { layoutMetro } from "./metro-layout";
-import { layoutWithElk, type ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import { linesThroughTitles } from "./layout-geometry";
 import { markerLine } from "./metro/line.fixtures";
 import { cardOf, isOverlapping } from "./metro-layout.fixtures";
 
-function titleFactsOf(layout: ElkLayout) {
+function titleFactsOf(layout: GraphLayout) {
   const { nodes, edges } = layout;
   const titled = nodes.flatMap(({ id, titleBox }) => (titleBox ? [{ id, titleBox }] : []));
 
@@ -16,7 +16,7 @@ function titleFactsOf(layout: ElkLayout) {
   };
 }
 
-function titleOffsetsOf({ nodes }: ElkLayout) {
+function titleOffsetsOf({ nodes }: GraphLayout) {
   return nodes
     .map(({ id, x: centreX, y: centreY, titleBox }) => ({ id, offsets: titleBox && { minX: titleBox.minX - centreX, maxX: titleBox.maxX - centreX, minY: titleBox.minY - centreY, maxY: titleBox.maxY - centreY } }))
     .sort((left, right) => left.id.localeCompare(right.id));
@@ -49,9 +49,13 @@ describe("layoutMetro titles", () => {
     expect(titleFactsOf(await layoutMetro(selfLines, undefined, { boxAspect: 1 }))).toEqual({ linesThroughTitles: [], cardsOverTitles: [], labelsOverTitles: [] });
   });
 
-  it("gives each marker the title box ELK gives it, relative to its centre", async () => {
+  it("puts titles 48, 56 and 40 wide and 16 tall below write, review and done markers, 35 under their centres", async () => {
     const markers = markerLine({ entry: "write", nodeIds: ["write", "review", "done"], edges: [["write", "review", "success"], ["review", "done", "success"]] });
 
-    expect(titleOffsetsOf(await layoutMetro(markers))).toEqual(titleOffsetsOf(await layoutWithElk(markers)));
+    expect(titleOffsetsOf(await layoutMetro(markers))).toEqual([
+      { id: "done", offsets: { minX: -20, maxX: 20, minY: 35, maxY: 51 } },
+      { id: "review", offsets: { minX: -28, maxX: 28, minY: 35, maxY: 51 } },
+      { id: "write", offsets: { minX: -24, maxX: 24, minY: 35, maxY: 51 } },
+    ]);
   });
 });

@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { markerLine } from "./metro/line.fixtures";
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import { useLayout } from "./use-layout";
 import { layoutMetro } from "./metro-layout";
 import { singleReviewDefinition } from "./definition.fixtures";
@@ -19,14 +19,14 @@ describe("useLayout", () => {
   it("keeps the newer layout when an older one resolves last", async () => {
     const lineA = markerLine({ entry: "a", exit: "a", nodeIds: ["a"], edges: [] });
     const lineB = markerLine({ entry: "b", exit: "b", nodeIds: ["b"], edges: [] });
-    const layoutOf = (id: string): ElkLayout => ({
+    const layoutOf = (id: string): GraphLayout => ({
       nodes: [{ id, x: 0, y: 0, width: 1, height: 1, ports: [] }],
       edges: [],
       contentBox: { minX: 0, minY: 0, maxX: 1, maxY: 1 },
     });
-    const resolvers = new Map<string, (layout: ElkLayout) => void>();
+    const resolvers = new Map<string, (layout: GraphLayout) => void>();
     const deferredLayout = (definition: { entry: string }) =>
-      new Promise<ElkLayout>((resolve) => resolvers.set(definition.entry, resolve));
+      new Promise<GraphLayout>((resolve) => resolvers.set(definition.entry, resolve));
 
     const { result, rerender } = renderHook(({ line }) => useLayout(line, undefined, deferredLayout), {
       initialProps: { line: lineA },
@@ -42,7 +42,7 @@ describe("useLayout", () => {
     const line = markerLine({ entry: "a", exit: "a", nodeIds: ["a"], edges: [] });
     const calls: unknown[][] = [];
 
-    const recordingLayout = async (...args: unknown[]): Promise<ElkLayout> => {
+    const recordingLayout = async (...args: unknown[]): Promise<GraphLayout> => {
       calls.push(args);
 
       return { nodes: [], edges: [], contentBox: { minX: 0, minY: 0, maxX: 1, maxY: 1 } };
@@ -78,6 +78,6 @@ describe("useLayout", () => {
   });
 });
 
-async function waitForLayout(result: { current: ElkLayout | null }): Promise<void> {
+async function waitForLayout(result: { current: GraphLayout | null }): Promise<void> {
   await waitFor(() => expect(result.current).not.toBeNull(), LAYOUT_WAIT);
 }

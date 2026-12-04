@@ -141,9 +141,6 @@ function exitDotEdgesOf(definition: AssemblyLineDefinition): DefinitionEdge[] {
   return definition.edges.filter((edge) => edge.to === definition.exit && !mainEdges.has(edgeKeyOf(edge)));
 }
 
-/** Whether a laid-out child is an exit dot, or the shared end that merges a row's exit dots. */
-export const isExitId = (id: string): boolean => id.endsWith(EXIT_SUFFIX);
-
 const EXIT_SUFFIX = ":exit";
 
 function exitDotOf(edge: DefinitionEdge): ElkNode {

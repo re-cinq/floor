@@ -3,11 +3,11 @@ import { layoutMetro } from "./metro-layout";
 import { isPassThrough } from "./metro/pass-through";
 import { markerLine } from "./metro/line.fixtures";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 
 const CIRCLE_CENTRE_FROM_TOP = 14;
 
-function stopFactsOf(definition: AssemblyLineDefinition, { nodes }: ElkLayout) {
+function stopFactsOf(definition: AssemblyLineDefinition, { nodes }: GraphLayout) {
   return nodes
     .filter(({ id }) => isPassThrough(definition, id))
     .map(({ id, y: centreY, height, ports }) => ({

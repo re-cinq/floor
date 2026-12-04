@@ -1,4 +1,4 @@
-// The card size ELK lays out: each card as wide as the longer of its title and its run-aware subtitle.
+// The card size the layout uses: each card as wide as the longer of its title and its run-aware subtitle.
 import { useMemo } from "react";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import type { StationVisits } from "./metro/station-visits";

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Box, ElkLayout, LaidOutNode } from "./elk-layout";
+import type { Box, GraphLayout, LaidOutNode } from "./layout";
 import { crossingsOf, linesAlongside, linesOverLabels, linesThroughStations, linesThroughTitles, tinyTurns, uselessTurnsOf } from "./layout-geometry";
 import { compactStopDropsPinned, metroCases, pinnedCounts, type MetroCase } from "./metro-layout.geometry.fixtures";
 import { STOP_PORT_Y } from "./elk-graph";
@@ -11,9 +11,9 @@ import { isPassThrough } from "./metro/pass-through";
 import { stopCardOf } from "./metro/stop-card";
 
 const LAYOUT_TIMEOUT = 60_000;
-const layouts = new Map<string, Promise<ElkLayout>>();
+const layouts = new Map<string, Promise<GraphLayout>>();
 
-const layoutOf = ({ name, definition, boxAspect, compactStops }: MetroCase): Promise<ElkLayout> => {
+const layoutOf = ({ name, definition, boxAspect, compactStops }: MetroCase): Promise<GraphLayout> => {
   const cached = layouts.get(name) ?? layoutMetro(definition, undefined, { boxAspect, compactStops });
   layouts.set(name, cached);
 
@@ -51,23 +51,23 @@ const stopCardBoxOf = (node: LaidOutNode) => {
 const portBoxOf = (node: LaidOutNode, { definition, compactStops }: MetroCase) =>
   compactStops && isPassThrough(definition, node.id) ? stopCardBoxOf(node) : boxOf({ ...node, band: 0, side: false });
 
-const labelBoxes = ({ edges }: ElkLayout): { edge: string; box: Box }[] => edges.map((edge) => ({ edge: edgeKeyOf(edge), box: edge.labelBox }));
+const labelBoxes = ({ edges }: GraphLayout): { edge: string; box: Box }[] => edges.map((edge) => ({ edge: edgeKeyOf(edge), box: edge.labelBox }));
 
 const overlapping = (first: Box, second: Box): boolean => first.minX < second.maxX && first.maxX > second.minX && first.minY < second.maxY && first.maxY > second.minY;
 
-const endOf = ({ d }: ElkLayout["edges"][number]): string => JSON.stringify(pointsOf(d).at(-1));
+const endOf = ({ d }: GraphLayout["edges"][number]): string => JSON.stringify(pointsOf(d).at(-1));
 
-const sharesPort = (first: ElkLayout["edges"][number], second: ElkLayout["edges"][number]): boolean => first.to === second.to && endOf(first) === endOf(second);
+const sharesPort = (first: GraphLayout["edges"][number], second: GraphLayout["edges"][number]): boolean => first.to === second.to && endOf(first) === endOf(second);
 
-const closePairsOf = (layout: ElkLayout) => {
+const closePairsOf = (layout: GraphLayout) => {
   const byKey = new Map(layout.edges.map((edge) => [edgeKeyOf(edge), edge]));
 
   return linesAlongside(layout, 24).map((pair) => ({ ...pair, merging: sharesPort(byKey.get(pair.edge)!, byKey.get(pair.beside)!) }));
 };
 
-const mainHopsOf = (edges: ElkLayout["edges"], { definition }: MetroCase) => edges.filter((edge) => mainPathOf(definition).edges.has(edgeKeyOf(edge)));
+const mainHopsOf = (edges: GraphLayout["edges"], { definition }: MetroCase) => edges.filter((edge) => mainPathOf(definition).edges.has(edgeKeyOf(edge)));
 
-const isCompactStopDrop = ({ from, d }: ElkLayout["edges"][number], { definition, compactStops }: MetroCase): boolean => {
+const isCompactStopDrop = ({ from, d }: GraphLayout["edges"][number], { definition, compactStops }: MetroCase): boolean => {
   const [start, ...rest] = pointsOf(d);
 
   return compactStops && isPassThrough(definition, from) && rest.at(-1)!.down !== start.down;

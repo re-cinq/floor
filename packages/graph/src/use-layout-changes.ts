@@ -1,6 +1,6 @@
 // What the latest layout added, moved and dropped over the one before it, kept until the layout changes again.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import type { VisibleGraph } from "./graph-view-model";
 import { diffLayouts, offsetsOf, type NodeOffset } from "./metro/layout-diff";
 import { removedStationsOf, type Drawn, type RemovedStation } from "./metro/removed-stations";
@@ -17,11 +17,11 @@ const FADE_MS = 300;
 
 const NOTHING_CHANGED: LayoutChanges = { added: new Set(), moved: new Set(), offsets: new Map(), removed: [] };
 
-export function useLayoutChanges(layout: ElkLayout | null, graph: VisibleGraph): LayoutChanges {
+export function useLayoutChanges(layout: GraphLayout | null, graph: VisibleGraph): LayoutChanges {
   const previous = useRef<Drawn | null>(null);
   const changes = useMemo(() => (layout ? changesOf(previous.current, layout) : NOTHING_CHANGED), [layout]);
   const [clearedChanges, setClearedChanges] = useState<LayoutChanges | null>(null);
-  const [fadedLayout, setFadedLayout] = useState<ElkLayout | null>(null);
+  const [fadedLayout, setFadedLayout] = useState<GraphLayout | null>(null);
 
   useEffect(() => {
     if (layout) previous.current = { layout, graph };
@@ -39,7 +39,7 @@ export function useLayoutChanges(layout: ElkLayout | null, graph: VisibleGraph):
   };
 }
 
-function changesOf(before: Drawn | null, layout: ElkLayout): LayoutChanges {
+function changesOf(before: Drawn | null, layout: GraphLayout): LayoutChanges {
   const { added, moved } = diffLayouts(before?.layout ?? null, layout);
 
   return {

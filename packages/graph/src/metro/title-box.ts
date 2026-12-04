@@ -1,6 +1,6 @@
 // Where each station's title sits on the drawing, shared by routing, labelling and the drawn nodes.
 import type { ElkLabel, ElkNode } from "elkjs/lib/elk.bundled.js";
-import type { Box as TitleBox } from "../elk-layout";
+import type { Box as TitleBox } from "../layout";
 import type { BandStation } from "./band-station";
 import type { Box } from "./box";
 

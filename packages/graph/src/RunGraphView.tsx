@@ -4,9 +4,9 @@ import { useToggle } from "./use-toggle";
 import type { AssemblyLineDefinition } from "./assembly-line-definition";
 import { useLayout } from "./use-layout";
 import type { ElkGraphOptions } from "./elk-graph";
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import { useElementSize } from "./use-element-size";
-import { aspectBucketOf, widthBucketOf } from "./elk-snake-graph";
+import { aspectBucketOf, widthBucketOf } from "./metro/box-bucket";
 import { drawingOf, type Drawing } from "./run-graph-drawing";
 import { mainPathOf } from "./metro/main-path";
 import { reachabilityOf } from "./metro/reachability";
@@ -58,7 +58,7 @@ export interface RunGraphViewProps {
   fit?: "box" | "width";
 }
 
-// The graph: laid out by ELK, then fitted to the panel by the viewport. Until ELK resolves, the panel and legend show with an empty canvas.
+// The graph: laid out by the metro layout, then fitted to the panel by the viewport. Until the layout resolves, the panel and legend show with an empty canvas.
 export default function RunGraphView(givenProps: RunGraphViewProps) {
   const wholeLine = useWholeLine(givenProps);
   const props = useMemo(
@@ -146,14 +146,13 @@ function GraphCanvas({ view, graph }: GraphCanvasProps) {
   );
 }
 
-/** What the drawing needs from the view: the line's name and exit, and what is selected and how to select. */
+/** What the drawing needs from the view: the line's name, and what is selected and how to select. */
 function drawnFrom(view: RunGraphViewProps) {
-  const { name, exit } = view.definition;
+  const { name } = view.definition;
   const { onSelectNode, onSelectLine, selectedLineKey, selectedNodeId } = view;
 
   return {
     name,
-    exit,
     onSelectNode,
     onSelectLine,
     selectedLineKey,
@@ -168,11 +167,11 @@ function useGraphCanvasState(view: ShownView, graph: VisibleGraph) {
     useLineMarkings(view);
   const { lit, setHoveredId } = useHoverNeighbourhood(view.definition);
   const keyboard = useKeyboardCursor(view.definition);
-  const { elkLayout, laidGraph, changes, stops, compactStops, toggleCompactStops } =
+  const { layout, laidGraph, changes, stops, compactStops, toggleCompactStops } =
     useStopsLayout(view, graph, { visits, taken, box });
   const laid = useMemo(
-    () => elkLayout && drawingOf(elkLayout, laidGraph, view.definition.name, stops),
-    [elkLayout, laidGraph, view.definition.name, stops],
+    () => layout && drawingOf(layout, laidGraph, view.definition.name, stops),
+    [layout, laidGraph, view.definition.name, stops],
   );
   const toggles = {
     mainPathOn: mainPathOnly,
@@ -248,12 +247,12 @@ function useStopsLayout(
     [definition, compactStops, graph],
   );
 
-  const elkLayout = useLayout(definition, useNodeSize(definition, visits), undefined, layoutOptions);
+  const layout = useLayout(definition, useNodeSize(definition, visits), undefined, layoutOptions);
 
   return {
-    elkLayout,
-    laidGraph: useLaidGraph(elkLayout, graph),
-    changes: useLayoutChanges(elkLayout, graph),
+    layout,
+    laidGraph: useLaidGraph(layout, graph),
+    changes: useLayoutChanges(layout, graph),
     stops,
     compactStops,
     toggleCompactStops,
@@ -261,8 +260,8 @@ function useStopsLayout(
 }
 
 /** The graph the layout was made for: until a new layout resolves, the old one draws with its own stations rather than dropping those the new graph lacks, which would fade back in as removed. */
-function useLaidGraph(elkLayout: ElkLayout | null, graph: VisibleGraph) {
-  return useMemo(() => graph, [elkLayout]);
+function useLaidGraph(layout: GraphLayout | null, graph: VisibleGraph) {
+  return useMemo(() => graph, [layout]);
 }
 
 function stopsOf(

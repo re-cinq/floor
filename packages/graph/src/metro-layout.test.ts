@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Box, ElkLayout, LaidOutEdge, LaidOutNode } from "./elk-layout";
+import type { Box, GraphLayout, LaidOutEdge, LaidOutNode } from "./layout";
 import { layoutMetro } from "./metro-layout";
 import { edgeKeyOf } from "./metro/edge-key";
 import { lineOf } from "./metro/bands.fixtures";
@@ -8,7 +8,7 @@ import { edgeLabelOf } from "./elk-graph";
 import { LINE_GAP } from "./metro/line-labels";
 import { cardOf, isCrossing, isOverlapping, pointsOf } from "./metro-layout.fixtures";
 
-function unlabelledKeysOf({ edges }: ElkLayout): string[] {
+function unlabelledKeysOf({ edges }: GraphLayout): string[] {
   return edges.filter(({ labelBox }) => labelBox.maxX <= labelBox.minX || labelBox.maxY <= labelBox.minY).map(edgeKeyOf);
 }
 
@@ -151,7 +151,7 @@ describe("layoutMetro", () => {
     const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
     const hops = ids.slice(1).map((to, index) => ({ from: ids[index], to, on: "success" }));
     const longLine = lineOf("long", ids, hops);
-    const bandsIn = (layout: ElkLayout) => new Set(layout.nodes.map((node) => node.y)).size;
+    const bandsIn = (layout: GraphLayout) => new Set(layout.nodes.map((node) => node.y)).size;
 
     const squareLayout = await layoutMetro(longLine, undefined, { boxAspect: 1 });
     const wideLayout = await layoutMetro(longLine, undefined, { boxAspect: 4 });

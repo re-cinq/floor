@@ -1,11 +1,11 @@
 // Geometry checks on a laid-out line: edges running through stations they do not connect, and over labels of other edges.
-import type { Box, ElkLayout } from "./elk-layout";
+import type { Box, GraphLayout } from "./layout";
 import { edgeKeyOf } from "./metro/edge-key";
 
 const STATION_MARGIN = 2;
 
-type Station = ElkLayout["nodes"][number];
-type Edge = ElkLayout["edges"][number];
+type Station = GraphLayout["nodes"][number];
+type Edge = GraphLayout["edges"][number];
 type EdgePair = { edge: string; beside: string };
 type CrossingPair = { edge: string; crosses: string };
 /** An edge with its path's stretches, parsed once. */
@@ -21,22 +21,22 @@ interface Bounds {
 }
 
 /** Lists each edge segment that crosses a station box other than the edge's own endpoints. */
-export function linesThroughStations(layout: ElkLayout): { edge: string; station: string }[] {
+export function linesThroughStations(layout: GraphLayout): { edge: string; station: string }[] {
   return layout.edges.flatMap((edge) => stationsCrossedBy(edge, layout.nodes).map((station) => ({ edge: edgeKeyOf(edge), station: station.id })));
 }
 
 /** Lists each edge whose path runs through the label box of another edge. */
-export function linesOverLabels(layout: ElkLayout): { edge: string; label: string }[] {
+export function linesOverLabels(layout: GraphLayout): { edge: string; label: string }[] {
   return layout.edges.flatMap((edge) => labelsCrossedBy(edge, layout.edges).map((labelled) => ({ edge: edgeKeyOf(edge), label: edgeKeyOf(labelled) })));
 }
 
 /** Lists each edge whose path runs through the title box of any node, its own endpoints included. */
-export function linesThroughTitles(layout: ElkLayout): { edge: string; title: string }[] {
+export function linesThroughTitles(layout: GraphLayout): { edge: string; title: string }[] {
   return layout.edges.flatMap((edge) => titlesCrossedBy(edge, layout.nodes).map((titled) => ({ edge: edgeKeyOf(edge), title: titled.id })));
 }
 
 /** Lists each interior segment of an edge path, never the first or last, shorter than the minimum. */
-export function tinyTurns(layout: ElkLayout, minimum: number): { edge: string; length: number }[] {
+export function tinyTurns(layout: GraphLayout, minimum: number): { edge: string; length: number }[] {
   return layout.edges.flatMap((edge) =>
     segmentsOf(edge)
       .slice(1, -1)
@@ -47,21 +47,21 @@ export function tinyTurns(layout: ElkLayout, minimum: number): { edge: string; l
 }
 
 /** Lists each pair of different edges whose parallel stretches run closer than the minimum gap. */
-export function linesAlongside(layout: ElkLayout, minGap: number): EdgePair[] {
+export function linesAlongside(layout: GraphLayout, minGap: number): EdgePair[] {
   const routed = routedEdgesOf(layout.edges, segmentsOf);
 
   return routed.flatMap((one, index) => besideLaterEdges(one, routed.slice(index + 1), minGap));
 }
 
 /** Lists each point where two different edges' orthogonal paths cross; the edge is the earlier one in the layout, crosses the later one. */
-export function crossingsOf(layout: ElkLayout): CrossingPair[] {
+export function crossingsOf(layout: GraphLayout): CrossingPair[] {
   const routed = routedEdgesOf(layout.edges, mergedStretchesOf);
 
   return routed.flatMap((one, index) => crossedLaterEdges(one, routed.slice(index + 1)));
 }
 
 /** Lists each edge whose orthogonal path turns more often than the fewest an orthogonal path needs between its ends. */
-export function uselessTurnsOf(layout: ElkLayout): TurnExcess[] {
+export function uselessTurnsOf(layout: GraphLayout): TurnExcess[] {
   return layout.edges.flatMap((edge) => {
     const corners = turningCornersOf(cornersOf(edge));
     if (corners.length < 2) return [];
@@ -72,7 +72,7 @@ export function uselessTurnsOf(layout: ElkLayout): TurnExcess[] {
 }
 
 /** Lists the key of each edge whose path is more than one straight segment. */
-export function bentEdgesOf(layout: ElkLayout): string[] {
+export function bentEdgesOf(layout: GraphLayout): string[] {
   const bent = layout.edges.filter(isBent);
 
   return bent.map(edgeKeyOf);

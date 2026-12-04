@@ -2,7 +2,7 @@
 import type { ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { AssemblyLineDefinition } from "../assembly-line-definition";
 import { elkGraphOf, labelSizesOf, type ElkGraphOptions, type NodeSize } from "../elk-graph";
-import type { Box as TitleBox } from "../elk-layout";
+import type { Box as TitleBox } from "../layout";
 import { enforce } from "../enforce";
 import type { CardSize } from "./band-station";
 import type { LabelSize } from "./line-labels";

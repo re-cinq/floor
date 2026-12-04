@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import { bentEdgesOf, crossingsOf, linesAlongside, linesOverLabels, linesThroughStations, linesThroughTitles, tinyTurns, uselessTurnsOf } from "./layout-geometry";
 
-type Station = ElkLayout["nodes"][number];
-type Edge = ElkLayout["edges"][number];
+type Station = GraphLayout["nodes"][number];
+type Edge = GraphLayout["edges"][number];
 
 const stationAt = (id: string, across: number): Station => ({ id, x: across, y: 50, width: 140, height: 60, ports: [] });
 
@@ -17,7 +17,7 @@ const edgeAt = ({ from, to, on, d, labelBox }: Pick<Edge, "from" | "to" | "on" |
   mid: { x: 0, y: 0, vertical: false },
 });
 
-const layoutOf = (nodes: Station[], edges: Edge[]): ElkLayout => ({ nodes, edges, contentBox: { minX: 0, minY: 0, maxX: 520, maxY: 400 } });
+const layoutOf = (nodes: Station[], edges: Edge[]): GraphLayout => ({ nodes, edges, contentBox: { minX: 0, minY: 0, maxX: 520, maxY: 400 } });
 
 const labelBoxAt = (down: number, minX = 221, maxX = 279) => ({ minX, minY: down - 8, maxX, maxY: down + 8 });
 

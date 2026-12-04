@@ -1,9 +1,9 @@
-import type { ElkLayout } from "../elk-layout";
+import type { GraphLayout } from "../layout";
 import { edgeKeyOf } from "./edge-key";
 
 export type LayoutDiff = { added: string[]; moved: string[]; removed: string[] };
 
-export function diffLayouts(before: ElkLayout | null, after: ElkLayout): LayoutDiff {
+export function diffLayouts(before: GraphLayout | null, after: GraphLayout): LayoutDiff {
   if (before === null) return { added: [], moved: [], removed: [] };
 
   const beforeSignatures = signaturesOf(before);
@@ -17,7 +17,7 @@ export function diffLayouts(before: ElkLayout | null, after: ElkLayout): LayoutD
   };
 }
 
-function signaturesOf({ nodes, edges }: ElkLayout): Map<string, string> {
+function signaturesOf({ nodes, edges }: GraphLayout): Map<string, string> {
   const signatures = new Map<string, string>();
 
   for (const node of nodes) signatures.set(node.id, `${node.x},${node.y}`);
@@ -28,7 +28,7 @@ function signaturesOf({ nodes, edges }: ElkLayout): Map<string, string> {
 
 export type NodeOffset = { dx: number; dy: number };
 
-export function offsetsOf(before: ElkLayout | null, after: ElkLayout): Map<string, NodeOffset> {
+export function offsetsOf(before: GraphLayout | null, after: GraphLayout): Map<string, NodeOffset> {
   const offsets = new Map<string, NodeOffset>();
   const oldNodes = new Map((before?.nodes ?? []).map((node) => [node.id, node]));
 

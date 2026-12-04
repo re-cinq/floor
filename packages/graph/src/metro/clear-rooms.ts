@@ -1,5 +1,5 @@
 // What a placement keeps clear: the rooms no line may enter, and the boxes no label may sit on.
-import type { Box as TitleBox } from "../elk-layout";
+import type { Box as TitleBox } from "../layout";
 import { boxOf, type BandStation } from "./band-station";
 import type { Box } from "./box";
 import { hopLabelRoomsOf } from "./hop-label-rooms";

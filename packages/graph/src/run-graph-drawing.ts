@@ -1,12 +1,12 @@
-import type { ElkLayout } from "./elk-layout";
+import type { GraphLayout } from "./layout";
 import { edgeKeyOf } from "./metro/edge-key";
 import type { VisibleGraph } from "./graph-view-model";
 import { fitView } from "./run-graph-geometry";
 
 export type Drawing = ReturnType<typeof drawingOf>;
 
-/** Everything the drawing needs: ELK's layout, the viewport it fits, and the model lookups. */
-export function drawingOf(layout: ElkLayout, graph: VisibleGraph, name: string, stops: ReadonlySet<string>) {
+/** Everything the drawing needs: the layout, the viewport it fits, and the model lookups. */
+export function drawingOf(layout: GraphLayout, graph: VisibleGraph, name: string, stops: ReadonlySet<string>) {
   return {
     layout,
     stops,

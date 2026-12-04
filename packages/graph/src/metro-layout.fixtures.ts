@@ -1,5 +1,5 @@
 // Boxes and paths of a metro layout as the metro layout tests measure them.
-import type { Box, ElkLayout, LaidOutNode } from "./elk-layout";
+import type { Box, GraphLayout, LaidOutNode } from "./layout";
 import { edgeKeyOf } from "./metro/edge-key";
 
 /** The box a card covers. */
@@ -29,7 +29,7 @@ export function isCrossing(path: string, box: Box): boolean {
 }
 
 /** The keys of the lines the layout draws, in order. */
-export function drawnKeysOf({ edges }: ElkLayout): string[] {
+export function drawnKeysOf({ edges }: GraphLayout): string[] {
   return edges.filter(({ d }) => d !== "").map(edgeKeyOf).sort();
 }
 

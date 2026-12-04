@@ -1,7 +1,7 @@
 // Pure geometry for the graph (box height, viewBox, layout-shaped definition) — no React, no styles, only WHERE things sit.
-import type { Box } from "./elk-layout";
+import type { Box } from "./layout";
 
-// Station card size, the same for every card; ELK is given the same size.
+// Station card size, the same for every card; the layout is given the same size.
 export const NODE_WIDTH = 216;
 export const NODE_HEIGHT = 60;
 // Clear space kept around the drawing.

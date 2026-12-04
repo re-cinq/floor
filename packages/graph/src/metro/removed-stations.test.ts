@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ElkLayout } from "../elk-layout";
+import type { GraphLayout } from "../layout";
 import type { VisibleNode } from "../graph-view-model";
 import { removedStationsOf } from "./removed-stations";
 
@@ -11,7 +11,7 @@ function modelOf(id: string): VisibleNode {
   return { id, type: "agent", outcomes: [], isEntry: false, isExit: false, isFail: false, hasProblem: false };
 }
 
-const layoutOf = (...nodes: ElkLayout["nodes"]): ElkLayout => ({ nodes, edges: [], contentBox });
+const layoutOf = (...nodes: GraphLayout["nodes"]): GraphLayout => ({ nodes, edges: [], contentBox });
 
 describe("removedStationsOf", () => {
   it("returns node b with its model when only the earlier layout has it", () => {

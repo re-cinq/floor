@@ -1,4 +1,4 @@
-import type { ElkLayout, LaidOutNode } from "../elk-layout";
+import type { GraphLayout, LaidOutNode } from "../layout";
 import type { VisibleGraph, VisibleNode } from "../graph-view-model";
 import { diffLayouts } from "./layout-diff";
 
@@ -9,12 +9,12 @@ export interface RemovedStation {
 
 /** A layout together with the graph it was drawn from. */
 export interface Drawn {
-  layout: ElkLayout;
+  layout: GraphLayout;
   graph: VisibleGraph;
 }
 
 /** The stations of `before` that `after` no longer has, with the model each was drawn from. */
-export function removedStationsOf({ layout, graph }: Drawn, after: ElkLayout): RemovedStation[] {
+export function removedStationsOf({ layout, graph }: Drawn, after: GraphLayout): RemovedStation[] {
   const gone = new Set(diffLayouts(layout, after).removed);
   const models = new Map(graph.nodes.map((model) => [model.id, model]));
 
