@@ -8,7 +8,7 @@ import { answerFrame } from "./requests.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { readRunSummary } from "./test-run-timeline.js";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
-import { allRunsIdle, replayedReviewLoop, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, withRegisteredReviewLoop, withRememberedSetup, WRITES_ITS_PROMPT } from "./test-run-session.fixtures.js";
+import { allRunsIdle, replayedReviewLoop, settleRunOnDisk, SLEEPS_THEN_WRITES, startedFolderOf, startedRunOf, startReviewLoop, startReviewLoopOnTides, untilAgentSpeaks, withRegisteredReviewLoop, withRememberedSetup, withTestRunSetup, WRITES_ITS_PROMPT } from "./test-run-session.fixtures.js";
 
 const replaySource = z.object({ replayOf: z.object({ run: z.string(), visit: z.string() }) });
 
@@ -41,6 +41,20 @@ async function replayWithUnreadableOutputs({ context, workspace, run, visit, set
   }
 }
 
+interface ReplayRequest {
+  context: Parameters<typeof answerFrame>[1];
+  workspace: string;
+  run: string;
+  visit: string;
+}
+
+async function replayAnswerAndNewFolders({ context, workspace, run, visit }: ReplayRequest) {
+  const foldersBefore = readdirSync(workspace);
+  const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit }), context);
+
+  return { answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
+}
+
 const pastRun = z.object({ visits: z.array(z.object({ id: z.string(), report: z.object({ outcome: z.string() }).nullish() })) });
 
 describe("test.replay", () => {
@@ -48,10 +62,7 @@ describe("test.replay", () => {
     "refuses test.replay from 002-review-1 of a review-loop run still waiting, with 'cancel run <run> before replaying from it', and creates no run folder",
     async () => {
       await withRegisteredReviewLoop(async ({ context, workspace }, session) => {
-        const foldersBefore = readdirSync(workspace);
-        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: session.id, visit: "002-review-1" }), context);
-
-        expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
+        expect(await replayAnswerAndNewFolders({ context, workspace, run: session.id, visit: "002-review-1" })).toEqual({
           answer: { id: "r1", type: "refused", reason: `cancel run ${session.id} before replaying from it` },
           newFolders: [],
         });
@@ -291,6 +302,46 @@ describe("test.replay", () => {
 
         expect(readFileSync(join(folder, "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--permission-mode acceptEdits"));
       }, WRITES_ITS_PROMPT);
+    },
+    10_000,
+  );
+
+  it(
+    "refuses test.replay from 001-write-1 of a review-loop run whose write agent is still running, with 'cancel run <run> before replaying from it', and creates no run folder",
+    async () => {
+      await withTestRunSetup(SLEEPS_THEN_WRITES, async (setup) => {
+        const { context, workspace } = setup;
+        const session = await startReviewLoopOnTides(setup);
+
+        context.testRuns.set(session.id, session);
+
+        try {
+          await untilAgentSpeaks(setup);
+          expect(await replayAnswerAndNewFolders({ context, workspace, run: session.id, visit: "001-write-1" })).toEqual({
+            answer: { id: "r1", type: "refused", reason: `cancel run ${session.id} before replaying from it` },
+            newFolders: [],
+          });
+        } finally {
+          await session.cancel();
+          await session.idle();
+        }
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "carries the old run's start items, the topic tides, into the replayed run's run.json",
+    async () => {
+      await withRememberedSetup(async (setup) => {
+        const { oldFolder, folder } = await replayedReviewLoop(setup);
+        const startItemsOf = async (runFolder: string) => (await readRunSummary(runFolder)).startItems;
+
+        expect({ replayed: await startItemsOf(folder), old: await startItemsOf(oldFolder) }).toEqual({
+          replayed: await startItemsOf(oldFolder),
+          old: { topic: expect.objectContaining({ ref: "tides" }) },
+        });
+      });
     },
     10_000,
   );
