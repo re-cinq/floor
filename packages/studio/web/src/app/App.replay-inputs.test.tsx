@@ -111,6 +111,37 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
     });
   }, 20_000);
 
+  it("marks topic edited and shows was: tides when tides is changed to storms on 001-write-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm("001-write-1", "Visit 1, write");
+      const topicField = within(inspector).getByRole("textbox", { name: "topic" });
+
+      await userEvent.clear(topicField);
+      await userEvent.type(topicField, "storms");
+
+      expect({
+        edited: within(inspector).getByText("edited").textContent,
+        was: within(inspector).getByText("was: tides").textContent,
+      }).toEqual({ edited: "edited", was: "was: tides" });
+    });
+  }, 20_000);
+
+  it("marks nothing edited when topic is changed to storms and then back to tides on 001-write-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm("001-write-1", "Visit 1, write");
+      const topicField = within(inspector).getByRole("textbox", { name: "topic" });
+
+      await userEvent.clear(topicField);
+      await userEvent.type(topicField, "storms");
+      await userEvent.clear(topicField);
+      await userEvent.type(topicField, "tides");
+
+      expect(within(inspector).queryAllByText("edited")).toEqual([]);
+    });
+  }, 20_000);
+
   it("moves the address to a new run when Run again with these inputs is clicked with nothing changed", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);

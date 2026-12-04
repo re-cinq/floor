@@ -51,6 +51,48 @@ describe("App visit Inspector of a finished review-loop run", () => {
     });
   }, 20_000);
 
+  it("marks review_feedback edited and shows was: Shorter. when it is changed to 'Much shorter.' in the Edit the answer form", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishWithFeedback(workspace);
+      const inspector = await openEditForm("002-review-1", "Visit 2, review");
+      const feedback = await within(inspector).findByRole("textbox", { name: "review_feedback" });
+
+      await userEvent.clear(feedback);
+      await userEvent.type(feedback, "Much shorter.");
+
+      expect({ edited: within(inspector).getByText("edited").textContent, was: within(inspector).getByText("was: Shorter.").textContent }).toEqual({
+        edited: "edited",
+        was: "was: Shorter.",
+      });
+    });
+  }, 20_000);
+
+  it("marks the outcome edited and shows was: changes_requested when approved is chosen in the Edit the answer form", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishWithFeedback(workspace);
+      const inspector = await openEditForm("002-review-1", "Visit 2, review");
+
+      await userEvent.click(await within(inspector).findByRole("radio", { name: "approved" }));
+
+      expect({ edited: within(inspector).getByText("edited").textContent, was: within(inspector).getByText("was: changes_requested").textContent }).toEqual({
+        edited: "edited",
+        was: "was: changes_requested",
+      });
+    });
+  }, 20_000);
+
+  it("marks nothing edited when approved is chosen and then changes_requested again on 002-review-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishWithFeedback(workspace);
+      const inspector = await openEditForm("002-review-1", "Visit 2, review");
+
+      await userEvent.click(await within(inspector).findByRole("radio", { name: "approved" }));
+      await userEvent.click(await within(inspector).findByRole("radio", { name: "changes_requested" }));
+
+      expect(within(inspector).queryAllByText("edited")).toEqual([]);
+    });
+  }, 20_000);
+
   it("brings back the Edit the answer button and no Replay with button when Cancel is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);
@@ -125,6 +167,34 @@ describe("App visit Inspector of a finished review-loop run", () => {
       expect(within(inspector).getByRole("textbox", { name: "draft (file on disk)" })).toMatchObject({
         value: expect.stringMatching(/visits\/001-write-1\/outputs\/draft\.md$/),
       });
+    });
+  }, 20_000);
+
+  it("marks the draft file edited and shows was: the old draft path when another path is typed on 001-write-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm("001-write-1", "Visit 1, write");
+      const draft = within(inspector).getByRole("textbox", { name: "draft (file on disk)" });
+      const oldDraftPath = (draft as HTMLInputElement).value;
+
+      await userEvent.clear(draft);
+      await userEvent.type(draft, join(workspace, "other.md"));
+
+      expect({ edited: within(inspector).getByText("edited").textContent, was: within(inspector).getByText(`was: ${oldDraftPath}`).textContent }).toEqual({
+        edited: "edited",
+        was: `was: ${oldDraftPath}`,
+      });
+    });
+  }, 20_000);
+
+  it("shows was: empty under draft (paste) when text is pasted into it on 001-write-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm("001-write-1", "Visit 1, write");
+
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "draft (paste)" }), "A pasted draft.");
+
+      expect(within(inspector).getByText("was: empty").textContent).toEqual("was: empty");
     });
   }, 20_000);
 });

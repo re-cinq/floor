@@ -1,4 +1,5 @@
 import { useState } from "react";
+import EditedNote from "./EditedNote";
 import NeedField from "./NeedField";
 import type { ListFolder } from "./PathPicker";
 import type { VisitDetail } from "@/socket/studio-connection";
@@ -16,7 +17,12 @@ export default function ReplayInputsForm({ given, listFolder, onReplay, onCancel
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); onReplay(changed()); }}>
-      {given.map(({ name, kind }) => <NeedField key={name} name={name} kind={kind} value={entered[name]} onChange={(value) => setEntered({ ...entered, [name]: value })} listFolder={listFolder} />)}
+      {given.map(({ name, kind, ref }) => (
+        <div key={name}>
+          <NeedField name={name} kind={kind} value={entered[name]} onChange={(value) => setEntered({ ...entered, [name]: value })} listFolder={listFolder} />
+          {entered[name] !== ref && <EditedNote was={ref} />}
+        </div>
+      ))}
       <button type="submit">Run again with these inputs</button>
       <button type="button" onClick={onCancel}>Cancel</button>
     </form>

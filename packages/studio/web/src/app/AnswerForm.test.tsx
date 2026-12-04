@@ -169,6 +169,18 @@ describe("AnswerForm", () => {
   });
 });
 
+describe("AnswerForm without was", () => {
+  it("shows no edited mark on a waiting visit's form after review_feedback is typed and another outcome is chosen", async () => {
+    render(<AnswerFormWithAnswer actions={reviewActions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "review_feedback" }), "Shorter.");
+
+    await userEvent.click(screen.getByRole("radio", { name: "reviewed" }));
+
+    expect(screen.queryAllByText("edited")).toEqual([]);
+  });
+});
+
 describe("AnswerForm without sendEvent", () => {
   it("shows no refusal when the build.failed event action is submitted", async () => {
     const actions: StandInAction[] = [{ kind: "event", outcome: "failed", event: "build.failed", payload: {} }];

@@ -19,7 +19,7 @@ export default function ReplayAnswerForm({ actions, initial, listFolder, onRepla
 
   return (
     <>
-      <AnswerForm actions={actions} report={onReplay} listFolder={listFolder} answer={answer} verb="Replay with" />
+      <AnswerForm actions={actions} report={onReplay} listFolder={listFolder} answer={answer} verb="Replay with" was={initial} />
       <button type="button" onClick={onCancel}>Cancel</button>
     </>
   );
