@@ -1,0 +1,233 @@
+# Suggested test-command manifest, for the team to review and adjust.
+# One entry per npm workspace. Each runs the vitest and @vitest/coverage-v8 that the root
+# package.json already declares. `list` scans *.test.ts for it()/test() blocks, because
+# vitest's own listing carries no end line. Ids are "<file>::<test name>", relative to cwd.
+# The api and store suites need Postgres (see `npm run db:up`).
+- cwd: packages/contracts
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/client
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/assembly-lines
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/graph
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/store
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/station
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/lore-converter
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/pipeline
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/studio
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: apps/api
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: apps/cluster-agent
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
+- cwd: packages/docs-reference
+  list: |
+    node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
+for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+const L=fs.readFileSync(f,"utf8").split("\n");
+L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+console.log(JSON.stringify(out))'
+  run: |
+    sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+  coverage_format: lcov
+  run_all_when:
+    - package.json
+    - ../../package-lock.json
+    - tsconfig.json
+    - ../../tsconfig.base.json
+    - vitest.config.ts
+  list_files: git ls-files '*.test.ts' '*.test.tsx' | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))'
