@@ -67,6 +67,20 @@ describe("App visit Inspector of a finished review-loop run", () => {
     });
   }, 20_000);
 
+  it("marks the outcome edited and shows was: changes_requested when approved is chosen in the Edit the answer form", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishWithFeedback(workspace);
+      const inspector = await openEditForm("002-review-1", "Visit 2, review");
+
+      await userEvent.click(await within(inspector).findByRole("radio", { name: "approved" }));
+
+      expect({ edited: within(inspector).getByText("edited").textContent, was: within(inspector).getByText("was: changes_requested").textContent }).toEqual({
+        edited: "edited",
+        was: "was: changes_requested",
+      });
+    });
+  }, 20_000);
+
   it("brings back the Edit the answer button and no Replay with button when Cancel is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);

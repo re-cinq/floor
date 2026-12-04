@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
+import EditedNote from "./EditedNote";
 import ReportFields, { type Was } from "./ReportFields";
 import { filesOf, producedOf, refusalOf, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
 
@@ -33,6 +34,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
       <div role="radiogroup" aria-label="Your answer">
         {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { choose(action.outcome); setRefusal(undefined); }} />)}
       </div>
+      <OutcomeChange was={was?.outcome} chosen={chosen.outcome} />
       <ReportFields fields={fields} entered={entered} picked={picked} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">
         {chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}
@@ -40,6 +42,10 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
       {refusal && <p role="alert">{refusal}</p>}
     </form>
   );
+}
+
+function OutcomeChange({ was, chosen }: { was: string | undefined; chosen: string }) {
+  return was && was !== chosen ? <EditedNote was={was} /> : null;
 }
 
 function ActionChoice({ action, groupName, isChosen, onChoose }: { action: StandInAction; groupName: string; isChosen: boolean; onChoose: () => void }) {

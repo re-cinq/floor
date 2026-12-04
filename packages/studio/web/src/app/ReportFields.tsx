@@ -7,7 +7,7 @@ import PathField from "./PathField";
 import type { ListFolder } from "./PathPicker";
 import type { Produced, ReportField } from "./stand-in-report";
 
-export type Was = { entered: Produced; picked: Produced };
+export type Was = { outcome?: string; entered: Produced; picked: Produced };
 
 type ReportFieldsProps = { fields: ReportField[]; entered: Produced; picked: Produced; was?: Was; setEntered: (entered: Produced) => void; setPicked: (picked: Produced) => void; listFolder: ListFolder | undefined };
 
