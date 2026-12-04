@@ -101,3 +101,21 @@ export function outcomeLineOf(outcome: string | undefined, description: string |
 export function folderNameOf(folder: string): string {
   return folder.slice(folder.lastIndexOf("/") + 1);
 }
+
+export interface Mark {
+  text: string;
+  tone?: "danger";
+}
+
+const BYTES_PER_KIB = 1024;
+
+export function givenMarkOf({ missing, binary, cut, size = 0 }: { missing?: true; binary?: true; cut?: true; size?: number }): Mark | undefined {
+  if (missing) return { text: "missing", tone: "danger" };
+  if (binary) return { text: `binary, ${sizeWording(size)}` };
+
+  return cut ? { text: `cut at 64 KiB of ${sizeWording(size)}` } : undefined;
+}
+
+function sizeWording(bytes: number): string {
+  return bytes < BYTES_PER_KIB ? `${bytes} B` : `${Math.round(bytes / BYTES_PER_KIB)} KiB`;
+}
