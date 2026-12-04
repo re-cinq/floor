@@ -1,5 +1,44 @@
 import { describe, it, expect } from "vitest";
-import { IDENTITY, fitTransform, keepInView, panBy, revealArea, zoomAt } from "./viewport";
+import {
+  IDENTITY,
+  UNMEASURED,
+  fitTransform,
+  keepInView,
+  panBy,
+  revealArea,
+  wholeFitTransform,
+  zoomAt,
+} from "./viewport";
+
+describe("wholeFitTransform", () => {
+  it("returns the identity for a 2000 x 1000 drawing in an unmeasured box", () => {
+    expect(wholeFitTransform({ width: 2000, height: 1000 }, UNMEASURED)).toEqual(IDENTITY);
+  });
+
+  it("shows a 2000 x 1000 drawing whole at scale 0.5, flush left and centered vertically in a 1000 x 1000 box", () => {
+    expect(
+      wholeFitTransform({ width: 2000, height: 1000 }, { width: 1000, height: 1000 }),
+    ).toEqual({ scale: 0.5, x: 0, y: 250 });
+  });
+
+  it("holds a 20000 x 1000 drawing at scale 0.1, flush left and centered vertically in a 1000 x 1000 box", () => {
+    expect(
+      wholeFitTransform({ width: 20000, height: 1000 }, { width: 1000, height: 1000 }),
+    ).toEqual({ scale: 0.1, x: 0, y: 450 });
+  });
+
+  it("holds a 40000 x 1000 drawing at the zoom's lower limit of 0.1, running off the right edge instead of shrinking to 0.025", () => {
+    expect(
+      wholeFitTransform({ width: 40000, height: 1000 }, { width: 1000, height: 1000 }),
+    ).toEqual({ scale: 0.1, x: 0, y: 450 });
+  });
+
+  it("keeps a 400 x 200 drawing at scale 1 and centers it in a 1000 x 1000 box", () => {
+    expect(
+      wholeFitTransform({ width: 400, height: 200 }, { width: 1000, height: 1000 }),
+    ).toEqual({ scale: 1, x: 300, y: 400 });
+  });
+});
 
 describe("fitTransform", () => {
   it("stops a 2000 x 1000 drawing at scale 0.8, flush left and centered vertically in a 1000 x 1000 box", () => {
