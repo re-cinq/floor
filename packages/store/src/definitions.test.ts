@@ -77,6 +77,26 @@ describeOnEachStore("DefinitionsStore.put", ({ definitions }) => {
 
     expect(line.hash).not.toBe(station.hash);
   });
+
+  it("records who put a version, and null when nobody is named", async () => {
+    await definitions().put("station", "named", { kind: "agent" }, "alice");
+    await definitions().put("station", "anonymous", { kind: "agent" });
+    const named = await definitions().latest("station", "named");
+    const anonymous = await definitions().latest("station", "anonymous");
+
+    expect({ named: named?.createdBy, anonymous: anonymous?.createdBy }).toEqual({ named: "alice", anonymous: null });
+  });
+}, { needs: ["definitions"] });
+
+describeOnEachStore("DefinitionsStore kinds", ({ definitions }) => {
+  it("does not find a line by its hash as a station, nor list it among stations", async () => {
+    const line = await definitions().put("line", "review", { entry: "a" });
+
+    expect({
+      found: await definitions().byHashOnly("station", line.hash),
+      listed: await definitions().listLatest("station"),
+    }).toEqual({ found: null, listed: [] });
+  });
 }, { needs: ["definitions"] });
 
 describeOnEachStore("DefinitionsStore.latest", ({ definitions }) => {
