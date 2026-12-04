@@ -83,7 +83,7 @@ export class AssemblyRunStore implements RunStore {
 
   private async startInTransaction(client: PoolClient, prepared: PreparedStart): Promise<StartResult> {
     const schedule = await scheduleOfNewRun(client, prepared.input);
-    const inserted = await insertRun(client, { ...prepared.input, schedule }, prepared.lineHash, prepared.subjectKey);
+    const inserted = await insertRun(client, { ...prepared.input, schedule }, { lineHash: prepared.lineHash, subjectKey: prepared.subjectKey, createdAt: this.now() });
 
     if (inserted) {
       await this.announceStart(client, inserted, prepared.entry);
@@ -236,7 +236,7 @@ export class AssemblyRunStore implements RunStore {
     return withTransaction(this.deps.pool, async (client) => {
       if (!request.requestedBy) await this.enforceNoOtherOpenVisitUnderLock(client, request);
       if (request.requestedBy) await clearTheWayByHand(client, { runId: request.run.id, requestedBy: request.requestedBy, now: this.now(), events: this.eventsOn(client) });
-      const inserted = await insertVisit(client, request.run.id, context);
+      const inserted = await insertVisit(client, { runId: request.run.id, context, openedAt: this.now() });
 
       if (!inserted.created) return inserted;
       const visit = await this.dispatchOpened(client, request.run.id, inserted.visit, context);

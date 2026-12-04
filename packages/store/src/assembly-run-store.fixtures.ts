@@ -64,6 +64,21 @@ export async function startReviewRunOn(store: () => RunStore, repo: string, prUr
   return run.id;
 }
 
+/** The run ids of each page of every run, newest first, walking the cursor from the first page to the last. */
+export async function runIdsByPage(store: () => RunStore, limit: number): Promise<string[][]> {
+  const pages: string[][] = [];
+  let cursor: string | undefined;
+
+  do {
+    const page = await store().list({ since: new Date("2019-01-01T00:00:00Z") }, { limit, cursor });
+
+    pages.push(page.items.map((run) => run.id));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+
+  return pages;
+}
+
 export interface RetrospectiveOpened {
   runId: string;
   opened: Awaited<ReturnType<RunStore["openVisit"]>>;
