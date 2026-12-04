@@ -110,6 +110,38 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
       }).toMatchObject({ topic: { value: "tides" }, browse: [] });
     });
   }, 20_000);
+
+  it("moves the address to a new run when Run again with these inputs is clicked with nothing changed", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const oldRun = addressKey("test");
+      const inspector = await openEditForm();
+
+      await userEvent.click(within(inspector).getByRole("button", { name: "Run again with these inputs" }));
+
+      await waitFor(() => expect(addressKey("test")).not.toEqual(oldRun));
+    });
+  }, 20_000);
+
+  it("offers a Browse for draft button when Edit inputs is clicked on 002-review-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm();
+
+      expect(within(inspector).getAllByRole("button", { name: "Browse for draft" })).toHaveLength(1);
+    });
+  }, 20_000);
+
+  it("offers no Edit inputs on 001-write-1 while 002-review-1 waits", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await openVisitInspector("001-write-1", "Visit 1, write");
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+
+      expect(within(inspector).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
+    });
+  }, 20_000);
 });
 
 async function openEditForm(visitId = "002-review-1", inspectorName = "Visit 2, review"): Promise<HTMLElement> {
