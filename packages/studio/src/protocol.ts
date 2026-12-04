@@ -43,7 +43,7 @@ export const testStartRequest = z.strictObject({ id: requestId, type: z.literal(
 
 const standInAnswerShape = { outcome: z.string(), produced: z.record(z.string(), z.string()), files: z.record(z.string(), z.union([z.strictObject({ picked: z.string() }), z.strictObject({ pasted: z.string() })])).optional() };
 
-export const testReplayRequest = z.strictObject({ id: requestId, type: z.literal("test.replay"), run: z.string(), visit: z.string(), answer: z.strictObject(standInAnswerShape).optional(), needs: z.record(z.string(), z.string()).optional() });
+export const testReplayRequest = z.strictObject({ id: requestId, type: z.literal("test.replay"), run: z.string(), visit: z.string(), permission: permissionSchema, answer: z.strictObject(standInAnswerShape).optional(), needs: z.record(z.string(), z.string()).optional() });
 export const testReportRequest = z.strictObject({ id: requestId, type: z.literal("test.report"), run: z.string(), visit: z.string(), ...standInAnswerShape });
 
 export const testCancelRequest = z.strictObject({ id: requestId, type: z.literal("test.cancel"), run: z.string() });

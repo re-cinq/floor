@@ -32,7 +32,7 @@ async function replayWithUnreadableOutputs({ context, workspace, run, visit, set
   const foldersBefore = readdirSync(workspace);
 
   try {
-    const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit }), context);
+    const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit, permission: "acceptEdits" }), context);
     await new Promise((resolve) => setTimeout(resolve, settleMs));
 
     return { answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
@@ -68,7 +68,7 @@ describe("test.replay", () => {
         writeFileSync(lineFile, readFileSync(lineFile, "utf8").replace("to: review\n      on: success", "to: abandoned\n      on: success"));
         const foldersBefore = readdirSync(workspace);
 
-        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "002-review-1" }), restarted);
+        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "002-review-1", permission: "acceptEdits" }), restarted);
 
         expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
           answer: { id: "r1", type: "refused", reason: "the line on disk no longer sends 001-write-1's success to review" },
@@ -87,7 +87,7 @@ describe("test.replay", () => {
         settleRunOnDisk(run);
         const foldersBefore = readdirSync(workspace);
 
-        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "009-nope-1" }), context);
+        const answer = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit: "009-nope-1", permission: "acceptEdits" }), context);
 
         expect({ answer, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) }).toEqual({
           answer: { id: "r1", type: "refused", reason: `run ${run} has no visit 009-nope-1` },
@@ -162,7 +162,7 @@ describe("test.replay", () => {
         settleRunOnDisk(oldFolder);
         const filesBefore = filesUnder(oldFolder);
 
-        await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), context);
+        await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1", permission: "acceptEdits" }), context);
         await allRunsIdle(context);
 
         expect(filesUnder(oldFolder)).toEqual(filesBefore);
@@ -177,7 +177,7 @@ describe("test.replay", () => {
       await withRememberedSetup(async ({ context, workspace }) => {
         const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
         settleRunOnDisk(oldFolder);
-        const replayFrame = JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" });
+        const replayFrame = JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1", permission: "acceptEdits" });
 
         const first = startedRunOf(await answerFrame(replayFrame, context)).folder;
         const second = startedRunOf(await answerFrame(replayFrame, context)).folder;
@@ -216,7 +216,7 @@ describe("test.replay", () => {
         settleRunOnDisk(oldFolder);
         writeFileSync(join(collectionDir, agentPath), editedText);
 
-        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), setup.context));
+        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1", permission: "acceptEdits" }), setup.context));
         await allRunsIdle(setup.context);
         const snapshotText = (runFolder: string) => readFileSync(join(runFolder, SNAPSHOT_FOLDER, agentPath), "utf8");
 
@@ -233,7 +233,7 @@ describe("test.replay", () => {
         const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
         const { context: restarted } = contextOver(collectionDir, context.runEnv);
 
-        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1" }), restarted));
+        const { folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit: "002-review-1", permission: "acceptEdits" }), restarted));
         await allRunsIdle(restarted);
 
         expect({ besideOldFolder: dirname(folder) === dirname(oldFolder), differs: folder !== oldFolder }).toEqual({ besideOldFolder: true, differs: true });
@@ -287,6 +287,18 @@ describe("test.replay", () => {
         const { folder } = await replayedReviewLoop(setup, "001-write-1");
 
         expect(readFileSync(join(folder, "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--permission-mode acceptEdits"));
+      }, WRITES_ITS_PROMPT);
+    },
+    10_000,
+  );
+
+  it(
+    "starts the replayed 001-write-1 agent with '--dangerously-skip-permissions' when replaying from 001-write-1 with permission bypass",
+    async () => {
+      await withRememberedSetup(async (setup) => {
+        const { folder } = await replayedReviewLoop(setup, "001-write-1", "bypass");
+
+        expect(readFileSync(join(folder, "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
       }, WRITES_ITS_PROMPT);
     },
     10_000,

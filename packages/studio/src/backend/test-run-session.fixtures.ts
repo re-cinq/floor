@@ -206,12 +206,13 @@ export function startedFolderOf(answer: ServerFrame): string {
 export async function replayedReviewLoop(
   { context, workspace }: Pick<TestRunSetup, "context" | "workspace">,
   visit = "002-review-1",
+  permission: "acceptEdits" | "bypass" = "acceptEdits",
 ): Promise<{ oldFolder: string; run: string; folder: string }> {
   const oldFolder = startedFolderOf(await startReviewLoop(workspace, context));
 
   settleRunOnDisk(oldFolder);
 
-  const { run, folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit }), context));
+  const { run, folder } = startedRunOf(await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run: oldFolder, visit, permission }), context));
 
   await allRunsIdle(context);
 
@@ -225,12 +226,13 @@ export interface ReplayRequest {
   visit: string;
   answer?: StandInAnswer;
   needs?: Record<string, string>;
+  permission?: "acceptEdits" | "bypass";
 }
 
 /** Sends test.replay and returns the frame answered with the run folders it created in `workspace`. */
-export async function replayAnswerAndNewFolders({ context, workspace, run, visit, answer, needs }: ReplayRequest) {
+export async function replayAnswerAndNewFolders({ context, workspace, run, visit, answer, needs, permission = "acceptEdits" }: ReplayRequest) {
   const foldersBefore = readdirSync(workspace);
-  const frame = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit, answer, needs }), context);
+  const frame = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit, answer, needs, permission }), context);
 
   return { answer: frame, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
 }

@@ -53,7 +53,7 @@ export const testStartHandler: Handler<TestStartRequest> = {
 
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
-  handle: async (context, { run, visit, answer, needs = {} }) => {
+  handle: async (context, { run, visit, permission, answer, needs = {} }) => {
     enforce(!answer || Object.keys(needs).length === 0, "a replay takes an answer or needs, not both");
     const { status, visits, lineId, folder } = await runStateOf(context, run);
 
@@ -71,7 +71,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     enforceNeedsDeclared(line, visits[index].nodeId, needs);
     enforceNeedFilesOnDisk(fileNeedsOf(line, visits[index].nodeId, needs));
     const { startItems } = await readRunSummary(folder);
-    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index), answer, needs });
+    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission, startItems, from: folder, visit, copied: visits.slice(0, index), answer, needs });
 
     context.testRuns.set(session.id, session);
 
