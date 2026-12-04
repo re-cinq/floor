@@ -39,6 +39,27 @@ describe("test.visit", () => {
     });
   }, 10_000);
 
+  it("gives the agent visit 001-write-1 of the started review-loop run answerActions, a report for success with its draft field and one for failed with draft among the others", async () => {
+    await inStartedReviewLoop(async (client, started) => {
+      expect(await askVisit(client, started, "001-write-1")).toMatchObject({
+        id: "v1",
+        result: {
+          visit: "001-write-1",
+          answerActions: [
+            {
+              kind: "report",
+              outcome: "success",
+              description: "The draft is written to draft.md.",
+              fields: [{ name: "draft", kind: "file", required: true, path: "draft.md" }],
+              others: [],
+            },
+            { kind: "report", outcome: "failed", fields: [], others: [{ name: "draft", kind: "file", required: false }] },
+          ],
+        },
+      });
+    });
+  }, 10_000);
+
   it("gives the agent visit 001-write-1 of the started review-loop run its prompt, the text of its prompt.md about tides", async () => {
     await inStartedReviewLoop(async (client, started) => {
       const prompt = await readFile(visitFilePath(started, "001-write-1", "prompt.md"), "utf8");

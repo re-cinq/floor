@@ -1,7 +1,7 @@
 // The requests that start, answer for, cancel and read a local test run of a whole line; its `test.changed` frames come from the session.
 import { readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { FolderListing } from "../folder-listing.js";
 import type { Request, VisitDetail } from "../protocol.js";
@@ -15,8 +15,9 @@ import { rememberLastTest } from "./last-tests.js";
 import { enforceAbsolute, isFolder } from "./test-run-folder.js";
 import { readTestLine } from "./read-test-line.js";
 import { readRunSummary } from "./test-run-timeline.js";
-import { snapshotPathsIn } from "./test-run-snapshot.js";
+import { SNAPSHOT_FOLDER, snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
+import { answerActionsOf, type StandInAction } from "../test-run/stand-in-actions.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.js";
 import type { TestLine } from "../test-run/test-line.js";
@@ -120,13 +121,20 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
   handle: async (context, { run, visit }): Promise<VisitDetail> => {
     const state = await runStateOf(context, run);
 
-    enforceVisitIn(state, visit);
+    const { nodeId } = enforceVisitIn(state, visit);
 
-    const [given, next, prompt, transcript] = await Promise.all([readVisitGiven(state.folder, visit, state.bag ?? []), readVisitNext(state.folder, visit), readVisitPrompt(state.folder, visit), readVisitTranscript(state.folder, visit)]);
+    const [given, next, prompt, transcript, answerActions] = await Promise.all([readVisitGiven(state.folder, visit, state.bag ?? []), readVisitNext(state.folder, visit), readVisitPrompt(state.folder, visit), readVisitTranscript(state.folder, visit), answerActionsIn(state.folder, state.lineId, nodeId)]);
 
-    return visitDetailOf({ visit, given, next, prompt, transcript });
+    return visitDetailOf({ visit, given, answerActions, next, prompt, transcript });
   },
 };
+
+// A past run's definitions folder may be gone; its visit then offers no answer.
+async function answerActionsIn(folder: string, lineId: string, nodeId: string): Promise<StandInAction[]> {
+  const line = await readTestLine(join(folder, SNAPSHOT_FOLDER), lineId).catch(() => undefined);
+
+  return line ? answerActionsOf(line, nodeId) : [];
+}
 
 export const testEventHandler: Handler<TestEventRequest> = {
   type: "test.event",

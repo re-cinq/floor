@@ -16,6 +16,12 @@ export function standInActionsOf(line: TestLine, nodeId: string): StandInAction[
   return [...eventActionsOf(reports), ...reportActionsOf(line, nodeId, station.outcomes, reports)];
 }
 
+export function answerActionsOf(line: TestLine, nodeId: string): StandInAction[] {
+  const { station } = stationAt(line, nodeId);
+
+  return station.outcomes.map((outcome) => reportActionOf(line, nodeId, outcome));
+}
+
 export function waitingActionsOf(line: TestLine, visits: VisitState[]): Record<string, StandInAction[]> {
   const waiting = visits.filter(({ kind, report }) => waitsForAnswer(kind) && report === null);
 

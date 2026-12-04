@@ -2,6 +2,7 @@
 import type { BagEntry } from "./test-run-state.js";
 import type { GivenNeed, VisitDetail } from "../protocol.js";
 import type { RunLine } from "../run/run-process.js";
+import type { StandInAction } from "./stand-in-actions.js";
 
 export const GIVEN_TEXT_LIMIT = 65_536;
 export const TRANSCRIPT_LIMIT = 1_048_576;
@@ -56,8 +57,8 @@ export function transcriptOf(fileText: string): { lines: RunLine[]; cut: boolean
   return { lines: kept, cut: kept.length < lines.length };
 }
 
-export function visitDetailOf({ visit, given, next, prompt, transcript }: { visit: string; given: GivenNeed[]; next?: string; prompt?: FileHead; transcript?: { lines: RunLine[]; cut: boolean } }): VisitDetail {
-  return { visit, given, ...(next === undefined ? {} : { next }), ...promptOf(prompt), ...(transcript && { transcript: transcript.lines }), ...(transcript?.cut && { transcriptCut: true as const }) };
+export function visitDetailOf({ visit, given, answerActions, next, prompt, transcript }: { visit: string; given: GivenNeed[]; answerActions: StandInAction[]; next?: string; prompt?: FileHead; transcript?: { lines: RunLine[]; cut: boolean } }): VisitDetail {
+  return { visit, given, answerActions, ...(next === undefined ? {} : { next }), ...promptOf(prompt), ...(transcript && { transcript: transcript.lines }), ...(transcript?.cut && { transcriptCut: true as const }) };
 }
 
 function promptOf(head?: FileHead): Pick<VisitDetail, "prompt" | "promptCut"> {

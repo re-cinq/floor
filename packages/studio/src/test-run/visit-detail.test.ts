@@ -22,6 +22,6 @@ describe("visitDetailOf", () => {
   it("gives a detail with no promptCut key, for a prompt of exactly 64 KiB", () => {
     const prompt = { text: "a".repeat(65_536), size: 65_536, binary: false };
 
-    expect("promptCut" in visitDetailOf({ visit: "v1", given: [], prompt })).toEqual(false);
+    expect("promptCut" in visitDetailOf({ visit: "v1", given: [], answerActions: [], prompt })).toEqual(false);
   });
 });
