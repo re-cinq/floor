@@ -51,6 +51,22 @@ describe("App visit Inspector of a finished review-loop run", () => {
     });
   }, 20_000);
 
+  it("marks review_feedback edited and shows was: Shorter. when it is changed to 'Much shorter.' in the Edit the answer form", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishWithFeedback(workspace);
+      const inspector = await openEditForm("002-review-1", "Visit 2, review");
+      const feedback = await within(inspector).findByRole("textbox", { name: "review_feedback" });
+
+      await userEvent.clear(feedback);
+      await userEvent.type(feedback, "Much shorter.");
+
+      expect({ edited: within(inspector).getByText("edited").textContent, was: within(inspector).getByText("was: Shorter.").textContent }).toEqual({
+        edited: "edited",
+        was: "was: Shorter.",
+      });
+    });
+  }, 20_000);
+
   it("brings back the Edit the answer button and no Replay with button when Cancel is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);

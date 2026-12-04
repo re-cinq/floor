@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
-import ReportFields from "./ReportFields";
+import ReportFields, { type Was } from "./ReportFields";
 import { filesOf, producedOf, refusalOf, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
 
 interface AnswerFormProps {
@@ -11,9 +11,10 @@ interface AnswerFormProps {
   listFolder: ListFolder | undefined;
   answer: Answer;
   verb?: string;
+  was?: Was;
 }
 
-export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report" }: AnswerFormProps) {
+export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report", was }: AnswerFormProps) {
   const { chosen, choose, entered, setEntered, picked, setPicked } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
@@ -32,7 +33,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
       <div role="radiogroup" aria-label="Your answer">
         {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { choose(action.outcome); setRefusal(undefined); }} />)}
       </div>
-      <ReportFields fields={fields} entered={entered} picked={picked} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
+      <ReportFields fields={fields} entered={entered} picked={picked} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">
         {chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}
       </button>
