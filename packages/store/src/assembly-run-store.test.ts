@@ -59,6 +59,22 @@ describeOnEachStore("RunStore.start", (harness) => {
     expect({ id: second.run.id, joined: second.joined }).toEqual({ id: first.run.id, joined: true });
   });
 
+  it("leaves one run, joined by the other, when two starts on one subject are issued together", async () => {
+    await seedReviewLine();
+    const input = { lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems() };
+
+    const starts = await Promise.allSettled([store().start(input), store().start(input)]);
+    const runs = await store().list({ since: new Date(0) }, { limit: 10 });
+    const results = starts.map((start) => (start.status === "fulfilled" ? start.value : undefined));
+
+    expect({
+      statuses: starts.map(({ status }) => status),
+      joined: results.map((result) => result?.joined).sort(),
+      runIds: new Set(results.map((result) => result?.run.id)).size,
+      storedRuns: runs.items.length,
+    }).toEqual({ statuses: ["fulfilled", "fulfilled"], joined: [false, true], runIds: 1, storedRuns: 1 });
+  });
+
   it("remembers that a service started a run, and the schedule for a run a schedule started", async () => {
     await seedReviewLine();
     const byService = await store().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems() });

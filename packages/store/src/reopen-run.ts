@@ -3,7 +3,7 @@ import postgres, { type PoolClient } from "pg";
 import type { EventStore } from "./events.js";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
 import type { Queryable } from "./rows.js";
-import { aboutRun } from "./run-args.js";
+import { runReopenedEvent } from "./run-args.js";
 import { closeOpenVisits, openRunBySubject, reopenRun } from "./sql.js";
 import type { Run } from "./types.js";
 
@@ -21,7 +21,7 @@ export async function clearTheWayByHand(client: PoolClient, start: HandStart): P
   await closeOpenVisits(client, { runId: start.runId, now: start.now, humanOnly: !reopened });
   if (!reopened) return;
 
-  await start.events.enqueue({ name: "internal.run.reopened", payload: { ...aboutRun(reopened), requestedBy: start.requestedBy }, runId: start.runId });
+  await start.events.enqueue(runReopenedEvent(reopened, start.requestedBy));
 }
 
 /** The subject index keeps one open run per subject, so a run reopened beside another is refused, naming that one. Any other error is the caller's. */

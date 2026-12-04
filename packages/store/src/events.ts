@@ -58,6 +58,8 @@ export interface EventQueue {
   unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
   dropByName(name: string): Promise<void>;
   pendingByName(name: string): Promise<FloorEvent | null>;
+  claimedDispatchTags(visitId: string): Promise<string[] | null>;
+  deferPendingAgentDispatches(heldUntil: Date): Promise<void>;
   claimableCount(): Promise<number>;
   deadCount(): Promise<number>;
   get(id: string): Promise<FloorEvent | null>;
@@ -226,6 +228,28 @@ export class EventStore implements EventQueue {
     );
 
     return rows[0] ? toEvent(rows[0]) : null;
+  }
+
+  /** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. */
+  async claimedDispatchTags(visitId: string): Promise<string[] | null> {
+    const { rows } = await this.deps.connection.query(
+      `select tags from events
+       where name = 'station_run.dispatch' and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null)
+       limit 1`,
+      [visitId],
+    );
+
+    return rows[0] ? (rows[0].tags as string[]) : null;
+  }
+
+  /** Pending agent dispatches only: one a worker has claimed is being worked on, and a service station's has nothing to do with a model provider. Never pulls a later `not_before` earlier. */
+  async deferPendingAgentDispatches(heldUntil: Date): Promise<void> {
+    await this.deps.connection.query(
+      `update events set not_before = greatest(not_before, $1)
+       where name = 'station_run.dispatch' and tags @> array['kind:agent']
+         and claimed_at is null and acked_at is null and dead_at is null and dropped_at is null`,
+      [heldUntil],
+    );
   }
 
   /** For GET /metrics: due, unclaimed-or-not work, the same condition as the `events_claimable` index (not_before is a scheduling detail, not queue depth). */

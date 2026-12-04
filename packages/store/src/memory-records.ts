@@ -13,6 +13,13 @@ export function createMemoryRecordState(): MemoryRecordState {
   return { trails: new Map() };
 }
 
+/** The hashes the produced and session records name. */
+export function blobsNamedByRecords(state: MemoryRecordState): string[] {
+  const refs = [...state.trails.values()].flat().filter(({ kind }) => kind === "produced" || kind === "session").map(({ body }) => (body as { ref?: string }).ref);
+
+  return refs.filter((hash): hash is string => typeof hash === "string");
+}
+
 export interface MemoryRecordTrailDeps {
   state: MemoryRecordState;
 }
@@ -50,6 +57,10 @@ export class MemoryRecordTrail implements RecordTrail {
       .slice(0, options.limit);
 
     return { items: structuredClone(page), nextCursor: page.length === options.limit ? page.at(-1)!.seq : null };
+  }
+
+  async pricedCallExists(visitId: string): Promise<boolean> {
+    return this.trailOf(visitId, "llm_call").some(({ body }) => typeof body === "object" && body !== null && (body as { costUsd?: unknown }).costUsd != null);
   }
 
   /** The stored trail of a visit's kind, empty when nothing was appended; reads never write state. Not copies, so never hand them out. */

@@ -132,6 +132,31 @@ describeOnEachStore("RunStore.list repo", (harness) => {
   });
 }, { needs: ["runs", "definitions"] });
 
+describeOnEachStore("RunStore.list line and subject", (harness) => {
+  const { store, seedReviewLine, seedDigestLine } = runScenarios(harness);
+
+  it("keeps only the runs of the given line for a lineId", async () => {
+    await seedReviewLine();
+    await seedDigestLine();
+    await startReviewRunOn(store, "github.com/a/a", "https://github.com/a/a/pull/1");
+    await store().start({ lineId: "digest", repo: "github.com/a/a", startItems: {} });
+
+    const page = await store().list({ lineId: "digest" }, { limit: 10 });
+
+    expect(page.items.map((run) => run.lineId)).toEqual(["digest"]);
+  });
+
+  it("keeps only the runs of the given subject for a subjectKey", async () => {
+    await seedReviewLine();
+    await startReviewRunOn(store, "github.com/a/a", "https://github.com/a/a/pull/1");
+    await startReviewRunOn(store, "github.com/a/a", "https://github.com/a/a/pull/2");
+
+    const page = await store().list({ subjectKey: "pr_url:https://github.com/a/a/pull/2" }, { limit: 10 });
+
+    expect(page.items.map((run) => run.subjectKey)).toEqual(["pr_url:https://github.com/a/a/pull/2"]);
+  });
+}, { needs: ["runs", "definitions"] });
+
 describeOnEachStore("RunStore.list cursor", (harness) => {
   const { store, seedReviewLine } = runScenarios(harness);
 
