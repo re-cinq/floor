@@ -1,7 +1,7 @@
 // Which version of a line a run starts on, and whether what that version ships is still there. Both answered before a run exists, so a start that cannot work is refused rather than written down.
 import type { Pool } from "pg";
 import type { LineBody } from "./types.js";
-import type { DefinitionRow, DefinitionsStore } from "./definitions.js";
+import type { DefinitionRow, DefinitionCatalog } from "./definitions.js";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { blobHashesExist } from "./sql.js";
 
@@ -11,7 +11,7 @@ export interface LineWanted {
   lineHash?: string;
 }
 
-export async function lineToStart(definitions: DefinitionsStore, wanted: LineWanted): Promise<DefinitionRow<LineBody>> {
+export async function lineToStart(definitions: DefinitionCatalog, wanted: LineWanted): Promise<DefinitionRow<LineBody>> {
   if (wanted.lineHash === undefined) {
     const latest = await definitions.latest<LineBody>("line", wanted.lineId);
 

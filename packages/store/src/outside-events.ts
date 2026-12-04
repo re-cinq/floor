@@ -2,7 +2,7 @@
 import type { Pool } from "pg";
 import type { AssemblyRunStore } from "./assembly-run-store.js";
 import type { StartResult } from "./run-shapes.js";
-import type { DefinitionRow, DefinitionsStore } from "./definitions.js";
+import type { DefinitionRow, DefinitionCatalog } from "./definitions.js";
 import { repoFrom, startItemsFrom } from "./event-match.js";
 import { Refusal, answersOf, enforce, startsOn, type Payload } from "@re-cinq/floor-assembly-lines";
 import { getWith } from "./rows.js";
@@ -22,7 +22,7 @@ export interface OutsideEvent {
 export interface OutsideEventsDeps {
   pool: Pool;
   runs: AssemblyRunStore;
-  definitions: DefinitionsStore;
+  definitions: DefinitionCatalog;
 }
 
 export class OutsideEvents {

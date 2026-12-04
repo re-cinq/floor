@@ -1,5 +1,6 @@
 // A visit's record trail in memory, for runs with no database: its behaviour mirrors the SQL in records.ts and changes with it.
 
+import { toJsonForm } from "./json-form.js";
 import { enforceBodySize, groupByKind } from "./record-caps.js";
 import { ListRecordsOptions, type RecordInput, type RecordKind, type RecordsPage, type RecordTrail, type StationRunRecord } from "./records.js";
 
@@ -73,9 +74,4 @@ export class MemoryRecordTrail implements RecordTrail {
 /** The kind comes first and holds no colon, so no visit id can make two pairs share a key. */
 function trailKey(visitId: string, kind: RecordKind): string {
   return `${kind}:${visitId}`;
-}
-
-/** Postgres keeps bodies as jsonb, so they come back in JSON form: no undefined, Dates as strings. */
-function toJsonForm(body: unknown): unknown {
-  return JSON.parse(JSON.stringify(body));
 }

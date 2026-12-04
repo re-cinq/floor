@@ -2,9 +2,10 @@
 import { afterAll, beforeAll, beforeEach, describe } from "vitest";
 import { AssemblyRunStore } from "./assembly-run-store.js";
 import { BlobsStore, type BlobStorage } from "./blobs.js";
-import { DefinitionsStore } from "./definitions.js";
+import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
 import { EventStore, type EventQueue } from "./events.js";
 import { MemoryBlobStorage, createMemoryBlobState } from "./memory-blobs.js";
+import { MemoryDefinitionCatalog, createMemoryDefinitionState } from "./memory-definitions.js";
 import { MemoryEventStore, createMemoryEventState } from "./memory-events.js";
 import { MemoryRecordTrail, createMemoryRecordState } from "./memory-records.js";
 import type { PgPool } from "./pg.js";
@@ -18,7 +19,7 @@ const RUN_ID_SEQUENCE_DIGITS = 12;
 /** The stores beyond the event queue, which every implementation offers; one that does not yet offer a store leaves it out. */
 interface OptionalStores {
   runs: (now?: () => Date) => AssemblyRunStore;
-  definitions: () => DefinitionsStore;
+  definitions: () => DefinitionCatalog;
   blobs: () => BlobStorage;
   records: () => RecordTrail;
 }
@@ -59,6 +60,7 @@ function createMemoryHarness(): StoreHarness {
   let state = createMemoryEventState();
   let blobState = createMemoryBlobState();
   let recordState = createMemoryRecordState();
+  let definitionState = createMemoryDefinitionState();
 
   return {
     name: "memory",
@@ -67,11 +69,13 @@ function createMemoryHarness(): StoreHarness {
       state = createMemoryEventState();
       blobState = createMemoryBlobState();
       recordState = createMemoryRecordState();
+      definitionState = createMemoryDefinitionState();
 
       return Promise.resolve();
     },
     close: () => Promise.resolve(),
     events: (now = () => FIXED_NOW) => new MemoryEventStore({ state, now }),
+    definitions: () => new MemoryDefinitionCatalog({ state: definitionState, now: () => FIXED_NOW }),
     blobs: () => new MemoryBlobStorage({ state: blobState, now: () => FIXED_NOW }),
     records: () => new MemoryRecordTrail({ state: recordState }),
   };

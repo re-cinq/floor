@@ -8,6 +8,7 @@ import {
   CostsStore,
   DatabaseProbe,
   DefinitionsStore,
+  type DefinitionCatalog,
   DispatchBriefs,
   EventStore,
   type EventQueue,
@@ -27,7 +28,7 @@ export interface Deps {
   config: Config;
   now: () => Date;
   runs: AssemblyRunStore;
-  definitions: DefinitionsStore;
+  definitions: DefinitionCatalog;
   clusters: ClusterStore;
   events: EventQueue;
   blobs: BlobStorage;

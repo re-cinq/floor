@@ -2,7 +2,7 @@
 import { gitRefOf } from "./repo-name.js";
 import type { Pool } from "pg";
 import type { AssemblyRunStore } from "./assembly-run-store.js";
-import type { DefinitionsStore } from "./definitions.js";
+import type { DefinitionCatalog } from "./definitions.js";
 import { enforce, needPathOf } from "@re-cinq/floor-assembly-lines";
 import type { BriefNeed } from "@re-cinq/floor-contracts";
 import type { AgentSettings, Item, LineBody, NeedSpec, ProduceSpec, Run, StationBody, Visit } from "./types.js";
@@ -74,7 +74,7 @@ function cloneOf(held: Item): { repoUrl: string; ref: string } {
 export interface DispatchBriefsDeps {
   pool: Pool;
   runs: AssemblyRunStore;
-  definitions: DefinitionsStore;
+  definitions: DefinitionCatalog;
 }
 
 export class DispatchBriefs {

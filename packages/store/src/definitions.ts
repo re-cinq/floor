@@ -25,7 +25,20 @@ export interface DefinitionsStoreDeps {
   connection: Pool | PoolClient;
 }
 
-export class DefinitionsStore {
+/** The versioned definitions, whatever holds them. */
+export interface DefinitionCatalog {
+  /** Idempotent on content: putting the same body twice returns the same hash, created:false the second time. */
+  put<Body>(kind: DefinitionKind, id: string, body: Body, createdBy?: string): Promise<PutResult>;
+  latest<Body>(kind: DefinitionKind, id: string): Promise<DefinitionRow<Body> | null>;
+  byHash<Body>(kind: DefinitionKind, id: string, hash: string): Promise<DefinitionRow<Body> | null>;
+  byHashOnly<Body>(kind: DefinitionKind, hash: string): Promise<DefinitionRow<Body> | null>;
+  listLatest<Body>(kind: DefinitionKind, id?: string): Promise<DefinitionRow<Body>[]>;
+  linesStartedBy<Body>(eventName: string): Promise<DefinitionRow<Body>[]>;
+  versions<Body>(kind: DefinitionKind, id: string): Promise<DefinitionRow<Body>[]>;
+  archive(kind: DefinitionKind, id: string): Promise<void>;
+}
+
+export class DefinitionsStore implements DefinitionCatalog {
   constructor(private readonly deps: DefinitionsStoreDeps) {}
 
   /** Idempotent on content: putting the same body twice returns the same hash, created:false the second time. What was put last is the latest, so putting a body the id held BEFORE a newer one brings that version to the front again (its created_at moves; the row and its hash do not), and that counts as created: the id's latest changed. */
