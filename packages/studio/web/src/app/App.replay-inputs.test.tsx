@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { join } from "node:path";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
-import { closeStudios } from "./app-page.fixtures";
-import { addressKey, finishReviewLoop, openReviewInspector, withScratchWorkspace } from "./test-run-page.fixtures";
+import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
+import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
+import { closeStudios, openPage } from "./app-page.fixtures";
+import { addressKey, finishReviewLoop, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -32,4 +34,88 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
       expect((await within(newInspector).findByText("draft")).closest("div")?.textContent).toEqual("draftAn edited draft.");
     });
   }, 20_000);
+
+  it("shows the draft textbox holding 001-write-1's draft output path when Edit inputs is clicked on 002-review-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm();
+
+      expect(within(inspector).getByRole("textbox", { name: "draft" })).toMatchObject({
+        value: expect.stringMatching(new RegExp(`^${workspace}/review-loop-.*/visits/001-write-1/outputs/draft\\.md$`)),
+      });
+    });
+  }, 20_000);
+
+  it("brings back the Edit inputs button and no Run again button when Cancel is clicked", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm();
+
+      await userEvent.click(within(inspector).getByRole("button", { name: "Cancel" }));
+
+      expect({
+        edit: await within(inspector).findAllByRole("button", { name: "Edit inputs" }),
+        draftField: within(inspector).queryAllByRole("textbox", { name: "draft" }),
+        runAgain: within(inspector).queryAllByRole("button", { name: "Run again with these inputs" }),
+      }).toEqual({ edit: [expect.anything()], draftField: [], runAgain: [] });
+    });
+  }, 20_000);
+
+  it("offers no Edit inputs on 002-review-1 when the run is cancelled while it waits", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      await screen.findByText("cancelled");
+      const inspector = await openReviewInspector();
+
+      expect(within(inspector).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
+    });
+  }, 20_000);
+
+  it("shows the refusal in an alert and keeps the address on the old run when draft is /nowhere/draft.md", async () => {
+    const { scratch, runEnv } = fakeClaudeScratch("floor-test-page-", WRITES_DRAFT);
+    const dir = collectionOnDisk(REVIEW_LOOP_COLLECTION);
+    const workspace = join(scratch, "workspace");
+    mkdirSync(workspace);
+
+    try {
+      await openPage([], { dir, hash: "&line=review-loop&test=new", runEnv });
+      await finishReviewLoop(workspace);
+      const oldRun = addressKey("test");
+      const inspector = await openEditForm();
+      const draftField = within(inspector).getByRole("textbox", { name: "draft" });
+      await userEvent.clear(draftField);
+      await userEvent.type(draftField, "/nowhere/draft.md");
+
+      await userEvent.click(within(inspector).getByRole("button", { name: "Run again with these inputs" }));
+
+      expect({ alert: (await screen.findByRole("alert")).textContent, test: addressKey("test") }).toEqual({
+        alert: expect.stringContaining("draft: the file /nowhere/draft.md is not on disk"),
+        test: oldRun,
+      });
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 20_000);
+
+  it("shows a topic textbox holding tides and no Browse for topic button when Edit inputs is clicked on 001-write-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const inspector = await openEditForm("001-write-1", "Visit 1, write");
+
+      expect({
+        topic: within(inspector).getByRole("textbox", { name: "topic" }),
+        browse: within(inspector).queryAllByRole("button", { name: "Browse for topic" }),
+      }).toMatchObject({ topic: { value: "tides" }, browse: [] });
+    });
+  }, 20_000);
 });
+
+async function openEditForm(visitId = "002-review-1", inspectorName = "Visit 2, review"): Promise<HTMLElement> {
+  await openVisitInspector(visitId, inspectorName);
+  const inspector = await screen.findByRole("complementary", { name: inspectorName });
+  await userEvent.click(within(inspector).getByRole("button", { name: "Edit inputs" }));
+
+  return inspector;
+}
