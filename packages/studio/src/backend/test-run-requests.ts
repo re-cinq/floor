@@ -54,6 +54,7 @@ export const testStartHandler: Handler<TestStartRequest> = {
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
   handle: async (context, { run, visit, answer, needs = {} }) => {
+    enforce(!answer || Object.keys(needs).length === 0, "a replay takes an answer or needs, not both");
     const { status, visits, lineId, folder } = await runStateOf(context, run);
 
     enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);

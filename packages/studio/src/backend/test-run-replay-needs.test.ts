@@ -39,6 +39,32 @@ describe("test.replay with needs", () => {
   );
 
   it(
+    "refuses test.replay from 002-review-1 with both an approved answer and the need draft, and creates no run folder",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const run = await settledReviewLoop({ context, workspace });
+        const editedDraft = join(workspace, "edited-draft.md");
+        writeFileSync(editedDraft, "An edited draft.");
+
+        expect(
+          await replayAnswerAndNewFolders({
+            context,
+            workspace,
+            run,
+            visit: "002-review-1",
+            answer: { outcome: "approved", produced: {} },
+            needs: { draft: editedDraft },
+          }),
+        ).toEqual({
+          answer: { id: "r1", type: "refused", reason: "a replay takes an answer or needs, not both" },
+          newFolders: [],
+        });
+      });
+    },
+    10_000,
+  );
+
+  it(
     "gives 002-review-1 the file edited-draft.md as its draft when test.replay from 002-review-1 takes needs draft",
     async () => {
       await withRememberedSetup(async ({ context, workspace }) => {
