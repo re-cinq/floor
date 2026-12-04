@@ -10,3 +10,10 @@ export function enforceNeedsDeclared(line: TestLine, nodeId: string, needs: Read
     enforce(declared.includes(name), `${nodeId} has no need ${name}: its station ${node.station} needs ${declared.join(", ")}`);
   }
 }
+
+export function fileNeedsOf(line: TestLine, nodeId: string, needs: Readonly<Record<string, string>>): Record<string, string> {
+  const { needs: declared } = stationAt(line, nodeId).station;
+  const fileNames = declared.filter(({ kind }) => kind === "file").map(({ name }) => name);
+
+  return Object.fromEntries(Object.entries(needs).filter(([name]) => fileNames.includes(name)));
+}

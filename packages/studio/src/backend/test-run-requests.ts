@@ -8,7 +8,7 @@ import type { Request, VisitDetail } from "../protocol.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
 import { replayRefusalOf } from "../test-run/replay-walk.js";
-import { enforceNeedsDeclared } from "../test-run/replay-needs.js";
+import { enforceNeedsDeclared, fileNeedsOf } from "../test-run/replay-needs.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readPastRun } from "./past-test-run-state.js";
@@ -24,7 +24,7 @@ import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.j
 import type { TestLine } from "../test-run/test-line.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
-import { enforcePickedFilesOnDisk } from "./test-run-supplied-files.js";
+import { enforceNeedFilesOnDisk, enforcePickedFilesOnDisk } from "./test-run-supplied-files.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
 export type TestReplayRequest = Extract<Request, { type: "test.replay" }>;
@@ -68,6 +68,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     enforce(refusal === undefined, refusal ?? "");
     enforceAnswerFits(line, visits[index].nodeId, answer);
     enforceNeedsDeclared(line, visits[index].nodeId, needs);
+    enforceNeedFilesOnDisk(fileNeedsOf(line, visits[index].nodeId, needs));
     const { startItems } = await readRunSummary(folder);
     const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index), answer });
 

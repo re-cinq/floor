@@ -22,6 +22,12 @@ export function enforcePickedFilesOnDisk(files: Readonly<Record<string, Supplied
   }
 }
 
+export function enforceNeedFilesOnDisk(files: Readonly<Record<string, string>>): void {
+  for (const [name, path] of Object.entries(files)) {
+    enforce(statSync(path, { throwIfNoEntry: false })?.isFile(), `${name}: the file ${path} is not on disk`);
+  }
+}
+
 export function suppliedTargets(station: StationBody, files: Readonly<Record<string, SuppliedFile>>, outputsFolder: string): Record<string, string> {
   const { produces } = station;
   const targets = Object.keys(files).map((name) => {
