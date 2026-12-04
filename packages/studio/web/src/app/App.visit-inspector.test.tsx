@@ -6,7 +6,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXITS_WITH_3, WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
-import { findWaitingReview, openedFolders, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findWaitingReview, openedFolders, openReviewInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -41,6 +41,17 @@ async function openWriteTabAfterEditing(workspace: string, tab: string, edit: (v
 
 function openReviewVisit(workspace: string): Promise<HTMLElement> {
   return openVisit(workspace, "002-review-1", "Visit 2, review");
+}
+
+async function draftNeedAfterChanging(workspace: string, change: (draftPath: string) => void) {
+  await startReviewLoop(workspace);
+  await findWaitingReview();
+  const [runFolder] = readdirSync(workspace);
+  const draftPath = join(workspace, runFolder!, "visits", "001-write-1", "outputs", "draft.md");
+  change(draftPath);
+  const inspector = await openReviewInspector();
+
+  return { draftPath, draftValue: within(inspector).getByRole("definition") };
 }
 
 describe("App test run visit selection", () => {
@@ -285,6 +296,40 @@ describe("App test run visit selection", () => {
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
 
       expect(within(inspector).getByText("unreadable: EISDIR: illegal operation on a directory, read").textContent).toEqual("unreadable: EISDIR: illegal operation on a directory, read");
+    });
+  }, 20_000);
+
+  it("shows the draft need as its path followed by a missing mark when the draft file was deleted", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const { draftPath, draftValue } = await draftNeedAfterChanging(workspace, (path) => rmSync(path));
+
+      expect({
+        path: draftValue.firstChild?.textContent,
+        mark: within(draftValue).getByText("missing").textContent,
+      }).toEqual({ path: draftPath, mark: "missing" });
+    });
+  }, 20_000);
+
+  it("shows the draft need as its path followed by the mark binary, 12 B when the draft file is a PNG header with NUL bytes", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+      const { draftPath, draftValue } = await draftNeedAfterChanging(workspace, (path) => writeFileSync(path, pngHeader));
+
+      expect({
+        path: draftValue.firstChild?.textContent,
+        mark: within(draftValue).getByText(/^binary/).textContent,
+      }).toEqual({ path: draftPath, mark: "binary, 12 B" });
+    });
+  }, 20_000);
+
+  it("shows the draft need as its first 64 KiB followed by the mark cut at 64 KiB of 100 KiB when the draft file is 100 KiB of text", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      const { draftValue } = await draftNeedAfterChanging(workspace, (path) => writeFileSync(path, "a".repeat(102_400)));
+
+      expect({
+        excerpt: draftValue.firstChild?.textContent,
+        mark: within(draftValue).getByText(/^cut at/).textContent,
+      }).toEqual({ excerpt: "a".repeat(65_536), mark: "cut at 64 KiB of 100 KiB" });
     });
   }, 20_000);
 });

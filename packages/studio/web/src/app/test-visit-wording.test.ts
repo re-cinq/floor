@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitMetaOf } from "./test-visit-wording";
+import { costWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitMetaOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -122,5 +122,27 @@ describe("visitMetaOf", () => {
 
   it("names a service station's worker and its description in 1's meta line", () => {
     expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: "Greets by name." })).toEqual("Visit 1 · worker of hello · Greets by name.");
+  });
+});
+
+describe("givenMarkOf", () => {
+  it("marks a missing file with the danger tone", () => {
+    expect(givenMarkOf({ missing: true })).toEqual({ text: "missing", tone: "danger" });
+  });
+
+  it("rounds a 1300-byte binary file to the nearest KiB, 1 KiB", () => {
+    expect(givenMarkOf({ binary: true, size: 1_300 })).toEqual({ text: "binary, 1 KiB" });
+  });
+
+  it("gives no mark for a 12-byte text file that is whole", () => {
+    expect(givenMarkOf({ size: 12 })).toBeUndefined();
+  });
+
+  it("marks a 100 KiB file that is both binary and cut as binary, 100 KiB", () => {
+    expect(givenMarkOf({ binary: true, cut: true, size: 102_400 })).toEqual({ text: "binary, 100 KiB" });
+  });
+
+  it("marks a file that is missing, binary and cut as missing", () => {
+    expect(givenMarkOf({ missing: true, binary: true, cut: true, size: 102_400 })).toEqual({ text: "missing", tone: "danger" });
   });
 });
