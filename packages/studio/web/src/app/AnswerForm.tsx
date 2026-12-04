@@ -7,7 +7,7 @@ import { filesOf, producedOf, refusalOf, type StandInAction, type ReportOutcome,
 interface AnswerFormProps {
   actions: StandInAction[];
   report: ReportOutcome;
-  sendEvent: SendEvent;
+  sendEvent?: SendEvent;
   listFolder: ListFolder | undefined;
   answer: Answer;
   verb?: string;
@@ -20,7 +20,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
   const fields = chosen.kind === "report" ? chosen.fields : [];
 
   const submit = () => {
-    if (chosen.kind === "event") return sendEvent(chosen.event, chosen.payload);
+    if (chosen.kind === "event") return sendEvent?.(chosen.event, chosen.payload);
     const refused = refusalOf(fields, entered, picked);
     setRefusal(refused);
     if (refused) return;

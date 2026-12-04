@@ -7,6 +7,7 @@ import EventJsonTab from "./EventJsonTab";
 import type { ListFolder } from "./PathPicker";
 import ReplayAnswerForm, { initialAnswerOf, type Replaying } from "./ReplayAnswerForm";
 import type { ReportOutcome, RunAgainHandler, SendEvent, StandInAction } from "./stand-in-report";
+import type { ReportAction } from "./event-json";
 import RunTranscript from "./RunTranscript";
 import styles from "./line.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
@@ -80,7 +81,7 @@ function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, o
   );
 }
 
-function replayingOf(visit: VisitRow, actions: StandInAction[], onRunAgain: RunAgainHandler | undefined, controls: TestRunControls | undefined): Replaying | undefined {
+function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: RunAgainHandler | undefined, controls: TestRunControls | undefined): Replaying | undefined {
   if (!onRunAgain || !visit.report || actions.length === 0) return undefined;
 
   return { actions, initial: initialAnswerOf(visit.report, actions), listFolder: controls?.listFolder, onReplay: (answer) => onRunAgain(visit.id, answer) };

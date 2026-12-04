@@ -168,3 +168,14 @@ describe("AnswerForm", () => {
     expect((screen.getByRole("radio", { name: "changes_requested" }) as HTMLInputElement).checked).toBe(true);
   });
 });
+
+describe("AnswerForm without sendEvent", () => {
+  it("shows no refusal when the build.failed event action is submitted", async () => {
+    const actions: StandInAction[] = [{ kind: "event", outcome: "failed", event: "build.failed", payload: {} }];
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} listFolder={undefined} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Send build.failed" }));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

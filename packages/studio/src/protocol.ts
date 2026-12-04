@@ -9,7 +9,7 @@ import type { CollectionView, NodeNeed, NodeProduce } from "./view.js";
 import type { FolderListing } from "./folder-listing.js";
 import type { TestPreview } from "./test-run/test-preview.js";
 import type { TestRunListing, TestRunState } from "./test-run/test-run-state.js";
-import type { StandInAction } from "./test-run/stand-in-actions.js";
+import type { ReportAction, StandInAction } from "./test-run/stand-in-actions.js";
 import type { DispatchedVisit } from "./test-run/test-run-state.js";
 
 export type { AgentUse, AgentView, CollectionView, LineView, NodeAgent, NodeNeed, NodeView, RefusedFile, ViewProblem } from "./view.js";
@@ -87,7 +87,7 @@ export interface GivenNeed {
   unreadable?: string;
 }
 
-export type VisitDetail = { visit: string; given: GivenNeed[]; answerActions: StandInAction[]; next?: string; prompt?: string; promptCut?: true; transcript?: RunLine[]; transcriptCut?: true };
+export type VisitDetail = { visit: string; given: GivenNeed[]; answerActions: ReportAction[]; next?: string; prompt?: string; promptCut?: true; transcript?: RunLine[]; transcriptCut?: true };
 
 export type ResultOf<Asked extends Request> = Asked extends { type: "collection.read" } ? CollectionView : Asked extends { type: "agent.write" | "extra.write" } ? { written: string } : Asked extends { type: "fixture.write" } ? { written: string } : Asked extends { type: "fixture.read" } ? { needs: Record<string, string> } : Asked extends { type: "run.preview" } ? RunPreview : Asked extends { type: "run.start" } ? { run: string } : Asked extends { type: "run.cancel" } ? { cancelled: string } : Asked extends { type: "run.read" } ? { lines: RunLine[]; ended?: RunEnding } : Asked extends { type: "test.start" } ? { run: string; folder: string } : Asked extends { type: "test.replay" } ? { run: string; folder: string } : Asked extends { type: "test.report" } ? { reported: string } : Asked extends { type: "test.cancel" } ? { cancelled: string } : Asked extends { type: "test.read" } ? TestRunState : Asked extends { type: "test.visit" } ? VisitDetail : Asked extends { type: "test.preview" } ? TestPreview : Asked extends { type: "folder.open" } ? { opened: string } : Asked extends { type: "folder.list" } ? FolderListing : Asked extends { type: "test.event" } ? { answered: string[] } : Asked extends { type: "test.last" } ? { workspace: string; entered: Record<string, string> } | null : Asked extends { type: "test.list" } ? TestRunListing[] : Asked extends { type: "floor.connection" } ? { url: string; token: string } : Asked extends { type: "floor.post" } ? { status: number; body: string } : never;
 

@@ -17,7 +17,7 @@ import { readTestLine } from "./read-test-line.js";
 import { readRunSummary } from "./test-run-timeline.js";
 import { SNAPSHOT_FOLDER, snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
-import { answerActionsOf, type StandInAction } from "../test-run/stand-in-actions.js";
+import { answerActionsOf, type ReportAction } from "../test-run/stand-in-actions.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.js";
 import type { TestLine } from "../test-run/test-line.js";
@@ -130,7 +130,7 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
 };
 
 // A past run's definitions folder may be gone; its visit then offers no answer.
-async function answerActionsIn(folder: string, lineId: string, nodeId: string): Promise<StandInAction[]> {
+async function answerActionsIn(folder: string, lineId: string, nodeId: string): Promise<ReportAction[]> {
   const line = await readTestLine(join(folder, SNAPSHOT_FOLDER), lineId).catch(() => undefined);
 
   return line ? answerActionsOf(line, nodeId) : [];
