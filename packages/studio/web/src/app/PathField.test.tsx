@@ -21,4 +21,12 @@ describe("PathField", () => {
 
     expect(field.getAttribute("aria-invalid")).toEqual("true");
   });
+
+  it("offers Open repo beside a repo field holding https://github.com/re-cinq/floor when there is no way to list folders, so no Browse", () => {
+    render(<PathField label="repo" browseLabel="Browse for repo" mode="folder" value="https://github.com/re-cinq/floor" onChange={() => undefined} listFolder={undefined} />);
+
+    const open = screen.getByRole("link", { name: "Open repo (opens in a new tab)" });
+
+    expect({ href: open.getAttribute("href"), browse: screen.queryByRole("button", { name: "Browse for repo" }) }).toEqual({ href: "https://github.com/re-cinq/floor", browse: null });
+  });
 });
