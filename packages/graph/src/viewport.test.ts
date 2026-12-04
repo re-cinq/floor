@@ -27,6 +27,12 @@ describe("wholeFitTransform", () => {
     ).toEqual({ scale: 0.1, x: 0, y: 450 });
   });
 
+  it("holds a 40000 x 1000 drawing at the zoom's lower limit of 0.1, running off the right edge instead of shrinking to 0.025", () => {
+    expect(
+      wholeFitTransform({ width: 40000, height: 1000 }, { width: 1000, height: 1000 }),
+    ).toEqual({ scale: 0.1, x: 0, y: 450 });
+  });
+
   it("keeps a 400 x 200 drawing at scale 1 and centers it in a 1000 x 1000 box", () => {
     expect(
       wholeFitTransform({ width: 400, height: 200 }, { width: 1000, height: 1000 }),
