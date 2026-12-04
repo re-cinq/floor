@@ -1,5 +1,7 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { replayAnswerAndNewFolders, settledReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+import { replayAnswerAndNewFolders, replayedVisits, settledReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
 
 async function replayFromReview(needs: Record<string, string>) {
   let outcome: Awaited<ReturnType<typeof replayAnswerAndNewFolders>> | undefined;
@@ -31,6 +33,23 @@ describe("test.replay with needs", () => {
       expect(await replayFromReview({ draft: "/nowhere/draft.md" })).toEqual({
         answer: { id: "r1", type: "refused", reason: "draft: the file /nowhere/draft.md is not on disk" },
         newFolders: [],
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "gives 002-review-1 the file edited-draft.md as its draft when test.replay from 002-review-1 takes needs draft",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const run = await settledReviewLoop({ context, workspace });
+        const editedDraft = join(workspace, "edited-draft.md");
+        writeFileSync(editedDraft, "An edited draft.");
+        const { answer: frame } = await replayAnswerAndNewFolders({ context, workspace, run, visit: "002-review-1", needs: { draft: editedDraft } });
+
+        const visits = await replayedVisits(context, frame);
+
+        expect(visits.find(({ id }) => id === "002-review-1")?.needs).toEqual({ draft: editedDraft });
       });
     },
     10_000,

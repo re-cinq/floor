@@ -25,12 +25,13 @@ export interface TestRunReplay {
   visit: string;
   copied: readonly VisitState[];
   answer?: StandInAnswer;
+  needs?: Record<string, string>;
 }
 
 export async function replayTestRun(context: StudioContext, replay: TestRunReplay, clock: () => Date = () => new Date()): Promise<TestRunSession> {
-  const { startItems, copied, from, visit, answer, ...start } = replay;
+  const { startItems, copied, from, visit, answer, needs, ...start } = replay;
   const work = await createRun(context, { ...start, entered: {} }, { startedAt: clock(), startItems, clock, replayOf: { run: from, visit } }, (opened) => seedReplay(opened, from, copied, answer));
-  void trackStep(work, stepRun(work));
+  void trackStep(work, stepRun(work, needs));
 
   return sessionOf(work);
 }

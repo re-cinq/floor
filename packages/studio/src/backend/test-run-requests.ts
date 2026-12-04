@@ -70,7 +70,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     enforceNeedsDeclared(line, visits[index].nodeId, needs);
     enforceNeedFilesOnDisk(fileNeedsOf(line, visits[index].nodeId, needs));
     const { startItems } = await readRunSummary(folder);
-    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index), answer });
+    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index), answer, needs });
 
     context.testRuns.set(session.id, session);
 

@@ -270,7 +270,7 @@ async function noteThenStep(work: RunWork, reported: ReportedVisit[]): Promise<v
   return stepRun(work);
 }
 
-export async function stepRun(work: RunWork): Promise<void> {
+export async function stepRun(work: RunWork, edited?: Record<string, string>): Promise<void> {
   if (work.cancelled) return settleRun(work, { outcome: "cancelled" });
 
   const transition = nextTransitionOf(work.run);
@@ -279,7 +279,7 @@ export async function stepRun(work: RunWork): Promise<void> {
 
   if (transition.kind !== "launch") return;
 
-  const visit = openOnTestFloor(work, openVisit(work, transition));
+  const visit = openOnTestFloor(work, openVisit(work, transition, edited));
   const { state } = work;
 
   state.visits.push(visit);
@@ -358,7 +358,7 @@ export function openNextVisit(work: RunWork): VisitState {
   return openVisit(work, transition);
 }
 
-function openVisit({ run, state, clock }: RunWork, { nodeId, iteration }: Extract<Transition, { kind: "launch" }>): VisitState {
+function openVisit({ run, state, clock }: RunWork, { nodeId, iteration }: Extract<Transition, { kind: "launch" }>, edited?: Record<string, string>): VisitState {
   const { line } = run;
 
   return {
@@ -367,7 +367,7 @@ function openVisit({ run, state, clock }: RunWork, { nodeId, iteration }: Extrac
     iteration,
     station: nodeAt(line, nodeId).station ?? null,
     kind: visitKindOf(line, nodeId),
-    needs: briefOf(run, nodeId).needs,
+    needs: { ...briefOf(run, nodeId).needs, ...edited },
     report: null,
     openedAt: clock().toISOString(),
   };

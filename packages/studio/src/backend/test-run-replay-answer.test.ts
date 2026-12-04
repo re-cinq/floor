@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
-import { allRunsIdle, replayAnswerAndNewFolders, settledReviewLoop, startedRunOf, withRememberedSetup } from "./test-run-session.fixtures.js";
+import { replayAnswerAndNewFolders, replayedVisits, settledReviewLoop, startedRunOf, withRememberedSetup } from "./test-run-session.fixtures.js";
 
 describe("test.replay with an answer", () => {
   it(
@@ -44,11 +44,7 @@ describe("test.replay with an answer", () => {
         const answer = { outcome: "changes_requested", produced: { review_feedback: "Shorter." } };
         const { answer: frame } = await replayAnswerAndNewFolders({ context, workspace, run, visit: "002-review-1", answer });
 
-        await allRunsIdle(context);
-
-        const { testRuns } = context;
-        const { run: replayedRun } = startedRunOf(frame);
-        const { visits } = testRuns.get(replayedRun)?.state() ?? { visits: [] };
+        const visits = await replayedVisits(context, frame);
 
         expect(visits.map(({ id, report }) => ({ id, outcome: report?.outcome ?? null }))).toEqual([
           { id: "001-write-1", outcome: "success" },
@@ -69,11 +65,8 @@ describe("test.replay with an answer", () => {
         const answer = { outcome: "success", produced: {}, files: { draft: { pasted: "An edited draft." } } };
         const { answer: frame } = await replayAnswerAndNewFolders({ context, workspace, run, visit: "001-write-1", answer });
 
-        await allRunsIdle(context);
-
-        const { testRuns } = context;
-        const { run: replayedRun, folder } = startedRunOf(frame);
-        const { visits } = testRuns.get(replayedRun)?.state() ?? { visits: [] };
+        const visits = await replayedVisits(context, frame);
+        const { folder } = startedRunOf(frame);
         const draftRef = (await readVisitRecord(visitFolderOf(folder, "001-write-1")))?.produced?.draft ?? "";
 
         expect({

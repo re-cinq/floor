@@ -235,6 +235,16 @@ export async function replayAnswerAndNewFolders({ context, workspace, run, visit
   return { answer: frame, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
 }
 
+/** The visits of the run a test.replay answered with, once every run is idle. */
+export async function replayedVisits(context: TestRunContext, frame: ServerFrame) {
+  await allRunsIdle(context);
+
+  const { testRuns } = context;
+  const { run } = startedRunOf(frame);
+
+  return (testRuns.get(run)?.state() ?? { visits: [] }).visits;
+}
+
 /** Starts review-loop and settles it on disk, ready to replay from. */
 export async function settledReviewLoop({ context, workspace }: Pick<TestRunSetup, "context" | "workspace">): Promise<string> {
   const run = startedFolderOf(await startReviewLoop(workspace, context));
