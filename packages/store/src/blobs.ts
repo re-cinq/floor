@@ -1,11 +1,9 @@
 // Content-addressed bytes behind every `file` item (docs/api_sketch.md, "Blobs"): a Postgres bytea store, sha256 the primary key.
 
 import type { Pool, PoolClient } from "pg";
-import { BYTES_PER_MIB, MAX_BLOB_BYTES, blobHashOf, enforce } from "@re-cinq/floor-assembly-lines";
+import { CappedBlobStorage, type BlobToSave } from "./blob-caps.js";
 
-const MAX_ARCHIVE_MIB = 256;
-export const MAX_ARCHIVE_BYTES = MAX_ARCHIVE_MIB * BYTES_PER_MIB;
-export { MAX_BLOB_BYTES };
+export { MAX_ARCHIVE_BYTES, MAX_BLOB_BYTES } from "./blob-caps.js";
 
 export interface Blob {
   hash: string;
@@ -19,32 +17,21 @@ export interface BlobsStoreDeps {
   connection: Pool | PoolClient;
 }
 
-export class BlobsStore {
-  constructor(private readonly deps: BlobsStoreDeps) {}
+/** Where content-addressed bytes live, whatever holds them. */
+export interface BlobStorage {
+  put(bytes: Buffer, contentType?: string): Promise<{ hash: string; size: number }>;
+  putArchive(bytes: Buffer): Promise<{ hash: string; size: number }>;
+  get(hash: string): Promise<Blob | null>;
+  reapUnreferenced(storedBefore: Date): Promise<string[]>;
+}
 
-  /** Idempotent on content: the same bytes always hash the same, so a repeated write is a no-op. Rejects over the size cap rather than truncating. */
-  async put(bytes: Buffer, contentType?: string): Promise<{ hash: string; size: number }> {
-    enforce(bytes.length <= MAX_BLOB_BYTES, `blob of ${bytes.length} bytes exceeds the ${MAX_BLOB_BYTES}-byte cap`);
-
-    return this.store(bytes, contentType);
+export class BlobsStore extends CappedBlobStorage implements BlobStorage {
+  constructor(private readonly deps: BlobsStoreDeps) {
+    super();
   }
 
-  /** A conversation archive: a blob like any other, under its own, larger cap. */
-  async putArchive(bytes: Buffer): Promise<{ hash: string; size: number }> {
-    enforce(bytes.length <= MAX_ARCHIVE_BYTES, `archive of ${bytes.length} bytes exceeds the ${MAX_ARCHIVE_BYTES}-byte cap`);
-
-    return this.store(bytes, "application/gzip");
-  }
-
-  private async store(bytes: Buffer, contentType?: string): Promise<{ hash: string; size: number }> {
-    const hash = blobHashOf(bytes);
-
-    await this.deps.connection.query(
-      `insert into blobs (hash, bytes, size, content_type) values ($1, $2, $3, $4) on conflict (hash) do nothing`,
-      [hash, bytes, bytes.length, contentType ?? null],
-    );
-
-    return { hash, size: bytes.length };
+  protected async save({ hash, bytes, size, contentType }: BlobToSave): Promise<void> {
+    await this.deps.connection.query(`insert into blobs (hash, bytes, size, content_type) values ($1, $2, $3, $4) on conflict (hash) do nothing`, [hash, bytes, size, contentType]);
   }
 
   async get(hash: string): Promise<Blob | null> {

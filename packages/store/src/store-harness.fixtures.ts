@@ -1,10 +1,14 @@
 // The store implementations a shared suite runs over. A shared suite seeds and checks only through store methods; what differs per backend (open, reset, close) lives here.
 import { afterAll, beforeAll, beforeEach, describe } from "vitest";
 import { AssemblyRunStore } from "./assembly-run-store.js";
+import { BlobsStore, type BlobStorage } from "./blobs.js";
 import { DefinitionsStore } from "./definitions.js";
 import { EventStore, type EventQueue } from "./events.js";
+import { MemoryBlobStorage, createMemoryBlobState } from "./memory-blobs.js";
 import { MemoryEventStore, createMemoryEventState } from "./memory-events.js";
+import { MemoryRecordTrail, createMemoryRecordState } from "./memory-records.js";
 import type { PgPool } from "./pg.js";
+import { RecordsStore, type RecordTrail } from "./records.js";
 import { openTestPool } from "./test-database.js";
 
 export const FIXED_NOW = new Date("2026-01-01T00:00:00Z");
@@ -15,6 +19,8 @@ const RUN_ID_SEQUENCE_DIGITS = 12;
 interface OptionalStores {
   runs: (now?: () => Date) => AssemblyRunStore;
   definitions: () => DefinitionsStore;
+  blobs: () => BlobStorage;
+  records: () => RecordTrail;
 }
 
 export type StoreName = keyof OptionalStores;
@@ -38,28 +44,36 @@ function createPostgresHarness(): StoreHarness {
       pool = await openTestPool();
     },
     reset: async () => {
-      await pool.query("truncate events, assembly_runs, definitions restart identity cascade");
+      await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records restart identity cascade");
     },
     close: () => pool.end(),
     events: (now = () => FIXED_NOW) => new EventStore({ connection: pool, now }),
     runs: (now = () => FIXED_NOW) => new AssemblyRunStore({ pool, now }),
     definitions: () => new DefinitionsStore({ connection: pool }),
+    blobs: () => new BlobsStore({ connection: pool }),
+    records: () => new RecordsStore({ pool }),
   };
 }
 
 function createMemoryHarness(): StoreHarness {
   let state = createMemoryEventState();
+  let blobState = createMemoryBlobState();
+  let recordState = createMemoryRecordState();
 
   return {
     name: "memory",
     open: () => Promise.resolve(),
     reset: () => {
       state = createMemoryEventState();
+      blobState = createMemoryBlobState();
+      recordState = createMemoryRecordState();
 
       return Promise.resolve();
     },
     close: () => Promise.resolve(),
     events: (now = () => FIXED_NOW) => new MemoryEventStore({ state, now }),
+    blobs: () => new MemoryBlobStorage({ state: blobState, now: () => FIXED_NOW }),
+    records: () => new MemoryRecordTrail({ state: recordState }),
   };
 }
 

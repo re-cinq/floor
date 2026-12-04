@@ -1,7 +1,7 @@
 // A visit's own log/turn/llm_call trail (docs/api_sketch.md, "Records"): one append-only, per-kind sequence over station_run_records.
 
 import type { Pool, PoolClient } from "pg";
-import { enforce } from "@re-cinq/floor-assembly-lines";
+import { enforceBodySize, groupByKind } from "./record-caps.js";
 import { withTransaction } from "./rows.js";
 
 /** `produced` and `session` are the sink's own notes on a visit still running: what it has uploaded so far, and where its conversation was saved. */
@@ -31,15 +31,18 @@ export interface RecordsPage {
   nextCursor: number | null;
 }
 
-const BYTES_PER_KIB = 1024;
-const MAX_RECORD_BODY_KIB = 64;
-export const MAX_RECORD_BODY_BYTES = MAX_RECORD_BODY_KIB * BYTES_PER_KIB;
-
 export interface RecordsStoreDeps {
   pool: Pool;
 }
 
-export class RecordsStore {
+/** A visit's append-only trail of records, whatever holds it. */
+export interface RecordTrail {
+  append(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]>;
+  latest(visitId: string, kind: RecordKind): Promise<StationRunRecord | null>;
+  list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage>;
+}
+
+export class RecordsStore implements RecordTrail {
   constructor(private readonly deps: RecordsStoreDeps) {}
 
   /** Assigns each record the next seq for its own (visitId, kind); one insert per kind, inside one transaction, an advisory lock on the visit serializing concurrent appends. */
@@ -77,25 +80,6 @@ export class RecordsStore {
 
     return { items: records, nextCursor: records.length === options.limit ? records.at(-1)!.seq : null };
   }
-}
-
-function enforceBodySize(body: unknown): void {
-  const size = Buffer.byteLength(JSON.stringify(body));
-
-  enforce(size <= MAX_RECORD_BODY_BYTES, `record body of ${size} bytes exceeds the ${MAX_RECORD_BODY_BYTES}-byte cap`);
-}
-
-function groupByKind(records: RecordInput[]): Map<RecordKind, RecordInput[]> {
-  const groups = new Map<RecordKind, RecordInput[]>();
-
-  for (const record of records) {
-    const group = groups.get(record.kind) ?? [];
-
-    group.push(record);
-    groups.set(record.kind, group);
-  }
-
-  return groups;
 }
 
 async function appendKind(client: PoolClient, visitId: string, kind: RecordKind, group: RecordInput[]): Promise<StationRunRecord[]> {

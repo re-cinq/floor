@@ -77,8 +77,8 @@ See [the map](../../README.md) for what sits either side of it.
 
 ### Blobs, records and costs
 
-- `blobs.ts` has `BlobsStore`: `put` (content-addressed by sha256, idempotent, refuses over the 64 MB cap and never truncates), `get`, and `reapUnreferenced`, which deletes and returns every hash no start item, produced item or `sessionRef` still names.
-- `records.ts` has `RecordsStore`, a visit's own `log`/`turn`/`llm_call` trail over `station_run_records`. `append` assigns each record the next `seq` for its own (visit, kind), one insert per kind inside one transaction. An advisory lock (`pg_advisory_xact_lock` on the visit) serializes concurrent appends. It refuses a body over 64 KB with a `Refusal` and never truncates. `list` pages forward by `seq` (`{ after, limit }` in, `{ items, nextCursor }` out).
+- `blobs.ts` has `BlobsStore`: `put` (content-addressed by sha256, idempotent, refuses over the 64 MB cap and never truncates), `get`, and `reapUnreferenced`, which deletes and returns every hash no start item, produced item or `sessionRef` still names. `BlobStorage` is its port. `blob-caps.ts` holds what every blob store decides before saving (the 64 MB blob cap, the 256 MB archive cap, the archive's `application/gzip` type), so a store only says where the bytes go. `memory-blobs.ts` has `MemoryBlobStorage`, the same port in memory; it hands out copies, and its `reapUnreferenced` refuses until the in-memory run store exists, since only that knows which blobs are named.
+- `records.ts` has `RecordsStore`, a visit's own `log`/`turn`/`llm_call` trail over `station_run_records`. `append` assigns each record the next `seq` for its own (visit, kind), one insert per kind inside one transaction. An advisory lock (`pg_advisory_xact_lock` on the visit) serializes concurrent appends. It refuses a body over 64 KB with a `Refusal` and never truncates. `list` pages forward by `seq` (`{ after, limit }` in, `{ items, nextCursor }` out). `RecordTrail` is its port. `record-caps.ts` holds the body cap and the per-kind grouping both trails share. `memory-records.ts` has `MemoryRecordTrail`, the same port in memory: it keeps bodies in JSON form as jsonb does, and hands out copies.
 - `costs.ts` has `CostsStore.summary`: cost and tokens in and out summed in SQL over `llm_call` records, joined to `station_runs`, `assembly_runs` and `definitions` for repo, line, station and model. It groups by day, line, station or model, and filters by any of repo/line/station/since/until. A visit counts as missing cost when it has an agent definition hash and a report but no `llm_call` record with a numeric `costUsd`.
 
 ## Testing
@@ -102,6 +102,8 @@ A suite that also needs the run or definitions store says so with `describeOnEac
 | Test files | Kind |
 | --- | --- |
 | `events*.test.ts` | shared suite (converted); the event suites run on both the Postgres and the in-memory store |
-| `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `definitions`, `clusters`, `schedules`, `blobs`, `line-files`, `records`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
+| `blobs` (put, putArchive, get), `records` | shared suite (converted); run on both the Postgres and the in-memory store |
+| `blobs-reap` | Postgres only until the in-memory run store exists: it seeds runs with raw SQL |
+| `assembly-run-store*`, `dispatch-brief`, `open-visit-fresh`, `outside-events`, `run-journal`, `definitions`, `clusters`, `schedules`, `line-files`, `costs`, `metrics-sql` | shared suite (converts with its in-memory store) |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY |
-| `agent-presence`, `memory-events`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |
+| `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `start-args`, `template` | no database |

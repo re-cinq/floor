@@ -41,11 +41,13 @@ export {
   MAX_ARCHIVE_BYTES,
   MAX_BLOB_BYTES,
   type Blob,
+  type BlobStorage,
   type BlobsStoreDeps,
 } from "./blobs.js";
 export {
   RecordsStore,
   type RecordKind,
+  type RecordTrail,
   type RecordInput,
   type StationRunRecord,
   type ListRecordsOptions,
