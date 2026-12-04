@@ -1,11 +1,13 @@
-// The mutations and list query behind the store: one statement each, plus the compare-and-set report write.
+// The mutations and list query behind the store; the report, settle and reopen writes lock their row, decide in run-settling.ts / visit-report.ts, then save.
 
 import { canonicalItems, canonicalRepoOrNull } from "./repo-name.js";
 import type { PoolClient } from "pg";
-import { Refusal, enforce } from "@re-cinq/floor-assembly-lines";
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import { decodeRunCursor, type RunPosition } from "./run-cursor.js";
 import { addCondition, addRepoCondition, toRun, toVisit, type Queryable, type StationRunRow } from "./rows.js";
-import type { Report, Run, Visit } from "./types.js";
+import type { Run, Visit } from "./types.js";
+import { reopened, settled, type SettleInput } from "./run-settling.js";
+import { applyReport, type ReportWrite } from "./visit-report.js";
 import type { OpenContext } from "./open-visit.js";
 import type { Page, RunFilter, RunStart, StartRunInput } from "./run-shapes.js";
 
@@ -17,10 +19,10 @@ export async function insertRun(
 ): Promise<Run | null> {
   const { rows } = await client.query(
     `insert into assembly_runs (id, line_id, line_hash, repo, subject_key, start_items, started_by_schedule)
-     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, coalesce($6, (select started_by_schedule from assembly_runs where id = $7::uuid)))
+     values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, $6)
      on conflict (repo, subject_key) where subject_key is not null and finished_at is null do nothing
      returning *`,
-    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null, input.startedByRun ?? null],
+    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null],
   );
 
   return rows[0] ? toRun(rows[0]) : null;
@@ -45,39 +47,38 @@ export async function openRunBySubject(client: Queryable, repo: string | null, s
   return rows[0] ? toRun(rows[0]) : null;
 }
 
-export interface SettleInput {
-  runId: string;
-  outcome: string;
-  reason: string | null;
-  now: Date;
-}
-
 export async function settleRun(client: PoolClient, settle: SettleInput): Promise<Run> {
-  const { rows } = await client.query(
-    `update assembly_runs set outcome = $2, reason = $3, finished_at = $4
-     where id = $1 and finished_at is null
-     returning *`,
-    [settle.runId, settle.outcome, settle.reason, settle.now],
-  );
+  const { rows } = await client.query("select * from assembly_runs where id = $1 for update", [settle.runId]);
 
   enforce(rows[0], `run "${settle.runId}" is already finished`);
-  const settled = toRun(rows[0]);
+  const next = settled(toRun(rows[0]), settle);
+  const { rows: updated } = await client.query(
+    `update assembly_runs set outcome = $2, reason = $3, finished_at = $4
+     where id = $1
+     returning *`,
+    [settle.runId, next.outcome, next.reason, next.finishedAt],
+  );
+  const run = toRun(updated[0]);
 
-  console.log(`floor store: run ${settled.id} settled as ${settled.outcome}`);
+  console.log(`floor store: run ${run.id} settled as ${run.outcome}`);
 
-  return settled;
+  return run;
 }
 
 /** Takes a settled run back to open; null for a run that was open already. A second open run on its subject breaks `assembly_runs_subject_open`. */
 export async function reopenRun(client: PoolClient, runId: string): Promise<Run | null> {
-  const { rows } = await client.query(
-    `update assembly_runs set finished_at = null, outcome = null, reason = null
-     where id = $1 and finished_at is not null
+  const { rows } = await client.query("select * from assembly_runs where id = $1 for update", [runId]);
+  const next = rows[0] ? reopened(toRun(rows[0])) : null;
+
+  if (!next) return null;
+  const { rows: updated } = await client.query(
+    `update assembly_runs set outcome = $2, reason = $3, finished_at = $4
+     where id = $1
      returning *`,
-    [runId],
+    [runId, next.outcome, next.reason, next.finishedAt],
   );
 
-  return rows[0] ? toRun(rows[0]) : null;
+  return toRun(updated[0]);
 }
 
 export interface OpenVisitRow {
@@ -148,51 +149,23 @@ export async function insertVisit(client: PoolClient, runId: string, context: Op
   return { visit: toVisit(row), created: row.created };
 }
 
-export interface WriteReportInput {
-  visitId: string;
-  report: Report;
-  worker?: string;
-  now: Date;
-}
-
-export async function writeReport(client: PoolClient, write: WriteReportInput): Promise<Visit> {
-  const { rows } = await client.query(
-    `update station_runs set report = coalesce(report, $2::jsonb), worker = coalesce(worker, $3), finished_at = coalesce(finished_at, $4)
-     where station_run_id = $1
-     returning *`,
-    [write.visitId, JSON.stringify(write.report), write.worker ?? null, write.now],
-  );
+export async function writeReport(client: PoolClient, write: ReportWrite): Promise<Visit> {
+  const { rows } = await client.query("select * from station_runs where station_run_id = $1 for update", [write.visitId]);
 
   enforce(rows[0], `no visit "${write.visitId}"`);
   const stored = rows[0] as StationRunRow;
-
-  requireEqualReport(write.visitId, stored.report as Report, write.report);
-  const visit = toVisit(stored);
+  const next = applyReport({ report: stored.report, worker: stored.worker, finishedAt: stored.finished_at }, write);
+  const { rows: updated } = await client.query(
+    `update station_runs set report = $2::jsonb, worker = $3, finished_at = $4
+     where station_run_id = $1
+     returning *`,
+    [write.visitId, JSON.stringify(next.report), next.worker, next.finishedAt],
+  );
+  const visit = toVisit(updated[0] as StationRunRow);
 
   console.log(`floor store: visit ${visit.id} reported ${visit.report?.outcome}`);
 
   return visit;
-}
-
-// Structural, not JSON.stringify: Postgres's jsonb does not preserve key insertion order, so two semantically equal reports can round-trip with their keys in a different order.
-function requireEqualReport(visitId: string, stored: Report, attempted: Report): void {
-  if (deepEqual(stored, attempted)) return;
-  throw new Refusal(`visit "${visitId}" already has a different report`);
-}
-
-function deepEqual(left: unknown, right: unknown): boolean {
-  if (left === right) return true;
-  if (!isRecord(left) || !isRecord(right)) return false;
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-
-  if (leftKeys.length !== rightKeys.length) return false;
-
-  return leftKeys.every((key) => deepEqual(left[key], right[key]));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 export function listQuery(filter: RunFilter, page: Page): { text: string; values: unknown[] } {

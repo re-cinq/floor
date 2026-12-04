@@ -1,8 +1,8 @@
 // The queue every worker pulls from: the floor's own loop claims every name except station_run.dispatch/abort, a cluster agent claims only those, by tag.
 
 import type { Pool, PoolClient } from "pg";
-import { MAX_EVENT_ATTEMPTS, backoffMs } from "@re-cinq/floor-assembly-lines";
 import { addCondition } from "./rows.js";
+import { nextAttempt } from "./event-retry.js";
 import { reapSettledRunEvents } from "./events-retention.js";
 
 export interface EnqueueInput {
@@ -131,20 +131,20 @@ export class EventStore {
   }
 
   async ack(id: string): Promise<void> {
-    await this.deps.connection.query(`update events set acked_at = now() where id = $1`, [id]);
+    await this.deps.connection.query(`update events set acked_at = $2 where id = $1`, [id, this.now()]);
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
   async fail(id: string, error: string): Promise<void> {
     const attempts = await this.attemptsOf(id);
 
-    if (attempts + 1 >= MAX_EVENT_ATTEMPTS) return this.deadLetter(id, error);
+    const next = nextAttempt(attempts, this.now());
 
-    const availableAt = new Date(this.now().getTime() + backoffMs(attempts));
+    if (next.kind === "dead") return this.deadLetter(id, error);
 
     await this.deps.connection.query(
       `update events set attempts = attempts + 1, last_error = $2, not_before = $3, claimed_at = null where id = $1`,
-      [id, error, availableAt],
+      [id, error, next.availableAt],
     );
   }
 
@@ -165,9 +165,9 @@ export class EventStore {
   /** Drops every unclaimed-or-not-yet-run event for a cancelled run; a claimed one is left for its worker to fail or ack. */
   async dropQueued(runId: string): Promise<void> {
     await this.deps.connection.query(
-      `update events set dropped_at = now()
+      `update events set dropped_at = $2
        where run_id = $1 and acked_at is null and dead_at is null and dropped_at is null and claimed_at is null`,
-      [runId],
+      [runId, this.now()],
     );
   }
 
@@ -189,9 +189,9 @@ export class EventStore {
   /** Drops every unresolved event of this name, and frees its dedupe key because what replaces it may need that key; a claimed one is left for its worker to fail or ack. */
   async dropByName(name: string): Promise<void> {
     await this.deps.connection.query(
-      `update events set dropped_at = now(), dedupe_key = null
+      `update events set dropped_at = $2, dedupe_key = null
        where name = $1 and acked_at is null and dead_at is null and dropped_at is null and claimed_at is null`,
-      [name],
+      [name, this.now()],
     );
   }
 

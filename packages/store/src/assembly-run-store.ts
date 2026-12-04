@@ -84,7 +84,8 @@ export class AssemblyRunStore {
   }
 
   private async startInTransaction(client: PoolClient, prepared: PreparedStart): Promise<StartResult> {
-    const inserted = await insertRun(client, prepared.input, prepared.lineHash, prepared.subjectKey);
+    const schedule = await scheduleOfNewRun(client, prepared.input);
+    const inserted = await insertRun(client, { ...prepared.input, schedule }, prepared.lineHash, prepared.subjectKey);
 
     if (inserted) {
       await this.announceStart(client, inserted, prepared.entry);
@@ -363,6 +364,16 @@ function settleInputFor(runId: string, transition: Transition, now: Date): { run
   const reason = transition.kind === "halt" ? transition.reason : null;
 
   return { runId, outcome, reason, now };
+}
+
+/** A run's own schedule, else the schedule of the run that started it; none when neither names one (an unknown starting run included). */
+async function scheduleOfNewRun(client: Queryable, input: StartRunInput): Promise<string | undefined> {
+  if (input.schedule !== undefined) return input.schedule;
+  if (!input.startedByRun) return undefined;
+
+  const parentStart = await runStartOf(client, input.startedByRun);
+
+  return parentStart?.kind === "schedule" ? parentStart.name : undefined;
 }
 
 async function enforceNoOtherOpenVisit(connection: Queryable, runId: string, nodeId: string, iteration: number): Promise<void> {
