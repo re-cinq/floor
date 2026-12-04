@@ -129,9 +129,9 @@ function archiveHandler(deps: Deps, kind: DefinitionKind, guardArchive: KindRout
 }
 
 async function guardOpenRuns(deps: Deps, lineId: string): Promise<string | null> {
-  const { rowCount } = await deps.pool.query(`select 1 from assembly_runs where line_id = $1 and finished_at is null limit 1`, [lineId]);
+  const hasOpenRun = await deps.runs.hasOpenRun(lineId);
 
-  return rowCount ? `line "${lineId}" has open runs` : null;
+  return hasOpenRun ? `line "${lineId}" has open runs` : null;
 }
 
 async function guardStationsNaming(deps: Deps, agentDefinitionId: string): Promise<string | null> {

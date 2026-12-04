@@ -5,7 +5,7 @@ import { fixDispatchedBySchedule } from "../git-fixtures.js";
 import { VISIT_TOKEN_SECRET } from "../test-server.js";
 import { mintVisitToken } from "../visit-token.js";
 
-const { server, deps, loop } = setupTestServer();
+const { server, deps, loop, pool } = setupTestServer();
 
 const LINE_BODY = {
   id: "code-review",
@@ -295,8 +295,8 @@ describe("GET /assembly-runs newest first", () => {
     const older = await startedRunId("https://pr/1");
     const newer = await startedRunId("https://pr/2");
 
-    await deps().pool.query("update assembly_runs set created_at = '2026-03-01T10:00:00Z' where id = $1", [older]);
-    await deps().pool.query("update assembly_runs set created_at = '2026-03-03T10:00:00Z' where id = $1", [newer]);
+    await pool().query("update assembly_runs set created_at = '2026-03-01T10:00:00Z' where id = $1", [older]);
+    await pool().query("update assembly_runs set created_at = '2026-03-03T10:00:00Z' where id = $1", [newer]);
     const { page: first } = await wirePage("limit=1");
     const { page: second } = await wirePage(`limit=1&cursor=${first.nextCursor}`);
 

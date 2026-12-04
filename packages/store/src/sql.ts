@@ -101,6 +101,13 @@ function toOpenVisitRow(row: { station_run_id: string; input: { dispatchTags?: s
 }
 /* eslint-enable @typescript-eslint/naming-convention */
 
+/** Whether any run of the line is still open. */
+export async function lineHasOpenRun(connection: Queryable, lineId: string): Promise<boolean> {
+  const { rows } = await connection.query(`select 1 from assembly_runs where line_id = $1 and finished_at is null limit 1`, [lineId]);
+
+  return rows.length > 0;
+}
+
 /** The node of the run's most recently opened open visit; with none open, of the last visit opened; null with no visits. */
 export async function currentNodeOf(connection: Queryable, runId: string): Promise<string | null> {
   const { rows } = await connection.query(

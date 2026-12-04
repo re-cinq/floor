@@ -4,7 +4,7 @@ import { setupTestServer } from "../test-server.js";
 import { MARKER_LINE } from "./lines.fixtures.js";
 import { MISSING_RUN, MISSING_VISIT, NEEDY_STATION, WORK_LINE, WORK_STATION, DispatcherScene } from "./dispatcher.fixtures.js";
 
-const { deps } = setupTestServer();
+const { deps, pool } = setupTestServer();
 const GHOST_AGENT_STATION: StationBody = { ...WORK_STATION, kind: "agent", agentDefinition: "ghost" };
 
 const { tickUntilIdle, dispatcher, startLine, workOpened, postedThenHandled } = new DispatcherScene(deps);
@@ -311,7 +311,7 @@ describe("Dispatcher: schedule ticks", () => {
     });
 
     await tickUntilIdle();
-    const { rows } = await deps().pool.query(
+    const { rows } = await pool().query(
       "select count(*) from events where name = 'schedule.nightly.tick' and acked_at is null",
     );
 
@@ -356,12 +356,12 @@ describe("Dispatcher: schedule ticks", () => {
   it("enqueues the next occurrence once when a tick that failed is handled a second time", async () => {
     await deps().definitions.put("schedule", "nightly", SCHEDULE_BODY);
     const tick = (await deps().schedules.trigger("nightly"))!;
-    const failing = dispatcher(new LinesOutOfReach({ pool: deps().pool, runs: deps().runs, definitions: deps().definitions }));
+    const failing = dispatcher(new LinesOutOfReach({ pool: pool(), runs: deps().runs, definitions: deps().definitions }));
 
     await failing.tick();
-    await deps().pool.query("update events set not_before = $1 where id = $2", [deps().now(), tick.id]);
+    await pool().query("update events set not_before = $1 where id = $2", [deps().now(), tick.id]);
     await failing.tick();
-    const { rows } = await deps().pool.query(
+    const { rows } = await pool().query(
       "select attempts, payload->>'scheduledFor' as occurrence from events where name = 'schedule.nightly.tick' order by id",
     );
 

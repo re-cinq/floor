@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { reapSettledRunEvents } from "./events-retention.js";
 import { setupEventsFixture } from "./events.fixtures.js";
 
 const { pool, store, fakeRunId } = setupEventsFixture();
@@ -29,7 +28,15 @@ async function namesLeft(): Promise<string[]> {
 }
 
 async function reap(): Promise<number> {
-  return reapSettledRunEvents(pool(), CUTOFF);
+  return store().reapSettledRunEvents(CUTOFF);
+}
+
+async function settledRunWithTwoEvents(): Promise<string> {
+  const runId = await runSettledAt(BEFORE_CUTOFF);
+  await store().enqueue({ name: "node.review.start", payload: {}, runId });
+  await store().enqueue({ name: "station_run.reported", payload: {}, runId });
+
+  return runId;
 }
 
 async function enqueueAncient(name: string, runId?: string): Promise<void> {
@@ -39,9 +46,7 @@ async function enqueueAncient(name: string, runId?: string): Promise<void> {
 
 describe("reapSettledRunEvents", () => {
   it("deletes the events of a run that settled before the cutoff, and counts them", async () => {
-    const runId = await runSettledAt(BEFORE_CUTOFF);
-    await store().enqueue({ name: "node.review.start", payload: {}, runId });
-    await store().enqueue({ name: "station_run.reported", payload: {}, runId });
+    await settledRunWithTwoEvents();
 
     expect(await reap()).toBe(2);
   });
@@ -121,5 +126,16 @@ describe("reapSettledRunEvents", () => {
 
   it("counts nothing when there is nothing to delete", async () => {
     expect(await reap()).toBe(0);
+  });
+});
+
+describe("EventStore.reapSettledRunEvents", () => {
+  it("counts and deletes the non-internal events of a run that settled before the cutoff", async () => {
+    const runId = await settledRunWithTwoEvents();
+    await store().enqueue({ name: "internal.run.started", payload: {}, runId });
+
+    const reaped = await store().reapSettledRunEvents(CUTOFF);
+
+    expect({ reaped, left: await namesLeft() }).toEqual({ reaped: 2, left: ["internal.run.started"] });
   });
 });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { acquireLease, type Lease } from "@floor/store";
 import { outcomeOnceSettled, setupTestServer } from "../test-server.js";
 import { MARKER_LINE } from "./lines.fixtures.js";
 import { FloorLoop } from "./loop.js";
 
-const { deps, loop } = setupTestServer();
+const { deps, loop, pool } = setupTestServer();
 
 const CONTENDED_KEY = 0x636f6e74n;
 const POLL_MS = 20;
@@ -15,16 +16,19 @@ async function startMarkers(): Promise<string> {
   return run.id;
 }
 
-function contender(calls: string[]): FloorLoop {
+function loopRecording(calls: string[], acquireLease: () => Promise<Lease | null>): FloorLoop {
   return new FloorLoop({
-    pool: deps().pool,
+    acquireLease,
     dispatcher: { tick: async () => calls.push("tick") && 0 },
     sweeper: { sweep: async () => calls.push("sweep") },
     now: deps().now,
-    leaseKey: CONTENDED_KEY,
     pollMs: POLL_MS,
     sweepMs: 0,
   });
+}
+
+function contender(calls: string[]): FloorLoop {
+  return loopRecording(calls, () => acquireLease(pool(), CONTENDED_KEY));
 }
 
 describe("FloorLoop.pass", () => {
@@ -49,6 +53,15 @@ describe("FloorLoop.pass", () => {
     expect({ holderCalls, idleCalls }).toEqual({ holderCalls: ["tick", "sweep"], idleCalls: [] });
   });
 
+  it("does no work when its lease source answers no lease", async () => {
+    const calls: string[] = [];
+    const leaseless = loopRecording(calls, async () => null);
+
+    await leaseless.pass();
+
+    expect(calls).toEqual([]);
+  });
+
   it("takes over once the holder stops", async () => {
     const calls: string[] = [];
     const holder = contender([]);
@@ -61,6 +74,33 @@ describe("FloorLoop.pass", () => {
 
     expect(calls).toEqual(["tick", "sweep"]);
   });
+
+  it("asks the lease source again when its lease is no longer held", async () => {
+    const calls: string[] = [];
+    const leases: Lease[] = [
+      { isHeld: async () => false, release: async () => {} },
+      { isHeld: async () => true, release: async () => {} },
+    ];
+    let asked = 0;
+    const losing = loopRecording(calls, async () => leases[asked++] ?? null);
+
+    await losing.pass();
+    await losing.pass();
+
+    expect({ asked, calls }).toEqual({ asked: 2, calls: ["tick", "sweep", "tick", "sweep"] });
+  });
+
+  it("does no work once its lease is lost and the lease source answers no lease", async () => {
+    const calls: string[] = [];
+    const leases: Lease[] = [{ isHeld: async () => false, release: async () => {} }];
+    let asked = 0;
+    const evicted = loopRecording(calls, async () => leases[asked++] ?? null);
+
+    await evicted.pass();
+    await evicted.pass();
+
+    expect({ asked, calls, holdsLease: evicted.holdsLease() }).toEqual({ asked: 2, calls: ["tick", "sweep"], holdsLease: false });
+  });
 });
 
 describe("FloorLoop.pass: the reaper", () => {
@@ -69,7 +109,7 @@ describe("FloorLoop.pass: the reaper", () => {
   async function storedLongAgo(contents: string): Promise<string> {
     const { hash } = await deps().blobs.put(Buffer.from(contents));
 
-    await deps().pool.query("update blobs set created_at = $2 where hash = $1", [hash, OLD]);
+    await pool().query("update blobs set created_at = $2 where hash = $1", [hash, OLD]);
 
     return hash;
   }
@@ -100,7 +140,7 @@ describe("FloorLoop.pass: the event retention", () => {
 
     await loop().pass();
     await deps().events.enqueue({ name: "github.pull_request.opened", payload: {}, runId, dedupeKey: `late:${runId}` });
-    await deps().pool.query("update assembly_runs set finished_at = $2 where id = $1", [runId, finishedAt]);
+    await pool().query("update assembly_runs set finished_at = $2 where id = $1", [runId, finishedAt]);
 
     return runId;
   }
@@ -144,11 +184,10 @@ describe("FloorLoop.start", () => {
   it("keeps going after a pass that throws", async () => {
     const calls: string[] = [];
     const flaky = new FloorLoop({
-      pool: deps().pool,
+      acquireLease: () => acquireLease(pool(), CONTENDED_KEY),
       dispatcher: { tick: async () => (calls.push("tick") === 1 ? Promise.reject(new Error("database blinked")) : 0) },
       sweeper: { sweep: async () => 0 },
       now: deps().now,
-      leaseKey: CONTENDED_KEY,
       pollMs: 1,
       sweepMs: 0,
     });
@@ -158,5 +197,27 @@ describe("FloorLoop.start", () => {
     await flaky.stop();
 
     expect(calls.length).toBeGreaterThan(1);
+  });
+
+  it("does no work and reports each pass when its lease source throws", async () => {
+    const calls: string[] = [];
+    const errors: string[] = [];
+    const blind = new FloorLoop({
+      acquireLease: async () => {
+        throw new Error("database gone");
+      },
+      dispatcher: { tick: async () => calls.push("tick") && 0 },
+      sweeper: { sweep: async () => calls.push("sweep") },
+      now: deps().now,
+      pollMs: 1,
+      sweepMs: 0,
+      onError: (error) => errors.push((error as Error).message),
+    });
+
+    blind.start();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await blind.stop();
+
+    expect({ calls, errors: errors.slice(0, 2) }).toEqual({ calls: [], errors: ["database gone", "database gone"] });
   });
 });
