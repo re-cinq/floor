@@ -9,7 +9,7 @@ import { WORKER_COLLECTION } from "../../../src/backend/collection-view.fixtures
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
-import { findWaitingReview, pageCatchesUp, secondClientOf, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findSelectedWaitingReview, pageCatchesUp, secondClientOf, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 const configHome = mkdtempSync(join(tmpdir(), "floor-config-home-"));
 
@@ -22,7 +22,7 @@ afterAll(() => rmSync(configHome, { recursive: true, force: true }));
 
 async function showRunsListOfWaitingRun(workspace: string): Promise<{ picker: HTMLElement; run: string }> {
   await startReviewLoop(workspace);
-  await findWaitingReview();
+  await findSelectedWaitingReview();
 
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const run = hash.get("test") ?? "";

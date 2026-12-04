@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
-import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findSelectedWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 const configHome = mkdtempSync(join(tmpdir(), "floor-config-home-"));
 
@@ -23,7 +23,7 @@ describe("App test locally, start screen opened again", () => {
 
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
-      await findWaitingReview();
+      await findSelectedWaitingReview();
 
       const hash = new URLSearchParams(window.location.hash.slice(1));
       hash.set("test", "new");
