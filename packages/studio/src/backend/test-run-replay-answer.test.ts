@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
 import { allRunsIdle, replayAnswerAndNewFolders, settledReviewLoop, startedRunOf, withRememberedSetup } from "./test-run-session.fixtures.js";
 
 describe("test.replay with an answer", () => {
@@ -53,6 +56,38 @@ describe("test.replay with an answer", () => {
           { id: "003-write-2", outcome: "success" },
           { id: "004-review-2", outcome: null },
         ]);
+      });
+    },
+    10_000,
+  );
+
+  it(
+    "records 001-write-1 as answered with the edited draft 'An edited draft.' and waits at 002-review-1 when test.replay answers success with draft pasted",
+    async () => {
+      await withRememberedSetup(async ({ context, workspace }) => {
+        const run = await settledReviewLoop({ context, workspace });
+        const answer = { outcome: "success", produced: {}, files: { draft: { pasted: "An edited draft." } } };
+        const { answer: frame } = await replayAnswerAndNewFolders({ context, workspace, run, visit: "001-write-1", answer });
+
+        await allRunsIdle(context);
+
+        const { testRuns } = context;
+        const { run: replayedRun, folder } = startedRunOf(frame);
+        const { visits } = testRuns.get(replayedRun)?.state() ?? { visits: [] };
+        const draftRef = (await readVisitRecord(visitFolderOf(folder, "001-write-1")))?.produced?.draft ?? "";
+
+        expect({
+          draftRef: draftRef.startsWith(join(folder, "visits", "001-write-1", "outputs")),
+          draftText: readFileSync(draftRef, "utf8"),
+          visits: visits.map(({ id, report }) => ({ id, outcome: report?.outcome ?? null })),
+        }).toEqual({
+          draftRef: true,
+          draftText: "An edited draft.",
+          visits: [
+            { id: "001-write-1", outcome: "success" },
+            { id: "002-review-1", outcome: null },
+          ],
+        });
       });
     },
     10_000,
