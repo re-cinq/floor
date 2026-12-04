@@ -20,7 +20,7 @@ export async function openStartScreen(
 }
 
 export async function startReviewLoop(workspace: string, permission?: string, topic = "tides"): Promise<void> {
-  if (permission) await userEvent.click(await screen.findByRole("radio", { name: permission }));
+  if (permission) await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Permission" }), permission);
   await userEvent.type(await screen.findByRole("textbox", { name: "topic" }), topic);
   await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
   await userEvent.click(await screen.findByRole("button", { name: "Start" }));
@@ -37,12 +37,21 @@ export async function findSelectedWaitingReview(): Promise<HTMLElement> {
   return screen.findByRole("complementary", { name: "Visit 2, review" });
 }
 
+/** The panel of the Inspector's top-level tab, selecting the tab first when it is not selected. */
+export async function inspectorTab(inspector: HTMLElement, name: "What went in" | "What came out"): Promise<HTMLElement> {
+  const tab = within(inspector).getByRole("tab", { name });
+  if (tab.getAttribute("aria-selected") !== "true") await userEvent.click(tab);
+
+  return within(inspector).getByRole("tabpanel", { name });
+}
+
 export async function chooseAnswerInInspector(outcome: string, fields: Record<string, string> = {}, inspectorName = "Visit 2, review"): Promise<HTMLElement> {
   const inspector = await screen.findByRole("complementary", { name: inspectorName });
-  await userEvent.click(await within(inspector).findByRole("radio", { name: outcome }));
-  for (const [name, text] of Object.entries(fields)) await userEvent.type(await within(inspector).findByRole("textbox", { name }), text);
+  const cameOut = await inspectorTab(inspector, "What came out");
+  await userEvent.click(await within(cameOut).findByRole("radio", { name: outcome }));
+  for (const [name, text] of Object.entries(fields)) await userEvent.type(await within(cameOut).findByRole("textbox", { name }), text);
 
-  return within(inspector).getByRole("button", { name: /^(Report|Send) / });
+  return within(cameOut).getByRole("button", { name: /^(Report|Send) / });
 }
 
 export async function answerInInspector(outcome: string, fields: Record<string, string> = {}, inspectorName = "Visit 2, review"): Promise<void> {
@@ -166,4 +175,18 @@ export async function openReviewInspector(): Promise<HTMLElement> {
   await openVisitInspector("002-review-1", "Visit 2, review");
 
   return screen.findByRole("complementary", { name: "Visit 2, review" });
+}
+
+export async function findRunHeader(): Promise<HTMLElement> {
+  const header = (await screen.findByRole("heading", { name: "review-loop test run" })).closest("header");
+  if (!header) throw new Error("the run title has no header around it");
+
+  return header;
+}
+
+/** The text of the option a select shows as chosen. */
+export function chosenOptionOf(select: HTMLElement): string | null {
+  const chosen = within(select).getByRole("option", { selected: true });
+
+  return chosen.textContent;
 }

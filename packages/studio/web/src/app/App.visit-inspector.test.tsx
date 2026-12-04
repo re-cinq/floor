@@ -6,7 +6,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXITS_WITH_3, WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
-import { findWaitingReview, openedFolders, openReviewInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findWaitingReview, inspectorTab, openedFolders, openReviewInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -34,9 +34,10 @@ async function openWriteTabAfterEditing(workspace: string, tab: string, edit: (v
   const row = await screen.findByRole("row", { name: /^001-write-1/ });
   await userEvent.click(within(row).getByText("001-write-1"));
   const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
-  await userEvent.click(within(inspector).getByRole("tab", { name: tab }));
+  const wentIn = await inspectorTab(inspector, "What went in");
+  await userEvent.click(within(wentIn).getByRole("tab", { name: tab }));
 
-  return within(inspector).getByRole("tabpanel");
+  return within(wentIn).getByRole("tabpanel", { name: tab });
 }
 
 function openReviewVisit(workspace: string): Promise<HTMLElement> {
@@ -49,9 +50,9 @@ async function draftNeedAfterChanging(workspace: string, change: (draftPath: str
   const [runFolder] = readdirSync(workspace);
   const draftPath = join(workspace, runFolder!, "visits", "001-write-1", "outputs", "draft.md");
   change(draftPath);
-  const inspector = await openReviewInspector();
+  const wentIn = await inspectorTab(await openReviewInspector(), "What went in");
 
-  return { draftPath, draftValue: within(inspector).getByRole("definition") };
+  return { draftPath, draftValue: within(wentIn).getByRole("definition") };
 }
 
 describe("App test run visit selection", () => {
@@ -72,11 +73,11 @@ describe("App test run visit selection", () => {
 
   it("opens Visit 2, review with the draft need and its text A draft about tides. when the 002-review-1 row is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const inspector = await openReviewVisit(workspace);
+      const wentIn = await inspectorTab(await openReviewVisit(workspace), "What went in");
 
       expect({
-        need: within(inspector).getByText("draft").textContent,
-        text: within(inspector).getByText("A draft about tides.").textContent,
+        need: within(wentIn).getByText("draft").textContent,
+        text: within(wentIn).getByText("A draft about tides.").textContent,
       }).toEqual({ need: "draft", text: "A draft about tides.\n" });
     });
   }, 20_000);
@@ -110,7 +111,7 @@ describe("App test run visit selection", () => {
       await userEvent.click(within(row).getByText("001-write-1"));
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
 
-      const link = within(inspector).getByRole("link", { name: "https://example.com/tides (opens in a new tab)" });
+      const link = within(await inspectorTab(inspector, "What went in")).getByRole("link", { name: "https://example.com/tides (opens in a new tab)" });
 
       expect({ href: link.getAttribute("href"), target: link.getAttribute("target") }).toEqual({ href: "https://example.com/tides", target: "_blank" });
     });
@@ -119,7 +120,7 @@ describe("App test run visit selection", () => {
   it("shows the outcome success with its description The draft is written to draft.md. under What came out when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+      const cameOut = await inspectorTab(inspector, "What came out");
 
       expect(within(cameOut).getByText(/^success/).textContent).toEqual("success \u00b7 The draft is written to draft.md.");
     });
@@ -128,7 +129,7 @@ describe("App test run visit selection", () => {
   it("shows the produced draft with its run-relative file path under What came out when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+      const cameOut = await inspectorTab(inspector, "What came out");
       expect({
         name: within(cameOut).getByRole("term").textContent,
         value: within(cameOut).getByRole("definition").textContent,
@@ -139,7 +140,7 @@ describe("App test run visit selection", () => {
   it("holds the tabs Given, Prompt, Transcript under What went in when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-      const wentIn = within(inspector).getByRole("region", { name: "What went in" });
+      const wentIn = await inspectorTab(inspector, "What went in");
 
       expect(within(wentIn).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Given", "Prompt", "Transcript"]);
     });
@@ -148,7 +149,7 @@ describe("App test run visit selection", () => {
   it("opens Visit 2, review when Next: review, round 1 is clicked under What came out of Visit 1, write", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+      const cameOut = await inspectorTab(inspector, "What came out");
       await userEvent.click(within(cameOut).getByRole("button", { name: "Next: review, round 1" }));
 
       expect(await screen.findByRole("complementary", { name: "Visit 2, review" })).toBeTruthy();
@@ -160,18 +161,20 @@ describe("App test run visit selection", () => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
       const [runFolder] = readdirSync(workspace);
       const prompt = readFileSync(join(workspace, runFolder!, "visits", "001-write-1", "prompt.md"), "utf8");
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Prompt" }));
+      const wentIn = await inspectorTab(inspector, "What went in");
+      await userEvent.click(within(wentIn).getByRole("tab", { name: "Prompt" }));
 
-      expect(within(inspector).getByRole("tabpanel").textContent).toEqual(prompt);
+      expect(within(wentIn).getByRole("tabpanel", { name: "Prompt" }).textContent).toEqual(prompt);
     });
   }, 20_000);
 
   it("shows the result entry 1 turn, 8.4 s, $0.0421 when the Transcript tab of Visit 1, write is selected", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Transcript" }));
+      const wentIn = await inspectorTab(inspector, "What went in");
+      await userEvent.click(within(wentIn).getByRole("tab", { name: "Transcript" }));
 
-      expect(within(within(inspector).getByRole("tabpanel")).getByText(/8\.4 s/).textContent).toEqual("1 turn, 8.4 s, $0.0421");
+      expect(within(within(wentIn).getByRole("tabpanel", { name: "Transcript" })).getByText(/8\.4 s/).textContent).toEqual("1 turn, 8.4 s, $0.0421");
     });
   }, 20_000);
 
@@ -230,14 +233,6 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("offers only the Given tab for Visit 2, review, answered by a person", async () => {
-    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const inspector = await openReviewVisit(workspace);
-
-      expect(within(inspector).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Given"]);
-    });
-  }, 20_000);
-
   it.each([
     { way: "Escape is pressed", close: () => userEvent.keyboard("{Escape}") },
     { way: "Close is clicked", close: (inspector: HTMLElement) => userEvent.click(within(inspector).getByRole("button", { name: "Close" })) },
@@ -291,7 +286,7 @@ describe("App test run visit selection", () => {
       const row = await screen.findByRole("row", { name: /^001-write-1.*failed/ });
       await userEvent.click(within(row).getByText("001-write-1"));
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
-      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+      const cameOut = await inspectorTab(inspector, "What came out");
 
       expect(within(cameOut).queryByText("the agent exited with code 3")?.textContent).toEqual("the agent exited with code 3");
     });
@@ -309,7 +304,9 @@ describe("App test run visit selection", () => {
       await userEvent.click(within(row).getByText("002-review-1"));
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
 
-      expect(within(inspector).getByText("unreadable: EISDIR: illegal operation on a directory, read").textContent).toEqual("unreadable: EISDIR: illegal operation on a directory, read");
+      const wentIn = await inspectorTab(inspector, "What went in");
+
+      expect(within(wentIn).getByText("unreadable: EISDIR: illegal operation on a directory, read").textContent).toEqual("unreadable: EISDIR: illegal operation on a directory, read");
     });
   }, 20_000);
 

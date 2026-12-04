@@ -1,17 +1,17 @@
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import { ValueText } from "./ExternalLink";
-import InspectorTabs, { type InspectorTab } from "./InspectorTabs";
+import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTabs";
 import ReplayInputsForm from "./ReplayInputsForm";
 import AnswerForm from "./AnswerForm";
 import { useAnswer } from "./use-answer";
 import EventJsonTab from "./EventJsonTab";
 import type { ListFolder } from "./PathPicker";
 import ReplayAnswerForm, { initialAnswerOf, type Replaying } from "./ReplayAnswerForm";
-import type { ReportOutcome, ReplayFrom, RunAgainHandler, SendEvent, StandInAction } from "./stand-in-report";
+import type { ReportOutcome, ReplayFrom, SendEvent, StandInAction } from "./stand-in-report";
 import type { ReportAction } from "./event-json";
 import RunTranscript from "./RunTranscript";
-import PermissionChoice, { type Permission } from "./PermissionChoice";
+import { openingTabOf } from "./visit-tabs";
 import styles from "./line.module.css";
 import screensStyles from "./screens.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
@@ -39,43 +39,40 @@ interface VisitInspectorProps {
   visits: readonly VisitRow[];
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
-  permission?: Permission;
-  onRunAgain?: RunAgainHandler;
+  onRunAgain?: ReplayFrom;
   answering?: Answering;
 }
 
-export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose, permission, onRunAgain, answering }: VisitInspectorProps) {
-  const [chosen, setChosen, replayFrom] = useChosenPermission(permission, onRunAgain);
+export default function VisitInspector({ run, folder, visit, station, controls, visits, onSelectVisit, onClose, onRunAgain, answering }: VisitInspectorProps) {
   const answer = useVisitAnswer(controls, run, visit?.id ?? "");
+  const tabChoice = useTabChoice(visit, answering);
   if (!visit || !station || !answer) return null;
 
   return (
-    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} actions={<RunAgain visit={visit.id} onRunAgain={replayFrom} permission={chosen} onPermission={setChosen} />} onClose={onClose}>
-      <InspectorBody controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} onRunAgain={replayFrom} />
+    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} actions={<RunAgain visit={visit.id} onRunAgain={onRunAgain} />} onClose={onClose}>
+      <InspectorBody tabChoice={tabChoice} controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} onRunAgain={onRunAgain} />
     </InspectorSheet>
   );
 }
 
-function useChosenPermission(recorded: Permission | undefined, onRunAgain: RunAgainHandler | undefined) {
-  const [picked, setChosen] = useState<Permission | undefined>(undefined);
-  const chosen = picked ?? recorded ?? "acceptEdits";
-  const replayFrom: ReplayFrom | undefined = onRunAgain && ((visit, change) => onRunAgain(visit, chosen, change));
+function useTabChoice(visit: VisitRow | undefined, answering: Answering | undefined): TabChoice {
+  const [chosenTab, setChosenTab] = useState<InspectorTab>();
 
-  return [chosen, setChosen, replayFrom] as const;
+  return { tab: chosenTab ?? (visit && openingTabOf({ report: visit.report, isAnswerable: Boolean(answering) })), choose: setChosenTab };
 }
 
-function RunAgain({ visit, onRunAgain, permission, onPermission }: { visit: string; onRunAgain: ReplayFrom | undefined; permission: Permission; onPermission: (permission: Permission) => void }) {
+function RunAgain({ visit, onRunAgain }: { visit: string; onRunAgain: ReplayFrom | undefined }) {
   if (!onRunAgain) return null;
 
   return (
     <div data-actions>
-      <PermissionChoice value={permission} onChange={onPermission} />
       <button type="button" onClick={() => onRunAgain(visit)}>Run again from here</button>
     </div>
   );
 }
 
 interface InspectorBodyProps {
+  tabChoice: TabChoice;
   controls: TestRunControls | undefined;
   answer: VisitAnswer;
   visit: VisitRow;
@@ -87,17 +84,25 @@ interface InspectorBodyProps {
   onRunAgain: ReplayFrom | undefined;
 }
 
-function InspectorBody({ controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering, onRunAgain }: InspectorBodyProps) {
+function InspectorBody({ tabChoice, controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering, onRunAgain }: InspectorBodyProps) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
+  const wentIn = <WentIn detail={answer.detail} replayInputs={replayInputsOf(visit, onRunAgain, controls)} />;
+  const cameOut = <OutcomePane controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
+
   return (
-    <div className={styles.visitSplit}>
-      <Pane title="What went in">
-        <InspectorTabs tabs={tabsOf(answer.detail)} panels={{ Given: <GivenPanel given={answer.detail.given} replayInputs={replayInputsOf(visit, onRunAgain, controls)} />, Prompt: <VisitPrompt text={answer.detail.prompt} cut={answer.detail.promptCut} />, Transcript: answer.detail.transcript && <VisitTranscript lines={answer.detail.transcript} cut={answer.detail.transcriptCut} /> }} />
-      </Pane>
-      <OutcomePane controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />
+    <div className={styles.visitTabs}>
+      <InspectorTabs tabs={["What went in", "What came out"]} tabChoice={tabChoice} panels={{ "What went in": wentIn, "What came out": cameOut }} />
     </div>
   );
+}
+
+function WentIn({ detail, replayInputs }: { detail: VisitDetail; replayInputs: ReplayInputs | undefined }) {
+  const given = <GivenPanel given={detail.given} replayInputs={replayInputs} />;
+  const tabs = tabsOf(detail);
+  if (tabs.length === 1) return given;
+
+  return <InspectorTabs tabs={tabs} panels={{ Given: given, Prompt: <VisitPrompt text={detail.prompt} cut={detail.promptCut} />, Transcript: detail.transcript && <VisitTranscript lines={detail.transcript} cut={detail.transcriptCut} /> }} />;
 }
 
 function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): Replaying | undefined {
@@ -119,9 +124,7 @@ function OutcomePane({ controls, visit, answering, replaying, cameOut }: Outcome
   if (!answering) return cameOut(null);
 
   return (
-    <Pane title="What came out">
-      <AnswerTabs key={visit.id} controls={controls} visit={visit} answering={answering} />
-    </Pane>
+    <AnswerTabs key={visit.id} controls={controls} visit={visit} answering={answering} />
   );
 }
 
@@ -136,9 +139,7 @@ function ReplayablePane({ replaying, cameOut }: { replaying: Replaying; cameOut:
   if (!isEditing) return cameOut(<button type="button" onClick={() => setIsEditing(true)}>Edit the answer</button>);
 
   return (
-    <Pane title="What came out">
-      <ReplayAnswerForm {...replaying} onCancel={() => setIsEditing(false)} />
-    </Pane>
+    <ReplayAnswerForm {...replaying} onCancel={() => setIsEditing(false)} />
   );
 }
 
@@ -184,26 +185,22 @@ function tabsOf(detail: VisitDetail): InspectorTab[] {
 function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSelectVisit }: { action: ReactNode; outcomeLine: string | undefined; error: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
   const values = Object.entries(produced).map(([name, value]) => ({ name, value: runRelative(folder, value) }));
 
+  const isUnanswered = allEmpty([outcomeLine, error, values.length, nextVisit, action]);
+
   return (
-    <Pane title="What came out">
+    <>
       {outcomeLine && <p>{outcomeLine}</p>}
       {error && <p data-error>{error}</p>}
       {values.length > 0 && <NamedValues values={values} />}
       {nextVisit && <button type="button" className={styles.nextVisit} onClick={() => onSelectVisit(nextVisit.id)}>Next: {visitTitleOf(nextVisit)}</button>}
       {action}
-    </Pane>
+      {isUnanswered && <p>This visit has no answer.</p>}
+    </>
   );
 }
 
-function Pane({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId();
-
-  return (
-    <section className={styles.visitPane} aria-labelledby={headingId}>
-      <h3 id={headingId}>{title}</h3>
-      {children}
-    </section>
-  );
+function allEmpty(parts: ReadonlyArray<unknown>): boolean {
+  return parts.every((part) => !part);
 }
 
 function replayInputsOf(visit: VisitRow, onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): ReplayInputs | undefined {

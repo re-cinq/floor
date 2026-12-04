@@ -9,7 +9,7 @@ import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { addressKey, answerInInspector, cellsOf, finishReviewLoop, findWaitingReview, openReviewInspector, openStartScreen, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, answerInInspector, chosenOptionOf, inspectorTab, cellsOf, finishReviewLoop, findRunHeader, findWaitingReview, openReviewInspector, openStartScreen, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -99,14 +99,14 @@ describe("App visit Inspector of a finished review-loop run", () => {
     }
   }, 20_000);
 
-  it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when 'bypass, as in the pod' is chosen in the Inspector of a run started on acceptEdits", async () => {
+  it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when 'bypass, as in the pod' is chosen in the run header of a run started on acceptEdits", async () => {
     await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace) => {
       await finishReviewLoop(workspace);
       const oldRun = addressKey("test") ?? "";
       await openVisitInspector("001-write-1", "Visit 1, write");
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
 
-      await userEvent.click(within(inspector).getByRole("radio", { name: "bypass, as in the pod" }));
+      await userEvent.selectOptions(within(await findRunHeader()).getByRole("combobox", { name: "Permission" }), "bypass, as in the pod");
       await runAgainFromHere(inspector, oldRun);
       await findWaitingReview();
 
@@ -120,8 +120,8 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await openVisitInspector("001-write-1", "Visit 1, write");
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
 
-      await userEvent.click(within(inspector).getByRole("radio", { name: "bypass, as in the pod" }));
-      await userEvent.click(within(inspector).getByRole("button", { name: "Edit inputs" }));
+      await userEvent.selectOptions(within(await findRunHeader()).getByRole("combobox", { name: "Permission" }), "bypass, as in the pod");
+      await userEvent.click(within(await inspectorTab(inspector, "What went in")).getByRole("button", { name: "Edit inputs" }));
       const topicField = await within(inspector).findByRole("textbox", { name: "topic" });
       await userEvent.clear(topicField);
       await userEvent.type(topicField, "storms");
@@ -138,7 +138,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await openVisitInspector("002-review-1", "Visit 2, review");
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
 
-      await userEvent.click(within(inspector).getByRole("radio", { name: "bypass, as in the pod" }));
+      await userEvent.selectOptions(within(await findRunHeader()).getByRole("combobox", { name: "Permission" }), "bypass, as in the pod");
       await userEvent.click(within(inspector).getByRole("button", { name: "Edit the answer" }));
       await userEvent.click(await within(inspector).findByRole("radio", { name: "changes_requested" }));
       await userEvent.type(await within(inspector).findByRole("textbox", { name: "review_feedback" }), "Shorter.");
@@ -149,7 +149,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
     });
   }, 20_000);
 
-  it("checks acceptEdits in the Inspector of a past run whose run.json records no permission", async () => {
+  it("checks acceptEdits in the run header of a past run whose run.json records no permission", async () => {
     const { scratch, runEnv } = fakeClaudeScratch("floor-past-run-", WRITES_DRAFT);
 
     try {
@@ -168,25 +168,76 @@ describe("App visit Inspector of a finished review-loop run", () => {
       const picker = await screen.findByRole("combobox", { name: "Runs" });
       await userEvent.selectOptions(picker, await within(picker).findByRole("option", { name: /stopped/ }));
       await userEvent.click(screen.getByRole("button", { name: "Open" }));
-      await openVisitInspector("001-write-1", "Visit 1, write");
-      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+      const permission = await within(await findRunHeader()).findByRole("combobox", { name: "Permission" });
 
-      expect(await within(inspector).findByRole("radio", { name: "acceptEdits", checked: true })).toBeDefined();
+      expect(chosenOptionOf(permission)).toBe("acceptEdits");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
   }, 20_000);
 
-  it("checks 'bypass, as in the pod' in the Inspector of a run started on bypass", async () => {
+  it("opens 002-review-1 of a run stopped while it waited on What went in, and What came out says it has no answer", async () => {
+    const { scratch, runEnv } = fakeClaudeScratch("floor-past-run-", WRITES_DRAFT);
+
+    try {
+      const workspace = join(scratch, "workspace");
+      mkdirSync(workspace);
+      const { dir, studio } = await openStartScreen(runEnv);
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await studio.close();
+      cleanup();
+      await openPage(REVIEW_LOOP_COLLECTION.slice(), { dir, hash: "&line=review-loop", runEnv });
+      const picker = await screen.findByRole("combobox", { name: "Runs" });
+      await userEvent.selectOptions(picker, await within(picker).findByRole("option", { name: /stopped/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Open" }));
+      await openVisitInspector("002-review-1", "Visit 2, review");
+      const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
+
+      const wentInSelected = within(inspector).getByRole("tab", { name: "What went in" }).getAttribute("aria-selected");
+      const cameOut = await inspectorTab(inspector, "What came out");
+
+      expect({ wentInSelected, cameOut: cameOut.textContent }).toEqual({ wentInSelected: "true", cameOut: expect.stringContaining("This visit has no answer.") });
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 20_000);
+
+  it("checks 'bypass, as in the pod' in the run header of a run started on bypass", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace, "bypass, as in the pod");
       await findWaitingReview();
       await answerInInspector("approved");
       await screen.findByText("finished");
+      const permission = await within(await findRunHeader()).findByRole("combobox", { name: "Permission" });
+
+      expect(chosenOptionOf(permission)).toBe("bypass, as in the pod");
+    });
+  }, 20_000);
+
+  it("shows no Permission in visit 1's Inspector of a finished run", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await finishReviewLoop(workspace);
       await openVisitInspector("001-write-1", "Visit 1, write");
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
 
-      expect(await within(inspector).findByRole("radio", { name: "bypass, as in the pod", checked: true })).toBeDefined();
+      expect({
+        select: within(inspector).queryByRole("combobox", { name: "Permission" }),
+        help: within(inspector).queryByRole("button", { name: "About Permission" }),
+      }).toEqual({ select: null, help: null });
+    });
+  }, 20_000);
+
+  it("shows Cancel and no Permission in the run header while review-loop waits at 002-review-1", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      const header = await findRunHeader();
+
+      expect({
+        cancel: within(header).queryByRole("button", { name: "Cancel" }) !== null,
+        permission: within(header).queryByRole("combobox", { name: "Permission" }),
+      }).toEqual({ cancel: true, permission: null });
     });
   }, 20_000);
 });

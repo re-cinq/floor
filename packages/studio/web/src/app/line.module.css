@@ -294,7 +294,7 @@
 }
 
 /* A prompt file fills the panel's free height: heading, then its text or editor stretching, then its buttons in one row. */
-.inspector section[aria-labelledby]:not(.visitPane) {
+.inspector section[aria-labelledby] {
   display: flex;
   flex: 1 0 16rem;
   flex-direction: column;
@@ -316,7 +316,7 @@
   border: 0;
 }
 
-.inspector section[aria-labelledby]:not(.visitPane) h3 {
+.inspector section[aria-labelledby] h3 {
   width: 100%;
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -325,7 +325,7 @@
 }
 
 /* A prompt is read as written: its line breaks, lists and fenced blocks stay. */
-.inspector section[aria-labelledby]:not(.visitPane) p,
+.inspector section[aria-labelledby] p,
 .inspector section[aria-labelledby] textarea:not([data-code]) {
   box-sizing: border-box;
   width: 100%;
@@ -664,54 +664,57 @@
   overflow-wrap: anywhere;
 }
 
-.visitSplit {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  flex: 1;
-  min-height: 0;
-}
-
-.visitPane {
+.visitTabs {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
   min-height: 0;
   min-width: 0;
-  overflow: auto;
-  padding: var(--space-3) var(--space-5) var(--space-5);
 }
 
-.visitPane + .visitPane {
-  border-left: 1px solid var(--border);
+.inspector .visitTabs > [role="tabpanel"] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
-.visitPane h3 {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--text);
-}
-
-.visitPane [role="tabpanel"] {
+.inspector .visitTabs [role="tabpanel"] [role="tabpanel"] {
   flex: none;
   overflow: visible;
+  padding: 0;
+  margin: 0;
 }
 
-.inspector .visitPane [role="tabpanel"] section[aria-label="Transcript"] {
+.inspector .visitTabs [role="tabpanel"] [role="tablist"] {
+  margin: 0;
+}
+
+.inspector .visitTabs [role="tabpanel"] [role="tab"] {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-xs);
+}
+
+.inspector .visitTabs [role="tabpanel"] [role="tab"][aria-selected="true"] {
+  font-weight: var(--fw-normal);
+  text-decoration: underline;
+}
+
+.inspector .visitTabs [role="tabpanel"] section[aria-label="Transcript"] {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
 }
 
-.visitPane p {
+.visitTabs p {
   font-size: var(--fs-sm);
 }
 
-.visitPane p[data-error] {
+.visitTabs p[data-error] {
   color: var(--danger);
 }
 
-.visitPane dl {
+.visitTabs dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3) var(--space-5);
@@ -719,22 +722,22 @@
   margin: 0;
 }
 
-.visitPane dl > div {
+.visitTabs dl > div {
   display: contents;
 }
 
-.visitPane dt {
+.visitTabs dt {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
 }
 
-.visitPane dd {
+.visitTabs dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.visitPane .givenText {
+.visitTabs .givenText {
   max-width: 72ch;
   padding-left: var(--space-3);
   border-left: 2px solid var(--border);
@@ -753,20 +756,4 @@
 .nextVisit:hover {
   background: none;
   color: var(--text);
-}
-
-@media (max-width: 60rem) {
-  .visitSplit {
-    grid-template-columns: minmax(0, 1fr);
-    overflow: auto;
-  }
-
-  .visitPane + .visitPane {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
-
-  .visitPane {
-    overflow: visible;
-  }
 }
