@@ -169,6 +169,14 @@
   }
 }
 
+/* Below 900 px the shell stacks and the page scrolls as a whole, so the sheet holds to the window's bottom edge instead of the page's. */
+@media (max-width: 900px) {
+  .inspector {
+    position: fixed;
+    inset: auto 0 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .inspector {
     animation: none;
