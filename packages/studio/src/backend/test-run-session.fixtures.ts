@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { vi } from "vitest";
 import { z } from "zod";
@@ -216,6 +216,31 @@ export async function replayedReviewLoop(
   await allRunsIdle(context);
 
   return { oldFolder, run, folder };
+}
+
+export interface ReplayRequest {
+  context: TestRunContext;
+  workspace: string;
+  run: string;
+  visit: string;
+  answer?: StandInAnswer;
+}
+
+/** Sends test.replay and returns the frame answered with the run folders it created in `workspace`. */
+export async function replayAnswerAndNewFolders({ context, workspace, run, visit, answer }: ReplayRequest) {
+  const foldersBefore = readdirSync(workspace);
+  const frame = await answerFrame(JSON.stringify({ id: "r1", type: "test.replay", run, visit, answer }), context);
+
+  return { answer: frame, newFolders: readdirSync(workspace).filter((name) => !foldersBefore.includes(name)) };
+}
+
+/** Starts review-loop and settles it on disk, ready to replay from. */
+export async function settledReviewLoop({ context, workspace }: Pick<TestRunSetup, "context" | "workspace">): Promise<string> {
+  const run = startedFolderOf(await startReviewLoop(workspace, context));
+
+  settleRunOnDisk(run);
+
+  return run;
 }
 
 export async function startedReviewLoop(client: Client, folder: string) {

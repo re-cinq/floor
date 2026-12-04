@@ -18,6 +18,8 @@ import { readRunSummary } from "./test-run-timeline.js";
 import { snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
+import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.js";
+import type { TestLine } from "../test-run/test-line.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 
@@ -48,7 +50,7 @@ export const testStartHandler: Handler<TestStartRequest> = {
 
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
-  handle: async (context, { run, visit }) => {
+  handle: async (context, { run, visit, answer }) => {
     const { status, visits, lineId, folder } = await runStateOf(context, run);
 
     enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
@@ -61,6 +63,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     const refusal = replayRefusalOf(line, visits, index);
 
     enforce(refusal === undefined, refusal ?? "");
+    enforceAnswerFits(line, visits[index].nodeId, answer);
     const { startItems } = await readRunSummary(folder);
     const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission: "acceptEdits", startItems, from: folder, visit, copied: visits.slice(0, index) });
 
@@ -69,6 +72,10 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     return { run: session.id, folder: session.state().folder };
   },
 };
+
+function enforceAnswerFits(line: TestLine, nodeId: string, answer?: StandInAnswer): void {
+  if (answer) standInReport(line, nodeId, answer);
+}
 
 export const testReportHandler: Handler<TestReportRequest> = {
   type: "test.report",
