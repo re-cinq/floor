@@ -1,3 +1,4 @@
+import type { Permission } from "./PermissionChoice";
 import type { TestReadResult } from "@/socket/studio-connection";
 
 export type StandInAction = TestReadResult["actions"][string][number];
@@ -27,7 +28,9 @@ export type SendEvent = (event: string, payload: Record<string, unknown>) => voi
 
 export type ReplayChange = { answer: StandInAnswer } | { needs: Record<string, string> };
 
-export type RunAgainHandler = (visit: string, change?: ReplayChange) => void;
+export type ReplayFrom = (visit: string, change?: ReplayChange) => void;
+
+export type RunAgainHandler = (visit: string, permission: Permission, change?: ReplayChange) => void;
 
 export type ReportVisit = (visit: string, answer: StandInAnswer) => void;
 

@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/test-run-session.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
@@ -98,6 +98,21 @@ describe("App visit Inspector of a finished review-loop run", () => {
       rmSync(scratch, { recursive: true, force: true });
     }
   }, 20_000);
+
+  it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when 'bypass, as in the pod' is chosen in the Inspector of a run started on acceptEdits", async () => {
+    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace) => {
+      await finishReviewLoop(workspace);
+      const oldRun = addressKey("test") ?? "";
+      await openVisitInspector("001-write-1", "Visit 1, write");
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+
+      await userEvent.click(within(inspector).getByRole("radio", { name: "bypass, as in the pod" }));
+      await runAgainFromHere(inspector, oldRun);
+      await findWaitingReview();
+
+      expect(readFileSync(join(workspace, readdirSync(workspace).sort().at(-1) ?? "", "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
+    });
+  }, 20_000);
 });
 
 async function finishAndReplayFromReview(workspace: string): Promise<string> {
@@ -109,4 +124,9 @@ async function finishAndReplayFromReview(workspace: string): Promise<string> {
   await waitFor(() => expect(addressKey("test")).not.toBe(oldRun));
 
   return join(workspace, oldName);
+}
+
+async function runAgainFromHere(inspector: HTMLElement, oldRun: string | undefined): Promise<void> {
+  await userEvent.click(within(inspector).getByRole("button", { name: "Run again from here" }));
+  await waitFor(() => expect(addressKey("test")).not.toBe(oldRun));
 }
