@@ -60,7 +60,7 @@ See [the map](../../README.md) for what sits either side of it.
 
 ### The run store
 
-- `run-store.ts` has `RunStore`, the port of the run store; `AssemblyRunStore` implements it, and `Deps.runs` is typed by it. `dispatch-brief.ts` has `BriefSource`, the port `DispatchBriefs` implements.
+- `run-store.ts` has `RunStore`, the port of the run store; `AssemblyRunStore` implements it, and `runs` in `DispatchBriefsDeps`, `OutsideEventsDeps` and the API's `Deps` (`apps/api/src/deps.ts`) is typed by it. `dispatch-brief.ts` has `BriefSource`, the port `DispatchBriefs` implements.
 - `assembly-run-store.ts` has `AssemblyRunStore`: `start`, `get`, `list`, `cancel`, `fail`, `bag` (and `bagOf`, for a caller that already holds the run), `next`, `settle`, `openVisit`, `openVisitByHand`, `nodeStartedBy`, `report`, `visits`, `visit`, `hasOpenRun` and `overdueVisits`. `hasOpenRun` says whether any run of a line is still open, which is what refuses archiving that line. A report's side effects (letting the claiming worker go, the missing-cost note, the out-of-credit pause) are in `report-effects.ts`. `overdueVisits` is every open visit whose deadline has passed. A human visit's deadline is null, so it never matches. What a start, a list and a page take and answer is in `run-shapes.ts`, so the SQL beside the store does not import the store.
   - Every follow-up event is written in the same transaction as the row that caused it (docs/assembly_run_storage.md, "Every follow-up event is written in the transaction that caused it").
   - A report on a visit whose dispatch a worker claimed also posts `station_run.abort`, so the worker lets go of whatever it holds for the visit. Cancel and fail post it for every open visit.
