@@ -242,6 +242,25 @@ describe("AnswerForm file output", () => {
     expect(reported).toEqual([{ outcome: "written", produced: {}, files: { draft: { picked: "/tmp/draft.md" } } }]);
   });
 
+  it("describes the draft: give it as switch with draft's description", () => {
+    renderDraftForm();
+
+    expect(screen.queryByRole("radiogroup", { name: "draft: give it as", description: "The draft text." })).not.toBeNull();
+  });
+
+  it("refuses with draft is required when the required draft's only text is on the hidden Paste text side", async () => {
+    const reported: unknown[] = [];
+    const requiredDraftActions: StandInAction[] = [{ kind: "report", outcome: "written", fields: [{ ...draft, required: true }], others: [] }];
+    render(<AnswerFormWithAnswer actions={requiredDraftActions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+    await userEvent.click(within(giveItAs()).getByRole("radio", { name: "Paste text" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "draft" }), "A pasted draft.");
+
+    await userEvent.click(within(giveItAs()).getByRole("radio", { name: "File on disk" }));
+    await userEvent.click(screen.getByRole("button", { name: "Report written" }));
+
+    expect({ alert: screen.queryByRole("alert")?.textContent, reported }).toEqual({ alert: "draft is required", reported: [] });
+  });
+
   it("shows draft's description once, above the switch", () => {
     const { container } = renderDraftForm();
 

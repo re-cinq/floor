@@ -45,4 +45,8 @@ describe("shownOf and initialSidesOf", () => {
       picked: { log: "/tmp/log" },
     });
   });
+
+  it("drops the pasted text of draft when draft has no side yet, as it shows on disk", () => {
+    expect(shownOf(files, {}, { draft: "text" }, { draft: "/tmp/draft.md" })).toEqual({ entered: {}, picked: { draft: "/tmp/draft.md" } });
+  });
 });

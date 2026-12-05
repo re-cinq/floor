@@ -57,8 +57,12 @@ export function initialSidesOf(fields: ReportField[], entered: Produced, picked:
   return Object.fromEntries(fields.filter((field) => field.kind === "file").map(({ name }) => [name, sideOf(name)]));
 }
 
+export function sideOf(sides: Sides, name: string): Side {
+  return sides[name] ?? "disk";
+}
+
 export function shownOf(fields: ReportField[], sides: Sides, entered: Produced, picked: Produced): { entered: Produced; picked: Produced } {
-  const hiding = (hidden: Side) => fields.filter((field) => field.kind === "file" && sides[field.name] === hidden).map(({ name }) => name);
+  const hiding = (hidden: Side) => fields.filter((field) => field.kind === "file" && sideOf(sides, field.name) === hidden).map(({ name }) => name);
   const without = (values: Produced, names: string[]) => Object.fromEntries(Object.entries(values).filter(([name]) => !names.includes(name)));
 
   return { entered: without(entered, hiding("disk")), picked: without(picked, hiding("paste")) };

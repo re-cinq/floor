@@ -6,7 +6,7 @@ import LabelledSelectField from "./LabelledSelectField";
 import LabelledTextField from "./LabelledTextField";
 import PathField from "./PathField";
 import type { ListFolder } from "./PathPicker";
-import type { Produced, ReportField, Side, Sides } from "./stand-in-report";
+import { sideOf, type Produced, type ReportField, type Side, type Sides } from "./stand-in-report";
 
 export type Was = { outcome?: string; entered: Produced; picked: Produced };
 
@@ -16,7 +16,7 @@ export default function ReportFields({ fields, entered, picked, sides, setSide, 
   return fields.map((field) => (
     <Fragment key={field.name}>
       {field.kind === "file"
-        ? <FileOutput field={field} side={sides[field.name] ?? "disk"} setSide={(side) => setSide(field.name, side)} entered={entered} picked={picked} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
+        ? <FileOutput field={field} side={sideOf(sides, field.name)} setSide={(side) => setSide(field.name, side)} entered={entered} picked={picked} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
         : <><EnteredField field={field} value={entered[field.name] ?? ""} onChange={(value) => setEntered({ ...entered, [field.name]: value })} /><ChangedNote name={field.name} current={entered} before={was?.entered} /></>}
     </Fragment>
   ));
