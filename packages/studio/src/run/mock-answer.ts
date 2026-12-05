@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseJsonText } from "../backend/parse-json-text.js";
 import type { OutcomeField } from "../test-run/outcome-fields.js";
 import type { ReportAction } from "../test-run/stand-in-actions.js";
 
@@ -10,7 +11,7 @@ const replySchema = z.object({
 });
 
 export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswer {
-  const reply = replySchema.safeParse(parsedJson(unfenced(replyText)));
+  const reply = replySchema.safeParse(parseJsonText<unknown>(unfenced(replyText)));
 
   if (!reply.success) {
     return { refusal: "the reply is not a JSON object" };
@@ -20,7 +21,7 @@ export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswe
   const files = reply.data.files ?? {};
   const refusal = firstRefusalOf(action.fields, produced, files);
 
-  return refusal ? { refusal } : { produced: keptOf(action, "value", produced), files: keptOf(action, "file", files) };
+  return refusal ? { refusal } : { produced: keptOf(action.fields, "value", produced), files: keptOf(action.fields, "file", files) };
 }
 
 function firstRefusalOf(fields: OutcomeField[], produced: Record<string, string>, files: Record<string, string>): string | undefined {
@@ -31,18 +32,10 @@ function unfenced(replyText: string): string {
   return /^```(?:json)?\s*\n([\s\S]*?)\n```$/.exec(replyText.trim())?.[1] ?? replyText;
 }
 
-function parsedJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
+function keptOf(fields: OutcomeField[], kind: OutcomeField["kind"], given: Record<string, string>): Record<string, string> {
+  const declaredNames = fields.filter((field) => field.kind === kind).map(({ name }) => name);
 
-function keptOf(action: ReportAction, kind: OutcomeField["kind"], given: Record<string, string>): Record<string, string> {
-  const declared = action.fields.filter((field) => field.kind === kind && field.name in given);
-
-  return Object.fromEntries(declared.map(({ name }) => [name, given[name]!]));
+  return Object.fromEntries(Object.entries(given).filter(([name]) => declaredNames.includes(name)));
 }
 
 function refusalOf(field: OutcomeField, given: Partial<Record<string, string>>): string | undefined {
