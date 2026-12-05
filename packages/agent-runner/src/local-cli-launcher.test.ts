@@ -83,7 +83,7 @@ describe("LocalCliLauncher", () => {
     const config = { lines: [], errorLines: [], exitCode: 0, lingerMs: 0, printsWhatItSaw: false, ...cli };
     const script = `#!/usr/bin/env node
 const config = ${JSON.stringify(config)};
-if (config.printsWhatItSaw) console.log(JSON.stringify({ type: "seen", prompt: process.argv.at(-1), cwd: process.cwd() }));
+if (config.printsWhatItSaw) console.log(JSON.stringify({ type: "seen", prompt: process.argv.at(-1), argv: process.argv.slice(2), cwd: process.cwd() }));
 config.errorLines.forEach((line) => console.error(line));
 config.lines.forEach((line) => console.log(line));
 setTimeout(() => process.exit(config.exitCode), config.lingerMs);
@@ -272,6 +272,47 @@ setTimeout(() => process.exit(config.exitCode), config.lingerMs);
     await endPosted();
 
     expect((bodies()[0] as { prompt: string }).prompt).toBe("Triage 42 for run-1");
+  });
+
+  it("gives the CLI the flag --dangerously-skip-permissions when the permission is bypass", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+    launcherUnderTest = new LocalCliLauncher({ root, permission: "bypass" });
+
+    await launcherUnderTest.launch("v1", briefWith());
+    await endPosted();
+
+    expect((bodies()[0] as { argv: string[] }).argv).toContain("--dangerously-skip-permissions");
+  });
+
+  it("lists a succeeded visit in ended when the floor answers 500 to the end event of exit 0", async () => {
+    installFakeClaude();
+    answerWith = 500;
+
+    await launcherUnderTest.launch("v1", briefWith());
+    await endPosted();
+    const ended = await endedAgents();
+
+    expect(ended[0]!.phase).toBe("Succeeded");
+  });
+
+  it("gives the CLI the prompt triage/read when the prompt is line_id/node_id placeholders", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+    const settings = { model: "claude-sonnet-4-6", prompt: "{line_id}/{node_id}", image: "unused" };
+
+    await launcherUnderTest.launch("v1", briefWith({ settings }));
+    await endPosted();
+
+    expect((bodies()[0] as { prompt: string }).prompt).toBe("triage/read");
+  });
+
+  it("gives the CLI the prompt Run settled-7 when the need run_id is settled-7", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+    const settings = { model: "claude-sonnet-4-6", prompt: "Run {run_id}", image: "unused" };
+
+    await launcherUnderTest.launch("v1", briefWith({ settings, needs: [{ name: "run_id", kind: "value", value: "settled-7" }] }));
+    await endPosted();
+
+    expect((bodies()[0] as { prompt: string }).prompt).toBe("Run settled-7");
   });
 
   it("posts the refused first line, the second line and the succeeded lifecycle when the floor answers 503 to the first line only", async () => {
