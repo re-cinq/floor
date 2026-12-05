@@ -22,8 +22,12 @@ export function answerActionsOf(line: TestLine, nodeId: string): ReportAction[] 
   return station.outcomes.map((outcome) => reportActionOf(line, nodeId, outcome));
 }
 
+export function isWaiting({ kind, report, reportedAt }: VisitState): boolean {
+  return waitsForAnswer(kind) && report === null && !reportedAt;
+}
+
 export function waitingActionsOf(line: TestLine, visits: VisitState[]): Record<string, StandInAction[]> {
-  const waiting = visits.filter(({ kind, report }) => waitsForAnswer(kind) && report === null);
+  const waiting = visits.filter(isWaiting);
 
   return Object.fromEntries(waiting.map(({ id, nodeId }) => [id, standInActionsOf(line, nodeId)]));
 }
