@@ -10,9 +10,10 @@ const storedBlob = z.object({ hash: z.string() });
 
 export type FloorBlobRequest = Extract<Request, { type: "floor.blob" }>;
 
-async function bytesOf({ text, path }: FloorBlobRequest): Promise<Buffer> {
-  if (path === undefined) return Buffer.from(text ?? "");
+async function bytesOf({ source }: FloorBlobRequest): Promise<Buffer> {
+  if ("text" in source) return Buffer.from(source.text);
 
+  const { path } = source;
   const isFile = isAbsolute(path) && (await stat(path).then((found) => found.isFile(), () => false));
   enforce(isFile, `no file at ${path}`);
 

@@ -61,9 +61,9 @@ export const testListRequest = z.strictObject({ id: requestId, type: z.literal("
 
 export const floorConnectionRequest = z.strictObject({ id: requestId, type: z.literal("floor.connection") });
 export const floorPostRequest = z.strictObject({ id: requestId, type: z.literal("floor.post"), text: z.string() });
-export const floorBlobRequest = z
-  .strictObject({ id: requestId, type: z.literal("floor.blob"), text: z.string().optional(), path: z.string().optional() })
-  .refine(({ text, path }) => (text === undefined) !== (path === undefined), "give exactly one of text or path");
+const blobSource = z.union([z.strictObject({ text: z.string() }), z.strictObject({ path: z.string() })], { error: "give exactly one of text or path" });
+
+export const floorBlobRequest = z.strictObject({ id: requestId, type: z.literal("floor.blob"), source: blobSource });
 
 export const folderOpenRequest = z.strictObject({ id: requestId, type: z.literal("folder.open"), path: z.string() });
 

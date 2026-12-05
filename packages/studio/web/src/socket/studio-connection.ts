@@ -176,7 +176,7 @@ export class StudioConnection {
 
   /** Stores pasted text or a file on the test floor and answers the blob's hash. */
   storeBlob(source: BlobSource): Promise<StoredBlob> {
-    return this.request("floor.blob", source) as Promise<StoredBlob>;
+    return this.request("floor.blob", { source }) as Promise<StoredBlob>;
   }
 
   /** Asks for every test run the studio knows, newest first. */

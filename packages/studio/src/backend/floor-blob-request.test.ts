@@ -29,7 +29,7 @@ describe("floor.blob", () => {
 
   const blobAnswer = async (request: Record<string, unknown>) => {
     const floor = await harness.start({ visits: knownVisits });
-    const answer = await answerFrame(JSON.stringify({ id: "b1", type: "floor.blob", ...request }), { ...IDLE_CONTEXT, floorConnection: { url: floor.url, token: SERVICE_TOKEN } });
+    const answer = await answerFrame(JSON.stringify({ id: "b1", type: "floor.blob", source: request }), { ...IDLE_CONTEXT, floorConnection: { url: floor.url, token: SERVICE_TOKEN } });
 
     return { answer, floor };
   };
@@ -59,13 +59,13 @@ describe("floor.blob", () => {
   it("refuses the frame when it carries neither text nor path", async () => {
     const { answer } = await blobAnswer({});
 
-    expect(answer).toEqual({ id: "b1", type: "refused", reason: "✖ give exactly one of text or path" });
+    expect(answer).toEqual({ id: "b1", type: "refused", reason: "✖ give exactly one of text or path\n  → at source" });
   });
 
   it("refuses the frame when it carries both text and path", async () => {
     const { answer } = await blobAnswer({ text: "{}", path: join(scratch, "evidence.json") });
 
-    expect(answer).toEqual({ id: "b1", type: "refused", reason: "✖ give exactly one of text or path" });
+    expect(answer).toEqual({ id: "b1", type: "refused", reason: "✖ give exactly one of text or path\n  → at source" });
   });
 
   it("answers the sha256 hash of the text and the floor serves that text back when text is given", async () => {
