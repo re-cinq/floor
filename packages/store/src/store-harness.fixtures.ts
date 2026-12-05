@@ -11,6 +11,8 @@ import { createMemoryStores } from "./memory-stores.js";
 import { PgJournalFeed } from "./journal-feed.js";
 import { OutsideEvents } from "./outside-events.js";
 import { RunJournal } from "./run-journal.js";
+import { PgRunNotifier, type RunNotifier } from "./run-notifier.js";
+import { connectionString } from "./pg-test-pool.js";
 import { SchedulesStore } from "./schedules.js";
 import { PgVisitHistory } from "./visit-history.js";
 import type { PgPool } from "./pg.js";
@@ -33,6 +35,7 @@ interface OptionalStores {
   schedules: () => SchedulesStore;
   costs: () => CostLedger;
   clusters: (now?: () => Date) => ClusterRegistry;
+  notifier: () => RunNotifier;
 }
 
 export type StoreName = keyof OptionalStores;
@@ -49,6 +52,7 @@ export type StoreHarnessWith<Needs extends StoreName> = StoreHarness & Required<
 
 function createPostgresHarness(): StoreHarness {
   let pool: PgPool;
+  const notifiers = trackedNotifiers();
   const runs = (now: () => Date = () => FIXED_NOW) => new AssemblyRunStore({ pool, now });
   const definitions = () => new DefinitionsStore({ connection: pool });
   const events = () => new EventStore({ connection: pool, now: () => FIXED_NOW });
@@ -59,9 +63,10 @@ function createPostgresHarness(): StoreHarness {
       pool = await openTestPool();
     },
     reset: async () => {
+      await notifiers.closeAll();
       await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records, clusters restart identity cascade");
     },
-    close: () => pool.end(),
+    close: () => notifiers.closeAll().then(() => pool.end()),
     events: (now = () => FIXED_NOW) => new EventStore({ connection: pool, now }),
     runs,
     definitions,
@@ -73,6 +78,26 @@ function createPostgresHarness(): StoreHarness {
     schedules: () => new SchedulesStore({ definitions: definitions(), events: events(), now: () => FIXED_NOW }),
     costs: () => new CostsStore({ connection: pool }),
     clusters: (now = () => FIXED_NOW) => new ClusterStore({ pool, now }),
+    notifier: notifiers.open,
+  };
+}
+
+/** Notifiers on the test database, each its own connection as each replica's would be, all closed together. */
+function trackedNotifiers(): { open: () => RunNotifier; closeAll: () => Promise<void> } {
+  let opened: RunNotifier[] = [];
+
+  return {
+    open: () => {
+      const notifier = new PgRunNotifier({ connectionString });
+
+      opened.push(notifier);
+
+      return notifier;
+    },
+    closeAll: async () => {
+      await Promise.all(opened.map((notifier) => notifier.close()));
+      opened = [];
+    },
   };
 }
 
@@ -97,6 +122,7 @@ function createMemoryHarness(): StoreHarness {
     schedules: () => stores.schedules(),
     costs: () => stores.costs(),
     clusters: (now) => stores.clusters(now),
+    notifier: () => stores.notifier,
   };
 }
 

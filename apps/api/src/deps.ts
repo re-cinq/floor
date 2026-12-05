@@ -26,6 +26,7 @@ import {
   SchedulesStore,
   type Lease,
   type PgPool,
+  type ReadinessProbe,
   type RunNotifier,
 } from "@floor/store";
 import type { Config } from "./config.js";
@@ -49,7 +50,7 @@ export interface Deps {
   /** Takes the one lease that lets a single floor instance run the loop; null while another instance holds it. */
   acquireLease: () => Promise<Lease | null>;
   /** Answers /readyz on a connection of its own: close it when the floor stops. */
-  databaseProbe: DatabaseProbe;
+  databaseProbe: ReadinessProbe;
 }
 
 export function buildDeps(pool: PgPool, config: Config, now: () => Date = () => new Date()): Deps {
