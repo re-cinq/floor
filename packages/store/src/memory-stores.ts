@@ -41,6 +41,8 @@ export interface MemoryState {
 
 export interface MemoryStores {
   state: MemoryState;
+  /** The clock every store reads unless it is given its own. */
+  now: () => Date;
   clusters: (now?: () => Date) => ClusterRegistry;
   events: (now?: () => Date) => EventQueue;
   blobs: () => BlobStorage;
@@ -94,5 +96,5 @@ export function createMemoryStores({
   const costs = () => new MemoryCostLedger({ runs: state.runs, records: state.records, definitions: state.definitions });
   const clusters = (now = defaultNow) => new MemoryClusterStore({ state: state.clusters, now, definitions: definitions(), events: events(now), eventState: state.events });
 
-  return { state, events, blobs, records, definitions, runs, briefs, journal, outside, schedules, costs, clusters, notifier, acquireLease: createMemoryLeaseSlot(), probe: memoryProbe };
+  return { state, now: defaultNow, events, blobs, records, definitions, runs, briefs, journal, outside, schedules, costs, clusters, notifier, acquireLease: createMemoryLeaseSlot(), probe: memoryProbe };
 }

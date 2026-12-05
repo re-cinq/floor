@@ -35,8 +35,8 @@ const ROUTES = [
   registerMigrationRoutes,
 ];
 
-export async function buildServer(deps: Deps, holdsLease: () => boolean): Promise<Hapi.Server> {
-  const server = Hapi.server({ port: deps.config.port, host: "0.0.0.0" });
+export async function buildServer(deps: Deps, holdsLease: () => boolean, host = "0.0.0.0"): Promise<Hapi.Server> {
+  const server = Hapi.server({ port: deps.config.port, host });
 
   registerAuth(server, { serviceToken: deps.config.serviceToken, visitTokenSecret: deps.config.visitTokenSecret, now: deps.now });
   registerProblemResponses(server);
