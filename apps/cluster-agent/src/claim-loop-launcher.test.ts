@@ -49,6 +49,18 @@ describe("claim loop with a launcher", () => {
     });
   });
 
+  it("acks dispatch e4 and reports no error when the loop has a launcher and no recipe group", async () => {
+    const floor = fakeFloor({
+      claim: claiming([dispatchOf("e4", "v4")]),
+      brief: vi.fn(() => Promise.resolve({ kind: "brief", brief: dispatchBrief } as BriefOutcome)),
+    });
+    const errors: unknown[] = [];
+
+    await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.resolve()), onError: (error) => errors.push(error) });
+
+    expect({ acked: callsOf(floor.ack), errors }).toEqual({ acked: [["e4"]], errors: [] });
+  });
+
   it("fails visit v9 with token tok-9 when its Failed agent, given by visit id, ended ten minutes ago", async () => {
     const failEnded = vi.fn<EndedVisits["failEnded"]>(() => Promise.resolve("failed"));
     const endedAgent = { visitId: "v9", phase: "Failed", completedAt: "2026-11-28T11:50:00Z", token: () => Promise.resolve("tok-9") } satisfies EndedAgent;

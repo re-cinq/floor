@@ -69,6 +69,29 @@ describe("KubeLauncher.ended", () => {
     expect(ended).toMatchObject([{ visitId: VISIT, phase: "Succeeded", completedAt: "2026-11-28T11:30:00Z" }]);
   });
 
+  it("reads the secret once for two tokens, and not before one is asked for", async () => {
+    const otherVisit = "1c1f8b43-6d66-4f3f-8b75-1a5f7a2e3d4c";
+    const keys = {
+      [tokenSecretKey(VISIT)]: authorizationHeader("tok"),
+      [tokenSecretKey(otherVisit)]: authorizationHeader("tok2"),
+    };
+
+    let reads = 0;
+
+    const readKeys = () => {
+      reads += 1;
+
+      return Promise.resolve(keys);
+    };
+
+    const ended = await launcherListing([listed(), listed({ name: `floor-${otherVisit}` })], readKeys).ended();
+    const readsBeforeAsking = reads;
+
+    const tokens = await Promise.all(ended.map((agent) => agent.token()));
+
+    expect({ readsBeforeAsking, tokens, reads }).toEqual({ readsBeforeAsking: 0, tokens: ["tok", "tok2"], reads: 1 });
+  });
+
   it("reads token tok from the secret key of a finished visit Agent", async () => {
     const readKeys = () => Promise.resolve({ [tokenSecretKey(VISIT)]: authorizationHeader("tok") });
     const ended = await launcherListing([listed()], readKeys).ended();
