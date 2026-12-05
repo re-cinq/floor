@@ -40,19 +40,25 @@ async function loadAutosave({ stateFolder, onWarning }: EmbeddedFloorOptions): P
   const { state, warning } = await loadSnapshot(file);
   if (warning !== null) onWarning?.(warning);
 
-  const autosave = persistMemoryStores(createMemoryStores({ state }), {
+  const plainStores = createMemoryStores({ state });
+  const autosave = persistMemoryStores(plainStores, {
     file,
     delayMs: AUTOSAVE_DELAY_MS,
     onError: (error) => onWarning?.(`Could not save ${file}: ${String(error)}`),
   });
-  await stopRunningAgents(autosave.stores);
+  // The plain stores bypass the autosave, so a rejection here leaves no timer and writes nothing.
+  await stopRunningAgents(plainStores);
+  await autosave.flush();
 
   return autosave;
 }
 
 async function stopTogether(stopFloor: () => Promise<void>, autosave: MemoryAutosave): Promise<void> {
-  await stopFloor();
-  await autosave.close();
+  try {
+    await stopFloor();
+  } finally {
+    await autosave.close();
+  }
 }
 
 function isPortInUse(error: unknown): boolean {

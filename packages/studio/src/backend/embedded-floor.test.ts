@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,6 +10,7 @@ const HOST = "127.0.0.1";
 const SERVICE_TOKEN = "embedded-service-token";
 const VISIT_TOKEN_SECRET = "embedded-visit-token-secret";
 const REQUEST_TIMEOUT_MS = 5000;
+const AUTOSAVE_SETTLE_MS = 1200;
 
 const holders: Server[] = [];
 const floors: EmbeddedFloor[] = [];
@@ -65,6 +66,54 @@ function postLine(floor: EmbeddedFloor, id: string): Promise<Response> {
   const line = { id, entry, exit, args: {}, nodes: [entry, exit].map((node) => ({ id: node })), edges: [{ from: entry, to: exit, on: "success" }] };
 
   return call(floor, "/assembly-lines", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(line) }, SERVICE_TOKEN);
+}
+
+async function stopWithClaimedAgentVisit(stateFolder: string): Promise<string> {
+  const floor = await startOn(stateFolder, await vacantPort());
+  const runId = await startAgentRun(floor);
+  await vi.waitFor(async () => expect((await visitsOf(floor, runId)).length).toEqual(1));
+  await postJson(floor, "/events/claim", { tags: ["kind:agent"], limit: 1 });
+  await floor.stop();
+
+  return runId;
+}
+
+async function stopWithGoneLine(stateFolder: string): Promise<string> {
+  await stopWithClaimedAgentVisit(stateFolder);
+  const file = path.join(stateFolder, "floor-state.json");
+  await writeFile(file, (await readFile(file, "utf8")).replace(/"lineHash":"[0-9a-f]+"/, '"lineHash":"deadbeef"'));
+
+  return file;
+}
+
+async function startFailure(stateFolder: string): Promise<string | null> {
+  return startOn(stateFolder, await vacantPort()).then(
+    () => null,
+    (error: Error) => error.message,
+  );
+}
+
+async function startAgentRun(floor: EmbeddedFloor): Promise<string> {
+  const line = { id: "agent-line", entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
+  const station = { id: "worker", kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
+  await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } });
+  await postJson(floor, "/stations", station);
+  await postJson(floor, "/assembly-lines", line);
+  const started = (await postJson(floor, "/assembly-lines/agent-line/start", { startItems: {} })) as { run: { id: string } };
+
+  return started.run.id;
+}
+
+async function postJson(floor: EmbeddedFloor, route: string, body: unknown): Promise<unknown> {
+  const response = await call(floor, route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, SERVICE_TOKEN);
+
+  return response.status === 204 ? null : response.json();
+}
+
+async function visitsOf(floor: EmbeddedFloor, runId: string): Promise<unknown[]> {
+  const page = (await (await call(floor, `/station-runs?run=${runId}`, {}, SERVICE_TOKEN)).json()) as { items: unknown[] };
+
+  return page.items;
 }
 
 async function isListenable(port: number): Promise<boolean> {
@@ -173,5 +222,45 @@ describe("startEmbeddedFloor", () => {
     const floor = await startOn(await tempFolder(), port);
 
     expect(floor.url).toEqual(`http://127.0.0.1:${port}`);
+  });
+
+  it("reports a claimed agent visit failed with Studio stopped after a restart on the same folder", async () => {
+    const stateFolder = await tempFolder();
+    const runId = await stopWithClaimedAgentVisit(stateFolder);
+
+    const second = await startOn(stateFolder, await vacantPort());
+
+    expect(await visitsOf(second, runId)).toMatchObject([{ nodeId: "work", report: { outcome: "failed", error: "Studio stopped" } }]);
+  });
+
+  it("holds Studio stopped in floor-state.json as soon as the restart resolves", async () => {
+    const stateFolder = await tempFolder();
+    await stopWithClaimedAgentVisit(stateFolder);
+
+    await startOn(stateFolder, await vacantPort());
+
+    expect(await readFile(path.join(stateFolder, "floor-state.json"), "utf8")).toMatch(/Studio stopped/);
+  });
+
+  it("leaves no autosave behind when the start fails on a run whose line is gone", async () => {
+    const stateFolder = await tempFolder();
+    await stopWithGoneLine(stateFolder);
+
+    const failure = await startFailure(stateFolder);
+    await rm(stateFolder, { recursive: true, force: true });
+    await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_SETTLE_MS));
+
+    expect({ failure, isFolderBack: await stat(stateFolder).then(() => true, () => false) }).toEqual({ failure: 'line "agent-line"@deadbeef is gone', isFolderBack: false });
+  });
+
+  it("keeps floor-state.json byte for byte when the start fails on a run whose line is gone", async () => {
+    const stateFolder = await tempFolder();
+    const file = await stopWithGoneLine(stateFolder);
+    const before = await readFile(file, "utf8");
+
+    await startFailure(stateFolder);
+    await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_SETTLE_MS));
+
+    expect(await readFile(file, "utf8")).toEqual(before);
   });
 });
