@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { dispatchBrief, fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
+import { dispatchBrief } from "@floor/agent-runner/testing";
+import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
 import type { ListedAgent } from "../domain/recipe-sweep.js";
 import { authorizationHeader, KubeLauncher, tokenSecretKey } from "./kube-launcher.js";
 

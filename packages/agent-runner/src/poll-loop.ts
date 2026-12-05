@@ -1,4 +1,4 @@
-// The unbounded polling loop: tick forever, react, sleep a chosen delay; ported verbatim from lore's lib/poll-loop.ts. See ../../README.md.
+// The unbounded polling loop: tick forever, react, sleep a chosen delay; ported verbatim from lore's lib/poll-loop.ts. See ../README.md.
 
 /** min(baseMs * 2^attempts, maxMs). A negative attempt count floors at the base. */
 export function backoffDelay(

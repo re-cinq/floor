@@ -4,9 +4,9 @@ import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 import type { RecipeHolder } from "./recipe-holder.js";
 import type { EndedOutcome, FloorClient } from "@re-cinq/floor-client";
 import type { AgentDefinitionBody, ClaimedEvent, ClusterRegistration, ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
-import { backoffDelay, runPollLoop, type PollLoopDeps } from "./lib/poll-loop.js";
-import { describeClaimTick, dueForLivenessLog } from "./domain/liveness.js";
-import { NOTHING_REMEMBERED, toldOf, unreportedEnded, type EndedMemory, type EndedVisit } from "./domain/ended-agents.js";
+import { backoffDelay, runPollLoop, type PollLoopDeps } from "./poll-loop.js";
+import { describeClaimTick, dueForLivenessLog, type ClaimTickOutcome } from "./liveness.js";
+import { NOTHING_REMEMBERED, toldOf, unreportedEnded, type EndedMemory, type EndedVisit } from "./ended-agents.js";
 
 export interface ClaimLoopDeps {
   floor: FloorClient;
@@ -44,16 +44,6 @@ export interface EndedVisits {
   /** Posted with that visit's token, which the floor accepts for that visit and no other. */
   failEnded: (ended: { visitId: string; token: string; reason: string }) => Promise<EndedOutcome>;
 }
-
-export type ClaimTickOutcome =
-  | { kind: "empty" }
-  | { kind: "dispatched"; visitId: string }
-  | { kind: "aborted"; visitId: string }
-  /** The agent definition's latest version is what kube holds now, and the floor was told; `latest` null when the floor no longer has it. */
-  | { kind: "pushed"; definitionId: string; latest: string | null }
-  /** The visit had already reported, or was never there: nothing to run, and the dispatch is acked rather than tried again until it dies. */
-  | { kind: "settled"; visitId: string; why: "reported" | "absent" }
-  | { kind: "error"; message: string };
 
 const DEFAULT_IDLE_MS = 5_000;
 const DEFAULT_MAX_IDLE_MS = 60_000;
@@ -172,7 +162,7 @@ function dueForEndedCheck(watch: EndedWatch, check: EndedCheck): boolean {
 
 type EndedDeps = Pick<ClaimLoopDeps, "onError"> & { endedVisits: EndedVisits };
 
-// A finished agent's visit id alone proves nothing: anything that may create agents here could name one after a visit. Only a visit whose token this cluster agent wrote at its dispatch is failed, with that token, so an agent with no token gets no report. One at a time, so a restart beside many finished agents is a trickle of requests; a visit the floor could not be told of is left to the next check.
+// A finished agent's visit id alone proves nothing: anything that may create agents here could name one after a visit. Only a visit whose token its launcher wrote at its dispatch is failed, with that token, so an agent with no token gets no report. One at a time, so a restart beside many finished agents is a trickle of requests; a visit the floor could not be told of is left to the next check.
 async function toldToFloor(deps: EndedDeps, due: EndedVisit[], agents: ReadonlyMap<string, EndedAgent>): Promise<string[]> {
   const told: string[] = [];
 
@@ -262,7 +252,7 @@ function outcomeOf(deps: ClaimLoopDeps, event: ClaimedEvent): Promise<ClaimTickO
   return abort(deps, event.payload.visitId);
 }
 
-// The latest version, read now, whatever the event named: a late or repeated event can never set a cluster back. Acked only once kube reads back that version.
+// The latest version, read now, whatever the event named: a late or repeated event can never set a cluster back. Acked only once the recipe holder reads back that version.
 async function push(deps: ClaimLoopDeps, definitionId: string): Promise<ClaimTickOutcome> {
   const { recipes } = deps;
 

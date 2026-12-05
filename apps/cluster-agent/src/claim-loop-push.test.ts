@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentDefinitionBody, AgentRecipes, FloorEventView } from "@re-cinq/floor-contracts";
-import { claiming, fakeFloor, fakeResources, fakeSecrets, runOneTick, type FakeFloor } from "./claim-loop.fixtures.js";
+import { claiming, fakeFloor, type FakeFloor } from "@floor/agent-runner/testing";
+import { fakeResources, fakeSecrets, runOneTick } from "./claim-loop.fixtures.js";
 import type { AgentResourcesApi } from "./kube/agent-resources.js";
 import type { HeldRecipe } from "./domain/pushed-recipe.js";
 

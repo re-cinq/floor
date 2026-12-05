@@ -1,6 +1,6 @@
 // The launcher of the deployed agent: a visit's Agent is a Kubernetes resource, and its tokens live in one Secret.
 import type { VisitBrief } from "@re-cinq/floor-contracts";
-import type { AgentLauncher, EndedAgent } from "../agent-launcher.js";
+import type { AgentLauncher, EndedAgent } from "@floor/agent-runner";
 import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple.js";
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
 import { modelSecretKeyFor } from "../domain/model-secret.js";

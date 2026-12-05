@@ -4,7 +4,7 @@ import type { AgentDefinitionBody, AgentRecipes, FloorEventView } from "@re-cinq
 import type { RecipeHolder } from "./recipe-holder.js";
 import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 import type { EndedVisits } from "./claim-loop.js";
-import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, runLauncherLoop } from "./claim-loop.fixtures.js";
+import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, runLauncherLoop } from "./testing.js";
 
 function launcherThat(launch: AgentLauncher["launch"]): AgentLauncher {
   return { launch, abort: () => Promise.resolve(), ended: () => Promise.resolve([]) };
@@ -21,6 +21,20 @@ describe("claim loop with a launcher", () => {
 
     expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack) }).toEqual({
       failed: [["e1", "no such cli"]],
+      acked: [],
+    });
+  });
+
+  it("fails the dispatch with boom and acks nothing when launch rejects with the plain string boom", async () => {
+    const floor = fakeFloor({
+      claim: claiming([dispatchOf("e7", "v7")]),
+      brief: vi.fn(() => Promise.resolve({ kind: "brief", brief: dispatchBrief } as BriefOutcome)),
+    });
+
+    await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.reject("boom")) });
+
+    expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack) }).toEqual({
+      failed: [["e7", "boom"]],
       acked: [],
     });
   });

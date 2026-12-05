@@ -6,14 +6,13 @@ import { KubeAgentResourcesApi } from "./kube/agent-resources.js";
 import { KubeSecretKeyWriter } from "./kube/secret-writer.js";
 import { KubeSecretKeyReader } from "./kube/secret-reader.js";
 import { DEFAULT_SECRET_NAME, KubeLauncher } from "./kube/kube-launcher.js";
-import { postHeldBody, runClaimLoop, type EndedVisits } from "./claim-loop.js";
+import { createStoppable, postHeldBody, runClaimLoop, type EndedVisits } from "@floor/agent-runner";
 import { KubeRecipeHolder } from "./kube/kube-recipe-holder.js";
 import { watchRecipes } from "./kube/recipe-watch.js";
 import { catalogReader } from "./kube/model-catalog.js";
 import { subsystemReader } from "./kube/subsystem-versions.js";
 import { agentsNamespace } from "./kube/clients.js";
 import { parseKeyByFamily } from "./domain/model-secret.js";
-import { createStoppable } from "./lib/stoppable.js";
 
 const HTTP_OK = 200;
 const MS_PER_SECOND = 1000;

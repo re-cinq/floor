@@ -1,5 +1,5 @@
 import type { AgentDefinitionBody, AgentRecipes } from "@re-cinq/floor-contracts";
-import type { RecipeHolder } from "../recipe-holder.js";
+import type { RecipeHolder } from "@floor/agent-runner";
 import type { AgentResourcesApi } from "./agent-resources.js";
 import type { KeyByFamily } from "../domain/model-secret.js";
 import { heldBody, pushedRecipes } from "../domain/pushed-recipe.js";
