@@ -6,25 +6,18 @@ import type { ReportAction } from "../test-run/stand-in-actions.js";
 export type MockAnswer = { produced: Record<string, string>; files: Record<string, string> } | { refusal: string };
 
 const replySchema = z.object({
-  produced: z.record(z.string(), z.unknown()).default({}),
-  files: z.record(z.string(), z.unknown()).default({}),
+  produced: z.record(z.string(), z.string()).default({}),
+  files: z.record(z.string(), z.string()).default({}),
 });
 
 export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswer {
   const reply = replySchema.safeParse(parseJsonText<unknown>(unfenced(replyText)));
 
   if (!reply.success) {
-    return { refusal: "the reply is not a JSON object" };
+    return { refusal: shapeRefusalOf(reply.error) };
   }
 
-  const nonText = [...Object.entries(reply.data.produced), ...Object.entries(reply.data.files)].find(([, value]) => typeof value !== "string");
-
-  if (nonText) {
-    return { refusal: `${nonText[0]} is not text` };
-  }
-
-  const produced = textsOf(reply.data.produced);
-  const files = textsOf(reply.data.files);
+  const { produced, files } = reply.data;
   const refusal = firstRefusalOf(action.fields, produced, files);
 
   return refusal ? { refusal } : { produced: keptOf(action.fields, "value", produced), files: keptOf(action.fields, "file", files) };
@@ -36,8 +29,10 @@ function firstRefusalOf(fields: OutcomeField[], produced: Record<string, string>
   return fields.map((field) => invalidRefusalOf(field, givenOf(field))).find(Boolean) ?? fields.map((field) => missingRefusalOf(field, givenOf(field))).find(Boolean);
 }
 
-function textsOf(given: Record<string, unknown>): Record<string, string> {
-  return Object.fromEntries(Object.entries(given).flatMap(([name, value]) => (typeof value === "string" ? [[name, value]] : [])));
+function shapeRefusalOf({ issues }: z.ZodError): string {
+  const [, name] = issues.flatMap(({ path }) => path);
+
+  return typeof name === "string" ? `${name} is not text` : "the reply is not a JSON object";
 }
 
 function unfenced(replyText: string): string {
