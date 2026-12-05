@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { MockedAnswer } from "@/socket/studio-connection";
+import type { MockedAnswer, MockHarness } from "@/socket/studio-connection";
 import { isReport } from "./event-json";
 import type { Answer } from "./use-answer";
 import type { TestRunControls } from "./use-test-run";
@@ -15,7 +15,7 @@ interface MockAnswerProps {
   answer: Answer;
 }
 
-type Harness = "claude" | "codex";
+type Harness = NonNullable<MockHarness["harness"]>;
 
 type Result = { status: string } | { refusal: string };
 
