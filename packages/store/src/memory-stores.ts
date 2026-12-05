@@ -28,7 +28,7 @@ import { MemoryRunStore } from "./memory-run-store.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
 import type { RecordTrail } from "./records.js";
 
-/** All the data the in-memory stores hold; plain and JSON-able (the run lock lives outside it). */
+/** All the data the in-memory stores hold, with Maps, Buffers and Dates inside; it is saved to disk through the snapshot codec, not bare JSON (the run lock lives outside it). */
 export interface MemoryState {
   events: MemoryEventState;
   blobs: MemoryBlobState;
@@ -60,10 +60,12 @@ export interface MemoryStores {
 export interface MemoryStoresDeps {
   /** The clock the stores read unless a store is given its own; defaults to the real one. */
   now?: () => Date;
+  /** The data to start from, such as a loaded snapshot; defaults to a fresh empty state. */
+  state?: MemoryState;
 }
 
-export function createMemoryStores({ now: defaultNow = () => new Date() }: MemoryStoresDeps = {}): MemoryStores {
-  const state: MemoryState = {
+export function createMemoryState(): MemoryState {
+  return {
     events: createMemoryEventState(),
     blobs: createMemoryBlobState(),
     records: createMemoryRecordState(),
@@ -72,6 +74,12 @@ export function createMemoryStores({ now: defaultNow = () => new Date() }: Memor
     journal: createMemoryJournalState(),
     clusters: createMemoryClusterState(),
   };
+}
+
+export function createMemoryStores({
+  now: defaultNow = () => new Date(),
+  state = createMemoryState(),
+}: MemoryStoresDeps = {}): MemoryStores {
   const runLock = new MemoryRunLock();
   const notifier = new MemoryRunNotifier();
   const events = (now = defaultNow) => new MemoryEventStore({ state: state.events, now, settledAt: (runId) => settledAtOf(state.runs, runId) });

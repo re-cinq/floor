@@ -11,6 +11,7 @@ import type { DefinitionCatalog } from "./definitions.js";
 import type { EventQueue } from "./events.js";
 import { appendToJournal, type EnteredListener, type JournalEvent, type MemoryJournalState } from "./memory-journal-feed.js";
 import { MemoryRunLock } from "./memory-run-lock.js";
+import { stationKindsOfVisits } from "./memory-station-kinds.js";
 import { findRun, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
@@ -34,7 +35,7 @@ import { catalogsTaking, unrunnableModelRefusal } from "./clusters.js";
 import { liveClusters, type MemoryClusterState } from "./memory-clusters.js";
 import type { MemoryEventState } from "./memory-events.js";
 import type { MemoryRecordState } from "./memory-records.js";
-import type { LineBody, Report, Run, StationBody, Visit } from "./types.js";
+import type { LineBody, Report, Run, Visit } from "./types.js";
 
 export interface MemoryRunStoreDeps {
   state: MemoryRunState;
@@ -335,20 +336,4 @@ export class MemoryRunStore implements RunStore {
     this.deps.state.visits.push(visit);
     this.appendToRunJournal(visit.runId, { kind: "visit_opened", visitId: visit.id });
   }
-}
-
-/** A visit's station hash always comes from a stored station version, and no version is ever removed, so every hash resolves. */
-async function stationKindsOfVisits(definitions: DefinitionCatalog, visits: StoredVisit[]): Promise<Map<string, string>> {
-  const hashes = [...new Set(visits.flatMap(({ stationHash }) => (stationHash === null ? [] : [stationHash])))];
-  const kinds = await Promise.all(
-    hashes.map(async (hash) => {
-      const station = await definitions.byHashOnly<StationBody>("station", hash);
-
-      enforce(station, `visit names station "${hash}" that was never stored`);
-
-      return [hash, station.body.kind] as const;
-    }),
-  );
-
-  return new Map(kinds);
 }
