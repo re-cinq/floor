@@ -7,6 +7,7 @@ import { loadGatewayKeys } from "./gateway-keys.js";
 import { startFloor } from "./start-floor.js";
 
 const HOST = "127.0.0.1";
+const LOOP_TICKS_TO_WAIT = 10;
 
 function configOn(port: number): Config {
   return {
@@ -64,17 +65,19 @@ describe("startFloor", () => {
     await Promise.all(squatters.splice(0).map(closeServer));
   });
 
-  it("rejects with EADDRINUSE and frees the lease when the port is taken", async () => {
+  it("rejects with EADDRINUSE and leaves the lease untaken when the port is taken", async () => {
     const stores = createMemoryStores();
-    const deps = memoryDeps(stores, configOn(await occupiedPort()));
+    const config = configOn(await occupiedPort());
+    const deps = memoryDeps(stores, config);
 
     const code = await startFloor({ deps, holder: "floor-test", host: HOST }).then(
       () => null,
       (error: NodeJS.ErrnoException) => error.code,
     );
+    await new Promise((resolve) => setTimeout(resolve, LOOP_TICKS_TO_WAIT * config.pollMs));
     const lease = await stores.acquireLease();
 
-    expect({ code, leaseFree: lease !== null }).toEqual({ code: "EADDRINUSE", leaseFree: true });
+    expect({ code, leaseUntaken: lease !== null }).toEqual({ code: "EADDRINUSE", leaseUntaken: true });
   });
 
   it("frees the port and the lease after stop of a floor that runs the loop", async () => {
