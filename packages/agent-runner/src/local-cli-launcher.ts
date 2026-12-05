@@ -1,9 +1,9 @@
 // Runs an agent station's CLI on the host and reports as the pod's supervisor does: each JSON line, then how it ended.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { needPathOf, promptParameters, runParameters } from "@re-cinq/floor-assembly-lines";
 import { createVisitClient, visitToken } from "@re-cinq/floor-client";
-import type { NeedSpec, VisitBrief } from "@re-cinq/floor-contracts";
+import type { FileNeed, GitNeed, NeedSpec, VisitBrief } from "@re-cinq/floor-contracts";
 import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 import { agentCommand } from "./agent-command.js";
 import { renderPrompt } from "./render-prompt.js";
@@ -13,6 +13,8 @@ import { vendorOf } from "./vendor.js";
 export interface LocalCliLauncherOptions {
   root: string;
   permission: "acceptEdits" | "bypass";
+  /** The local checkout of a repository; the launcher links it and never clones. */
+  checkoutOf: (repoUrl: string) => string | undefined;
 }
 
 interface LifecycleEvent {
@@ -53,21 +55,45 @@ function orderedPoster(visit: VisitClient, isAborted: () => boolean): Poster {
   };
 }
 
-/** Downloads every file need into the folder; gives the reason the init failed, or nothing when all arrived. */
-async function downloadFileNeeds(visit: VisitClient, brief: VisitBrief, folder: string): Promise<string | undefined> {
+/** Prepares every need in brief order; gives the reason the init failed, or nothing when all are ready. */
+async function prepareNeeds(visit: VisitClient, brief: VisitBrief, folder: string, checkoutOf: LocalCliLauncherOptions["checkoutOf"]): Promise<string | undefined> {
   for (const need of brief.needs) {
-    if (need.kind !== "file") continue;
-    const target = fileIn(folder, need);
-    if (!target) return `file need ${need.name} is outside the visit folder`;
-    const blob = await visit.readBlob(need.url).catch(() => null);
-    if (!blob) return `could not fetch file need ${need.name}`;
-    const isWritten = await mkdir(dirname(target), { recursive: true })
-      .then(() => writeFile(target, blob.bytes))
-      .then(() => true, () => false);
-    if (!isWritten) return `could not write file need ${need.name}`;
+    const failure = need.kind === "file" ? await downloadFileNeed(visit, need, folder) : need.kind === "git" ? await linkGitNeed(need, folder, checkoutOf) : undefined;
+    if (failure !== undefined) return failure;
   }
 
   return undefined;
+}
+
+async function downloadFileNeed(visit: VisitClient, need: FileNeed, folder: string): Promise<string | undefined> {
+  const target = fileIn(folder, need);
+  if (!target) return outsideFolderReason(need);
+  const blob = await visit.readBlob(need.url).catch(() => null);
+  if (!blob) return `could not fetch file need ${need.name}`;
+  const isWritten = await placeAt(target, () => writeFile(target, blob.bytes));
+
+  return isWritten ? undefined : `could not write file need ${need.name}`;
+}
+
+async function linkGitNeed(need: GitNeed, folder: string, checkoutOf: LocalCliLauncherOptions["checkoutOf"]): Promise<string | undefined> {
+  const checkout = checkoutOf(need.repoUrl);
+  if (!checkout) return `git need ${need.name} has no local checkout for ${need.repoUrl}`;
+  const isFolder = await stat(checkout).then((entry) => entry.isDirectory(), () => false);
+  if (!isFolder) return `git need ${need.name}: local checkout ${checkout} is not a folder`;
+  const target = fileIn(folder, need);
+  if (!target) return outsideFolderReason(need);
+  const isLinked = await placeAt(target, () => symlink(checkout, target, "dir"));
+
+  return isLinked ? undefined : `could not link git need ${need.name}`;
+}
+
+function outsideFolderReason(need: FileNeed | GitNeed): string {
+  return `${need.kind} need ${need.name} is outside the visit folder`;
+}
+
+/** Makes the target's parent folders, then places it; says whether that worked. */
+async function placeAt(target: string, place: () => Promise<unknown>): Promise<boolean> {
+  return mkdir(dirname(target), { recursive: true }).then(place).then(() => true, () => false);
 }
 
 async function postProducedFiles(visit: VisitClient, post: Poster, brief: VisitBrief, folder: string): Promise<void> {
@@ -122,7 +148,7 @@ export class LocalCliLauncher implements AgentLauncher {
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));
-    const initFailure = await downloadFileNeeds(visit, brief, folder);
+    const initFailure = await prepareNeeds(visit, brief, folder, this.options.checkoutOf);
 
     if (initFailure !== undefined) {
       return post(initFailedEvent(initFailure));
