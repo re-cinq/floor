@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
 import { WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { call, LOCAL_HOST, readJson, SERVICE_TOKEN, vacantPort, visitsOf } from "./embedded-floor.fixtures.js";
 import { BRIEF_COLLECTION, inTeamGroup, KEYED_GREET_COLLECTION, NOTHING_HELD, UNKEYED_GREET_COLLECTION, UNUSED_AGENT_WITHOUT_IMAGE, useFloorRig } from "./floor-run-start.fixtures.js";
@@ -83,6 +84,27 @@ describe("startFloorRun", () => {
 
   it("refuses the missing file and holds nothing when the brief path is not on disk", async () => {
     expect(await rig.refusedWith(startBrief("/nowhere/brief.md"))).toEqual({ refusal: "brief: the file /nowhere/brief.md is not on disk", held: NOTHING_HELD });
+  });
+
+  it("refuses with the floor's blob cap and holds nothing when the brief file is one byte over the cap", async () => {
+    const refused = rig.refusedWith(startBrief(rig.fileWith("a".repeat(MAX_BLOB_BYTES + 1))));
+
+    expect(await refused).toEqual({ refusal: `the floor refused POST /blobs with 413: Payload content length greater than maximum allowed: ${MAX_BLOB_BYTES}`, held: NOTHING_HELD });
+  });
+
+  it.each([
+    { blocker: "a pinned station", nodeStation: "      station: work@abc123\n", reasons: "node work pins station work@abc123, and a local test run only has the station its file defines: remove the pin to test it" },
+    { blocker: "an unknown station", nodeStation: "      station: nobody\n", reasons: 'node "work" names unknown station "nobody"' },
+    {
+      blocker: "a fan-out node",
+      nodeStation: "      station: work\n      fanout:\n        over: tickets\n        to: done\n",
+      reasons: 'node "work" fans out over "tickets", which its station does not produce as a value; node "done" is the body of a fan-out and needs an edge for failed; node work fans out to done, and a local test run cannot fan out yet',
+    },
+  ])("refuses the start and holds nothing when the line has $blocker", async ({ nodeStation, reasons }) => {
+    const [line, agent] = WORKER_COLLECTION;
+    const refused = rig.refusedWith(startWorker(rig.access, [{ ...line, text: line.text.replace("      station: work\n", nodeStation) }, agent]));
+
+    expect(await refused).toEqual({ refusal: `flow cannot start: ${reasons}`, held: NOTHING_HELD });
   });
 
   it("starts an open run of greet on the floor, with its line, station and one open visit at the entry node", async () => {

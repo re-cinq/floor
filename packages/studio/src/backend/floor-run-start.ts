@@ -1,4 +1,4 @@
-// Starts a run of a collection's line on a real floor, refusing in Studio's own words before anything reaches it.
+// Starts a run of a collection's line on a real floor, refusing in Studio's own words before anything reaches it, and storing the files before the collection is applied.
 import { readFile } from "node:fs/promises";
 import { applyCollection, collectionSettingsIn, readCollectionDirectory } from "@re-cinq/floor-pipeline";
 import { createFloorClient, serviceToken, type FloorClient } from "@re-cinq/floor-client";
@@ -32,9 +32,11 @@ export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): P
   const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: AS_WRITTEN });
 
   enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
+  const client = createFloorClient({ url: floor.url, token: serviceToken(floor.token) });
+  const startItems = await withFilesStored(client, asked);
   await applyCollection(floor, collection);
 
-  return startOnFloor(floor, start.lineId, asked);
+  return (await client.lines.start(start.lineId, { startItems })).run;
 }
 
 async function enforceStartableLocally({ collectionDir, lineId, entered }: FloorRunStart): Promise<Record<string, Item>> {
@@ -51,13 +53,6 @@ function enforceLineNotRefused(lineFolders: readonly string[], refused: readonly
   const blocking = refused.filter(({ path }) => lineFolders.some((folder) => path.startsWith(folder)));
 
   enforce(blocking.length === 0, blocking.map(refusalText).join("\n"));
-}
-
-async function startOnFloor(floor: FloorAccess, lineId: string, asked: Record<string, Item>): Promise<RunView> {
-  const client = createFloorClient({ url: floor.url, token: serviceToken(floor.token) });
-  const startItems = await withFilesStored(client, asked);
-
-  return (await client.lines.start(lineId, { startItems })).run;
 }
 
 async function lineFoldersIn({ collectionDir, lineId }: FloorRunStart): Promise<string[]> {
