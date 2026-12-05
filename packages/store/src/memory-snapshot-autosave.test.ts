@@ -59,6 +59,10 @@ function putStation(stores: MemoryStores) {
   return stores.definitions().put("station", "review", REVIEW_STATION);
 }
 
+function reportUnknownVisit(stores: MemoryStores) {
+  return stores.runs().report("unknown-visit", { outcome: "success" });
+}
+
 async function restoredStores(): Promise<MemoryStores> {
   const { state } = await loadSnapshot(file);
 
@@ -180,6 +184,24 @@ describe("persistMemoryStores", () => {
       errors: errors.length,
       station: (await restored.definitions().latest("station", "review"))?.body,
     }).toEqual({ errors: 1, station: REVIEW_STATION });
+  });
+
+  it("saves the state when a store call rejects, the caller still seeing the rejection", async () => {
+    const plain = createMemoryStores({ now: () => NOW });
+    const autosave = persistMemoryStores(plain, { file, delayMs: DELAY_MS });
+    const { trails } = plain.state.records;
+    trails.set("log:changed-visit", []);
+
+    const outcome = await reportUnknownVisit(autosave.stores).then(
+      () => "fulfilled",
+      (error: Error) => error.message,
+    );
+    await waitFor(() => exists(file));
+    await autosave.close();
+
+    const { state } = await loadSnapshot(file);
+    const { trails: savedTrails } = state.records;
+    expect({ outcome, trails: [...savedTrails.keys()] }).toEqual({ outcome: 'no visit "unknown-visit"', trails: ["log:changed-visit"] });
   });
 
   it("reports a failed save to onError and saves the next change", async () => {

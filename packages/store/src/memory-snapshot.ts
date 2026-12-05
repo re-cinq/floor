@@ -4,7 +4,7 @@ import { isRecord, parseMemoryJson, stringifyMemoryJson } from "./memory-json.js
 import { createMemoryState, type MemoryState, type MemoryStores } from "./memory-stores.js";
 import { stationKindsOfVisits } from "./memory-station-kinds.js";
 
-const STATE_KEYS = Object.keys(createMemoryState());
+const FRESH_SECTIONS: [string, Record<string, unknown>][] = Object.entries(createMemoryState());
 const STUDIO_STOPPED = "Studio stopped";
 
 export interface LoadedSnapshot {
@@ -65,5 +65,19 @@ function parseSnapshot(text: string): unknown {
 }
 
 function isMemoryState(value: unknown): value is MemoryState {
-  return isRecord(value) && STATE_KEYS.every((key) => isRecord(value[key]));
+  return isRecord(value) && FRESH_SECTIONS.every(([key, fresh]) => hasShapeOf(value[key], fresh));
+}
+
+function hasShapeOf(value: unknown, fresh: Record<string, unknown>): boolean {
+  if (!isRecord(value)) return false;
+
+  return Object.entries(fresh).every(([field, freshValue]) => field in value && kindOf(value[field]) === kindOf(freshValue));
+}
+
+// Null and every primitive are the one kind "other", so a null field accepts any primitive.
+function kindOf(value: unknown): "map" | "array" | "record" | "other" {
+  if (value instanceof Map) return "map";
+  if (Array.isArray(value)) return "array";
+
+  return isRecord(value) ? "record" : "other";
 }

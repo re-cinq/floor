@@ -139,21 +139,16 @@ describe("loadSnapshot", () => {
     expect(await loadSnapshot(file)).toEqual({ state: emptyState(), warning: null });
   });
 
-  it("loads an empty state with a warning naming the file when the file is not JSON", async () => {
-    await writeFile(file, "{not json");
-    const { state, warning } = await loadSnapshot(file);
-
-    expect({ state, warning: warning?.includes(file) }).toEqual({ state: emptyState(), warning: true });
-  });
-
   it.each([
+    { shape: "not JSON", content: "{not json" },
     { shape: "an array", content: "[]" },
     { shape: "a runs value that is a number", content: '{"runs": 3}' },
-  ])("loads an empty state with a warning when the JSON is $shape", async ({ content }) => {
+    { shape: "the seven keys each an empty object", content: '{"events":{},"blobs":{},"records":{},"definitions":{},"runs":{},"journal":{},"clusters":{}}' },
+  ])("loads an empty state with a warning naming the file when the JSON is $shape", async ({ content }) => {
     await writeFile(file, content);
     const { state, warning } = await loadSnapshot(file);
 
-    expect({ state, warning: typeof warning }).toEqual({ state: emptyState(), warning: "string" });
+    expect({ state, warning: warning?.includes(file) }).toEqual({ state: emptyState(), warning: true });
   });
 
   it("rejects with EISDIR when the path is a directory", async () => {
