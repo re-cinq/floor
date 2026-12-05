@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from "react";
 import styles from "./labelled-field.module.css";
+import { externalUrlOf } from "./external-url";
+import { OpenLink } from "./ExternalLink";
 
 interface Props {
   label: string;
@@ -16,21 +18,16 @@ export default function LabelledTextField({ label, value, onChange, addon, error
   const errorId = useId();
   const helpId = useId();
   const describedBy = describedByOf({ help, error, helpId, errorId });
-  const input = (
-    <input id={inputId} type="text" value={value} aria-invalid={error ? "true" : undefined} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />
-  );
+  // The input keeps its place in the tree whether or not an addon shows, so typing a URL does not remount it and lose focus.
+  const effectiveAddon = addon ?? <OpenLinkOf value={value} label={label} />;
 
   return (
     <div className={`${styles.field} ${error ? styles.invalid : ""}`}>
       <label htmlFor={inputId} className={labelClass}>{label}</label>
-      {addon ? (
-        <div className={styles.group}>
-          {input}
-          {addon}
-        </div>
-      ) : (
-        input
-      )}
+      <div className={styles.group}>
+        <input id={inputId} type="text" value={value} aria-invalid={error ? "true" : undefined} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />
+        {effectiveAddon}
+      </div>
       {help && <span id={helpId} className={styles.help}>{help}</span>}
       {error && (
         <p id={errorId} className={styles.error}>
@@ -39,6 +36,12 @@ export default function LabelledTextField({ label, value, onChange, addon, error
       )}
     </div>
   );
+}
+
+function OpenLinkOf({ value, label }: { value: string; label: string }) {
+  const url = externalUrlOf(value);
+
+  return url ? <OpenLink url={url} label={label} /> : null;
 }
 
 function describedByOf({ help, error, helpId, errorId }: { help?: string; error?: string; helpId: string; errorId: string }) {

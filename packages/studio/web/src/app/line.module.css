@@ -2,7 +2,8 @@
 .screen {
   --sheet-height: 45vh;
   position: relative;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
 /* The graph takes the height the header and the problems leave, so the page itself never scrolls. */
@@ -165,6 +166,14 @@
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
+  }
+}
+
+/* Below 900 px the shell stacks and the page scrolls as a whole, so the sheet holds to the window's bottom edge instead of the page's. */
+@media (max-width: 900px) {
+  .inspector {
+    position: fixed;
+    inset: auto 0 0;
   }
 }
 
