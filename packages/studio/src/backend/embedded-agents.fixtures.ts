@@ -81,7 +81,7 @@ function rigActions(rig: AgentsRig, agents: EmbeddedAgents[], scratches: string[
   };
 }
 
-const waitFor: AgentsRig["waitFor"] = (what, isDone) =>
+export const waitFor: AgentsRig["waitFor"] = (what, isDone) =>
   vi.waitFor(
     async () => {
       if (!(await isDone())) throw new Error(`still waiting for ${what}`);
@@ -99,9 +99,10 @@ export function isAlive(pid: number): boolean {
   }
 }
 
-function installFakeClaude(lingerMs: number): string {
+export function installFakeClaude(lingerMs: number, answerText?: string): string {
   const resultLine = JSON.stringify({ type: "result", result: "LORE_NODE_RESULT: success", is_error: false });
-  const script = `#!/usr/bin/env node\nrequire("node:fs").writeFileSync("pid", String(process.pid));\nconsole.log(${JSON.stringify(resultLine)});\nsetTimeout(() => process.exit(0), ${lingerMs});\n`;
+  const writesAnswer = answerText === undefined ? "" : `fs.mkdirSync("out", { recursive: true });\nfs.writeFileSync("out/answer.md", ${JSON.stringify(answerText)});\n`;
+  const script = `#!/usr/bin/env node\nconst fs = require("node:fs");\n${writesAnswer}fs.writeFileSync("pid", String(process.pid));\nconsole.log(${JSON.stringify(resultLine)});\nsetTimeout(() => process.exit(0), ${lingerMs});\n`;
   const { scratch, runEnv } = fakeClaudeScratch("embedded-agents-claude-", script);
   vi.stubEnv("PATH", runEnv.PATH);
 

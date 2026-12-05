@@ -8,7 +8,7 @@ import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import type { ServerFrame } from "../protocol.js";
 import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
-import { closeStarted, collected, heldPort, printedExport, serversClosedTo, settledServerCount, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
+import { closeStarted, collected, floorConnectionAnswer, heldPort, printedExport, serversClosedTo, settledServerCount, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
 import { studioCommand, USAGE } from "./studio-command.js";
 
 const holders: Server[] = [];
@@ -242,12 +242,8 @@ describe("studioCommand", () => {
 
   it("answers the page's floor.connection with the url and token it printed", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const { fragment, origin } = await startedStudio([dir, "--no-open"], collected().shell);
-    const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
+    const started = await startedStudio([dir, "--no-open"], collected().shell);
 
-    await client.next();
-    client.send({ id: "c1", type: "floor.connection" });
-
-    expect(await client.next()).toEqual({ id: "c1", type: "result", result: { url: printedExport(dir, "FLOOR_API_URL"), token: printedExport(dir, "FLOOR_SERVICE_TOKEN") } });
+    expect(await floorConnectionAnswer(started)).toEqual({ id: "c1", type: "result", result: { url: printedExport(dir, "FLOOR_API_URL"), token: printedExport(dir, "FLOOR_SERVICE_TOKEN") } });
   });
 });

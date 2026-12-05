@@ -21,7 +21,9 @@ export async function startFloorIn(stateFolder: string): Promise<EmbeddedFloor> 
   return startEmbeddedFloor({ stateFolder, port: await vacantPort(), serviceToken: SERVICE_TOKEN, visitTokenSecret: VISIT_TOKEN_SECRET });
 }
 
-export function call(floor: EmbeddedFloor, route: string, init: RequestInit = {}, token?: string): Promise<Response> {
+type FloorAddress = Pick<EmbeddedFloor, "url">;
+
+export function call(floor: FloorAddress, route: string, init: RequestInit = {}, token?: string): Promise<Response> {
   const authorization = token ? { authorization: `Bearer ${token}` } : undefined;
 
   return fetch(`${floor.url}${route}`, { ...init, headers: { ...authorization, ...init.headers }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -31,8 +33,8 @@ export async function readJson<Answer>(floor: EmbeddedFloor, route: string): Pro
   return (await call(floor, route, {}, SERVICE_TOKEN)).json() as Promise<Answer>;
 }
 
-export async function postJson<Answer = unknown>(floor: EmbeddedFloor, route: string, body: unknown): Promise<Answer> {
-  const response = await call(floor, route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, SERVICE_TOKEN);
+export async function postJson<Answer = unknown>(floor: FloorAddress, route: string, body: unknown, token: string = SERVICE_TOKEN): Promise<Answer> {
+  const response = await call(floor, route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, token);
 
   return (response.status === NO_CONTENT ? null : await response.json()) as Answer;
 }
@@ -44,11 +46,11 @@ export async function visitsOf(floor: EmbeddedFloor, runId: string): Promise<Vis
 export const AGENT_LINE_BODY: LineBody = { entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
 export const AGENT_STATION_BODY: StationBody = { kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
 
-export async function startAgentRun(floor: EmbeddedFloor): Promise<string> {
-  await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { model: "claude-sonnet-4-6", prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } });
-  await postJson(floor, "/stations", { id: "worker", ...AGENT_STATION_BODY });
-  await postJson(floor, "/assembly-lines", { id: "agent-line", ...AGENT_LINE_BODY });
-  const started = await postJson<{ run: { id: string } }>(floor, "/assembly-lines/agent-line/start", { startItems: {} });
+export async function startAgentRun(floor: FloorAddress, token: string = SERVICE_TOKEN, station: StationBody = AGENT_STATION_BODY): Promise<string> {
+  await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { model: "claude-sonnet-4-6", prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } }, token);
+  await postJson(floor, "/stations", { id: "worker", ...station }, token);
+  await postJson(floor, "/assembly-lines", { id: "agent-line", ...AGENT_LINE_BODY }, token);
+  const started = await postJson<{ run: { id: string } }>(floor, "/assembly-lines/agent-line/start", { startItems: {} }, token);
 
   return started.run.id;
 }

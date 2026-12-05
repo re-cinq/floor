@@ -1,12 +1,14 @@
 // The `floor-studio` command without the process around it: arguments in, an exit code or a running studio out.
 import { randomBytes } from "node:crypto";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { createBlobStore } from "../test-floor/blob-store.js";
 import { createVisitTokens } from "../test-floor/visit-tokens.js";
-import { startStudio } from "../backend/start-studio.js";
+import { startStudio, type Studio } from "../backend/start-studio.js";
 import { startTestFloor } from "../backend/test-floor-server.js";
-import { storeFolderIn } from "../backend/store-folder.js";
-import { floorEnvFor, saveFloorEnv } from "../backend/floor-env.js";
+import { startEmbeddedFloor } from "../backend/embedded-floor.js";
+import { startEmbeddedAgents } from "../backend/embedded-agents.js";
+import { STORE_FOLDER, storeFolderIn } from "../backend/store-folder.js";
+import { floorEnvFor, saveFloorEnv, type FloorEnv } from "../backend/floor-env.js";
 import { freeLoopbackPort } from "./loopback-server.js";
 import { parseStudioArguments, type RunArguments } from "./arguments.js";
 import { pageUrl } from "./page-url.js";
@@ -14,7 +16,7 @@ import { startPageServer } from "./static-files.js";
 
 const TOKEN_BYTES = 32;
 
-export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open]
+export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open] [--embedded-floor]
 
   dir               the collection: one folder a line, with its assembly-line.yaml and agents/. Default: the current directory
   --port <n>        the port of the backend's socket on 127.0.0.1. Default: a free one
@@ -22,6 +24,7 @@ export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host
   --host-key <name> a frontmatter key the host owns, accepted in an agent file; as often as needed
   --no-open         print the url and do not open a browser. Without it a browser opens after 3 seconds, unless a page
                     (such as a tab left open from before a restart) has connected by then
+  --embedded-floor  run test runs on the real floor, embedded (being moved onto; not every request works on it yet)
   --help            this text`;
 
 export interface Shell {
@@ -71,9 +74,8 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   // Only the page's own origin may use the socket, whether the browser shows it as 127.0.0.1 or localhost.
   const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost")] }).catch(closing(page));
   const floorEnv = await floorEnvFor(dir, { port: given.floorPort || undefined, freePort: freeLoopbackPort }).catch(closing(page, studio));
-  const blobs = createBlobStore(await storeFolderIn(dir, "blobs").catch(closing(page, studio)));
-  const tokens = createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex"));
-  const floor = await startTestFloor({ port: floorEnv.port, token: floorEnv.token, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs, dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit }).catch(closing(page, studio));
+  const startFloor = given.embeddedFloor ? startedEmbeddedFloor : startedTestFloor;
+  const floor = await startFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
 
   await saveFloorEnv(floorEnv).catch(closing(page, studio, floor));
   studio.serveFloor({ url: floor.url, token: floorEnv.token });
@@ -86,6 +88,34 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
     clearTimeout(opening);
     await Promise.all([studio.close(), page.close(), floor.close()]);
   } } };
+}
+
+interface StartedFloor {
+  url: string;
+  close(): Promise<void>;
+}
+
+interface FloorStart {
+  dir: string;
+  floorEnv: FloorEnv;
+  studio: Studio;
+  shell: Shell;
+}
+
+async function startedTestFloor({ dir, floorEnv, studio }: FloorStart): Promise<StartedFloor> {
+  const blobs = createBlobStore(await storeFolderIn(dir, "blobs"));
+  const tokens = createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex"));
+
+  return startTestFloor({ port: floorEnv.port, token: floorEnv.token, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs, dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit });
+}
+
+async function startedEmbeddedFloor({ dir, floorEnv, shell }: FloorStart): Promise<StartedFloor> {
+  const stateFolder = join(dir, STORE_FOLDER);
+  const onWarning = (message: string): void => shell.err(`floor-studio: ${message}`);
+  const floor = await startEmbeddedFloor({ stateFolder, port: floorEnv.port, serviceToken: floorEnv.token, visitTokenSecret: randomBytes(TOKEN_BYTES).toString("hex"), onWarning });
+  const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken: floorEnv.token, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, onWarning });
+
+  return { url: floor.url, close: async () => { await agents.stop(); await floor.stop(); } };
 }
 
 function closing(...servers: { close(): Promise<void> }[]): (cause: Error) => Promise<never> {
