@@ -196,4 +196,23 @@ describe("WorkerAnswer", () => {
 
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
+
+  it("stores the pasted text Release notes. of the other file notes when Send as the worker is clicked", async () => {
+    const stored: Array<{ path: string } | { text: string }> = [];
+    const recording = { ...controls, storeBlob: (source: { path: string } | { text: string }) => {
+      stored.push(source);
+
+      return Promise.resolve({ hash: "sha256-notes" });
+    } };
+    const notesOther: StandInAction[] = [{ kind: "report", outcome: "shipped", fields: [], others: [{ name: "notes", kind: "file", required: false }] }];
+    render(<WorkerAnswerWithAnswer controls={recording} floorVisitId="visit-1" actions={notesOther} nodeId="build" stationId="builder" initial={{ outcome: "shipped", entered: { notes: "Release notes." }, picked: {} }} />);
+    const send = screen.getByRole("button", { name: "Send as the worker" });
+    await waitFor(() => {
+      if (send.hasAttribute("disabled")) throw new Error("Send as the worker is not enabled yet");
+    });
+
+    await userEvent.click(send);
+
+    expect(stored).toContainEqual({ text: "Release notes." });
+  });
 });

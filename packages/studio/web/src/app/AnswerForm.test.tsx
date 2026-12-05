@@ -342,4 +342,15 @@ describe("AnswerForm other outputs", () => {
 
     expect(reported).toEqual([{ outcome: "shipped", produced: {}, files: { notes: { pasted: "Release notes." } } }]);
   });
+
+  it("puts the group Not read by the next station after the review_mode combobox, which it does not contain", () => {
+    render(<AnswerFormWithAnswer actions={[{ kind: "report", outcome: "shipped", fields: [reviewMode], others: [docsChanged] }]} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    const group = screen.getByRole("group", { name: othersLabel });
+    const mode = screen.getByRole("combobox", { name: "review_mode" });
+
+    expect({
+      containsMode: group.contains(mode),
+      isAfterMode: Boolean(mode.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING),
+    }).toEqual({ containsMode: false, isAfterMode: true });
+  });
 });

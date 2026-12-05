@@ -126,6 +126,16 @@ describe("exampleEventOf", () => {
       payload: { visitId: "visit-1", worker: "studio", report: { outcome: "reviewed", produced: {} } },
     });
   });
+
+  it("leaves the optional other file notes out of produced without a hash and shows it with the hash sha256-cd34", () => {
+    const notes: ReportField = { name: "notes", kind: "file", required: false };
+    const action: ReportAction = { kind: "report", outcome: "shipped", fields: [], others: [notes] };
+
+    const producedOf = (hashes: Record<string, string>) => exampleEventOf("visit-1", action, {}, hashes).payload;
+    const reportedOf = (hashes: Record<string, string>) => producedOf(hashes).report.produced;
+
+    expect({ without: reportedOf({}), withHash: reportedOf({ notes: "sha256-cd34" }) }).toEqual({ without: {}, withHash: { notes: "sha256-cd34" } });
+  });
 });
 
 describe("floorAnswerOf", () => {

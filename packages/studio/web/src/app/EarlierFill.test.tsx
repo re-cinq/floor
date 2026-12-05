@@ -123,4 +123,16 @@ describe("EarlierFill in AnswerForm", () => {
       path: screen.getByRole<HTMLInputElement>("textbox", { name: "evidence path" }).value,
     }).toEqual({ onDisk: true, path });
   });
+
+  it("reports only review_note when the earlier answer's other output docs_changed maybe is outside its enum yes or no", async () => {
+    const docsChanged: ReportField = { name: "docs_changed", kind: "value", required: false, enum: ["yes", "no"] };
+    const actions: StandInAction[] = [{ kind: "report", outcome: "success", fields: [reviewNote], others: [docsChanged] }];
+    const reported: Parameters<ReportOutcome>[0][] = [];
+    renderFill(actions, [earlierAnswer({ produced: { review_note: "Looks fine", docs_changed: "maybe" } })], (answer) => reported.push(answer));
+    await userEvent.click(screen.getByRole("button", { name: "Fill" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Report success" }));
+
+    expect(reported.map((answer) => answer.produced)).toEqual([{ review_note: "Looks fine" }]);
+  });
 });
