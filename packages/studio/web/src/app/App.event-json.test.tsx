@@ -227,4 +227,23 @@ describe("App waiting visit answer with its Event JSON", () => {
         .toBe(`sha256-${createHash("sha256").update(pasted).digest("hex")}`));
     });
   }, 20_000);
+
+  it("keeps <blob hash of evidence>, shows no file at the path and disables Send as the worker when the evidence path names a missing file", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...EVIDENCE_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      const missingPath = `${workspace}/missing.json`;
+      await userEvent.click(within(inspector).getByRole("radio", { name: "File on disk" }));
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence path" }), { target: { value: missingPath } });
+      const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
+
+      await waitFor(() => expect({
+        evidence: JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence,
+        status: within(region).queryByText(`evidence: no file at ${missingPath}`)?.textContent,
+        sendDisabled: (within(region).getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled,
+      }).toEqual({ evidence: "<blob hash of evidence>", status: `evidence: no file at ${missingPath}`, sendDisabled: true }));
+    });
+  }, 20_000);
 });

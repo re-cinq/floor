@@ -4,12 +4,14 @@ import type { FloorAnswer } from "@/socket/studio-connection";
 import type { StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
 import type { Answer } from "./use-answer";
+import type { TestRunControls } from "./use-test-run";
 import { useBlobHashes } from "./use-blob-hashes";
 import JsonEditor from "./JsonEditor";
 import styles from "./line.module.css";
 
 interface EventJsonControls extends TestFloorControls {
   postToFloor: (text: string) => Promise<FloorAnswer>;
+  storeBlob: TestRunControls["storeBlob"];
 }
 
 interface WorkerAnswerProps {
@@ -52,9 +54,10 @@ function WorkerSteps({ floorUrl, floorVisitId }: { floorUrl: string | undefined;
 }
 
 function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, check }: { controls: EventJsonControls | undefined; floorUrl: string | undefined; floorVisitId: string; actions: StandInAction[]; answer: Answer; check: EventCheck }) {
-  const example = useExampleText(floorVisitId, actions, answer);
+  const { text: example, refusals } = useExampleText(controls, floorVisitId, actions, answer);
   const text = answer.eventText ?? example;
   const read = answerOfEventText(text, check);
+  const statusRefusal = "refusal" in read ? read.refusal : refusals.at(0);
   const [refusal, setRefusal] = useState<string>();
 
   const send = () => void controls?.postToFloor(text).then((floor) => setRefusal(floorAnswerOf(floor.status, floor.body)), (reason: Error) => setRefusal(reason.message));
@@ -64,9 +67,9 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
   return (
     <>
       <JsonEditor label="Event JSON" value={text} onChange={(edited) => answer.editEventText(edited, answerOfEventText(edited, check))} />
-      {"refusal" in read ? <p role="status">{read.refusal}</p> : null}
+      {statusRefusal === undefined ? null : <p role="status">{statusRefusal}</p>}
       <div data-actions>
-        <button type="button" disabled={"refusal" in read} onClick={send}>Send as the worker</button>
+        <button type="button" disabled={statusRefusal !== undefined} onClick={send}>Send as the worker</button>
         <button type="button" data-quiet disabled={copyCurl === undefined} onClick={copyCurl}>Copy as curl</button>
         <button type="button" data-quiet onClick={() => answer.resetEventText()}>Reset to the fields</button>
       </div>
@@ -75,9 +78,9 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
   );
 }
 
-function useExampleText(floorVisitId: string, actions: StandInAction[], { chosen, entered, sides }: Answer): string {
-  const exampleAction = exampleActionOf(chosen, actions);
-  const hashes = useBlobHashes(exampleAction?.fields ?? [], sides, entered);
+function useExampleText(controls: EventJsonControls | undefined, floorVisitId: string, actions: StandInAction[], answer: Answer): { text: string; refusals: string[] } {
+  const exampleAction = exampleActionOf(answer.chosen, actions);
+  const { hashes, refusals } = useBlobHashes(exampleAction?.fields ?? [], answer, controls?.storeBlob);
 
-  return exampleAction ? eventTextOf(exampleEventOf(floorVisitId, exampleAction, entered, hashes)) : "";
+  return { text: exampleAction ? eventTextOf(exampleEventOf(floorVisitId, exampleAction, answer.entered, hashes)) : "", refusals };
 }

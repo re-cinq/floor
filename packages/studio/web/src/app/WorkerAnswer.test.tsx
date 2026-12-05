@@ -15,6 +15,7 @@ const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields:
 const controls = {
   floorConnection: () => Promise.resolve({ url: floorUrl, token: "secret" }),
   reopened: () => () => undefined,
+  storeBlob: () => Promise.resolve({ hash: "sha256-0" }),
   postToFloor: () => Promise.resolve({ status: 200, body: "" }),
 };
 

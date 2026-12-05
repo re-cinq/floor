@@ -1,29 +1,62 @@
 import { useEffect, useState } from "react";
-import { sideOf, type Produced, type ReportField, type Sides } from "./stand-in-report";
+import { shownOf, type Produced, type ReportField, type Sides } from "./stand-in-report";
+import type { Answer } from "./use-answer";
+import type { TestRunControls } from "./use-test-run";
 
 const HEX_RADIX = 16;
 
-export function useBlobHashes(fields: ReportField[], sides: Sides, entered: Produced): Produced {
-  const [hashes, setHashes] = useState<Produced>({});
-  const pasted: Produced = Object.fromEntries(fields.filter((field) => field.kind === "file" && sideOf(sides, field.name) === "paste" && entered[field.name]).map(({ name }) => [name, entered[name]]));
-  const pastedKey = JSON.stringify(pasted);
+export type StoreBlob = TestRunControls["storeBlob"];
+
+export interface BlobHashes {
+  hashes: Produced;
+  refusals: string[];
+}
+
+interface BlobSources {
+  pasted: Produced;
+  onDisk: Produced;
+}
+
+type Settled = { name: string; hash: string } | { name: string; refusal: string };
+
+export function blobSourcesOf(fields: ReportField[], sides: Sides, entered: Produced, picked: Produced): BlobSources {
+  const shown = shownOf(fields, sides, entered, picked);
+  const fileNames = fields.filter((field) => field.kind === "file").map(({ name }) => name);
+  const ofFiles = (values: Produced): Produced => Object.fromEntries(fileNames.filter((name) => values[name]).map((name) => [name, values[name]]));
+
+  return { pasted: ofFiles(shown.entered), onDisk: ofFiles(shown.picked) };
+}
+
+export function useBlobHashes(fields: ReportField[], { sides, entered, picked }: Pick<Answer, "sides" | "entered" | "picked">, storeBlob: StoreBlob | undefined): BlobHashes {
+  const [found, setFound] = useState<BlobHashes>({ hashes: {}, refusals: [] });
+  const sources = blobSourcesOf(fields, sides, entered, picked);
+  const sourcesKey = JSON.stringify(sources);
 
   useEffect(() => {
     let isCurrent = true;
-    void hashesOfPasted(pasted).then((next) => {
-      if (isCurrent) setHashes(next);
+    void settledOf(sources, storeBlob).then((settled) => {
+      if (isCurrent) setFound(blobHashesOf(settled));
     });
 
     return () => { isCurrent = false; };
-  }, [pastedKey]);
+  }, [sourcesKey]);
 
-  return hashes;
+  return found;
 }
 
-async function hashesOfPasted(pasted: Produced): Promise<Produced> {
-  const entries = await Promise.all(Object.entries(pasted).map(async ([name, text]) => [name, await blobHashOfText(text)]));
+function blobHashesOf(settled: Settled[]): BlobHashes {
+  return {
+    hashes: Object.fromEntries(settled.flatMap((result) => ("hash" in result ? [[result.name, result.hash]] : []))),
+    refusals: settled.flatMap((result) => ("refusal" in result ? [result.refusal] : [])),
+  };
+}
 
-  return Object.fromEntries(entries);
+async function settledOf({ pasted, onDisk }: BlobSources, storeBlob: StoreBlob | undefined): Promise<Settled[]> {
+  const fromPasted = Object.entries(pasted).map(async ([name, text]): Promise<Settled> => ({ name, hash: await blobHashOfText(text) }));
+  const fromDisk = Object.entries(onDisk).map(([name, path]) => storeBlob?.({ path }).then(({ hash }): Settled => ({ name, hash }), (reason: Error): Settled => ({ name, refusal: `${name}: ${reason.message}` })));
+  const settled = await Promise.all([...fromPasted, ...fromDisk]);
+
+  return settled.filter((result) => result !== undefined);
 }
 
 export async function blobHashOfText(text: string): Promise<string> {
