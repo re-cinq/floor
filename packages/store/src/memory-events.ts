@@ -2,7 +2,6 @@
 
 import { nextAttempt } from "./event-retry.js";
 import { toJsonForm } from "./json-form.js";
-import { isRecord } from "./memory-json.js";
 import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
 
 export interface MemoryEventState {
@@ -26,11 +25,10 @@ function isReapableEvent(event: FloorEvent, settledAt: Date | null | undefined, 
   return event.runId !== null && !event.name.startsWith("internal.") && settledAt !== undefined && settledAt !== null && settledAt < settledBefore;
 }
 
-function withAnsweredVisit(payload: unknown, visitId: string): Record<string, unknown> {
-  const body = isRecord(payload) ? payload : {};
-  const answered = Array.isArray(body.answeredVisitIds) ? body.answeredVisitIds : [];
+function withAnsweredVisit(payload: Record<string, unknown>, visitId: string): Record<string, unknown> {
+  const answered = Array.isArray(payload.answeredVisitIds) ? payload.answeredVisitIds : [];
 
-  return { ...body, answeredVisitIds: [...answered, visitId] };
+  return { ...payload, answeredVisitIds: [...answered, visitId] };
 }
 
 function toNewEvent(id: string, input: EnqueueInput, now: Date): FloorEvent {
@@ -253,7 +251,8 @@ export class MemoryEventStore implements EventQueue {
     const event = this.deps.state.events.find((candidate) => candidate.id === id);
 
     if (!event) return;
-    event.payload = toJsonForm(withAnsweredVisit(event.payload, visitId));
+    // An answered event's payload is always an object: the POST /events schema is a z.record and OutsideEvent types it so.
+    event.payload = toJsonForm(withAnsweredVisit(event.payload as Record<string, unknown>, visitId));
   }
 
   async listByRun(runId: string): Promise<FloorEvent[]> {
