@@ -291,4 +291,23 @@ describe("App waiting visit answer with its Event JSON", () => {
       }).toEqual({ alert: undefined, stored: pasted });
     });
   }, 20_000);
+
+  it("puts <blob hash of evidence> back in the 001-build-1 event JSON produced evidence when the Paste text hash is shown and File on disk is chosen with no path", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace, { collection: EVIDENCE_SERVICE_COLLECTION });
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      const pasted = '{"passed": 3}';
+      await userEvent.click(within(inspector).getByRole("radio", { name: "Paste text" }));
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence" }), { target: { value: pasted } });
+      const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
+      const evidenceOf = () => JSON.parse(within(region).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value).payload.report.produced.evidence;
+      await waitFor(() => {
+        if (evidenceOf() !== `sha256-${createHash("sha256").update(pasted).digest("hex")}`) throw new Error("the pasted hash is not in the event JSON yet");
+      });
+
+      await userEvent.click(within(inspector).getByRole("radio", { name: "File on disk" }));
+
+      await waitFor(() => expect(evidenceOf()).toBe("<blob hash of evidence>"));
+    });
+  }, 20_000);
 });

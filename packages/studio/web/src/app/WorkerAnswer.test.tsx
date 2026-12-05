@@ -152,6 +152,24 @@ describe("WorkerAnswer", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("the test floor is not running");
   });
 
+  it("shows the store's refusal and posts nothing when Send as the worker cannot store the pasted evidence", async () => {
+    const posted: string[] = [];
+    const refusing = { ...controls, storeBlob: () => Promise.reject(new Error("the test floor is not running")), postToFloor: (body: string) => {
+      posted.push(body);
+
+      return Promise.resolve({ status: 200, body: "" });
+    } };
+    render(<WorkerAnswerWithAnswer controls={refusing} floorVisitId="visit-1" actions={evidenceFile} nodeId="build" stationId="builder" initial={{ outcome: "reviewed", entered: { evidence: '{"passed": 3}' }, picked: {} }} />);
+    const send = screen.getByRole("button", { name: "Send as the worker" });
+    await waitFor(() => {
+      if (send.hasAttribute("disabled")) throw new Error("Send as the worker is not enabled yet");
+    });
+
+    await userEvent.click(send);
+
+    expect({ alert: (await screen.findByRole("alert")).textContent, posted }).toEqual({ alert: "the test floor is not running", posted: [] });
+  });
+
   it("shows the editor without worker steps and with Copy as curl off when there are no controls", () => {
     render(<WorkerAnswerWithAnswer controls={undefined} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 

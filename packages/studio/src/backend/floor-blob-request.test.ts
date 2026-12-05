@@ -68,6 +68,20 @@ describe("floor.blob", () => {
     expect(answer).toEqual({ id: "b1", type: "refused", reason: "✖ give exactly one of text or path\n  → at source" });
   });
 
+  it("refuses with the test floor is not running when text is given and there is no floor connection", async () => {
+    const answer = await answerFrame(JSON.stringify({ id: "b1", type: "floor.blob", source: { text: "{}" } }), IDLE_CONTEXT);
+
+    expect(answer).toEqual({ id: "b1", type: "refused", reason: "the test floor is not running" });
+  });
+
+  it("refuses with the test floor refused the blob when the token is not-the-service-token", async () => {
+    const floor = await harness.start({ visits: knownVisits });
+
+    const answer = await answerFrame(JSON.stringify({ id: "b1", type: "floor.blob", source: { text: "{}" } }), { ...IDLE_CONTEXT, floorConnection: { url: floor.url, token: "not-the-service-token" } });
+
+    expect(answer).toMatchObject({ id: "b1", type: "refused", reason: expect.stringMatching(/^the test floor refused the blob: 4\d\d /) });
+  });
+
   it("answers the sha256 hash of the text and the floor serves that text back when text is given", async () => {
     const text = '{"passed": 3}';
 
