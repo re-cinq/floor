@@ -1,6 +1,6 @@
 # @floor/agent-runner
 
-The claim loop that runs agent stations, with nothing of where they run. It claims `station_run.dispatch`, `station_run.abort` and `agent_definition.changed` events from a floor over HTTP, and hands each one to an `AgentLauncher`. `apps/cluster-agent` runs it with the Kubernetes launcher. Studio runs it with `LocalCliLauncher`, beside its embedded floor (`startEmbeddedAgents` in `packages/studio`). Private to this repository: Studio bundles what it uses into its own `dist`.
+The claim loop that runs agent stations, with nothing of where they run. It claims `station_run.dispatch`, `station_run.abort` and `agent_definition.changed` events from a floor over HTTP, and hands each one to an `AgentLauncher`. `apps/cluster-agent` runs it with the Kubernetes launcher. Studio will run it with `LocalCliLauncher`, beside its embedded floor (`startEmbeddedAgents` in `packages/studio`, not used by the studio yet). Private to this repository: Studio bundles what it uses into its own `dist`.
 
 ## Running an agent CLI on the host
 
