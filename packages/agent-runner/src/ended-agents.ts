@@ -1,6 +1,6 @@
-// Pure: which visits' Agents ended long enough ago that their report, had it been sent, would have arrived. Each is told to the floor as failed, whatever its phase: see ../../README.md, "An Agent that ended without its visit reporting".
+// Pure: which visits' Agents ended long enough ago that their report, had it been sent, would have arrived. Each is told to the floor as failed, whatever its phase: see ../README.md, "An Agent that ended without its visit reporting".
 
-import type { EndedAgent } from "../agent-launcher.js";
+import type { EndedAgent } from "./agent-launcher.js";
 
 /** What one process remembers between checks, and no longer than the launcher lists the agent. */
 export interface EndedMemory {

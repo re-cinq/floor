@@ -99,6 +99,7 @@ The bag is the only channel between nodes, and it is write-forward only. A node 
 |---|---|
 | [`apps/api`](apps/api/README.md) | The HTTP API and the single-leased loop. The only process that touches Postgres. |
 | [`apps/cluster-agent`](apps/cluster-agent/README.md) | The only process that talks to one cluster's Kubernetes API. Turns a dispatch into an agent pod. |
+| [`packages/agent-runner`](packages/agent-runner/README.md) | The claim loop that runs agent stations through an `AgentLauncher`. The cluster agent runs it with Kubernetes. |
 | [`packages/store`](packages/store/README.md) | Nine tables, the definitions store, the events queue, and the run store. |
 | [`packages/assembly-lines`](packages/assembly-lines/README.md) | The assembly line rules, pure and with no I/O. They say which edge is taken next, whether a line is valid and what a prompt is given. Published as `@re-cinq/floor-assembly-lines`. |
 | [`packages/contracts`](packages/contracts/README.md) | The floor's wire, as types, with no runtime and no dependencies. The server, its store and every client share one declaration. |

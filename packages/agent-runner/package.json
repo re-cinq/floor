@@ -1,0 +1,36 @@
+{
+  "name": "@floor/agent-runner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The claim loop that pulls dispatch, abort and agent-definition events from the floor and hands each visit's agent to an AgentLauncher, in Kubernetes or on a developer's machine.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc --watch -p tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@re-cinq/floor-client": "*",
+    "@re-cinq/floor-contracts": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "@vitest/coverage-v8": "^5.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  }
+}

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { EndedVisits } from "./claim-loop.js";
+import type { EndedVisits } from "@floor/agent-runner";
 import { tokenOfHeader } from "./kube/kube-launcher.js";
-import { callsOf, fakeFloor,fakeResources, fakeSecrets, runKubeLoop } from "./claim-loop.fixtures.js";
+import { callsOf, fakeFloor } from "@floor/agent-runner/testing";
+import { fakeResources, fakeSecrets, runKubeLoop } from "./claim-loop.fixtures.js";
 import type { ListedAgent } from "./domain/recipe-sweep.js";
 
 const VISIT = "0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b";

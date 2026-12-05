@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { tokenSecretKey } from "./kube/kube-launcher.js";
-import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, fakeResources, fakeSecrets, runKubeLoop, runOneTick, type FakeFloor } from "./claim-loop.fixtures.js";
+import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, type FakeFloor } from "@floor/agent-runner/testing";
+import { fakeResources, fakeSecrets, runKubeLoop, runOneTick } from "./claim-loop.fixtures.js";
 import type { AgentResourcesApi } from "./kube/agent-resources.js";
 import type { SecretKeyWriter } from "./kube/secret-writer.js";
-import { createStoppable } from "./lib/stoppable.js";
+import { createStoppable } from "@floor/agent-runner";
 import type { BriefOutcome } from "@re-cinq/floor-client";
 import type { VisitBrief } from "@re-cinq/floor-contracts";
 

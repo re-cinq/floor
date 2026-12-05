@@ -1,5 +1,14 @@
 // The claim loop otherwise logs only on error, stop, or a fatal crash: 11+ hours of silence in production reads the same as wedged. This says the loop is alive, at most once a minute.
-import type { ClaimTickOutcome } from "../claim-loop.js";
+
+export type ClaimTickOutcome =
+  | { kind: "empty" }
+  | { kind: "dispatched"; visitId: string }
+  | { kind: "aborted"; visitId: string }
+  /** The agent definition's latest version is what the recipe holder holds now, and the floor was told; `latest` null when the floor no longer has it. */
+  | { kind: "pushed"; definitionId: string; latest: string | null }
+  /** The visit had already reported, or was never there: nothing to run, and the dispatch is acked rather than tried again until it dies. */
+  | { kind: "settled"; visitId: string; why: "reported" | "absent" }
+  | { kind: "error"; message: string };
 
 export const LIVENESS_LOG_INTERVAL_MS = 60_000;
 

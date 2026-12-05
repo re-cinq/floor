@@ -4,7 +4,7 @@ The only process in one deployment that talks to that cluster's Kubernetes API. 
 
 ## Where this fits
 
-There is one per cluster. It links none of floor's packages. It claims from the queue over HTTP, so a floor can drive several clusters by tagging agent definitions differently and never itself knows what a pod is.
+There is one per cluster. It links none of floor's server packages. Its claim loop is [`@floor/agent-runner`](../../packages/agent-runner/README.md), which claims from the queue over HTTP, so a floor can drive several clusters by tagging agent definitions differently and never itself knows what a pod is.
 
 It creates and deletes the subsystem's resources and opens no watch on an Agent. What the pod does comes back to the api's own sink, not through here. The one thing this agent says about a visit is that its Agent ended and no report came: once a minute it lists the Agents and fails such a visit (see "An Agent that ended without its visit reporting").
 
@@ -15,17 +15,17 @@ See [the map](../../README.md) for where the pod's work rejoins the walk.
 Source: `apps/cluster-agent/src/{lib/k8s-errors,lib/poll-loop→libs/shared, outbound/kube-clients,outbound/kube-agent-api,outbound/kube-token-provisioner}.ts` in the lore monorepo, Apache 2.0, same organisation.
 
 - `lib/k8s-errors.ts` is verbatim, generic apiserver error classification.
-- `lib/poll-loop.ts` is verbatim, the tick/backoff/sleep skeleton.
+- `poll-loop.ts` (now in `@floor/agent-runner`) is verbatim, the tick/backoff/sleep skeleton.
 - `kube/clients.ts` is a trimmed `kube-clients.ts`. `loadKube`'s env-driven choice between in-cluster, a named kubeconfig and the default kubeconfig is kept, since a dev machine on minikube (docs/dev_loop.md) and a real cluster need exactly that choice.
 - `kube/agent-resources.ts` is the create/delete pattern of `kube-agent-api.ts` (`KubeAgentApi`), generalised from one CR to the triple.
 - `kube/secret-writer.ts` is the read-modify-replace-with-retry pattern of `kube-token-provisioner.ts` (`KubeSecretKeyWriter`). The token-minting half of that file (the GitHub App JWT exchange) is not here, because a git credential is never this agent's to hold. The writer runs the mutations of one Secret one after another within the process, since the visits of one claim tick are dispatched and aborted together and all write `agent-secrets`; the retry on a 409 is left for a writer outside the process.
-- `claim-loop.ts` takes the shape only (idle backoff, never throw inside a tick, poll forever). The dispatch/abort handling is new, since lore dispatches straight from its own database row, not an HTTP-claimed event.
+- `claim-loop.ts` (now in `@floor/agent-runner`) takes the shape only (idle backoff, never throw inside a tick, poll forever). The dispatch/abort handling is new, since lore dispatches straight from its own database row, not an HTTP-claimed event.
 
 ## What is new, and the judgement calls in it
 
 ### The launcher
 
-`claim-loop.ts` never touches Kubernetes to run a visit. It calls an `AgentLauncher` (`agent-launcher.ts`): `launch(visitId, brief)` on a dispatch, `abort(visitId)` on an abort, and `ended()` for the agents that finished. Each finished agent is given by its visit id, with a `token()` read only when that visit is due a failed report. `kube/kube-launcher.ts` is the Kubernetes one: it writes the visit's token and gateway tokens into the agents secret, applies the recipe and Agent, on abort deletes the Agent and its token keys (the recipe stays for the sweep, since other visits may run it), and maps finished `floor-<visitId>` Agents to their visits. A launcher that rejects fails the event with its message. The recipe push on `agent_definition.changed` and the sweep go through the loop's optional `recipes`, a `RecipeHolder` (`recipe-holder.ts`): `hold(recipes)` makes the cluster hold the latest recipes and resolves to the body it holds, which the loop posts as `agent_definition.reported` (nothing is posted when it holds none), and `sweep(now)` removes unused recipes. `kube/kube-recipe-holder.ts` is the Kubernetes one. A loop without a holder never sweeps, and fails a definition change with "this cluster holds no recipes". A local launcher for Studio comes next.
+The claim loop in `@floor/agent-runner` never touches Kubernetes. It calls an `AgentLauncher` and an optional `RecipeHolder`, both described in [its README](../../packages/agent-runner/README.md). `kube/kube-launcher.ts` is the Kubernetes launcher: it writes the visit's token and gateway tokens into the agents secret, applies the recipe and Agent, on abort deletes the Agent and its token keys (the recipe stays for the sweep, since other visits may run it), and maps finished `floor-<visitId>` Agents to their visits. `kube/kube-recipe-holder.ts` is the Kubernetes recipe holder: it applies the pushed recipes, checks that the latest is held, and sweeps. A local launcher for Studio comes next.
 
 `domain/agent-triple.ts` maps a visit's resolved needs onto the three subsystem custom resources, a recipe and an Agent. Every field traces to a row of the mapping table in `docs/assembly_run_storage.md`, "The agent kind runs on the ai-agent-subsystem, with no code of ours in the pod", or the subsystem's own CRD reference (`ai-agent-subsystem/website/.../reference/crd-*.md`), with five exceptions.
 
@@ -39,7 +39,7 @@ Source: `apps/cluster-agent/src/{lib/k8s-errors,lib/poll-loop→libs/shared, out
 
 The loop rests 5 seconds after finding nothing, growing to a minute while nothing keeps coming. `FLOOR_CLAIM_IDLE_MS` and `FLOOR_CLAIM_MAX_IDLE_MS` change both. On a laptop a lower ceiling makes clean-up after a visit prompt.
 
-Otherwise this agent logs only on error, on stop, and on a fatal crash, which after hours of quiet traffic reads the same as wedged. So every tick, `[cluster-agent] alive, ...` says what that tick last claimed, or that it found nothing. The line is rate-limited to once a minute (`domain/liveness.ts`), so the idle backoff, much faster than a minute, never floods the log.
+Otherwise this agent logs only on error, on stop, and on a fatal crash, which after hours of quiet traffic reads the same as wedged. So every tick, `[cluster-agent] alive, ...` says what that tick last claimed, or that it found nothing. The line is rate-limited to once a minute (`liveness.ts` in `@floor/agent-runner`), so the idle backoff, much faster than a minute, never floods the log.
 
 ### Stopping
 
@@ -47,7 +47,7 @@ On SIGTERM or SIGINT the agent stops claiming. An idle sleep is cut short, and a
 
 ### Abort on every end
 
-`claim-loop.ts` widens `station_run.abort` beyond what `docs/assembly_run_storage.md` states. There, only `cancel` triggers it. Here abort means "release this visit's cluster resources" and fires on every visit's end, because nothing else tells this agent when a visit reports successfully. The pod's own supervisor posts straight to the Floor's sink, never through this agent. Without the widening the visit's Agent and its secret key would never be reclaimed on the common path. It is flagged for confirmation in the same file. An abort deletes the Agent only, because its recipe may be running other visits.
+The claim loop widens `station_run.abort` beyond what `docs/assembly_run_storage.md` states. There, only `cancel` triggers it. Here abort means "release this visit's cluster resources" and fires on every visit's end, because nothing else tells this agent when a visit reports successfully. The pod's own supervisor posts straight to the Floor's sink, never through this agent. Without the widening the visit's Agent and its secret key would never be reclaimed on the common path. It is flagged for confirmation in the same file. An abort deletes the Agent only, because its recipe may be running other visits.
 
 ### The sweep
 
@@ -59,7 +59,7 @@ The floor's own are those labelled `floor.re-cinq.com/recipe`, and the unlabelle
 
 A visit's outcome reaches the floor only when the pod's supervisor posts the event that ends it to the visit's sink. A supervisor that exits before that event is delivered (it flushes its queue for a bounded time) leaves an Agent in phase `Succeeded` or `Failed` and a visit that stays open until its deadline, which is the agent definition's whole timeout.
 
-So once a minute, after a tick's dispatches, the loop lists the Agents (`AgentResourcesApi.agents`) and, for each `floor-<visitId>` Agent that has been finished for a grace of two minutes, fails the visit as that visit: with the visit's own token, read back from the key its dispatch wrote in `agent-secrets`, the floor client's `failEnded` posts to `POST /station-runs/{visitId}/sink` the lifecycle event a supervisor posts for a failed agent, with the reason `the agent ended (<phase>) and its report never arrived`. `domain/ended-agents.ts` decides which Agents are due.
+So once a minute, after a tick's dispatches, the loop lists the Agents (`AgentResourcesApi.agents`) and, for each `floor-<visitId>` Agent that has been finished for a grace of two minutes, fails the visit as that visit: with the visit's own token, read back from the key its dispatch wrote in `agent-secrets`, the floor client's `failEnded` posts to `POST /station-runs/{visitId}/sink` the lifecycle event a supervisor posts for a failed agent, with the reason `the agent ended (<phase>) and its report never arrived`. `ended-agents.ts` in `@floor/agent-runner` decides which Agents are due.
 
 - **Always failed, never succeeded**, even for phase `Succeeded`. The phase says the pod exited 0. It does not say the agent's result and the files it produced reached the floor, and a success made up here could carry a run on with missing output. A failure lets the line's own retry edge run the visit again.
 - **No token, no report.** An Agent's name proves nothing: whoever may create Agents in the namespace can name one `floor-<visitId>` after any visit. So the name only says which key to look for. A visit is failed only when `agent-secrets` holds `visit-<visitId>-token`, which this agent writes at the visit's dispatch and removes at its abort, and the post is made with that token, which the floor accepts for that visit and no other (403 otherwise). A finished Agent with no such key gets no report, now or later. The service token is not used for this. Labels on the Agent are not relied on, since whoever creates an Agent sets its labels.
@@ -108,12 +108,13 @@ Its own `agent_definition.changed` events push the latest version's recipes ahea
 
 ## Tests
 
-The tests cover six things:
+The tests cover:
 
 - the pure CR-mapping table (`domain/agent-triple.test.ts`)
 - where a visit's gateway tokens go and what refuses them (`domain/gateway-token-keys.test.ts`)
 - the two Kubernetes IO seams against a fake client (`kube/agent-resources.test.ts`, `kube/secret-writer.test.ts`)
 - the claim loop's dispatch/abort/backoff behaviour against a fake Floor client (`claim-loop.test.ts`, which also covers the liveness log's once-a-minute rate limit)
-- that rate limit's own pure rule (`domain/liveness.test.ts`)
-- which finished Agents are due a failed report, that the loop posts each once under the visit's own token, and none for a visit it holds no token for (`domain/ended-agents.test.ts`, `claim-loop-ended.test.ts`, `kube/secret-reader.test.ts`)
-- the loop through a launcher with no Kubernetes: a rejected launch or abort fails its event, a definition change without recipes fails, an ended agent given by visit id is failed with its own token (`claim-loop-launcher.test.ts`); which listed Agents `KubeLauncher.ended()` returns, and the token it reads (`kube/kube-launcher.test.ts`); the recipes handed to the holder and the body it reports (`claim-loop-launcher.test.ts`, `kube/kube-recipe-holder.test.ts`)
+- which finished Agents are due a failed report, that the loop posts each once under the visit's own token, and none for a visit it holds no token for (`claim-loop-ended.test.ts`, `kube/secret-reader.test.ts`)
+- which listed Agents `KubeLauncher.ended()` returns, and the token it reads (`kube/kube-launcher.test.ts`); the body `KubeRecipeHolder` holds (`kube/kube-recipe-holder.test.ts`)
+
+The loop's own rules, through a fake launcher, are tested in `@floor/agent-runner`, whose fakes these tests share (`@floor/agent-runner/testing`).

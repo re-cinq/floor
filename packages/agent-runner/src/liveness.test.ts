@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ClaimTickOutcome } from "../claim-loop.js";
-import { LIVENESS_LOG_INTERVAL_MS, describeClaimTick, dueForLivenessLog } from "./liveness.js";
+import { LIVENESS_LOG_INTERVAL_MS, describeClaimTick, dueForLivenessLog, type ClaimTickOutcome } from "./liveness.js";
 
 describe("dueForLivenessLog", () => {
   it("is due on the very first tick, with no prior log", () => {
