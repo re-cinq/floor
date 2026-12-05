@@ -60,7 +60,10 @@ async function settledOf({ pasted, onDisk }: BlobSources, storeBlob: StoreBlob |
   const fromPasted = Object.entries(pasted).map(async ([name, text]): Promise<Settled> => ({ name, hash: await blobHashOfText(text) }));
 
   const storedOnce = (path: string): Promise<string> | undefined => {
-    const stored = storedPaths.get(path) ?? storeBlob?.({ path }).then(({ hash }) => hash);
+    const stored = storedPaths.get(path) ?? storeBlob?.({ path }).then(({ hash }) => hash, (reason: Error) => {
+      storedPaths.delete(path);
+      throw reason;
+    });
     if (stored) storedPaths.set(path, stored);
 
     return stored;

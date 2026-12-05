@@ -34,4 +34,18 @@ describe("useBlobHashes", () => {
 
     await waitFor(() => expect({ storedPaths, hashes: result.current.hashes }).toEqual(expected));
   });
+
+  it("stores /work/evidence.json again once it was refused, so a file created later gets its hash", async () => {
+    const answers = [Promise.reject(new Error("no file at /work/evidence.json")), Promise.resolve({ hash: "sha256-created" })];
+    const storeBlob = () => answers.shift() ?? Promise.resolve({ hash: "sha256-unexpected" });
+    const { result, rerender } = renderHook((answer) => useBlobHashes(fields, answer, storeBlob), { initialProps: answerWith("a") });
+    await waitFor(() => {
+      const { refusals } = result.current;
+      if (!refusals.includes("evidence: no file at /work/evidence.json")) throw new Error("evidence is not refused yet");
+    });
+
+    rerender(answerWith("ab"));
+
+    await waitFor(() => expect(result.current.hashes).toMatchObject({ evidence: "sha256-created" }));
+  });
 });
