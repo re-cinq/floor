@@ -26,7 +26,7 @@ node packages/studio/dist/cli.js path/to/collection
 ```
 
 ```
-floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open]
+floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open] [--embedded-floor]
 ```
 
 | option | meaning |
@@ -36,6 +36,7 @@ floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-
 | `--floor-port <n>` | The port of the [test floor](#the-test-floor) on `127.0.0.1`. Default: the port kept in `.floor-studio/floor.env`, a free one the first time. A given port replaces the kept one. A port that is taken stops the start with exit 1, naming the port and `--floor-port` |
 | `--host-key <name>` | A frontmatter key the host owns, accepted in an agent file and left out of its settings. Repeat it as often as needed. The `host_keys` of the collection's `floor-collection.yaml` count too, and are read again when that file changes. Studio reads its `groups` as well |
 | `--no-open` | Print the url and do not open a browser. Without it the studio waits 3 seconds and opens the default browser with `xdg-open`, `open` or `start`. It skips that when a page has connected by then, such as a tab left open from before a restart. Failing to open a browser is not an error |
+| `--embedded-floor` | Start the real floor, embedded, and the local agents in place of the test floor, on the same port and token. A step of moving the studio onto that floor (see [Use the backend on its own](#use-the-backend-on-its-own)): the page's test runs do not use it yet, so with it a test run's own service visits reach no worker. It goes away when the move is done. |
 | `--help` | Print the usage and exit 0. A bad argument prints the usage to standard error and exits 2 |
 
 It prints the page's url as `floor-studio: <url>`. What the page needs is in the fragment, which a browser does not send to a server:
@@ -247,6 +248,8 @@ await studio.close();
 - `stop()` ends the loop and every agent CLI still running, and resolves when none is left. Such a visit is not reported; the next start fails it with "Studio stopped".
 
 `watchFloorRun(floor, { runId, line, folder }, { onState, onProblem })` (`src/backend/floor-run-watch.ts`, not exported either) follows one run of that floor and returns `{ stop, ended }`. Each time a visit opens or reports, or the run settles or reopens, and once when the floor has replayed what already happened, it reads the run and its visits and gives `onState` the state the page reads (`floorRunStateOf`). Agent output causes no read. The first state of a fresh run may hold no visit yet. A run the floor refuses to show (unknown, or a wrong token) is told to `onProblem` once and the watch ends; a read that fails is told as `Could not read run <id>: <why>`, a state the caller could not take as `Could not show run <id>: <why>`, and the watch goes on. It ends by itself when the run settles. Nothing is told after `stop()`, and `ended` never rejects.
+
+With `--embedded-floor` the command starts this floor and the local agents in place of the test floor, on the port and token of `.floor-studio/floor.env`, which it writes once the floor listens. The floor keeps its state in `.floor-studio/floor-state.json`, the agents work under `.floor-studio/agents` with the permission `acceptEdits`, without git and gh and with no checkouts, and a warning from either goes to standard error after `floor-studio: `. A taken port ends the command with `the floor port <n> is already in use` and exit 1. Closing the studio stops the agents, then the floor.
 
 The studio's own test runs use neither yet: they still run on the test floor described above.
 

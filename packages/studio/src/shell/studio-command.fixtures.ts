@@ -6,6 +6,7 @@ import { parseEnv } from "node:util";
 import { vi } from "vitest";
 import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
+import { STORE_FOLDER } from "../backend/store-folder.js";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import type { ServerFrame } from "../protocol.js";
 import { closeServer, listenOnLoopback } from "./loopback-server.js";
@@ -73,7 +74,16 @@ export async function waitingServiceVisitId(client: Pick<Client, "send" | "nextO
 }
 
 export function printedExport(collectionDir: string, name: string): string | undefined {
-  return parseEnv(readFileSync(join(collectionDir, ".floor-studio", "floor.env"), "utf8"))[name];
+  return parseEnv(readFileSync(join(collectionDir, STORE_FOLDER, "floor.env"), "utf8"))[name];
+}
+
+export async function floorConnectionAnswer({ fragment, origin }: { fragment: URLSearchParams; origin: string }): Promise<ServerFrame> {
+  const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
+
+  await client.next();
+  client.send({ id: "c1", type: "floor.connection" });
+
+  return client.next();
 }
 
 export async function waitingServiceVisit(collection: readonly CollectionFile[] = SERVICE_LINE_COLLECTION) {

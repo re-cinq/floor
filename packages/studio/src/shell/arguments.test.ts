@@ -37,6 +37,10 @@ describe("parseStudioArguments", () => {
     expect(parseStudioArguments([`${name}=${value}`])).toEqual({ kind: "bad", reason: `${name} needs a whole number from 0 to 65535` });
   });
 
+  it("parses --embedded-floor into a run with embeddedFloor true", () => {
+    expect(parseStudioArguments(["--embedded-floor"])).toEqual({ kind: "run", dir: ".", port: 0, floorPort: 0, hostKeys: [], open: true, embeddedFloor: true });
+  });
+
   it("parses --floor-port 4000 into a run with floorPort 4000", () => {
     expect(parseStudioArguments(["--floor-port", "4000"])).toEqual({ kind: "run", dir: ".", port: 0, hostKeys: [], open: true, floorPort: 4000 });
   });

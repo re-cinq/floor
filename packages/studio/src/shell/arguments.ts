@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 
 const MAX_PORT = 65535;
 const PORT_OPTIONS = ["port", "floor-port"] as const;
-const OPTIONS = { port: { type: "string" }, "floor-port": { type: "string" }, "host-key": { type: "string", multiple: true }, "no-open": { type: "boolean" }, help: { type: "boolean" } } as const;
+const OPTIONS = { port: { type: "string" }, "floor-port": { type: "string" }, "host-key": { type: "string", multiple: true }, "no-open": { type: "boolean" }, "embedded-floor": { type: "boolean" }, help: { type: "boolean" } } as const;
 
 export interface RunArguments {
   kind: "run";
@@ -13,6 +13,7 @@ export interface RunArguments {
   floorPort: number;
   hostKeys: string[];
   open: boolean;
+  embeddedFloor?: boolean;
 }
 
 export type StudioArguments = RunArguments | { kind: "help" } | { kind: "bad"; reason: string };
@@ -39,7 +40,7 @@ function interpreted(parsedOptions: ReturnType<typeof parsed>): StudioArguments 
 
   if (refusedPort) return { kind: "bad", reason: `--${refusedPort} needs a whole number from 0 to ${MAX_PORT}` };
 
-  return { kind: "run", dir: positionals[0] ?? ".", port: ports.port, floorPort: ports["floor-port"], hostKeys: values["host-key"] ?? [], open: !values["no-open"] };
+  return { kind: "run", dir: positionals[0] ?? ".", port: ports.port, floorPort: ports["floor-port"], hostKeys: values["host-key"] ?? [], open: !values["no-open"], embeddedFloor: values["embedded-floor"] };
 }
 
 function portsOf(values: ReturnType<typeof parsed>["values"]): Record<(typeof PORT_OPTIONS)[number], number> {
