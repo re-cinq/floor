@@ -37,13 +37,14 @@ export const testMockHandler: Handler<TestMockRequest> = {
     const state = await runStateOf(context, run);
 
     enforce(state.actions[visit], `${visit} is not waiting`);
+    enforce(state.bag, `${visit} is not waiting`);
     const { nodeId } = enforceVisitIn(state, visit);
     const line = await readSnapshotLine(state.folder, state.lineId);
     const action = answerActionsOf(line, nodeId).find((each) => each.outcome === outcome);
 
     enforce(action, `the station reports no outcome ${outcome}`);
-    const given = await readVisitGiven(state.folder, visit, state.bag ?? []);
-    const prompt = mockPromptOf({ stationDescription: stationAt(line, nodeId).station.description ?? "", action, outcomeDescription: action.description ?? "", given });
+    const given = await readVisitGiven(state.folder, visit, state.bag);
+    const prompt = mockPromptOf({ stationDescription: stationAt(line, nodeId).station.description, action, given });
     const first = mockAnswerOf(await replyOf(context, harness, prompt), action);
     const answer = "refusal" in first ? mockAnswerOf(await replyOf(context, harness, `${prompt}\n\nYour last reply was refused: ${first.refusal}`), action) : first;
 
@@ -81,7 +82,7 @@ async function replyOf(context: StudioContext, harness: Harness, prompt: string)
     enforce(!ending.error, ending.error ?? "");
     enforce(ending.exitCode === 0, `${harness} ended with exit code ${ending.exitCode}: ${stderrOf(lines)}`);
 
-    return harness === "claude" ? (lastResultLine(lines)?.result ?? "") : await codexReplyIn(replyFile);
+    return harness === "claude" ? claudeReplyIn(lines) : await codexReplyIn(replyFile);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -89,6 +90,15 @@ async function replyOf(context: StudioContext, harness: Harness, prompt: string)
 
 function stderrOf(lines: RunLine[]): string {
   return lines.filter((line) => line.stream === "stderr").map((line) => line.text).join("\n");
+}
+
+function claudeReplyIn(lines: RunLine[]): string {
+  const resultLine = lastResultLine(lines);
+
+  enforce(resultLine, "claude gave no reply");
+  enforce(resultLine.result !== undefined, "claude gave no reply");
+
+  return resultLine.result;
 }
 
 async function codexReplyIn(replyFile: string): Promise<string> {

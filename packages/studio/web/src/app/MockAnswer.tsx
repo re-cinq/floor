@@ -24,7 +24,7 @@ const harnessLabel = (harness: Harness) => harness === "claude" ? "Claude" : "Co
 export default function MockAnswer({ controls, run, visit, actions, answer }: MockAnswerProps) {
   const harness = useMockHarness(controls);
   const mocked = outcomeToMock(actions, answer.chosen.outcome);
-  if (!controls || !harness || mocked === undefined) return null;
+  if (!controls || harness === null || mocked === undefined) return null;
 
   return <MockButton ask={() => controls.mockAnswer(run, visit, mocked)} harness={harness} answer={answer} />;
 }
@@ -35,11 +35,11 @@ function outcomeToMock(actions: StandInAction[], chosen: string): string | undef
   return reportOutcomes.includes(chosen) ? chosen : reportOutcomes.at(0);
 }
 
-function useMockHarness(controls: MockControls | undefined): Harness | undefined {
-  const [harness, setHarness] = useState<Harness>();
+function useMockHarness(controls: MockControls | undefined): MockHarness["harness"] {
+  const [harness, setHarness] = useState<MockHarness["harness"]>(null);
 
   useEffect(() => {
-    void controls?.mockHarness().then((found) => setHarness(found.harness ?? undefined), () => undefined);
+    void controls?.mockHarness().then((found) => setHarness(found.harness), () => undefined);
   }, [controls]);
 
   return harness;

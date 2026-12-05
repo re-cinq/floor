@@ -82,4 +82,16 @@ describe("mockAnswerOf", () => {
       files: { test_evidence: evidenceText },
     });
   });
+
+  it("keeps notes when the reply has only produced and the action declares no file", () => {
+    const valueOnly: ReportAction = { ...action, fields: [{ name: "notes", kind: "value", required: true }] };
+
+    expect(mockAnswerOf(JSON.stringify({ produced: { notes: "fine" } }), valueOnly)).toEqual({ produced: { notes: "fine" }, files: {} });
+  });
+
+  it("keeps test_evidence when the reply has only files and the action declares no value", () => {
+    const fileOnly: ReportAction = { ...action, fields: [{ name: "test_evidence", kind: "file", required: true, path: "tests/evidence.json" }] };
+
+    expect(mockAnswerOf(JSON.stringify({ files: { test_evidence: evidenceText } }), fileOnly)).toEqual({ produced: {}, files: { test_evidence: evidenceText } });
+  });
 });

@@ -3,16 +3,15 @@ import type { OutcomeField } from "../test-run/outcome-fields.js";
 import type { ReportAction } from "../test-run/stand-in-actions.js";
 
 export interface MockPromptInput {
-  stationDescription: string;
+  stationDescription?: string;
   action: ReportAction;
-  outcomeDescription: string;
   given: GivenNeed[];
 }
 
-export function mockPromptOf({ stationDescription, action, outcomeDescription, given }: MockPromptInput): string {
+export function mockPromptOf({ stationDescription, action, given }: MockPromptInput): string {
   return [
-    `Station: ${stationDescription}`,
-    outcomeLineOf(action.outcome, outcomeDescription),
+    ...(stationDescription === undefined ? [] : [`Station: ${stationDescription}`]),
+    outcomeLineOf(action.outcome, action.description),
     "Fields to answer with:",
     ...action.fields.map(fieldLineOf),
     "Given to the station:",
@@ -22,8 +21,8 @@ export function mockPromptOf({ stationDescription, action, outcomeDescription, g
   ].join("\n");
 }
 
-function outcomeLineOf(outcome: string, description: string): string {
-  return description === "" ? `Outcome: ${outcome}` : `Outcome: ${outcome} - ${description}`;
+function outcomeLineOf(outcome: string, description: string | undefined): string {
+  return description === undefined ? `Outcome: ${outcome}` : `Outcome: ${outcome} - ${description}`;
 }
 
 function fieldLineOf(field: OutcomeField): string {
@@ -60,5 +59,5 @@ function givenTextOf(need: GivenNeed): string {
     return `(unreadable: ${need.unreadable})`;
   }
 
-  return need.cut ? `${need.text} (cut)` : (need.text ?? "");
+  return need.cut ? `${need.text} (cut)` : (need.text ?? need.ref);
 }

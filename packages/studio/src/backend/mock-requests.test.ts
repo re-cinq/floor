@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { installHarness, scratchOf } from "./mock-harness.fixtures.js";
 import { answerFrame, type StudioContext } from "./requests.js";
 import { MOCKABLE_REVIEW_COLLECTION } from "./test-run.fixtures.js";
 import { withRegisteredReviewLoop, type TestRunSetup } from "./test-run-session.fixtures.js";
 import type { TestRunSession } from "./test-run-session.js";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const WAITING_VISIT = "002-review-1";
 const GOOD_REPLY = JSON.stringify({
@@ -56,6 +58,26 @@ describe("mock.harness", () => {
   it("answers harness null when PATH holds neither claude nor codex", async () => {
     await withMockableReviewLoop(async (setup) => {
       const frame = await answerFrame(JSON.stringify({ id: "h1", type: "mock.harness" }), onPath(setup.context, emptyFolder(setup)));
+
+      expect(frame).toEqual({ id: "h1", type: "result", result: { harness: null } });
+    });
+  });
+
+  it("answers harness codex from the process PATH when the run environment has no PATH", async () => {
+    await withMockableReviewLoop(async (setup) => {
+      const { bin } = installHarness(setup, "codex", [GOOD_REPLY]);
+
+      vi.stubEnv("PATH", bin);
+      const frame = await answerFrame(JSON.stringify({ id: "h1", type: "mock.harness" }), { ...setup.context, runEnv: {} });
+
+      expect(frame).toEqual({ id: "h1", type: "result", result: { harness: "codex" } });
+    });
+  });
+
+  it("answers harness null when neither the run environment nor the process has a PATH", async () => {
+    await withMockableReviewLoop(async (setup) => {
+      vi.stubEnv("PATH", undefined);
+      const frame = await answerFrame(JSON.stringify({ id: "h1", type: "mock.harness" }), { ...setup.context, runEnv: {} });
 
       expect(frame).toEqual({ id: "h1", type: "result", result: { harness: null } });
     });
@@ -168,6 +190,15 @@ describe("test.mock", () => {
       const frame = await mockOf(onPath(setup.context, bin), session, WAITING_VISIT, "changes_requested");
 
       expect({ frame, retried: existsSync(join(spool, "argv-2")) }).toEqual({ frame: refusedWith("codex wrote no reply"), retried: false });
+    });
+  });
+
+  it("is refused with claude gave no reply when claude exits 0 printing no result line, without a retry", async () => {
+    await withMockableReviewLoop(async (setup, session) => {
+      const { bin, spool } = installHarness(setup, "claude", [{ exitCode: 0, stderr: "" }]);
+      const frame = await mockOf(onPath(setup.context, bin), session, WAITING_VISIT, "changes_requested");
+
+      expect({ frame, retried: existsSync(join(spool, "argv-2")) }).toEqual({ frame: refusedWith("claude gave no reply"), retried: false });
     });
   });
 

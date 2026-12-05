@@ -3,11 +3,10 @@ import type { GivenNeed } from "../protocol.js";
 import type { OutcomeField } from "../test-run/outcome-fields.js";
 import { mockPromptOf } from "./mock-prompt.js";
 
-function promptWith(fields: OutcomeField[], given: GivenNeed[] = [], outcomeDescription = "The diff is fine."): string {
+function promptWith(fields: OutcomeField[], given: GivenNeed[] = []): string {
   return mockPromptOf({
     stationDescription: "Reviews the pull request.",
-    action: { kind: "report", outcome: "approved", description: outcomeDescription, fields, others: [] },
-    outcomeDescription,
+    action: { kind: "report", outcome: "approved", description: "The diff is fine.", fields, others: [] },
     given,
   });
 }
@@ -51,8 +50,14 @@ describe("mockPromptOf", () => {
     expect(promptWith([field]).split("\n")).toContain("- review_mode (value, optional, allowed: links_only, whole_diff)");
   });
 
-  it("shows the given need pull_request with its value", () => {
-    const given: GivenNeed[] = [{ name: "pull_request", kind: "value", ref: "pull_request", text: "#42" }];
+  it("shows the given file need pull_request with its text, not its path", () => {
+    const given: GivenNeed[] = [{ name: "pull_request", kind: "file", ref: "inputs/pr.txt", text: "#42" }];
+
+    expect(promptWith([], given).split("\n")).toContain("- pull_request: #42");
+  });
+
+  it("shows the given value need pull_request with its value #42, which it holds as its ref", () => {
+    const given: GivenNeed[] = [{ name: "pull_request", kind: "value", ref: "#42", size: 3 }];
 
     expect(promptWith([], given).split("\n")).toContain("- pull_request: #42");
   });
@@ -68,8 +73,16 @@ describe("mockPromptOf", () => {
     expect(promptWith([], given).split("\n")).toContain(expectedLine);
   });
 
-  it("names the outcome approved alone when its description is empty", () => {
-    expect(promptWith([], [], "").split("\n")).toContain("Outcome: approved");
+  it("names the outcome approved alone when it has no description", () => {
+    const prompt = mockPromptOf({ action: { kind: "report", outcome: "approved", fields: [], others: [] }, stationDescription: "Reviews the pull request.", given: [] });
+
+    expect(prompt.split("\n")).toContain("Outcome: approved");
+  });
+
+  it("starts with the Outcome line when the station has no description", () => {
+    const prompt = mockPromptOf({ action: { kind: "report", outcome: "approved", description: "The diff is fine.", fields: [], others: [] }, given: [] });
+
+    expect(prompt.split("\n")[0]).toBe("Outcome: approved - The diff is fine.");
   });
 
   it("describes review_note as an optional value with its description and no enum", () => {

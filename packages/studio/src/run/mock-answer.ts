@@ -6,8 +6,8 @@ import type { ReportAction } from "../test-run/stand-in-actions.js";
 export type MockAnswer = { produced: Record<string, string>; files: Record<string, string> } | { refusal: string };
 
 const replySchema = z.object({
-  produced: z.record(z.string(), z.string()).optional(),
-  files: z.record(z.string(), z.string()).optional(),
+  produced: z.record(z.string(), z.string()).default({}),
+  files: z.record(z.string(), z.string()).default({}),
 });
 
 export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswer {
@@ -17,8 +17,7 @@ export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswe
     return { refusal: "the reply is not a JSON object" };
   }
 
-  const produced = reply.data.produced ?? {};
-  const files = reply.data.files ?? {};
+  const { produced, files } = reply.data;
   const refusal = firstRefusalOf(action.fields, produced, files);
 
   return refusal ? { refusal } : { produced: keptOf(action.fields, "value", produced), files: keptOf(action.fields, "file", files) };
@@ -62,6 +61,6 @@ function jsonRefusalOf({ name, kind, path }: OutcomeField, text: string): string
 
     return undefined;
   } catch (error) {
-    return `${name} is not JSON: ${error instanceof Error ? error.message : String(error)}`;
+    return `${name} is not JSON: ${String(error)}`;
   }
 }
