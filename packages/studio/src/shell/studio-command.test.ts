@@ -8,7 +8,7 @@ import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import type { ServerFrame } from "../protocol.js";
 import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
-import { closeStarted, collected, printedExport, serversClosedTo, settledServerCount, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
+import { closeStarted, collected, heldPort, printedExport, serversClosedTo, settledServerCount, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
 import { studioCommand, USAGE } from "./studio-command.js";
 
 const holders: Server[] = [];
@@ -17,14 +17,6 @@ function recordingBrowser() {
   const opened: string[] = [];
 
   return { opened, shell: { ...collected().shell, openBrowser: (url: string) => void opened.push(url), pageWaitMs: 300 } };
-}
-
-async function heldPort() {
-  const holder = createServer();
-
-  holders.push(holder);
-
-  return listenOnLoopback(holder, 0);
 }
 
 async function rebindResult(port: number) {
@@ -36,7 +28,7 @@ async function rebindResult(port: number) {
 }
 
 async function failedOnTakenPort(portFlag: string) {
-  const port = await heldPort();
+  const port = await heldPort(holders);
   const { err, shell } = collected();
 
   return { port, err, outcome: await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", portFlag, String(port)], shell) };
@@ -180,7 +172,7 @@ describe("studioCommand", () => {
 
   it("frees its --port again when --floor-port is taken", async () => {
     const backendPort = await freeLoopbackPort();
-    const outcome = await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--port", String(backendPort), "--floor-port", String(await heldPort())], collected().shell);
+    const outcome = await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--port", String(backendPort), "--floor-port", String(await heldPort(holders))], collected().shell);
 
     expect({ outcome, rebound: await rebindResult(backendPort) }).toEqual({ outcome: { exitCode: 1 }, rebound: true });
   });

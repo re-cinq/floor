@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { collectionOnDisk } from "../backend/studio.fixtures.js";
 import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
-import { closeStarted, collected, serversClosedTo, settledServerCount, startedStudio, WAIT_MS } from "./studio-command.fixtures.js";
+import { closeStarted, collected, heldPort, serversClosedTo, settledServerCount, startedStudio, WAIT_MS } from "./studio-command.fixtures.js";
 import { studioCommand } from "./studio-command.js";
 
 const TOKEN = "ab".repeat(32);
@@ -14,6 +14,11 @@ const holders: Server[] = [];
 
 const envPathIn = (dir: string): string => join(dir, ".floor-studio", "floor.env");
 const floorEnvIn = (dir: string) => parseEnv(readFileSync(envPathIn(dir), "utf8"));
+
+function storeFloorEnv(dir: string, port: number): void {
+  mkdirSync(join(dir, ".floor-studio"), { recursive: true });
+  writeFileSync(envPathIn(dir), `FLOOR_API_URL=http://127.0.0.1:${port}\nFLOOR_SERVICE_TOKEN=${TOKEN}\n`);
+}
 
 afterEach(() => closeStarted(holders));
 
@@ -39,8 +44,7 @@ describe("studioCommand with floor.env", () => {
 
     holders.push(holder);
     const port = await listenOnLoopback(holder, 0);
-    mkdirSync(join(dir, ".floor-studio"), { recursive: true });
-    writeFileSync(envPathIn(dir), `FLOOR_API_URL=http://127.0.0.1:${port}\nFLOOR_SERVICE_TOKEN=${TOKEN}\n`);
+    storeFloorEnv(dir, port);
     const outcome = await studioCommand([dir, "--no-open"], shell);
 
     expect({ outcome, failure: err.map((line) => line.startsWith("floor-studio: ") && line.includes(String(port)) && line.includes("--floor-port")) }).toEqual({ outcome: { exitCode: 1 }, failure: [true] });
@@ -64,6 +68,39 @@ describe("studioCommand with floor.env", () => {
     await startedStudio([dir, "--no-open", "--floor-port", String(port)], collected().shell);
 
     expect(floorEnvIn(dir)).toEqual({ FLOOR_API_URL: `http://127.0.0.1:${port}`, FLOOR_SERVICE_TOKEN: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  });
+
+  it("keeps the stored port and token in floor.env when --floor-port names a port another server holds", async () => {
+    const dir = collectionOnDisk(WORKER_COLLECTION);
+    const storedPort = await freeLoopbackPort();
+    const takenPort = await heldPort(holders);
+    const { shell } = collected();
+
+    storeFloorEnv(dir, storedPort);
+    const outcome = await studioCommand([dir, "--no-open", "--floor-port", String(takenPort)], shell);
+
+    expect({ outcome, stored: floorEnvIn(dir) }).toEqual({ outcome: { exitCode: 1 }, stored: { FLOOR_API_URL: `http://127.0.0.1:${storedPort}`, FLOOR_SERVICE_TOKEN: TOKEN } });
+  });
+
+  it("writes no floor.env when --floor-port names a port another server holds", async () => {
+    const dir = collectionOnDisk(WORKER_COLLECTION);
+    const takenPort = await heldPort(holders);
+    const { shell } = collected();
+
+    const outcome = await studioCommand([dir, "--no-open", "--floor-port", String(takenPort)], shell);
+
+    expect({ outcome, wrote: existsSync(envPathIn(dir)) }).toEqual({ outcome: { exitCode: 1 }, wrote: false });
+  });
+
+  it("replaces the stored port with --floor-port and keeps the token when the port is free", async () => {
+    const dir = collectionOnDisk(WORKER_COLLECTION);
+    const storedPort = await freeLoopbackPort();
+    const givenPort = await freeLoopbackPort();
+
+    storeFloorEnv(dir, storedPort);
+    await startedStudio([dir, "--no-open", "--floor-port", String(givenPort)], collected().shell);
+
+    expect(floorEnvIn(dir)).toEqual({ FLOOR_API_URL: `http://127.0.0.1:${givenPort}`, FLOOR_SERVICE_TOKEN: TOKEN });
   });
 
   it("answers 204 to a claim made with the URL and token read from floor.env", async () => {

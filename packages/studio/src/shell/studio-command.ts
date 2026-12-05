@@ -6,7 +6,7 @@ import { createVisitTokens } from "../test-floor/visit-tokens.js";
 import { startStudio } from "../backend/start-studio.js";
 import { startTestFloor } from "../backend/test-floor-server.js";
 import { storeFolderIn } from "../backend/store-folder.js";
-import { floorEnvFor } from "../backend/floor-env.js";
+import { floorEnvFor, saveFloorEnv } from "../backend/floor-env.js";
 import { freeLoopbackPort } from "./loopback-server.js";
 import { parseStudioArguments, type RunArguments } from "./arguments.js";
 import { pageUrl } from "./page-url.js";
@@ -74,6 +74,8 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   const blobs = createBlobStore(await storeFolderIn(dir, "blobs").catch(closing(page, studio)));
   const tokens = createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex"));
   const floor = await startTestFloor({ port: floorEnv.port, token: floorEnv.token, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs, dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit }).catch(closing(page, studio));
+
+  await saveFloorEnv(floorEnv).catch(closing(page, studio, floor));
   studio.serveFloor({ url: floor.url, token: floorEnv.token });
   const url = pageUrl({ origin: page.origin, socket: studio.url, token: studio.token });
 

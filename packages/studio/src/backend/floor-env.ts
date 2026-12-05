@@ -1,4 +1,4 @@
-// The floor.env of a collection: the URL and service token of its test floor, kept in the studio folder so a worker's settings survive a restart.
+// The floor.env of a collection: the URL and service token of its test floor, kept in the studio folder so a worker's settings survive a restart. Deciding them writes nothing; saveFloorEnv writes them once the floor is up.
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -31,11 +31,12 @@ export async function floorEnvFor(collectionDir: string, { port, freePort }: Flo
   const store = await storeFolderIn(collectionDir);
   const file = join(store, "floor.env");
   const stored = await readStored(file);
-  const settings = { port: port ?? stored?.port ?? (await freePort()), token: await decideToken(stored, store) };
 
-  if (settings.port !== stored?.port) await writeSettings(file, settings);
+  return { port: port ?? stored?.port ?? (await freePort()), token: await decideToken(stored, store), file };
+}
 
-  return { ...settings, file };
+export function saveFloorEnv({ file, port, token }: FloorEnv): Promise<void> {
+  return writeFile(file, `FLOOR_API_URL=http://${LOOPBACK}:${port}\nFLOOR_SERVICE_TOKEN=${token}\n`);
 }
 
 async function decideToken(stored: FloorSettings | undefined, store: string): Promise<string> {
@@ -46,10 +47,6 @@ async function readStored(file: string): Promise<FloorSettings | undefined> {
   const text = await readText(file);
 
   return text === undefined ? undefined : parseStored(file, text);
-}
-
-function writeSettings(file: string, { port, token }: FloorSettings): Promise<void> {
-  return writeFile(file, `FLOOR_API_URL=http://${LOOPBACK}:${port}\nFLOOR_SERVICE_TOKEN=${token}\n`);
 }
 
 function readText(file: string): Promise<string | undefined> {

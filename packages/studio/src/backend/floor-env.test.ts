@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { floorEnvFor } from "./floor-env.js";
+import { floorEnvFor, saveFloorEnv } from "./floor-env.js";
 
 const TOKEN = "ab".repeat(32);
 const OLDER_TOKEN = "cd".repeat(32);
@@ -57,20 +57,30 @@ describe("floorEnvFor", () => {
     });
   });
 
-  it("writes the two lines with the free port and a 64 hex token on a collection without floor.env", async () => {
+  it("answers the free port and a 64 hex token and writes no floor.env on a collection without one", async () => {
     const dir = collection();
     const floorEnv = await floorEnvFor(dir, { freePort: async () => 4300 });
 
-    expect({ floorEnv, text: envText(dir) }).toEqual({
+    expect({ floorEnv, wrote: existsSync(envPath(dir)) }).toEqual({
       floorEnv: { port: 4300, token: expect.stringMatching(/^[0-9a-f]{64}$/), file: envPath(dir) },
-      text: envLines(4300, floorEnv.token),
+      wrote: false,
     });
+  });
+
+  it("writes the two lines of the floor env it is given", async () => {
+    const dir = collection();
+
+    await saveFloorEnv({ port: 4300, token: TOKEN, file: envPath(dir) });
+
+    expect(envText(dir)).toEqual(envLines(4300));
   });
 
   it("answers the same port and token without asking for a free port when floor.env exists", async () => {
     const dir = collection();
     const first = await floorEnvFor(dir, { freePort: async () => 4300 });
     const { freePort, asked } = countingFreePort(4400);
+
+    await saveFloorEnv(first);
 
     const second = await floorEnvFor(dir, { freePort });
 
@@ -83,15 +93,23 @@ describe("floorEnvFor", () => {
 
     const floorEnv = await floorEnvFor(dir, { port: 4500, freePort });
 
-    expect({ port: floorEnv.port, text: envText(dir), freePortCalls: asked() }).toEqual({ port: 4500, text: envLines(4500, floorEnv.token), freePortCalls: 0 });
+    expect({ port: floorEnv.port, wrote: existsSync(envPath(dir)), freePortCalls: asked() }).toEqual({ port: 4500, wrote: false, freePortCalls: 0 });
   });
 
-  it("replaces the stored port 4100 with the given port 4600 and keeps the token", async () => {
+  it("answers the given port 4600 with the stored token and leaves the stored port 4100 in floor.env", async () => {
     const dir = collection({ "floor.env": envLines(4100) });
 
     const floorEnv = await floorEnvFor(dir, { port: 4600, freePort: async () => 4400 });
 
-    expect({ floorEnv, text: envText(dir) }).toEqual({ floorEnv: { port: 4600, token: TOKEN, file: envPath(dir) }, text: envLines(4600) });
+    expect({ floorEnv, text: envText(dir) }).toEqual({ floorEnv: { port: 4600, token: TOKEN, file: envPath(dir) }, text: envLines(4100) });
+  });
+
+  it("replaces the stored port 4100 with 4600 and keeps the token when the floor env is saved", async () => {
+    const dir = collection({ "floor.env": envLines(4100) });
+
+    await saveFloorEnv(await floorEnvFor(dir, { port: 4600, freePort: async () => 4400 }));
+
+    expect(envText(dir)).toEqual(envLines(4600));
   });
 
   it("keeps the stored port 4100 when the given port is the same", async () => {
@@ -106,6 +124,8 @@ describe("floorEnvFor", () => {
     const dir = collection({ "test-floor.json": JSON.stringify({ token: OLDER_TOKEN }) });
 
     const floorEnv = await floorEnvFor(dir, { freePort: async () => 4300 });
+
+    await saveFloorEnv(floorEnv);
 
     expect({ token: floorEnv.token, text: envText(dir) }).toEqual({ token: OLDER_TOKEN, text: envLines(4300, OLDER_TOKEN) });
   });
@@ -123,6 +143,8 @@ describe("floorEnvFor", () => {
     mkdirSync(join(dir, ".floor-studio", "test-floor.json"));
 
     const floorEnv = await floorEnvFor(dir, { freePort: async () => 4300 });
+
+    await saveFloorEnv(floorEnv);
 
     expect({ port: floorEnv.port, token: floorEnv.token, wrote: envText(dir) === envLines(4300, floorEnv.token) }).toEqual({
       port: 4300,

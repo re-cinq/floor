@@ -1,14 +1,14 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import { parseEnv } from "node:util";
 import { vi } from "vitest";
 import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import type { ServerFrame } from "../protocol.js";
-import { closeServer } from "./loopback-server.js";
+import { closeServer, listenOnLoopback } from "./loopback-server.js";
 import { studioCommand, type RunningStudio, type Shell } from "./studio-command.js";
 
 export const WAIT_MS = 5000;
@@ -16,6 +16,14 @@ export const running: RunningStudio[] = [];
 
 export async function closeStarted(holders: Server[]): Promise<void> {
   await Promise.all([...running.splice(0).map((studio) => studio.close()), ...holders.splice(0).map(closeServer)]);
+}
+
+export async function heldPort(holders: Server[]): Promise<number> {
+  const holder = createServer();
+
+  holders.push(holder);
+
+  return listenOnLoopback(holder, 0);
 }
 
 const listeningServers = (): number => process.getActiveResourcesInfo().filter((resource) => resource === "TCPServerWrap").length;
