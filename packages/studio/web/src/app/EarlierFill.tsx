@@ -12,22 +12,22 @@ interface EarlierFillProps {
   fill: (initial: InitialAnswer) => void;
 }
 
-const baseName = (folder: string) => folder.split("/").filter(Boolean).pop() ?? folder;
+const folderName = (folder: string) => folder.split("/").filter(Boolean).pop() ?? folder;
 
 export default function EarlierFill({ earlier, node, actions, fill }: EarlierFillProps) {
   const selectId = useId();
-  const [picked, setPicked] = useState(0);
+  const [chosenIndex, setChosenIndex] = useState(0);
   const reportActions = actions.filter(isReport);
-  const usable = (earlier ?? []).filter((answer) => reportActions.some((action) => action.outcome === answer.outcome));
-  if (usable.length === 0) return null;
+  const listed = (earlier ?? []).filter((answer) => reportActions.some((action) => action.outcome === answer.outcome));
+  if (listed.length === 0) return null;
 
   return (
     <div>
       <label htmlFor={selectId}>Fill from</label>
-      <select id={selectId} value={picked} onChange={(event) => setPicked(Number(event.target.value))}>
-        {usable.map((answer, index) => <option key={answer.visit + answer.run} value={index}>{`${baseName(answer.folder)} · ${node}, round ${answer.iteration} · ${answer.outcome}`}</option>)}
+      <select id={selectId} value={chosenIndex} onChange={(event) => setChosenIndex(Number(event.target.value))}>
+        {listed.map((answer, index) => <option key={answer.visit + answer.run} value={index}>{`${folderName(answer.folder)} · ${node}, round ${answer.iteration} · ${answer.outcome}`}</option>)}
       </select>
-      <button type="button" data-quiet onClick={() => fill(initialAnswerOf(usable[picked], reportActions))}>Fill</button>
+      <button type="button" data-quiet onClick={() => fill(initialAnswerOf(listed[chosenIndex], reportActions))}>Fill</button>
     </div>
   );
 }

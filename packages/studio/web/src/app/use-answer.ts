@@ -23,9 +23,7 @@ export interface InitialAnswer {
   picked: Produced;
 }
 
-const blankAnswer: Partial<InitialAnswer> & Pick<InitialAnswer, "entered" | "picked"> = { entered: {}, picked: {} };
-
-export function useAnswer(actions: StandInAction[], initial = blankAnswer): Answer {
+export function useAnswer(actions: StandInAction[], initial: Partial<InitialAnswer> = {}): Answer {
   const { chosen, setChosenOutcome, entered, setEnteredProduced, picked, setPickedProduced, sides, setSides, eventText, setEventText, resetEventText } = useAnswerState(actions, initial);
 
   const setSide = (name: string, side: Side) => {
@@ -37,7 +35,7 @@ export function useAnswer(actions: StandInAction[], initial = blankAnswer): Answ
     setChosenOutcome(filled.outcome);
     setEnteredProduced(filled.entered);
     setPickedProduced(filled.picked);
-    setSides(initialSidesOf(fieldsOf(actions.find((action) => action.outcome === filled.outcome)), filled.entered, filled.picked));
+    setSides(initialSidesOf(fieldsOf(actionOf(actions, filled.outcome)), filled.entered, filled.picked));
     resetEventText();
   };
 
@@ -61,15 +59,19 @@ export function useAnswer(actions: StandInAction[], initial = blankAnswer): Answ
   };
 }
 
-function useAnswerState(actions: StandInAction[], initial: Partial<InitialAnswer> & Pick<InitialAnswer, "entered" | "picked">) {
-  const [chosenOutcome, setChosenOutcome] = useState<string | undefined>(initial.outcome);
+function useAnswerState(actions: StandInAction[], { outcome, entered: initialEntered = {}, picked: initialPicked = {} }: Partial<InitialAnswer>) {
+  const [chosenOutcome, setChosenOutcome] = useState(outcome);
   const [eventText, setEventText] = useState<string>();
-  const [entered, setEnteredProduced] = useState<Produced>(initial.entered);
-  const [picked, setPickedProduced] = useState<Produced>(initial.picked);
-  const chosen = actions.find((action) => action.outcome === chosenOutcome) ?? actions[0];
-  const [sides, setSides] = useState<Sides>(() => initialSidesOf(fieldsOf(chosen), initial.entered, initial.picked));
+  const [entered, setEnteredProduced] = useState<Produced>(initialEntered);
+  const [picked, setPickedProduced] = useState<Produced>(initialPicked);
+  const chosen = actionOf(actions, chosenOutcome) ?? actions[0];
+  const [sides, setSides] = useState<Sides>(() => initialSidesOf(fieldsOf(chosen), initialEntered, initialPicked));
 
   return { chosen, setChosenOutcome, entered, setEnteredProduced, picked, setPickedProduced, sides, setSides, eventText, setEventText, resetEventText: () => setEventText(undefined) };
+}
+
+function actionOf(actions: StandInAction[], outcome: string | undefined): StandInAction | undefined {
+  return actions.find((action) => action.outcome === outcome);
 }
 
 function fieldsOf(action: StandInAction | undefined) {
