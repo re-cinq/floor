@@ -195,7 +195,7 @@ describe("AnswerForm file output", () => {
     expect(screen.queryByRole("radiogroup", { name: "Outcome" })).not.toBeNull();
   });
 
-  it("offers File on disk first for a file output draft and no paste textbox", () => {
+  it("starts draft's switch on File on disk, with the draft path and no paste textbox", () => {
     renderDraftForm();
 
     expect({
@@ -236,6 +236,33 @@ describe("AnswerForm file output", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "draft" }), "A pasted draft.");
 
     await userEvent.click(within(giveItAs()).getByRole("radio", { name: "File on disk" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "draft path" }), "/tmp/draft.md");
+    await userEvent.click(screen.getByRole("button", { name: "Report written" }));
+
+    expect(reported).toEqual([{ outcome: "written", produced: {}, files: { draft: { picked: "/tmp/draft.md" } } }]);
+  });
+
+  it("chooses changes_requested when its description is clicked", async () => {
+    const actions: StandInAction[] = [
+      { kind: "report", outcome: "reviewed", fields: [], others: [] },
+      { kind: "report", outcome: "changes_requested", description: "Say what to change.", fields: [], others: [] },
+    ];
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+
+    await userEvent.click(screen.getByText("Say what to change."));
+
+    expect(screen.queryByRole("radio", { name: "changes_requested", checked: true })).not.toBeNull();
+  });
+
+  it("reports only the path of draft when written is chosen after the form opened on skipped, which has no files", async () => {
+    const reported: unknown[] = [];
+    const actions: StandInAction[] = [
+      { kind: "report", outcome: "skipped", fields: [], others: [] },
+      { kind: "report", outcome: "written", fields: [draft], others: [] },
+    ];
+    render(<AnswerFormWithAnswer actions={actions} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+
+    await userEvent.click(screen.getByRole("radio", { name: "written" }));
     await userEvent.type(screen.getByRole("textbox", { name: "draft path" }), "/tmp/draft.md");
     await userEvent.click(screen.getByRole("button", { name: "Report written" }));
 
