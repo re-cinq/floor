@@ -145,6 +145,43 @@ describe("persistMemoryStores", () => {
     await autosave.close();
   });
 
+  it("writes once when two flushes overlap", async () => {
+    let saves = 0;
+    const errors: unknown[] = [];
+    const autosave = persisted({ delayMs: 60_000, onSaved: () => (saves += 1), onError: (error) => errors.push(error) });
+
+    await putLine(autosave.stores);
+    await Promise.all([autosave.flush(), autosave.flush()]);
+    await autosave.close();
+
+    expect({ saves, errors }).toEqual({ saves: 1, errors: [] });
+  });
+
+  it("reports a failed serialise to onError and saves the next change, with a BigInt put into the raw state", async () => {
+    const errors: unknown[] = [];
+    const plain = createMemoryStores({ now: () => NOW });
+    const autosave = persistMemoryStores(plain, { file, delayMs: DELAY_MS, onError: (error) => errors.push(error) });
+    await putLine(autosave.stores);
+    await waitFor(() => exists(file));
+    await sleep(QUIET_MS);
+    const { histories } = plain.state.definitions;
+    const [row] = [...histories.values()].flat();
+    Object.assign(row, { unserialisable: 1n });
+
+    await putStation(autosave.stores);
+    await waitFor(async () => errors.length > 0);
+    Reflect.deleteProperty(row, "unserialisable");
+    await putLine(autosave.stores);
+    await sleep(QUIET_MS);
+    await autosave.close();
+
+    const restored = await restoredStores();
+    expect({
+      errors: errors.length,
+      station: (await restored.definitions().latest("station", "review"))?.body,
+    }).toEqual({ errors: 1, station: REVIEW_STATION });
+  });
+
   it("reports a failed save to onError and saves the next change", async () => {
     const errors: unknown[] = [];
     const autosave = persisted({ onError: (error) => errors.push(error) });

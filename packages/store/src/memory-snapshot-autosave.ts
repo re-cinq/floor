@@ -73,22 +73,18 @@ class DebouncedSaver {
   }
 
   private save(): Promise<void> {
-    this.queue = this.queue.then(() => this.writeIfChanged());
+    this.queue = this.queue.then(() => this.serialiseAndWrite()).catch((error: unknown) => this.options.onError?.(error));
 
     return this.queue;
   }
 
-  private async writeIfChanged(): Promise<void> {
+  private async serialiseAndWrite(): Promise<void> {
     const text = stringifyMemoryJson(this.state);
     if (text === this.lastSavedText) return;
 
-    await writeSnapshotText(this.options.file, text).then(
-      () => {
-        this.lastSavedText = text;
-        this.options.onSaved?.();
-      },
-      (error: unknown) => this.options.onError?.(error),
-    );
+    await writeSnapshotText(this.options.file, text);
+    this.lastSavedText = text;
+    this.options.onSaved?.();
   }
 }
 

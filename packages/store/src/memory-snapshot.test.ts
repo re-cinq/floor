@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { REVIEWER_AGENT_DEFINITION, REVIEW_LINE, REVIEW_STATION, startItems } from "./assembly-run-store.fixtures.js";
-import { createMemoryStores, type MemoryState } from "./memory-stores.js";
+import { createMemoryStores, type MemoryState, type MemoryStores } from "./memory-stores.js";
 import { loadSnapshot, saveSnapshot, stopRunningAgents } from "./memory-snapshot.js";
 import type { LineBody, StationBody } from "./types.js";
 
@@ -83,14 +83,25 @@ describe("stopRunningAgents", () => {
     expect({ stopped, report: (await stores.runs().visit(visitId))?.report }).toEqual({ stopped: [], report: null });
   });
 
-  it("leaves an already reported agent visit as reported", async () => {
-    const { stores, open } = await mixedStores();
+  it.each([
+    {
+      name: "an already reported agent visit as reported",
+      leave: (stores: MemoryStores, { visitId }: { visitId: string; runId: string }) => stores.runs().report(visitId, { outcome: "success" }),
+      report: { outcome: "success" },
+    },
+    {
+      name: "an open agent visit of a cancelled run as cancel left it",
+      leave: (stores: MemoryStores, { runId }: { visitId: string; runId: string }) => stores.runs().cancel(runId, "no longer needed"),
+      report: null,
+    },
+  ])("leaves $name", async ({ leave, report }) => {
+    const { stores, open, runId } = await mixedStores();
     const visitId = await open("work");
-    await stores.runs().report(visitId, { outcome: "success" });
+    await leave(stores, { visitId, runId });
 
     const stopped = await stopRunningAgents(stores);
 
-    expect({ stopped, report: (await stores.runs().visit(visitId))?.report }).toEqual({ stopped: [], report: { outcome: "success" } });
+    expect({ stopped, report: (await stores.runs().visit(visitId))?.report }).toEqual({ stopped: [], report });
   });
 
   it("reports both open agent visits failed and settles the run when failed has no route", async () => {
