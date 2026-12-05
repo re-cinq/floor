@@ -27,7 +27,7 @@ async function stateIn(folder: string): Promise<TestRunState> {
   return pastStateOf(folder, summary, timeline, { records, needs, line });
 }
 
-async function visitFilesIn(folder: string): Promise<{ records: Record<string, VisitRecord>; needs: Record<string, Record<string, string>> }> {
+export async function visitFilesIn(folder: string): Promise<{ records: Record<string, VisitRecord>; needs: Record<string, Record<string, string>> }> {
   const ids = await readdir(join(folder, "visits")).catch(() => []);
   const found = await Promise.all(
     ids.map(async (id) => {

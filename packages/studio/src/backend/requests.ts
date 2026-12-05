@@ -10,6 +10,7 @@ import { runCancelHandler, type RunCancelRequest } from "./run-cancel-request.js
 import { runStartHandler, type RunStartRequest } from "./run-start-request.js";
 import { runReadHandler, type RunReadRequest } from "./run-read-request.js";
 import { testListHandler, type TestListRequest } from "./test-list-requests.js";
+import { testAnswersHandler, type TestAnswersRequest } from "./test-answers-request.js";
 import { floorConnectionHandler, type FloorConnectionRequest } from "./floor-connection-request.js";
 import { floorPostHandler, type FloorPostRequest } from "./floor-post-request.js";
 import { floorBlobHandler, type FloorBlobRequest } from "./floor-blob-request.js";
@@ -102,7 +103,7 @@ type CollectionRead = Extract<Request, { type: "collection.read" }>;
 const collectionRead: Handler<CollectionRead> = { type: "collection.read", handle: (context) => context.readCollection() };
 
 /** One handler for each request type: a test holds the list to `REQUEST_TYPES`. */
-export const HANDLERS: (Handler<CollectionRead> | Handler<AgentWrite> | Handler<ExtraWrite> | Handler<FixtureWrite> | Handler<FixtureRead> | Handler<RunPreviewRequest> | Handler<RunStartRequest> | Handler<RunCancelRequest> | Handler<RunReadRequest> | Handler<TestStartRequest> | Handler<TestReplayRequest> | Handler<TestReportRequest> | Handler<TestCancelRequest> | Handler<TestReadRequest> | Handler<TestVisitRequest> | Handler<TestPreviewRequest> | Handler<FolderOpenRequest> | Handler<FolderListRequest> | Handler<TestEventRequest> | Handler<TestLastRequest> | Handler<TestListRequest> | Handler<FloorConnectionRequest> | Handler<FloorPostRequest> | Handler<FloorBlobRequest>)[] = [collectionRead, agentWrite, extraWrite, fixtureWrite, fixtureRead, runPreviewHandler, runStartHandler, runCancelHandler, runReadHandler, testStartHandler, testReplayHandler, testReportHandler, testCancelHandler, testReadHandler, testVisitHandler, testPreviewHandler, folderOpenHandler, folderListHandler, testEventHandler, testLastHandler, testListHandler, floorConnectionHandler, floorPostHandler, floorBlobHandler];
+export const HANDLERS: (Handler<CollectionRead> | Handler<AgentWrite> | Handler<ExtraWrite> | Handler<FixtureWrite> | Handler<FixtureRead> | Handler<RunPreviewRequest> | Handler<RunStartRequest> | Handler<RunCancelRequest> | Handler<RunReadRequest> | Handler<TestStartRequest> | Handler<TestReplayRequest> | Handler<TestReportRequest> | Handler<TestCancelRequest> | Handler<TestReadRequest> | Handler<TestVisitRequest> | Handler<TestPreviewRequest> | Handler<FolderOpenRequest> | Handler<FolderListRequest> | Handler<TestEventRequest> | Handler<TestLastRequest> | Handler<TestListRequest> | Handler<TestAnswersRequest> | Handler<FloorConnectionRequest> | Handler<FloorPostRequest> | Handler<FloorBlobRequest>)[] = [collectionRead, agentWrite, extraWrite, fixtureWrite, fixtureRead, runPreviewHandler, runStartHandler, runCancelHandler, runReadHandler, testStartHandler, testReplayHandler, testReportHandler, testCancelHandler, testReadHandler, testVisitHandler, testPreviewHandler, folderOpenHandler, folderListHandler, testEventHandler, testLastHandler, testListHandler, testAnswersHandler, floorConnectionHandler, floorPostHandler, floorBlobHandler];
 
 export async function answerFrame(text: string, context: StudioContext): Promise<ServerFrame> {
   const held = parsedJson(text);
