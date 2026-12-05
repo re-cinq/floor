@@ -3,7 +3,7 @@ import { createFloorClient, createVisitClient, serviceToken, visitToken, type Li
 import { vi } from "vitest";
 import type { TestLine } from "../test-run/test-line.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
-import { AGENT_LINE, AGENT_STATION, postJson, SERVICE_TOKEN, startAgentRun, visitsOf } from "./embedded-floor.fixtures.js";
+import { AGENT_LINE_BODY, AGENT_STATION_BODY, postJson, SERVICE_TOKEN, startAgentRun, visitsOf } from "./embedded-floor.fixtures.js";
 
 const WAIT_TIMEOUT_MS = 5000;
 
@@ -25,7 +25,7 @@ function testLineOf(line: LineBody & { id: string }, station: StationBody & { id
 }
 
 export const READING_TEST_LINE = testLineOf(READING_LINE, READING_STATION);
-export const AGENT_TEST_LINE = testLineOf(AGENT_LINE, AGENT_STATION);
+export const AGENT_TEST_LINE = testLineOf({ id: "agent-line", ...AGENT_LINE_BODY }, { id: "worker", ...AGENT_STATION_BODY });
 
 export function accessOf(floor: EmbeddedFloor): { url: string; token: string } {
   return { url: floor.url, token: SERVICE_TOKEN };
