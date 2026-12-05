@@ -7,29 +7,26 @@ import type { MemoryStores } from "@floor/store";
 
 export type { RunningFloor };
 
-const DEFAULT_HOST = "127.0.0.1";
+const LOOPBACK_HOST = "127.0.0.1";
 
 export interface MemoryFloorOptions {
   port: number;
   serviceToken: string;
   visitTokenSecret: string;
   holder: string;
-  host?: string;
 }
 
 export function startMemoryFloor(stores: MemoryStores, options: MemoryFloorOptions): Promise<RunningFloor> {
-  const { holder, host = DEFAULT_HOST } = options;
-
-  return startFloor({ deps: memoryDeps(stores, memoryConfig(options, host)), holder, host });
+  return startFloor({ deps: memoryDeps(stores, memoryConfig(options)), holder: options.holder, host: LOOPBACK_HOST });
 }
 
-function memoryConfig({ port, serviceToken, visitTokenSecret }: MemoryFloorOptions, host: string): Config {
+function memoryConfig({ port, serviceToken, visitTokenSecret }: MemoryFloorOptions): Config {
   return {
     port,
     databaseUrl: "memory",
     serviceToken,
     visitTokenSecret,
-    baseUrl: `http://${host}:${port}`,
+    baseUrl: `http://${LOOPBACK_HOST}:${port}`,
     leaseKey: FLOOR_LEASE_KEY,
     pollMs: DEFAULT_POLL_MS,
     sweepMs: DEFAULT_SWEEP_MS,
