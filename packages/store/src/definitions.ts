@@ -102,9 +102,9 @@ export class DefinitionsStore implements DefinitionCatalog {
   /** The latest, non-archived version of every id of this kind, optionally narrowed to one id. */
   async listLatest<Body>(kind: DefinitionKind, id?: string): Promise<DefinitionRow<Body>[]> {
     const { rows } = await this.deps.connection.query(
-      `select distinct on (id) * from definitions
+      `select distinct on (id collate "C") * from definitions
        where kind = $1 and archived_at is null and ($2::text is null or id = $2)
-       order by id, created_at desc`,
+       order by id collate "C", created_at desc`,
       [kind, id ?? null],
     );
 
@@ -115,11 +115,12 @@ export class DefinitionsStore implements DefinitionCatalog {
   async linesStartedBy<Body>(eventName: string): Promise<DefinitionRow<Body>[]> {
     const { rows } = await this.deps.connection.query(
       `select * from (
-         select distinct on (id) * from definitions
+         select distinct on (id collate "C") * from definitions
          where kind = 'line' and archived_at is null
-         order by id, created_at desc
+         order by id collate "C", created_at desc
        ) latest
-       where jsonb_exists(latest.body->'start'->'on', $1)`,
+       where jsonb_exists(latest.body->'start'->'on', $1)
+       order by latest.id collate "C"`,
       [eventName],
     );
 

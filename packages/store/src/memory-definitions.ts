@@ -3,6 +3,7 @@
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import type { DefinitionCatalog, DefinitionKind, DefinitionRow, PutResult } from "./definitions.js";
 import { toJsonForm } from "./json-form.js";
+import { compareText } from "./memory-collation.js";
 
 export interface MemoryDefinitionState {
   /** Each id of a kind has its own versions, oldest first: the last is the id's newest, and bringing one to the front moves it to the end. */
@@ -97,9 +98,11 @@ export class MemoryDefinitionCatalog implements DefinitionCatalog {
 
   /** The history of every id of the kind, ordered by id. */
   private historiesOf(kind: DefinitionKind): DefinitionRow<unknown>[][] {
-    const keys = [...this.deps.state.histories.keys()].filter((key) => key.startsWith(historyKey(kind, "")));
+    const prefix = historyKey(kind, "");
+    const keys = [...this.deps.state.histories.keys()].filter((key) => key.startsWith(prefix));
+    const idOf = (key: string): string => key.slice(prefix.length);
 
-    return keys.sort().map((key) => this.deps.state.histories.get(key)!);
+    return keys.sort((left, right) => compareText(idOf(left), idOf(right))).map((key) => this.deps.state.histories.get(key)!);
   }
 
   /** The newest live version of each id of the kind. */

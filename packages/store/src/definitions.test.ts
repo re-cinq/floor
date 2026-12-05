@@ -179,6 +179,15 @@ describeOnEachStore("DefinitionsStore.listLatest", ({ definitions }) => {
     expect(latest.map((row) => row.id)).toEqual(["review", "triage"]);
   });
 
+  it("lists the latest of each id by code point, so pr-z comes before prb", async () => {
+    await definitions().put("station", "prb", { kind: "agent" });
+    await definitions().put("station", "pr-z", { kind: "agent" });
+
+    const latest = await definitions().listLatest("station");
+
+    expect(latest.map((row) => row.id)).toEqual(["pr-z", "prb"]);
+  });
+
   it("narrows to one id when given", async () => {
     await definitions().put("station", "review", { kind: "agent" });
     await definitions().put("station", "triage", { kind: "human" });
@@ -242,6 +251,15 @@ describeOnEachStore("DefinitionsStore.linesStartedBy", ({ definitions }) => {
     const started = await definitions().linesStartedBy(OPENED);
 
     expect(started.map((row) => row.id)).toEqual(["started-by-declaring"]);
+  });
+
+  it("lists the lines by code point, so pr-z comes before prb", async () => {
+    await definitions().put("line", "prb", { start: { on: [OPENED] } });
+    await definitions().put("line", "pr-z", { start: { on: [OPENED] } });
+
+    const started = await definitions().linesStartedBy(OPENED);
+
+    expect(started.map((row) => row.id)).toEqual(["pr-z", "prb"]);
   });
 
   it("returns only the line declaring the event, at its latest hash", async () => {
