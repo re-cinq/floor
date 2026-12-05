@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
 import styles from "./answer-form.module.css";
+import EarlierFill from "./EarlierFill";
+import type { EarlierAnswers } from "@/socket/studio-connection";
 import EditedNote from "./EditedNote";
 import ReportFields, { type Was } from "./ReportFields";
 import { filesOf, producedOf, refusalOf, shownOf, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
@@ -14,9 +16,11 @@ interface AnswerFormProps {
   answer: Answer;
   verb?: string;
   was?: Was;
+  earlier?: EarlierAnswers;
+  node?: string;
 }
 
-export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report", was }: AnswerFormProps) {
+export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report", was, earlier, node }: AnswerFormProps) {
   const { chosen, choose, entered, setEntered, picked, setPicked, sides, setSide } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
@@ -33,6 +37,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
 
   return (
     <form className={styles.form} onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <EarlierFill earlier={earlier} node={node} actions={actions} fill={answer.fill} />
       <p className={styles.outcomeLabel}>Outcome</p>
       <div role="radiogroup" aria-label="Outcome" className={styles.outcomes}>
         {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { choose(action.outcome); setRefusal(undefined); }} />)}

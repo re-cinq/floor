@@ -16,7 +16,7 @@ export function exampleActionOf(chosen: StandInAction, actions: StandInAction[])
   return isReport(chosen) ? chosen : actions.find(isReport);
 }
 
-function isReport(action: StandInAction): action is ReportAction {
+export function isReport(action: StandInAction): action is ReportAction {
   return action.kind === "report";
 }
 

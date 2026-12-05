@@ -98,7 +98,7 @@ function SelectedVisitInspector({ line, run, state, selectedVisit, controls, rep
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
   const answering = answeringFor(state, visit, station?.station, { report, sendEvent, listFolder: controls?.listFolder });
 
-  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} onRunAgain={onRunAgain} answering={answering} />;
+  return <VisitInspector line={line.id} run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} onRunAgain={onRunAgain} answering={answering} />;
 }
 
 function useReplayPermission(state: TestReadResult | undefined, replay: (visit: string, permission: Permission, change?: ReplayChange) => void) {

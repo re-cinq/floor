@@ -55,6 +55,8 @@ export type StoredBlob = ResultOf<Extract<Request, { type: "floor.blob" }>>;
 export type BlobSource = { text: string } | { path: string };
 type TestListRequest = Extract<Request, { type: "test.list" }>;
 export type TestRunListings = ResultOf<TestListRequest>;
+type TestAnswersRequest = Extract<Request, { type: "test.answers" }>;
+export type EarlierAnswers = ResultOf<TestAnswersRequest>;
 type TestReportRequest = Extract<Request, { type: "test.report" }>;
 export type TestReportFields = Omit<TestReportRequest, "id" | "type">;
 type TestEventRequest = Extract<Request, { type: "test.event" }>;
@@ -180,6 +182,11 @@ export class StudioConnection {
   }
 
   /** Asks for every test run the studio knows, newest first. */
+  /** Asks the backend for the answers earlier visits of one node reported in the runs of a line. */
+  earlierAnswers(line: string, node: string): Promise<EarlierAnswers> {
+    return this.request("test.answers", { line, node }) as Promise<EarlierAnswers>;
+  }
+
   listTests(): Promise<TestRunListings> {
     return this.request("test.list") as Promise<TestRunListings>;
   }
