@@ -1,6 +1,7 @@
 // The event queue in memory, for runs with no database: its filters mirror the SQL in events.ts and change with it.
 
 import { nextAttempt } from "./event-retry.js";
+import { toJsonForm } from "./json-form.js";
 import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
 
 export interface MemoryEventState {
@@ -28,7 +29,7 @@ function toNewEvent(id: string, input: EnqueueInput, now: Date): FloorEvent {
   return {
     id,
     name: input.name,
-    payload: structuredClone(input.payload),
+    payload: toJsonForm(input.payload),
     dedupeKey: input.dedupeKey ?? null,
     tags: [...(input.tags ?? [])],
     runId: input.runId ?? null,
