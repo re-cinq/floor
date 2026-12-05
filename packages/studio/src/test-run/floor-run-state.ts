@@ -16,13 +16,13 @@ interface FloorRun {
   folder: string;
 }
 
-const ENDING_OUTCOMES: Record<string, TestRunEnding["outcome"]> = {
-  success: "finished",
-  iteration_max: "iteration_max",
-  error: "error",
-  failed: "failed",
-  cancelled: "cancelled",
-};
+const ENDING_OUTCOMES = new Map<string, TestRunEnding["outcome"]>([
+  ["success", "finished"],
+  ["iteration_max", "iteration_max"],
+  ["error", "error"],
+  ["failed", "failed"],
+  ["cancelled", "cancelled"],
+]);
 
 export function floorRunStateOf({ run, bag, visits: views, line, folder }: FloorRun): TestRunState {
   const visits = views.map((view) => visitStateOf(line, view));
@@ -48,7 +48,7 @@ function statusOf(outcome: string | null, visits: VisitState[]): TestRunState["s
 }
 
 function endingOf(outcome: string, reason: string | null): TestRunEnding {
-  const ending = ENDING_OUTCOMES[outcome];
+  const ending = ENDING_OUTCOMES.get(outcome);
   enforce(ending, `the run settled with the outcome ${outcome}, which Studio does not know`);
 
   return { outcome: ending, ...(reason === null ? {} : { reason }) };

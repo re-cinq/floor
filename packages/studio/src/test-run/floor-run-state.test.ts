@@ -22,10 +22,16 @@ describe("floorRunStateOf", () => {
     expect(() => floorRunStateOf({ ...givenOf, visits })).toThrow(new Error("node ghost is not in the line"));
   });
 
-  it("throws when the run settled with the outcome exploded", () => {
-    const run = runView({ outcome: "exploded", finishedAt: settledAt });
+  it.each(["exploded", "toString", "constructor"])("throws when the run settled with the outcome %s", (outcome) => {
+    const run = runView({ outcome, finishedAt: settledAt });
 
-    expect(() => floorRunStateOf({ ...givenOf, run })).toThrow(new Error("the run settled with the outcome exploded, which Studio does not know"));
+    expect(() => floorRunStateOf({ ...givenOf, run })).toThrow(new Error(`the run settled with the outcome ${outcome}, which Studio does not know`));
+  });
+
+  it("settles with error and its reason when the floor lost the worker", () => {
+    const run = runView({ outcome: "error", reason: "the floor lost the worker", finishedAt: settledAt });
+
+    expect(floorRunStateOf({ ...givenOf, run })).toMatchObject({ status: "settled", ending: { outcome: "error", reason: "the floor lost the worker" } });
   });
 
   it("settles with cancelled and its reason when the floor cancelled the run", () => {
