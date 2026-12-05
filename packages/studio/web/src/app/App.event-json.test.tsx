@@ -8,7 +8,7 @@ import { DIGEST_SERVICE_COLLECTION, EVIDENCE_SERVICE_COLLECTION } from "../../..
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
 import { startServiceLine, withScratchWorkspace as withServiceWorkspace } from "./service-run-page.fixtures";
-import { findWaitingReview, inspectorTab, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { answerInInspector, findWaitingReview, inspectorTab, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -308,6 +308,35 @@ describe("App waiting visit answer with its Event JSON", () => {
       await userEvent.click(within(inspector).getByRole("radio", { name: "File on disk" }));
 
       await waitFor(() => expect(evidenceOf()).toBe("<blob hash of evidence>"));
+    });
+  }, 20_000);
+});
+
+const REJECTING_PUBLISH_COLLECTION = DIGEST_SERVICE_COLLECTION.map((file) => {
+  const withOutcome = file.text.replace("      - approved\n", "      - approved\n      - rejected\n");
+  const text = withOutcome.replace("    - from: publish\n      to: done", "    - from: publish\n      to: build\n      on: rejected\n      iteration_max: 3\n    - from: publish\n      to: done");
+
+  return { ...file, text };
+});
+
+describe("App Fill from on a waiting service visit", () => {
+  it("shows success and digest abc123 in the 003-build-2 event JSON when the 001-build-1 answer is filled over typed text", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace, { realFloor: true, collection: REJECTING_PUBLISH_COLLECTION });
+      const firstInspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      await userEvent.type(within(firstInspector).getByRole("textbox", { name: "digest" }), "abc123");
+      await userEvent.click(within(firstInspector).getByRole("button", { name: "Send as the worker" }));
+      await screen.findByRole("row", { name: /^002-publish-1.*waiting/ });
+      await answerInInspector("rejected", {}, "Visit 2, publish");
+      await screen.findByRole("row", { name: /^003-build-2.*waiting/ });
+      const inspector = await screen.findByRole("complementary", { name: "Visit 3, build" });
+      fireEvent.change(await within(inspector).findByRole("textbox", { name: "Event JSON" }), { target: { value: "unrelated text" } });
+      const earlier = await within(inspector).findByRole("combobox", { name: "Fill from" });
+      await userEvent.selectOptions(earlier, within(earlier).getAllByRole("option")[0]);
+      await userEvent.click(within(inspector).getByRole("button", { name: "Fill" }));
+      const { payload } = JSON.parse(within(inspector).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value);
+
+      expect(payload.report).toMatchObject({ outcome: "success", produced: { digest: "abc123" } });
     });
   }, 20_000);
 });

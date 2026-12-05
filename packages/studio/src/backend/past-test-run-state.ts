@@ -28,17 +28,25 @@ async function stateIn(folder: string): Promise<TestRunState> {
 }
 
 async function visitFilesIn(folder: string): Promise<{ records: Record<string, VisitRecord>; needs: Record<string, Record<string, string>> }> {
-  const ids = await readdir(join(folder, "visits")).catch(() => []);
-  const found = await Promise.all(
-    ids.map(async (id) => {
-      const [record, inputs] = await Promise.all([readVisitRecord(visitFolderOf(folder, id)), readVisitInputs(folder, id)]);
-
-      return { id, record, inputs };
-    }),
-  );
+  const ids = await visitIdsIn(folder);
+  const [records, inputs] = await Promise.all([recordsOf(folder, ids), Promise.all(ids.map((id) => readVisitInputs(folder, id)))]);
 
   return {
-    records: Object.fromEntries(found.flatMap(({ record }) => (record === null ? [] : [[record.id, record]]))),
-    needs: Object.fromEntries(found.map(({ id, inputs }) => [id, inputs])),
+    records: Object.fromEntries(records.map((record) => [record.id, record])),
+    needs: Object.fromEntries(ids.map((id, index) => [id, inputs[index]])),
   };
+}
+
+export async function visitRecordsIn(folder: string): Promise<VisitRecord[]> {
+  return recordsOf(folder, await visitIdsIn(folder));
+}
+
+function visitIdsIn(folder: string): Promise<string[]> {
+  return readdir(join(folder, "visits")).catch(() => []);
+}
+
+async function recordsOf(folder: string, ids: string[]): Promise<VisitRecord[]> {
+  const records = await Promise.all(ids.map((id) => readVisitRecord(visitFolderOf(folder, id))));
+
+  return records.filter((record) => record !== null);
 }
