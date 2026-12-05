@@ -70,15 +70,7 @@ describe("repoUrlOfCheckout", () => {
     expect(await repoUrlOfCheckout(folderNamed("app@work"))).toBe("https://local/checkout/app%40work");
   });
 
-  it("answers the url without the user name and the secret when origin is https://someone:s3cret@github.com/acme/app.git", async () => {
-    expect(await repoUrlOfCheckout(checkoutNamed("with-credentials", "https://someone:s3cret@github.com/acme/app.git"))).toBe("https://github.com/acme/app");
-  });
-
-  it("answers the url without the token when origin is https://s3cret@github.com/acme/app.git", async () => {
-    expect(await repoUrlOfCheckout(checkoutNamed("with-token", "https://s3cret@github.com/acme/app.git"))).toBe("https://github.com/acme/app");
-  });
-
-  it.each([
+  const originForms = [
     { origin: "https://github.com/acme/app.git", expected: "https://github.com/acme/app" },
     { origin: "https://github.com/acme/app", expected: "https://github.com/acme/app" },
     { origin: "https://github.com/acme/app/", expected: "https://github.com/acme/app" },
@@ -90,8 +82,35 @@ describe("repoUrlOfCheckout", () => {
     { origin: "https://git.example.com:8443/acme/app.git", expected: "https://git.example.com/acme/app" },
     { origin: "git://github.com/acme/app.git", expected: "https://github.com/acme/app" },
     { origin: "https://github.com/acme/app.git?ref=main#readme", expected: "https://github.com/acme/app" },
-  ])("answers $expected when origin is $origin", async ({ origin, expected }) => {
+  ];
+
+  it.each(originForms)("answers $expected when origin is $origin", async ({ origin, expected }) => {
     expect(await repoUrlOfCheckout(checkoutNamed("origin-forms", origin))).toBe(expected);
+  });
+
+  const originsWithSecret = [
+    { origin: "https://someone:s3cret@github.com/acme/app.git", expected: "https://github.com/acme/app" },
+    { origin: "https://s3cret@github.com/acme/app.git", expected: "https://github.com/acme/app" },
+    { origin: "user:s3cret@github.com:acme/app.git", expected: "https://github.com/acme/app" },
+    { origin: "s3cret@github.com:acme/app.git", expected: "https://github.com/acme/app" },
+    { origin: "ssh://user:s3cret@github.com/acme/app.git", expected: "https://github.com/acme/app" },
+    { origin: "https://user:s3cret@github.com:8443/acme/app.git", expected: "https://github.com/acme/app" },
+  ];
+
+  it.each(originsWithSecret)("answers $expected without the secret when origin is $origin", async ({ origin, expected }) => {
+    expect(await repoUrlOfCheckout(checkoutNamed("origin-secret", origin))).toBe(expected);
+  });
+
+  it.each([...originForms, ...originsWithSecret])("answers no at sign and no secret when origin is $origin", async ({ origin }) => {
+    expect(await repoUrlOfCheckout(checkoutNamed("origin-clean", origin))).not.toMatch(/@|s3cret/);
+  });
+
+  it("answers the local url of the folder name when the path holds an at sign, origin git@github.com:acme/app@v2.git", async () => {
+    expect(await repoUrlOfCheckout(checkoutNamed("ref-in-path", "git@github.com:acme/app@v2.git"))).toBe("https://local/checkout/ref-in-path");
+  });
+
+  it("answers the local url of the folder name when origin is the unsupported ftp://example.com/acme/app.git", async () => {
+    expect(await repoUrlOfCheckout(checkoutNamed("ftp-origin", "ftp://example.com/acme/app.git"))).toBe("https://local/checkout/ftp-origin");
   });
 
   it("answers the whole path when origin is git@gitlab.example.com:group/sub/app.git", async () => {
