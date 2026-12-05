@@ -1,9 +1,8 @@
 // What a run of one agent station would do, before it is started.
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { StationBody } from "@re-cinq/floor-contracts";
-import { agentCommand, runnableVendors, type AgentCommandInput, type AgentCommandSettings } from "./agent-command.js";
-import { renderPrompt } from "./render-prompt.js";
-import { vendorOf } from "./vendor.js";
+import { agentCommand, renderPrompt, vendorOf, runnableVendors, type AgentCommandSettings } from "@floor/agent-runner";
+import type { Permission } from "../protocol.js";
 import { workspaceOf, type NeedCopy, type NeedLink } from "./workspace.js";
 
 /* eslint-disable @typescript-eslint/naming-convention -- the station file spells these keys in snake_case */
@@ -19,7 +18,7 @@ export interface RunPreviewInput {
   settings: StationSettings;
   fixture: Readonly<Record<string, string>>;
   folder: string;
-  permission: AgentCommandInput["permission"];
+  permission: Permission;
 }
 
 export interface RunPreview {

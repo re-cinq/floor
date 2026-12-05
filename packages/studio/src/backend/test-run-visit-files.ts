@@ -2,7 +2,7 @@
 import { mkdir, open, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import type { RunLine } from "../run/run-process.js";
+import type { RunLine } from "../protocol.js";
 import type { BagEntry } from "../test-run/test-run-state.js";
 import { GIVEN_TEXT_LIMIT, givenOf, transcriptOf, type FileHead, type UnreadableHead } from "../test-run/visit-detail.js";
 import type { GivenNeed } from "../protocol.js";

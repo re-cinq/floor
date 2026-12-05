@@ -43,4 +43,10 @@ describe("agentCommand", () => {
   ])("returns argv for $name", ({ input, argv }) => {
     expect(agentCommand(input)).toEqual(argv);
   });
+
+  it("throws No agent command for vendor gemini when gemini has no builder", () => {
+    expect(() => agentCommand({ vendor: "gemini", settings: {}, prompt: "Fix ENG-1.", permission: "acceptEdits" })).toThrow(
+      new Error("No agent command for vendor gemini"),
+    );
+  });
 });

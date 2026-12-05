@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runCost } from "./run-cost.js";
-import type { RunLine } from "./run-process.js";
+import type { RunLine } from "../protocol.js";
 
 describe("runCost", () => {
   it("states no cost and no duration when the transcript has one assistant line and no result line", () => {

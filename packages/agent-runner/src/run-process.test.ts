@@ -101,6 +101,19 @@ describe("runProcess", () => {
     expect(() => running.cancel()).not.toThrow();
   });
 
+  it("ends with the could-not-start error and no throw when cancel() is called on the missing program floor-no-such-cli-xyz", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "run-process-folder-"));
+    tempDirs.push(folder);
+    const running = runProcess({ command: ["floor-no-such-cli-xyz"], folder, env: {} }, () => {});
+
+    running.cancel();
+
+    expect(await running.done).toEqual({
+      exitCode: null,
+      error: "could not start floor-no-such-cli-xyz: spawn floor-no-such-cli-xyz ENOENT",
+    });
+  });
+
   it(
     "ends with exit code null and 'could not start floor-studio-no-such-agent: spawn floor-studio-no-such-agent ENOENT' when the program is not on PATH",
     async () => {

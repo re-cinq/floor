@@ -1,5 +1,5 @@
 // Finds the final "result" line of an agent's stream-json transcript.
-import type { RunLine } from "./run-process.js";
+import type { RunLine } from "../protocol.js";
 
 export interface ResultLine {
   result?: string;

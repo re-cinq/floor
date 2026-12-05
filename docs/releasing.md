@@ -43,7 +43,7 @@ The npm packages carry a placeholder version on `main`. `scripts/release-version
 
 The chart carries a placeholder too, and no `appVersion`. `helm package --version 1.2.3 --app-version 1.2.3` stamps both, and the `appVersion` is the image tag an install of the chart runs when it names none. A checkout has no `appVersion`, so an install from one must set `version`.
 
-`scripts/check-pack-list.mjs` then reads what each tarball would hold. Every file its `exports` and `bin` name and the license are there, and no test and no source map is. No package depends on a private workspace package (one marked `"private": true`, such as `@floor/agent-runner`) outside its `devDependencies`, and no shipped JavaScript or declaration file (`.js`, `.mjs`, `.cjs`, `.d.ts`, `.d.mts`, `.d.cts`) imports one: a published package that does cannot be installed.
+`scripts/check-pack-list.mjs` then reads what each tarball would hold. Every file its `exports` and `bin` name and the license are there, and no test and no source map is. No package depends on a private workspace package (one marked `"private": true`, such as `@floor/agent-runner`) outside its `devDependencies`, and no shipped JavaScript or declaration file (`.js`, `.mjs`, `.cjs`, `.d.ts`, `.d.mts`, `.d.cts`) imports one: a published package that does cannot be installed. Studio bundles the private code it uses into its own `dist`, so the workflows build every workspace (`npm run build`) before they pack, private ones included.
 
 ## A package's first version
 
