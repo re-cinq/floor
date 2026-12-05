@@ -13,5 +13,9 @@ export function bagOfRun(run: TestRun): Record<string, Item> {
 }
 
 export function bagEntriesOf(run: TestRun): BagEntry[] {
-  return Object.entries(bagOfRun(run)).map(([name, { kind, ref, by }]) => ({ name, kind, ref, by }));
+  return entriesOfBag(bagOfRun(run));
+}
+
+export function entriesOfBag(bag: Record<string, Item>): BagEntry[] {
+  return Object.entries(bag).map(([name, { kind, ref, by }]) => ({ name, kind, ref, by }));
 }

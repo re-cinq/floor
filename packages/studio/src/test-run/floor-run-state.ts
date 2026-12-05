@@ -1,0 +1,70 @@
+// The floor's view of a run, its bag and its visits, as the TestRunState Studio's page reads.
+import { enforce } from "@re-cinq/floor-assembly-lines";
+import type { Item, RunView, VisitView } from "@re-cinq/floor-contracts";
+import { entriesOfBag } from "./run-bag.js";
+import { isWaiting, waitingActionsOf } from "./stand-in-actions.js";
+import { nodeAt, type TestLine } from "./test-line.js";
+import type { TestRunEnding, TestRunState } from "./test-run-state.js";
+import type { VisitState } from "./test-visit.js";
+import { visitKindOf } from "./visit-kind.js";
+
+interface FloorRun {
+  run: RunView;
+  bag: Record<string, Item>;
+  visits: VisitView[];
+  line: TestLine;
+  folder: string;
+}
+
+const ENDING_OUTCOMES: Record<string, TestRunEnding["outcome"]> = {
+  success: "finished",
+  iteration_max: "iteration_max",
+  error: "error",
+  failed: "failed",
+  cancelled: "cancelled",
+};
+
+export function floorRunStateOf({ run, bag, visits: views, line, folder }: FloorRun): TestRunState {
+  const visits = views.map((view) => visitStateOf(line, view));
+  const { outcome, reason } = run;
+
+  return {
+    folder,
+    lineId: run.lineId,
+    status: statusOf(outcome, visits),
+    ...(outcome === null ? {} : { ending: endingOf(outcome, reason) }),
+    visits,
+    actions: outcome === null ? waitingActionsOf(line, visits) : {},
+    bag: entriesOfBag(bag),
+  };
+}
+
+function statusOf(outcome: string | null, visits: VisitState[]): TestRunState["status"] {
+  if (outcome !== null) {
+    return "settled";
+  }
+
+  return visits.some(isWaiting) ? "waiting" : "running";
+}
+
+function endingOf(outcome: string, reason: string | null): TestRunEnding {
+  const ending = ENDING_OUTCOMES[outcome];
+  enforce(ending, `the run settled with the outcome ${outcome}, which Studio does not know`);
+
+  return { outcome: ending, ...(reason === null ? {} : { reason }) };
+}
+
+function visitStateOf(line: TestLine, visit: VisitView): VisitState {
+  return {
+    id: visit.id,
+    nodeId: visit.nodeId,
+    iteration: visit.iteration,
+    station: nodeAt(line, visit.nodeId).station ?? null,
+    kind: visitKindOf(line, visit.nodeId),
+    needs: visit.brief.needs,
+    report: visit.report,
+    openedAt: visit.openedAt,
+    ...(visit.worker === null ? {} : { answeredBy: { worker: visit.worker } }),
+    ...(visit.finishedAt === null ? {} : { reportedAt: visit.finishedAt }),
+  };
+}
