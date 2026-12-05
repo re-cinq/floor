@@ -101,6 +101,22 @@ describe("App Mock button on a waiting review visit", () => {
     });
   }, 30_000);
 
+  it("fills whole_diff and {\"ok\":true} on Paste text under Not read by the next station for approved mocked with claude", async () => {
+    await withWaitingReviewAndHarnesses({ claude: [GOOD_REPLY] }, async () => {
+      const form = await openWaitingAnswer("approved");
+      await userEvent.click(await within(form).findByRole("button", { name: "Mock with Claude" }));
+      await within(form).findByRole("status");
+
+      const others = within(form).getByRole("group", { name: "Not read by the next station" });
+
+      expect({
+        mode: within(others).getByRole<HTMLSelectElement>("combobox", { name: "review_mode" }).value,
+        onPaste: within(others).queryByRole("radio", { name: "Paste text", checked: true }) !== null,
+        evidenceText: within(others).getByRole<HTMLTextAreaElement>("textbox", { name: "evidence" }).value,
+      }).toEqual({ mode: "whole_diff", onPaste: true, evidenceText: '{"ok":true}' });
+    });
+  }, 30_000);
+
   it("reads Mocking… and disables the button while claude has not answered", async () => {
     await withWaitingReviewAndSlowClaude(async ({ release }) => {
       const form = await openWaitingAnswer("changes_requested");

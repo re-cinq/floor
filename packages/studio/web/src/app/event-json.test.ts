@@ -4,7 +4,7 @@ import type { ReportField, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
 const reviewFeedback: ReportField = { name: "review_feedback", kind: "value", required: true };
-const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: false };
+const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: true };
 
 const reportWith = (fields: ReportField[]): ReportAction => ({ kind: "report", outcome: "reviewed", fields, others: [] });
 
@@ -83,6 +83,33 @@ describe("exampleEventOf", () => {
     expect(produced).toEqual({ test_evidence: "<blob hash of test_evidence>" });
   });
 
+  it("leaves the optional other output audit_note out of produced when nothing is entered for it", () => {
+    const auditNote: ReportField = { name: "audit_note", kind: "value", required: false };
+    const event = exampleEventOf("visit-1", { kind: "report", outcome: "success", fields: [], others: [auditNote] });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({});
+  });
+
+  it("keeps the placeholder for the required summary when nothing is entered for it", () => {
+    const summary: ReportField = { name: "summary", kind: "value", required: true };
+    const event = exampleEventOf("visit-1", { kind: "report", outcome: "success", fields: [summary], others: [] });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ summary: "" });
+  });
+
+  it("shows the entered text for the optional value field audit_note", () => {
+    const auditNote: ReportField = { name: "audit_note", kind: "value", required: false };
+    const event = exampleEventOf("visit-1", { kind: "report", outcome: "success", fields: [auditNote], others: [] }, { audit_note: "checked" });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ audit_note: "checked" });
+  });
+
   it("leaves produced empty for an outcome with no fields", () => {
     const event = exampleEventOf("visit-1", reportWith([]));
 
@@ -98,6 +125,16 @@ describe("exampleEventOf", () => {
       name: "station_run.reported",
       payload: { visitId: "visit-1", worker: "studio", report: { outcome: "reviewed", produced: {} } },
     });
+  });
+
+  it("leaves the optional other file notes out of produced without a hash and shows it with the hash sha256-cd34", () => {
+    const notes: ReportField = { name: "notes", kind: "file", required: false };
+    const action: ReportAction = { kind: "report", outcome: "shipped", fields: [], others: [notes] };
+
+    const producedOf = (hashes: Record<string, string>) => exampleEventOf("visit-1", action, {}, hashes).payload;
+    const reportedOf = (hashes: Record<string, string>) => producedOf(hashes).report.produced;
+
+    expect({ without: reportedOf({}), withHash: reportedOf({ notes: "sha256-cd34" }) }).toEqual({ without: {}, withHash: { notes: "sha256-cd34" } });
   });
 });
 

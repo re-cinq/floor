@@ -299,3 +299,58 @@ describe("AnswerForm file output", () => {
     }).toEqual({ count: 1, aboveSwitch: true, inForm: true });
   });
 });
+
+describe("AnswerForm other outputs", () => {
+  const docsChanged: ReportField = { name: "docs_changed", kind: "value", required: false, enum: ["yes", "no"] };
+  const notes: ReportField = { name: "notes", kind: "file", required: false };
+  const othersLabel = "Not read by the next station";
+  const actionsWithOthers = (others: ReportField[]): StandInAction[] => [{ kind: "report", outcome: "shipped", fields: [], others }];
+  const renderOthers = (others: ReportField[], reported: unknown[] = []) =>
+    render(<AnswerFormWithAnswer actions={actionsWithOthers(others)} report={(report) => void reported.push(report)} sendEvent={() => undefined} listFolder={undefined} />);
+
+  it("shows no group named Not read by the next station when the report has no others", () => {
+    renderOthers([]);
+
+    expect(screen.queryByRole("group", { name: othersLabel })).toBeNull();
+  });
+
+  it("shows the docs_changed combobox in the group Not read by the next station when docs_changed is an other output", () => {
+    renderOthers([docsChanged]);
+
+    const group = screen.getByRole("group", { name: othersLabel });
+
+    expect(within(group).queryByRole("combobox", { name: "docs_changed" })).not.toBeNull();
+  });
+
+  it("reports docs_changed yes when yes is picked in the others group", async () => {
+    const reported: unknown[] = [];
+    renderOthers([docsChanged], reported);
+
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "docs_changed" }), "yes");
+    await userEvent.click(screen.getByRole("button", { name: "Report shipped" }));
+
+    expect(reported).toEqual([{ outcome: "shipped", produced: { docs_changed: "yes" }, files: {} }]);
+  });
+
+  it("reports the pasted text of the other file notes under files when Paste text is chosen", async () => {
+    const reported: unknown[] = [];
+    renderOthers([notes], reported);
+
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "notes: give it as" })).getByRole("radio", { name: "Paste text" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "notes" }), "Release notes.");
+    await userEvent.click(screen.getByRole("button", { name: "Report shipped" }));
+
+    expect(reported).toEqual([{ outcome: "shipped", produced: {}, files: { notes: { pasted: "Release notes." } } }]);
+  });
+
+  it("puts the group Not read by the next station after the review_mode combobox, which it does not contain", () => {
+    render(<AnswerFormWithAnswer actions={[{ kind: "report", outcome: "shipped", fields: [reviewMode], others: [docsChanged] }]} report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+    const group = screen.getByRole("group", { name: othersLabel });
+    const mode = screen.getByRole("combobox", { name: "review_mode" });
+
+    expect({
+      containsMode: group.contains(mode),
+      isAfterMode: Boolean(mode.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING),
+    }).toEqual({ containsMode: false, isAfterMode: true });
+  });
+});

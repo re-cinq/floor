@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { enteredOfEvent, outputFieldsOf, type EventRead } from "./event-json";
+import { enteredOfEvent, outputFieldsOf, isReport, outputsOf, type EventRead } from "./event-json";
 import { initialSidesOf, type Produced, type Sides, type Side, type StandInAction } from "./stand-in-report";
 
 export interface Answer {
@@ -75,5 +75,5 @@ function actionOf(actions: StandInAction[], outcome: string | undefined): StandI
 }
 
 function fieldsOf(action: StandInAction | undefined) {
-  return action?.kind === "report" ? action.fields : [];
+  return action && isReport(action) ? outputsOf(action) : [];
 }

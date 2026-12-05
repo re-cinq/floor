@@ -3,6 +3,10 @@ import type { Produced, ReportField, StandInAction } from "./stand-in-report";
 
 export type ReportAction = Extract<StandInAction, { kind: "report" }>;
 
+export function outputsOf(action: ReportAction): ReportField[] {
+  return [...action.fields, ...action.others];
+}
+
 export interface ReportedEvent {
   name: "station_run.reported";
   payload: { visitId: string; worker: "studio"; report: { outcome: string; produced: Record<string, string> } };
@@ -21,15 +25,18 @@ export function isReport(action: StandInAction): action is ReportAction {
 }
 
 export function exampleEventOf(floorVisitId: string, action: ReportAction, entered: Produced = {}, hashes: Produced = {}): ReportedEvent {
-  const produced = Object.fromEntries([...action.fields, ...action.others].map((field) => [field.name, valueOf(field, entered, hashes)]));
+  const given = (field: ReportField) => field.required || Boolean(givenOf(field, entered, hashes));
+  const produced = Object.fromEntries(outputsOf(action).filter(given).map((field) => [field.name, valueOf(field, entered, hashes)]));
 
   return { name: "station_run.reported", payload: { visitId: floorVisitId, worker: "studio", report: { outcome: action.outcome, produced } } };
 }
 
-function valueOf(field: ReportField, entered: Produced, hashes: Produced): string {
-  const text = field.kind === "file" ? hashes[field.name] : entered[field.name];
+function givenOf(field: ReportField, entered: Produced, hashes: Produced): string | undefined {
+  return field.kind === "file" ? hashes[field.name] : entered[field.name];
+}
 
-  return text || placeholderOf(field);
+function valueOf(field: ReportField, entered: Produced, hashes: Produced): string {
+  return givenOf(field, entered, hashes) || placeholderOf(field);
 }
 
 function placeholderOf(field: ReportField): string {
@@ -100,7 +107,7 @@ function outcomeRefusalOf(check: EventCheck, outcome: string): string | undefine
 }
 
 export function outputFieldsOf(actions: StandInAction[]): ReportField[] {
-  return actions.flatMap((action) => (action.kind === "report" ? [...action.fields, ...action.others] : []));
+  return actions.flatMap((action) => (isReport(action) ? outputsOf(action) : []));
 }
 
 export function enteredOfEvent(entered: Produced, produced: Produced, outputs: ReportField[]): Produced {
