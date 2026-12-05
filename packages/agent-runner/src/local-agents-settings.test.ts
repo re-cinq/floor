@@ -51,6 +51,25 @@ describe("localAgentsSettingsFrom", () => {
     });
   });
 
+  it("returns defaults when the four optional variables are empty", () => {
+    const env = {
+      ...requiredEnv,
+      FLOOR_CLUSTER_ID: "",
+      FLOOR_LOCAL_AGENTS_ROOT: "",
+      FLOOR_LOCAL_AGENTS_PERMISSION: "",
+      FLOOR_LOCAL_CHECKOUTS: "",
+    };
+
+    expect(localAgentsSettingsFrom(env, cwd)).toEqual({
+      floorUrl: "http://floor.test",
+      token: "secret",
+      clusterId: "local",
+      root: "/work/.floor-agents",
+      permission: "acceptEdits",
+      checkouts: {},
+    });
+  });
+
   it("returns every setting when all variables are set", () => {
     const env = {
       ...requiredEnv,

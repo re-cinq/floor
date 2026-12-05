@@ -81,15 +81,15 @@ describe("local-agents-main", () => {
     TEST_TIMEOUT_MS,
   );
 
-  it(
-    "exits 0 logging stopped when SIGTERM arrives while the floor is unreachable",
-    async () => {
+  it.each(["SIGTERM", "SIGINT"] as const)(
+    "exits 0 logging stopped when %s arrives while the floor is unreachable",
+    async (signal) => {
       const root = mkdtempSync(join(tmpdir(), "local-agents-main-"));
       folders.push(root);
       const entry = startEntry({ ...requiredEnv, FLOOR_CLAIM_IDLE_MS: "50", FLOOR_LOCAL_AGENTS_ROOT: root });
 
       await waitForStderr(entry, "[local-agents] the floor could not be reached; trying again");
-      entry.child.kill("SIGTERM");
+      entry.child.kill(signal);
       const exitCode = await entry.exited;
 
       expect({ exitCode, stdout: entry.output.stdout }).toMatchObject({
