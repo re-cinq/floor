@@ -5,7 +5,7 @@ import { toJsonForm } from "./json-form.js";
 import { canonicalItems, canonicalRepoOrNull } from "./repo-name.js";
 import type { StartRunInput } from "./run-shapes.js";
 import type { PreparedStart } from "./start-line.js";
-import type { Item, Run } from "./types.js";
+import type { Run } from "./types.js";
 
 export function newRun(input: StartRunInput, { input: prepared, lineHash, subjectKey }: PreparedStart, createdAt: Date): Run {
   return {
@@ -14,7 +14,7 @@ export function newRun(input: StartRunInput, { input: prepared, lineHash, subjec
     lineHash,
     repo: canonicalRepoOrNull(input.repo),
     subjectKey,
-    startItems: toJsonForm(canonicalItems(prepared.startItems)) as Record<string, Item>,
+    startItems: toJsonForm(canonicalItems(prepared.startItems)),
     outcome: null,
     reason: null,
     createdAt,

@@ -1,6 +1,7 @@
 // The event queue in memory, for runs with no database: its filters mirror the SQL in events.ts and change with it.
 
 import { nextAttempt } from "./event-retry.js";
+import { toJsonForm } from "./json-form.js";
 import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
 
 export interface MemoryEventState {
@@ -24,11 +25,22 @@ function isReapableEvent(event: FloorEvent, settledAt: Date | null | undefined, 
   return event.runId !== null && !event.name.startsWith("internal.") && settledAt !== undefined && settledAt !== null && settledAt < settledBefore;
 }
 
+function withAnsweredVisit(payload: Record<string, unknown>, visitId: string): Record<string, unknown> {
+  return { ...payload, answeredVisitIds: [...jsonbArrayOf(payload.answeredVisitIds), visitId] };
+}
+
+// Mirrors jsonb `||`: an absent key starts a new array, an array is appended to, any other value becomes the first element.
+function jsonbArrayOf(value: unknown): unknown[] {
+  if (value === undefined) return [];
+
+  return Array.isArray(value) ? value : [value];
+}
+
 function toNewEvent(id: string, input: EnqueueInput, now: Date): FloorEvent {
   return {
     id,
     name: input.name,
-    payload: structuredClone(input.payload),
+    payload: toJsonForm(input.payload),
     dedupeKey: input.dedupeKey ?? null,
     tags: [...(input.tags ?? [])],
     runId: input.runId ?? null,
@@ -244,9 +256,8 @@ export class MemoryEventStore implements EventQueue {
     const event = this.deps.state.events.find((candidate) => candidate.id === id);
 
     if (!event) return;
-    const payload = event.payload as { answeredVisitIds?: string[] };
-
-    event.payload = { ...payload, answeredVisitIds: [...(payload.answeredVisitIds ?? []), visitId] };
+    // An answered event's payload is always an object: the POST /events schema is a z.record and OutsideEvent types it so.
+    event.payload = toJsonForm(withAnsweredVisit(event.payload as Record<string, unknown>, visitId));
   }
 
   async listByRun(runId: string): Promise<FloorEvent[]> {

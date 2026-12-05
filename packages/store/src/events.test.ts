@@ -380,4 +380,19 @@ describeOnEachStore("EventStore.listByRun", ({ events: store }) => {
       "node.done.start",
     ]);
   });
+
+  it("returns the payload without undefined keys and in jsonb key order", async () => {
+    const runId = fakeRunId();
+
+    await store().enqueue({ name: "node.review.start", payload: { zeta: 1, missing: undefined, alpha: { beta: 2, abc: 3 }, id: 4 }, runId });
+
+    const [event] = await store().listByRun(runId);
+
+    const payload = event!.payload as object;
+
+    expect({ text: JSON.stringify(payload), keys: Object.keys(payload) }).toEqual({
+      text: '{"id":4,"zeta":1,"alpha":{"abc":3,"beta":2}}',
+      keys: ["id", "zeta", "alpha"],
+    });
+  });
 });

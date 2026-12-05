@@ -209,6 +209,15 @@ describeOnEachStore("RunStore.openVisit", (harness) => {
     expect(needs.pr_url).toBe("https://github.com/re-cinq/lore/pull/412");
   });
 
+  it("returns the brief with needs in jsonb order, shortest name first", async () => {
+    const { visitId } = await openEntryVisit();
+    const visit = await store().visit(visitId);
+
+    expect(JSON.stringify(visit?.brief)).toEqual(
+      '{"needs":{"pr_url":"https://github.com/re-cinq/lore/pull/412","workspace":"github.com/re-cinq/lore@main@9e1f"},"iteration":1}',
+    );
+  });
+
   it("flattens a git need to its ref, via the node's bind", async () => {
     const { visitId } = await openEntryVisit();
     const visit = await store().visit(visitId);

@@ -1,12 +1,15 @@
 import type { Report } from "./types.js";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
+import { toJsonForm } from "./json-form.js";
 
 export type ReportedFields = { report: Report | null; worker: string | null; finishedAt: Date | null };
 export type ReportWrite = { visitId: string; report: Report; worker?: string; now: Date };
 
+// The incoming report is compared and stored in jsonb's JSON form, so both stores agree.
 export function applyReport(stored: ReportedFields, write: ReportWrite): ReportedFields {
-  if (!stored.report) return { report: write.report, worker: write.worker ?? null, finishedAt: write.now };
-  requireEqualReport(write.visitId, stored.report, write.report);
+  const report = toJsonForm(write.report);
+  if (!stored.report) return { report, worker: write.worker ?? null, finishedAt: write.now };
+  requireEqualReport(write.visitId, stored.report, report);
 
   return { ...stored, worker: stored.worker ?? write.worker ?? null };
 }

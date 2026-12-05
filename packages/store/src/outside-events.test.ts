@@ -232,6 +232,32 @@ describeOnEachStore(
         expect(stamped?.payload).toEqual({ merged: true, answeredVisitIds: [answered.id] });
       });
 
+      it("stamps answeredVisitIds before a payload key longer than 16 bytes, in jsonb key order", async () => {
+        const run = await waitingOnMerge();
+        const payload = { merged: true, aVeryLongPayloadKey: 1 };
+        const posted = await events().enqueue({ name: CLOSED, payload, runId: run.id });
+
+        const [answered] = await outside().answer(run, { id: posted.id, name: CLOSED, payload });
+        const stamped = await events().get(posted.id);
+
+        expect(JSON.stringify(stamped?.payload)).toBe(
+          JSON.stringify({ merged: true, answeredVisitIds: [answered.id], aVeryLongPayloadKey: 1 }),
+        );
+      });
+
+      it("stamps answeredVisitIds after the stale string when the payload already carries one", async () => {
+        const run = await waitingOnMerge();
+        const stale = { merged: true, answeredVisitIds: "stale" };
+        const { id } = await events().enqueue({ name: CLOSED, payload: stale, runId: run.id });
+
+        const answered = await outside().answer(run, { id, name: CLOSED, payload: stale });
+        const stamped = await events().get(id);
+
+        expect(JSON.stringify(stamped?.payload)).toBe(
+          `{"merged":true,"answeredVisitIds":["stale","${answered[0]!.id}"]}`,
+        );
+      });
+
       it("stamps the answering event with both visits when it answers merged and noted", async () => {
         await seed();
         await definitions().put("line", "merge", TWO_WAITERS_LINE);

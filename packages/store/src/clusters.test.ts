@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
-import type { ModelCatalogStatus } from "@re-cinq/floor-contracts";
+import type { ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { CLUSTER_LIVE_MINUTES } from "./agent-presence.js";
 import { AGENT_DEFINITION_CHANGED } from "./clusters.js";
 import { FIXED_NOW, describeOnEachStore, type StoreHarnessWith } from "./store-harness.fixtures.js";
@@ -122,6 +122,33 @@ describeOnEachStore("ClusterStore.liveVersions", (harness) => {
     await harness.clusters().register("east", [], { build: "abc123", subsystem: SUBSYSTEM });
 
     expect(await harness.clusters().liveVersions()).toEqual([{ id: "east", build: "abc123", subsystem: SUBSYSTEM, models: null, lastSeenAt: FIXED_NOW }]);
+  });
+
+  const unordered: { field: "subsystem" | "models"; running: { subsystem: SubsystemVersions } | { models: ModelCatalogStatus }; listed: string }[] = [
+    {
+      field: "subsystem",
+      running: { subsystem: { version: "0.19.0", clis: { opencode: "1.2.0", gemini: "0.62.0", claude: "2.1.311" } } },
+      listed: '{"clis":{"claude":"2.1.311","gemini":"0.62.0","opencode":"1.2.0"},"version":"0.19.0"}',
+    },
+    {
+      field: "models",
+      running: {
+        models: {
+          refreshedAt: "2026-11-28T09:00:00Z",
+          vendors: [{ secretRefs: ["key"], provider: "anthropic", vendor: "claude", models: [{ displayName: "Haiku", id: "claude-haiku-4-5" }], error: "" }],
+        },
+      },
+      listed:
+        '{"vendors":[{"error":"","models":[{"id":"claude-haiku-4-5","displayName":"Haiku"}],"vendor":"claude","provider":"anthropic","secretRefs":["key"]}],"refreshedAt":"2026-11-28T09:00:00Z"}',
+    },
+  ];
+
+  it.each(unordered)("lists the registered $field with its keys in jsonb order", async ({ field, running, listed }) => {
+    await harness.clusters().register("east", [], running);
+
+    const [row] = await harness.clusters().liveVersions();
+
+    expect(JSON.stringify(row[field])).toBe(listed);
   });
 
   it("lists null build and subsystem for a cluster agent that sent neither", async () => {

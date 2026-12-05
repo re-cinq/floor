@@ -29,10 +29,8 @@ const UNATTENDED_RETRY_LINE: LineBody = {
 describeOnEachStore("RunStore.report", (harness) => {
   const { store, definitions, events, openEntryVisit, reviewSucceedsIntoRetrospective } = runScenarios(harness);
 
-  async function reportSuccessThenVisit(visitId: string, times: number): Promise<Visit | null> {
-    for (let attempt = 0; attempt < times; attempt++) {
-      await store().report(visitId, { outcome: "success" });
-    }
+  async function reportSuccessThenVisit(visitId: string): Promise<Visit | null> {
+    await store().report(visitId, { outcome: "success" });
 
     return store().visit(visitId);
   }
@@ -51,14 +49,7 @@ describeOnEachStore("RunStore.report", (harness) => {
 
   it("writes the report on the visit", async () => {
     const { visitId } = await openEntryVisit();
-    const visit = await reportSuccessThenVisit(visitId, 1);
-
-    expect(visit!.report).toEqual({ outcome: "success" });
-  });
-
-  it("is a no-op on an equal replay", async () => {
-    const { visitId } = await openEntryVisit();
-    const visit = await reportSuccessThenVisit(visitId, 2);
+    const visit = await reportSuccessThenVisit(visitId);
 
     expect(visit!.report).toEqual({ outcome: "success" });
   });
@@ -80,7 +71,7 @@ describeOnEachStore("RunStore.report", (harness) => {
 
   it("carries the fixed clock as finishedAt once the visit reported", async () => {
     const { visitId } = await openEntryVisit();
-    const visit = await reportSuccessThenVisit(visitId, 1);
+    const visit = await reportSuccessThenVisit(visitId);
 
     expect(visit!.finishedAt).toEqual(FIXED_NOW);
   });

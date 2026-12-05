@@ -55,8 +55,8 @@ export class MemoryClusterStore implements ClusterRegistry {
       id,
       tags: [...tags],
       build: running.build ?? null,
-      subsystem: structuredClone(running.subsystem ?? null),
-      models: structuredClone(running.models ?? null),
+      subsystem: toJsonForm(running.subsystem ?? null),
+      models: toJsonForm(running.models ?? null),
       lastSeenAt: this.deps.now(),
     };
 
