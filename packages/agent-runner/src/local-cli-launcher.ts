@@ -1,6 +1,6 @@
 // Runs an agent station's CLI on the host and reports as the pod's supervisor does: each JSON line, then how it ended.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { needPathOf, promptParameters, runParameters } from "@re-cinq/floor-assembly-lines";
 import { createVisitClient, visitToken } from "@re-cinq/floor-client";
 import type { NeedSpec, VisitBrief } from "@re-cinq/floor-contracts";
@@ -53,14 +53,18 @@ function orderedPoster(visit: VisitClient, isAborted: () => boolean): Poster {
   };
 }
 
+/** Downloads every file need into the folder; gives the reason the init failed, or nothing when all arrived. */
 async function downloadFileNeeds(visit: VisitClient, brief: VisitBrief, folder: string): Promise<string | undefined> {
   for (const need of brief.needs) {
     if (need.kind !== "file") continue;
-    const blob = await visit.readBlob(need.url).catch(() => null);
-    if (!blob) return need.name;
     const target = fileIn(folder, need);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, blob.bytes);
+    if (!target) return `file need ${need.name} is outside the visit folder`;
+    const blob = await visit.readBlob(need.url).catch(() => null);
+    if (!blob) return `could not fetch file need ${need.name}`;
+    const isWritten = await mkdir(dirname(target), { recursive: true })
+      .then(() => writeFile(target, blob.bytes))
+      .then(() => true, () => false);
+    if (!isWritten) return `could not write file need ${need.name}`;
   }
 
   return undefined;
@@ -69,20 +73,24 @@ async function downloadFileNeeds(visit: VisitClient, brief: VisitBrief, folder: 
 async function postProducedFiles(visit: VisitClient, post: Poster, brief: VisitBrief, folder: string): Promise<void> {
   for (const produce of brief.produces) {
     if (produce.kind !== "file" || produce.from === "output") continue;
-    const bytes = await readFile(fileIn(folder, produce)).catch(() => null);
+    const source = fileIn(folder, produce);
+    const bytes = source ? await readFile(source).catch(() => null) : null;
     if (!bytes) continue;
     const { hash } = await visit.storeBlob(bytes);
     await post(producedFileEvent(produce.name, hash));
   }
 }
 
-/** One rule for where a file need or produce lives: its declared path, or its name, under the visit's folder. */
-function fileIn(folder: string, file: Pick<NeedSpec, "name" | "path">): string {
-  return join(folder, needPathOf(file));
+/** One rule for where a file need or produce lives: its declared path, or its name, under the visit's folder; a path that leaves the folder gives nothing. */
+function fileIn(folder: string, file: Pick<NeedSpec, "name" | "path">): string | undefined {
+  const target = join(folder, needPathOf(file));
+  const isOutside = `${relative(folder, target)}${sep}`.startsWith(`..${sep}`);
+
+  return isOutside ? undefined : target;
 }
 
-function initFailedEvent(needName: string): object {
-  return { kind: "lifecycle", phase: "init", status: "failed", reason: `could not fetch file need ${needName}` };
+function initFailedEvent(reason: string): object {
+  return { kind: "lifecycle", phase: "init", status: "failed", reason };
 }
 
 function producedFileEvent(produceName: string, blobHash: string): object {
@@ -112,10 +120,10 @@ export class LocalCliLauncher implements AgentLauncher {
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));
-    const missingNeed = await downloadFileNeeds(visit, brief, folder);
+    const initFailure = await downloadFileNeeds(visit, brief, folder);
 
-    if (missingNeed !== undefined) {
-      return post(initFailedEvent(missingNeed));
+    if (initFailure !== undefined) {
+      return post(initFailedEvent(initFailure));
     }
 
     const agent = runProcess({ command, folder }, ({ stream, text }) => {

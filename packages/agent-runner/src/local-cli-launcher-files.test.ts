@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VisitBrief } from "@re-cinq/floor-contracts";
 import { describe, expect, it } from "vitest";
@@ -21,9 +22,13 @@ describe("LocalCliLauncher with files", () => {
     expect((bodies()[0] as { prompt: string }).prompt).toBe(`Read ${join(harness.root, "v1", "in/issue.json")}`);
   });
 
-  it.each([404, 500])("posts only the init failure naming the need issue when its blob url answers %i", async (status) => {
+  it.each([
+    ["its blob url answers 404", () => (harness.blobsAnswerWith = 404)],
+    ["its blob url answers 500", () => (harness.blobsAnswerWith = 500)],
+    ["the floor drops the connection for its blob", () => (harness.blobsDropConnection = true)],
+  ])("posts only the init failure could not fetch file need issue when %s", async (scenario, breakBlob) => {
     installFakeClaude({ lines: ['{"type":"never"}'] });
-    harness.blobsAnswerWith = status;
+    breakBlob();
 
     await launch("v1", briefWith({ needs: issueNeed() }));
     await endPosted();
@@ -39,6 +44,17 @@ describe("LocalCliLauncher with files", () => {
     await endPosted();
 
     expect((bodies()[0] as { files: object }).files).toEqual({ "in/issue.json": '{"number":42}' });
+  });
+
+  it("gives the CLI the downloaded text under ..notes/issue.json when the need issue is at that path inside its folder", async () => {
+    installFakeClaude({ printsWhatItSaw: true, reads: ["..notes/issue.json"] });
+    harness.servedBlobs.set("/blobs/sha256-issue", '{"number":42}');
+    const dottedNeed: VisitBrief["needs"] = [{ name: "issue", kind: "file", path: "..notes/issue.json", url: `${harness.floorUrl}/blobs/sha256-issue` }];
+
+    await launch("v1", briefWith({ needs: dottedNeed }));
+    await endPosted();
+
+    expect((bodies()[0] as { files: object }).files).toEqual({ "..notes/issue.json": '{"number":42}' });
   });
 
   it("uploads nothing and posts no file event when the CLI did not write the produce answer", async () => {
@@ -85,5 +101,42 @@ describe("LocalCliLauncher with files", () => {
     await endPosted();
 
     expect(bodies()).toEqual([{ step: 1 }, answerEvent("# Partial"), lifecycleFailed(3)]);
+  });
+
+  it("posts only the init failure and writes nothing outside the visit folder when the need issue has path ../escaped/issue.json", async () => {
+    installFakeClaude({ lines: ['{"type":"never"}'] });
+    harness.servedBlobs.set("/blobs/sha256-issue", "{}");
+    const escapingNeed: VisitBrief["needs"] = [{ name: "issue", kind: "file", path: "../escaped/issue.json", url: `${harness.floorUrl}/blobs/sha256-issue` }];
+
+    await launch("v1", briefWith({ needs: escapingNeed }));
+    await endPosted();
+
+    expect({ bodies: bodies(), escapedExists: existsSync(join(harness.root, "escaped")) }).toEqual({
+      bodies: [{ kind: "lifecycle", phase: "init", status: "failed", reason: "file need issue is outside the visit folder" }],
+      escapedExists: false,
+    });
+  });
+
+  it("uploads nothing and posts no file event when the produce answer has path ../secret.txt of an existing file", async () => {
+    installFakeClaude();
+    writeFileSync(join(harness.root, "secret.txt"), "secret");
+    const escapingProduce = { name: "answer", kind: "file", path: "../secret.txt" } as const;
+
+    await launch("v1", briefWith({ produces: [escapingProduce] }));
+    await endPosted();
+
+    expect({ uploads: harness.uploads, bodies: bodies() }).toEqual({ uploads: [], bodies: [LIFECYCLE_SUCCEEDED] });
+  });
+
+  it("posts only the init failure could not write file need issue when in is a plain file in the visit folder", async () => {
+    installFakeClaude({ lines: ['{"type":"never"}'] });
+    harness.servedBlobs.set("/blobs/sha256-issue", "{}");
+    mkdirSync(join(harness.root, "v1"));
+    writeFileSync(join(harness.root, "v1", "in"), "not a folder");
+
+    await launch("v1", briefWith({ needs: issueNeed() }));
+    await endPosted();
+
+    expect(bodies()).toEqual([{ kind: "lifecycle", phase: "init", status: "failed", reason: "could not write file need issue" }]);
   });
 });

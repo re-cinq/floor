@@ -41,6 +41,7 @@ export interface LauncherHarness {
   servedBlobs: Map<string, string>;
   answerWith: number;
   blobsAnswerWith: number | undefined;
+  blobsDropConnection: boolean;
   firstAnswerWith: number | undefined;
   firstAnswerDelayMs: number;
   floorUrl: string;
@@ -91,6 +92,7 @@ function newRig(tempDirs: string[]): Rig {
     servedBlobs: new Map(),
     answerWith: DEFAULT_ANSWER,
     blobsAnswerWith: undefined,
+    blobsDropConnection: false,
     firstAnswerWith: undefined,
     firstAnswerDelayMs: 0,
     floorUrl: "",
@@ -128,6 +130,7 @@ function resetRig(rig: Rig): void {
   rig.servedBlobs.clear();
   rig.answerWith = DEFAULT_ANSWER;
   rig.blobsAnswerWith = undefined;
+  rig.blobsDropConnection = false;
   rig.firstAnswerWith = undefined;
   rig.firstAnswerDelayMs = 0;
   rig.root = rig.tempDir("launcher-root-");
@@ -137,15 +140,23 @@ function resetRig(rig: Rig): void {
 function answerFloor(rig: Rig, request: IncomingMessage, response: ServerResponse): void {
   const chunks: Buffer[] = [];
   request.on("data", (chunk: Buffer) => chunks.push(chunk));
-  request.on("end", () => {
-    const blobAnswer = answerToBlobRequest(rig, request.method, request.url ?? "", Buffer.concat(chunks));
-    if (blobAnswer) return void response.writeHead(blobAnswer.status, { "content-type": "application/json" }).end(blobAnswer.body);
-    const visitId = /^\/station-runs\/([^/]+)\/sink$/.exec(request.url ?? "")?.[1] ?? "";
-    const postsBefore = rig.posts.length;
-    rig.posts.push({ visitId, authorization: request.headers.authorization, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
-    const { status, delayMs } = answerToPost(rig, postsBefore);
-    setTimeout(() => response.writeHead(status).end(), delayMs);
-  });
+  request.on("end", () => answerToRequest(rig, request, response, Buffer.concat(chunks)));
+}
+
+function answerToRequest(rig: Rig, request: IncomingMessage, response: ServerResponse, body: Buffer): void {
+  const url = request.url ?? "";
+  if (isDroppedBlobRead(rig, request)) return void request.socket.destroy();
+  const blobAnswer = answerToBlobRequest(rig, request.method, url, body);
+  if (blobAnswer) return void response.writeHead(blobAnswer.status, { "content-type": "application/json" }).end(blobAnswer.body);
+  const visitId = /^\/station-runs\/([^/]+)\/sink$/.exec(url)?.[1] ?? "";
+  const postsBefore = rig.posts.length;
+  rig.posts.push({ visitId, authorization: request.headers.authorization, body: JSON.parse(body.toString("utf8")) });
+  const { status, delayMs } = answerToPost(rig, postsBefore);
+  setTimeout(() => response.writeHead(status).end(), delayMs);
+}
+
+function isDroppedBlobRead(rig: Rig, request: IncomingMessage): boolean {
+  return rig.blobsDropConnection && request.method === "GET" && (request.url ?? "").startsWith("/blobs/");
 }
 
 function answerToPost(rig: Rig, postsBefore: number): { status: number; delayMs: number } {
