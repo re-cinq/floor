@@ -9,7 +9,7 @@ import { bagReaders, type BagReaders } from "./bag.js";
 import type { BlobStorage } from "./blobs.js";
 import type { DefinitionCatalog } from "./definitions.js";
 import type { EventQueue } from "./events.js";
-import { appendToJournal, type JournalEvent, type MemoryJournalState } from "./memory-journal-feed.js";
+import { appendToJournal, type EnteredListener, type JournalEvent, type MemoryJournalState } from "./memory-journal-feed.js";
 import { MemoryRunLock } from "./memory-run-lock.js";
 import { findRun, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
@@ -46,6 +46,8 @@ export interface MemoryRunStoreDeps {
   blobs: BlobStorage;
   records: RecordTrail;
   journal: MemoryJournalState;
+  /** The one way the notifier hears of a journal row or a run started. */
+  onEntered: EnteredListener;
   /** What the metrics read raw: every event's claim and ack, every visit's records. */
   eventState: MemoryEventState;
   recordState: MemoryRecordState;
@@ -86,6 +88,7 @@ export class MemoryRunStore implements RunStore {
     const run = newRun(input, prepared, this.deps.now());
 
     this.deps.state.runs.push({ run, schedule });
+    this.deps.onEntered(run.id, "run_started");
     await announceStart(this.deps.events, run, entry);
 
     return { run: structuredClone(run), joined: false };
@@ -324,7 +327,7 @@ export class MemoryRunStore implements RunStore {
   }
 
   private appendToRunJournal(runId: string, event: JournalEvent): void {
-    appendToJournal(this.deps.journal, runId, event, this.deps.now());
+    appendToJournal(this.deps.journal, runId, event, { enteredAt: this.deps.now(), onEntered: this.deps.onEntered });
   }
 
   /** The one way a visit comes to exist, as the insert into station_runs is: the journal's visit_opened follows it. */

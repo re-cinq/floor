@@ -23,22 +23,31 @@ export function createMemoryJournalState(): MemoryJournalState {
   return { rowsByRun: {} };
 }
 
+export type EnteredListener = (runId: string, kind: string) => void;
+
+/** When a row is entered, and who is told of it. */
+export interface Entering {
+  enteredAt: Date;
+  onEntered: EnteredListener;
+}
+
 export type JournalEvent = Pick<JournalRow, "kind"> & Partial<Pick<JournalRow, "visitId" | "recordKind" | "recordSeq">>;
 
 /** floor_run_feed_append: the next number of the run's own count. */
-export function appendToJournal(state: MemoryJournalState, runId: string, event: JournalEvent, enteredAt: Date): void {
+export function appendToJournal(state: MemoryJournalState, runId: string, event: JournalEvent, { enteredAt, onEntered }: Entering): void {
   const rows = (state.rowsByRun[runId] ??= []);
 
   rows.push({ visitId: null, recordKind: null, recordSeq: null, ...event, seq: rows.length + 1, enteredAt });
+  onEntered(runId, event.kind);
 }
 
 /** The trigger on station_run_records: a record of a visit nobody opened belongs to no run, and a session record is the sink's own note. */
-export function appendRecordsToJournal(state: MemoryJournalState, runOfVisit: (visitId: string) => string | undefined, records: { visitId: string; kind: RecordKind; seq: number }[], enteredAt: Date): void {
+export function appendRecordsToJournal(state: MemoryJournalState, runOfVisit: (visitId: string) => string | undefined, records: { visitId: string; kind: RecordKind; seq: number }[], entering: Entering): void {
   for (const { visitId, kind, seq } of records) {
     const runId = runOfVisit(visitId);
 
     if (runId === undefined || kind === "session") continue;
-    appendToJournal(state, runId, { kind: "record", visitId, recordKind: kind, recordSeq: seq }, enteredAt);
+    appendToJournal(state, runId, { kind: "record", visitId, recordKind: kind, recordSeq: seq }, entering);
   }
 }
 

@@ -4,7 +4,12 @@ import { createPool } from "./pg.js";
 
 export const PROBE_TIMEOUT_MS = 2000;
 
-export class DatabaseProbe {
+export interface ReadinessProbe {
+  reachable(): Promise<boolean>;
+  close(): Promise<void>;
+}
+
+export class DatabaseProbe implements ReadinessProbe {
   private readonly pool: postgres.Pool;
 
   constructor(connectionString: string, timeoutMs: number = PROBE_TIMEOUT_MS) {

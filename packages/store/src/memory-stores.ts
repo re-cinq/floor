@@ -17,6 +17,11 @@ import { OutsideEvents } from "./outside-events.js";
 import { RunJournal } from "./run-journal.js";
 import { SchedulesStore } from "./schedules.js";
 import { MemoryRecordTrail, createMemoryRecordState, type MemoryRecordState } from "./memory-records.js";
+import { MemoryRunNotifier } from "./memory-run-notifier.js";
+import type { RunNotifier } from "./run-notifier.js";
+import type { ReadinessProbe } from "./database-probe.js";
+import type { Lease } from "./lease.js";
+import { createMemoryLeaseSlot, memoryProbe } from "./memory-lease.js";
 import { MemoryRunLock } from "./memory-run-lock.js";
 import { createMemoryRunState, runOfVisit, settledAtOf, type MemoryRunState } from "./memory-run-state.js";
 import { MemoryRunStore } from "./memory-run-store.js";
@@ -47,6 +52,9 @@ export interface MemoryStores {
   outside: () => OutsideEvents;
   schedules: () => SchedulesStore;
   costs: () => CostLedger;
+  notifier: RunNotifier;
+  acquireLease: () => Promise<Lease | null>;
+  probe: ReadinessProbe;
 }
 
 export interface MemoryStoresDeps {
@@ -65,20 +73,18 @@ export function createMemoryStores({ now: defaultNow = () => new Date() }: Memor
     clusters: createMemoryClusterState(),
   };
   const runLock = new MemoryRunLock();
+  const notifier = new MemoryRunNotifier();
   const events = (now = defaultNow) => new MemoryEventStore({ state: state.events, now, settledAt: (runId) => settledAtOf(state.runs, runId) });
   const blobs = () => new MemoryBlobStorage({ state: state.blobs, now: defaultNow, namedBlobs: () => namedBlobs({ runs: state.runs, records: state.records, definitions: state.definitions }) });
   const definitions = () => new MemoryDefinitionCatalog({ state: state.definitions, now: defaultNow });
-  const records = () => new MemoryRecordTrail({ state: state.records, onAppended: (appended) => appendRecordsToJournal(state.journal, (visitId) => runOfVisit(state.runs, visitId), appended, defaultNow()) });
-  const runs = (now = defaultNow) => new MemoryRunStore({ state: state.runs, lock: runLock, now, definitions: definitions(), events: events(now), blobs: blobs(), records: records(), journal: state.journal, eventState: state.events, recordState: state.records, clusterState: state.clusters });
+  const records = () => new MemoryRecordTrail({ state: state.records, onAppended: (appended) => appendRecordsToJournal(state.journal, (visitId) => runOfVisit(state.runs, visitId), appended, { enteredAt: defaultNow(), onEntered: notifier.entered }) });
+  const runs = (now = defaultNow) => new MemoryRunStore({ state: state.runs, lock: runLock, now, definitions: definitions(), events: events(now), blobs: blobs(), records: records(), journal: state.journal, onEntered: notifier.entered, eventState: state.events, recordState: state.records, clusterState: state.clusters });
   const briefs = () => new DispatchBriefs({ runs: runs(), definitions: definitions(), history: new MemoryVisitHistory(state.runs) });
   const journal = () => new RunJournal({ runs: runs(), feed: new MemoryJournalFeed({ journal: state.journal, records: state.records }) });
   const outside = () => new OutsideEvents({ runs: runs(), definitions: definitions(), events: events() });
-
   const schedules = () => new SchedulesStore({ definitions: definitions(), events: events(), now: defaultNow });
-
   const costs = () => new MemoryCostLedger({ runs: state.runs, records: state.records, definitions: state.definitions });
-
   const clusters = (now = defaultNow) => new MemoryClusterStore({ state: state.clusters, now, definitions: definitions(), events: events(now), eventState: state.events });
 
-  return { state, events, blobs, records, definitions, runs, briefs, journal, outside, schedules, costs, clusters };
+  return { state, events, blobs, records, definitions, runs, briefs, journal, outside, schedules, costs, clusters, notifier, acquireLease: createMemoryLeaseSlot(), probe: memoryProbe };
 }
