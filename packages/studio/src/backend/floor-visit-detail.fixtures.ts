@@ -1,11 +1,14 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { createFloorClient, createVisitClient, serviceToken, visitToken, type LineBody, type StationBody, type VisitView } from "@re-cinq/floor-client";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { vi } from "vitest";
 import type { TestLine } from "../test-run/test-line.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
 import { AGENT_LINE_BODY, AGENT_STATION_BODY, postJson, SERVICE_TOKEN, startAgentRun, visitsOf } from "./embedded-floor.fixtures.js";
 
 const WAIT_TIMEOUT_MS = 5000;
+const REQUEST_TIMEOUT_MS = 5000;
 
 export const NOTE = "remember the milk";
 export const MISSING_REF = "sha256-0000000000000000000000000000000000000000000000000000000000000000";
@@ -59,23 +62,68 @@ export async function startReadingRunWith(floor: EmbeddedFloor, doc: Buffer): Pr
   return { visit: await startReadingRun(floor, docRef), docRef };
 }
 
-export async function startAgentVisit(floor: EmbeddedFloor): Promise<VisitView> {
-  return openVisitOf(floor, await startAgentRun(floor));
-}
-
 export async function reportSuccess(floor: EmbeddedFloor, { id, runId }: VisitView): Promise<void> {
   await postJson(floor, "/events", { name: "station_run.reported", payload: { visitId: id, report: { outcome: "success" } }, runId });
 
   await vi.waitFor(async () => enforce((await visitsOf(floor, runId)).find((visit) => visit.id === id)?.report, `still waiting for visit ${id} to report`), { timeout: WAIT_TIMEOUT_MS });
 }
 
-export async function streamToSink(floor: EmbeddedFloor, visitId: string, lines: object[]): Promise<void> {
+export async function startStreamedAgentVisit(floor: EmbeddedFloor, lines: object[]): Promise<VisitView> {
+  const visit = await startAgentVisit(floor);
+
+  await streamToSink(floor, visit.id, lines);
+
+  return visit;
+}
+
+export function stdoutLinesOf(streamed: object[]): { stream: string; text: string }[] {
+  return streamed.map((line) => ({ stream: "stdout", text: JSON.stringify(line) }));
+}
+
+async function startAgentVisit(floor: EmbeddedFloor): Promise<VisitView> {
+  return openVisitOf(floor, await startAgentRun(floor));
+}
+
+async function streamToSink(floor: EmbeddedFloor, visitId: string, lines: object[]): Promise<void> {
   const outcome = await serviceClientOf(floor).stationRuns.brief(visitId);
 
   enforce(outcome.kind === "brief", `visit ${visitId} gave no brief`);
   const visit = createVisitClient({ url: floor.url, token: visitToken(outcome.brief.token), visitId });
 
   for (const line of lines) await visit.sink(line);
+}
+
+export interface CountingRelay {
+  url: string;
+  recordsReads: () => number;
+  stop: () => Promise<void>;
+}
+
+export async function startCountingRelay(floorUrl: string): Promise<CountingRelay> {
+  let recordsReads = 0;
+  const relay = createServer((request, response) => {
+    if (request.method === "GET" && /^\/station-runs\/[^/]+\/records/.test(request.url ?? "")) recordsReads += 1;
+    void forwardGet(floorUrl, request, response);
+  });
+
+  await new Promise<void>((listening) => relay.listen(0, "127.0.0.1", listening));
+
+  return {
+    url: `http://127.0.0.1:${(relay.address() as AddressInfo).port}`,
+    recordsReads: () => recordsReads,
+    stop: () => new Promise<void>((closed) => relay.close(() => closed())),
+  };
+}
+
+async function forwardGet(floorUrl: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const answer = await fetch(`${floorUrl}${request.url ?? "/"}`, {
+    method: request.method,
+    headers: { authorization: request.headers.authorization ?? "" },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  response.writeHead(answer.status, { "content-type": answer.headers.get("content-type") ?? "application/json" });
+  response.end(Buffer.from(await answer.arrayBuffer()));
 }
 
 function serviceClientOf(floor: EmbeddedFloor): ReturnType<typeof createFloorClient> {

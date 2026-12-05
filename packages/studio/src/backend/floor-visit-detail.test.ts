@@ -5,7 +5,7 @@ import type { TestLine } from "../test-run/test-line.js";
 import { GIVEN_TEXT_LIMIT, TRANSCRIPT_LIMIT } from "../test-run/visit-detail.js";
 import { useAgentsRig } from "./embedded-agents.fixtures.js";
 import { readFloorVisitDetail } from "./floor-visit-detail.js";
-import { accessOf, AGENT_TEST_LINE, MISSING_REF, NOTE, READING_STATION, READING_TEST_LINE, reportSuccess, startAgentVisit, startReadingRun, startReadingRunWith, streamToSink } from "./floor-visit-detail.fixtures.js";
+import { accessOf, AGENT_TEST_LINE, MISSING_REF, NOTE, READING_STATION, READING_TEST_LINE, reportSuccess, startCountingRelay, startReadingRun, startReadingRunWith, startStreamedAgentVisit, stdoutLinesOf } from "./floor-visit-detail.fixtures.js";
 
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
 const SMALL_DOC = "the spec";
@@ -90,20 +90,37 @@ describe("readFloorVisitDetail", () => {
   });
 
   it("gives the transcript in order when the agent visit streamed three lines", async () => {
-    const visit = await startAgentVisit(rig.floor);
     const streamed = [{ type: "system", subtype: "init" }, { type: "assistant", message: { content: "reading the diff" } }, { type: "user", message: { content: "ok" } }];
-    await streamToSink(rig.floor, visit.id, streamed);
+    const visit = await startStreamedAgentVisit(rig.floor, streamed);
 
     const { transcript } = await detailOf(visit, AGENT_TEST_LINE);
 
-    expect(transcript).toEqual(streamed.map((line) => ({ stream: "stdout", text: JSON.stringify(line) })));
+    expect(transcript).toEqual(stdoutLinesOf(streamed));
+  });
+
+  it("gives all 120 lines in order when the stream spans three record pages of 50", async () => {
+    const streamed = [...Array(120).keys()].map((turn) => ({ turn, type: "assistant" }));
+    const visit = await startStreamedAgentVisit(rig.floor, streamed);
+
+    const { transcript } = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(transcript).toEqual(stdoutLinesOf(streamed));
+  });
+
+  it("asks for 7 record pages and cuts the transcript at 346 lines when 420 lines of 3030 bytes stream past the limit", async () => {
+    const line = { type: "assistant", text: "x".repeat(3000) };
+    const visit = await startStreamedAgentVisit(rig.floor, Array.from({ length: 420 }, () => line));
+    const relay = await startCountingRelay(rig.floor.url);
+
+    const { transcript, transcriptCut } = await readFloorVisitDetail({ ...accessOf(rig.floor), url: relay.url }, { runId: visit.runId, visitId: visit.id, line: AGENT_TEST_LINE }).finally(relay.stop);
+
+    expect({ recordsReads: relay.recordsReads(), kept: transcript?.length, transcriptCut }).toEqual({ recordsReads: 7, kept: 346, transcriptCut: true });
   });
 
   it("cuts the transcript and marks it cut when the stream passes the transcript limit", async () => {
-    const visit = await startAgentVisit(rig.floor);
     const line = { type: "assistant", text: "x".repeat(60_000) };
     const fitting = Math.floor(TRANSCRIPT_LIMIT / Buffer.byteLength(JSON.stringify(line)));
-    await streamToSink(rig.floor, visit.id, Array.from({ length: fitting + 1 }, () => line));
+    const visit = await startStreamedAgentVisit(rig.floor, Array.from({ length: fitting + 1 }, () => line));
 
     const { transcript, transcriptCut } = await detailOf(visit, AGENT_TEST_LINE);
 

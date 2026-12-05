@@ -7,7 +7,7 @@ import type { GivenNeed, RunLine, VisitDetail } from "../protocol.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import { stationAt, walkGraphOfLine, type TestLine } from "../test-run/test-line.js";
 import { noVisitMessage } from "../test-run/test-run-state.js";
-import { fileHeadOf, givenOf, transcriptOf, visitDetailOf, type FileHead } from "../test-run/visit-detail.js";
+import { fileHeadOf, givenOf, transcriptOf, TRANSCRIPT_LIMIT, visitDetailOf, type FileHead } from "../test-run/visit-detail.js";
 
 type Transcript = { lines: RunLine[]; cut: boolean };
 
@@ -59,7 +59,7 @@ async function readTranscript(client: FloorClient, visitId: string): Promise<Tra
 async function readTurns(client: FloorClient, visitId: string): Promise<string[]> {
   const turns: string[] = [];
 
-  for (let since: number | null = 0; since !== null; ) {
+  for (let since: number | null = 0; since !== null && joinedBytesOf(turns) <= TRANSCRIPT_LIMIT; ) {
     const page = await client.stationRuns.records(visitId, { kind: "turn", since });
 
     turns.push(...page.items.map(({ body }) => JSON.stringify(body)));
@@ -67,4 +67,8 @@ async function readTurns(client: FloorClient, visitId: string): Promise<string[]
   }
 
   return turns;
+}
+
+function joinedBytesOf(turns: readonly string[]): number {
+  return Buffer.byteLength(turns.join("\n"));
 }
