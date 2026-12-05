@@ -12,6 +12,9 @@ export interface AgentCommandInput {
   settings: AgentCommandSettings;
   prompt: string;
   permission: "acceptEdits" | "bypass";
+  writableFolders?: string[];
+  /** Under bypass this adds nothing: bypass already allows everything, and codex refuses a sandbox flag beside its bypass flag. */
+  gitAndGh?: boolean;
 }
 
 type PermissionFlags = Record<AgentCommandInput["permission"], string[]>;
@@ -22,11 +25,20 @@ const permissionFlags: PermissionFlags = {
 };
 
 /** `--setting-sources project`: the person's own settings and hooks stay out of the run, as in the pod, while their login still works (`--bare` would drop it). */
-function claudeCommand({ settings, prompt, permission }: AgentCommandInput): string[] {
+function claudeCommand(input: AgentCommandInput): string[] {
+  const { settings, prompt, permission, writableFolders } = input;
   const disallowedTools = settings.disallowedTools ?? [];
   const maxTurns = settings.maxTurns && settings.maxTurns > 0 ? String(settings.maxTurns) : undefined;
 
-  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...permissionFlags[permission], ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns), "--", prompt];
+  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...permissionFlags[permission], ...claudeGitAndGhFlags(input), ...addDirFlags(writableFolders), ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns), "--", prompt];
+}
+
+function claudeGitAndGhFlags(input: AgentCommandInput): string[] {
+  return grantsGitAndGh(input) ? ["--allowedTools", "Bash(git:*)", "--allowedTools", "Bash(gh:*)"] : [];
+}
+
+function addDirFlags(folders: string[] = []): string[] {
+  return folders.flatMap((folder) => ["--add-dir", folder]);
 }
 
 function optionalFlag(flag: string, value: string | undefined): string[] {
@@ -38,9 +50,19 @@ const codexPermissionFlags: PermissionFlags = {
   bypass: ["--dangerously-bypass-approvals-and-sandbox"],
 };
 
-// Codex governs tools through its sandbox, as agentcore's codex/agent.d does, so it has no max-turns or disallowed-tools flags
-function codexCommand({ settings, prompt, permission }: AgentCommandInput): string[] {
-  return ["codex", "exec", "--json", ...optionalFlag("--model", settings.model), ...codexPermissionFlags[permission], "--", prompt];
+// Codex governs tools through its sandbox, as agentcore's codex/agent.d does, so it has no max-turns or disallowed-tools flags; `--skip-git-repo-check` is always passed because codex refuses to run outside a git repository and a visit's folder is not one
+function codexCommand(input: AgentCommandInput): string[] {
+  const { settings, prompt, permission, writableFolders } = input;
+
+  return ["codex", "exec", "--json", "--skip-git-repo-check", ...optionalFlag("--model", settings.model), ...codexPermissionFlags[permission], ...codexGitAndGhFlags(input), ...addDirFlags(writableFolders), "--", prompt];
+}
+
+function codexGitAndGhFlags(input: AgentCommandInput): string[] {
+  return grantsGitAndGh(input) ? ["--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"] : [];
+}
+
+function grantsGitAndGh({ permission, gitAndGh }: AgentCommandInput): boolean {
+  return gitAndGh === true && permission === "acceptEdits";
 }
 
 const commandBuilders: Partial<Record<Vendor, (input: AgentCommandInput) => string[]>> = {

@@ -46,6 +46,7 @@ The floor's token is `floor-dev-token` unless `.env.local` sets `FLOOR_SERVICE_T
 |---|---|
 | `FLOOR_LOCAL_CHECKOUTS` | `repoUrl=folder` pairs, comma-separated. A git need is linked to its repository's folder and never cloned. A repository with no pair fails the visit |
 | `FLOOR_LOCAL_AGENTS_PERMISSION` | `acceptEdits` (the default) or `bypass` |
+| `FLOOR_LOCAL_AGENTS_GIT_AND_GH=1` | under `acceptEdits`, lets the agent run `git` and `gh`: allowed tools for claude, network access in codex's sandbox. `bypass` already allows both |
 | `FLOOR_LOCAL_AGENTS_ROOT` | where the visit folders go, `.floor-agents` by default |
 | `FLOOR_CLUSTER_ID` | the cluster the local agents register as, `local` by default |
 

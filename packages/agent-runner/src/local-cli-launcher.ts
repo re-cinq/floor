@@ -13,6 +13,7 @@ import { vendorOf } from "./vendor.js";
 export interface LocalCliLauncherOptions {
   root: string;
   permission: "acceptEdits" | "bypass";
+  gitAndGh: boolean;
   /** The local checkout of a repository; the launcher links it and never clones. */
   checkoutOf: (repoUrl: string) => string | undefined;
 }
@@ -36,11 +37,19 @@ function endEvent(ending: ProcessEnding): LifecycleEvent {
   return { kind: "lifecycle", phase: "agent", status, exitCode: ending.exitCode };
 }
 
-function commandFor(brief: VisitBrief, settings: AgentSettings, permission: LocalCliLauncherOptions["permission"], folder: string): string[] {
+function commandFor(brief: VisitBrief, settings: AgentSettings, options: LocalCliLauncherOptions, folder: string): string[] {
   const parameters = { ...runParameters(brief), ...promptParameters(brief.needs, brief.produces, folder) };
   const prompt = renderPrompt(settings.prompt, parameters);
 
-  return agentCommand({ vendor: vendorOf(settings.model ?? ""), settings, prompt, permission });
+  const writableFolders = checkoutsOfGitNeeds(brief.needs, options.checkoutOf);
+
+  return agentCommand({ vendor: vendorOf(settings.model ?? ""), settings, prompt, permission: options.permission, gitAndGh: options.gitAndGh, writableFolders });
+}
+
+function checkoutsOfGitNeeds(needs: NeedSpec[], checkoutOf: LocalCliLauncherOptions["checkoutOf"]): string[] {
+  const gitNeeds = needs.filter((need): need is GitNeed => need.kind === "git");
+
+  return gitNeeds.flatMap((need) => checkoutOf(need.repoUrl) ?? []);
 }
 
 /** Posts one at a time in the order given, and drops what is still queued once the visit is aborted. */
@@ -144,7 +153,7 @@ export class LocalCliLauncher implements AgentLauncher {
     const { settings } = brief;
     if (!settings) throw new Error(`visit ${visitId} has no agent settings`);
     const folder = join(this.options.root, visitId);
-    const command = commandFor(brief, settings, this.options.permission, folder);
+    const command = commandFor(brief, settings, this.options, folder);
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));

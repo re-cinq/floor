@@ -18,6 +18,7 @@ describe("runLocalAgents", () => {
     clusterId: "local",
     root: harness.root,
     permission: "acceptEdits",
+    gitAndGh: false,
     checkouts: {},
     ...overrides,
   });

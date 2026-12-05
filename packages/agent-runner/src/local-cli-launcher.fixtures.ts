@@ -44,6 +44,7 @@ export interface LauncherHarness {
   uploads: string[];
   servedBlobs: Map<string, string>;
   checkouts: Map<string, string>;
+  gitAndGh: boolean;
   answerWith: number;
   blobsAnswerWith: number | undefined;
   blobsDropConnection: boolean;
@@ -98,7 +99,7 @@ function newRig(tempDirs: string[]): Rig {
   const rig: Rig = {
     ...freshFloorState(),
     root: "",
-    launcher: new LocalCliLauncher({ root: "", permission: "acceptEdits", checkoutOf: () => undefined }),
+    launcher: new LocalCliLauncher({ root: "", permission: "acceptEdits", gitAndGh: false, checkoutOf: () => undefined }),
     tempDir,
     installFakeClaude: (cli = {}) => installFakeCli(tempDir("launcher-bin-"), cli),
     briefWith: (overrides = {}) => briefFor(rig.floorUrl, overrides),
@@ -106,7 +107,7 @@ function newRig(tempDirs: string[]): Rig {
     endPosted: () => waitForEndPost(rig),
     endedAgents: () => waitForEndedAgent(rig),
     useLauncher: (permission) => {
-      rig.launcher = new LocalCliLauncher({ root: rig.root, permission, checkoutOf: (repoUrl) => rig.checkouts.get(repoUrl) });
+      rig.launcher = new LocalCliLauncher({ root: rig.root, permission, gitAndGh: rig.gitAndGh, checkoutOf: (repoUrl) => rig.checkouts.get(repoUrl) });
     },
     launch: (visitId, brief) => rig.launcher.launch(visitId, brief),
     abort: (visitId) => rig.launcher.abort(visitId),
@@ -122,6 +123,7 @@ function freshFloorState() {
     uploads: [],
     servedBlobs: new Map<string, string>(),
     checkouts: new Map<string, string>(),
+    gitAndGh: false,
     answerWith: DEFAULT_ANSWER,
     blobsAnswerWith: undefined,
     blobsDropConnection: false,
@@ -147,6 +149,7 @@ function resetRig(rig: Rig): void {
   rig.uploads.length = 0;
   rig.servedBlobs.clear();
   rig.checkouts.clear();
+  rig.gitAndGh = false;
   rig.answerWith = DEFAULT_ANSWER;
   rig.blobsAnswerWith = undefined;
   rig.blobsDropConnection = false;
