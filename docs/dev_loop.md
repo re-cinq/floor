@@ -42,6 +42,8 @@ The floor's token is `floor-dev-token` unless `.env.local` sets `FLOOR_SERVICE_T
 
 `FLOOR_AGENTS=local npm start` swaps the cluster agent for the local agents: the same claim loop, with a launcher that runs each agent visit's CLI on the host, in `.floor-agents/<visit id>`. There is no pod and no minikube, so the floor's public base URL is `http://localhost:<PORT>`. It is for trying a line quickly. The pod path stays the one that matches production.
 
+`Ctrl-C` stops the local agents and with them every agent CLI still running. Nothing more is posted for such a visit, so it stays open at the floor until its deadline.
+
 | setting | what it does |
 |---|---|
 | `FLOOR_LOCAL_CHECKOUTS` | `repoUrl=folder` pairs, comma-separated. A git need is linked to its repository's folder and never cloned. A repository with no pair fails the visit |

@@ -232,7 +232,13 @@ await studio.close();
 - An agent visit that was running when the snapshot was written is failed with "Studio stopped".
 - A port already taken rejects with `the floor port <port> is already in use`, and nothing is left running.
 
-The studio's own test runs do not use it yet: they still run on the test floor described above.
+`startEmbeddedAgents({ floorUrl, serviceToken, root, permission, gitAndGh, checkouts, onWarning })` runs the agent stations of that floor on this machine and returns `{ stop }`. It is the claim loop of `@floor/agent-runner` with its `LocalCliLauncher`, registered as the cluster `local`:
+
+- Each agent visit runs `claude` or `codex` in `<root>/<visit id>`, and what the CLI prints goes to the floor's sink, as from a pod.
+- A floor that cannot be reached or refuses the token is told to `onWarning` as `The local agents could not reach the floor: <why>`, and the loop tries again.
+- `stop()` ends the loop and every agent CLI still running, and resolves when none is left. Such a visit is not reported; the next start fails it with "Studio stopped".
+
+The studio's own test runs use neither yet: they still run on the test floor described above.
 
 Three functions of the backend's source are what a caller that runs more than one station builds on. `readCollectionView(dir, hostKeys)` reads the view of any collection folder, not only the one the studio was started in. `previewOf(collection, request)` works out a node's run against a view it is handed, and `previewFor(context, request)` does the same against the studio's own folder. `startAgentRun(context, previewed, { node, folder })` runs the agent and resolves to `{ run, ended }`, where `ended` is a promise of the same ending the `run.ended` frame carries. `run.start` is `previewFor` followed by `startAgentRun`, so a station runs through one piece of code whoever starts it.
 

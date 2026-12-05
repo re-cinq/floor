@@ -1,4 +1,4 @@
-// The local agents entry: the claim loop beside a LocalCliLauncher, so agent stations run on the host with no cluster.
+// The local agents entry: the claim loop beside a LocalCliLauncher, so agent stations run on the host with no cluster; the loop ending stops the agents in flight.
 import { createVisitClient, visitToken, type FloorClient } from "@re-cinq/floor-client";
 import { runClaimLoop, type ClaimLoopDeps } from "./claim-loop.js";
 import type { LocalAgentsSettings } from "./local-agents-settings.js";
@@ -13,13 +13,14 @@ export interface LocalAgentsDeps {
   onError?: ClaimLoopDeps["onError"];
 }
 
-export function runLocalAgents({ floor, settings, timings, sleep, running, onError }: LocalAgentsDeps): Promise<void> {
+export async function runLocalAgents({ floor, settings, timings, sleep, running, onError }: LocalAgentsDeps): Promise<void> {
   const { clusterId, floorUrl, root, permission, gitAndGh, checkouts } = settings;
+  const launcher = new LocalCliLauncher({ root, permission, gitAndGh, checkoutOf: (repoUrl) => checkouts[repoUrl] });
 
-  return runClaimLoop({
+  await runClaimLoop({
     floor,
     clusterId,
-    launcher: new LocalCliLauncher({ root, permission, gitAndGh, checkoutOf: (repoUrl) => checkouts[repoUrl] }),
+    launcher,
     tags: ["kind:agent", `cluster:${clusterId}`],
     endedVisits: {
       failEnded: ({ visitId, token, reason }) => createVisitClient({ url: floorUrl, token: visitToken(token), visitId }).failEnded(reason),
@@ -30,4 +31,5 @@ export function runLocalAgents({ floor, settings, timings, sleep, running, onErr
     running,
     onError,
   });
+  await launcher.stop();
 }

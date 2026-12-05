@@ -5,12 +5,12 @@ import type { FloorEventView, VisitBrief } from "@re-cinq/floor-contracts";
 import { describe, expect, it, vi } from "vitest";
 import { runLocalAgents } from "./local-agents.js";
 import type { LocalAgentsSettings } from "./local-agents-settings.js";
-import { initFailure, LIFECYCLE_SUCCEEDED, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
+import { initFailure, isAlive, LIFECYCLE_SUCCEEDED, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
 import { callsOf, dispatchOf, fakeFloor, type FakeFloor } from "./testing.js";
 
 describe("runLocalAgents", () => {
   const harness = useLauncherHarness();
-  const { bodies, briefWith, endPosted, installFakeClaude } = harness;
+  const { bodies, briefWith, endPosted, installFakeClaude, pidOf } = harness;
 
   const settingsWith = (overrides: Partial<LocalAgentsSettings> = {}): LocalAgentsSettings => ({
     floorUrl: harness.floorUrl,
@@ -41,6 +41,25 @@ describe("runLocalAgents", () => {
 
   const runOnce = (floor: FakeFloor, settings = settingsWith()): Promise<void> =>
     runLocalAgents({ floor: floor.client, settings, ...oneTick() });
+
+  const runUntilEnded = async (floor: FakeFloor, settings = settingsWith()): Promise<void> => {
+    let isEnded = false;
+    void endPosted().then(() => void (isEnded = true));
+
+    await runLocalAgents({ floor: floor.client, settings, ...runUntil(() => isEnded) });
+  };
+
+  it("leaves the CLI of v1 gone and posts nothing when the loop stops while it lingers", async () => {
+    installFakeClaude({ lingerMs: 3000, savesPid: true });
+    let isStarted = false;
+    void pidOf("v1").then(() => void (isStarted = true));
+
+    await runLocalAgents({ floor: floorDispatching(briefWith()).client, settings: settingsWith(), ...runUntil(() => isStarted) });
+    const pid = await pidOf("v1");
+    await pause(300);
+
+    expect({ isAlive: isAlive(pid), posted: bodies() }).toEqual({ isAlive: false, posted: [] });
+  });
 
   it("fails v1 on the floor with its own token and warns as [local-agents] when its end event was refused", async () => {
     installFakeClaude();
@@ -92,8 +111,7 @@ describe("runLocalAgents", () => {
   it("runs the CLI of the claimed dispatch for v1 in the folder root/v1 and sends its JSON line to the sink", async () => {
     installFakeClaude({ printsWhatItSaw: true });
 
-    await runOnce(floorDispatching(briefWith()));
-    await endPosted();
+    await runUntilEnded(floorDispatching(briefWith()));
 
     expect({ first: bodies()[0], last: bodies().at(-1), sinkVisits: postedVisits() }).toEqual({
       first: expect.objectContaining({ type: "seen", cwd: join(harness.root, "v1") }) as object,
@@ -107,8 +125,7 @@ describe("runLocalAgents", () => {
     writeFileSync(join(checkout, "README.md"), "# App");
     installFakeClaude({ printsWhatItSaw: true, reads: ["repo/README.md"] });
 
-    await runOnce(floorDispatching(briefWith({ needs: repoNeed() })), settingsWith({ checkouts: { [REPO_URL]: checkout } }));
-    await endPosted();
+    await runUntilEnded(floorDispatching(briefWith({ needs: repoNeed() })), settingsWith({ checkouts: { [REPO_URL]: checkout } }));
 
     expect((bodies()[0] as { files: object }).files).toEqual({ "repo/README.md": "# App" });
   });
@@ -116,8 +133,7 @@ describe("runLocalAgents", () => {
   it("gives the CLI the flag --dangerously-skip-permissions when settings.permission is bypass", async () => {
     installFakeClaude({ printsWhatItSaw: true });
 
-    await runOnce(floorDispatching(briefWith()), settingsWith({ permission: "bypass" }));
-    await endPosted();
+    await runUntilEnded(floorDispatching(briefWith()), settingsWith({ permission: "bypass" }));
 
     expect((bodies()[0] as { argv: string[] }).argv).toContain("--dangerously-skip-permissions");
   });

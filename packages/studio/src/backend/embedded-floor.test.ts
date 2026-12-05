@@ -5,11 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
+import { call, LOCAL_HOST, postJson, readJson, SERVICE_TOKEN, startAgentRun, vacantPort, VISIT_TOKEN_SECRET, visitsOf } from "./embedded-floor.fixtures.js";
 
-const HOST = "127.0.0.1";
-const SERVICE_TOKEN = "embedded-service-token";
-const VISIT_TOKEN_SECRET = "embedded-visit-token-secret";
-const REQUEST_TIMEOUT_MS = 5000;
 const AUTOSAVE_SETTLE_MS = 1200;
 
 const holders: Server[] = [];
@@ -17,7 +14,7 @@ const floors: EmbeddedFloor[] = [];
 const folders: string[] = [];
 
 async function holdPort(): Promise<{ port: number; release: () => Promise<void> }> {
-  const holder = createServer().listen(0, HOST);
+  const holder = createServer().listen(0, LOCAL_HOST);
   holders.push(holder);
   await once(holder, "listening");
 
@@ -26,13 +23,6 @@ async function holdPort(): Promise<{ port: number; release: () => Promise<void> 
 
 async function closeServer(server: Server): Promise<void> {
   if (server.listening) await new Promise((resolve) => server.close(resolve));
-}
-
-async function vacantPort(): Promise<number> {
-  const { port, release } = await holdPort();
-  await release();
-
-  return port;
 }
 
 async function tempFolder(): Promise<string> {
@@ -49,14 +39,8 @@ async function startOn(stateFolder: string, port: number, onWarning?: (message: 
   return floor;
 }
 
-function call(floor: EmbeddedFloor, route: string, init: RequestInit = {}, token?: string): Promise<Response> {
-  const authorization = token ? { authorization: `Bearer ${token}` } : undefined;
-
-  return fetch(`${floor.url}${route}`, { ...init, headers: { ...authorization, ...init.headers }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-}
-
 async function lineIdsOf(floor: EmbeddedFloor): Promise<string[]> {
-  const page = (await (await call(floor, "/assembly-lines", {}, SERVICE_TOKEN)).json()) as { items: Array<{ id: string }> };
+  const page = await readJson<{ items: Array<{ id: string }> }>(floor, "/assembly-lines");
 
   return page.items.map(({ id }) => id);
 }
@@ -93,31 +77,8 @@ async function startFailure(stateFolder: string): Promise<string | null> {
   );
 }
 
-async function startAgentRun(floor: EmbeddedFloor): Promise<string> {
-  const line = { id: "agent-line", entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
-  const station = { id: "worker", kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
-  await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } });
-  await postJson(floor, "/stations", station);
-  await postJson(floor, "/assembly-lines", line);
-  const started = (await postJson(floor, "/assembly-lines/agent-line/start", { startItems: {} })) as { run: { id: string } };
-
-  return started.run.id;
-}
-
-async function postJson(floor: EmbeddedFloor, route: string, body: unknown): Promise<unknown> {
-  const response = await call(floor, route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, SERVICE_TOKEN);
-
-  return response.status === 204 ? null : response.json();
-}
-
-async function visitsOf(floor: EmbeddedFloor, runId: string): Promise<unknown[]> {
-  const page = (await (await call(floor, `/station-runs?run=${runId}`, {}, SERVICE_TOKEN)).json()) as { items: unknown[] };
-
-  return page.items;
-}
-
 async function isListenable(port: number): Promise<boolean> {
-  const probe = createServer().listen(port, HOST);
+  const probe = createServer().listen(port, LOCAL_HOST);
   const [outcome] = await Promise.race([once(probe, "listening"), once(probe, "error")]);
   await closeServer(probe);
 

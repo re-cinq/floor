@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -20,6 +20,7 @@ export interface FakeCli {
   errorLines?: string[];
   exitCode?: number;
   lingerMs?: number;
+  savesPid?: boolean;
   printsWhatItSaw?: boolean;
   writes?: Record<string, string>;
   reads?: string[];
@@ -33,6 +34,16 @@ export const lifecycleFailed = (exitCode: number): object => ({ kind: "lifecycle
 export const REPO_URL = "https://github.com/acme/app";
 export const repoNeed = (path = "repo"): VisitBrief["needs"] => [{ name: "repo", kind: "git", path, repoUrl: REPO_URL, ref: "main", access: "read" }];
 export const initFailure = (reason: string): object => ({ kind: "lifecycle", phase: "init", status: "failed", reason });
+
+export function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const sha256Of = (text: string): string => createHash("sha256").update(text).digest("hex");
 export const pause = (millis: number): Promise<void> => new Promise((passed) => setTimeout(passed, millis));
@@ -63,6 +74,8 @@ export interface LauncherHarness {
   useLauncher: (permission: LocalCliLauncherOptions["permission"]) => void;
   launch: LocalCliLauncher["launch"];
   abort: LocalCliLauncher["abort"];
+  stop: LocalCliLauncher["stop"];
+  pidOf: (visitId: string) => Promise<number>;
   listEnded: LocalCliLauncher["ended"];
 }
 
@@ -111,6 +124,8 @@ function newRig(tempDirs: string[]): Rig {
     },
     launch: (visitId, brief) => rig.launcher.launch(visitId, brief),
     abort: (visitId) => rig.launcher.abort(visitId),
+    stop: () => rig.launcher.stop(),
+    pidOf: (visitId) => waitForPid(join(rig.root, visitId, "pid")),
     listEnded: () => rig.launcher.ended(),
   };
 
@@ -223,7 +238,7 @@ function answerToUpload(rig: Rig, body: Buffer): { status: number; body: string 
 
 function installFakeCli(bin: string, cli: FakeCli): void {
   const { executable = "claude", ...behavior } = cli;
-  const config = { lines: [], errorLines: [], exitCode: 0, lingerMs: 0, printsWhatItSaw: false, writes: {}, reads: [], ...behavior };
+  const config = { lines: [], errorLines: [], exitCode: 0, lingerMs: 0, savesPid: false, printsWhatItSaw: false, writes: {}, reads: [], ...behavior };
   writeFileSync(join(bin, executable), fakeCliScript(config), { mode: 0o755 });
   vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
 }
@@ -233,6 +248,7 @@ function fakeCliScript(config: object): string {
 const fs = require("node:fs");
 const path = require("node:path");
 const config = ${JSON.stringify(config)};
+if (config.savesPid) fs.writeFileSync("pid", String(process.pid));
 const files = Object.fromEntries(config.reads.map((file) => [file, fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null]));
 if (config.printsWhatItSaw) console.log(JSON.stringify({ type: "seen", prompt: process.argv.at(-1), argv: process.argv.slice(2), cwd: process.cwd(), files }));
 Object.entries(config.writes).forEach(([file, text]) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); });
@@ -272,5 +288,14 @@ async function waitForEndedAgent(rig: Rig): Promise<EndedAgent[]> {
     if (agents.length === 0) throw new Error("no ended agent yet");
 
     return agents;
+  });
+}
+
+async function waitForPid(file: string): Promise<number> {
+  return vi.waitFor(() => {
+    const pid = Number(readFileSync(file, "utf8"));
+    if (!pid) throw new Error("pid not saved yet");
+
+    return pid;
   });
 }
