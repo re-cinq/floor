@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createHash } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -225,6 +226,22 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       await waitFor(() => expect(JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence)
         .toBe(`sha256-${createHash("sha256").update(pasted).digest("hex")}`));
+    });
+  }, 20_000);
+
+  it("puts sha256 of the file's bytes in the 001-build-1 event JSON produced evidence when the evidence path names a file holding {\"passed\": 3}", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace, { realFloor: true, collection: EVIDENCE_SERVICE_COLLECTION });
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      const fileText = '{"passed": 3}';
+      const filePath = `${workspace}/evidence.json`;
+      writeFileSync(filePath, fileText);
+      await userEvent.click(within(inspector).getByRole("radio", { name: "File on disk" }));
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence path" }), { target: { value: filePath } });
+      const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
+
+      await waitFor(() => expect(JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence)
+        .toBe(`sha256-${createHash("sha256").update(fileText).digest("hex")}`));
     });
   }, 20_000);
 

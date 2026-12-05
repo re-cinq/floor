@@ -4,13 +4,15 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import WorkerAnswer from "./WorkerAnswer";
-import { useAnswer } from "./use-answer";
+import { useAnswer, type InitialAnswer } from "./use-answer";
 import type { StandInAction } from "./stand-in-report";
 import type { FloorAnswer } from "@/socket/studio-connection";
 
 const floorUrl = "http://127.0.0.1:4100";
 const reviewMode = { name: "review_mode", kind: "value" as const, required: true, enum: ["links_only", "whole_diff"] };
 const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [reviewMode], others: [] }];
+
+const evidenceFile: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [{ name: "evidence", kind: "file", required: true }], others: [] }];
 
 const controls = {
   floorConnection: () => Promise.resolve({ url: floorUrl, token: "secret" }),
@@ -19,8 +21,8 @@ const controls = {
   postToFloor: () => Promise.resolve({ status: 200, body: "" }),
 };
 
-function WorkerAnswerWithAnswer(props: Omit<ComponentProps<typeof WorkerAnswer>, "answer">) {
-  return <WorkerAnswer {...props} answer={useAnswer(props.actions)} />;
+function WorkerAnswerWithAnswer({ initial, ...props }: Omit<ComponentProps<typeof WorkerAnswer>, "answer"> & { initial?: InitialAnswer }) {
+  return <WorkerAnswer {...props} answer={useAnswer(props.actions, initial)} />;
 }
 
 const renderTab = () => render(<WorkerAnswerWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
@@ -94,6 +96,17 @@ describe("WorkerAnswer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reset to the fields" }));
 
     expect(editor().value).toBe(example);
+  });
+
+  it("shows <blob hash of evidence>, says evidence: reading the file and turns Send as the worker off while the picked file is being stored", async () => {
+    const storing = { ...controls, storeBlob: () => new Promise<{ hash: string }>(() => undefined) };
+    render(<WorkerAnswerWithAnswer controls={storing} floorVisitId="visit-1" actions={evidenceFile} nodeId="build" stationId="builder" initial={{ outcome: "reviewed", entered: {}, picked: { evidence: "/work/evidence.json" } }} />);
+
+    await waitFor(() => expect({
+      evidence: JSON.parse(editor().value).payload.report.produced.evidence,
+      status: screen.queryByRole("status")?.textContent,
+      sendDisabled: (screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled,
+    }).toEqual({ evidence: "<blob hash of evidence>", status: "evidence: reading the file", sendDisabled: true }));
   });
 
   it("shows the studio's refusal when Send as the worker is refused", async () => {

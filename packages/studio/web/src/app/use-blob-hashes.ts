@@ -28,20 +28,24 @@ export function blobSourcesOf(fields: ReportField[], sides: Sides, entered: Prod
 }
 
 export function useBlobHashes(fields: ReportField[], { sides, entered, picked }: Pick<Answer, "sides" | "entered" | "picked">, storeBlob: StoreBlob | undefined): BlobHashes {
-  const [found, setFound] = useState<BlobHashes>({ hashes: {}, refusals: [] });
+  const [found, setFound] = useState<{ sourcesKey: string; result: BlobHashes }>();
   const sources = blobSourcesOf(fields, sides, entered, picked);
   const sourcesKey = JSON.stringify(sources);
 
   useEffect(() => {
     let isCurrent = true;
     void settledOf(sources, storeBlob).then((settled) => {
-      if (isCurrent) setFound(blobHashesOf(settled));
+      if (isCurrent) setFound({ sourcesKey, result: blobHashesOf(settled) });
     });
 
     return () => { isCurrent = false; };
   }, [sourcesKey]);
 
-  return found;
+  return found?.sourcesKey === sourcesKey ? found.result : pendingOf(sources);
+}
+
+function pendingOf({ pasted, onDisk }: BlobSources): BlobHashes {
+  return { hashes: {}, refusals: Object.keys({ ...pasted, ...onDisk }).map((name) => `${name}: reading the file`) };
 }
 
 function blobHashesOf(settled: Settled[]): BlobHashes {
