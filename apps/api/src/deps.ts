@@ -25,6 +25,7 @@ import {
   RunJournal,
   SchedulesStore,
   type Lease,
+  type MemoryStores,
   type PgPool,
   type ReadinessProbe,
   type RunNotifier,
@@ -51,6 +52,27 @@ export interface Deps {
   acquireLease: () => Promise<Lease | null>;
   /** Answers /readyz on a connection of its own: close it when the floor stops. */
   databaseProbe: ReadinessProbe;
+}
+
+export function memoryDeps(stores: MemoryStores, config: Config): Deps {
+  return {
+    config,
+    now: stores.now,
+    runs: stores.runs(),
+    definitions: stores.definitions(),
+    clusters: stores.clusters(),
+    events: stores.events(),
+    blobs: stores.blobs(),
+    records: stores.records(),
+    briefs: stores.briefs(),
+    outside: stores.outside(),
+    costs: stores.costs(),
+    schedules: stores.schedules(),
+    journal: stores.journal(),
+    notifier: stores.notifier,
+    acquireLease: stores.acquireLease,
+    databaseProbe: stores.probe,
+  };
 }
 
 export function buildDeps(pool: PgPool, config: Config, now: () => Date = () => new Date()): Deps {
