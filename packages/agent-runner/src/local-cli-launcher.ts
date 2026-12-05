@@ -83,6 +83,7 @@ export class LocalCliLauncher implements AgentLauncher {
     this.running.set(visitId, agent);
     void agent.done.then(async (ending) => {
       await post(endEvent(ending)).catch(() => {
+        if (this.aborted.has(visitId)) return;
         const phase = ending.exitCode === 0 ? "Succeeded" : "Failed";
         this.unreported.set(visitId, { visitId, phase, token: () => Promise.resolve(brief.token) });
       });

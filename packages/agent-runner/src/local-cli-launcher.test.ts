@@ -227,6 +227,19 @@ setTimeout(() => process.exit(config.exitCode), config.lingerMs);
     expect(await launcherUnderTest.ended()).toEqual([]);
   });
 
+  it("lists no visit in ended when it is aborted while its end event is in flight and the floor then answers 503", async () => {
+    installFakeClaude();
+    answerWith = 503;
+    firstAnswerDelayMs = 300;
+
+    await launcherUnderTest.launch("v1", briefWith());
+    await endPosted();
+    await launcherUnderTest.abort("v1");
+    await new Promise((passed) => setTimeout(passed, 600));
+
+    expect(await launcherUnderTest.ended()).toEqual([]);
+  });
+
   it("lists no visit in ended when its end event was posted", async () => {
     installFakeClaude();
 
