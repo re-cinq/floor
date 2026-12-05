@@ -184,7 +184,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Build
-        run: npm run build:studio
+        run: npm run build
 
       # The pack list is the only place where what ships is a fact and not an intention.
       - name: Pack lists carry the packages and nothing else
