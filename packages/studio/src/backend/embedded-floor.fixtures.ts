@@ -1,6 +1,6 @@
 import { createServer } from "node:net";
-import type { VisitView } from "@re-cinq/floor-contracts";
-import type { EmbeddedFloor } from "./embedded-floor.js";
+import type { LineBody, StationBody, VisitView } from "@re-cinq/floor-contracts";
+import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
 
 export const LOCAL_HOST = "127.0.0.1";
 export const SERVICE_TOKEN = "embedded-service-token";
@@ -15,6 +15,10 @@ export async function vacantPort(): Promise<number> {
   await new Promise((closed) => probe.close(closed));
 
   return port;
+}
+
+export async function startFloorIn(stateFolder: string): Promise<EmbeddedFloor> {
+  return startEmbeddedFloor({ stateFolder, port: await vacantPort(), serviceToken: SERVICE_TOKEN, visitTokenSecret: VISIT_TOKEN_SECRET });
 }
 
 export function call(floor: EmbeddedFloor, route: string, init: RequestInit = {}, token?: string): Promise<Response> {
@@ -37,12 +41,13 @@ export async function visitsOf(floor: EmbeddedFloor, runId: string): Promise<Vis
   return (await readJson<{ items: VisitView[] }>(floor, `/station-runs?run=${runId}`)).items;
 }
 
+export const AGENT_LINE_BODY: LineBody = { entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
+export const AGENT_STATION_BODY: StationBody = { kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
+
 export async function startAgentRun(floor: EmbeddedFloor): Promise<string> {
-  const line = { id: "agent-line", entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
-  const station = { id: "worker", kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
   await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { model: "claude-sonnet-4-6", prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } });
-  await postJson(floor, "/stations", station);
-  await postJson(floor, "/assembly-lines", line);
+  await postJson(floor, "/stations", { id: "worker", ...AGENT_STATION_BODY });
+  await postJson(floor, "/assembly-lines", { id: "agent-line", ...AGENT_LINE_BODY });
   const started = await postJson<{ run: { id: string } }>(floor, "/assembly-lines/agent-line/start", { startItems: {} });
 
   return started.run.id;
