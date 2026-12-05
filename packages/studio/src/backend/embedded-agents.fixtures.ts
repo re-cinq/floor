@@ -4,8 +4,8 @@ import { join } from "node:path";
 import type { RunView, VisitView } from "@re-cinq/floor-contracts";
 import { afterEach, beforeEach, vi } from "vitest";
 import { startEmbeddedAgents } from "./embedded-agents.js";
-import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
-import { LOCAL_HOST, readJson, SERVICE_TOKEN, startAgentRun, vacantPort, VISIT_TOKEN_SECRET, visitsOf } from "./embedded-floor.fixtures.js";
+import type { EmbeddedFloor } from "./embedded-floor.js";
+import { LOCAL_HOST, readJson, SERVICE_TOKEN, startAgentRun, startFloorIn, vacantPort, visitsOf } from "./embedded-floor.fixtures.js";
 import { fakeClaudeScratch } from "./studio.fixtures.js";
 
 const IDLE_MS = 20;
@@ -39,7 +39,7 @@ export function useAgentsRig(): AgentsRig {
     rig.root = mkdtempSync(join(tmpdir(), "embedded-agents-root-"));
     scratches.push(rig.root);
     rig.warnings = [];
-    rig.floor = await startEmbeddedFloor({ stateFolder, port: await vacantPort(), serviceToken: SERVICE_TOKEN, visitTokenSecret: VISIT_TOKEN_SECRET });
+    rig.floor = await startFloorIn(stateFolder);
     Object.assign(rig, rigActions(rig, agents, scratches));
   });
 
