@@ -76,6 +76,17 @@ describe("check-pack-list.mjs", () => {
     assert.deepEqual([checked(directory).status, checked(directory).stderr.trim()], [1, "@re-cinq/floor-demo: dist/index.js imports @floor/agent-runner, which is private"]);
   });
 
+  for (const [form, source] of [
+    ["requires", 'const runner = require("@floor/agent-runner");\n'],
+    ["imports bare", 'import "@floor/agent-runner";\n'],
+  ]) {
+    it(`names dist/index.js and @floor/agent-runner when the js ${form} the private package`, () => {
+      const directory = packageWith({}, [{ "dist/index.js": source }]);
+
+      assert.deepEqual([checked(directory).status, checked(directory).stderr.trim()], [1, "@re-cinq/floor-demo: dist/index.js imports @floor/agent-runner, which is private"]);
+    });
+  }
+
   it("passes when only devDependencies names @floor/agent-runner", () => {
     const directory = packageWith({ devDependencies: { "@floor/agent-runner": "*" } }, []);
 
