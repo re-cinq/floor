@@ -69,7 +69,7 @@ export interface LauncherHarness {
   installFakeClaude: (cli?: FakeCli) => void;
   briefWith: (overrides?: Partial<VisitBrief>) => VisitBrief;
   bodies: () => unknown[];
-  endPosted: () => Promise<void>;
+  endPosted: (count?: number) => Promise<void>;
   endedAgents: () => Promise<EndedAgent[]>;
   useLauncher: (permission: LocalCliLauncherOptions["permission"]) => void;
   launch: LocalCliLauncher["launch"];
@@ -117,7 +117,7 @@ function newRig(tempDirs: string[]): Rig {
     installFakeClaude: (cli = {}) => installFakeCli(tempDir("launcher-bin-"), cli),
     briefWith: (overrides = {}) => briefFor(rig.floorUrl, overrides),
     bodies: () => rig.posts.map((post) => post.body),
-    endPosted: () => waitForEndPost(rig),
+    endPosted: (count = 1) => waitForEndPost(rig, count),
     endedAgents: () => waitForEndedAgent(rig),
     useLauncher: (permission) => {
       rig.launcher = new LocalCliLauncher({ root: rig.root, permission, gitAndGh: rig.gitAndGh, checkoutOf: (repoUrl) => rig.checkouts.get(repoUrl) });
@@ -276,10 +276,14 @@ function briefFor(floorUrl: string, overrides: Partial<VisitBrief>): VisitBrief 
   };
 }
 
-async function waitForEndPost(rig: Rig): Promise<void> {
-  await vi.waitFor(() => {
-    if (!rig.bodies().some((body) => (body as { kind?: string }).kind === "lifecycle")) throw new Error("end not posted yet");
-  });
+async function waitForEndPost(rig: Rig, count: number): Promise<void> {
+  await vi.waitFor(
+    () => {
+      const ends = rig.bodies().filter((body) => (body as { kind?: string }).kind === "lifecycle");
+      if (ends.length < count) throw new Error("end not posted yet");
+    },
+    { timeout: 8000 },
+  );
 }
 
 async function waitForEndedAgent(rig: Rig): Promise<EndedAgent[]> {

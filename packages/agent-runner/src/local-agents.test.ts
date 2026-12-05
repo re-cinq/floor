@@ -143,6 +143,18 @@ describe("runLocalAgents", () => {
     });
   });
 
+  it("runs the CLI of v1 in the folder pickedRoot/v1 when picksOfRun holds picks with that root for run-1", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+    const pickedRoot = harness.tempDir("local-agents-picked-root-");
+    const picksOfRun = (runId: string) => (runId === "run-1" ? { root: pickedRoot, permission: "acceptEdits" as const, gitAndGh: false, checkoutOf: () => undefined } : undefined);
+    let isEnded = false;
+    void endPosted().then(() => void (isEnded = true));
+
+    await runLocalAgents({ floor: floorDispatching(briefWith()).client, settings: settingsWith(), picksOfRun, ...runUntil(() => isEnded) });
+
+    expect((bodies()[0] as { cwd: string }).cwd).toEqual(join(pickedRoot, "v1"));
+  });
+
   it("lets the CLI read repo/README.md through the link when settings.checkouts holds https://github.com/acme/app", async () => {
     const checkout = harness.tempDir("local-agents-checkout-");
     writeFileSync(join(checkout, "README.md"), "# App");

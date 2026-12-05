@@ -10,12 +10,16 @@ import { renderPrompt } from "./render-prompt.js";
 import { runProcess, type ProcessEnding, type RunningProcess } from "./run-process.js";
 import { vendorOf } from "./vendor.js";
 
-export interface LocalCliLauncherOptions {
+export interface RunPicks {
   root: string;
   permission: "acceptEdits" | "bypass";
   gitAndGh: boolean;
   /** The local checkout of a repository; the launcher links it and never clones. */
   checkoutOf: (repoUrl: string) => string | undefined;
+}
+
+export interface LocalCliLauncherOptions extends RunPicks {
+  picksOfRun?: (runId: string) => RunPicks | undefined;
 }
 
 interface LifecycleEvent {
@@ -37,7 +41,7 @@ function endEvent(ending: ProcessEnding): LifecycleEvent {
   return { kind: "lifecycle", phase: "agent", status, exitCode: ending.exitCode };
 }
 
-function commandFor(brief: VisitBrief, settings: AgentSettings, options: LocalCliLauncherOptions, folder: string): string[] {
+function commandFor(brief: VisitBrief, settings: AgentSettings, options: RunPicks, folder: string): string[] {
   const parameters = { ...runParameters(brief), ...promptParameters(brief.needs, brief.produces, folder) };
   const prompt = renderPrompt(settings.prompt, parameters);
 
@@ -165,12 +169,13 @@ export class LocalCliLauncher implements AgentLauncher {
   async launch(visitId: string, brief: VisitBrief): Promise<void> {
     const { settings } = brief;
     if (!settings) throw new Error(`visit ${visitId} has no agent settings`);
-    const folder = join(this.options.root, visitId);
-    const command = commandFor(brief, settings, this.options, folder);
+    const picks = this.options.picksOfRun?.(brief.runId) ?? this.options;
+    const folder = join(picks.root, visitId);
+    const command = commandFor(brief, settings, picks, folder);
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));
-    const initFailure = await prepareNeeds(visit, brief, folder, this.options.checkoutOf);
+    const initFailure = await prepareNeeds(visit, brief, folder, picks.checkoutOf);
 
     if (initFailure !== undefined) {
       return post(initFailedEvent(initFailure));
