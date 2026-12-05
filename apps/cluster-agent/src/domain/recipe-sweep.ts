@@ -43,7 +43,7 @@ const VISIT_ID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 const PER_VISIT_NAME = new RegExp(`^${agentNameOf(VISIT_ID_PATTERN)}$`);
 
 /** A visit's own Agent, `floor-<visitId>`, in a phase it will not leave. */
-export function isFinishedVisitAgent(agent: ListedAgent): boolean {
+export function isFinishedVisitAgent(agent: ListedAgent): agent is ListedAgent & { phase: string } {
   return PER_VISIT_NAME.test(agent.name) && FINISHED.has(agent.phase ?? "");
 }
 

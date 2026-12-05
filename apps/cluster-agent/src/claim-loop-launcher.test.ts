@@ -24,6 +24,18 @@ describe("claim loop with a launcher", () => {
     });
   });
 
+  it("fails the abort with the launcher's message and acks nothing when abort rejects with no such agent", async () => {
+    const floor = fakeFloor({ claim: claiming([dispatchOf("e3", "v3", "station_run.abort")]) });
+    const launcher: AgentLauncher = { ...launcherThat(() => Promise.resolve()), abort: () => Promise.reject(new Error("no such agent")) };
+
+    await runLauncherLoop(floor, { launcher });
+
+    expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack) }).toEqual({
+      failed: [["e3", "no such agent"]],
+      acked: [],
+    });
+  });
+
   it("fails an agent_definition.changed event saying this cluster holds no recipes and acks nothing when the loop has no recipe group", async () => {
     const floor = fakeFloor({
       claim: claiming([{ id: "e2", name: "agent_definition.changed", payload: { id: "def-1" } } as unknown as FloorEventView]),

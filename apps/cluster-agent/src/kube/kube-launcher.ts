@@ -81,7 +81,7 @@ export class KubeLauncher implements AgentLauncher {
     return agents.filter(isFinishedVisitAgent).map((agent) => {
       const visitId = visitIdOf(agent.name);
 
-      return { visitId, phase: agent.phase ?? "", completedAt: agent.completedAt, token: async () => tokenOfHeader((await readOnce())[tokenSecretKey(visitId)]) };
+      return { visitId, phase: agent.phase, completedAt: agent.completedAt, token: async () => tokenOfHeader((await readOnce())[tokenSecretKey(visitId)]) };
     });
   }
 

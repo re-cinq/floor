@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
+import { describe, expect, it, vi } from "vitest";
+import { dispatchBrief, fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
 import type { ListedAgent } from "../domain/recipe-sweep.js";
 import { authorizationHeader, KubeLauncher, tokenSecretKey } from "./kube-launcher.js";
 
@@ -13,7 +13,44 @@ function listed(given: Partial<ListedAgent> = {}): ListedAgent {
   return { name: `floor-${VISIT}`, phase: "Succeeded", createdAt: "2026-11-28T11:00:00Z", ...given };
 }
 
+describe("KubeLauncher.launch", () => {
+  it("rejects a brief with no settings and writes no secret key and no resource", async () => {
+    const setKey = vi.fn(() => Promise.resolve());
+    const apply = vi.fn(() => Promise.resolve({ name: "x", created: true }));
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets" });
+
+    const error = await launcher.launch(VISIT, { ...dispatchBrief, settings: null }).catch((failure: Error) => failure.message);
+
+    expect({ error, setKeys: setKey.mock.calls, applied: apply.mock.calls }).toEqual({
+      error: `station run "${VISIT}" dispatched an agent with no settings, so there is no image to run`,
+      setKeys: [],
+      applied: [],
+    });
+  });
+});
+
+describe("KubeLauncher.abort", () => {
+  it("deletes the Agent and resolves when the secret refuses both key deletions", async () => {
+    const deleteAgent = vi.fn(() => Promise.resolve({ name: "x", deleted: true }));
+    const secrets = fakeSecrets({
+      deleteKey: () => Promise.reject(new Error("secret gone")),
+      replaceKeys: () => Promise.reject(new Error("secret gone")),
+    });
+    const launcher = new KubeLauncher({ resources: fakeResources({ delete: deleteAgent }), secrets, secretName: "agent-secrets" });
+
+    await launcher.abort(VISIT);
+
+    expect(deleteAgent.mock.calls).toEqual([[`floor-${VISIT}`]]);
+  });
+});
+
 describe("KubeLauncher.ended", () => {
+  it("resolves the token to null when the launcher has no readKeys", async () => {
+    const ended = await launcherListing([listed()]).ended();
+
+    expect(await Promise.all(ended.map((agent) => agent.token()))).toEqual([null]);
+  });
+
   it("lists none for a finished Agent that is not a visit's, such as one a person started from a recipe", async () => {
     const ended = await launcherListing([listed({ name: "floor-aaaaaaaaaaaa" })]).ended();
 
