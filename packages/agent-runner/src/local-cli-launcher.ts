@@ -142,8 +142,21 @@ function parseJson(text: string): object | undefined {
   }
 }
 
+interface EndedVisit {
+  visitId: string;
+  brief: VisitBrief;
+  visit: VisitClient;
+  post: Poster;
+  folder: string;
+}
+
+interface RunningAgent {
+  cli: RunningProcess;
+  finished: Promise<void>;
+}
+
 export class LocalCliLauncher implements AgentLauncher {
-  private readonly running = new Map<string, RunningProcess>();
+  private readonly running = new Map<string, RunningAgent>();
   private readonly aborted = new Set<string>();
   private readonly unreported = new Map<string, EndedAgent>();
 
@@ -163,31 +176,39 @@ export class LocalCliLauncher implements AgentLauncher {
       return post(initFailedEvent(initFailure));
     }
 
-    const agent = runProcess({ command, folder }, ({ stream, text }) => {
+    const cli = runProcess({ command, folder }, ({ stream, text }) => {
       const event = stream === "stdout" ? parseJson(text) : undefined;
       if (event) void post(event);
     });
-    this.running.set(visitId, agent);
-    void agent.done.then(async (ending) => {
-      await postProducedFiles(visit, post, brief, folder);
-      await post(endEvent(ending)).catch(() => {
-        if (this.aborted.has(visitId)) return;
-        const phase = ending.exitCode === 0 ? "Succeeded" : "Failed";
-        this.unreported.set(visitId, { visitId, phase, token: () => Promise.resolve(brief.token) });
-      });
-      this.running.delete(visitId);
-      this.aborted.delete(visitId);
-    });
+    const finished = cli.done.then((ending) => this.reportEnd({ visitId, brief, visit, post, folder }, ending));
+    this.running.set(visitId, { cli, finished });
+  }
+
+  async stop(): Promise<void> {
+    const agents = [...this.running];
+    await Promise.all(agents.map(([visitId]) => this.abort(visitId)));
+    await Promise.all(agents.map(([, { finished }]) => finished));
   }
 
   async abort(visitId: string): Promise<void> {
     const agent = this.running.get(visitId);
     if (agent) this.aborted.add(visitId);
     this.unreported.delete(visitId);
-    agent?.cancel();
+    agent?.cli.cancel();
   }
 
   async ended(): Promise<EndedAgent[]> {
     return [...this.unreported.values()];
+  }
+
+  private async reportEnd({ visitId, brief, visit, post, folder }: EndedVisit, ending: ProcessEnding): Promise<void> {
+    await postProducedFiles(visit, post, brief, folder);
+    await post(endEvent(ending)).catch(() => {
+      if (this.aborted.has(visitId)) return;
+      const phase = ending.exitCode === 0 ? "Succeeded" : "Failed";
+      this.unreported.set(visitId, { visitId, phase, token: () => Promise.resolve(brief.token) });
+    });
+    this.running.delete(visitId);
+    this.aborted.delete(visitId);
   }
 }

@@ -1,6 +1,6 @@
 # @floor/agent-runner
 
-The claim loop that runs agent stations, with nothing of where they run. It claims `station_run.dispatch`, `station_run.abort` and `agent_definition.changed` events from a floor over HTTP, and hands each one to an `AgentLauncher`. `apps/cluster-agent` runs it with the Kubernetes launcher. Studio will run it with `LocalCliLauncher`. Private to this repository: Studio bundles what it uses into its own `dist`.
+The claim loop that runs agent stations, with nothing of where they run. It claims `station_run.dispatch`, `station_run.abort` and `agent_definition.changed` events from a floor over HTTP, and hands each one to an `AgentLauncher`. `apps/cluster-agent` runs it with the Kubernetes launcher. Studio will run it with `LocalCliLauncher`, beside its embedded floor (`startEmbeddedAgents` in `packages/studio`, not used by the studio yet). Private to this repository: Studio bundles what it uses into its own `dist`.
 
 ## Running an agent CLI on the host
 
@@ -36,8 +36,9 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 - When the CLI ends, every produced file it wrote is uploaded and posted as the supervisor's file event (`produced.<name>`), whatever the exit code. A produce taken `from: "output"` is left to the sink, and one whose path leaves the visit folder is never read. Each file goes on its own: a refused upload or file event skips only that file. Then the supervisor's lifecycle event follows: succeeded on exit 0, failed with the exit code, or failed with the reason the CLI could not start.
 - If the floor refuses that last event, `ended()` lists the visit so the claim loop fails it. The visit's abort forgets it.
 - `abort` stops the CLI and posts nothing more for that visit.
+- `stop` does that for every CLI still running and resolves once each has exited. Nothing is left in `ended()`. It is the local launcher's own, not part of `AgentLauncher`.
 
-`runLocalAgents` runs the claim loop with this launcher: it registers as the cluster in its settings (`local` by default), claims `kind:agent` and `cluster:<id>`, holds no recipes, fails a visit that ended with no report using that visit's token, and logs as `[local-agents]`. `localAgentsSettingsFrom` reads its settings from the environment and refuses a missing floor address or token, an unknown permission, a `FLOOR_LOCAL_AGENTS_GIT_AND_GH` other than `1` or `0`, and a malformed checkout pair. `dist/local-agents-main.js` is the process built from the two, which `FLOOR_AGENTS=local npm start` runs (`docs/dev_loop.md`).
+`runLocalAgents` runs the claim loop with this launcher: it registers as the cluster in its settings (`local` by default), claims `kind:agent` and `cluster:<id>`, holds no recipes, fails a visit that ended with no report using that visit's token, and logs as `[local-agents]`. When the loop ends, or fails, it calls the launcher's `stop`, so its promise resolves only when no agent CLI is left running. `localAgentsSettingsFrom` reads its settings from the environment and refuses a missing floor address or token, an unknown permission, a `FLOOR_LOCAL_AGENTS_GIT_AND_GH` other than `1` or `0`, and a malformed checkout pair. `dist/local-agents-main.js` is the process built from the two, which `FLOOR_AGENTS=local npm start` runs (`docs/dev_loop.md`).
 
 ## The idle backoff and the liveness log
 
@@ -57,6 +58,7 @@ The loop then posts the failure with the visit's own token. Why it is always a f
 
 - `claim-loop-launcher.test.ts`: the loop through a fake launcher and holder.
 - `local-cli-launcher.test.ts`: the local launcher against a fake `claude` on `PATH` and a real HTTP stand-in for the floor.
+- `local-cli-launcher-stop.test.ts`: `stop` with nothing running, with one and two CLIs running, twice, and after a visit that already reported.
 - `claim-loop-failures.test.ts`: a register, a claim, or a launch and its event's fail that reject.
 - `ended-agents.test.ts`, `liveness.test.ts`, `poll-loop.test.ts`, `stoppable.test.ts`: the pure rules.
 - `vendor.test.ts`, `agent-command.test.ts`, `render-prompt.test.ts`, `run-process.test.ts`: running a CLI on the host.
