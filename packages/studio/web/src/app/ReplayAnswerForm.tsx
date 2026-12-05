@@ -3,7 +3,7 @@ import { useAnswer, type InitialAnswer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
 import type { ReportAction } from "./event-json";
 import type { Produced, ReportField, StandInAnswer } from "./stand-in-report";
-import type { TestReadResult } from "@/socket/studio-connection";
+import type { EarlierAnswers, TestReadResult } from "@/socket/studio-connection";
 
 type ReportedVisit = NonNullable<TestReadResult["visits"][number]["report"]>;
 
@@ -14,12 +14,12 @@ export interface Replaying {
   onReplay: (answer: StandInAnswer) => void;
 }
 
-export default function ReplayAnswerForm({ actions, initial, listFolder, onReplay, onCancel }: Replaying & { onCancel: () => void }) {
+export default function ReplayAnswerForm({ actions, initial, listFolder, onReplay, earlier, node, onCancel }: Replaying & { earlier: EarlierAnswers; node: string; onCancel: () => void }) {
   const answer = useAnswer(actions, initial);
 
   return (
     <>
-      <AnswerForm actions={actions} report={onReplay} listFolder={listFolder} answer={answer} verb="Replay with" was={initial} />
+      <AnswerForm actions={actions} report={onReplay} listFolder={listFolder} answer={answer} verb="Replay with" was={initial} earlier={earlier} node={node} />
       <button type="button" onClick={onCancel}>Cancel</button>
     </>
   );

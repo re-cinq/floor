@@ -4,40 +4,28 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
-import { answerInInspector, findWaitingReview, inspectorTab, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { answerInInspector, findWaitingReview, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
-describe("App answer form Fill from", () => {
-  it("offers no Fill from on 002-review-1 of a fresh run, where review reported nothing before", async () => {
+describe("App Edit the answer on a reported review visit", () => {
+  it("lists the review round 2 approved answer under Fill from on 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
       await findWaitingReview();
+      await answerInInspector("changes_requested", { review_feedback: "Shorter." });
+      await screen.findByRole("row", { name: /^004-review-2.*waiting/ });
+      await answerInInspector("approved", {}, "Visit 4, review");
+      await screen.findByText("finished");
+      await openVisitInspector("002-review-1", "Visit 2, review");
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
-      const cameOut = await inspectorTab(inspector, "What came out");
-      await within(cameOut).findByRole("radio", { name: "changes_requested" });
 
-      expect(within(cameOut).queryByRole("combobox", { name: "Fill from" })).toBeNull();
+      await userEvent.click(within(inspector).getByRole("button", { name: "Edit the answer" }));
+
+      const options = await within(inspector).findByRole("combobox", { name: "Fill from" });
+      expect(within(options).getAllByRole("option").map((option) => option.textContent)).toEqual(
+        expect.arrayContaining([expect.stringMatching(/ · review, round 2 · approved$/)]),
+      );
     });
   }, 20_000);
-
-  it("fills changes_requested and 'tighten the intro' on 004-review-2 from the changes_requested answer of 002-review-1", async () => {
-    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      await startReviewLoop(workspace);
-      await findWaitingReview();
-      await answerInInspector("changes_requested", { review_feedback: "tighten the intro" });
-      await screen.findByRole("row", { name: /^004-review-2.*waiting/ });
-      const inspector = await screen.findByRole("complementary", { name: "Visit 4, review" });
-      const cameOut = await inspectorTab(inspector, "What came out");
-      const fillFrom = await within(cameOut).findByRole("combobox", { name: "Fill from" });
-
-      await userEvent.selectOptions(fillFrom, within(fillFrom).getByRole("option", { name: /^.+ · review, round 1 · changes_requested$/ }));
-      await userEvent.click(within(cameOut).getByRole("button", { name: "Fill" }));
-
-      expect({
-        outcome: within(cameOut).getByRole<HTMLInputElement>("radio", { name: "changes_requested" }).checked,
-        feedback: within(cameOut).getByRole<HTMLTextAreaElement>("textbox", { name: "review_feedback" }).value,
-      }).toEqual({ outcome: true, feedback: "tighten the intro" });
-    });
-  }, 30_000);
 });

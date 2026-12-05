@@ -127,7 +127,7 @@ interface OutcomePaneProps {
 }
 
 function OutcomePane({ line, controls, visit, answering, replaying, cameOut }: OutcomePaneProps) {
-  if (replaying) return <ReplayablePane key={visit.id} replaying={replaying} cameOut={cameOut} />;
+  if (replaying) return <ReplayablePane key={visit.id} line={line} controls={controls} visit={visit} replaying={replaying} cameOut={cameOut} />;
   if (!answering) return cameOut(null);
 
   return (
@@ -142,12 +142,21 @@ interface AnswerPageProps {
   answering: Answering;
 }
 
-function ReplayablePane({ replaying, cameOut }: { replaying: Replaying; cameOut: (action: ReactNode) => ReactNode }) {
+interface ReplayablePaneProps {
+  line: string;
+  controls: TestRunControls | undefined;
+  visit: VisitRow;
+  replaying: Replaying;
+  cameOut: (action: ReactNode) => ReactNode;
+}
+
+function ReplayablePane({ line, controls, visit, replaying, cameOut }: ReplayablePaneProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const earlier = useEarlierAnswers(controls, line, visit.nodeId);
   if (!isEditing) return cameOut(<button type="button" onClick={() => setIsEditing(true)}>Edit the answer</button>);
 
   return (
-    <ReplayAnswerForm {...replaying} onCancel={() => setIsEditing(false)} />
+    <ReplayAnswerForm {...replaying} earlier={earlier} node={visit.nodeId} onCancel={() => setIsEditing(false)} />
   );
 }
 
