@@ -17,7 +17,14 @@ export interface UnreadableHead {
   unreadable: string;
 }
 
-export function givenOf(needs: Readonly<Record<string, string>>, bag: readonly BagEntry[], fileHeads: Readonly<Partial<Record<string, FileHead | UnreadableHead>>>): GivenNeed[] {
+/** The head of a file's bytes; `size` is the whole file's when `bytes` holds only its head. */
+export function fileHeadOf(bytes: Uint8Array, size = bytes.length): FileHead {
+  const head = bytes.subarray(0, GIVEN_TEXT_LIMIT);
+
+  return { text: Buffer.from(head).toString("utf8"), size, binary: head.includes(0) };
+}
+
+export function givenOf(needs: Readonly<Record<string, string>>, bag: readonly Pick<BagEntry, "name" | "kind">[], fileHeads: Readonly<Partial<Record<string, FileHead | UnreadableHead>>>): GivenNeed[] {
   return Object.entries(needs).map(([name, ref]) => {
     const { kind } = bag.find((entry) => entry.name === name) ?? { kind: "value" as const };
     const head = fileHeads[name];

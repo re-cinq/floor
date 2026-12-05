@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { RunLine } from "../protocol.js";
 import type { BagEntry } from "../test-run/test-run-state.js";
-import { GIVEN_TEXT_LIMIT, givenOf, transcriptOf, type FileHead, type UnreadableHead } from "../test-run/visit-detail.js";
+import { GIVEN_TEXT_LIMIT, fileHeadOf, givenOf, transcriptOf, type FileHead, type UnreadableHead } from "../test-run/visit-detail.js";
 import type { GivenNeed } from "../protocol.js";
 import type { VisitRecord } from "../test-run/visit-record.js";
 import { parseJsonText } from "./parse-json-text.js";
@@ -105,9 +105,8 @@ async function readFileHead(path: string): Promise<FileHead> {
     const { size } = await file.stat();
     const buffer = Buffer.alloc(GIVEN_TEXT_LIMIT);
     const { bytesRead } = await file.read(buffer, 0, GIVEN_TEXT_LIMIT, 0);
-    const head = buffer.subarray(0, bytesRead);
 
-    return { text: head.toString("utf8"), size, binary: head.includes(0) };
+    return fileHeadOf(buffer.subarray(0, bytesRead), size);
   } finally {
     await file.close();
   }

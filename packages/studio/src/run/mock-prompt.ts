@@ -14,6 +14,7 @@ export function mockPromptOf({ stationDescription, action, given }: MockPromptIn
     outcomeLineOf(action.outcome, action.description),
     "Fields to answer with:",
     ...action.fields.map(fieldLineOf),
+    ...(action.others.length === 0 ? [] : ["Other outputs, read by no later station:", ...action.others.map(fieldLineOf)]),
     "Given to the station:",
     ...given.map(givenLineOf),
     'Put each value field\'s text under "produced" and each file field\'s whole text under "files"; make the content up, only the format is checked.',

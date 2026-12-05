@@ -1,5 +1,6 @@
+import type { ProduceSpec } from "@re-cinq/floor-contracts";
 import { describe, expect, it } from "vitest";
-import { outcomeFieldsOf } from "./outcome-fields.js";
+import { otherOutputsOf, outcomeFieldsOf } from "./outcome-fields.js";
 import type { TestLine } from "./test-line.js";
 import { reviewLoopLine } from "./test-run.fixtures.js";
 
@@ -119,6 +120,22 @@ describe("outcomeFieldsOf", () => {
         description: "What changed since the last draft.",
         enum: ["minor", "major"],
       },
+    ]);
+  });
+});
+
+describe("otherOutputsOf", () => {
+  it("keeps the description, path and enum of unread outputs, and none for one that declares none", () => {
+    const produces: ProduceSpec[] = [
+      { name: "docs_changed", kind: "value", description: "Whether docs changed.", enum: ["yes", "no"] },
+      { name: "report", kind: "file", path: "out/report.json", description: "The full report." },
+      { name: "plain", kind: "value" },
+    ];
+
+    expect(otherOutputsOf(produces, [])).toEqual([
+      { name: "docs_changed", kind: "value", required: false, description: "Whether docs changed.", enum: ["yes", "no"] },
+      { name: "report", kind: "file", required: false, path: "out/report.json", description: "The full report." },
+      { name: "plain", kind: "value", required: false },
     ]);
   });
 });
