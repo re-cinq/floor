@@ -1,6 +1,7 @@
 // The fake floor, kube and secret writer every claim-loop test file drives the loop with, and one tick of it.
 import { vi } from "vitest";
-import { runClaimLoop, type ClaimLoopDeps, type RecipeHolding } from "./claim-loop.js";
+import { runClaimLoop, type ClaimLoopDeps } from "./claim-loop.js";
+import { KubeRecipeHolder, type KubeRecipeHolderDeps } from "./kube/kube-recipe-holder.js";
 import type { AgentLauncher } from "./agent-launcher.js";
 import { DEFAULT_SECRET_NAME, KubeLauncher, type KubeLauncherDeps } from "./kube/kube-launcher.js";
 import type { AgentResourcesApi } from "./kube/agent-resources.js";
@@ -94,7 +95,7 @@ export const dispatchBrief: VisitBrief = {
 };
 
 /** The loop's deps, with the Kubernetes launcher built over the given resources and secrets when no launcher is given. */
-export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher" | "recipes"> & RecipeHolding & {
+export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher" | "recipes"> & KubeRecipeHolderDeps & {
   secrets: SecretKeyWriter;
   secretName?: string;
   readKeys?: KubeLauncherDeps["readKeys"];
@@ -106,7 +107,7 @@ export function runKubeLoop({ secrets, secretName, readKeys, launcher, ...loop }
 
   return runClaimLoop({
     ...rest,
-    recipes: { resources, modelSecretKeys },
+    recipes: new KubeRecipeHolder({ resources, modelSecretKeys }),
     launcher: launcher ?? new KubeLauncher({ resources, secrets, secretName: secretName ?? DEFAULT_SECRET_NAME, modelSecretKeys, readKeys }),
   });
 }
