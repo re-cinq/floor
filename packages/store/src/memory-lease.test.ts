@@ -34,6 +34,17 @@ describe("createMemoryStores lease", () => {
     expect(await second?.isHeld()).toBe(true);
   });
 
+  it("keeps a newer lease held when the first lease is released a second time", async () => {
+    const floor = createMemoryStores();
+    const first = await floor.acquireLease();
+    await first?.release();
+    const second = await floor.acquireLease();
+
+    await first?.release();
+
+    expect({ held: await second?.isHeld(), third: await floor.acquireLease() }).toEqual({ held: true, third: null });
+  });
+
   it("answers true from isHeld for the first acquireLease", async () => {
     const lease = await createMemoryStores().acquireLease();
 

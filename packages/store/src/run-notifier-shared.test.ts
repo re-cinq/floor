@@ -138,6 +138,18 @@ describeOnEachStore(
         { run: runId, kind: "visit_reported" },
       ]);
     });
+
+    it("tells a floor subscriber of a run reopened, by its id and the kind run_reopened", async () => {
+      await runScenarios(harness).seedReviewLine();
+      const runId = await startedRun(harness);
+      await harness.runs().cancel(runId, "not needed");
+      const floor = await listeningToFloor(harness);
+
+      await harness.runs().openVisitByHand(runId, "review", "ana");
+      await until(() => floor.heard.some((notice) => notice.kind === "run_reopened"));
+
+      expect(floor.heard.filter((notice) => notice.kind === "run_reopened")).toEqual([{ run: runId, kind: "run_reopened" }]);
+    });
   },
   { needs: ["runs", "definitions", "records", "notifier"] },
 );
