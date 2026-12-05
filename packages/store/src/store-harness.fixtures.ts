@@ -2,6 +2,8 @@
 import { afterAll, beforeAll, beforeEach, describe } from "vitest";
 import { AssemblyRunStore, type RunStore } from "./assembly-run-store.js";
 import { BlobsStore, type BlobStorage } from "./blobs.js";
+import { ClusterStore, type ClusterRegistry } from "./clusters.js";
+import { CostsStore, type CostLedger } from "./costs.js";
 import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
 import { DispatchBriefs, type BriefSource } from "./dispatch-brief.js";
 import { EventStore, type EventQueue } from "./events.js";
@@ -9,6 +11,7 @@ import { createMemoryStores } from "./memory-stores.js";
 import { PgJournalFeed } from "./journal-feed.js";
 import { OutsideEvents } from "./outside-events.js";
 import { RunJournal } from "./run-journal.js";
+import { SchedulesStore } from "./schedules.js";
 import { PgVisitHistory } from "./visit-history.js";
 import type { PgPool } from "./pg.js";
 import { RecordsStore, type RecordTrail } from "./records.js";
@@ -27,6 +30,9 @@ interface OptionalStores {
   briefs: () => BriefSource;
   journal: () => RunJournal;
   outside: () => OutsideEvents;
+  schedules: () => SchedulesStore;
+  costs: () => CostLedger;
+  clusters: (now?: () => Date) => ClusterRegistry;
 }
 
 export type StoreName = keyof OptionalStores;
@@ -45,6 +51,7 @@ function createPostgresHarness(): StoreHarness {
   let pool: PgPool;
   const runs = (now: () => Date = () => FIXED_NOW) => new AssemblyRunStore({ pool, now });
   const definitions = () => new DefinitionsStore({ connection: pool });
+  const events = () => new EventStore({ connection: pool, now: () => FIXED_NOW });
 
   return {
     name: "postgres",
@@ -52,7 +59,7 @@ function createPostgresHarness(): StoreHarness {
       pool = await openTestPool();
     },
     reset: async () => {
-      await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records restart identity cascade");
+      await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records, clusters restart identity cascade");
     },
     close: () => pool.end(),
     events: (now = () => FIXED_NOW) => new EventStore({ connection: pool, now }),
@@ -62,7 +69,10 @@ function createPostgresHarness(): StoreHarness {
     records: () => new RecordsStore({ pool }),
     briefs: () => new DispatchBriefs({ runs: runs(), definitions: definitions(), history: new PgVisitHistory(pool) }),
     journal: () => new RunJournal({ runs: runs(), feed: new PgJournalFeed(pool) }),
-    outside: () => new OutsideEvents({ runs: runs(), definitions: definitions(), events: new EventStore({ connection: pool, now: () => FIXED_NOW }) }),
+    outside: () => new OutsideEvents({ runs: runs(), definitions: definitions(), events: events() }),
+    schedules: () => new SchedulesStore({ definitions: definitions(), events: events(), now: () => FIXED_NOW }),
+    costs: () => new CostsStore({ connection: pool }),
+    clusters: (now = () => FIXED_NOW) => new ClusterStore({ pool, now }),
   };
 }
 
@@ -84,6 +94,9 @@ function createMemoryHarness(): StoreHarness {
     briefs: () => stores.briefs(),
     journal: () => stores.journal(),
     outside: () => stores.outside(),
+    schedules: () => stores.schedules(),
+    costs: () => stores.costs(),
+    clusters: (now) => stores.clusters(now),
   };
 }
 

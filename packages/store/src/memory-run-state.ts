@@ -40,6 +40,19 @@ export function storedRunOf(state: MemoryRunState, runId: string): StoredRun {
   return stored;
 }
 
+export function runsById(runs: Run[]): Map<string, Run> {
+  return new Map(runs.map((run) => [run.id, run]));
+}
+
+/** Every visit is opened through its run and no run is ever removed, so a visit's run is always there. */
+export function runForVisit(byId: Map<string, Run>, visit: StoredVisit): Run {
+  const run = byId.get(visit.runId);
+
+  enforce(run, `visit "${visit.id}" has no run "${visit.runId}"`);
+
+  return run;
+}
+
 export function visitsOfRun(state: MemoryRunState, runId: string): StoredVisit[] {
   return state.visits.filter((visit) => visit.runId === runId);
 }

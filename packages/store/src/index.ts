@@ -18,7 +18,7 @@ export { InvalidStart } from "./start-args.js";
 export { canonicalRepo } from "./repo-name.js";
 export { RunJournal, type JournalEntry, type JournalPage, type RunJournalDeps } from "./run-journal.js";
 export { LISTENER_NAME, PgRunNotifier, type FloorListener, type FloorNotice, type PgRunNotifierDeps, type RunListener, type RunNotifier } from "./run-notifier.js";
-export { CostsStore, type CostsFilter, type CostsGroupBy, type CostsRow, type CostsStoreDeps } from "./costs.js";
+export { CostsStore, type CostLedger, type CostsFilter, type CostsGroupBy, type CostsRow, type CostsStoreDeps } from "./costs.js";
 export {
   DispatchBriefs,
   type BriefSource,
@@ -91,7 +91,7 @@ export type {
   AgentDefinitionBody,
   ScheduleBody,
 } from "./types.js";
-export { AGENT_DEFINITION_CHANGED, ClusterStore, clusterTag, type ClusterBuild, type ClusterHoldingRow, type ClusterVersionsRow, type ClusterStoreDeps, type RecordedHolding } from "./clusters.js";
+export { AGENT_DEFINITION_CHANGED, ClusterStore, clusterTag, type ClusterRegistry, type ClusterBuild, type ClusterHoldingRow, type ClusterVersionsRow, type ClusterStoreDeps, type RecordedHolding } from "./clusters.js";
 export { CLUSTER_LIVE_MINUTES, presenceState, type AgentPresence, type ClusterPresence, type PresenceState } from "./agent-presence.js";
 export { mergeAgentSettings } from "./resolve.js";
 export { createMemoryStores, type MemoryState, type MemoryStores, type MemoryStoresDeps } from "./memory-stores.js";

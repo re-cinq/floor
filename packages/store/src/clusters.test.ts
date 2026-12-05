@@ -1,183 +1,240 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
-import { AGENT_DEFINITION_CHANGED, ClusterStore } from "./clusters.js";
-import { DefinitionsStore } from "./definitions.js";
-import { EventStore } from "./events.js";
 import type { ModelCatalogStatus } from "@re-cinq/floor-contracts";
-import { setupTestPool } from "./pg-test-pool.js";
+import { CLUSTER_LIVE_MINUTES } from "./agent-presence.js";
+import { AGENT_DEFINITION_CHANGED } from "./clusters.js";
+import { FIXED_NOW, describeOnEachStore, type StoreHarnessWith } from "./store-harness.fixtures.js";
 
-const pool = setupTestPool();
+type ClusterStores = StoreHarnessWith<"clusters" | "definitions">;
+
 const reviewer = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change." } };
 const reviewerReworded = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change, carefully." } };
+const SUBSYSTEM = { version: "0.19.0", clis: { claude: "2.1.311", codex: "0.167.1", gemini: "0.62.0", opencode: "1.2.0" } };
+const MS_PER_MINUTE = 60_000;
 
-beforeEach(async () => {
-  await pool().query("truncate definitions, events, clusters cascade");
-});
-
-const NOW = new Date("2026-11-01T12:00:00Z");
-
-function clusters(): ClusterStore {
-  return new ClusterStore({ pool: pool(), now: () => NOW });
+function seenAgo(milliseconds: number): () => Date {
+  return () => new Date(FIXED_NOW.getTime() - milliseconds);
 }
 
-async function latestReviewer(): Promise<{ hash?: string; createdBy?: string | null }> {
-  const latest = await new DefinitionsStore({ connection: pool() }).latest("agent_definition", "reviewer");
+async function drainChanged(harness: ClusterStores): Promise<Array<{ tags: string[]; payload: unknown }>> {
+  const events = harness.events();
+  const claimed = await events.claim({ names: [AGENT_DEFINITION_CHANGED], tags: ["cluster:east", "cluster:west"], limit: 50, claimedBy: "test" });
+
+  await Promise.all(claimed.map((event) => events.ack(event.id)));
+
+  return claimed.map(({ tags, payload }) => ({ tags, payload }));
+}
+
+async function latestReviewer(harness: ClusterStores): Promise<{ hash?: string; createdBy?: string | null }> {
+  const latest = await harness.definitions().latest("agent_definition", "reviewer");
 
   return { hash: latest?.hash, createdBy: latest?.createdBy };
 }
 
-async function eastEditsReviewerInKube(): Promise<{ hash: string; adopted: boolean }> {
-  await clusters().register("east", []);
-  await clusters().register("west", []);
-  await clusters().putAgentDefinition("reviewer", reviewer);
-  await pool().query("truncate events");
+async function eastEditsReviewerInKube(harness: ClusterStores): Promise<{ hash: string; adopted: boolean }> {
+  const clusters = harness.clusters();
 
-  return clusters().recordHolding("east", "reviewer", reviewerReworded);
+  await clusters.register("east", []);
+  await clusters.register("west", []);
+  await clusters.putAgentDefinition("reviewer", reviewer);
+  await drainChanged(harness);
+
+  return clusters.recordHolding("east", "reviewer", reviewerReworded);
 }
 
-async function changedEvents(): Promise<Array<{ tags: string[]; payload: unknown }>> {
-  const { rows } = await pool().query(`select tags, payload from events where name = $1 order by id`, [AGENT_DEFINITION_CHANGED]);
-
-  return rows;
+function catalogListing(model: string): ModelCatalogStatus {
+  return { refreshedAt: "2026-11-28T09:00:00Z", vendors: [{ vendor: "claude", provider: "anthropic", secretRefs: [], error: "", models: [{ id: model, displayName: model }] }] };
 }
 
-describe("ClusterStore.putAgentDefinition", () => {
+const needs = { needs: ["clusters" as const, "definitions" as const] };
+
+describeOnEachStore("ClusterStore.putAgentDefinition",(harness) => {
   it("writes one agent_definition.changed event per registered cluster, tagged with that cluster", async () => {
-    await clusters().register("east", ["kind:agent"]);
-    await clusters().register("west", ["kind:agent"]);
-    const { hash } = await clusters().putAgentDefinition("reviewer", reviewer);
+    const clusters = harness.clusters();
+    await clusters.register("east", ["kind:agent"]);
+    await clusters.register("west", ["kind:agent"]);
+    const { hash } = await clusters.putAgentDefinition("reviewer", reviewer);
 
-    expect(await changedEvents()).toEqual([
+    expect(await drainChanged(harness)).toEqual([
       { tags: ["cluster:east"], payload: { id: "reviewer", hash } },
       { tags: ["cluster:west"], payload: { id: "reviewer", hash } },
     ]);
   });
 
   it("writes no event when the same body is put again", async () => {
-    await clusters().register("east", []);
-    await clusters().putAgentDefinition("reviewer", reviewer);
-    await pool().query("truncate events");
-    await clusters().putAgentDefinition("reviewer", reviewer);
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.putAgentDefinition("reviewer", reviewer);
+    await drainChanged(harness);
+    await clusters.putAgentDefinition("reviewer", reviewer);
 
-    expect(await changedEvents()).toEqual([]);
+    expect(await drainChanged(harness)).toEqual([]);
   });
 
   it("writes an event again when an older body is put back as the latest", async () => {
-    await clusters().register("east", []);
-    const first = await clusters().putAgentDefinition("reviewer", reviewer);
-    await clusters().putAgentDefinition("reviewer", reviewerReworded);
-    await pool().query("truncate events");
-    await clusters().putAgentDefinition("reviewer", reviewer);
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    const first = await clusters.putAgentDefinition("reviewer", reviewer);
+    await clusters.putAgentDefinition("reviewer", reviewerReworded);
+    await drainChanged(harness);
+    await clusters.putAgentDefinition("reviewer", reviewer);
 
-    expect(await changedEvents()).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash: first.hash } }]);
+    expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash: first.hash } }]);
   });
-});
 
-describe("ClusterStore.register", () => {
+  it("writes no event when no cluster is registered", async () => {
+    await harness.clusters().putAgentDefinition("reviewer", reviewer);
+
+    expect(await drainChanged(harness)).toEqual([]);
+  });
+}, needs);
+
+describeOnEachStore("ClusterStore.register", (harness) => {
   it("queues the latest version of every agent definition the new cluster does not hold", async () => {
-    const { hash } = await clusters().putAgentDefinition("reviewer", reviewer);
-    await clusters().register("east", ["kind:agent"]);
+    const { hash } = await harness.clusters().putAgentDefinition("reviewer", reviewer);
+    await harness.clusters().register("east", ["kind:agent"]);
 
-    expect(await changedEvents()).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash } }]);
+    expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash } }]);
   });
 
   it("queues nothing for a cluster that already holds the latest version", async () => {
-    await clusters().register("east", []);
-    await clusters().putAgentDefinition("reviewer", reviewer);
-    await clusters().recordHolding("east", "reviewer", reviewer);
-    await pool().query("truncate events");
-    await clusters().register("east", []);
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.putAgentDefinition("reviewer", reviewer);
+    await clusters.recordHolding("east", "reviewer", reviewer);
+    await drainChanged(harness);
+    await clusters.register("east", []);
 
-    expect(await changedEvents()).toEqual([]);
+    expect(await drainChanged(harness)).toEqual([]);
   });
-});
 
-const SUBSYSTEM = { version: "0.19.0", clis: { claude: "2.1.311", codex: "0.167.1", gemini: "0.62.0", opencode: "1.2.0" } };
+  it("queues the latest version once when the cluster registers again before claiming it", async () => {
+    const { hash } = await harness.clusters().putAgentDefinition("reviewer", reviewer);
+    await harness.clusters().register("east", []);
+    await harness.clusters().register("east", []);
 
-describe("ClusterStore.liveVersions", () => {
+    expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash } }]);
+  });
+}, needs);
+
+describeOnEachStore("ClusterStore.liveVersions", (harness) => {
   it("lists east with build abc123 and subsystem 0.19.0 after it registers them", async () => {
-    await clusters().register("east", [], { build: "abc123", subsystem: SUBSYSTEM });
+    await harness.clusters().register("east", [], { build: "abc123", subsystem: SUBSYSTEM });
 
-    expect(await clusters().liveVersions()).toEqual([{ id: "east", build: "abc123", subsystem: SUBSYSTEM, models: null, lastSeenAt: NOW }]);
+    expect(await harness.clusters().liveVersions()).toEqual([{ id: "east", build: "abc123", subsystem: SUBSYSTEM, models: null, lastSeenAt: FIXED_NOW }]);
   });
 
   it("lists null build and subsystem for a cluster agent that sent neither", async () => {
-    await clusters().register("east", []);
+    await harness.clusters().register("east", []);
 
-    expect(await clusters().liveVersions()).toEqual([{ id: "east", build: null, subsystem: null, models: null, lastSeenAt: NOW }]);
+    expect(await harness.clusters().liveVersions()).toEqual([{ id: "east", build: null, subsystem: null, models: null, lastSeenAt: FIXED_NOW }]);
   });
 
   it("leaves out a cluster last seen six minutes ago", async () => {
-    await new ClusterStore({ pool: pool(), now: () => new Date(NOW.getTime() - 6 * 60_000) }).register("west", []);
-    await clusters().register("east", []);
+    await harness.clusters(seenAgo(6 * MS_PER_MINUTE)).register("west", []);
+    await harness.clusters().register("east", []);
 
-    expect((await clusters().liveVersions()).map((cluster) => cluster.id)).toEqual(["east"]);
+    expect((await harness.clusters().liveVersions()).map((cluster) => cluster.id)).toEqual(["east"]);
+  });
+
+  it("lists a cluster last seen exactly the live window ago", async () => {
+    await harness.clusters(seenAgo(CLUSTER_LIVE_MINUTES * MS_PER_MINUTE)).register("west", []);
+
+    expect((await harness.clusters().liveVersions()).map((cluster) => cluster.id)).toEqual(["west"]);
+  });
+
+  it("leaves out a cluster last seen one millisecond past the live window", async () => {
+    await harness.clusters(seenAgo(CLUSTER_LIVE_MINUTES * MS_PER_MINUTE + 1)).register("west", []);
+
+    expect(await harness.clusters().liveVersions()).toEqual([]);
+  });
+
+  it("lists nothing when no cluster registered", async () => {
+    expect(await harness.clusters().liveVersions()).toEqual([]);
   });
 
   it("lists east's model catalog refreshed 2026-11-28T09:00:00Z after it registers one", async () => {
-    const models: ModelCatalogStatus = {
-      refreshedAt: "2026-11-28T09:00:00Z",
-      vendors: [
-        {
-          vendor: "claude",
-          provider: "anthropic",
-          secretRefs: ["anthropic-key"],
-          error: "",
-          models: [{ id: "claude-haiku-4-5", displayName: "Claude Haiku 4.5" }],
-        },
-      ],
-    };
-    await clusters().register("east", [], { build: "abc123", subsystem: null, models });
+    const models = catalogListing("claude-haiku-4-5");
+    await harness.clusters().register("east", [], { build: "abc123", subsystem: null, models });
 
-    expect(await clusters().liveVersions()).toMatchObject([{ id: "east", models }]);
+    expect(await harness.clusters().liveVersions()).toMatchObject([{ id: "east", models }]);
   });
-});
+}, needs);
 
-describe("ClusterStore.recordHolding", () => {
+describeOnEachStore("ClusterStore.recordHolding", (harness) => {
   it("records the hash a cluster read back for the latest version, and adopts nothing", async () => {
-    await clusters().register("east", []);
-    const { hash } = await clusters().putAgentDefinition("reviewer", reviewer);
-    const recorded = await clusters().recordHolding("east", "reviewer", reviewer);
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    const { hash } = await clusters.putAgentDefinition("reviewer", reviewer);
+    const recorded = await clusters.recordHolding("east", "reviewer", reviewer);
 
     expect(recorded).toEqual({ hash, adopted: false });
   });
 
   it("answers adopted for a body edited in kube that the floor never stored", async () => {
-    expect(await eastEditsReviewerInKube()).toEqual({ hash: definitionHash(reviewerReworded), adopted: true });
+    expect(await eastEditsReviewerInKube(harness)).toEqual({ hash: definitionHash(reviewerReworded), adopted: true });
   });
 
   it("makes a body edited in east's kube the newest version, created by cluster:east", async () => {
-    await eastEditsReviewerInKube();
+    await eastEditsReviewerInKube(harness);
 
-    expect(await latestReviewer()).toEqual({ hash: definitionHash(reviewerReworded), createdBy: "cluster:east" });
+    expect(await latestReviewer(harness)).toEqual({ hash: definitionHash(reviewerReworded), createdBy: "cluster:east" });
   });
 
   it("sends a body edited in east's kube to both clusters", async () => {
-    await eastEditsReviewerInKube();
+    await eastEditsReviewerInKube(harness);
 
-    expect((await changedEvents()).map((event) => event.tags)).toEqual([["cluster:east"], ["cluster:west"]]);
+    expect((await drainChanged(harness)).map((event) => event.tags)).toEqual([["cluster:east"], ["cluster:west"]]);
   });
 
   it("does not adopt an older version a lagging cluster still holds", async () => {
-    await clusters().register("east", []);
-    await clusters().putAgentDefinition("reviewer", reviewer);
-    const second = await clusters().putAgentDefinition("reviewer", reviewerReworded);
-    const recorded = await clusters().recordHolding("east", "reviewer", reviewer);
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.putAgentDefinition("reviewer", reviewer);
+    const second = await clusters.putAgentDefinition("reviewer", reviewerReworded);
+    const recorded = await clusters.recordHolding("east", "reviewer", reviewer);
 
-    expect({ adopted: recorded.adopted, latest: (await latestReviewer()).hash }).toEqual({ adopted: false, latest: second.hash });
+    expect({ adopted: recorded.adopted, latest: (await latestReviewer(harness)).hash }).toEqual({ adopted: false, latest: second.hash });
   });
-});
 
-describe("ClusterStore.presence", () => {
+  it("keeps one holding per cluster and definition: the second body replaces the first", async () => {
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.recordHolding("east", "reviewer", reviewer);
+    await clusters.recordHolding("east", "reviewer", reviewerReworded);
+
+    expect(await clusters.holdings("reviewer")).toEqual([{ clusterId: "east", hash: definitionHash(reviewerReworded), body: reviewerReworded, appliedAt: FIXED_NOW }]);
+  });
+
+  it("lists holdings by cluster id: east before west, whichever recorded first", async () => {
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.register("west", []);
+    await clusters.recordHolding("west", "reviewer", reviewer);
+    await clusters.recordHolding("east", "reviewer", reviewer);
+
+    expect((await clusters.holdings("reviewer")).map((holding) => holding.clusterId)).toEqual(["east", "west"]);
+  });
+
+  it("refuses a holding from a cluster that never registered, and stores nothing", async () => {
+    const clusters = harness.clusters();
+    const outcome = await clusters.recordHolding("ghost", "reviewer", reviewer).then(() => "recorded", () => "refused");
+
+    expect({ outcome, holdings: await clusters.holdings("reviewer"), latest: await latestReviewer(harness) }).toEqual({ outcome: "refused", holdings: [], latest: { hash: undefined, createdBy: undefined } });
+  });
+}, needs);
+
+describeOnEachStore("ClusterStore.presence", (harness) => {
   it("answers some for reviewer while west still holds the older version", async () => {
-    await clusters().register("east", []);
-    await clusters().register("west", []);
-    await clusters().putAgentDefinition("reviewer", reviewer);
-    await clusters().recordHolding("west", "reviewer", reviewer);
-    const { hash } = await clusters().putAgentDefinition("reviewer", reviewerReworded);
-    await clusters().recordHolding("east", "reviewer", reviewerReworded);
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.register("west", []);
+    await clusters.putAgentDefinition("reviewer", reviewer);
+    await clusters.recordHolding("west", "reviewer", reviewer);
+    const { hash } = await clusters.putAgentDefinition("reviewer", reviewerReworded);
+    await clusters.recordHolding("east", "reviewer", reviewerReworded);
 
-    expect(await clusters().presence()).toEqual({
+    expect(await clusters.presence()).toEqual({
       reviewer: {
         state: "some",
         modelAvailable: "unverified",
@@ -190,40 +247,82 @@ describe("ClusterStore.presence", () => {
     });
   });
 
-  it("serves the body each cluster read back out of its kube", async () => {
-    await clusters().register("east", []);
-    await clusters().putAgentDefinition("reviewer", reviewer);
-    await clusters().recordHolding("east", "reviewer", reviewer);
+  it("answers none with no clusters for reviewer when no cluster registered", async () => {
+    const { hash } = await harness.clusters().putAgentDefinition("reviewer", reviewer);
 
-    expect(await clusters().holdings("reviewer")).toEqual([
-      { clusterId: "east", hash: definitionHash(reviewer), body: reviewer, appliedAt: expect.any(Date) },
+    expect(await harness.clusters().presence()).toEqual({ reviewer: { state: "none", modelAvailable: "unverified", latest: hash, clusters: [] } });
+  });
+
+  it("answers modelAvailable unverified for an agent definition with no settings", async () => {
+    await harness.clusters().register("east", ["kind:agent"], { models: catalogListing("claude-sonnet-5-5") });
+    await harness.clusters().putAgentDefinition("reviewer", {});
+
+    expect(await harness.clusters().presence()).toMatchObject({ reviewer: { modelAvailable: "unverified" } });
+  });
+
+  it("answers nothing when no agent definition exists", async () => {
+    await harness.clusters().register("east", []);
+
+    expect(await harness.clusters().presence()).toEqual({});
+  });
+
+  it("leaves out a cluster last seen one millisecond past the live window", async () => {
+    await harness.clusters(seenAgo(CLUSTER_LIVE_MINUTES * MS_PER_MINUTE + 1)).register("west", []);
+    await harness.clusters().register("east", []);
+    await harness.clusters().putAgentDefinition("reviewer", reviewer);
+
+    const { reviewer: present } = await harness.clusters().presence();
+
+    expect(present.clusters.map((cluster) => cluster.id)).toEqual(["east"]);
+  });
+
+  it("serves the body each cluster read back out of its kube", async () => {
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.putAgentDefinition("reviewer", reviewer);
+    await clusters.recordHolding("east", "reviewer", reviewer);
+
+    expect(await clusters.holdings("reviewer")).toEqual([
+      { clusterId: "east", hash: definitionHash(reviewer), body: reviewer, appliedAt: FIXED_NOW },
     ]);
   });
 
-  it.each([
-    ["the live cluster's catalog lists only claude-haiku-4-5", [["east", ["kind:agent"], "claude-haiku-4-5"]]],
-    ["only west, which cannot take its visits, lists it", [["east", ["kind:agent"], "claude-haiku-4-5"], ["west", ["kind:other"], "claude-sonnet-5-5"]]],
-  ] as const)("answers modelAvailable false for reviewer on claude-sonnet-5-5 when %s", async (situation, registered) => {
-    for (const [id, tags, listed] of registered) {
-      const models: ModelCatalogStatus = { refreshedAt: "2026-11-28T09:00:00Z", vendors: [{ vendor: "claude", provider: "anthropic", secretRefs: [], error: "", models: [{ id: listed, displayName: listed }] }] };
+  it("serves no holdings for a definition no cluster holds", async () => {
+    await harness.clusters().register("east", []);
 
-      await clusters().register(id, [...tags], { models });
+    expect(await harness.clusters().holdings("unknown")).toEqual([]);
+  });
+
+  it("answers modelAvailable false for reviewer tagged team:blue when only a cluster without that tag lists claude-sonnet-5-5", async () => {
+    await harness.clusters().register("east", ["kind:agent", "team:blue"], { models: catalogListing("claude-haiku-4-5") });
+    await harness.clusters().register("west", ["kind:agent"], { models: catalogListing("claude-sonnet-5-5") });
+    await harness.clusters().putAgentDefinition("reviewer", { settings: { model: "claude-sonnet-5-5", tags: ["team:blue"], prompt: "Review the change." } });
+
+    expect(await harness.clusters().presence()).toMatchObject({ reviewer: { modelAvailable: false } });
+  });
+
+  it.each([
+    { situation: "the live cluster's catalog lists only claude-haiku-4-5", registered: [["east", ["kind:agent"], "claude-haiku-4-5"]] },
+    { situation: "only west, which cannot take its visits, lists it", registered: [["east", ["kind:agent"], "claude-haiku-4-5"], ["west", ["kind:other"], "claude-sonnet-5-5"]] },
+  ] as const)("answers modelAvailable false for reviewer on claude-sonnet-5-5 when $situation", async ({ registered }) => {
+    for (const [id, tags, listed] of registered) {
+      await harness.clusters().register(id, [...tags], { models: catalogListing(listed) });
     }
 
-    await clusters().putAgentDefinition("reviewer", { settings: { ...reviewer.settings, model: "claude-sonnet-5-5" } });
+    await harness.clusters().putAgentDefinition("reviewer", { settings: { ...reviewer.settings, model: "claude-sonnet-5-5" } });
 
-    expect(await clusters().presence()).toMatchObject({ reviewer: { modelAvailable: false } });
+    expect(await harness.clusters().presence()).toMatchObject({ reviewer: { modelAvailable: false } });
   });
-});
+}, needs);
 
-describe("events", () => {
+describeOnEachStore("changed events", (harness) => {
   it("lets only the cluster a changed event names claim it", async () => {
-    await clusters().register("east", []);
-    await clusters().putAgentDefinition("reviewer", reviewer);
-    const events = new EventStore({ connection: pool() });
+    await harness.clusters().register("east", []);
+    await harness.clusters().putAgentDefinition("reviewer", reviewer);
+    const events = harness.events();
     const byWest = await events.claim({ names: [AGENT_DEFINITION_CHANGED], tags: ["kind:agent", "cluster:west"], limit: 5, claimedBy: "west" });
     const byEast = await events.claim({ names: [AGENT_DEFINITION_CHANGED], tags: ["kind:agent", "cluster:east"], limit: 5, claimedBy: "east" });
 
     expect([byWest.length, byEast.length]).toEqual([0, 1]);
   });
-});
+}, needs);

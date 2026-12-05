@@ -26,7 +26,15 @@ import { settled, type SettleInput } from "./run-settling.js";
 import type { RecordTrail } from "./records.js";
 import { runReportEffects } from "./report-effects.js";
 import { applyReport } from "./visit-report.js";
-import type { LineBody, Report, Run, Visit } from "./types.js";
+import { countQuantities } from "./memory-run-metrics.js";
+import { claimLatencies, runDurations, visitDurations } from "./memory-run-histograms.js";
+import { costSeriesOf, missingCostOf } from "./memory-run-costs.js";
+import { trailsByVisit } from "./memory-costs.js";
+import { catalogsTaking, unrunnableModelRefusal } from "./clusters.js";
+import { liveClusters, type MemoryClusterState } from "./memory-clusters.js";
+import type { MemoryEventState } from "./memory-events.js";
+import type { MemoryRecordState } from "./memory-records.js";
+import type { LineBody, Report, Run, StationBody, Visit } from "./types.js";
 
 export interface MemoryRunStoreDeps {
   state: MemoryRunState;
@@ -38,6 +46,10 @@ export interface MemoryRunStoreDeps {
   blobs: BlobStorage;
   records: RecordTrail;
   journal: MemoryJournalState;
+  /** What the metrics read raw: every event's claim and ack, every visit's records. */
+  eventState: MemoryEventState;
+  recordState: MemoryRecordState;
+  clusterState: MemoryClusterState;
 }
 
 export class MemoryRunStore implements RunStore {
@@ -221,6 +233,14 @@ export class MemoryRunStore implements RunStore {
       return;
     }
 
+    const error = unrunnableModelRefusal(context, catalogsTaking(liveClusters(this.deps.clusterState, this.deps.now()), context.dispatchTags));
+
+    if (error) {
+      await this.report(visit.id, { outcome: "failed", error });
+
+      return;
+    }
+
     if (context.dispatchTags.length === 0) return;
 
     await this.deps.events.enqueue({ name: "station_run.dispatch", payload: { visitId: visit.id }, tags: context.dispatchTags, runId: visit.runId });
@@ -270,8 +290,21 @@ export class MemoryRunStore implements RunStore {
     return this.deps.state.visits.filter((visit) => isOverdue(visit, now)).map(visitOf);
   }
 
-  async metrics(): Promise<RunMetrics> {
-    throw new Error("MemoryRunStore.metrics: not built yet");
+  async metrics(now: Date): Promise<RunMetrics> {
+    const { state, definitions } = this.deps;
+    const stationKinds = await stationKindsOfVisits(definitions, state.visits);
+    const runs = state.runs.map(({ run }) => run);
+    const counts = countQuantities({ runs, visits: state.visits, stationKinds, now });
+    const costScene = { runs, visits: state.visits, trails: trailsByVisit(this.deps.recordState) };
+
+    return {
+      ...counts,
+      runDurations: runDurations(runs),
+      visitDurations: visitDurations(runs, state.visits),
+      claimLatencies: claimLatencies(this.deps.eventState.events),
+      costs: costSeriesOf(costScene),
+      missingCost: missingCostOf(costScene),
+    };
   }
 
   async visit(visitId: string): Promise<Visit | null> {
@@ -299,4 +332,20 @@ export class MemoryRunStore implements RunStore {
     this.deps.state.visits.push(visit);
     this.appendToRunJournal(visit.runId, { kind: "visit_opened", visitId: visit.id });
   }
+}
+
+/** A visit's station hash always comes from a stored station version, and no version is ever removed, so every hash resolves. */
+async function stationKindsOfVisits(definitions: DefinitionCatalog, visits: StoredVisit[]): Promise<Map<string, string>> {
+  const hashes = [...new Set(visits.flatMap(({ stationHash }) => (stationHash === null ? [] : [stationHash])))];
+  const kinds = await Promise.all(
+    hashes.map(async (hash) => {
+      const station = await definitions.byHashOnly<StationBody>("station", hash);
+
+      enforce(station, `visit names station "${hash}" that was never stored`);
+
+      return [hash, station.body.kind] as const;
+    }),
+  );
+
+  return new Map(kinds);
 }

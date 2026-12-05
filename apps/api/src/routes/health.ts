@@ -1,12 +1,12 @@
 // Health and version (docs/api_sketch.md, "Health and version"): unauthenticated, for a load balancer or a human; the version names this build, its schema and what each live cluster runs. Every instance that can reach its database serves; which one runs the loop is a fact about it, not a condition of serving.
 import type { Server } from "@hapi/hapi";
 import Boom from "@hapi/boom";
-import { schemaVersion, type ClusterStore, type DatabaseProbe } from "@floor/store";
+import { schemaVersion, type ClusterRegistry, type DatabaseProbe } from "@floor/store";
 
 export interface Readiness {
   databaseProbe: DatabaseProbe;
   holdsLease: () => boolean;
-  clusters: Pick<ClusterStore, "liveVersions">;
+  clusters: Pick<ClusterRegistry,"liveVersions">;
 }
 
 export function registerHealthRoutes(server: Server, readiness: Readiness): void {

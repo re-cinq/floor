@@ -1,0 +1,133 @@
+// The clusters and what each holds, in memory, for runs with no database: its behaviour mirrors the SQL in clusters.ts and changes with it.
+
+import { definitionHash, enforce } from "@re-cinq/floor-assembly-lines";
+import {
+  changedEvent,
+  clusterTag,
+  isPendingChange,
+  presenceByDefinition,
+  type ClusterBuild,
+  type ClusterHoldingRow,
+  type ClusterRegistry,
+  type ClusterSnapshot,
+  type ClusterVersionsRow,
+  type DefinitionHolding,
+  type RecordedHolding,
+} from "./clusters.js";
+import { liveSince, type AgentPresence } from "./agent-presence.js";
+import type { DefinitionCatalog, PutResult } from "./definitions.js";
+import type { EventQueue } from "./events.js";
+import { toJsonForm } from "./json-form.js";
+import { compareText } from "./memory-collation.js";
+import type { MemoryEventState } from "./memory-events.js";
+
+export interface MemoryCluster extends ClusterVersionsRow, ClusterSnapshot {}
+
+export interface MemoryHolding extends ClusterHoldingRow, DefinitionHolding {}
+
+export interface MemoryClusterState {
+  clusters: MemoryCluster[];
+  holdings: MemoryHolding[];
+}
+
+export function createMemoryClusterState(): MemoryClusterState {
+  return { clusters: [], holdings: [] };
+}
+
+/** The clusters seen within the live window at the moment given. */
+export function liveClusters(state: MemoryClusterState, now: Date): MemoryCluster[] {
+  return state.clusters.filter((cluster) => cluster.lastSeenAt >= liveSince(now));
+}
+
+export interface MemoryClusterStoreDeps {
+  state: MemoryClusterState;
+  now: () => Date;
+  definitions: DefinitionCatalog;
+  events: EventQueue;
+  eventState: MemoryEventState;
+}
+
+export class MemoryClusterStore implements ClusterRegistry {
+  constructor(private readonly deps: MemoryClusterStoreDeps) {}
+
+  async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
+    const registered: MemoryCluster = {
+      id,
+      tags: [...tags],
+      build: running.build ?? null,
+      subsystem: structuredClone(running.subsystem ?? null),
+      models: structuredClone(running.models ?? null),
+      lastSeenAt: this.deps.now(),
+    };
+
+    upsert(this.deps.state.clusters, registered, (cluster) => cluster.id === id);
+
+    await this.queueMissing(id);
+  }
+
+  async putAgentDefinition(id: string, body: unknown, createdBy?: string): Promise<PutResult> {
+    const put = await this.deps.definitions.put("agent_definition", id, body, createdBy);
+
+    if (put.created) await this.fanOut(id, put.hash);
+
+    return put;
+  }
+
+  async recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding> {
+    enforce(this.deps.state.clusters.some((cluster) => cluster.id === clusterId), `cluster "${clusterId}" is not registered`);
+    const hash = definitionHash(body);
+    const known = await this.deps.definitions.byHash("agent_definition", definitionId, hash);
+
+    if (!known) await this.putAgentDefinition(definitionId, body, clusterTag(clusterId));
+    const held: MemoryHolding = { clusterId, definitionId, hash, body: toJsonForm(body), appliedAt: this.deps.now() };
+
+    upsert(this.deps.state.holdings, held, (holding) => holding.clusterId === clusterId && holding.definitionId === definitionId);
+
+    return { hash, adopted: !known };
+  }
+
+  async holdings(definitionId: string): Promise<ClusterHoldingRow[]> {
+    const held = this.deps.state.holdings.filter((holding) => holding.definitionId === definitionId);
+
+    return structuredClone(held.sort((left, right) => compareText(left.clusterId, right.clusterId))).map(({ clusterId, hash, body, appliedAt }) => ({ clusterId, hash, body, appliedAt }));
+  }
+
+  async liveVersions(): Promise<ClusterVersionsRow[]> {
+    return structuredClone(sortedById(liveClusters(this.deps.state, this.deps.now()))).map(({ id, build, subsystem, models, lastSeenAt }) => ({ id, build, subsystem, models, lastSeenAt }));
+  }
+
+  async presence(): Promise<Record<string, AgentPresence>> {
+    return presenceByDefinition({
+      latest: await this.deps.definitions.listLatest("agent_definition"),
+      clusters: structuredClone(sortedById(this.deps.state.clusters)),
+      holdings: this.deps.state.holdings,
+      now: this.deps.now(),
+    });
+  }
+
+  private async fanOut(id: string, hash: string): Promise<void> {
+    for (const cluster of sortedById(this.deps.state.clusters)) {
+      await this.deps.events.enqueue(changedEvent(id, hash, cluster.id));
+    }
+  }
+
+  private async queueMissing(clusterId: string): Promise<void> {
+    const latest = await this.deps.definitions.listLatest("agent_definition");
+    const held = new Map(this.deps.state.holdings.filter((holding) => holding.clusterId === clusterId).map((holding) => [holding.definitionId, holding.hash]));
+    const missing = latest.filter(({ id, hash }) => held.get(id) !== hash && !this.deps.eventState.events.some((event) => isPendingChange(event, id, clusterId)));
+
+    for (const { id, hash } of missing) {
+      await this.deps.events.enqueue(changedEvent(id, hash, clusterId));
+    }
+  }
+}
+
+function upsert<Row>(rows: Row[], row: Row, isSame: (existing: Row) => boolean): void {
+  const slot = rows.findIndex(isSame);
+
+  rows.splice(slot === -1 ? rows.length : slot, slot === -1 ? 0 : 1, row);
+}
+
+function sortedById<Row extends { id: string }>(rows: Row[]): Row[] {
+  return [...rows].sort((left, right) => compareText(left.id, right.id));
+}

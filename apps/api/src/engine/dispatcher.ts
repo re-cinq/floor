@@ -5,7 +5,7 @@ import {
   VisitAlreadyOpen,
   scheduleOfTick,
   type RunStore,
-  type ClusterStore,
+  type ClusterRegistry,
   type EventQueue,
   type FloorEvent,
   type OutsideEvent,
@@ -22,7 +22,7 @@ export interface DispatcherDeps {
   events: EventQueue;
   outside: OutsideEvents;
   schedules: SchedulesStore;
-  clusters: ClusterStore;
+  clusters: ClusterRegistry;
   claimedBy: string;
   batchSize?: number;
 }

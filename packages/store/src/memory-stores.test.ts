@@ -19,9 +19,3 @@ describe("createMemoryStores with no arguments", () => {
     expect(event).toMatchObject({ createdAt: CLOCK_NOW });
   });
 });
-
-describe("MemoryRunStore.metrics", () => {
-  it("refuses until it is built", async () => {
-    await expect(createMemoryStores().runs().metrics(CLOCK_NOW)).rejects.toThrow(new Error("MemoryRunStore.metrics: not built yet"));
-  });
-});

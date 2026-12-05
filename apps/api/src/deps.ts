@@ -5,6 +5,8 @@ import {
   BlobsStore,
   type BlobStorage,
   ClusterStore,
+  type ClusterRegistry,
+  type CostLedger,
   CostsStore,
   DatabaseProbe,
   DefinitionsStore,
@@ -33,13 +35,13 @@ export interface Deps {
   now: () => Date;
   runs: RunStore;
   definitions: DefinitionCatalog;
-  clusters: ClusterStore;
+  clusters: ClusterRegistry;
   events: EventQueue;
   blobs: BlobStorage;
   records: RecordTrail;
   briefs: BriefSource;
   outside: OutsideEvents;
-  costs: CostsStore;
+  costs: CostLedger;
   schedules: SchedulesStore;
   journal: RunJournal;
   /** Holds a connection of its own once somebody watches a run: close it when the floor stops. */

@@ -1,6 +1,7 @@
 // A visit's record trail in memory, for runs with no database: its behaviour mirrors the SQL in records.ts and changes with it.
 
 import { toJsonForm } from "./json-form.js";
+import { statesCost } from "./llm-call.js";
 import { enforceBodySize, groupByKind } from "./record-caps.js";
 import { ListRecordsOptions, type RecordInput, type RecordKind, type RecordsPage, type RecordTrail, type StationRunRecord } from "./records.js";
 
@@ -70,7 +71,7 @@ export class MemoryRecordTrail implements RecordTrail {
   }
 
   async pricedCallExists(visitId: string): Promise<boolean> {
-    return this.trailOf(visitId, "llm_call").some(({ body }) => typeof body === "object" && body !== null && (body as { costUsd?: unknown }).costUsd != null);
+    return this.trailOf(visitId, "llm_call").some(({ body }) => statesCost(body));
   }
 
   /** The stored trail of a visit's kind, empty when nothing was appended; reads never write state. Not copies, so never hand them out. */

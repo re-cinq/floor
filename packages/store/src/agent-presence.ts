@@ -37,12 +37,17 @@ const MS_PER_MINUTE = 60_000;
 /** A cluster-agent registers again at least every minute; one silent this long is gone, and its old version must not hold the dot at yellow forever. */
 export const CLUSTER_LIVE_MINUTES = 5;
 
+/** The oldest instant a cluster may have last been seen at and still be live. */
+export function liveSince(now: Date): Date {
+  return new Date(now.getTime() - CLUSTER_LIVE_MINUTES * MS_PER_MINUTE);
+}
+
 export function presenceState(input: PresenceInput): Omit<AgentPresence, "modelAvailable"> {
-  const liveSince = input.now.getTime() - CLUSTER_LIVE_MINUTES * MS_PER_MINUTE;
+  const cutoff = liveSince(input.now).getTime();
   const held = new Map(input.holdings.map((holding) => [holding.clusterId, holding.hash]));
   const { clusters: seen } = input;
   const clusters = seen
-    .filter((cluster) => cluster.lastSeenAt.getTime() >= liveSince)
+    .filter((cluster) => cluster.lastSeenAt.getTime() >= cutoff)
     .map((cluster) => {
       const hash = held.get(cluster.id) ?? null;
 
