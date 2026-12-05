@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { localAgentsSettingsFrom } from "./local-agents-settings.js";
+
+const cwd = "/work";
+const requiredEnv = {
+  FLOOR_API_URL: "http://floor.test",
+  FLOOR_CLUSTER_AGENT_TOKEN: "secret",
+};
+
+describe("localAgentsSettingsFrom", () => {
+  it.each([
+    { name: "FLOOR_API_URL", given: "unset", value: undefined },
+    { name: "FLOOR_API_URL", given: "empty", value: "" },
+    { name: "FLOOR_CLUSTER_AGENT_TOKEN", given: "unset", value: undefined },
+    { name: "FLOOR_CLUSTER_AGENT_TOKEN", given: "empty", value: "" },
+  ])("throws missing required environment variable $name when it is $given", ({ name, value }) => {
+    const env = { ...requiredEnv, [name]: value };
+
+    expect(() => localAgentsSettingsFrom(env, cwd)).toThrow(
+      new Error(`missing required environment variable ${name}`),
+    );
+  });
+
+  it('throws when FLOOR_LOCAL_AGENTS_PERMISSION is "yolo"', () => {
+    const env = { ...requiredEnv, FLOOR_LOCAL_AGENTS_PERMISSION: "yolo" };
+
+    expect(() => localAgentsSettingsFrom(env, cwd)).toThrow(
+      new Error('FLOOR_LOCAL_AGENTS_PERMISSION must be acceptEdits or bypass, got "yolo"'),
+    );
+  });
+
+  it.each(["nourl", "=/x", "https://github.com/acme/app="])(
+    'throws when FLOOR_LOCAL_CHECKOUTS entry is "%s"',
+    (entry) => {
+      const env = { ...requiredEnv, FLOOR_LOCAL_CHECKOUTS: entry };
+
+      expect(() => localAgentsSettingsFrom(env, cwd)).toThrow(
+        new Error(`FLOOR_LOCAL_CHECKOUTS entry "${entry}" must be <repoUrl>=<folder>`),
+      );
+    },
+  );
+
+  it("returns defaults when only the two required variables are set", () => {
+    expect(localAgentsSettingsFrom(requiredEnv, cwd)).toEqual({
+      floorUrl: "http://floor.test",
+      token: "secret",
+      clusterId: "local",
+      root: "/work/.floor-agents",
+      permission: "acceptEdits",
+      checkouts: {},
+    });
+  });
+
+  it("returns every setting when all variables are set", () => {
+    const env = {
+      ...requiredEnv,
+      FLOOR_CLUSTER_ID: "laptop",
+      FLOOR_LOCAL_AGENTS_ROOT: "agents",
+      FLOOR_LOCAL_AGENTS_PERMISSION: "bypass",
+      FLOOR_LOCAL_CHECKOUTS:
+        " https://github.com/acme/app=/srv/app , https://github.com/acme/lib=code/lib ,",
+    };
+
+    expect(localAgentsSettingsFrom(env, cwd)).toEqual({
+      floorUrl: "http://floor.test",
+      token: "secret",
+      clusterId: "laptop",
+      root: "/work/agents",
+      permission: "bypass",
+      checkouts: {
+        "https://github.com/acme/app": "/srv/app",
+        "https://github.com/acme/lib": "/work/code/lib",
+      },
+    });
+  });
+
+  it("splits a checkouts entry at the first = when its folder holds =", () => {
+    const env = { ...requiredEnv, FLOOR_LOCAL_CHECKOUTS: "https://github.com/acme/app=/srv/a=b" };
+
+    expect(localAgentsSettingsFrom(env, cwd).checkouts).toEqual({ "https://github.com/acme/app": "/srv/a=b" });
+  });
+});

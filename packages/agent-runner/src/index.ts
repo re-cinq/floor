@@ -7,3 +7,6 @@ export { agentCommand, runnableVendors, type AgentCommandSettings } from "./agen
 export { runProcess } from "./run-process.js";
 export { renderPrompt } from "./render-prompt.js";
 export { LocalCliLauncher } from "./local-cli-launcher.js";
+export { loopTimingsFrom } from "./loop-timings.js";
+export { runLocalAgents } from "./local-agents.js";
+export { localAgentsSettingsFrom, type LocalAgentsSettings } from "./local-agents-settings.js";

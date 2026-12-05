@@ -2,15 +2,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VisitBrief } from "@re-cinq/floor-contracts";
 import { describe, expect, it } from "vitest";
-import { useLauncherHarness } from "./local-cli-launcher.fixtures.js";
-
-const REPO_URL = "https://github.com/acme/app";
+import { initFailure, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
 
 describe("LocalCliLauncher with git needs", () => {
   const harness = useLauncherHarness();
   const { bodies, installFakeClaude, briefWith, endPosted, launch } = harness;
-  const repoNeed = (path = "repo"): VisitBrief["needs"] => [{ name: "repo", kind: "git", path, repoUrl: REPO_URL, ref: "main", access: "read" }];
-  const initFailure = (reason: string): object => ({ kind: "lifecycle", phase: "init", status: "failed", reason });
 
   const checkoutWith = (files: Record<string, string> = {}): string => {
     const checkout = harness.tempDir("launcher-checkout-");

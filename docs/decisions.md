@@ -287,6 +287,16 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **Two rules pinned in the geometry test were confirmed on 2026-12-04.** Two lines ending at one port of a station may merge into it when its borders have no room at 24 px (feature-planning's Done). A main-line drop that leaves a compact stop goes round the stop's title.
 
+## Agents on a developer's machine
+
+**An agent visit may run as a CLI on the host, behind the same claim loop.** Decided 2026-12-04, beside the 2026-09-27 call that a dev machine runs minikube: the pod path stays the one that matches production, and `FLOOR_AGENTS=local` is the quick one. The loop does not know which it has: it hands each visit to an `AgentLauncher`, and the local one reports through the visit's sink exactly as a pod's supervisor does, so the floor's report path stays single.
+
+**The local launcher links a git need to a checkout the developer names and never clones.** The agent works in the checkout as it is, with the host's own `git` and `gh`, and the need's `ref` is not applied. A repository with no checkout fails the visit at init. Cloning was left out: a developer tries a line on the work already on their machine, and a clone would hide it.
+
+**The local agents register as a cluster of their own, `local` unless set.** The floor then routes to them by `cluster:<id>` like any other cluster, and nothing in the floor knows they are not Kubernetes. They hold no recipes, so a changed agent definition has nothing to push.
+
+**`@floor/agent-runner` stays private, and Studio bundles it.** Decided 2026-12-05 over publishing it: the published Studio carries no `@floor/*` dependency, and `scripts/check-pack-list.mjs` refuses a public package that depends on or imports a private one.
+
 ## Known and accepted, for now
 
 - An event that starts a line with no subject starts it twice if its ack is lost after the start. A run has no dedupe key.
