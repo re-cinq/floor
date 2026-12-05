@@ -6,3 +6,4 @@ export { vendorOf } from "./vendor.js";
 export { agentCommand, runnableVendors, type AgentCommandSettings } from "./agent-command.js";
 export { runProcess } from "./run-process.js";
 export { renderPrompt } from "./render-prompt.js";
+export { LocalCliLauncher } from "./local-cli-launcher.js";
