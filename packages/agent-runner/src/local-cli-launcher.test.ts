@@ -20,6 +20,7 @@ interface FakeCli {
   exitCode?: number;
   lingerMs?: number;
   printsWhatItSaw?: boolean;
+  executable?: string;
 }
 
 const GEMINI_SETTINGS = { model: "gemini-2.5-pro", prompt: "hi", image: "unused" };
@@ -80,7 +81,8 @@ describe("LocalCliLauncher", () => {
 
   function installFakeClaude(cli: FakeCli = {}): void {
     const bin = tempDir("launcher-bin-");
-    const config = { lines: [], errorLines: [], exitCode: 0, lingerMs: 0, printsWhatItSaw: false, ...cli };
+    const { executable = "claude", ...behavior } = cli;
+    const config = { lines: [], errorLines: [], exitCode: 0, lingerMs: 0, printsWhatItSaw: false, ...behavior };
     const script = `#!/usr/bin/env node
 const config = ${JSON.stringify(config)};
 if (config.printsWhatItSaw) console.log(JSON.stringify({ type: "seen", prompt: process.argv.at(-1), argv: process.argv.slice(2), cwd: process.cwd() }));
@@ -88,7 +90,7 @@ config.errorLines.forEach((line) => console.error(line));
 config.lines.forEach((line) => console.log(line));
 setTimeout(() => process.exit(config.exitCode), config.lingerMs);
 `;
-    writeFileSync(join(bin, "claude"), script, { mode: 0o755 });
+    writeFileSync(join(bin, executable), script, { mode: 0o755 });
     vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
   }
 
@@ -347,6 +349,15 @@ setTimeout(() => process.exit(config.exitCode), config.lingerMs);
     await endPosted();
 
     expect((bodies()[0] as { type: string }).type).toBe("seen");
+  });
+
+  it("runs codex when the model is gpt-5-codex", async () => {
+    installFakeClaude({ executable: "codex", lines: ['{"type":"codex-ran"}'] });
+
+    await launcherUnderTest.launch("v1", briefWith({ settings: { model: "gpt-5-codex", prompt: "Look around", image: "unused" } }));
+    await endPosted();
+
+    expect(bodies()[0]).toEqual({ type: "codex-ran" });
   });
 
   it("runs the CLI in an existing folder named for the visit under the root", async () => {
