@@ -5,7 +5,7 @@ import type { TestLine } from "../test-run/test-line.js";
 import { GIVEN_TEXT_LIMIT, TRANSCRIPT_LIMIT } from "../test-run/visit-detail.js";
 import { useAgentsRig } from "./embedded-agents.fixtures.js";
 import { readFloorVisitDetail } from "./floor-visit-detail.js";
-import { accessOf, AGENT_TEST_LINE, MISSING_REF, NOTE, READING_TEST_LINE, reportSuccess, startAgentVisit, startReadingRun, startReadingRunWith, streamToSink } from "./floor-visit-detail.fixtures.js";
+import { accessOf, AGENT_TEST_LINE, MISSING_REF, NOTE, READING_STATION, READING_TEST_LINE, reportSuccess, startAgentVisit, startReadingRun, startReadingRunWith, streamToSink } from "./floor-visit-detail.fixtures.js";
 
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
 const SMALL_DOC = "the spec";
@@ -71,6 +71,15 @@ describe("readFloorVisitDetail", () => {
       given: [noteGiven, { name: "doc", kind: "file", ref: docRef, text: SMALL_DOC, size: Buffer.byteLength(SMALL_DOC) }],
       answerActions: answerActionsOf(READING_TEST_LINE, "work"),
     });
+  });
+
+  it("lists the declared doc before the note, shown as a value, when the station no longer declares the note", async () => {
+    const { visit, docRef } = await startReadingRunWith(rig.floor, Buffer.from(SMALL_DOC));
+    const docOnlyLine: TestLine = { ...READING_TEST_LINE, stations: new Map([[READING_STATION.id, { ...READING_STATION, needs: [{ name: "doc", kind: "file" }] }]]) };
+
+    const { given } = await detailOf(visit, docOnlyLine);
+
+    expect(given).toEqual([{ name: "doc", kind: "file", ref: docRef, text: SMALL_DOC, size: Buffer.byteLength(SMALL_DOC) }, noteGiven]);
   });
 
   it("names done as next when the visit reported success", async () => {
