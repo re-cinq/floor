@@ -9,7 +9,7 @@ import { present } from "./present.js";
 import { readLine, type ReadLine } from "./read-line.js";
 
 /** `${NAME}` answers itself, so a setting is shown as the file wrote it. */
-const AS_WRITTEN: Environment = new Proxy({}, { get: (...given) => `\${${String(given[1])}}` });
+export const AS_WRITTEN: Environment = new Proxy({}, { get: (...given) => `\${${String(given[1])}}` });
 
 /** Nothing is shipped: the studio shows the collection on its own. */
 const NOTHING_SHIPPED: ShippedCatalog = { pipelines: [], agents: new Map() };
