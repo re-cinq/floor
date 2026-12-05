@@ -17,6 +17,7 @@ export function mockPromptOf({ stationDescription, action, outcomeDescription, g
     ...action.fields.map(fieldLineOf),
     "Given to the station:",
     ...given.map(givenLineOf),
+    'Put each value field\'s text under "produced" and each file field\'s whole text under "files"; make the content up, only the format is checked.',
     'Reply with ONE JSON object {"produced": {...}, "files": {...}} and nothing else.',
   ].join("\n");
 }

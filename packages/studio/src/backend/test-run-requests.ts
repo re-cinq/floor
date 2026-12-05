@@ -140,12 +140,17 @@ async function answerActionsIn(folder: string, lineId: string, nodeId: string): 
   return line ? answerActionsOf(line, nodeId) : [];
 }
 
+/** The line as the run snapshotted it; what a mocked answer is shaped by. */
+export function readSnapshotLine(folder: string, lineId: string): Promise<TestLine> {
+  return readTestLine(join(folder, SNAPSHOT_FOLDER), lineId);
+}
+
 export const testEventHandler: Handler<TestEventRequest> = {
   type: "test.event",
   handle: async (context, { run, event, payload }) => sessionOf(context, run).event({ name: event, payload }),
 };
 
-async function runStateOf(context: StudioContext, run: string): Promise<TestRunState> {
+export async function runStateOf(context: StudioContext, run: string): Promise<TestRunState> {
   const session = context.testRuns.get(run);
 
   return session ? session.state() : pastRunOf(context, run);

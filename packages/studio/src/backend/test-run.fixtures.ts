@@ -118,6 +118,15 @@ export const ESCAPING_REVIEWER_COLLECTION: readonly CollectionFile[] = ANNOTATIN
 /** The annotating review-loop collection whose annotated declares no path. */
 export const PATHLESS_ANNOTATING_COLLECTION: readonly CollectionFile[] = ANNOTATING_REVIEWER_COLLECTION.map((file) => ({ ...file, text: file.text.replace("        path: annotated.md\n", "") }));
 
+/** The review-loop collection whose reviewer also produces the value review_mode (links_only or whole_diff) and the file evidence at evidence.json, both optional needs of draft-writer. */
+export const MOCKABLE_REVIEW_COLLECTION: readonly CollectionFile[] = REVIEW_LOOP_COLLECTION.map((file) => ({ ...file, text: withModeAndEvidence(file.text) }));
+
+function withModeAndEvidence(lineText: string): string {
+  const producing = lineText.replace(REVIEWER_FEEDBACK_PRODUCE, `${REVIEWER_FEEDBACK_PRODUCE}      - name: review_mode\n        kind: value\n        enum: [links_only, whole_diff]\n      - name: evidence\n        kind: file\n        path: evidence.json\n`);
+
+  return producing.replace(ANNOTATED_NEED_ANCHOR, `${ANNOTATED_NEED_ANCHOR}      - name: review_mode\n        kind: value\n        optional: true\n      - name: evidence\n        kind: file\n        optional: true\n`);
+}
+
 const REVIEW_NODE ="    - id: review\n      station: reviewer\n";
 
 /** The review-loop collection whose node review pins station reviewer@abc123. */

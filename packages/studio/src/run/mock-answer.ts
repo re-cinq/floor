@@ -25,7 +25,9 @@ export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswe
 }
 
 function firstRefusalOf(fields: OutcomeField[], produced: Record<string, string>, files: Record<string, string>): string | undefined {
-  return fields.map((field) => refusalOf(field, field.kind === "file" ? files : produced)).find(Boolean);
+  const givenOf = (field: OutcomeField) => (field.kind === "file" ? files : produced)[field.name];
+
+  return fields.map((field) => invalidRefusalOf(field, givenOf(field))).find(Boolean) ?? fields.map((field) => missingRefusalOf(field, givenOf(field))).find(Boolean);
 }
 
 function unfenced(replyText: string): string {
@@ -38,14 +40,12 @@ function keptOf(fields: OutcomeField[], kind: OutcomeField["kind"], given: Recor
   return Object.fromEntries(Object.entries(given).filter(([name]) => declaredNames.includes(name)));
 }
 
-function refusalOf(field: OutcomeField, given: Partial<Record<string, string>>): string | undefined {
-  const text = given[field.name];
+function missingRefusalOf(field: OutcomeField, text: string | undefined): string | undefined {
+  return text === undefined && field.required ? `${field.name} is required` : undefined;
+}
 
-  if (text === undefined) {
-    return field.required ? `${field.name} is required` : undefined;
-  }
-
-  return enumRefusalOf(field, text) ?? jsonRefusalOf(field, text);
+function invalidRefusalOf(field: OutcomeField, text: string | undefined): string | undefined {
+  return text === undefined ? undefined : (enumRefusalOf(field, text) ?? jsonRefusalOf(field, text));
 }
 
 function enumRefusalOf({ name, enum: allowed }: OutcomeField, text: string): string | undefined {

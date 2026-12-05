@@ -21,6 +21,12 @@ describe("mockPromptOf", () => {
     expect(promptWith([]).split("\n").at(-1)).toBe('Reply with ONE JSON object {"produced": {...}, "files": {...}} and nothing else.');
   });
 
+  it("asks to put value text under produced and file text under files just before the last line", () => {
+    expect(promptWith([]).split("\n").at(-2)).toBe(
+      'Put each value field\'s text under "produced" and each file field\'s whole text under "files"; make the content up, only the format is checked.',
+    );
+  });
+
   it("carries the station description and the outcome with its description", () => {
     expect(promptWith([]).split("\n")).toEqual(expect.arrayContaining(["Station: Reviews the pull request.", "Outcome: approved - The diff is fine."]));
   });
