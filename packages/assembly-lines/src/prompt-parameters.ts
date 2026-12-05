@@ -20,8 +20,9 @@ export function runParameters(run: Pick<VisitBrief, "runId" | "lineId" | "nodeId
   return Object.fromEntries(Object.entries(RUN_PARAMETERS).map(([name, field]) => [name, run[field]]));
 }
 
-export function promptParameters(needs: readonly BriefNeed[], produces: readonly ProduceSpec[]): Record<string, string> {
-  const placed = [...needs, ...produces].flatMap((entry) => placeOf(entry));
+/** `workspace` is the folder the `_path` values are placed under: the pod's by default, the visit's own folder when the agent runs on the host. */
+export function promptParameters(needs: readonly BriefNeed[], produces: readonly ProduceSpec[], workspace = WORKSPACE): Record<string, string> {
+  const placed = [...needs, ...produces].flatMap((entry) => placeOf(entry, workspace));
   const values = needs.flatMap((need) => (need.kind === "value" ? [[need.name, need.value] as const] : []));
 
   return Object.fromEntries([...placed, ...values]);
@@ -60,16 +61,16 @@ function placed(source: string, path: string | undefined, from: "need-path" | "p
 }
 
 // A value need wins over a path of the same name: it is what the station declared.
-function placeOf(entry: BriefNeed | ProduceSpec): (readonly [string, string])[] {
-  const place = placementOf(entry.name, "path" in entry ? entry.path : undefined);
+function placeOf(entry: BriefNeed | ProduceSpec, workspace: string): (readonly [string, string])[] {
+  const place = placementOf(entry.name, "path" in entry ? entry.path : undefined, workspace);
 
   return place ? [[place.parameter, place.absolute]] : [];
 }
 
-function placementOf(name: string, path: string | undefined): { parameter: string; absolute: string } | null {
+function placementOf(name: string, path: string | undefined, workspace = WORKSPACE): { parameter: string; absolute: string } | null {
   if (path === undefined) return null;
-  const absolute = posix.join(WORKSPACE, path);
-  const inside = absolute === WORKSPACE || absolute.startsWith(`${WORKSPACE}/`);
+  const absolute = posix.join(workspace, path);
+  const inside = absolute === workspace || absolute.startsWith(`${workspace}/`);
 
   return inside ? { parameter: `${name}${PATH_SUFFIX}`, absolute } : null;
 }

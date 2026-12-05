@@ -28,12 +28,13 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 `local-cli-launcher.ts` is an `AgentLauncher` that runs the station's CLI on this machine instead of in a pod. It reports as the pod's supervisor does, so the floor's sink stays the only way a report arrives:
 
 - `launch` renders the prompt (the run's `{run_id}`, `{line_id}` and `{node_id}`, then the visit's needs, which win), picks `claude` or `codex` by the model, and starts it in `<root>/<visitId>`. It refuses a visit with no agent settings, or a model with no CLI, before anything runs.
+- A `{<name>_path}` in the prompt points into that folder, not the pod's `/workspace`. Each file need is downloaded there before the CLI starts. A need that cannot be fetched fails the visit as the pod's init does (`phase: "init"`, `could not fetch file need <name>`), and the CLI never runs.
 - Each JSON line the CLI prints goes to the visit's sink with the visit's own token, in order. Other lines are skipped.
-- When the CLI ends, the supervisor's lifecycle event follows: succeeded on exit 0, failed with the exit code, or failed with the reason the CLI could not start.
+- When the CLI ends, every produced file it wrote is uploaded and posted as the supervisor's file event (`produced.<name>`), whatever the exit code. A produce taken `from: "output"` is left to the sink. Then the supervisor's lifecycle event follows: succeeded on exit 0, failed with the exit code, or failed with the reason the CLI could not start.
 - If the floor refuses that last event, `ended()` lists the visit so the claim loop fails it. The visit's abort forgets it.
 - `abort` stops the CLI and posts nothing more for that visit.
 
-File and git needs, produced files and a way to run it from `scripts/dev.sh` come next.
+Git needs and a way to run it from `scripts/dev.sh` come next.
 
 ## The idle backoff and the liveness log
 

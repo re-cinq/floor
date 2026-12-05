@@ -1,9 +1,9 @@
 // Runs an agent station's CLI on the host and reports as the pod's supervisor does: each JSON line, then how it ended.
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
-import { promptParameters, runParameters } from "@re-cinq/floor-assembly-lines";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { needPathOf, promptParameters, runParameters } from "@re-cinq/floor-assembly-lines";
 import { createVisitClient, visitToken } from "@re-cinq/floor-client";
-import type { VisitBrief } from "@re-cinq/floor-contracts";
+import type { NeedSpec, VisitBrief } from "@re-cinq/floor-contracts";
 import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 import { agentCommand } from "./agent-command.js";
 import { renderPrompt } from "./render-prompt.js";
@@ -24,6 +24,7 @@ interface LifecycleEvent {
 }
 
 type AgentSettings = NonNullable<VisitBrief["settings"]>;
+type VisitClient = ReturnType<typeof createVisitClient>;
 type Poster = (event: object) => Promise<void>;
 
 function endEvent(ending: ProcessEnding): LifecycleEvent {
@@ -33,15 +34,15 @@ function endEvent(ending: ProcessEnding): LifecycleEvent {
   return { kind: "lifecycle", phase: "agent", status, exitCode: ending.exitCode };
 }
 
-function commandFor(brief: VisitBrief, settings: AgentSettings, permission: LocalCliLauncherOptions["permission"]): string[] {
-  const parameters = { ...runParameters(brief), ...promptParameters(brief.needs, brief.produces) };
+function commandFor(brief: VisitBrief, settings: AgentSettings, permission: LocalCliLauncherOptions["permission"], folder: string): string[] {
+  const parameters = { ...runParameters(brief), ...promptParameters(brief.needs, brief.produces, folder) };
   const prompt = renderPrompt(settings.prompt, parameters);
 
   return agentCommand({ vendor: vendorOf(settings.model ?? ""), settings, prompt, permission });
 }
 
 /** Posts one at a time in the order given, and drops what is still queued once the visit is aborted. */
-function orderedPoster(visit: ReturnType<typeof createVisitClient>, isAborted: () => boolean): Poster {
+function orderedPoster(visit: VisitClient, isAborted: () => boolean): Poster {
   let posting: Promise<unknown> = Promise.resolve();
 
   return (event) => {
@@ -50,6 +51,42 @@ function orderedPoster(visit: ReturnType<typeof createVisitClient>, isAborted: (
 
     return posted;
   };
+}
+
+async function downloadFileNeeds(visit: VisitClient, brief: VisitBrief, folder: string): Promise<string | undefined> {
+  for (const need of brief.needs) {
+    if (need.kind !== "file") continue;
+    const blob = await visit.readBlob(need.url).catch(() => null);
+    if (!blob) return need.name;
+    const target = fileIn(folder, need);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, blob.bytes);
+  }
+
+  return undefined;
+}
+
+async function postProducedFiles(visit: VisitClient, post: Poster, brief: VisitBrief, folder: string): Promise<void> {
+  for (const produce of brief.produces) {
+    if (produce.kind !== "file" || produce.from === "output") continue;
+    const bytes = await readFile(fileIn(folder, produce)).catch(() => null);
+    if (!bytes) continue;
+    const { hash } = await visit.storeBlob(bytes);
+    await post(producedFileEvent(produce.name, hash));
+  }
+}
+
+/** One rule for where a file need or produce lives: its declared path, or its name, under the visit's folder. */
+function fileIn(folder: string, file: Pick<NeedSpec, "name" | "path">): string {
+  return join(folder, needPathOf(file));
+}
+
+function initFailedEvent(needName: string): object {
+  return { kind: "lifecycle", phase: "init", status: "failed", reason: `could not fetch file need ${needName}` };
+}
+
+function producedFileEvent(produceName: string, blobHash: string): object {
+  return { kind: "file", event: `produced.${produceName}`, uploaded: true, sha256: blobHash.replace("sha256-", "") };
 }
 
 function parseJson(text: string): object | undefined {
@@ -70,11 +107,16 @@ export class LocalCliLauncher implements AgentLauncher {
   async launch(visitId: string, brief: VisitBrief): Promise<void> {
     const { settings } = brief;
     if (!settings) throw new Error(`visit ${visitId} has no agent settings`);
-    const command = commandFor(brief, settings, this.options.permission);
     const folder = join(this.options.root, visitId);
+    const command = commandFor(brief, settings, this.options.permission, folder);
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));
+    const missingNeed = await downloadFileNeeds(visit, brief, folder);
+
+    if (missingNeed !== undefined) {
+      return post(initFailedEvent(missingNeed));
+    }
 
     const agent = runProcess({ command, folder }, ({ stream, text }) => {
       const event = stream === "stdout" ? parseJson(text) : undefined;
@@ -82,6 +124,7 @@ export class LocalCliLauncher implements AgentLauncher {
     });
     this.running.set(visitId, agent);
     void agent.done.then(async (ending) => {
+      await postProducedFiles(visit, post, brief, folder).catch(() => undefined);
       await post(endEvent(ending)).catch(() => {
         if (this.aborted.has(visitId)) return;
         const phase = ending.exitCode === 0 ? "Succeeded" : "Failed";

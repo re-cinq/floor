@@ -49,7 +49,7 @@ getNextTransition(
 | `readAgentVerdict` | reads an agent's verdict from what it reported |
 | `validateLine`, `KnownDefinitions` | every problem a line body has: names, edges, reachability, arguments, outcomes, cycles, needs, fan-outs |
 | `gitArgNames`, `nodeStartedBy`, `requireNode`, `startEventName` | small readers of a line: its git arguments, and the event that starts a node |
-| `promptParameters`, `runParameters`, `WORKSPACE` | the values a prompt's `{placeholders}` are filled with |
+| `promptParameters`, `runParameters`, `WORKSPACE` | the values a prompt's `{placeholders}` are filled with; `{<name>_path}` lies under `WORKSPACE` unless `promptParameters` is given another root, as the local launcher does |
 | `declaredParameters`, `needPathOf`, `RUN_PARAMETER_NAMES`, `BROKER_PARAMETER_NAMES` | the names those values have, worked out from a station's declaration instead of a brief. `floor-pipeline lint` and the tools that draw an assembly line share `declaredParameters`, so they name a prompt's parameters the same way |
 | `nodeEvents`, `CollectionLine`, `DISPATCH_EVENT`, `REPORTED_EVENT`, `RUN_SETTLED_EVENT` | the events that start a node, answer it and leave it |
 | `WORKER_EVENT_NAMES` | the event names workers claim by tag; every other name is the floor's own loop's |
