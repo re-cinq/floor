@@ -2,7 +2,7 @@
 import { createVisitClient, visitToken, type FloorClient } from "@re-cinq/floor-client";
 import { runClaimLoop, type ClaimLoopDeps } from "./claim-loop.js";
 import type { LocalAgentsSettings } from "./local-agents-settings.js";
-import { LocalCliLauncher } from "./local-cli-launcher.js";
+import { LocalCliLauncher, type LocalCliLauncherOptions } from "./local-cli-launcher.js";
 
 export interface LocalAgentsDeps {
   floor: FloorClient;
@@ -11,11 +11,12 @@ export interface LocalAgentsDeps {
   sleep: ClaimLoopDeps["sleep"];
   running?: ClaimLoopDeps["running"];
   onError?: ClaimLoopDeps["onError"];
+  picksOfRun?: LocalCliLauncherOptions["picksOfRun"];
 }
 
-export async function runLocalAgents({ floor, settings, timings, sleep, running, onError }: LocalAgentsDeps): Promise<void> {
+export async function runLocalAgents({ floor, settings, timings, sleep, running, onError, picksOfRun }: LocalAgentsDeps): Promise<void> {
   const { clusterId, floorUrl, root, permission, gitAndGh, checkouts } = settings;
-  const launcher = new LocalCliLauncher({ root, permission, gitAndGh, checkoutOf: (repoUrl) => checkouts[repoUrl] });
+  const launcher = new LocalCliLauncher({ root, permission, gitAndGh, checkoutOf: (repoUrl) => checkouts[repoUrl], picksOfRun });
 
   try {
     await runClaimLoop({
