@@ -63,15 +63,15 @@ ${deliver}
 function writeReply(spool: string, suffix: string, name: HarnessName, reply: Reply): void {
   const file = join(spool, `reply-${suffix}`);
 
-  if (typeof reply !== "string") {
-    writeFileSync(file, "");
-    writeFileSync(`${file}.code`, String(reply.exitCode));
-    writeFileSync(`${file}.stderr`, reply.stderr);
+  if (typeof reply === "string") {
+    writeFileSync(file, name === "claude" ? `${JSON.stringify({ type: "result", result: reply })}\n` : reply);
 
     return;
   }
 
-  writeFileSync(file, name === "claude" ? `${JSON.stringify({ type: "result", result: reply })}\n` : reply);
+  writeFileSync(file, "");
+  writeFileSync(`${file}.code`, String(reply.exitCode));
+  writeFileSync(`${file}.stderr`, reply.stderr);
 }
 
 function installUnrunnableClaude(setup: Pick<TestRunSetup, "context">): string {
