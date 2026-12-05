@@ -224,7 +224,9 @@ describe("test.mock", () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       const pending = mockOf(onPath(setup.context, bin), session, WAITING_VISIT, "changes_requested");
 
-      await vi.waitFor(() => expect(existsSync(started)).toBe(true), { timeout: 10_000, interval: 20 });
+      await vi.waitFor(() => {
+        if (!existsSync(started)) throw new Error("claude has not started yet");
+      }, { timeout: 10_000, interval: 20 });
       await vi.advanceTimersByTimeAsync(120_000);
 
       expect(await pending).toEqual(refusedWith("claude did not answer within 120 s"));
