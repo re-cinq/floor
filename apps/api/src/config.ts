@@ -29,9 +29,9 @@ export interface LiveLimits {
 }
 
 const DEFAULT_PORT = 8080;
-const DEFAULT_POLL_MS = 500;
-const DEFAULT_SWEEP_MS = 30_000;
-const DEFAULT_REAP_MS = 3_600_000;
+export const DEFAULT_POLL_MS = 500;
+export const DEFAULT_SWEEP_MS = 30_000;
+export const DEFAULT_REAP_MS = 3_600_000;
 
 /** "floor" in ASCII; every instance on one database contends for the same key. */
 export const FLOOR_LEASE_KEY = 0x666c6f6f72n;

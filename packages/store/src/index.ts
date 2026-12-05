@@ -95,3 +95,5 @@ export { AGENT_DEFINITION_CHANGED, ClusterStore, clusterTag, type ClusterRegistr
 export { CLUSTER_LIVE_MINUTES, presenceState, type AgentPresence, type ClusterPresence, type PresenceState } from "./agent-presence.js";
 export { mergeAgentSettings } from "./resolve.js";
 export { createMemoryStores, type MemoryState, type MemoryStores, type MemoryStoresDeps } from "./memory-stores.js";
+export { loadSnapshot, stopRunningAgents } from "./memory-snapshot.js";
+export { persistMemoryStores, type MemoryAutosave } from "./memory-snapshot-autosave.js";

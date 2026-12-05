@@ -1,12 +1,11 @@
-import { createServer, type AddressInfo, type Server } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryStores } from "@floor/store";
 import type { Config } from "./config.js";
 import { memoryDeps } from "./deps.js";
 import { loadGatewayKeys } from "./gateway-keys.js";
+import { listenOutcome, LOCAL_HOST as HOST, occupiedPort, releaseSquatters, vacantPort } from "./port-fixtures.js";
 import { startFloor } from "./start-floor.js";
 
-const HOST = "127.0.0.1";
 const LOOP_TICKS_TO_WAIT = 10;
 
 function configOn(port: number): Config {
@@ -24,27 +23,6 @@ function configOn(port: number): Config {
   };
 }
 
-const squatters: Server[] = [];
-
-function closeServer(server: Server): Promise<void> {
-  return new Promise((resolve) => server.close(() => resolve()));
-}
-
-async function occupiedPort(): Promise<number> {
-  const squatter = createServer();
-  squatters.push(squatter);
-  await new Promise<void>((resolve) => squatter.listen(0, HOST, resolve));
-
-  return (squatter.address() as AddressInfo).port;
-}
-
-async function vacantPort(): Promise<number> {
-  const port = await occupiedPort();
-  await closeServer(squatters.pop()!);
-
-  return port;
-}
-
 async function loopIsRunning(uri: string): Promise<boolean> {
   const response = await fetch(`${uri}/version`, { signal: AbortSignal.timeout(2000) });
   const version = (await response.json()) as { runsLoop: boolean };
@@ -52,18 +30,8 @@ async function loopIsRunning(uri: string): Promise<boolean> {
   return version.runsLoop;
 }
 
-function listenOutcome(port: number): Promise<string> {
-  return new Promise((resolve) => {
-    const probe = createServer();
-    probe.once("error", (error: NodeJS.ErrnoException) => resolve(error.code ?? "error"));
-    probe.listen(port, HOST, () => probe.close(() => resolve("listening")));
-  });
-}
-
 describe("startFloor", () => {
-  afterEach(async () => {
-    await Promise.all(squatters.splice(0).map(closeServer));
-  });
+  afterEach(releaseSquatters);
 
   it("rejects with EADDRINUSE and leaves the lease untaken when the port is taken", async () => {
     const stores = createMemoryStores();

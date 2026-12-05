@@ -226,6 +226,14 @@ await studio.close();
 
 `startStudio` resolves to `{ url, token, close }`. `url` has the real port and not the token. `close()` closes the sockets, the server and the watcher. `startStudio` rejects when `dir` is not a directory.
 
+`startEmbeddedFloor({ stateFolder, port, serviceToken, visitTokenSecret, onWarning })` starts the real floor inside the caller's process, on `127.0.0.1:<port>`, and resolves to `{ url, stop }`. It is the floor's own server and loop on in-memory stores, not a copy:
+
+- Its state is read from `<stateFolder>/floor-state.json` at start, and written back after each change and on `stop()`. A file that is not a snapshot counts as empty, and `onWarning` is told once.
+- An agent visit that was running when the snapshot was written is failed with "Studio stopped".
+- A port already taken rejects with `the floor port <port> is already in use`, and nothing is left running.
+
+The studio's own test runs do not use it yet: they still run on the test floor described above.
+
 Three functions of the backend's source are what a caller that runs more than one station builds on. `readCollectionView(dir, hostKeys)` reads the view of any collection folder, not only the one the studio was started in. `previewOf(collection, request)` works out a node's run against a view it is handed, and `previewFor(context, request)` does the same against the studio's own folder. `startAgentRun(context, previewed, { node, folder })` runs the agent and resolves to `{ run, ended }`, where `ended` is a promise of the same ending the `run.ended` frame carries. `run.start` is `previewFor` followed by `startAgentRun`, so a station runs through one piece of code whoever starts it.
 
 ## The protocol

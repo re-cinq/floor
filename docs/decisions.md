@@ -295,7 +295,7 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **The local agents register as a cluster of their own, `local` unless set.** The floor then routes to them by `cluster:<id>` like any other cluster, and nothing in the floor knows they are not Kubernetes. They hold no recipes, so a changed agent definition has nothing to push.
 
-**`@floor/agent-runner` stays private, and Studio bundles it.** Decided 2026-12-05 over publishing it: the published Studio carries no `@floor/*` dependency, and `scripts/check-pack-list.mjs` refuses a public package that depends on or imports a private one.
+**The private packages stay private, and Studio bundles them.** Decided 2026-12-05 over publishing them: `@floor/agent-runner`, `@floor/api` and `@floor/store` are bundled into Studio's build, the published Studio carries no `@floor/*` dependency, and `scripts/check-pack-list.mjs` refuses a public package that depends on or imports a private one. What the bundled code imports from npm (`@hapi/hapi`, `@hapi/boom`, `cron-parser`, `pg`) becomes Studio's own dependency. `pg` is installed and never connected to: the store's entry imports it, and the embedded floor Studio ships runs on the in-memory stores.
 
 ## Known and accepted, for now
 
