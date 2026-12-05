@@ -42,12 +42,20 @@ describe("exampleEventOf", () => {
     expect(produced).toEqual({ review_feedback: "" });
   });
 
-  it("fills test_evidence with <blob hash> when it is a file field", () => {
+  it("fills test_evidence with <blob hash of test_evidence> when it is a file field", () => {
     const event = exampleEventOf("visit-1", reportWith([testEvidence]));
 
     const { produced } = event.payload.report;
 
-    expect(produced).toEqual({ test_evidence: "<blob hash>" });
+    expect(produced).toEqual({ test_evidence: "<blob hash of test_evidence>" });
+  });
+
+  it("fills test_evidence with its known hash sha256-ab12", () => {
+    const event = exampleEventOf("visit-1", reportWith([testEvidence]), {}, { test_evidence: "sha256-ab12" });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ test_evidence: "sha256-ab12" });
   });
 
   it("fills greeting with an empty string when it is one of the action's other outputs", () => {
@@ -67,12 +75,12 @@ describe("exampleEventOf", () => {
     expect(produced).toEqual({ review_mode: "links_only", review_feedback: "done" });
   });
 
-  it("keeps <blob hash> for test_evidence when pasted text is entered for the file field", () => {
+  it("keeps <blob hash of test_evidence> for test_evidence when pasted text is entered for the file field", () => {
     const event = exampleEventOf("visit-1", reportWith([testEvidence]), { test_evidence: "# Pasted report" });
 
     const { produced } = event.payload.report;
 
-    expect(produced).toEqual({ test_evidence: "<blob hash>" });
+    expect(produced).toEqual({ test_evidence: "<blob hash of test_evidence>" });
   });
 
   it("leaves produced empty for an outcome with no fields", () => {
