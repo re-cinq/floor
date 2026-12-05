@@ -156,8 +156,14 @@
 
 .runTitle {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+.runTitle [role="alert"] {
+  flex-basis: 100%;
+  color: var(--danger);
 }
 
 .runTitle p {
@@ -258,4 +264,82 @@
   align-items: center;
   gap: var(--space-1);
   overflow-wrap: anywhere;
+}
+
+.permission {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* In the run header it sits at the far end, apart from the title and status. */
+.runTitle .permission {
+  margin-inline-start: auto;
+}
+
+.permission select {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+/* A quiet round help mark, not a primary action. */
+.permission button {
+  inline-size: 1.75em;
+  block-size: 1.75em;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1;
+}
+
+.permission button:hover,
+.permission button[aria-expanded="true"] {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.permissionHelp p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.permissionHelp {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: var(--z-popover);
+  max-inline-size: 48ch;
+  inline-size: max-content;
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  color: var(--text);
+  text-align: start;
+}
+
+.runTitle .permissionHelp {
+  right: 0;
+  left: auto;
+}
+
+.permissionHelp dt {
+  font-weight: 600;
+}
+
+.permissionHelp dd {
+  margin: 0 0 var(--space-3);
 }

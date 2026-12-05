@@ -6,7 +6,7 @@ import { DIGEST_SERVICE_COLLECTION } from "../../../src/backend/test-run.fixture
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
 import { startServiceLine, withScratchWorkspace as withServiceWorkspace } from "./service-run-page.fixtures";
-import { findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findWaitingReview, inspectorTab, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -22,7 +22,7 @@ describe("App waiting visit answer tabs", () => {
     await withServiceWorkspace(async (workspace) => {
       await startServiceLine(workspace);
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
-      const cameOut = within(inspector).getByRole("region", { name: "What came out" });
+      const cameOut = await inspectorTab(inspector, "What came out");
 
       expect(within(cameOut).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Fields", "Event JSON"]);
     });

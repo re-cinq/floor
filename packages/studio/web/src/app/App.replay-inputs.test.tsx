@@ -8,7 +8,7 @@ import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { addressKey, finishReviewLoop, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, finishReviewLoop, inspectorTab, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -21,7 +21,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
       writeFileSync(editedDraft, "An edited draft.");
       const inspector = await openReviewInspector();
 
-      await userEvent.click(within(inspector).getByRole("button", { name: "Edit inputs" }));
+      await userEvent.click(within(await inspectorTab(inspector, "What went in")).getByRole("button", { name: "Edit inputs" }));
       const draftField = await within(inspector).findByRole("textbox", { name: "draft" });
       await userEvent.clear(draftField);
       await userEvent.type(draftField, editedDraft);
@@ -54,7 +54,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
       await userEvent.click(within(inspector).getByRole("button", { name: "Cancel" }));
 
       expect({
-        edit: await within(inspector).findAllByRole("button", { name: "Edit inputs" }),
+        edit: await within(await inspectorTab(inspector, "What went in")).findAllByRole("button", { name: "Edit inputs" }),
         draftField: within(inspector).queryAllByRole("textbox", { name: "draft" }),
         runAgain: within(inspector).queryAllByRole("button", { name: "Run again with these inputs" }),
       }).toEqual({ edit: [expect.anything()], draftField: [], runAgain: [] });
@@ -69,7 +69,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
       await screen.findByText("cancelled");
       const inspector = await openReviewInspector();
 
-      expect(within(inspector).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
+      expect(within(await inspectorTab(inspector, "What went in")).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
     });
   }, 20_000);
 
@@ -170,7 +170,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
       await openVisitInspector("001-write-1", "Visit 1, write");
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
 
-      expect(within(inspector).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
+      expect(within(await inspectorTab(inspector, "What went in")).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
     });
   }, 20_000);
 });
@@ -178,7 +178,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
 async function openEditForm(visitId = "002-review-1", inspectorName = "Visit 2, review"): Promise<HTMLElement> {
   await openVisitInspector(visitId, inspectorName);
   const inspector = await screen.findByRole("complementary", { name: inspectorName });
-  await userEvent.click(within(inspector).getByRole("button", { name: "Edit inputs" }));
+  await userEvent.click(within(await inspectorTab(inspector, "What went in")).getByRole("button", { name: "Edit inputs" }));
 
   return inspector;
 }

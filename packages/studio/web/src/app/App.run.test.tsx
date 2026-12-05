@@ -28,7 +28,7 @@ describe("App run tab", () => {
 
     await userEvent.type(await within(panel).findByRole("textbox", { name: "ticket" }), "ENG-1");
     await userEvent.type(within(panel).getByRole("textbox", { name: "Folder" }), "/tmp/run-1");
-    await userEvent.click(within(within(panel).getByRole("radiogroup", { name: "Permission" })).getByRole("radio", { name: "bypass, as in the pod" }));
+    await userEvent.selectOptions(within(panel).getByRole("combobox", { name: "Permission" }), "bypass, as in the pod");
     await userEvent.click(within(panel).getByRole("button", { name: "Preview" }));
 
     expect((await within(panel).findByRole("region", { name: "Command" })).textContent).toContain("--dangerously-skip-permissions");

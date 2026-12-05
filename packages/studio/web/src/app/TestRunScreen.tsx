@@ -1,14 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./screens.module.css";
 import lineStyles from "./line.module.css";
 import type { LineView } from "@protocol";
-import type { ReportVisit, RunAgainHandler, SendEvent } from "./stand-in-report";
+import type { ReplayChange, ReplayFrom, ReportVisit, SendEvent } from "./stand-in-report";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
 import { ValueText } from "./ExternalLink";
+import PermissionChoice, { type Permission } from "./PermissionChoice";
 import VisitInspector from "./VisitInspector";
 import { answeringOf, type AnsweringTools } from "./answering";
 import { useCloseOnEscape } from "./use-close-on-escape";
@@ -37,19 +38,19 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
   useCloseOnEscape(closeVisit);
   const { state, refusal, report, sendEvent, cancel, replay, openRunFolder, openVisitFolder } = useTestRun(controls, run);
   useSelectWaitingVisit(state, selectedVisit, onSelectVisit);
+  const { chosen, setPicked, onRunAgain } = useReplayPermission(state, (visit, permission, change) => replay(visit, onReplayed, permission, change));
 
   return (
     <div className={lineStyles.screen}>
       <div className={`${styles.screen} ${styles.testRun}`}>
-        <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} />
+        <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} permission={{ chosen, onChange: setPicked }} refusal={refusal} />
         <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
         <RunBag state={state} />
-        {refusal && <p role="alert">{refusal}</p>}
       </div>
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
-      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={isInProgress(state?.status) ? undefined : (visit, permission, change) => replay(visit, onReplayed, permission, change)} />
+      <SelectedVisitInspector line={line} run={run} state={state} selectedVisit={selectedVisit} controls={controls} report={report} sendEvent={sendEvent} onSelectVisit={onSelectVisit} onClose={closeVisit} onRunAgain={onRunAgain} />
     </div>
   );
 }
@@ -89,7 +90,7 @@ interface SelectedVisitInspectorProps {
   sendEvent: SendEvent;
   onSelectVisit: (visit: string) => void;
   onClose: () => void;
-  onRunAgain: RunAgainHandler | undefined;
+  onRunAgain: ReplayFrom | undefined;
 }
 
 function SelectedVisitInspector({ line, run, state, selectedVisit, controls, report, sendEvent, onSelectVisit, onClose, onRunAgain }: SelectedVisitInspectorProps) {
@@ -97,11 +98,15 @@ function SelectedVisitInspector({ line, run, state, selectedVisit, controls, rep
   const station = line.nodes.find((node) => node.id === visit?.nodeId);
   const answering = answeringFor(state, visit, station?.station, { report, sendEvent, listFolder: controls?.listFolder });
 
-  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} permission={recordedPermissionOf(state)} onRunAgain={onRunAgain} answering={answering} />;
+  return <VisitInspector run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} onRunAgain={onRunAgain} answering={answering} />;
 }
 
-function recordedPermissionOf(state: TestReadResult | undefined) {
-  return state?.permission;
+function useReplayPermission(state: TestReadResult | undefined, replay: (visit: string, permission: Permission, change?: ReplayChange) => void) {
+  const [picked, setPicked] = useState<Permission | undefined>(undefined);
+  const chosen = picked ?? state?.permission ?? "acceptEdits";
+  const onRunAgain: ReplayFrom | undefined = isInProgress(state?.status) ? undefined : (visit, change) => replay(visit, chosen, change);
+
+  return { chosen, setPicked, onRunAgain };
 }
 
 function answeringFor(state: TestReadResult | undefined, visit: TestReadResult["visits"][number] | undefined, stationId: string | undefined, tools: AnsweringTools) {
@@ -111,7 +116,21 @@ function answeringFor(state: TestReadResult | undefined, visit: TestReadResult["
   return answeringOf({ visitId, stationId, actions }, tools);
 }
 
-function RunTitle({ lineId, state, cancel, onOpenRun }: { lineId: string; state: TestReadResult | undefined; cancel: () => void; onOpenRun: (run: string) => void }) {
+interface ReplayPermission {
+  chosen: Permission;
+  onChange: (permission: Permission) => void;
+}
+
+interface RunTitleProps {
+  lineId: string;
+  state: TestReadResult | undefined;
+  cancel: () => void;
+  onOpenRun: (run: string) => void;
+  permission: ReplayPermission;
+  refusal: string | undefined;
+}
+
+function RunTitle({ lineId, state, cancel, onOpenRun, permission, refusal }: RunTitleProps) {
   const status = runStatus(state);
 
   return (
@@ -119,9 +138,18 @@ function RunTitle({ lineId, state, cancel, onOpenRun }: { lineId: string; state:
       <h1>{lineId} test run</h1>
       {state && status && <span role="status" className={styles.statusPill} data-tone={statusTone(state)}>{status}</span>}
       <ReplayOrigin replayOf={state?.replayOf} onOpenRun={onOpenRun} />
-      {isInProgress(state?.status) && <button onClick={cancel}>Cancel</button>}
+      <RunTitleAction status={state?.status} cancel={cancel} permission={permission} />
+      {refusal && <p role="alert">{refusal}</p>}
     </header>
   );
+}
+
+/** Cancel while the run goes, the permission its replays run under once it has ended, nothing before the run is read. */
+function RunTitleAction({ status, cancel, permission }: { status: TestReadResult["status"] | undefined; cancel: () => void; permission: ReplayPermission }) {
+  if (!status) return null;
+  if (isInProgress(status)) return <button onClick={cancel}>Cancel</button>;
+
+  return <PermissionChoice value={permission.chosen} onChange={permission.onChange} />;
 }
 
 function ReplayOrigin({ replayOf, onOpenRun }: { replayOf: { run: string; visit: string } | undefined; onOpenRun: (run: string) => void }) {

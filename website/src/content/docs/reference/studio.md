@@ -61,8 +61,8 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the growing bag, web addresses as links. A row or node opens the Inspector: what went in (needs, prompt, transcript) beside what came out (outcome, produces, next visit), following the run to the next waiting visit. Cancel stops it. Runs opens past runs; the sidebar counts running ones.
+Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the bag, web addresses as links. A row or node opens the Inspector's tabs: what went in (needs, prompt, transcript) and what came out (outcome, produces, next), following to the next waiting visit. Cancel stops it. Runs lists past runs; the sidebar counts live ones.
 
-An ended run's Inspector offers a permission and Run again from here: a new run from that visit, earlier visits copied, definitions as saved now. Edit the answer or Edit inputs replays with your changes.
+An ended run's header sets the replays' permission; its Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved. Edit the answer or Edit inputs replays with your changes.
 
 A `kind: service` station adds a Test floor panel: the `export` lines for your worker, and the `station:<name>` tag it claims. Its visit rows show a worker's claim or give-up. Its Event JSON tab shows the body your worker posts, matching Fields and checked as you type, to send or copy as curl.
