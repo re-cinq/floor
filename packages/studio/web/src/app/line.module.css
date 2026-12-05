@@ -372,8 +372,8 @@
   color: var(--danger);
 }
 
-/* Settings: the key as a small caption over its field, fields in the theme's own surface and border. */
-.inspector [role="tabpanel"] label {
+/* Settings: the key as a small caption over its field, fields in the theme's own surface and border; an answer's choice rows lay out on their own. */
+.inspector [role="tabpanel"] label:not([role="radiogroup"] label) {
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -381,14 +381,14 @@
   width: 100%;
 }
 
-.inspector [role="tabpanel"] label > span {
+.inspector [role="tabpanel"] label:not([role="radiogroup"] label) > span {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   letter-spacing: var(--tracking-caps);
   color: var(--text-muted);
 }
 
-.inspector [role="tabpanel"] input,
+.inspector [role="tabpanel"] input:not([type="radio"]),
 .inspector [role="tabpanel"] select,
 .inspector [role="tabpanel"] label textarea:not([data-code]) {
   box-sizing: border-box;
@@ -408,7 +408,7 @@
   white-space: pre;
 }
 
-.inspector [role="tabpanel"] input:hover,
+.inspector [role="tabpanel"] input:not([type="radio"]):hover,
 .inspector [role="tabpanel"] select:hover,
 .inspector [role="tabpanel"] textarea:not([data-code]):hover {
   border-color: var(--text-muted);
@@ -530,18 +530,7 @@
   font-size: var(--fs-xs);
 }
 
-/* The Run tab: permission radios sit beside their words; prompt, command and transcript read as text boxes. */
-.inspector [role="tabpanel"] [role="radiogroup"] label {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-3);
-  width: auto;
-}
-
-.inspector [role="tabpanel"] [role="radiogroup"] input {
-  width: auto;
-}
-
+/* The Run tab: prompt, command and transcript read as text boxes. */
 .inspector [role="tabpanel"] section[aria-label="Rendered prompt"],
 .inspector [role="tabpanel"] section[aria-label="Command"],
 .inspector [role="tabpanel"] section[aria-label="Transcript"] {

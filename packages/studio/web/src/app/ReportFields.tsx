@@ -29,7 +29,7 @@ function FileOutput({ field, side, setSide, entered, picked, was, setEntered, se
   const helpId = useId();
 
   return (
-    <>
+    <div className={styles.output}>
       <p className={styles.outputName}>{name}</p>
       {description && <p id={helpId} className={styles.help}>{description}</p>}
       <div role="radiogroup" aria-label={`${name}: give it as`} aria-describedby={description ? helpId : undefined} className={styles.switch}>
@@ -37,7 +37,7 @@ function FileOutput({ field, side, setSide, entered, picked, was, setEntered, se
         <SideChoice groupName={name} label="File on disk" isChosen={side === "disk"} onChoose={() => setSide("disk")} />
       </div>
       <ShownSide field={field} side={side} entered={entered} picked={picked} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
-    </>
+    </div>
   );
 }
 

@@ -1,3 +1,15 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.output {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .outcomeLabel,
 .outputName {
   margin: 0;
