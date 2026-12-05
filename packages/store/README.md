@@ -100,6 +100,10 @@ The suites run in their own database, `floor_test`, created on first use. Every 
 ### Shared suites
 
 `store-harness.fixtures.ts` lists the store implementations (Postgres and memory) and `describeOnEachStore` runs a suite body once per entry that provides every store the suite `needs`, titled "<suite> on <name>". The memory entry is `createMemoryStores()` (`memory-stores.ts`), the same wiring a floor on in-memory stores uses.
+
+### Snapshot of the in-memory stores
+
+The in-memory state holds Maps, Buffers and Dates, so it is written through `memory-json.ts`: those are tagged (`$map`, `$bytes`, `$date`), and a user key that starts with `$` is written with one more `$`, so data shaped like a tag comes back as written. `memory-snapshot.ts` has `saveSnapshot` (to a temp file beside the target, then renamed over it, so a failed write leaves the old file whole) and `loadSnapshot` (no file starts empty; a file that is not JSON or not a state starts empty with a warning; any other read error is thrown). `stopRunningAgents` then fails every agent visit still open with "Studio stopped"; human and service visits stay open. `memory-snapshot-autosave.ts` has `persistMemoryStores`: every store call schedules a save after a quiet delay, written only when the state differs from the last save, one write at a time; `flush()` saves now, `close()` stops.
 A shared suite seeds and checks only through store methods, so an in-memory store plugs in without a test change.
 
 A suite that also needs the run or definitions store says so with `describeOnEachStore(title, body, { needs: ["runs", "definitions"] })` and runs only on implementations that provide them; without `needs` a suite uses only `events`.
@@ -115,4 +119,4 @@ A suite that also needs the run or definitions store says so with `describeOnEac
 | `metrics-sql` | Postgres only: the histogram query itself |
 | `run-notifier-shared` | shared suite; run on both the Postgres and the in-memory store |
 | `lease`, `migrate`, `database-probe`, `run-notifier` | Postgres only: advisory locks, schema, LISTEN/NOTIFY, a lost connection |
-| `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `memory-definitions`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `run-cursor`, `start-args`, `template`, `memory-stores`, `memory-collation`, `memory-lease` | no database |
+| `agent-presence`, `memory-events`, `memory-blobs`, `memory-records`, `memory-definitions`, `event-match`, `event-retry`, `run-settling`, `visit-report`, `model-availability`, `provider-credit`, `repo-name`, `resolve`, `run-args`, `run-cursor`, `start-args`, `template`, `memory-stores`, `memory-collation`, `memory-lease`, `memory-snapshot`, `memory-snapshot-autosave` | no database |

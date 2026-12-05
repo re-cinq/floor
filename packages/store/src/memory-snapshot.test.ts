@@ -1,0 +1,223 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { REVIEWER_AGENT_DEFINITION, REVIEW_LINE, REVIEW_STATION, startItems } from "./assembly-run-store.fixtures.js";
+import { createMemoryStores, type MemoryState } from "./memory-stores.js";
+import { loadSnapshot, saveSnapshot, stopRunningAgents } from "./memory-snapshot.js";
+import type { LineBody, StationBody } from "./types.js";
+
+const NOW = new Date("2026-12-05T08:00:00.000Z");
+const SUBSYSTEM = { version: "0.19.0", clis: { claude: "2.1.311", codex: "0.167.1", gemini: "0.62.0", opencode: "1.2.0" } };
+
+let folder: string;
+let file: string;
+
+beforeEach(async () => {
+  folder = await mkdtemp(path.join(tmpdir(), "memory-snapshot-"));
+  file = path.join(folder, "floor-state.json");
+});
+
+afterEach(async () => {
+  await rm(folder, { recursive: true, force: true });
+});
+
+function emptyState(): MemoryState {
+  return createMemoryStores({ now: () => NOW }).state;
+}
+
+async function seededStores() {
+  const stores = createMemoryStores({ now: () => NOW });
+  const definitions = stores.definitions();
+  await definitions.put("line", "code-review", REVIEW_LINE);
+  await definitions.put("station", "review", REVIEW_STATION);
+  await definitions.put("agent_definition", "reviewer", REVIEWER_AGENT_DEFINITION);
+  const { hash } = await stores.blobs().put(Buffer.from("hello bytes"), "text/plain");
+  const { run } = await stores.runs().start({ lineId: "code-review", repo: "github.com/re-cinq/lore", startItems: startItems() });
+  const { visit } = await stores.runs().openVisit(run.id, "review", 1);
+  await stores.records().append(visit.id, [{ kind: "log", body: { line: "hi" }, occurredAt: NOW }]);
+  await stores.clusters().register("east", ["kind:agent"], { build: "abc123", subsystem: SUBSYSTEM });
+
+  return { stores, hash, runId: run.id, visitId: visit.id };
+}
+
+const MIXED_LINE: LineBody = {
+  entry: "work",
+  exit: "done",
+  args: {},
+  nodes: [{ id: "work", station: "worker" }, { id: "approve", station: "approver" }, { id: "ingest", station: "intake" }, { id: "done" }],
+  edges: [{ from: "work", to: "done", on: "success" }],
+};
+const MIXED_STATIONS: Record<string, StationBody> = {
+  worker: { kind: "agent", agentDefinition: "reviewer", outcomes: ["success", "failed"], needs: [], produces: [] },
+  approver: { kind: "human", outcomes: ["success"], needs: [], produces: [] },
+  intake: { kind: "service", outcomes: ["success"], needs: [], produces: [] },
+};
+
+async function mixedStores() {
+  const stores = createMemoryStores({ now: () => NOW });
+  const definitions = stores.definitions();
+  await definitions.put("line", "mixed", MIXED_LINE);
+  await definitions.put("agent_definition", "reviewer", REVIEWER_AGENT_DEFINITION);
+  await Promise.all(Object.entries(MIXED_STATIONS).map(([id, body]) => definitions.put("station", id, body)));
+  const { run } = await stores.runs().start({ lineId: "mixed", repo: null, startItems: {} });
+  const open = async (nodeId: string) => (await stores.runs().openVisit(run.id, nodeId, 1)).visit.id;
+
+  return { stores, open };
+}
+
+describe("stopRunningAgents", () => {
+  it("answers nothing to do when no runs exist", async () => {
+    expect(await stopRunningAgents(createMemoryStores({ now: () => NOW }))).toEqual([]);
+  });
+
+  it.each([
+    { kind: "human", nodeId: "approve" },
+    { kind: "service", nodeId: "ingest" },
+  ])("leaves an open $kind visit open", async ({ nodeId }) => {
+    const { stores, open } = await mixedStores();
+    const visitId = await open(nodeId);
+
+    const stopped = await stopRunningAgents(stores);
+
+    expect({ stopped, report: (await stores.runs().visit(visitId))?.report }).toEqual({ stopped: [], report: null });
+  });
+
+  it("leaves an already reported agent visit as reported", async () => {
+    const { stores, open } = await mixedStores();
+    const visitId = await open("work");
+    await stores.runs().report(visitId, { outcome: "success" });
+
+    const stopped = await stopRunningAgents(stores);
+
+    expect({ stopped, report: (await stores.runs().visit(visitId))?.report }).toEqual({ stopped: [], report: { outcome: "success" } });
+  });
+
+  it("reports an open agent visit failed with Studio stopped", async () => {
+    const { stores, open } = await mixedStores();
+    const visitId = await open("work");
+
+    const stopped = await stopRunningAgents(stores);
+
+    expect({ stopped, report: (await stores.runs().visit(visitId))?.report }).toEqual({
+      stopped: [visitId],
+      report: { outcome: "failed", error: "Studio stopped" },
+    });
+  });
+});
+
+describe("loadSnapshot", () => {
+  it("loads an empty state with no warning when no file exists", async () => {
+    expect(await loadSnapshot(file)).toEqual({ state: emptyState(), warning: null });
+  });
+
+  it("loads an empty state with a warning naming the file when the file is not JSON", async () => {
+    await writeFile(file, "{not json");
+    const { state, warning } = await loadSnapshot(file);
+
+    expect({ state, warning: warning?.includes(file) }).toEqual({ state: emptyState(), warning: true });
+  });
+
+  it.each([
+    { shape: "an array", content: "[]" },
+    { shape: "a runs value that is a number", content: '{"runs": 3}' },
+  ])("loads an empty state with a warning when the JSON is $shape", async ({ content }) => {
+    await writeFile(file, content);
+    const { state, warning } = await loadSnapshot(file);
+
+    expect({ state, warning: typeof warning }).toEqual({ state: emptyState(), warning: "string" });
+  });
+
+  it("rejects with EISDIR when the path is a directory", async () => {
+    await expect(loadSnapshot(folder)).rejects.toMatchObject({ code: "EISDIR" });
+  });
+});
+
+describe("saveSnapshot", () => {
+  it("creates the folder when it does not exist", async () => {
+    const nested = path.join(folder, "missing", ".floor-studio", "floor-state.json");
+    await saveSnapshot(nested, emptyState());
+
+    expect((await loadSnapshot(nested)).warning).toEqual(null);
+  });
+
+  it("leaves the old file whole when the next save cannot be serialised", async () => {
+    const { stores } = await seededStores();
+    await saveSnapshot(file, stores.state);
+    const before = await readFile(file, "utf8");
+    const unserialisable = { ...stores.state, events: { ...stores.state.events, broken: 1n } } as unknown as MemoryState;
+
+    const outcome = await saveSnapshot(file, unserialisable).then(
+      () => "saved",
+      () => "rejected",
+    );
+
+    expect({ outcome, file: await readFile(file, "utf8") }).toEqual({ outcome: "rejected", file: before });
+  });
+
+  it("keeps the old file bytes when the temp file cannot be written", async () => {
+    const { stores } = await seededStores();
+    await saveSnapshot(file, stores.state);
+    const before = await readFile(file);
+    await mkdir(`${file}.tmp-${process.pid}`);
+
+    const outcome = await saveSnapshot(file, emptyState()).then(
+      () => "saved",
+      () => "rejected",
+    );
+
+    expect({ outcome, file: await readFile(file) }).toEqual({ outcome: "rejected", file: before });
+  });
+
+  it("round trips user data shaped like a date, map or bytes tag as plain objects", async () => {
+    const lookalikes = { when: { $date: "2026-01-01T00:00:00.000Z" }, pairs: { $map: [] }, raw: { $bytes: "aGk=" } };
+    const { stores, visitId } = await seededStores();
+    await stores.definitions().put("station", "lookalike", { ...REVIEW_STATION, settings: { nested: lookalikes } } as StationBody);
+    await stores.records().append(visitId, [{ kind: "log", body: { lookalikes }, occurredAt: NOW }]);
+
+    await saveSnapshot(file, stores.state);
+    const restored = createMemoryStores({ now: () => NOW, state: (await loadSnapshot(file)).state });
+
+    expect({
+      definition: await restored.definitions().latest("station", "lookalike"),
+      records: await restored.records().list(visitId, "log", { limit: 10 }),
+    }).toEqual({
+      definition: await stores.definitions().latest("station", "lookalike"),
+      records: await stores.records().list(visitId, "log", { limit: 10 }),
+    });
+  });
+
+  it("round trips an object that has $$ keys beside $ and plain keys", async () => {
+    const mixed = { $$escaped: 1, $date: "2026-01-01T00:00:00.000Z", $$$deep: { $map: [] }, plain: 2 };
+    const { stores, visitId } = await seededStores();
+    await stores.records().append(visitId, [{ kind: "log", body: mixed, occurredAt: NOW }]);
+
+    await saveSnapshot(file, stores.state);
+    const restored = createMemoryStores({ now: () => NOW, state: (await loadSnapshot(file)).state });
+
+    const { items: logRecords } = await restored.records().list(visitId, "log", { limit: 10 });
+
+    expect(logRecords.map(({ body }) => body)).toContainEqual(mixed);
+  });
+
+  it("round trips every store: bytes, definitions, run visit dates, records and live clusters", async () => {
+    const { stores, hash, visitId } = await seededStores();
+    await saveSnapshot(file, stores.state);
+    const { state } = await loadSnapshot(file);
+    const restored = createMemoryStores({ now: () => NOW, state });
+
+    expect({
+      blob: await restored.blobs().get(hash),
+      definition: await restored.definitions().latest("line", "code-review"),
+      visit: await restored.runs().visit(visitId),
+      records: await restored.records().list(visitId, "log", { limit: 10 }),
+      clusters: await restored.clusters().liveVersions(),
+    }).toEqual({
+      blob: await stores.blobs().get(hash),
+      definition: await stores.definitions().latest("line", "code-review"),
+      visit: await stores.runs().visit(visitId),
+      records: await stores.records().list(visitId, "log", { limit: 10 }),
+      clusters: await stores.clusters().liveVersions(),
+    });
+  });
+});
