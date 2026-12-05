@@ -6,8 +6,8 @@ import type { ReportAction } from "../test-run/stand-in-actions.js";
 export type MockAnswer = { produced: Record<string, string>; files: Record<string, string> } | { refusal: string };
 
 const replySchema = z.object({
-  produced: z.record(z.string(), z.string()).default({}),
-  files: z.record(z.string(), z.string()).default({}),
+  produced: z.record(z.string(), z.unknown()).default({}),
+  files: z.record(z.string(), z.unknown()).default({}),
 });
 
 export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswer {
@@ -17,7 +17,14 @@ export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswe
     return { refusal: "the reply is not a JSON object" };
   }
 
-  const { produced, files } = reply.data;
+  const nonText = [...Object.entries(reply.data.produced), ...Object.entries(reply.data.files)].find(([, value]) => typeof value !== "string");
+
+  if (nonText) {
+    return { refusal: `${nonText[0]} is not text` };
+  }
+
+  const produced = textsOf(reply.data.produced);
+  const files = textsOf(reply.data.files);
   const refusal = firstRefusalOf(action.fields, produced, files);
 
   return refusal ? { refusal } : { produced: keptOf(action.fields, "value", produced), files: keptOf(action.fields, "file", files) };
@@ -27,6 +34,10 @@ function firstRefusalOf(fields: OutcomeField[], produced: Record<string, string>
   const givenOf = (field: OutcomeField) => (field.kind === "file" ? files : produced)[field.name];
 
   return fields.map((field) => invalidRefusalOf(field, givenOf(field))).find(Boolean) ?? fields.map((field) => missingRefusalOf(field, givenOf(field))).find(Boolean);
+}
+
+function textsOf(given: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(Object.entries(given).flatMap(([name, value]) => (typeof value === "string" ? [[name, value]] : [])));
 }
 
 function unfenced(replyText: string): string {

@@ -7,7 +7,10 @@ import { MOCKABLE_REVIEW_COLLECTION } from "./test-run.fixtures.js";
 import { withRegisteredReviewLoop, type TestRunSetup } from "./test-run-session.fixtures.js";
 import type { TestRunSession } from "./test-run-session.js";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 const WAITING_VISIT = "002-review-1";
 const GOOD_REPLY = JSON.stringify({
@@ -207,6 +210,24 @@ describe("test.mock", () => {
       const frame = await mockOf(onPath(setup.context, installUnrunnableClaude(setup)), session, WAITING_VISIT, "changes_requested");
 
       expect(frame).toEqual(refusedWith("could not start claude: spawn claude ENOENT"));
+    });
+  });
+
+  it("is refused with claude did not answer within 120 s when claude sleeps past the timeout", async () => {
+    await withMockableReviewLoop(async (setup, session) => {
+      const scratch = scratchOf(setup);
+      const bin = join(scratch, "sleeping-bin");
+      const started = join(scratch, "started");
+
+      mkdirSync(bin);
+      writeFileSync(join(bin, "claude"), `#!/bin/sh\n/bin/touch ${started}\nexec /bin/sleep 600\n`, { mode: 0o755 });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const pending = mockOf(onPath(setup.context, bin), session, WAITING_VISIT, "changes_requested");
+
+      await vi.waitFor(() => expect(existsSync(started)).toBe(true), { timeout: 10_000, interval: 20 });
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      expect(await pending).toEqual(refusedWith("claude did not answer within 120 s"));
     });
   });
 });

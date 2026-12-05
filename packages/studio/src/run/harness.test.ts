@@ -23,4 +23,12 @@ describe("harnessOn", () => {
   it("returns claude when both claude and codex are executable on PATH", () => {
     expect(harnessOn(pathValue, executablesAmong("/usr/bin/codex", "/opt/bin/claude"))).toBe("claude");
   });
+
+  it("returns undefined for an empty PATH when a relative claude is executable", () => {
+    expect(harnessOn("", executablesAmong("claude"))).toBeUndefined();
+  });
+
+  it("returns undefined for a PATH ending in a colon when a relative claude is executable", () => {
+    expect(harnessOn("/usr/bin:", executablesAmong("claude"))).toBeUndefined();
+  });
 });

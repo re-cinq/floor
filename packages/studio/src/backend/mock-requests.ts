@@ -75,10 +75,15 @@ async function replyOf(context: StudioContext, harness: Harness, prompt: string)
     const replyFile = join(folder, "reply.txt");
     const lines: RunLine[] = [];
     const running = runProcess({ command: mockCommandOf(harness, prompt, replyFile), folder, env: context.runEnv }, (line) => lines.push(line));
-    const timer = setTimeout(running.cancel, MOCK_TIMEOUT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      running.cancel();
+    }, MOCK_TIMEOUT_MS);
 
     const ending = await running.done.finally(() => clearTimeout(timer));
 
+    enforce(!timedOut, `${harness} did not answer within 120 s`);
     enforce(!ending.error, ending.error ?? "");
     enforce(ending.exitCode === 0, `${harness} ended with exit code ${ending.exitCode}: ${stderrOf(lines)}`);
 

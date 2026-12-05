@@ -48,6 +48,16 @@ describe("mockAnswerOf", () => {
     expect(mockAnswerOf(reply, action)).toEqual({ refusal: expect.stringMatching(/^test_evidence is not JSON: /) });
   });
 
+  it("refuses review_mode is not text when the reply gives it the number 1", () => {
+    expect(mockAnswerOf(replyOf({ review_mode: 1 }), action)).toEqual({ refusal: "review_mode is not text" });
+  });
+
+  it("refuses test_evidence is not text when the reply gives it an object", () => {
+    const reply = JSON.stringify({ produced: { review_mode: "whole_diff" }, files: { test_evidence: { passed: 12 } } });
+
+    expect(mockAnswerOf(reply, action)).toEqual({ refusal: "test_evidence is not text" });
+  });
+
   it("reads a reply fenced in a json block", () => {
     const fenced = "```json\n" + replyOf({ notes: "looks fine" }) + "\n```";
 
