@@ -272,7 +272,7 @@ describe("test floor server", () => {
   it("rejects when another server already holds its port", async () => {
     const { port } = new URL((await startedFloor()).url);
 
-    await expect(startedFloor(Number(port))).rejects.toThrow(new Error(`the test floor cannot listen on 127.0.0.1:${port}: the port is in use`));
+    await expect(startedFloor(Number(port))).rejects.toThrow(new Error(`the test floor cannot listen on 127.0.0.1:${port}: the port is in use; pass --floor-port <n> to use another`));
   });
 
   it("rejects with ERR_SOCKET_BAD_PORT when asked for port 70000", async () => {

@@ -25,7 +25,7 @@ const tutorialLine = (): string => {
 };
 
 const startedShoutRun = async () => {
-  const { out, shell } = collected();
+  const { shell } = collected();
   const collectionDir = collectionOnDisk([{ path: "shout-line/assembly-line.yaml", text: tutorialLine() }]);
   const { fragment, origin } = await startedStudio([collectionDir, "--no-open"], shell);
   const client = recordingClient(await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin }));
@@ -34,7 +34,7 @@ const startedShoutRun = async () => {
   client.send({ id: "start", type: "test.start", line: "shout-line", workspace, entered: { text: "hello floor" }, permission: "acceptEdits" });
   const { run } = (await resultOf(client, "start")) as { run: string };
 
-  return { client, run, floorUrl: printedExport(out, "FLOOR_API_URL") ?? "missing", floorToken: printedExport(out, "FLOOR_SERVICE_TOKEN") ?? "missing" };
+  return { client, run, floorUrl: printedExport(collectionDir, "FLOOR_API_URL") ?? "missing", floorToken: printedExport(collectionDir, "FLOOR_SERVICE_TOKEN") ?? "missing" };
 };
 
 describe("studioCommand with the custom-station tutorial's shout-line", () => {

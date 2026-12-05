@@ -51,7 +51,7 @@ export async function startTestFloor({ port, token, queue, visits, tokens, blobs
     answerServed(routes, credentials, request, response).catch(() => answerInternalError(response));
   });
   const boundPort = await listenOnLoopback(server, port).catch((error: NodeJS.ErrnoException) => {
-    throw error.code === "EADDRINUSE" ? new Error(`the test floor cannot listen on ${LOOPBACK}:${port}: the port is in use`) : error;
+    throw error.code === "EADDRINUSE" ? new Error(`the test floor cannot listen on ${LOOPBACK}:${port}: the port is in use; pass --floor-port <n> to use another`) : error;
   });
 
   own.url = `http://${LOOPBACK}:${boundPort}`;

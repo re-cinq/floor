@@ -33,7 +33,7 @@ floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-
 |---|---|
 | `dir` | The collection. Default: the current directory. A directory that does not exist is an error, exit 1 |
 | `--port <n>` | The port of the backend's socket on `127.0.0.1`. Default: a free one. The page's own port is always a free one |
-| `--floor-port <n>` | The port of the [test floor](#the-test-floor) on `127.0.0.1`. Default: a free one. A port that is taken stops the start with exit 1, naming the port |
+| `--floor-port <n>` | The port of the [test floor](#the-test-floor) on `127.0.0.1`. Default: the port kept in `.floor-studio/floor.env`, a free one the first time. A given port replaces the kept one. A port that is taken stops the start with exit 1, naming the port and `--floor-port` |
 | `--host-key <name>` | A frontmatter key the host owns, accepted in an agent file and left out of its settings. Repeat it as often as needed. The `host_keys` of the collection's `floor-collection.yaml` count too, and are read again when that file changes. Studio reads its `groups` as well |
 | `--no-open` | Print the url and do not open a browser. Without it the studio waits 3 seconds and opens the default browser with `xdg-open`, `open` or `start`. It skips that when a page has connected by then, such as a tab left open from before a restart. Failing to open a browser is not an error |
 | `--help` | Print the usage and exit 0. A bad argument prints the usage to standard error and exits 2 |
@@ -44,12 +44,16 @@ It prints the page's url as `floor-studio: <url>`. What the page needs is in the
 http://127.0.0.1:<page port>/#socket=ws%3A%2F%2F127.0.0.1%3A<socket port>&token=<token>
 ```
 
-Then it prints how a custom station's worker connects to the test floor:
+Then it prints where a station's own worker finds the test floor:
 
 ```
-floor-studio: test floor for custom stations:
-  export FLOOR_API_URL=http://127.0.0.1:<floor port>
-  export FLOOR_SERVICE_TOKEN=<token>
+floor-studio: floor for your own stations: <dir>/.floor-studio/floor.env
+```
+
+The file holds `FLOOR_API_URL=http://127.0.0.1:<floor port>` and `FLOOR_SERVICE_TOKEN=<token>`, the two variables a worker reads. Both stay the same for the collection across restarts, so a worker started once keeps working:
+
+```
+node --env-file=.floor-studio/floor.env --watch stations/my-station.js
 ```
 
 When `dist/web` does not exist the page server answers a plain page saying the page is not built. It serves only files under `dist/web`, with `Cache-Control: no-store`. It refuses a path that leaves the folder, by `..`, by a percent-encoded `..` or by a symlink.
@@ -182,7 +186,7 @@ review-loop-20261127-141230/
 
 ### The test floor
 
-The test floor stands in for the floor API, so a `kind: service` station's own worker, started however you start it, can be tested against a local test run. It is a plain HTTP server on `127.0.0.1` (`startTestFloor` in `src/backend/test-floor-server.ts`), started and closed with the command. Every request needs `Authorization: Bearer <token>`. The token is kept per collection in `.floor-studio/test-floor.json`, so a worker's env survives a restart; a missing or unreadable file gets a fresh token.
+The test floor stands in for the floor API, so a `kind: service` station's own worker, started however you start it, can be tested against a local test run. It is a plain HTTP server on `127.0.0.1` (`startTestFloor` in `src/backend/test-floor-server.ts`), started and closed with the command. Every request needs `Authorization: Bearer <token>`. The port and the token are kept per collection in `.floor-studio/floor.env` (`floorEnvFor` in `src/backend/floor-env.ts`), decided the first time as a free port and a fresh token. The file is written only once the floor listens (`saveFloorEnv`), so a port that turned out to be taken never replaces the kept one. The token of an older `.floor-studio/test-floor.json` is taken over. A `floor.env` the studio did not write, with a variable missing or a URL that is not `http://127.0.0.1:<port>`, stops the start with exit 1, naming the file and what is wrong; delete it to get a new one.
 
 A waiting service visit's Inspector also shows the Event JSON under the form, in a section "As the worker sends it" (`web/src/app/WorkerAnswer.tsx`) with the worker's steps and this floor's URLs. The form and the Event JSON are one answer (`web/src/app/use-answer.ts`): the JSON is the `station_run.reported` body for the chosen outcome, each produce holding what the form holds or a placeholder (an `enum`'s first value or `""`). A file output's value is its blob hash: pasted text is hashed in the page, a picked file is stored through the test floor's `POST /blobs` (`floor.blob`) and the floor's hash used. While the file is read the JSON shows `<blob hash of NAME>`, the check says "reading the file" and Send is off; a missing file is refused by name. Editing the JSON chooses its outcome and fills its values in the form; the edited text stays until the form changes the answer. The editor (`JsonEditor.tsx`) colours the JSON and numbers its lines. Each edit is checked against the station in the floor's own words (`answerOfEventText` in `event-json.ts`: not JSON, not a `station_run.reported` event, an undeclared outcome or output, a value outside its `enum`), and Send is off while the check refuses. Send as the worker first stores each pasted file through `floor.blob`, then posts the text unchanged through `floor.post`, so the floor's own checks answer what the page cannot see, such as an unknown visit, and shows `The floor answered <status>: <detail>` for anything but a 2xx. Copy as curl copies the same post as a command reading `$FLOOR_SERVICE_TOKEN`, and Reset to the fields puts the generated text back.
 
