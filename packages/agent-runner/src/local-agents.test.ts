@@ -49,6 +49,10 @@ describe("runLocalAgents", () => {
     await runLocalAgents({ floor: floor.client, settings, ...runUntil(() => isEnded) });
   };
 
+  const waitUntilGone = async (pid: number): Promise<void> => {
+    for (let attempt = 0; attempt < 100 && isAlive(pid); attempt++) await pause(10);
+  };
+
   it("leaves the CLI of v1 gone and posts nothing when the loop stops while it lingers", async () => {
     installFakeClaude({ lingerMs: 3000, savesPid: true });
     let isStarted = false;
@@ -56,9 +60,28 @@ describe("runLocalAgents", () => {
 
     await runLocalAgents({ floor: floorDispatching(briefWith()).client, settings: settingsWith(), ...runUntil(() => isStarted) });
     const pid = await pidOf("v1");
-    await pause(300);
+    await waitUntilGone(pid);
 
     expect({ isAlive: isAlive(pid), posted: bodies() }).toEqual({ isAlive: false, posted: [] });
+  });
+
+  it("rejects with sleep broke and leaves the CLI of v1 gone when the loop rejects while it lingers", async () => {
+    installFakeClaude({ lingerMs: 3000, savesPid: true });
+
+    const sleepBreaksOnceStarted = async (): Promise<void> => {
+      await pidOf("v1");
+
+      throw new Error("sleep broke");
+    };
+
+    const outcome = await runLocalAgents({ floor: floorDispatching(briefWith()).client, settings: settingsWith(), sleep: sleepBreaksOnceStarted }).then(
+      () => "resolved",
+      (error: unknown) => (error as Error).message,
+    );
+    const pid = await pidOf("v1");
+    await waitUntilGone(pid);
+
+    expect({ outcome, isAlive: isAlive(pid) }).toEqual({ outcome: "sleep broke", isAlive: false });
   });
 
   it("fails v1 on the floor with its own token and warns as [local-agents] when its end event was refused", async () => {

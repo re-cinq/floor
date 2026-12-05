@@ -19,6 +19,23 @@ describe("startEmbeddedAgents", () => {
     expect({ warnings: [...new Set(rig.warnings)], rootEntries: await readdir(rig.root) }).toEqual({ warnings: [`${COULD_NOT_REACH}: fetch failed`], rootEntries: [] });
   });
 
+  it("warns it could not reach the floor with the fetch error at least 3 times when nobody listens on the floor port", async () => {
+    const agents = rig.start({ floorUrl: await rig.vacantUrl() });
+
+    const fetchFailed = `${COULD_NOT_REACH}: fetch failed`;
+
+    const timesWarned = () => {
+      const { warnings } = rig;
+
+      return warnings.filter((warning) => warning === fetchFailed).length;
+    };
+
+    await rig.waitFor("the same warning 3 times", () => timesWarned() >= 3);
+    await agents.stop();
+
+    expect({ triedAgain: timesWarned() >= 3 }).toEqual({ triedAgain: true });
+  });
+
   it("warns it could not reach the floor with the 401 refusal and writes nothing under root when the service token is wrong", async () => {
     const agents = rig.start({ serviceToken: "wrong-token" });
     await waitForWarning();
