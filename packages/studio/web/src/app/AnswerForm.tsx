@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
 import styles from "./answer-form.module.css";
@@ -18,9 +18,10 @@ interface AnswerFormProps {
   was?: Was;
   earlier?: EarlierAnswers;
   node?: string;
+  mock?: ReactNode;
 }
 
-export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report", was, earlier, node }: AnswerFormProps) {
+export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report", was, earlier, node, mock }: AnswerFormProps) {
   const { chosen, choose, entered, setEntered, picked, setPicked, sides, setSide } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
@@ -38,6 +39,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
   return (
     <form className={styles.form} onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <EarlierFill earlier={earlier} node={node} actions={actions} fill={answer.fill} />
+      {mock}
       <p className={styles.outcomeLabel}>Outcome</p>
       <div role="radiogroup" aria-label="Outcome" className={styles.outcomes}>
         {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { choose(action.outcome); setRefusal(undefined); }} />)}

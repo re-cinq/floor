@@ -14,6 +14,8 @@ const controlsOver = (earlierAnswers: TestRunControls["earlierAnswers"]): TestRu
   readVisit: never,
   report: never,
   sendEvent: never,
+  mockHarness: never,
+  mockAnswer: never,
   openFolder: never,
   listFolder: never,
   cancel: never,

@@ -57,6 +57,7 @@ type TestListRequest = Extract<Request, { type: "test.list" }>;
 export type TestRunListings = ResultOf<TestListRequest>;
 type TestAnswersRequest = Extract<Request, { type: "test.answers" }>;
 export type EarlierAnswers = ResultOf<TestAnswersRequest>;
+export type MockHarness = ResultOf<Extract<Request, { type: "mock.harness" }>>; export type MockedAnswer = ResultOf<Extract<Request, { type: "test.mock" }>>;
 type TestReportRequest = Extract<Request, { type: "test.report" }>;
 export type TestReportFields = Omit<TestReportRequest, "id" | "type">;
 type TestEventRequest = Extract<Request, { type: "test.event" }>;
@@ -181,12 +182,15 @@ export class StudioConnection {
     return this.request("floor.blob", { source }) as Promise<StoredBlob>;
   }
 
-  /** Asks for every test run the studio knows, newest first. */
   /** Asks the backend for the answers earlier visits of one node reported in the runs of a line. */
   earlierAnswers(line: string, node: string): Promise<EarlierAnswers> {
     return this.request("test.answers", { line, node }) as Promise<EarlierAnswers>;
   }
 
+  mockHarness(): Promise<MockHarness> { return this.request("mock.harness") as Promise<MockHarness>; }
+  mockAnswer(run: string, visit: string, outcome: string): Promise<MockedAnswer> { return this.request("test.mock", { run, visit, outcome }) as Promise<MockedAnswer>; }
+
+  /** Asks for every test run the studio knows, newest first. */
   listTests(): Promise<TestRunListings> {
     return this.request("test.list") as Promise<TestRunListings>;
   }

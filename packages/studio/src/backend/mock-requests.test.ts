@@ -1,12 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { installHarness, scratchOf } from "./mock-harness.fixtures.js";
 import { answerFrame, type StudioContext } from "./requests.js";
 import { MOCKABLE_REVIEW_COLLECTION } from "./test-run.fixtures.js";
 import { withRegisteredReviewLoop, type TestRunSetup } from "./test-run-session.fixtures.js";
 import type { TestRunSession } from "./test-run-session.js";
-
-type HarnessName = "claude" | "codex";
 
 const WAITING_VISIT = "002-review-1";
 const GOOD_REPLY = JSON.stringify({
@@ -20,60 +19,6 @@ const MOCKED_RESULT = {
 };
 const BAD_MODE_REPLY = JSON.stringify({ produced: { review_mode: "per_file" }, files: { evidence: '{"ok":true}' } });
 
-type Reply = string | { exitCode: number; stderr: string };
-
-function installHarness(setup: Pick<TestRunSetup, "context">, name: HarnessName, replies: Reply[]): { bin: string; spool: string } {
-  const scratch = scratchOf(setup);
-  const bin = join(scratch, `${name}-bin`);
-  const spool = join(scratch, `${name}-spool`);
-  const lastIndex = replies.length - 1;
-  const deliver = name === "claude" ? 'cat "$reply"' : 'cp "$reply" "$out"';
-
-  mkdirSync(bin);
-  mkdirSync(spool);
-  replies.forEach((reply, index) => writeReply(spool, index === lastIndex ? "last" : String(index + 1), name, reply));
-  writeFileSync(
-    join(bin, name),
-    `#!/bin/sh
-PATH=/usr/bin:/bin:$PATH
-spool=${spool}
-count=$(cat "$spool/count" 2>/dev/null || echo 0)
-count=$((count + 1))
-echo $count > "$spool/count"
-pwd > "$spool/pwd-$count"
-printf '%s' "$*" > "$spool/argv-$count"
-while [ $# -gt 0 ]; do
-  [ "$1" = "--output-last-message" ] && out="$2"
-  shift
-done
-reply="$spool/reply-$count"
-[ -f "$reply" ] || reply="$spool/reply-last"
-if [ -f "$reply.code" ]; then
-  cat "$reply.stderr" >&2
-  exit $(cat "$reply.code")
-fi
-${deliver}
-`,
-    { mode: 0o755 },
-  );
-
-  return { bin, spool };
-}
-
-function writeReply(spool: string, suffix: string, name: HarnessName, reply: Reply): void {
-  const file = join(spool, `reply-${suffix}`);
-
-  if (typeof reply === "string") {
-    writeFileSync(file, name === "claude" ? `${JSON.stringify({ type: "result", result: reply })}\n` : reply);
-
-    return;
-  }
-
-  writeFileSync(file, "");
-  writeFileSync(`${file}.code`, String(reply.exitCode));
-  writeFileSync(`${file}.stderr`, reply.stderr);
-}
-
 function installUnrunnableClaude(setup: Pick<TestRunSetup, "context">): string {
   const bin = join(scratchOf(setup), "unrunnable-bin");
 
@@ -81,12 +26,6 @@ function installUnrunnableClaude(setup: Pick<TestRunSetup, "context">): string {
   writeFileSync(join(bin, "claude"), "#!/nonexistent\n", { mode: 0o755 });
 
   return bin;
-}
-
-function scratchOf({ context }: Pick<TestRunSetup, "context">): string {
-  const [bin = ""] = (context.runEnv?.PATH ?? "").split(delimiter);
-
-  return dirname(bin);
 }
 
 function emptyFolder(setup: Pick<TestRunSetup, "context">): string {
