@@ -278,6 +278,10 @@
   display: none;
 }
 
+.inspector [role="tabpanel"][hidden] {
+  display: none;
+}
+
 /* Buttons keep their own width; the panel's column would otherwise stretch them edge to edge. */
 .inspector [role="tabpanel"] button {
   align-self: flex-start;
