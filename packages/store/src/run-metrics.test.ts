@@ -220,6 +220,17 @@ describeOnEachStore("RunStore.metrics", (harness) => {
 
     expect(runsStarted.map((series) => series.labels.line_id)).toEqual(["pr-z", "prb"]);
   });
+
+  it("orders series by code point, so a fullwidth A comes before an emoji", async () => {
+    await seedLines("\u{1F600}", "Ａ");
+    await startRun("\u{1F600}");
+    await startRun("Ａ");
+
+    const { runsStarted } = await runs().metrics(FIXED_NOW);
+
+    expect(runsStarted.map((series) => series.labels.line_id)).toEqual(["Ａ", "\u{1F600}"]);
+  });
+
   it("has no run duration for an open run", async () => {
     await seedLines("review");
     await startRun("review");

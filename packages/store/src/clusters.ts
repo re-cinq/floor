@@ -97,6 +97,15 @@ export interface PresenceScene {
 /** Every latest agent definition's presence on the live clusters, by id. */
 export function presenceByDefinition({ latest, clusters, holdings, now }: PresenceScene): Record<string, AgentPresence> {
   const live = clusters.filter((cluster) => cluster.lastSeenAt >= liveSince(now));
+  const clusterSeen = clusters.map(({ id, lastSeenAt }) => ({ id, lastSeenAt }));
+  const heldByDefinition = new Map<string, DefinitionHolding[]>();
+
+  for (const holding of holdings) {
+    const held = heldByDefinition.get(holding.definitionId) ?? [];
+
+    held.push(holding);
+    heldByDefinition.set(holding.definitionId, held);
+  }
 
   return Object.fromEntries(
     latest.map(({ id, hash, body }) => [
@@ -104,8 +113,8 @@ export function presenceByDefinition({ latest, clusters, holdings, now }: Presen
       {
         ...presenceState({
           latest: hash,
-          clusters: clusters.map(({ id: clusterId, lastSeenAt }) => ({ id: clusterId, lastSeenAt })),
-          holdings: holdings.filter((holding) => holding.definitionId === id).map(({ clusterId, hash: held }) => ({ clusterId, hash: held })),
+          clusters: clusterSeen,
+          holdings: (heldByDefinition.get(id) ?? []).map(({ clusterId, hash: held }) => ({ clusterId, hash: held })),
           now,
         }),
         modelAvailable: body.settings?.model ? modelAvailability(body.settings.model, catalogsTaking(live, ["kind:agent", ...(body.settings.tags ?? [])])) : "unverified",

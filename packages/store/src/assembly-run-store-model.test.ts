@@ -33,6 +33,13 @@ describeOnEachStore("RunStore.openVisit on an agent naming claude-sonnet-5-5", (
     expect((await harness.runs().visit(visitId))?.report).toBeNull();
   });
 
+  it("leaves the visit open when the agent names no model, even if the live cluster has a catalog", async () => {
+    await harness.clusters().register("east", ["kind:agent"], { models: HAIKU_ONLY_CATALOG });
+    const { visitId } = await openVisitOn(undefined, REVIEWER_AGENT_DEFINITION);
+
+    expect((await harness.runs().visit(visitId))?.report).toBeNull();
+  });
+
   it("fails the visit when only a cluster without the dispatch tags lists claude-sonnet-5-5", async () => {
     await harness.clusters().register("east", ["kind:agent"], { models: HAIKU_ONLY_CATALOG });
     await harness.clusters().register("west", ["kind:other"], { models: SONNET_ONLY_CATALOG });
