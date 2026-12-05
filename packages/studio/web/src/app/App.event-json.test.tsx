@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DIGEST_SERVICE_COLLECTION } from "../../../src/backend/test-run.fixtures";
+import { DIGEST_SERVICE_COLLECTION, EVIDENCE_SERVICE_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
 import { startServiceLine, withScratchWorkspace as withServiceWorkspace } from "./service-run-page.fixtures";
@@ -208,6 +209,22 @@ describe("App waiting visit answer with its Event JSON", () => {
       const { worker, report } = payload;
 
       expect({ worker, produced: report.produced }).toEqual({ worker: "studio", produced: { digest: "ghi789" } });
+    });
+  }, 20_000);
+
+  it("puts sha256 of the pasted bytes in the 001-build-1 event JSON produced evidence when {\"passed\": 3} is pasted", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await openPage([...EVIDENCE_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
+      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      const pasted = '{"passed": 3}';
+      await userEvent.click(within(inspector).getByRole("radio", { name: "Paste text" }));
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence" }), { target: { value: pasted } });
+      const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
+
+      await waitFor(() => expect(JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence)
+        .toBe(`sha256-${createHash("sha256").update(pasted).digest("hex")}`));
     });
   }, 20_000);
 });

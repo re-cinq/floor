@@ -186,6 +186,12 @@ export const DIGEST_SERVICE_COLLECTION: readonly CollectionFile[] = [
   },
 ];
 
+/** The digest service collection whose builder also produces the file evidence at evidence.json, a required need of the person's node publish. */
+export const EVIDENCE_SERVICE_COLLECTION: readonly CollectionFile[] = DIGEST_SERVICE_COLLECTION.map((file) => ({
+  ...file,
+  text: file.text.replace("      - name: digest\n        kind: value\n  publisher:", "      - name: digest\n        kind: value\n      - name: evidence\n        kind: file\n        path: evidence.json\n  publisher:").replace("    needs:\n      - name: digest\n        kind: value\n", "    needs:\n      - name: digest\n        kind: value\n      - name: evidence\n        kind: file\n"),
+}));
+
 /** The service-line collection whose builder produces the file notes. */
 export const NOTES_SERVICE_COLLECTION: readonly CollectionFile[] = [
   { path: "service-line/assembly-line.yaml", text: SERVICE_LINE.replace("    produces: []\n", "    produces:\n      - name: notes\n        kind: file\n") },

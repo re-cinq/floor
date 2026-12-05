@@ -4,6 +4,7 @@ import type { FloorAnswer } from "@/socket/studio-connection";
 import type { StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
 import type { Answer } from "./use-answer";
+import { useBlobHashes } from "./use-blob-hashes";
 import JsonEditor from "./JsonEditor";
 import styles from "./line.module.css";
 
@@ -51,9 +52,7 @@ function WorkerSteps({ floorUrl, floorVisitId }: { floorUrl: string | undefined;
 }
 
 function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, check }: { controls: EventJsonControls | undefined; floorUrl: string | undefined; floorVisitId: string; actions: StandInAction[]; answer: Answer; check: EventCheck }) {
-  const { chosen, entered } = answer;
-  const exampleAction = exampleActionOf(chosen, actions);
-  const example = exampleAction ? eventTextOf(exampleEventOf(floorVisitId, exampleAction, entered)) : "";
+  const example = useExampleText(floorVisitId, actions, answer);
   const text = answer.eventText ?? example;
   const read = answerOfEventText(text, check);
   const [refusal, setRefusal] = useState<string>();
@@ -74,4 +73,11 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
       {refusal === undefined ? null : <p role="alert">{refusal}</p>}
     </>
   );
+}
+
+function useExampleText(floorVisitId: string, actions: StandInAction[], { chosen, entered, sides }: Answer): string {
+  const exampleAction = exampleActionOf(chosen, actions);
+  const hashes = useBlobHashes(exampleAction?.fields ?? [], sides, entered);
+
+  return exampleAction ? eventTextOf(exampleEventOf(floorVisitId, exampleAction, entered, hashes)) : "";
 }
