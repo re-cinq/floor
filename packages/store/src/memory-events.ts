@@ -2,6 +2,7 @@
 
 import { nextAttempt } from "./event-retry.js";
 import { toJsonForm } from "./json-form.js";
+import { isRecord } from "./memory-json.js";
 import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
 
 export interface MemoryEventState {
@@ -23,6 +24,13 @@ export interface MemoryEventStoreDeps {
 /** The delete in events-retention.ts: a non-internal event of a run that settled before the cutoff. */
 function isReapableEvent(event: FloorEvent, settledAt: Date | null | undefined, settledBefore: Date): boolean {
   return event.runId !== null && !event.name.startsWith("internal.") && settledAt !== undefined && settledAt !== null && settledAt < settledBefore;
+}
+
+function withAnsweredVisit(payload: unknown, visitId: string): Record<string, unknown> {
+  const body = isRecord(payload) ? payload : {};
+  const answered = Array.isArray(body.answeredVisitIds) ? body.answeredVisitIds : [];
+
+  return { ...body, answeredVisitIds: [...answered, visitId] };
 }
 
 function toNewEvent(id: string, input: EnqueueInput, now: Date): FloorEvent {
@@ -245,9 +253,7 @@ export class MemoryEventStore implements EventQueue {
     const event = this.deps.state.events.find((candidate) => candidate.id === id);
 
     if (!event) return;
-    const payload = event.payload as { answeredVisitIds?: string[] };
-
-    event.payload = { ...payload, answeredVisitIds: [...(payload.answeredVisitIds ?? []), visitId] };
+    event.payload = toJsonForm(withAnsweredVisit(event.payload, visitId));
   }
 
   async listByRun(runId: string): Promise<FloorEvent[]> {
