@@ -35,7 +35,7 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 - If the floor refuses that last event, `ended()` lists the visit so the claim loop fails it. The visit's abort forgets it.
 - `abort` stops the CLI and posts nothing more for that visit.
 
-Git needs and a way to run it from `scripts/dev.sh` come next.
+A way to run it from `scripts/dev.sh` comes next.
 
 ## The idle backoff and the liveness log
 

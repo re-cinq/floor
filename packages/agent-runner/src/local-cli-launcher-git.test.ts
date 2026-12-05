@@ -107,4 +107,30 @@ describe("LocalCliLauncher with git needs", () => {
 
     expect((bodies()[0] as { prompt: string }).prompt).toEqual(`Work in ${join(harness.root, "v1", "repo")}`);
   });
+
+  const issueNeed = (): VisitBrief["needs"] => [{ name: "issue", kind: "file", path: "in/issue.json", url: `${harness.floorUrl}/blobs/sha256-issue` }];
+
+  it("posts only the init failure git need repo has no local checkout when the file need issue after it answers 404", async () => {
+    installFakeClaude({ lines: ['{"type":"never"}'] });
+    harness.blobsAnswerWith = 404;
+
+    await launch("v1", briefWith({ needs: [...repoNeed(), ...issueNeed()] }));
+    await endPosted();
+
+    expect(bodies()).toEqual([initFailure(`git need repo has no local checkout for ${REPO_URL}`)]);
+  });
+
+  it("posts only the init failure could not fetch file need issue and links nothing when the git need repo after it has a valid checkout", async () => {
+    installFakeClaude({ lines: ['{"type":"never"}'] });
+    checkoutWith();
+    harness.blobsAnswerWith = 404;
+
+    await launch("v1", briefWith({ needs: [...issueNeed(), ...repoNeed()] }));
+    await endPosted();
+
+    expect({ bodies: bodies(), linked: existsSync(join(harness.root, "v1", "repo")) }).toEqual({
+      bodies: [initFailure("could not fetch file need issue")],
+      linked: false,
+    });
+  });
 });
