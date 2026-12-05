@@ -1,6 +1,7 @@
 // The open-visit decisions of the runs in memory, as pure functions: what insertVisit and its unique index decide in SQL.
 
 import { randomUUID } from "node:crypto";
+import { toJsonForm } from "./json-form.js";
 import { enforceNoOtherOpenIteration, type OpenContext } from "./open-visit.js";
 import type { Visit } from "./types.js";
 
@@ -63,7 +64,7 @@ export function newVisit(runId: string, context: OpenContext, openedAt: Date): S
     iteration: context.iteration,
     stationHash: context.stationHash,
     agentDefinitionHash: context.agentDefinitionHash,
-    brief: context.brief,
+    brief: toJsonForm(context.brief),
     report: null,
     worker: null,
     requestedBy: context.requestedBy,
