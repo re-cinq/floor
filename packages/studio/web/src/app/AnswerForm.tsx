@@ -1,12 +1,13 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
 import styles from "./answer-form.module.css";
+import { isReport, outputsOf } from "./event-json";
 import EarlierFill from "./EarlierFill";
 import type { EarlierAnswers } from "@/socket/studio-connection";
 import EditedNote from "./EditedNote";
 import ReportFields, { type Was } from "./ReportFields";
-import { filesOf, producedOf, refusalOf, shownOf, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
+import { filesOf, producedOf, refusalOf, shownOf, type ReportField, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
 
 interface AnswerFormProps {
   actions: StandInAction[];
@@ -25,15 +26,15 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
   const { chosen, choose, entered, setEntered, picked, setPicked, sides, setSide } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
-  const fields = chosen.kind === "report" ? chosen.fields : [];
+  const { fields, others, outputs } = groupsOf(chosen);
 
   const submit = () => {
     if (chosen.kind === "event") return sendEvent?.(chosen.event, chosen.payload);
-    const shown = shownOf(fields, sides, entered, picked);
+    const shown = shownOf(outputs, sides, entered, picked);
     const refused = refusalOf(fields, shown.entered, shown.picked);
     setRefusal(refused);
     if (refused) return;
-    report({ outcome: chosen.outcome, produced: producedOf(fields, shown.entered), files: filesOf(fields, shown.entered, shown.picked) });
+    report({ outcome: chosen.outcome, produced: producedOf(outputs, shown.entered), files: filesOf(outputs, shown.entered, shown.picked) });
   };
 
   return (
@@ -46,11 +47,28 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
       </div>
       <OutcomeChange was={was?.outcome} chosen={chosen.outcome} />
       <ReportFields fields={fields} entered={entered} picked={picked} sides={sides} setSide={setSide} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
-      <button type="submit">
-        {chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}
-      </button>
+      <OtherOutputs others={others} entered={entered} picked={picked} sides={sides} setSide={setSide} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
+      <button type="submit">{chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}</button>
       {refusal && <p role="alert">{refusal}</p>}
     </form>
+  );
+}
+
+function groupsOf(action: StandInAction): { fields: ReportField[]; others: ReportField[]; outputs: ReportField[] } {
+  if (!isReport(action)) return { fields: [], others: [], outputs: [] };
+
+  return { fields: action.fields, others: action.others, outputs: outputsOf(action) };
+}
+
+function OtherOutputs({ others, ...fieldProps }: Omit<ComponentProps<typeof ReportFields>, "fields"> & { others: ReportField[] }) {
+  const labelId = useId();
+  if (others.length === 0) return null;
+
+  return (
+    <div role="group" aria-labelledby={labelId} className={styles.others}>
+      <p id={labelId} className={styles.outcomeLabel}>Not read by the next station</p>
+      <ReportFields {...fieldProps} fields={others} />
+    </div>
   );
 }
 

@@ -24,14 +24,7 @@ export function outcomeFieldsOf(line: TestLine, nodeId: string, outcome: string)
 
   return produces
     .filter((produce) => reads.has(produce.name))
-    .map(({ name, kind, path, description, enum: allowed }) => ({
-      name,
-      kind,
-      required: isRequired(reads.get(name)!),
-      ...(path === undefined ? {} : { path }),
-      ...(description === undefined ? {} : { description }),
-      ...(allowed === undefined ? {} : { enum: allowed }),
-    }));
+    .map((produce) => ({ ...declaredOf(produce), required: isRequired(reads.get(produce.name)!) }));
 }
 
 export function otherOutputsOf(produces: ProduceSpec[], fields: OutcomeField[]): OutcomeField[] {
@@ -39,7 +32,17 @@ export function otherOutputsOf(produces: ProduceSpec[], fields: OutcomeField[]):
 
   return produces
     .filter((produce) => !named.has(produce.name))
-    .map(({ name, kind }) => ({ name, kind, required: false }));
+    .map((produce) => ({ ...declaredOf(produce), required: false }));
+}
+
+function declaredOf({ name, kind, path, description, enum: allowed }: ProduceSpec): Omit<OutcomeField, "required"> {
+  return {
+    name,
+    kind,
+    ...(path === undefined ? {} : { path }),
+    ...(description === undefined ? {} : { description }),
+    ...(allowed === undefined ? {} : { enum: allowed }),
+  };
 }
 
 function needsReadBy(line: TestLine, targetId: string): Map<string, NeedSpec> {

@@ -3,10 +3,10 @@ import type { GivenNeed } from "../protocol.js";
 import type { OutcomeField } from "../test-run/outcome-fields.js";
 import { mockPromptOf } from "./mock-prompt.js";
 
-function promptWith(fields: OutcomeField[], given: GivenNeed[] = []): string {
+function promptWith(fields: OutcomeField[], given: GivenNeed[] = [], others: OutcomeField[] = []): string {
   return mockPromptOf({
     stationDescription: "Reviews the pull request.",
-    action: { kind: "report", outcome: "approved", description: "The diff is fine.", fields, others: [] },
+    action: { kind: "report", outcome: "approved", description: "The diff is fine.", fields, others },
     given,
   });
 }
@@ -101,5 +101,22 @@ describe("mockPromptOf", () => {
     const field: OutcomeField = { name: "notes", kind: "file", required: true, path: "outputs/notes.md" };
 
     expect(promptWith([field]).split("\n")).toContain("- notes (file outputs/notes.md, required)");
+  });
+
+  it("leaves out the Other outputs line when the action has no others", () => {
+    expect(promptWith([{ name: "review_note", kind: "value", required: false }]).split("\n")).not.toContain("Other outputs, read by no later station:");
+  });
+
+  it("lists docs_changed after the fields under the Other outputs line, before the given needs", () => {
+    const fields: OutcomeField[] = [{ name: "review_note", kind: "value", required: false }];
+    const others: OutcomeField[] = [{ name: "docs_changed", kind: "value", required: false, enum: ["yes", "no"], description: "Whether docs changed." }];
+    const lines = promptWith(fields, [], others).split("\n");
+    const start = lines.indexOf("- review_note (value, optional)");
+
+    expect(lines.slice(start + 1, start + 4)).toEqual([
+      "Other outputs, read by no later station:",
+      "- docs_changed (value, optional, allowed: yes, no): Whether docs changed.",
+      "Given to the station:",
+    ]);
   });
 });

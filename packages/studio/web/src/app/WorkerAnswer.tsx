@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { answerOfEventText, type EventCheck, curlOf, eventTextOf, exampleActionOf, exampleEventOf, floorAnswerOf } from "./event-json";
+import { answerOfEventText, type EventCheck, curlOf, eventTextOf, exampleActionOf, exampleEventOf, floorAnswerOf, outputsOf } from "./event-json";
 import type { Produced, ReportField, StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
 import type { Answer } from "./use-answer";
@@ -97,7 +97,7 @@ async function storeThenPost(controls: EventJsonControls, pasted: Produced, even
 
 function useExampleText(controls: EventJsonControls | undefined, floorVisitId: string, actions: StandInAction[], answer: Answer): { text: string; refusals: string[]; fields: ReportField[] } {
   const exampleAction = exampleActionOf(answer.chosen, actions);
-  const fields = exampleAction?.fields ?? [];
+  const fields = exampleAction ? outputsOf(exampleAction) : [];
   const { hashes, refusals } = useBlobHashes(fields, answer, controls?.storeBlob);
 
   return { text: exampleAction ? eventTextOf(exampleEventOf(floorVisitId, exampleAction, answer.entered, hashes)) : "", refusals, fields };

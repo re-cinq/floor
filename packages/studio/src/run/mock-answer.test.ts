@@ -13,6 +13,14 @@ const action: ReportAction = {
   others: [],
 };
 
+const withOthers: ReportAction = {
+  ...action,
+  others: [
+    { name: "docs_changed", kind: "value", required: false, enum: ["yes", "no"] },
+    { name: "changelog", kind: "file", required: false, path: "out/changelog.json" },
+  ],
+};
+
 const evidenceText = '{"passed": 12}';
 
 function replyOf(fields: Record<string, unknown>): string {
@@ -103,5 +111,29 @@ describe("mockAnswerOf", () => {
     const fileOnly: ReportAction = { ...action, fields: [{ name: "test_evidence", kind: "file", required: true, path: "tests/evidence.json" }] };
 
     expect(mockAnswerOf(JSON.stringify({ files: { test_evidence: evidenceText } }), fileOnly)).toEqual({ produced: {}, files: { test_evidence: evidenceText } });
+  });
+
+  it("refuses docs_changed maybe naming the allowed values of the other output", () => {
+    const reply = JSON.stringify({ produced: { review_mode: "links_only", docs_changed: "maybe" }, files: { test_evidence: evidenceText } });
+
+    expect(mockAnswerOf(reply, withOthers)).toEqual({ refusal: "docs_changed cannot be maybe: allowed yes, no" });
+  });
+
+  it("refuses a changelog other file whose text is not JSON", () => {
+    const reply = JSON.stringify({ produced: { review_mode: "links_only" }, files: { test_evidence: evidenceText, changelog: "added things" } });
+
+    expect(mockAnswerOf(reply, withOthers)).toEqual({ refusal: expect.stringMatching(/^changelog is not JSON: /) });
+  });
+
+  it("keeps docs_changed and changelog when the reply names the other outputs", () => {
+    const reply = JSON.stringify({
+      produced: { review_mode: "links_only", docs_changed: "yes" },
+      files: { test_evidence: evidenceText, changelog: '{"added": 1}' },
+    });
+
+    expect(mockAnswerOf(reply, withOthers)).toEqual({
+      produced: { review_mode: "links_only", docs_changed: "yes" },
+      files: { test_evidence: evidenceText, changelog: '{"added": 1}' },
+    });
   });
 });
