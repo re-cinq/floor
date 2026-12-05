@@ -90,14 +90,14 @@ describe("App Mock button on a waiting review visit", () => {
     });
   }, 30_000);
 
-  it("mocks the first reported outcome and checks it when no outcome is chosen", async () => {
+  it("mocks and checks approved, the first outcome the reviewer reports, when no outcome is chosen", async () => {
     await withWaitingReviewAndHarnesses({ claude: [GOOD_REPLY] }, async () => {
       const form = await openWaitingAnswer();
 
       await userEvent.click(await within(form).findByRole("button", { name: "Mock with Claude" }));
       await within(form).findByRole("status");
 
-      expect(within(form).getByRole("radio", { name: "changes_requested" })).toHaveProperty("checked", true);
+      expect(within(form).getByRole("radio", { name: "approved" })).toHaveProperty("checked", true);
     });
   }, 30_000);
 
