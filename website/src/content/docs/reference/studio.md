@@ -41,9 +41,9 @@ Runs and typed needs live in the collection's `.floor-studio/`, which git ignore
 
 ## Testing a whole line
 
-Start, on New run under Runs, tests the line as saved: its screen shows the bag with your last values, a workspace folder and the permission. It copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`.
+Start, on New run under Runs, tests the line as saved: the bag with your last values, a workspace folder and the permission. It copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`.
 
-A station Studio cannot run waits for you in the Inspector: pick an outcome, fill its fields, press Report (Send for answering events). A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, and outcome descriptions show under their choice:
+A station Studio cannot run waits for you in the Inspector: pick an outcome, fill its fields, press Report (Send for answering events). A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, a file is pasted or picked, and outcomes show their descriptions:
 
 ```yaml
 reviewer:

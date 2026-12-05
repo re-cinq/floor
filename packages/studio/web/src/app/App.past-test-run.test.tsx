@@ -41,7 +41,7 @@ describe("App test run opened after a studio restart", () => {
       expect({
         stopped: (await screen.findAllByText("stopped")).map((element) => element.tagName),
         cancel: screen.queryByRole("button", { name: "Cancel" }),
-        answer: screen.queryByRole("radiogroup", { name: "Your answer" }),
+        answer: screen.queryByRole("radiogroup", { name: "Outcome" }),
       }).toEqual({ stopped: ["SPAN", "TD"], cancel: null, answer: null });
     });
   }, 20_000);

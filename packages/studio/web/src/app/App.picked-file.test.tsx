@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REQUIRED_ANNOTATION_COLLECTION } from "../../../src/backend/test-run.fixtures";
@@ -30,11 +30,10 @@ async function reachWaitingReview(workspace: string): Promise<void> {
   await findWaitingReview();
 }
 
-async function requestChangesPickingFile(workspace: string, pickedPath: string, pastedText = ""): Promise<void> {
+async function requestChangesPickingFile(workspace: string, pickedPath: string): Promise<void> {
   await reachWaitingReview(workspace);
 
-  const pasted: Record<string, string> = pastedText ? { "annotated (paste)": pastedText } : {};
-  await answerInInspector("changes_requested", { review_feedback: "Shorter.", ...pasted, "annotated (file on disk)": pickedPath });
+  await answerInInspector("changes_requested", { review_feedback: "Shorter.", "annotated path": pickedPath });
 }
 
 describe("App test locally with a picked file", () => {
@@ -81,34 +80,7 @@ describe("App test locally with a picked file", () => {
     }
   });
 
-  it("says 'annotated: paste its contents or give a file on disk, not both' and writes no outputs when annotated is pasted and picked", async () => {
-    const pickedFolder = mkdtempSync(join(tmpdir(), "picked-"));
-
-    try {
-      await withScratchWorkspace(
-        WRITES_DRAFT,
-        async (workspace) => {
-          const pickedPath = join(pickedFolder, "annotated.md");
-          writeFileSync(pickedPath, "Marked up on disk.");
-          await requestChangesPickingFile(workspace, pickedPath, "Marked up.");
-
-          const alert = (await screen.findByRole("alert")).textContent;
-          const row = cellsOf(await findWaitingReview());
-          const [runFolder] = readdirSync(workspace);
-          expect({ alert, row, outputs: existsSync(join(workspace, runFolder, "visits", "002-review-1", "outputs")) }).toEqual({
-            alert: "annotated: paste its contents or give a file on disk, not both",
-            row: ["002-review-1", "review", "waiting", "", "not stated", "Open"],
-            outputs: false,
-          });
-        },
-        REQUIRED_ANNOTATION_COLLECTION,
-      );
-    } finally {
-      rmSync(pickedFolder, { recursive: true, force: true });
-    }
-  });
-
-  it("puts <home>/notes.md in the annotated (file on disk) box when notes.md is picked in the Choose a file dialog and the box was empty", async () => {
+  it("puts <home>/notes.md in the annotated path box when notes.md is picked in the Choose a file dialog and the box was empty", async () => {
     await withScratchFolder(async (home) => {
       writeFileSync(join(home, "notes.md"), "Marked up on disk.");
       vi.stubEnv("HOME", home);
@@ -116,7 +88,7 @@ describe("App test locally with a picked file", () => {
         WRITES_DRAFT,
         async (workspace) => {
           const dialog = await openChooseAFile(workspace);
-          const box = (await screen.findByRole("textbox", { name: "annotated (file on disk)" })) as HTMLInputElement;
+          const box = (await screen.findByRole("textbox", { name: "annotated path" })) as HTMLInputElement;
           await userEvent.click(await within(dialog).findByRole("button", { name: "notes.md" }));
           await userEvent.click(within(dialog).getByRole("button", { name: "Use this file" }));
 

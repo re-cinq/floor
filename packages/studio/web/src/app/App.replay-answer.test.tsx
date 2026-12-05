@@ -164,7 +164,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await finishReviewLoop(workspace);
       const inspector = await openEditForm("001-write-1", "Visit 1, write");
 
-      expect(within(inspector).getByRole("textbox", { name: "draft (file on disk)" })).toMatchObject({
+      expect(within(inspector).getByRole("textbox", { name: "draft path" })).toMatchObject({
         value: expect.stringMatching(/visits\/001-write-1\/outputs\/draft\.md$/),
       });
     });
@@ -174,7 +174,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);
       const inspector = await openEditForm("001-write-1", "Visit 1, write");
-      const draft = within(inspector).getByRole("textbox", { name: "draft (file on disk)" });
+      const draft = within(inspector).getByRole("textbox", { name: "draft path" });
       const oldDraftPath = (draft as HTMLInputElement).value;
 
       await userEvent.clear(draft);
@@ -187,12 +187,13 @@ describe("App visit Inspector of a finished review-loop run", () => {
     });
   }, 20_000);
 
-  it("shows was: empty under draft (paste) when text is pasted into it on 001-write-1", async () => {
+  it("shows was: empty under draft when text is pasted into it on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);
       const inspector = await openEditForm("001-write-1", "Visit 1, write");
 
-      await userEvent.type(within(inspector).getByRole("textbox", { name: "draft (paste)" }), "A pasted draft.");
+      await userEvent.click(within(inspector).getByRole("radio", { name: "Paste text" }));
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "draft" }), "A pasted draft.");
 
       expect(within(inspector).getByText("was: empty").textContent).toEqual("was: empty");
     });
