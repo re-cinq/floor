@@ -1,18 +1,14 @@
 import { useId, useState } from "react";
 import { answerOfEventText, type EventCheck, curlOf, eventTextOf, exampleActionOf, exampleEventOf, floorAnswerOf } from "./event-json";
-import type { FloorAnswer } from "@/socket/studio-connection";
-import type { StandInAction } from "./stand-in-report";
+import type { Produced, StandInAction } from "./stand-in-report";
 import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
 import type { Answer } from "./use-answer";
 import type { TestRunControls } from "./use-test-run";
-import { useBlobHashes } from "./use-blob-hashes";
+import { blobSourcesOf, useBlobHashes } from "./use-blob-hashes";
 import JsonEditor from "./JsonEditor";
 import styles from "./line.module.css";
 
-interface EventJsonControls extends TestFloorControls {
-  postToFloor: (text: string) => Promise<FloorAnswer>;
-  storeBlob: TestRunControls["storeBlob"];
-}
+type EventJsonControls = TestFloorControls & Pick<TestRunControls, "postToFloor" | "storeBlob">;
 
 interface WorkerAnswerProps {
   controls: EventJsonControls | undefined;
@@ -58,9 +54,7 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
   const text = answer.eventText ?? example;
   const read = answerOfEventText(text, check);
   const statusRefusal = "refusal" in read ? read.refusal : refusals.at(0);
-  const [refusal, setRefusal] = useState<string>();
-
-  const send = () => void controls?.postToFloor(text).then((floor) => setRefusal(floorAnswerOf(floor.status, floor.body)), (reason: Error) => setRefusal(reason.message));
+  const { send, refusal } = useSendToFloor(controls, actions, answer);
 
   const copyCurl = floorUrl === undefined ? undefined : () => void navigator.clipboard.writeText(curlOf(floorUrl, text));
 
@@ -69,13 +63,35 @@ function EventJsonEditor({ controls, floorUrl, floorVisitId, actions, answer, ch
       <JsonEditor label="Event JSON" value={text} onChange={(edited) => answer.editEventText(edited, answerOfEventText(edited, check))} />
       {statusRefusal === undefined ? null : <p role="status">{statusRefusal}</p>}
       <div data-actions>
-        <button type="button" disabled={statusRefusal !== undefined} onClick={send}>Send as the worker</button>
+        <button type="button" data-quiet disabled={statusRefusal !== undefined} onClick={() => send(text)}>Send as the worker</button>
         <button type="button" data-quiet disabled={copyCurl === undefined} onClick={copyCurl}>Copy as curl</button>
         <button type="button" data-quiet onClick={() => answer.resetEventText()}>Reset to the fields</button>
       </div>
       {refusal === undefined ? null : <p role="alert">{refusal}</p>}
     </>
   );
+}
+
+function useSendToFloor(controls: EventJsonControls | undefined, actions: StandInAction[], answer: Answer) {
+  const [refusal, setRefusal] = useState<string>();
+
+  const send = (eventText: string) => void storeThenPost(controls, pastedFilesOf(actions, answer), eventText).then(setRefusal, (reason: Error) => setRefusal(reason.message));
+
+  return { send, refusal };
+}
+
+function pastedFilesOf(actions: StandInAction[], answer: Answer): Produced {
+  const fields = exampleActionOf(answer.chosen, actions)?.fields ?? [];
+
+  return blobSourcesOf(fields, answer.sides, answer.entered, answer.picked).pasted;
+}
+
+async function storeThenPost(controls: EventJsonControls | undefined, pasted: Produced, eventText: string): Promise<string | undefined> {
+  if (controls === undefined) return undefined;
+  await Promise.all(Object.values(pasted).map((text) => controls.storeBlob({ text })));
+  const floor = await controls.postToFloor(eventText);
+
+  return floorAnswerOf(floor.status, floor.body);
 }
 
 function useExampleText(controls: EventJsonControls | undefined, floorVisitId: string, actions: StandInAction[], answer: Answer): { text: string; refusals: string[] } {

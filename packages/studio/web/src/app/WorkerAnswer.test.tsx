@@ -36,6 +36,12 @@ describe("WorkerAnswer", () => {
     expect(screen.queryByText("Waiting for the test floor to queue this visit.")).not.toBeNull();
   });
 
+  it("styles Send as the worker quiet, leaving the form's Report the one primary button", () => {
+    renderTab();
+
+    expect(screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("data-quiet")).toBe(true);
+  });
+
   it("turns Send as the worker off when the event JSON does not parse", () => {
     renderTab();
 

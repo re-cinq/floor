@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -261,6 +261,31 @@ describe("App waiting visit answer with its Event JSON", () => {
         status: within(region).queryByText(`evidence: no file at ${missingPath}`)?.textContent,
         sendDisabled: (within(region).getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled,
       }).toEqual({ evidence: "<blob hash of evidence>", status: `evidence: no file at ${missingPath}`, sendDisabled: true }));
+    });
+  }, 20_000);
+
+  it("reports success on 001-build-1 and stores {\"passed\": 3} as its evidence output when the pasted evidence is sent as the worker", async () => {
+    await withServiceWorkspace(async (workspace) => {
+      await startServiceLine(workspace, { realFloor: true, collection: EVIDENCE_SERVICE_COLLECTION });
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
+      const pasted = '{"passed": 3}';
+      await userEvent.type(within(inspector).getByRole("textbox", { name: "digest" }), "abc123");
+      await userEvent.click(within(inspector).getByRole("radio", { name: "Paste text" }));
+      fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence" }), { target: { value: pasted } });
+      const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
+      const sendButton = within(region).getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement;
+      await waitFor(() => expect({
+        evidence: JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence,
+        sendDisabled: sendButton.disabled,
+      }).toEqual({ evidence: `sha256-${createHash("sha256").update(pasted).digest("hex")}`, sendDisabled: false }));
+      await userEvent.click(sendButton);
+      await waitFor(() => expect({
+        reported: screen.queryByRole("row", { name: /001-build-1.*success/ }) !== null,
+        alert: within(inspector).queryByRole("alert")?.textContent,
+      }).toEqual({ reported: true, alert: undefined }));
+      const runFolder = readdirSync(workspace).find((entry) => entry.startsWith("service-line-"));
+
+      expect(readFileSync(`${workspace}/${runFolder}/visits/001-build-1/outputs/evidence.json`, "utf8")).toBe(pasted);
     });
   }, 20_000);
 });
