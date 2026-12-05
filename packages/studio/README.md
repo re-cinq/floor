@@ -232,7 +232,7 @@ await studio.close();
 - An agent visit that was running when the snapshot was written is failed with "Studio stopped".
 - A port already taken rejects with `the floor port <port> is already in use`, and nothing is left running.
 
-`startEmbeddedAgents({ floorUrl, serviceToken, root, permission, gitAndGh, checkouts, onWarning })` runs the agent stations of that floor on this machine and returns `{ stop }`. It is the claim loop of `@floor/agent-runner` with its `LocalCliLauncher`, registered as the cluster `local`:
+`startEmbeddedAgents({ floorUrl, serviceToken, root, permission, gitAndGh, checkouts, onWarning })` (in `src/backend/embedded-agents.ts`, not exported from `@re-cinq/floor-studio/backend` until the studio uses it) runs the agent stations of that floor on this machine and returns `{ stop }`. It is the claim loop of `@floor/agent-runner` with its `LocalCliLauncher`, registered as the cluster `local`:
 
 - Each agent visit runs `claude` or `codex` in `<root>/<visit id>`, and what the CLI prints goes to the floor's sink, as from a pod.
 - A floor that cannot be reached or refuses the token is told to `onWarning` as `The local agents could not reach the floor: <why>`, and the loop tries again.
