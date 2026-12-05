@@ -1,5 +1,10 @@
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import type { StationBody } from "@re-cinq/floor-contracts";
+import { vi } from "vitest";
+import { installFakeClaude, waitFor } from "../backend/embedded-agents.fixtures.js";
+import { AGENT_STATION_BODY } from "../backend/embedded-floor.fixtures.js";
 import { STORE_FOLDER } from "../backend/store-folder.js";
 import { collectionOnDisk } from "../backend/studio.fixtures.js";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
@@ -11,6 +16,39 @@ export const EMBEDDED_ARGUMENTS = ["--no-open", "--embedded-floor"];
 export const stateFileIn = (dir: string): string => join(dir, STORE_FOLDER, "floor-state.json");
 
 export const floorEnvPathIn = (dir: string): string => join(dir, STORE_FOLDER, "floor.env");
+
+// A change event without tags is merely a real way to make the floor answer the agents' registration with 500.
+export const SNAPSHOT_WITH_TAGLESS_CHANGE_EVENT = JSON.stringify({
+  events: { events: [{ name: "agent_definition.changed", payload: {} }], lastId: 1 },
+  blobs: { blobs: { $map: [] } },
+  records: { trails: { $map: [] } },
+  definitions: { histories: { $map: [] } },
+  runs: { runs: [], visits: [] },
+  journal: { rowsByRun: {} },
+  clusters: { clusters: [], holdings: [] },
+});
+
+export const ANSWER_TEXT = "# Answer";
+
+export const ANSWER_STATION: StationBody = { ...AGENT_STATION_BODY, produces: [{ name: "answer", kind: "file", path: "out/answer.md" }] };
+
+const LINGER_MS = 6000;
+const answeringClaudes: string[] = [];
+
+export function installAnswerWritingClaude(): void {
+  answeringClaudes.push(installFakeClaude(LINGER_MS, ANSWER_TEXT));
+}
+
+export function removeAnswerWritingClaudes(): void {
+  vi.unstubAllEnvs();
+  answeringClaudes.splice(0).forEach((scratch) => rmSync(scratch, { recursive: true, force: true }));
+}
+
+export function waitForLingeringClaude(dir: string): Promise<void> {
+  const agentsFolder = join(dir, STORE_FOLDER, "agents");
+
+  return waitFor("the lingering claude", () => readdirSync(agentsFolder).some((visitId) => existsSync(join(agentsFolder, visitId, "pid"))));
+}
 
 export async function startedEmbedded(dir: string = collectionOnDisk(WORKER_COLLECTION), extraArguments: string[] = []) {
   const { err, shell } = collected();
