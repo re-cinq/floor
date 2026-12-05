@@ -5,6 +5,7 @@ import PlaceholdersTable from "./PlaceholdersTable";
 import PromptEditor, { type SavePrompt } from "./PromptEditor";
 import { promptPieces } from "./prompt-pieces";
 import { unwrapParagraphs } from "./unwrap-paragraphs";
+import styles from "./line.module.css";
 
 /** The inspector's Prompt panel: the placeholder check first, then each prompt file once, with its placeholders marked by state. */
 export default function PromptPanel({ node: { agent, placeholders, extra }, onSave, onSaveExtra }: { node: NodeView; onSave?: SavePrompt; onSaveExtra?: SavePrompt }) {
@@ -56,7 +57,7 @@ function PromptFile({ file, children }: { file?: string; children: ReactNode }) 
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId}>
+    <section className={styles.promptFile} aria-labelledby={headingId}>
       <h3 id={headingId}>{file}</h3>
       {children}
     </section>

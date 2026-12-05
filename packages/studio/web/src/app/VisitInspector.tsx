@@ -5,7 +5,7 @@ import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTab
 import ReplayInputsForm from "./ReplayInputsForm";
 import AnswerForm from "./AnswerForm";
 import { useAnswer } from "./use-answer";
-import EventJsonTab from "./EventJsonTab";
+import WorkerAnswer from "./WorkerAnswer";
 import type { ListFolder } from "./PathPicker";
 import ReplayAnswerForm, { initialAnswerOf, type Replaying } from "./ReplayAnswerForm";
 import type { ReportOutcome, ReplayFrom, SendEvent, StandInAction } from "./stand-in-report";
@@ -127,11 +127,11 @@ function OutcomePane({ controls, visit, answering, replaying, cameOut }: Outcome
   if (!answering) return cameOut(null);
 
   return (
-    <AnswerTabs key={visit.id} controls={controls} visit={visit} answering={answering} />
+    <AnswerPage key={visit.id} controls={controls} visit={visit} answering={answering} />
   );
 }
 
-interface AnswerTabsProps {
+interface AnswerPageProps {
   controls: TestRunControls | undefined;
   visit: VisitRow;
   answering: Answering;
@@ -146,15 +146,18 @@ function ReplayablePane({ replaying, cameOut }: { replaying: Replaying; cameOut:
   );
 }
 
-function AnswerTabs({ controls, visit, answering }: AnswerTabsProps) {
+function AnswerPage({ controls, visit, answering }: AnswerPageProps) {
   const { stationId, ...formTools } = answering;
   const answer = useAnswer(answering.actions);
   const form = <AnswerForm {...formTools} answer={answer} />;
   if (visit.kind !== "service") return form;
 
-  const eventJson = <EventJsonTab controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} answer={answer} nodeId={visit.nodeId} stationId={stationId} />;
-
-  return <InspectorTabs tabs={["Fields", "Event JSON"]} panels={{ Fields: form, "Event JSON": eventJson }} />;
+  return (
+    <>
+      {form}
+      <WorkerAnswer controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} answer={answer} nodeId={visit.nodeId} stationId={stationId} />
+    </>
+  );
 }
 
 function VisitTranscript({ lines, cut }: { lines: NonNullable<VisitDetail["transcript"]>; cut: VisitDetail["transcriptCut"] }) {

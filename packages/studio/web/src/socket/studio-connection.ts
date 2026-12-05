@@ -51,6 +51,8 @@ type TestLastRequest = Extract<Request, { type: "test.last" }>;
 export type LastTest = NonNullable<ResultOf<TestLastRequest>>;
 export type FloorConnection = ResultOf<Extract<Request, { type: "floor.connection" }>>;
 export type FloorAnswer = ResultOf<Extract<Request, { type: "floor.post" }>>;
+export type StoredBlob = ResultOf<Extract<Request, { type: "floor.blob" }>>;
+export type BlobSource = { text: string } | { path: string };
 type TestListRequest = Extract<Request, { type: "test.list" }>;
 export type TestRunListings = ResultOf<TestListRequest>;
 type TestReportRequest = Extract<Request, { type: "test.report" }>;
@@ -170,6 +172,11 @@ export class StudioConnection {
   /** Sends event text to the test floor as a worker would and returns its answer. */
   postToFloor(text: string): Promise<FloorAnswer> {
     return this.request("floor.post", { text }) as Promise<FloorAnswer>;
+  }
+
+  /** Stores pasted text or a file on the test floor and answers the blob's hash. */
+  storeBlob(source: BlobSource): Promise<StoredBlob> {
+    return this.request("floor.blob", { source }) as Promise<StoredBlob>;
   }
 
   /** Asks for every test run the studio knows, newest first. */

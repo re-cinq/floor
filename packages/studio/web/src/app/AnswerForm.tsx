@@ -4,7 +4,7 @@ import type { ListFolder } from "./PathPicker";
 import styles from "./answer-form.module.css";
 import EditedNote from "./EditedNote";
 import ReportFields, { type Was } from "./ReportFields";
-import { filesOf, initialSidesOf, producedOf, refusalOf, shownOf, type Sides, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
+import { filesOf, producedOf, refusalOf, shownOf, type StandInAction, type ReportOutcome, type SendEvent } from "./stand-in-report";
 
 interface AnswerFormProps {
   actions: StandInAction[];
@@ -17,11 +17,10 @@ interface AnswerFormProps {
 }
 
 export default function AnswerForm({ actions, report, sendEvent, listFolder, answer, verb = "Report", was }: AnswerFormProps) {
-  const { chosen, choose, entered, setEntered, picked, setPicked } = answer;
+  const { chosen, choose, entered, setEntered, picked, setPicked, sides, setSide } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
   const fields = chosen.kind === "report" ? chosen.fields : [];
-  const [sides, setSides] = useState<Sides>(() => initialSidesOf(fields, entered, picked));
 
   const submit = () => {
     if (chosen.kind === "event") return sendEvent?.(chosen.event, chosen.payload);
@@ -39,7 +38,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
         {actions.map((action) => <ActionChoice key={action.outcome} action={action} groupName={groupName} isChosen={action.outcome === chosen.outcome} onChoose={() => { choose(action.outcome); setRefusal(undefined); }} />)}
       </div>
       <OutcomeChange was={was?.outcome} chosen={chosen.outcome} />
-      <ReportFields fields={fields} entered={entered} picked={picked} sides={sides} setSide={(name, side) => setSides({ ...sides, [name]: side })} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
+      <ReportFields fields={fields} entered={entered} picked={picked} sides={sides} setSide={setSide} was={was} setEntered={setEntered} setPicked={setPicked} listFolder={listFolder} />
       <button type="submit">
         {chosen.kind === "event" ? `Send ${chosen.event}` : `${verb} ${chosen.outcome}`}
       </button>

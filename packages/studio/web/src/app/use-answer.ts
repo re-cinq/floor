@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { enteredOfEvent, outputFieldsOf, type EventRead } from "./event-json";
-import type { Produced, StandInAction } from "./stand-in-report";
+import { initialSidesOf, type Produced, type Sides, type Side, type StandInAction } from "./stand-in-report";
 
 export interface Answer {
   chosen: StandInAction;
@@ -9,6 +9,8 @@ export interface Answer {
   setEntered: (entered: Produced) => void;
   picked: Produced;
   setPicked: (picked: Produced) => void;
+  sides: Sides;
+  setSide: (name: string, side: Side) => void;
   eventText: string | undefined;
   editEventText: (text: string, read: EventRead) => void;
   resetEventText: () => void;
@@ -24,18 +26,23 @@ const blankAnswer: Partial<InitialAnswer> & Pick<InitialAnswer, "entered" | "pic
 
 export function useAnswer(actions: StandInAction[], initial = blankAnswer): Answer {
   const [chosenOutcome, setChosenOutcome] = useState<string | undefined>(initial.outcome);
-  const [entered, setEnteredProduced] = useState<Produced>(initial.entered);
   const [eventText, setEventText] = useState<string>();
   const chosen = actions.find((action) => action.outcome === chosenOutcome) ?? actions[0];
 
-  const choose = (outcome: string) => {
-    setChosenOutcome(outcome);
-    setEventText(undefined);
+  const resetEventText = () => setEventText(undefined);
+
+  const resettingAfter = <Value,>(set: (value: Value) => void) => (value: Value) => {
+    set(value);
+    resetEventText();
   };
 
-  const setEntered = (next: Produced) => {
-    setEnteredProduced(next);
-    setEventText(undefined);
+  const [entered, setEnteredProduced] = useState<Produced>(initial.entered);
+  const [picked, setPickedProduced] = useState<Produced>(initial.picked);
+  const [sides, setSides] = useState<Sides>(() => initialSidesOf(chosen.kind === "report" ? chosen.fields : [], initial.entered, initial.picked));
+
+  const setSide = (name: string, side: Side) => {
+    setSides({ ...sides, [name]: side });
+    resetEventText();
   };
 
   const editEventText = (text: string, read: EventRead) => {
@@ -46,9 +53,10 @@ export function useAnswer(actions: StandInAction[], initial = blankAnswer): Answ
     setEnteredProduced(enteredOfEvent(entered, read.produced, outputFieldsOf(actions)));
   };
 
-  const resetEventText = () => setEventText(undefined);
-
-  const [picked, setPicked] = useState<Produced>(initial.picked);
-
-  return { chosen, choose, entered, setEntered, picked, setPicked, eventText, editEventText, resetEventText };
+  return {
+    chosen, entered, picked, sides, eventText, editEventText, resetEventText, setSide,
+    choose: resettingAfter(setChosenOutcome),
+    setEntered: resettingAfter(setEnteredProduced),
+    setPicked: resettingAfter(setPickedProduced),
+  };
 }

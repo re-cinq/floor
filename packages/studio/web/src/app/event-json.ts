@@ -20,20 +20,20 @@ function isReport(action: StandInAction): action is ReportAction {
   return action.kind === "report";
 }
 
-export function exampleEventOf(floorVisitId: string, action: ReportAction, entered: Produced = {}): ReportedEvent {
-  const produced = Object.fromEntries([...action.fields, ...action.others].map((field) => [field.name, valueOf(field, entered)]));
+export function exampleEventOf(floorVisitId: string, action: ReportAction, entered: Produced = {}, hashes: Produced = {}): ReportedEvent {
+  const produced = Object.fromEntries([...action.fields, ...action.others].map((field) => [field.name, valueOf(field, entered, hashes)]));
 
   return { name: "station_run.reported", payload: { visitId: floorVisitId, worker: "studio", report: { outcome: action.outcome, produced } } };
 }
 
-function valueOf(field: ReportField, entered: Produced): string {
-  const text = entered[field.name];
+function valueOf(field: ReportField, entered: Produced, hashes: Produced): string {
+  const text = field.kind === "file" ? hashes[field.name] : entered[field.name];
 
-  return field.kind !== "file" && text ? text : placeholderOf(field);
+  return text || placeholderOf(field);
 }
 
 function placeholderOf(field: ReportField): string {
-  if (field.kind === "file") return "<blob hash>";
+  if (field.kind === "file") return `<blob hash of ${field.name}>`;
 
   return field.enum?.[0] ?? "";
 }
