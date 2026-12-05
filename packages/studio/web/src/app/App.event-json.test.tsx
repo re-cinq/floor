@@ -12,29 +12,33 @@ afterEach(closeStudios);
 
 async function openEventJson(): Promise<string> {
   const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
-  await userEvent.click(within(inspector).getByRole("tab", { name: "Event JSON" }));
+  const region = await within(inspector).findByRole("region", { name: "As the worker sends it" });
 
-  return (await within(inspector).findByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value;
+  return (await within(region).findByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value;
 }
 
-describe("App waiting visit answer tabs", () => {
-  it("offers Fields and Event JSON tabs on the answer of 001-build-1", async () => {
+describe("App waiting visit answer with its Event JSON", () => {
+  it("holds the Event JSON textbox in an As the worker sends it region and no tablist on the answer of 001-build-1", async () => {
     await withServiceWorkspace(async (workspace) => {
       await startServiceLine(workspace);
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
       const cameOut = await inspectorTab(inspector, "What came out");
+      const region = within(cameOut).queryByRole("region", { name: "As the worker sends it" });
 
-      expect(within(cameOut).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Fields", "Event JSON"]);
+      expect({
+        tablists: within(cameOut).queryAllByRole("tablist").length,
+        editor: region ? within(region).queryAllByRole("textbox", { name: "Event JSON" }).length : 0,
+      }).toEqual({ tablists: 0, editor: 1 });
     });
   }, 20_000);
 
-  it("offers no Event JSON tab on the answer of 002-review-1", async () => {
+  it("offers no As the worker sends it region on the answer of 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
       await findWaitingReview();
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
 
-      expect(within(inspector).queryByRole("tab", { name: "Event JSON" })).toBeNull();
+      expect(within(inspector).queryByRole("region", { name: "As the worker sends it" })).toBeNull();
     });
   }, 20_000);
 
@@ -100,7 +104,7 @@ describe("App waiting visit answer tabs", () => {
     });
   }, 20_000);
 
-  it("puts abc123 in the 001-build-1 event JSON produced digest when typed into digest on the Fields tab", async () => {
+  it("puts abc123 in the 001-build-1 event JSON produced digest when typed into digest on the form", async () => {
     await withServiceWorkspace(async (workspace) => {
       await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
       await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
@@ -123,13 +127,12 @@ describe("App waiting visit answer tabs", () => {
       const editedEvent = { ...event, payload: { ...event.payload, report: { outcome: "success", produced: { digest: "def456" } } } };
       const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
       fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(editedEvent, null, 2) } });
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
 
       expect((within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value).toBe("def456");
     });
   }, 20_000);
 
-  it("checks the failed radio on the 001-build-1 Fields tab when the event JSON outcome is edited to failed", async () => {
+  it("checks the failed radio on the 001-build-1 form when the event JSON outcome is edited to failed", async () => {
     await withServiceWorkspace(async (workspace) => {
       await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
       await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
@@ -138,13 +141,12 @@ describe("App waiting visit answer tabs", () => {
       const editedEvent = { ...event, payload: { ...event.payload, report: { outcome: "failed", produced: {} } } };
       const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
       fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(editedEvent, null, 2) } });
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
 
       expect((within(inspector).getByRole("radio", { name: "failed" }) as HTMLInputElement).checked).toBe(true);
     });
   }, 20_000);
 
-  it("puts failed in the 001-build-1 event JSON outcome when the failed radio is chosen on the Fields tab", async () => {
+  it("puts failed in the 001-build-1 event JSON outcome when the failed radio is chosen on the form", async () => {
     await withServiceWorkspace(async (workspace) => {
       await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
       await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
@@ -158,7 +160,7 @@ describe("App waiting visit answer tabs", () => {
     });
   }, 20_000);
 
-  it("keeps keep1 and the failed radio on the 001-build-1 Fields tab when the event JSON is edited to one the live check refuses", async () => {
+  it("keeps keep1 and the failed radio on the 001-build-1 form when the event JSON is edited to one the live check refuses", async () => {
     await withServiceWorkspace(async (workspace) => {
       await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
       await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
@@ -169,7 +171,6 @@ describe("App waiting visit answer tabs", () => {
       const event = JSON.parse(await openEventJson());
       const refusedEvent = { ...event, payload: { ...event.payload, report: { outcome: "shipped", produced: { digest: "lost2" } } } };
       fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(refusedEvent, null, 2) } });
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
       const failed = (within(inspector).getByRole("radio", { name: "failed" }) as HTMLInputElement).checked;
       await userEvent.click(within(inspector).getByRole("radio", { name: "success" }));
       const digest = (within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value;
@@ -188,13 +189,12 @@ describe("App waiting visit answer tabs", () => {
       const event = JSON.parse(await openEventJson());
       const emptiedEvent = { ...event, payload: { ...event.payload, report: { outcome: "success", produced: {} } } };
       fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: JSON.stringify(emptiedEvent, null, 2) } });
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
 
       expect((within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value).toBe("");
     });
   }, 20_000);
 
-  it("keeps my-worker in the 001-build-1 event JSON when the tab is left for Fields and reopened", async () => {
+  it("shows the studio example with digest ghi789 in the 001-build-1 event JSON when my-worker was edited and digest is then typed on the form", async () => {
     await withServiceWorkspace(async (workspace) => {
       await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
       await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
@@ -203,25 +203,7 @@ describe("App waiting visit answer tabs", () => {
       const editedText = JSON.stringify({ ...event, payload: { ...event.payload, worker: "my-worker" } }, null, 2);
       const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
       fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: editedText } });
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Event JSON" }));
-
-      expect((within(inspector).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).toBe(editedText);
-    });
-  }, 20_000);
-
-  it("shows the studio example with digest ghi789 in the 001-build-1 event JSON when my-worker was edited and digest is then typed on the Fields tab", async () => {
-    await withServiceWorkspace(async (workspace) => {
-      await openPage([...DIGEST_SERVICE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
-      await userEvent.type(await screen.findByRole("textbox", { name: "Workspace folder" }), workspace);
-      await userEvent.click(await screen.findByRole("button", { name: "Start" }));
-      const event = JSON.parse(await openEventJson());
-      const editedText = JSON.stringify({ ...event, payload: { ...event.payload, worker: "my-worker" } }, null, 2);
-      const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
-      fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: editedText } });
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Fields" }));
       await userEvent.type(within(inspector).getByRole("textbox", { name: "digest" }), "ghi789");
-      await userEvent.click(within(inspector).getByRole("tab", { name: "Event JSON" }));
       const { payload } = JSON.parse((within(inspector).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value);
       const { worker, report } = payload;
 

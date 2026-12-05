@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import EventJsonTab from "./EventJsonTab";
+import WorkerAnswer from "./WorkerAnswer";
 import { useAnswer } from "./use-answer";
 import type { StandInAction } from "./stand-in-report";
 import type { FloorAnswer } from "@/socket/studio-connection";
@@ -18,17 +18,17 @@ const controls = {
   postToFloor: () => Promise.resolve({ status: 200, body: "" }),
 };
 
-function EventJsonTabWithAnswer(props: Omit<ComponentProps<typeof EventJsonTab>, "answer">) {
-  return <EventJsonTab {...props} answer={useAnswer(props.actions)} />;
+function WorkerAnswerWithAnswer(props: Omit<ComponentProps<typeof WorkerAnswer>, "answer">) {
+  return <WorkerAnswer {...props} answer={useAnswer(props.actions)} />;
 }
 
-const renderTab = () => render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+const renderTab = () => render(<WorkerAnswerWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" });
 const brokenJson = '{ "name": ';
 
-describe("EventJsonTab", () => {
+describe("WorkerAnswer", () => {
   it("says the test floor has not queued the visit yet when it has no floor visit id", () => {
-    render(<EventJsonTabWithAnswer controls={controls} floorVisitId={undefined} actions={actions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={controls} floorVisitId={undefined} actions={actions} nodeId="build" stationId="builder" />);
 
     expect(screen.queryByText("Waiting for the test floor to queue this visit.")).not.toBeNull();
   });
@@ -42,7 +42,7 @@ describe("EventJsonTab", () => {
   });
 
   it("turns Send as the worker off when the event reports shipped, an outcome the actions do not declare", () => {
-    render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     const shipped = JSON.stringify({ name: "station_run.reported", payload: { visitId: "visit-1", worker: "studio", report: { outcome: "shipped", produced: {} } } });
 
     fireEvent.change(editor(), { target: { value: shipped } });
@@ -59,7 +59,7 @@ describe("EventJsonTab", () => {
   });
 
   it("names the floor's refusal under the editor when the event reports shipped, an outcome the actions do not declare", () => {
-    render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     const shipped = JSON.stringify({ name: "station_run.reported", payload: { visitId: "visit-1", worker: "studio", report: { outcome: "shipped", produced: {} } } });
 
     fireEvent.change(editor(), { target: { value: shipped } });
@@ -80,24 +80,24 @@ describe("EventJsonTab", () => {
   it("starts the event JSON empty when the visit offers only event actions", () => {
     const eventActions: StandInAction[] = [{ kind: "event", outcome: "approved", event: "review.answered", payload: {} }];
 
-    render(<EventJsonTabWithAnswer controls={controls} floorVisitId="visit-1" actions={eventActions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={controls} floorVisitId="visit-1" actions={eventActions} nodeId="build" stationId="builder" />);
 
     expect(editor().value).toBe("");
   });
 
-  it("puts the example event back when Reset to the example is clicked", async () => {
+  it("puts the form's event back when Reset to the fields is clicked", async () => {
     renderTab();
     const example = editor().value;
     fireEvent.change(editor(), { target: { value: "something else" } });
 
-    await userEvent.click(screen.getByRole("button", { name: "Reset to the example" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reset to the fields" }));
 
     expect(editor().value).toBe(example);
   });
 
   it("shows the studio's refusal when Send as the worker is refused", async () => {
     const refusing = { ...controls, postToFloor: () => Promise.reject(new Error("the test floor is not running")) };
-    render(<EventJsonTabWithAnswer controls={refusing} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={refusing} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Send as the worker" }));
 
@@ -105,14 +105,14 @@ describe("EventJsonTab", () => {
   });
 
   it("shows the editor without worker steps and with Copy as curl off when there are no controls", () => {
-    render(<EventJsonTabWithAnswer controls={undefined} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={undefined} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 
     expect({ steps: screen.queryByRole("list", { name: "Worker steps" }), copyOff: (screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled }).toEqual({ steps: null, copyOff: true });
   });
 
   it("keeps Copy as curl off when the floor connection is refused", async () => {
     const refused = { ...controls, floorConnection: () => Promise.reject(new Error("no floor")) };
-    render(<EventJsonTabWithAnswer controls={refused} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={refused} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     await act(() => Promise.resolve());
 
     expect((screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled).toBe(true);
@@ -121,7 +121,7 @@ describe("EventJsonTab", () => {
   it("clears the floor's 400 alert when a later Send is answered 201", async () => {
     const answers: FloorAnswer[] = [{ status: 400, body: '{"detail":"bad report"}' }, { status: 201, body: "" }];
     const queued = { ...controls, postToFloor: () => Promise.resolve(answers.shift() as FloorAnswer) };
-    render(<EventJsonTabWithAnswer controls={queued} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    render(<WorkerAnswerWithAnswer controls={queued} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     const send = screen.getByRole("button", { name: "Send as the worker" });
     await userEvent.click(send);
     await screen.findByRole("alert");
