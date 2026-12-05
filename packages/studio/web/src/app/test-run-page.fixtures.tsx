@@ -49,6 +49,7 @@ export async function chooseAnswerInInspector(outcome: string, fields: Record<st
   const inspector = await screen.findByRole("complementary", { name: inspectorName });
   const cameOut = await inspectorTab(inspector, "What came out");
   await userEvent.click(await within(cameOut).findByRole("radio", { name: outcome }));
+
   for (const [key, text] of Object.entries(fields)) {
     const pasted = key.startsWith("paste:");
     const name = pasted ? key.slice("paste:".length) : key;
