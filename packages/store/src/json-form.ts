@@ -1,6 +1,6 @@
 // The JSON form Postgres gives a stored body, which the in-memory stores reproduce.
 
-/** Postgres keeps bodies as jsonb, so they come back in JSON form: no undefined, Dates as strings, keys in jsonb's order (shorter first, then by bytes) at every depth. */
+/** Postgres keeps bodies as jsonb, so they come back in JSON form: no undefined, Dates as strings, keys in jsonb's order (shorter first, then by bytes) at every depth. Integer-like keys still come first, in numeric order: a JS object puts them there, and node-pg's JSON.parse of the Pg row does the same. */
 export function toJsonForm(body: unknown): unknown {
   return sortKeys(JSON.parse(JSON.stringify(body)));
 }

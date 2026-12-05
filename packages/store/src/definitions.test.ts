@@ -280,4 +280,11 @@ describeOnEachStore("DefinitionsStore body key order", ({ definitions }) => {
 
     expect(JSON.stringify(latest?.body)).toEqual(JSON.stringify({ args: { Zed: 4, abc: 3, bcd: 2, aaaa: 1 }, repo: "r", pr_url: "u" }));
   });
+
+  it("returns integer-like keys first in numeric order then the others for 22, 1 and abc", async () => {
+    await definitions().put("line", "ship", { abc: 1, "22": 2, "1": 3 });
+    const latest = await definitions().latest("line", "ship");
+
+    expect(JSON.stringify(latest?.body)).toEqual('{"1":3,"22":2,"abc":1}');
+  });
 }, { needs: ["definitions"] });
