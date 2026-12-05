@@ -7,7 +7,6 @@ import type { ClaimedEvent, ClusterRegistration, ModelCatalogStatus, SubsystemVe
 import { backoffDelay, runPollLoop, type PollLoopDeps } from "./lib/poll-loop.js";
 import type { KeyByFamily } from "./domain/model-secret.js";
 import { describeClaimTick, dueForLivenessLog } from "./domain/liveness.js";
-import { agentNameOf } from "./domain/agent-triple.js";
 import { heldBody, pushedRecipes } from "./domain/pushed-recipe.js";
 import { NOTHING_REMEMBERED, toldOf, unreportedEnded, type EndedMemory, type EndedVisit } from "./domain/ended-agents.js";
 
@@ -168,9 +167,9 @@ async function failEndedIfDue(deps: ClaimLoopDeps, watch: EndedWatch, check: End
   try {
     const agents = await deps.launcher.ended();
     const { due, memory } = unreportedEnded(agents, watch.memory, check);
-    const byName = new Map(agents.map((agent) => [agent.name, agent]));
+    const byVisit = new Map(agents.map((agent) => [agent.visitId, agent]));
 
-    return { checkedAt: check.now, memory: toldOf(memory, await toldToFloor({ ...deps, endedVisits }, due, byName)) };
+    return { checkedAt: check.now, memory: toldOf(memory, await toldToFloor({ ...deps, endedVisits }, due, byVisit)) };
   } catch (error) {
     deps.onError?.(error);
 
@@ -184,12 +183,12 @@ function dueForEndedCheck(watch: EndedWatch, check: EndedCheck): boolean {
 
 type EndedDeps = Pick<ClaimLoopDeps, "onError"> & { endedVisits: EndedVisits };
 
-// An Agent's name alone proves nothing: anything that may create Agents here could name one after a visit. Only a visit whose token this agent wrote at its dispatch is failed, with that token, so an Agent with no token gets no report. One at a time, so a restart beside many finished Agents is a trickle of requests; a visit the floor could not be told of is left to the next check.
+// A finished agent's visit id alone proves nothing: anything that may create agents here could name one after a visit. Only a visit whose token this cluster agent wrote at its dispatch is failed, with that token, so an agent with no token gets no report. One at a time, so a restart beside many finished agents is a trickle of requests; a visit the floor could not be told of is left to the next check.
 async function toldToFloor(deps: EndedDeps, due: EndedVisit[], agents: ReadonlyMap<string, EndedAgent>): Promise<string[]> {
   const told: string[] = [];
 
   for (const visit of due) {
-    const token = (await agents.get(agentNameOf(visit.visitId))?.token()) ?? null;
+    const token = (await agents.get(visit.visitId)?.token()) ?? null;
 
     if (await failEnded(deps, visit, token)) told.push(visit.visitId);
   }

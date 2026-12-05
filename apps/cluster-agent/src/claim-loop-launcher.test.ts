@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BriefOutcome } from "@re-cinq/floor-client";
 import type { FloorEventView } from "@re-cinq/floor-contracts";
-import type { AgentLauncher } from "./agent-launcher.js";
+import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
+import type { EndedVisits } from "./claim-loop.js";
 import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, runLauncherLoop } from "./claim-loop.fixtures.js";
 
 function launcherThat(launch: AgentLauncher["launch"]): AgentLauncher {
@@ -34,5 +35,15 @@ describe("claim loop with a launcher", () => {
       failed: [["e2", "this cluster holds no recipes"]],
       acked: [],
     });
+  });
+
+  it("fails visit v9 with token tok-9 when its Failed agent, given by visit id, ended ten minutes ago", async () => {
+    const failEnded = vi.fn<EndedVisits["failEnded"]>(() => Promise.resolve("failed"));
+    const endedAgent = { visitId: "v9", phase: "Failed", completedAt: "2026-11-28T11:50:00Z", token: () => Promise.resolve("tok-9") } satisfies EndedAgent;
+    const launcher: AgentLauncher = { ...launcherThat(() => Promise.resolve()), ended: () => Promise.resolve([endedAgent]) };
+
+    await runLauncherLoop(fakeFloor(), { launcher, endedVisits: { failEnded }, now: () => Date.parse("2026-11-28T12:00:00Z") });
+
+    expect(callsOf(failEnded)[0]?.[0]).toMatchObject({ visitId: "v9", token: "tok-9", reason: "the agent ended (Failed) and its report never arrived" });
   });
 });

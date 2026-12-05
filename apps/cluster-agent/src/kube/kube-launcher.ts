@@ -4,6 +4,7 @@ import type { AgentLauncher, EndedAgent } from "../agent-launcher.js";
 import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple.js";
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
 import { modelSecretKeyFor, type KeyByFamily } from "../domain/model-secret.js";
+import { isFinishedVisitAgent } from "../domain/recipe-sweep.js";
 import type { AgentResourcesApi } from "./agent-resources.js";
 import type { SecretKeyWriter } from "./secret-writer.js";
 
@@ -77,7 +78,11 @@ export class KubeLauncher implements AgentLauncher {
     // One read of the secret per check, and none when no agent's token is asked for.
     const readOnce = () => (keys ??= readKeys ? readKeys(secretName) : Promise.resolve<Record<string, string>>({}));
 
-    return agents.map((agent) => ({ ...agent, token: async () => tokenOfHeader((await readOnce())[tokenSecretKey(visitIdOf(agent.name))]) }));
+    return agents.filter(isFinishedVisitAgent).map((agent) => {
+      const visitId = visitIdOf(agent.name);
+
+      return { visitId, phase: agent.phase ?? "", completedAt: agent.completedAt, token: async () => tokenOfHeader((await readOnce())[tokenSecretKey(visitId)]) };
+    });
   }
 
   // Replaced whole, so a dispatch delivered again holds the tokens of its newest brief and none of an earlier one. A visit no server of which asks costs the Secret no write.

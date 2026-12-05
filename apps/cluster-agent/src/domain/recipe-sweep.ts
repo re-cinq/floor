@@ -1,5 +1,5 @@
 // What no visit needs any more: a finished visit Agent whose abort never came, then the floor's Stations no Agent points at, then the floor's AgentDefinitions no remaining Station points at.
-import { RECIPE_LABEL } from "./agent-triple.js";
+import { RECIPE_LABEL, agentNameOf } from "./agent-triple.js";
 import { DEFINITION_LABEL, VARIANT_ANNOTATION } from "./pushed-recipe.js";
 
 /** One Station or AgentDefinition as listed; `ref` is a Station's `agentDefRef`. */
@@ -39,7 +39,8 @@ const GRACE_MS = 600_000;
 const ABANDONED_AFTER_MS = 86_400_000;
 const FINISHED = new Set(["Succeeded", "Failed"]);
 /** Earlier releases named a whole triple after its visit and labelled nothing. */
-const PER_VISIT_NAME = /^floor-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const VISIT_ID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const PER_VISIT_NAME = new RegExp(`^${agentNameOf(VISIT_ID_PATTERN)}$`);
 
 /** A visit's own Agent, `floor-<visitId>`, in a phase it will not leave. */
 export function isFinishedVisitAgent(agent: ListedAgent): boolean {
