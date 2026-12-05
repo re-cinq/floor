@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BriefOutcome } from "@re-cinq/floor-client";
-import type { FloorEventView } from "@re-cinq/floor-contracts";
+import type { AgentDefinitionBody, AgentRecipes, FloorEventView } from "@re-cinq/floor-contracts";
+import type { RecipeHolder } from "./recipe-holder.js";
 import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 import type { EndedVisits } from "./claim-loop.js";
 import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, runLauncherLoop } from "./claim-loop.fixtures.js";
@@ -69,5 +70,36 @@ describe("claim loop with a launcher", () => {
     await runLauncherLoop(fakeFloor(), { launcher, endedVisits: { failEnded }, now: () => Date.parse("2026-11-28T12:00:00Z") });
 
     expect(callsOf(failEnded)[0]?.[0]).toMatchObject({ visitId: "v9", token: "tok-9", reason: "the agent ended (Failed) and its report never arrived" });
+  });
+
+  it("hands the floor's latest recipes of def-1 to the recipe holder and reports the body it holds when agent_definition.changed", async () => {
+    const body: AgentDefinitionBody = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 } };
+    const latest: AgentRecipes<AgentDefinitionBody> = { id: "def-1", hash: "h1", body, floorBaseUrl: "http://floor", recipes: [{ variant: null, settings: body.settings }] };
+    const heldBody: AgentDefinitionBody = { settings: { ...body.settings, prompt: "Edited in the cluster." } };
+    const hold = vi.fn<RecipeHolder["hold"]>(() => Promise.resolve(heldBody));
+    const floor = fakeFloor({
+      claim: claiming([{ id: "e5", name: "agent_definition.changed", payload: { id: "def-1" } } as unknown as FloorEventView]),
+      recipes: vi.fn(() => Promise.resolve(latest)),
+    });
+
+    await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.resolve()), recipes: { hold, sweep: () => Promise.resolve() } });
+
+    expect({ held: callsOf(hold), posted: callsOf(floor.post) }).toEqual({
+      held: [[latest]],
+      posted: [[{ name: "agent_definition.reported", payload: { clusterId: "east", definitionId: "def-1", body: heldBody } }]],
+    });
+  });
+
+  it("posts nothing and acks e6 when the recipe holder holds nothing of def-1", async () => {
+    const body: AgentDefinitionBody = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 } };
+    const latest: AgentRecipes<AgentDefinitionBody> = { id: "def-1", hash: "h1", body, floorBaseUrl: "http://floor", recipes: [{ variant: null, settings: body.settings }] };
+    const floor = fakeFloor({
+      claim: claiming([{ id: "e6", name: "agent_definition.changed", payload: { id: "def-1" } } as unknown as FloorEventView]),
+      recipes: vi.fn(() => Promise.resolve(latest)),
+    });
+
+    await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.resolve()), recipes: { hold: () => Promise.resolve(null), sweep: () => Promise.resolve() } });
+
+    expect({ posted: callsOf(floor.post), acked: callsOf(floor.ack) }).toEqual({ posted: [], acked: [["e6"]] });
   });
 });

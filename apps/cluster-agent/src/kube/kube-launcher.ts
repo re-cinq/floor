@@ -3,19 +3,16 @@ import type { VisitBrief } from "@re-cinq/floor-contracts";
 import type { AgentLauncher, EndedAgent } from "../agent-launcher.js";
 import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple.js";
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
-import { modelSecretKeyFor, type KeyByFamily } from "../domain/model-secret.js";
+import { modelSecretKeyFor } from "../domain/model-secret.js";
 import { isFinishedVisitAgent } from "../domain/recipe-sweep.js";
-import type { AgentResourcesApi } from "./agent-resources.js";
+import type { KubeRecipeHolderDeps } from "./kube-recipe-holder.js";
 import type { SecretKeyWriter } from "./secret-writer.js";
 
 export const DEFAULT_SECRET_NAME = "agent-secrets";
 
-export interface KubeLauncherDeps {
-  resources: AgentResourcesApi;
+export interface KubeLauncherDeps extends KubeRecipeHolderDeps {
   secrets: SecretKeyWriter;
   secretName: string;
-  /** The model secrets this cluster holds, by model family, where they differ from the usual API keys. */
-  modelSecretKeys?: KeyByFamily;
   /** The keys of the secret dispatches write visit tokens into, as it holds them now. Left out, an ended agent's token is unknown. */
   readKeys?: (secretName: string) => Promise<Record<string, string>>;
 }

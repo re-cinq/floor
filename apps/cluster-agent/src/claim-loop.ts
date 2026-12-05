@@ -1,28 +1,19 @@
 // The pull loop: claim station_run.dispatch/abort events by tag, create a visit's Agent (and its recipe when new) or delete it, ack; claim this cluster's agent_definition.changed events and push the latest version's recipes; between ticks, register with the floor, fail the visits whose Agent ended without reporting, and sweep the recipes no Agent runs. See ../README.md for the abort-on-every-end judgement call.
 
-import type { AgentResourcesApi } from "./kube/agent-resources.js";
 import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
+import type { RecipeHolder } from "./recipe-holder.js";
 import type { EndedOutcome, FloorClient } from "@re-cinq/floor-client";
-import type { ClaimedEvent, ClusterRegistration, ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
+import type { AgentDefinitionBody, ClaimedEvent, ClusterRegistration, ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { backoffDelay, runPollLoop, type PollLoopDeps } from "./lib/poll-loop.js";
-import type { KeyByFamily } from "./domain/model-secret.js";
 import { describeClaimTick, dueForLivenessLog } from "./domain/liveness.js";
-import { heldBody, pushedRecipes } from "./domain/pushed-recipe.js";
 import { NOTHING_REMEMBERED, toldOf, unreportedEnded, type EndedMemory, type EndedVisit } from "./domain/ended-agents.js";
-
-/** What a cluster that holds recipes needs: the recipe push and the sweep go through the resources. */
-export interface RecipeHolding {
-  resources: AgentResourcesApi;
-  /** The model secrets this cluster holds, by model family, where they differ from the usual API keys. */
-  modelSecretKeys?: KeyByFamily;
-}
 
 export interface ClaimLoopDeps {
   floor: FloorClient;
   /** The id this cluster registers under; its own copy of a changed agent definition is tagged with it. */
   clusterId: string;
   /** Left out, the cluster holds no recipes: nothing is swept and a changed agent definition is failed. */
-  recipes?: RecipeHolding;
+  recipes?: RecipeHolder;
   /** What starts and stops a visit's agent, and lists the agents that ended. */
   launcher: AgentLauncher;
   tags: string[];
@@ -140,9 +131,7 @@ async function sweepIfDue(deps: ClaimLoopDeps, lastSweptAt: number | null, now: 
 
   if (!recipes) return lastSweptAt;
 
-  const { resources } = recipes;
-
-  await resources.sweep(new Date(now)).catch((error: unknown) => deps.onError?.(error));
+  await recipes.sweep(new Date(now)).catch((error: unknown) => deps.onError?.(error));
 
   return now;
 }
@@ -275,32 +264,24 @@ function outcomeOf(deps: ClaimLoopDeps, event: ClaimedEvent): Promise<ClaimTickO
 
 // The latest version, read now, whatever the event named: a late or repeated event can never set a cluster back. Acked only once kube reads back that version.
 async function push(deps: ClaimLoopDeps, definitionId: string): Promise<ClaimTickOutcome> {
-  if (!deps.recipes) throw new Error("this cluster holds no recipes");
+  const { recipes } = deps;
 
-  const { resources, modelSecretKeys } = deps.recipes;
+  if (!recipes) throw new Error("this cluster holds no recipes");
+
   const { agentDefinitions } = deps.floor;
-  const recipes = await agentDefinitions.recipes(definitionId);
+  const latest = await agentDefinitions.recipes(definitionId);
 
-  if (!recipes) return { kind: "pushed", definitionId, latest: null };
+  if (!latest) return { kind: "pushed", definitionId, latest: null };
 
-  for (const recipe of pushedRecipes(recipes, modelSecretKeys)) {
-    await resources.applyRecipe(recipe);
-  }
+  const body = await recipes.hold(latest);
 
-  const held = await resources.heldRecipes(definitionId);
+  if (body) await postHeldBody(deps, definitionId, body);
 
-  if (!held.some((recipe) => recipe.hash === recipes.hash)) throw new Error(`kube does not hold agent definition ${definitionId} at ${recipes.hash}`);
-  await reportHolding({ floor: deps.floor, clusterId: deps.clusterId, resources }, definitionId, held);
-
-  return { kind: "pushed", definitionId, latest: recipes.hash };
+  return { kind: "pushed", definitionId, latest: latest.hash };
 }
 
-/** Tells the floor what kube holds of one agent definition, a hand edit included; the floor adopts an edit as the newest version. */
-export async function reportHolding(deps: Pick<ClaimLoopDeps, "floor" | "clusterId"> & Pick<RecipeHolding, "resources">, definitionId: string, held?: Awaited<ReturnType<AgentResourcesApi["heldRecipes"]>>): Promise<void> {
-  const body = heldBody(held ?? (await deps.resources.heldRecipes(definitionId)));
-
-  if (!body) return;
-
+/** Tells the floor what the cluster holds of one agent definition, a hand edit included; the floor adopts an edit as the newest version. */
+export async function postHeldBody(deps: Pick<ClaimLoopDeps, "floor" | "clusterId">, definitionId: string, body: AgentDefinitionBody): Promise<void> {
   const { events } = deps.floor;
 
   await events.post({ name: AGENT_DEFINITION_REPORTED, payload: { clusterId: deps.clusterId, definitionId, body } });

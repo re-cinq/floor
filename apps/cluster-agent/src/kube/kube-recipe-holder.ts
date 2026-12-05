@@ -1,0 +1,39 @@
+import type { AgentDefinitionBody, AgentRecipes } from "@re-cinq/floor-contracts";
+import type { RecipeHolder } from "../recipe-holder.js";
+import type { AgentResourcesApi } from "./agent-resources.js";
+import type { KeyByFamily } from "../domain/model-secret.js";
+import { heldBody, pushedRecipes } from "../domain/pushed-recipe.js";
+
+export interface KubeRecipeHolderDeps {
+  resources: AgentResourcesApi;
+  /** The model secrets this cluster holds, by model family, where they differ from the usual API keys. */
+  modelSecretKeys?: KeyByFamily;
+}
+
+/** Holds recipes as kube resources. */
+export class KubeRecipeHolder implements RecipeHolder {
+  constructor(private readonly deps: KubeRecipeHolderDeps) {}
+
+  async hold(recipes: AgentRecipes<AgentDefinitionBody>): Promise<AgentDefinitionBody | null> {
+    const { resources, modelSecretKeys } = this.deps;
+
+    for (const recipe of pushedRecipes(recipes, modelSecretKeys)) {
+      await resources.applyRecipe(recipe);
+    }
+
+    const held = await resources.heldRecipes(recipes.id);
+
+    if (!held.some((recipe) => recipe.hash === recipes.hash)) throw new Error(`kube does not hold agent definition ${recipes.id} at ${recipes.hash}`);
+
+    return heldBody(held);
+  }
+
+  async sweep(now: Date): Promise<void> {
+    await this.deps.resources.sweep(now);
+  }
+
+  /** What kube holds of one agent definition now, a hand edit included. */
+  async heldBodyOf(definitionId: string): Promise<AgentDefinitionBody | null> {
+    return heldBody(await this.deps.resources.heldRecipes(definitionId));
+  }
+}

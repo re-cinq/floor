@@ -6,12 +6,13 @@ import { KubeAgentResourcesApi } from "./kube/agent-resources.js";
 import { KubeSecretKeyWriter } from "./kube/secret-writer.js";
 import { KubeSecretKeyReader } from "./kube/secret-reader.js";
 import { DEFAULT_SECRET_NAME, KubeLauncher } from "./kube/kube-launcher.js";
-import { reportHolding, runClaimLoop, type EndedVisits } from "./claim-loop.js";
+import { postHeldBody, runClaimLoop, type EndedVisits } from "./claim-loop.js";
+import { KubeRecipeHolder } from "./kube/kube-recipe-holder.js";
 import { watchRecipes } from "./kube/recipe-watch.js";
 import { catalogReader } from "./kube/model-catalog.js";
 import { subsystemReader } from "./kube/subsystem-versions.js";
 import { agentsNamespace } from "./kube/clients.js";
-import { parseKeyByFamily, type KeyByFamily } from "./domain/model-secret.js";
+import { parseKeyByFamily } from "./domain/model-secret.js";
 import { createStoppable } from "./lib/stoppable.js";
 
 const HTTP_OK = 200;
@@ -27,16 +28,15 @@ async function main(): Promise<void> {
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
   const clusterId = env("FLOOR_CLUSTER_ID");
-  const resources = new KubeAgentResourcesApi();
-  const modelSecretKeys = parseKeyByFamily(process.env.FLOOR_MODEL_SECRET_KEYS);
   const healthServer = startHealthServer(Number(process.env.FLOOR_HEALTH_PORT ?? "8080"));
+  const { launcher, recipes, reportHeld } = kubeSide({ floor, clusterId });
 
-  watchRecipes({ report: (definitionId) => reportHolding({ floor, clusterId, resources }, definitionId), onError: onWatchError, running });
+  watchRecipes({ report: reportHeld, onError: onWatchError, running });
   await runClaimLoop({
     floor,
     clusterId,
-    recipes: { resources, modelSecretKeys },
-    launcher: kubeLauncher(resources, modelSecretKeys),
+    recipes,
+    launcher,
     tags: [...claimTags(), `cluster:${clusterId}`],
     ...registration(),
     endedVisits: endedVisits(),
@@ -52,16 +52,27 @@ async function main(): Promise<void> {
   console.log("[cluster-agent] stopped");
 }
 
-function kubeLauncher(resources: KubeAgentResourcesApi, modelSecretKeys: KeyByFamily | undefined): KubeLauncher {
+// The Kubernetes side of the agent: what starts its Agents, what holds its recipes, and how a recipe kube holds is reported to the floor.
+function kubeSide(reporting: Parameters<typeof postHeldBody>[0]) {
+  const resources = new KubeAgentResourcesApi();
+  const modelSecretKeys = parseKeyByFamily(process.env.FLOOR_MODEL_SECRET_KEYS);
   const secretReader = new KubeSecretKeyReader();
-
-  return new KubeLauncher({
+  const recipes = new KubeRecipeHolder({ resources, modelSecretKeys });
+  const launcher = new KubeLauncher({
     resources,
     secrets: new KubeSecretKeyWriter(),
     secretName: process.env.FLOOR_AGENT_SECRETS_NAME ?? DEFAULT_SECRET_NAME,
     modelSecretKeys,
     readKeys: (secretName) => secretReader.readKeys(secretName),
   });
+
+  async function reportHeld(definitionId: string): Promise<void> {
+    const body = await recipes.heldBodyOf(definitionId);
+
+    if (body) await postHeldBody(reporting, definitionId, body);
+  }
+
+  return { launcher, recipes, reportHeld };
 }
 
 // What this cluster registers with, from its environment: its build, subsystem and model catalog.
