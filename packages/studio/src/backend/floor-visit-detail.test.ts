@@ -1,0 +1,103 @@
+import type { VisitView } from "@re-cinq/floor-client";
+import { describe, expect, it } from "vitest";
+import { answerActionsOf } from "../test-run/stand-in-actions.js";
+import type { TestLine } from "../test-run/test-line.js";
+import { GIVEN_TEXT_LIMIT, TRANSCRIPT_LIMIT } from "../test-run/visit-detail.js";
+import { useAgentsRig } from "./embedded-agents.fixtures.js";
+import { readFloorVisitDetail } from "./floor-visit-detail.js";
+import { accessOf, AGENT_TEST_LINE, MISSING_REF, NOTE, READING_TEST_LINE, reportSuccess, startAgentVisit, startReadingRun, startReadingRunWith, streamToSink } from "./floor-visit-detail.fixtures.js";
+
+const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
+const SMALL_DOC = "the spec";
+const noteGiven = { name: "note", kind: "value", ref: NOTE, size: Buffer.byteLength(NOTE) };
+
+describe("readFloorVisitDetail", () => {
+  const rig = useAgentsRig();
+
+  const detailOf = ({ runId, id }: VisitView, line: TestLine = READING_TEST_LINE) => readFloorVisitDetail(accessOf(rig.floor), { runId, visitId: id, line });
+
+  it("rejects with the run has no visit when the floor has no such visit id", async () => {
+    const { visit } = await startReadingRunWith(rig.floor, Buffer.from(SMALL_DOC));
+
+    await expect(detailOf({ ...visit, id: UNKNOWN_VISIT })).rejects.toThrow(`the run has no visit ${UNKNOWN_VISIT}`);
+  });
+
+  it("rejects with the run has no visit when the visit belongs to another run", async () => {
+    const { visit: first } = await startReadingRunWith(rig.floor, Buffer.from(SMALL_DOC));
+    const { visit: other } = await startReadingRunWith(rig.floor, Buffer.from(SMALL_DOC));
+
+    await expect(detailOf({ ...other, runId: first.runId })).rejects.toThrow(`the run has no visit ${other.id}`);
+  });
+
+  it("rejects with the floor's 401 when the service token is wrong", async () => {
+    const { visit } = await startReadingRunWith(rig.floor, Buffer.from(SMALL_DOC));
+
+    await expect(readFloorVisitDetail({ ...accessOf(rig.floor), token: "wrong-token" }, { runId: visit.runId, visitId: visit.id, line: READING_TEST_LINE })).rejects.toThrow(
+      `the floor refused GET /station-runs/${visit.id} with 401: missing or invalid bearer token`,
+    );
+  });
+
+  it("marks the doc missing and keeps the note when the floor has no blob for its ref", async () => {
+    const visit = await startReadingRun(rig.floor, MISSING_REF);
+
+    expect(await detailOf(visit)).toEqual({
+      visit: visit.id,
+      given: [noteGiven, { name: "doc", kind: "file", ref: MISSING_REF, missing: true }],
+      answerActions: answerActionsOf(READING_TEST_LINE, "work"),
+    });
+  });
+
+  it("cuts the doc text at the limit and keeps the full size when the file is 10 bytes over", async () => {
+    const { visit, docRef } = await startReadingRunWith(rig.floor, Buffer.from("a".repeat(GIVEN_TEXT_LIMIT + 10)));
+
+    const { given } = await detailOf(visit);
+
+    expect(given).toEqual([noteGiven, { name: "doc", kind: "file", ref: docRef, text: "a".repeat(GIVEN_TEXT_LIMIT), size: GIVEN_TEXT_LIMIT + 10, cut: true }]);
+  });
+
+  it("marks the doc binary and gives no text when the file holds a zero byte", async () => {
+    const { visit, docRef } = await startReadingRunWith(rig.floor, Buffer.from([1, 0, 2, 255]));
+
+    const { given } = await detailOf(visit);
+
+    expect(given).toEqual([noteGiven, { name: "doc", kind: "file", ref: docRef, size: 4, binary: true }]);
+  });
+
+  it("gives the note, the doc text and the answer actions when the service visit is open", async () => {
+    const { visit, docRef } = await startReadingRunWith(rig.floor, Buffer.from(SMALL_DOC));
+
+    expect(await detailOf(visit)).toEqual({
+      visit: visit.id,
+      given: [noteGiven, { name: "doc", kind: "file", ref: docRef, text: SMALL_DOC, size: Buffer.byteLength(SMALL_DOC) }],
+      answerActions: answerActionsOf(READING_TEST_LINE, "work"),
+    });
+  });
+
+  it("names done as next when the visit reported success", async () => {
+    const { visit } = await startReadingRunWith(rig.floor, Buffer.from(SMALL_DOC));
+    await reportSuccess(rig.floor, visit);
+
+    expect(await detailOf(visit)).toMatchObject({ visit: visit.id, next: "done" });
+  });
+
+  it("gives the transcript in order when the agent visit streamed three lines", async () => {
+    const visit = await startAgentVisit(rig.floor);
+    const streamed = [{ type: "system", subtype: "init" }, { type: "assistant", message: { content: "reading the diff" } }, { type: "user", message: { content: "ok" } }];
+    await streamToSink(rig.floor, visit.id, streamed);
+
+    const { transcript } = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(transcript).toEqual(streamed.map((line) => ({ stream: "stdout", text: JSON.stringify(line) })));
+  });
+
+  it("cuts the transcript and marks it cut when the stream passes the transcript limit", async () => {
+    const visit = await startAgentVisit(rig.floor);
+    const line = { type: "assistant", text: "x".repeat(60_000) };
+    const fitting = Math.floor(TRANSCRIPT_LIMIT / Buffer.byteLength(JSON.stringify(line)));
+    await streamToSink(rig.floor, visit.id, Array.from({ length: fitting + 1 }, () => line));
+
+    const { transcript, transcriptCut } = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect({ kept: transcript?.length, transcriptCut }).toEqual({ kept: fitting, transcriptCut: true });
+  });
+});

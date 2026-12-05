@@ -1,0 +1,83 @@
+import { enforce } from "@re-cinq/floor-assembly-lines";
+import { createFloorClient, createVisitClient, serviceToken, visitToken, type LineBody, type StationBody, type VisitView } from "@re-cinq/floor-client";
+import { vi } from "vitest";
+import type { TestLine } from "../test-run/test-line.js";
+import type { EmbeddedFloor } from "./embedded-floor.js";
+import { AGENT_LINE, AGENT_STATION, postJson, SERVICE_TOKEN, startAgentRun, visitsOf } from "./embedded-floor.fixtures.js";
+
+const WAIT_TIMEOUT_MS = 5000;
+
+export const NOTE = "remember the milk";
+export const MISSING_REF = "sha256-0000000000000000000000000000000000000000000000000000000000000000";
+
+export const READING_STATION: StationBody & { id: string } = { id: "reader", kind: "service", outcomes: ["success"], needs: [{ name: "note", kind: "value" }, { name: "doc", kind: "file" }], produces: [] };
+export const READING_LINE: LineBody & { id: string } = {
+  id: "reading",
+  entry: "work",
+  exit: "done",
+  args: { note: { kind: "value" }, doc: { kind: "file" } },
+  nodes: [{ id: "work", station: "reader" }, { id: "done" }],
+  edges: [{ from: "work", to: "done", on: "success" }],
+};
+
+function testLineOf(line: LineBody & { id: string }, station: StationBody & { id: string }): TestLine {
+  return { id: line.id, body: line, stations: new Map([[station.id, station]]) };
+}
+
+export const READING_TEST_LINE = testLineOf(READING_LINE, READING_STATION);
+export const AGENT_TEST_LINE = testLineOf(AGENT_LINE, AGENT_STATION);
+
+export function accessOf(floor: EmbeddedFloor): { url: string; token: string } {
+  return { url: floor.url, token: SERVICE_TOKEN };
+}
+
+export function openVisitOf(floor: EmbeddedFloor, runId: string): Promise<VisitView> {
+  return vi.waitFor(
+    async () => {
+      const [visit] = await visitsOf(floor, runId);
+
+      enforce(visit, `still waiting for the visit of run ${runId}`);
+
+      return visit;
+    },
+    { timeout: WAIT_TIMEOUT_MS },
+  );
+}
+
+export async function startReadingRun(floor: EmbeddedFloor, docRef: string): Promise<VisitView> {
+  await postJson(floor, "/stations", READING_STATION);
+  await postJson(floor, "/assembly-lines", READING_LINE);
+  const startItems = { note: { kind: "value", ref: NOTE, by: "test" }, doc: { kind: "file", ref: docRef, by: "test" } };
+  const started = await postJson<{ run: { id: string } }>(floor, `/assembly-lines/${READING_LINE.id}/start`, { startItems });
+
+  return openVisitOf(floor, started.run.id);
+}
+
+export async function startReadingRunWith(floor: EmbeddedFloor, doc: Buffer): Promise<{ visit: VisitView; docRef: string }> {
+  const { hash: docRef } = await serviceClientOf(floor).blobs.put(doc);
+
+  return { visit: await startReadingRun(floor, docRef), docRef };
+}
+
+export async function startAgentVisit(floor: EmbeddedFloor): Promise<VisitView> {
+  return openVisitOf(floor, await startAgentRun(floor));
+}
+
+export async function reportSuccess(floor: EmbeddedFloor, { id, runId }: VisitView): Promise<void> {
+  await postJson(floor, "/events", { name: "station_run.reported", payload: { visitId: id, report: { outcome: "success" } }, runId });
+
+  await vi.waitFor(async () => enforce((await visitsOf(floor, runId)).find((visit) => visit.id === id)?.report, `still waiting for visit ${id} to report`), { timeout: WAIT_TIMEOUT_MS });
+}
+
+export async function streamToSink(floor: EmbeddedFloor, visitId: string, lines: object[]): Promise<void> {
+  const outcome = await serviceClientOf(floor).stationRuns.brief(visitId);
+
+  enforce(outcome.kind === "brief", `visit ${visitId} gave no brief`);
+  const visit = createVisitClient({ url: floor.url, token: visitToken(outcome.brief.token), visitId });
+
+  for (const line of lines) await visit.sink(line);
+}
+
+function serviceClientOf(floor: EmbeddedFloor): ReturnType<typeof createFloorClient> {
+  return createFloorClient({ url: floor.url, token: serviceToken(SERVICE_TOKEN) });
+}

@@ -1,5 +1,5 @@
 import { createServer } from "node:net";
-import type { VisitView } from "@re-cinq/floor-contracts";
+import type { LineBody, StationBody, VisitView } from "@re-cinq/floor-contracts";
 import type { EmbeddedFloor } from "./embedded-floor.js";
 
 export const LOCAL_HOST = "127.0.0.1";
@@ -37,12 +37,13 @@ export async function visitsOf(floor: EmbeddedFloor, runId: string): Promise<Vis
   return (await readJson<{ items: VisitView[] }>(floor, `/station-runs?run=${runId}`)).items;
 }
 
+export const AGENT_LINE: LineBody & { id: string } = { id: "agent-line", entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
+export const AGENT_STATION: StationBody & { id: string } = { id: "worker", kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
+
 export async function startAgentRun(floor: EmbeddedFloor): Promise<string> {
-  const line = { id: "agent-line", entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
-  const station = { id: "worker", kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
   await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { model: "claude-sonnet-4-6", prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } });
-  await postJson(floor, "/stations", station);
-  await postJson(floor, "/assembly-lines", line);
+  await postJson(floor, "/stations", AGENT_STATION);
+  await postJson(floor, "/assembly-lines", AGENT_LINE);
   const started = await postJson<{ run: { id: string } }>(floor, "/assembly-lines/agent-line/start", { startItems: {} });
 
   return started.run.id;
