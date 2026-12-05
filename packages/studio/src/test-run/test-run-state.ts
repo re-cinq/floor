@@ -48,7 +48,11 @@ export interface TestRunEnding {
 export function enforceVisitIn({ visits }: Pick<TestRunState, "visits">, visitId: string): VisitState {
   const visit = visits.find(({ id }) => id === visitId);
 
-  enforce(visit, `the run has no visit ${visitId}`);
+  enforce(visit, noVisitMessage(visitId));
 
   return visit;
+}
+
+export function noVisitMessage(visitId: string): string {
+  return `the run has no visit ${visitId}`;
 }
