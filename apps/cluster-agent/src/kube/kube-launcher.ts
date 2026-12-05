@@ -1,0 +1,94 @@
+// The launcher of the deployed agent: a visit's Agent is a Kubernetes resource, and its tokens live in one Secret.
+import type { VisitBrief } from "@re-cinq/floor-contracts";
+import type { AgentLauncher, EndedAgent } from "../agent-launcher.js";
+import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple.js";
+import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
+import { modelSecretKeyFor, type KeyByFamily } from "../domain/model-secret.js";
+import { isFinishedVisitAgent } from "../domain/recipe-sweep.js";
+import type { AgentResourcesApi } from "./agent-resources.js";
+import type { SecretKeyWriter } from "./secret-writer.js";
+
+export const DEFAULT_SECRET_NAME = "agent-secrets";
+
+export interface KubeLauncherDeps {
+  resources: AgentResourcesApi;
+  secrets: SecretKeyWriter;
+  secretName: string;
+  /** The model secrets this cluster holds, by model family, where they differ from the usual API keys. */
+  modelSecretKeys?: KeyByFamily;
+  /** The keys of the secret dispatches write visit tokens into, as it holds them now. Left out, an ended agent's token is unknown. */
+  readKeys?: (secretName: string) => Promise<Record<string, string>>;
+}
+
+export function tokenSecretKey(visitId: string): string {
+  return `visit-${visitId}-token`;
+}
+
+/** The subsystem reads a `headers_secret` as a block of `Name: value` lines; a bare token has no colon, and is dropped without a word. */
+export function authorizationHeader(token: string): string {
+  return `Authorization: Bearer ${token}`;
+}
+
+/** The token in what `authorizationHeader` wrote, or null for anything else. */
+export function tokenOfHeader(header: string | undefined): string | null {
+  const prefix = authorizationHeader("");
+
+  return header?.startsWith(prefix) && header.length > prefix.length ? header.slice(prefix.length) : null;
+}
+
+export class KubeLauncher implements AgentLauncher {
+  constructor(private readonly deps: KubeLauncherDeps) {}
+
+  async launch(visitId: string, brief: VisitBrief): Promise<void> {
+    const { resources, secrets, secretName, modelSecretKeys } = this.deps;
+
+    if (!brief.settings) throw new Error(`station run "${visitId}" dispatched an agent with no settings, so there is no image to run`);
+    const settings = brief.settings;
+    // Before anything is written: a server that asks for a gateway token the brief does not carry fails the dispatch here, with no secret key and no pod.
+    const gatewayTokens = gatewayTokenKeys({ visitId, servers: settings.mcpServers, serverTokens: brief.serverTokens });
+
+    await secrets.setKey(secretName, tokenSecretKey(visitId), authorizationHeader(brief.token));
+    await this.writeGatewayTokens(visitId, gatewayTokens.entries);
+    const triple = buildAgentTriple({
+      ...brief,
+      visitId,
+      tokenSecretKey: tokenSecretKey(visitId),
+      visitToken: brief.token,
+      gatewayTokenKeys: gatewayTokens.keyOf,
+      modelSecretKey: brief.modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys),
+      secretName,
+      settings,
+    });
+
+    await resources.apply(triple);
+  }
+
+  async abort(visitId: string): Promise<void> {
+    const { resources, secrets, secretName } = this.deps;
+
+    await resources.delete(agentNameOf(visitId));
+    await secrets.deleteKey(secretName, tokenSecretKey(visitId)).catch(() => undefined);
+    await secrets.replaceKeys(secretName, gatewayTokenKeyPrefix(visitId), {}).catch(() => undefined);
+  }
+
+  async ended(): Promise<EndedAgent[]> {
+    const { resources, secretName, readKeys } = this.deps;
+    const agents = await resources.agents();
+    let keys: Promise<Record<string, string>> | undefined;
+    // One read of the secret per check, and none when no agent's token is asked for.
+    const readOnce = () => (keys ??= readKeys ? readKeys(secretName) : Promise.resolve<Record<string, string>>({}));
+
+    return agents.filter(isFinishedVisitAgent).map((agent) => {
+      const visitId = visitIdOf(agent.name);
+
+      return { visitId, phase: agent.phase, completedAt: agent.completedAt, token: async () => tokenOfHeader((await readOnce())[tokenSecretKey(visitId)]) };
+    });
+  }
+
+  // Replaced whole, so a dispatch delivered again holds the tokens of its newest brief and none of an earlier one. A visit no server of which asks costs the Secret no write.
+  private async writeGatewayTokens(visitId: string, entries: Record<string, string>): Promise<void> {
+    if (Object.keys(entries).length === 0) return;
+
+    await this.deps.secrets.replaceKeys(this.deps.secretName, gatewayTokenKeyPrefix(visitId), entries);
+  }
+}

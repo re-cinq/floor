@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { NOTHING_REMEMBERED, toldOf, unreportedEnded, type EndedMemory } from "./ended-agents.js";
-import type { ListedAgent } from "./recipe-sweep.js";
 
 const VISIT = "0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b";
 const NOON = Date.parse("2026-11-28T12:00:00Z");
 const GRACE_MS = 60_000;
 
-function agent(given: Partial<ListedAgent> = {}): ListedAgent {
-  return { name: `floor-${VISIT}`, phase: "Succeeded", createdAt: "2026-11-28T11:00:00Z", ...given };
+interface EndedInput {
+  visitId: string;
+  phase: string;
+  completedAt?: string;
 }
 
-function dueAt(agents: ListedAgent[], now: number, memory: EndedMemory = NOTHING_REMEMBERED) {
+function agent(given: Partial<EndedInput> = {}): EndedInput {
+  return { visitId: VISIT, phase: "Succeeded", ...given };
+}
+
+function dueAt(agents: EndedInput[], now: number, memory: EndedMemory = NOTHING_REMEMBERED) {
   return unreportedEnded(agents, memory, { now, graceMs: GRACE_MS });
 }
 
@@ -25,14 +30,6 @@ describe("unreportedEnded", () => {
 
   it("names none for an Agent that completed 59 seconds ago, whose last report may still arrive", () => {
     expect(dueAt([agent({ completedAt: "2026-11-28T11:59:01Z" })], NOON).due).toEqual([]);
-  });
-
-  it("names none for a Running Agent, however old", () => {
-    expect(dueAt([agent({ phase: "Running" })], NOON).due).toEqual([]);
-  });
-
-  it("names none for a finished Agent that is not a visit's, such as one a person started from a recipe", () => {
-    expect(dueAt([agent({ name: "floor-aaaaaaaaaaaa", completedAt: "2026-11-28T11:00:00Z" })], NOON).due).toEqual([]);
   });
 
   it("names none the first time it sees a finished Agent whose status carries no completion time", () => {

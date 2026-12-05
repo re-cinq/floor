@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from "vitest";
+import { dispatchBrief, fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
+import type { ListedAgent } from "../domain/recipe-sweep.js";
+import { authorizationHeader, KubeLauncher, tokenSecretKey } from "./kube-launcher.js";
+
+const VISIT = "0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b";
+
+function launcherListing(agents: ListedAgent[], readKeys?: (secretName: string) => Promise<Record<string, string>>): KubeLauncher {
+  return new KubeLauncher({ resources: fakeResources({ agents: () => Promise.resolve(agents) }), secrets: fakeSecrets(), secretName: "agent-secrets", readKeys });
+}
+
+function listed(given: Partial<ListedAgent> = {}): ListedAgent {
+  return { name: `floor-${VISIT}`, phase: "Succeeded", createdAt: "2026-11-28T11:00:00Z", ...given };
+}
+
+describe("KubeLauncher.launch", () => {
+  it("rejects a brief with no settings and writes no secret key and no resource", async () => {
+    const setKey = vi.fn(() => Promise.resolve());
+    const apply = vi.fn(() => Promise.resolve({ name: "x", created: true }));
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets" });
+
+    const error = await launcher.launch(VISIT, { ...dispatchBrief, settings: null }).catch((failure: Error) => failure.message);
+
+    expect({ error, setKeys: setKey.mock.calls, applied: apply.mock.calls }).toEqual({
+      error: `station run "${VISIT}" dispatched an agent with no settings, so there is no image to run`,
+      setKeys: [],
+      applied: [],
+    });
+  });
+});
+
+describe("KubeLauncher.abort", () => {
+  it("deletes the Agent and resolves when the secret refuses both key deletions", async () => {
+    const deleteAgent = vi.fn(() => Promise.resolve({ name: "x", deleted: true }));
+    const secrets = fakeSecrets({
+      deleteKey: () => Promise.reject(new Error("secret gone")),
+      replaceKeys: () => Promise.reject(new Error("secret gone")),
+    });
+    const launcher = new KubeLauncher({ resources: fakeResources({ delete: deleteAgent }), secrets, secretName: "agent-secrets" });
+
+    await launcher.abort(VISIT);
+
+    expect(deleteAgent.mock.calls).toEqual([[`floor-${VISIT}`]]);
+  });
+});
+
+describe("KubeLauncher.ended", () => {
+  it("resolves the token to null when the launcher has no readKeys", async () => {
+    const ended = await launcherListing([listed()]).ended();
+
+    expect(await Promise.all(ended.map((agent) => agent.token()))).toEqual([null]);
+  });
+
+  it("lists none for a finished Agent that is not a visit's, such as one a person started from a recipe", async () => {
+    const ended = await launcherListing([listed({ name: "floor-aaaaaaaaaaaa" })]).ended();
+
+    expect(ended).toEqual([]);
+  });
+
+  it("lists none for a Running Agent", async () => {
+    const ended = await launcherListing([listed({ phase: "Running" })]).ended();
+
+    expect(ended).toEqual([]);
+  });
+
+  it("lists a Succeeded visit Agent by its visit id, phase and completion time", async () => {
+    const ended = await launcherListing([listed({ completedAt: "2026-11-28T11:30:00Z" })]).ended();
+
+    expect(ended).toMatchObject([{ visitId: VISIT, phase: "Succeeded", completedAt: "2026-11-28T11:30:00Z" }]);
+  });
+
+  it("reads the secret once for two tokens, and not before one is asked for", async () => {
+    const otherVisit = "1c1f8b43-6d66-4f3f-8b75-1a5f7a2e3d4c";
+    const keys = {
+      [tokenSecretKey(VISIT)]: authorizationHeader("tok"),
+      [tokenSecretKey(otherVisit)]: authorizationHeader("tok2"),
+    };
+
+    let reads = 0;
+
+    const readKeys = () => {
+      reads += 1;
+
+      return Promise.resolve(keys);
+    };
+
+    const ended = await launcherListing([listed(), listed({ name: `floor-${otherVisit}` })], readKeys).ended();
+    const readsBeforeAsking = reads;
+
+    const tokens = await Promise.all(ended.map((agent) => agent.token()));
+
+    expect({ readsBeforeAsking, tokens, reads }).toEqual({ readsBeforeAsking: 0, tokens: ["tok", "tok2"], reads: 1 });
+  });
+
+  it("reads token tok from the secret key of a finished visit Agent", async () => {
+    const readKeys = () => Promise.resolve({ [tokenSecretKey(VISIT)]: authorizationHeader("tok") });
+    const ended = await launcherListing([listed()], readKeys).ended();
+
+    expect(await Promise.all(ended.map((agent) => agent.token()))).toEqual(["tok"]);
+  });
+});

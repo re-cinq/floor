@@ -5,12 +5,13 @@ import { createFloorClient, createVisitClient, serviceToken, visitToken } from "
 import { KubeAgentResourcesApi } from "./kube/agent-resources.js";
 import { KubeSecretKeyWriter } from "./kube/secret-writer.js";
 import { KubeSecretKeyReader } from "./kube/secret-reader.js";
+import { DEFAULT_SECRET_NAME, KubeLauncher } from "./kube/kube-launcher.js";
 import { reportHolding, runClaimLoop, type EndedVisits } from "./claim-loop.js";
 import { watchRecipes } from "./kube/recipe-watch.js";
 import { catalogReader } from "./kube/model-catalog.js";
 import { subsystemReader } from "./kube/subsystem-versions.js";
 import { agentsNamespace } from "./kube/clients.js";
-import { parseKeyByFamily } from "./domain/model-secret.js";
+import { parseKeyByFamily, type KeyByFamily } from "./domain/model-secret.js";
 import { createStoppable } from "./lib/stoppable.js";
 
 const HTTP_OK = 200;
@@ -25,18 +26,19 @@ async function main(): Promise<void> {
 
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
-  const healthServer = startHealthServer(Number(process.env.FLOOR_HEALTH_PORT ?? "8080"));
   const clusterId = env("FLOOR_CLUSTER_ID");
   const resources = new KubeAgentResourcesApi();
+  const modelSecretKeys = parseKeyByFamily(process.env.FLOOR_MODEL_SECRET_KEYS);
+  const healthServer = startHealthServer(Number(process.env.FLOOR_HEALTH_PORT ?? "8080"));
 
   watchRecipes({ report: (definitionId) => reportHolding({ floor, clusterId, resources }, definitionId), onError: onWatchError, running });
   await runClaimLoop({
     floor,
     clusterId,
-    resources,
-    secrets: new KubeSecretKeyWriter(),
+    recipes: { resources, modelSecretKeys },
+    launcher: kubeLauncher(resources, modelSecretKeys),
     tags: [...claimTags(), `cluster:${clusterId}`],
-    ...clusterSettings(),
+    ...registration(),
     endedVisits: endedVisits(),
     ...loopTimings(),
     running,
@@ -50,11 +52,21 @@ async function main(): Promise<void> {
   console.log("[cluster-agent] stopped");
 }
 
-// What this cluster holds and runs, from its environment: the secret its model keys live in, and the build and subsystem it registers with.
-function clusterSettings() {
+function kubeLauncher(resources: KubeAgentResourcesApi, modelSecretKeys: KeyByFamily | undefined): KubeLauncher {
+  const secretReader = new KubeSecretKeyReader();
+
+  return new KubeLauncher({
+    resources,
+    secrets: new KubeSecretKeyWriter(),
+    secretName: process.env.FLOOR_AGENT_SECRETS_NAME ?? DEFAULT_SECRET_NAME,
+    modelSecretKeys,
+    readKeys: (secretName) => secretReader.readKeys(secretName),
+  });
+}
+
+// What this cluster registers with, from its environment: its build, subsystem and model catalog.
+function registration() {
   return {
-    secretName: process.env.FLOOR_AGENT_SECRETS_NAME,
-    modelSecretKeys: parseKeyByFamily(process.env.FLOOR_MODEL_SECRET_KEYS),
     build: process.env.FLOOR_BUILD_SHA,
     readSubsystem: subsystemReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
     readModels: catalogReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
@@ -63,10 +75,7 @@ function clusterSettings() {
 
 // A visit whose Agent ended with no report is failed as that visit: with the token its dispatch wrote, on the floor's own address.
 function endedVisits(): EndedVisits {
-  const secrets = new KubeSecretKeyReader();
-
   return {
-    readKeys: (secretName) => secrets.readKeys(secretName),
     failEnded: ({ visitId, token, reason }) => createVisitClient({ url: env("FLOOR_API_URL"), token: visitToken(token), visitId }).failEnded(reason),
   };
 }
