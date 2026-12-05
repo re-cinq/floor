@@ -26,9 +26,14 @@ function isReapableEvent(event: FloorEvent, settledAt: Date | null | undefined, 
 }
 
 function withAnsweredVisit(payload: Record<string, unknown>, visitId: string): Record<string, unknown> {
-  const answered = Array.isArray(payload.answeredVisitIds) ? payload.answeredVisitIds : [];
+  return { ...payload, answeredVisitIds: [...jsonbArrayOf(payload.answeredVisitIds), visitId] };
+}
 
-  return { ...payload, answeredVisitIds: [...answered, visitId] };
+// Mirrors jsonb `||`: an absent key starts a new array, an array is appended to, any other value becomes the first element.
+function jsonbArrayOf(value: unknown): unknown[] {
+  if (value === undefined) return [];
+
+  return Array.isArray(value) ? value : [value];
 }
 
 function toNewEvent(id: string, input: EnqueueInput, now: Date): FloorEvent {
