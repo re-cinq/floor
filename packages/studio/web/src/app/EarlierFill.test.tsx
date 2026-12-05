@@ -46,9 +46,19 @@ describe("EarlierFill in AnswerForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Fill" }));
 
     expect({
-      mode: (screen.getByRole("combobox", { name: "review_mode" }) as HTMLSelectElement).value,
-      note: (screen.getByRole("textbox", { name: "review_note" }) as HTMLInputElement).value,
+      mode: screen.getByRole<HTMLSelectElement>("combobox", { name: "review_mode" }).value,
+      note: screen.getByRole<HTMLInputElement>("textbox", { name: "review_note" }).value,
     }).toEqual({ mode: "", note: "Looks fine" });
+  });
+
+  it("fills review_note Second take from the second earlier answer when it is chosen under Fill from", async () => {
+    const actions: StandInAction[] = [{ kind: "report", outcome: "success", fields: [reviewNote], others: [] }];
+    renderFill(actions, [earlierAnswer({ produced: { review_note: "First take" } }), earlierAnswer({ visit: "002-prepare-2", iteration: 2, produced: { review_note: "Second take" } })]);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Fill from" }), "code-review-20261205-104549 · prepare, round 2 · success");
+
+    await userEvent.click(screen.getByRole("button", { name: "Fill" }));
+
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "review_note" }).value).toBe("Second take");
   });
 
   it("shows evidence on File on disk with the earlier outputs path when that answer's evidence was a path", async () => {
@@ -60,7 +70,7 @@ describe("EarlierFill in AnswerForm", () => {
 
     expect({
       onDisk: within(screen.getByRole("radiogroup", { name: "evidence: give it as" })).queryByRole("radio", { name: "File on disk", checked: true }) !== null,
-      path: (screen.getByRole("textbox", { name: "evidence path" }) as HTMLInputElement).value,
+      path: screen.getByRole<HTMLInputElement>("textbox", { name: "evidence path" }).value,
     }).toEqual({ onDisk: true, path });
   });
 });

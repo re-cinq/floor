@@ -12,7 +12,7 @@ interface EarlierFillProps {
   fill: (initial: InitialAnswer) => void;
 }
 
-const folderName = (folder: string) => folder.split("/").filter(Boolean).pop() ?? folder;
+const folderName = (folder: string) => folder.slice(folder.lastIndexOf("/") + 1);
 
 export default function EarlierFill({ earlier, node, actions, fill }: EarlierFillProps) {
   const selectId = useId();
