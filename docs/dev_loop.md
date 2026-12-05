@@ -33,9 +33,23 @@ A change in a package restarts every app made of it. A restart gives the lease u
 |---|---|
 | `PORT` | the API's port, `8180` when unset. `8080` is lore's floor, and the two run side by side |
 | `FLOOR_AGENTS=0` | no cluster agent and no minikube, for work that never reaches an agent |
+| `FLOOR_AGENTS=local` | no minikube: agent visits run `claude` or `codex` on this machine, see below |
 | `FLOOR_SETUP=1` | runs the minikube setup again |
 
 The floor's token is `floor-dev-token` unless `.env.local` sets `FLOOR_SERVICE_TOKEN`.
+
+## Agents on this machine
+
+`FLOOR_AGENTS=local npm start` swaps the cluster agent for the local agents: the same claim loop, with a launcher that runs each agent visit's CLI on the host, in `.floor-agents/<visit id>`. There is no pod and no minikube, so the floor's public base URL is `http://localhost:<PORT>`. It is for trying a line quickly. The pod path stays the one that matches production.
+
+| setting | what it does |
+|---|---|
+| `FLOOR_LOCAL_CHECKOUTS` | `repoUrl=folder` pairs, comma-separated. A git need is linked to its repository's folder and never cloned. A repository with no pair fails the visit |
+| `FLOOR_LOCAL_AGENTS_PERMISSION` | `acceptEdits` (the default) or `bypass` |
+| `FLOOR_LOCAL_AGENTS_ROOT` | where the visit folders go, `.floor-agents` by default |
+| `FLOOR_CLUSTER_ID` | the cluster the local agents register as, `local` by default |
+
+The CLIs use your own login, so no secret is set up. `packages/agent-runner/README.md` says what the launcher does with needs and produces.
 
 ## The other commands
 

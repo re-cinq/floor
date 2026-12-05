@@ -30,6 +30,10 @@ export const GEMINI_SETTINGS = { model: "gemini-2.5-pro", prompt: "hi", image: "
 export const LIFECYCLE_SUCCEEDED = { kind: "lifecycle", phase: "agent", status: "succeeded", exitCode: 0 };
 export const lifecycleFailed = (exitCode: number): object => ({ kind: "lifecycle", phase: "agent", status: "failed", exitCode });
 
+export const REPO_URL = "https://github.com/acme/app";
+export const repoNeed = (path = "repo"): VisitBrief["needs"] => [{ name: "repo", kind: "git", path, repoUrl: REPO_URL, ref: "main", access: "read" }];
+export const initFailure = (reason: string): object => ({ kind: "lifecycle", phase: "init", status: "failed", reason });
+
 export const sha256Of = (text: string): string => createHash("sha256").update(text).digest("hex");
 export const pause = (millis: number): Promise<void> => new Promise((passed) => setTimeout(passed, millis));
 

@@ -247,7 +247,7 @@ describe("runClaimLoop: stopping", () => {
   });
 });
 
-async function aliveLogCount(nowValues: number[]): Promise<number> {
+async function aliveLogs(nowValues: number[]): Promise<string[]> {
   let ticks = 0;
   const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
@@ -264,11 +264,15 @@ async function aliveLogCount(nowValues: number[]): Promise<number> {
     running: () => ticks < nowValues.length,
   });
   const { calls } = logSpy.mock;
-  const aliveLogs = calls.filter(([line]) => typeof line === "string" && line.includes("alive"));
+  const lines = calls.map(([line]) => line).filter((line): line is string => typeof line === "string" && line.includes("alive"));
 
   logSpy.mockRestore();
 
-  return aliveLogs.length;
+  return lines;
+}
+
+async function aliveLogCount(nowValues: number[]): Promise<number> {
+  return (await aliveLogs(nowValues)).length;
 }
 
 describe("runClaimLoop: liveness log", () => {
@@ -278,6 +282,12 @@ describe("runClaimLoop: liveness log", () => {
 
   it("logs alive again once a minute has passed between ticks", async () => {
     expect(await aliveLogCount([0, 60_000])).toBe(2);
+  });
+
+  it("starts the alive line with [cluster-agent] alive when no logName is given", async () => {
+    const [line] = await aliveLogs([0]);
+
+    expect(line).toMatch(/^\[cluster-agent\] alive/);
   });
 });
 

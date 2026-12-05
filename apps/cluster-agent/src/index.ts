@@ -6,7 +6,7 @@ import { KubeAgentResourcesApi } from "./kube/agent-resources.js";
 import { KubeSecretKeyWriter } from "./kube/secret-writer.js";
 import { KubeSecretKeyReader } from "./kube/secret-reader.js";
 import { DEFAULT_SECRET_NAME, KubeLauncher } from "./kube/kube-launcher.js";
-import { createStoppable, postHeldBody, runClaimLoop, type EndedVisits } from "@floor/agent-runner";
+import { createStoppable, loopTimingsFrom, postHeldBody, runClaimLoop, type EndedVisits } from "@floor/agent-runner";
 import { KubeRecipeHolder } from "./kube/kube-recipe-holder.js";
 import { watchRecipes } from "./kube/recipe-watch.js";
 import { catalogReader } from "./kube/model-catalog.js";
@@ -39,7 +39,7 @@ async function main(): Promise<void> {
     tags: [...claimTags(), `cluster:${clusterId}`],
     ...registration(),
     endedVisits: endedVisits(),
-    ...loopTimings(),
+    ...loopTimingsFrom(process.env),
     running,
     sleep,
     onError,
@@ -90,16 +90,6 @@ function endedVisits(): EndedVisits {
   };
 }
 
-// How long the loop rests and waits, where the environment says other than its defaults.
-function loopTimings() {
-  return {
-    idleMs: millisecondsOf(process.env.FLOOR_CLAIM_IDLE_MS),
-    maxIdleMs: millisecondsOf(process.env.FLOOR_CLAIM_MAX_IDLE_MS),
-    endedGraceMs: millisecondsOf(process.env.FLOOR_ENDED_AGENT_GRACE_MS),
-    endedCheckMs: millisecondsOf(process.env.FLOOR_ENDED_AGENT_CHECK_MS),
-  };
-}
-
 function onError(error: unknown): void {
   console.error("[cluster-agent] the floor could not be reached; trying again:", error instanceof Error ? error.message : error);
 }
@@ -123,12 +113,6 @@ function claimTags(): string[] {
     .split(",")
     .map((tag) => tag.trim())
     .filter(Boolean);
-}
-
-function millisecondsOf(given: string | undefined): number | undefined {
-  const parsed = Number(given);
-
-  return given && Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 function startHealthServer(port: number): Server {

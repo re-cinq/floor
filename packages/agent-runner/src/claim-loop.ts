@@ -38,6 +38,8 @@ export interface ClaimLoopDeps {
   onError?: (error: unknown) => void;
   /** Epoch ms; defaults to `Date.now`, injectable so the liveness log's once-a-minute rate limit is testable without the wall clock. */
   now?: () => number;
+  /** The name the loop's log lines start with; `cluster-agent` when left out. */
+  logName?: string;
 }
 
 export interface EndedVisits {
@@ -48,6 +50,7 @@ export interface EndedVisits {
 const DEFAULT_IDLE_MS = 5_000;
 const DEFAULT_MAX_IDLE_MS = 60_000;
 const DEFAULT_CLAIM_LIMIT = 10;
+const DEFAULT_LOG_NAME = "cluster-agent";
 const SWEEP_EVERY_MS = 600_000;
 /** Two minutes: longer than the minute the pod's supervisor may take to flush its last events at exit, so a report still on its way arrives first. */
 const DEFAULT_ENDED_GRACE_MS = 120_000;
@@ -78,7 +81,7 @@ export async function runClaimLoop(deps: ClaimLoopDeps): Promise<void> {
       return outcomes;
     },
     onOutcome: (outcomes) => {
-      lastLoggedAt = logLivenessIfDue(outcomes, lastLoggedAt, now());
+      lastLoggedAt = logLivenessIfDue(logNameOf(deps), outcomes, lastLoggedAt, now());
     },
     delayFor: (outcomes, idleTicks) =>
       outcomes.length === 0 ? backoffDelay(deps.idleMs ?? DEFAULT_IDLE_MS, idleTicks, deps.maxIdleMs ?? DEFAULT_MAX_IDLE_MS) : 0,
@@ -160,7 +163,7 @@ function dueForEndedCheck(watch: EndedWatch, check: EndedCheck): boolean {
   return watch.checkedAt === null || check.now - watch.checkedAt >= check.checkMs;
 }
 
-type EndedDeps = Pick<ClaimLoopDeps, "onError"> & { endedVisits: EndedVisits };
+type EndedDeps = Pick<ClaimLoopDeps, "onError" | "logName"> & { endedVisits: EndedVisits };
 
 // A finished agent's visit id alone proves nothing: anything that may create agents here could name one after a visit. Only a visit whose token its launcher wrote at its dispatch is failed, with that token, so an agent with no token gets no report. One at a time, so a restart beside many finished agents is a trickle of requests; a visit the floor could not be told of is left to the next check.
 async function toldToFloor(deps: EndedDeps, due: EndedVisit[], agents: ReadonlyMap<string, EndedAgent>): Promise<string[]> {
@@ -182,7 +185,7 @@ async function failEnded(deps: EndedDeps, visit: EndedVisit, token: string | nul
   try {
     const outcome = await deps.endedVisits.failEnded({ visitId: visit.visitId, token, reason: `the agent ended (${visit.phase}) and its report never arrived` });
 
-    if (outcome !== "settled") console.warn(`[cluster-agent] visit ${visit.visitId}: its agent ended (${visit.phase}) and never reported; ${outcome === "failed" ? "failed it" : "the floor refused its token"}`);
+    if (outcome !== "settled") console.warn(`[${logNameOf(deps)}] visit ${visit.visitId}: its agent ended (${visit.phase}) and never reported; ${outcome === "failed" ? "failed it" : "the floor refused its token"}`);
 
     return true;
   } catch (error) {
@@ -193,10 +196,10 @@ async function failEnded(deps: EndedDeps, visit: EndedVisit, token: string | nul
 }
 
 // At most once a minute (dueForLivenessLog), or 11+ hours of silence reads the same as wedged whether or not it is.
-function logLivenessIfDue(outcomes: ClaimTickOutcome[], lastLoggedAt: number | null, now: number): number | null {
+function logLivenessIfDue(logName: string, outcomes: ClaimTickOutcome[], lastLoggedAt: number | null, now: number): number | null {
   if (!dueForLivenessLog(lastLoggedAt, now)) return lastLoggedAt;
 
-  console.log(`[cluster-agent] alive, ${describeClaimTick(outcomes)}`);
+  console.log(`[${logName}] alive, ${describeClaimTick(outcomes)}`);
 
   return now;
 }
@@ -298,4 +301,8 @@ async function abort(
   await deps.launcher.abort(visitId);
 
   return { kind: "aborted", visitId };
+}
+
+function logNameOf(deps: Pick<ClaimLoopDeps, "logName">): string {
+  return deps.logName ?? DEFAULT_LOG_NAME;
 }

@@ -1,0 +1,135 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { BriefOutcome } from "@re-cinq/floor-client";
+import type { FloorEventView, VisitBrief } from "@re-cinq/floor-contracts";
+import { describe, expect, it, vi } from "vitest";
+import { runLocalAgents } from "./local-agents.js";
+import type { LocalAgentsSettings } from "./local-agents-settings.js";
+import { initFailure, LIFECYCLE_SUCCEEDED, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
+import { callsOf, dispatchOf, fakeFloor, type FakeFloor } from "./testing.js";
+
+describe("runLocalAgents", () => {
+  const harness = useLauncherHarness();
+  const { bodies, briefWith, endPosted, installFakeClaude } = harness;
+
+  const settingsWith = (overrides: Partial<LocalAgentsSettings> = {}): LocalAgentsSettings => ({
+    floorUrl: harness.floorUrl,
+    token: "cluster-token",
+    clusterId: "local",
+    root: harness.root,
+    permission: "acceptEdits",
+    checkouts: {},
+    ...overrides,
+  });
+
+  const floorDispatching = (brief: VisitBrief): FakeFloor =>
+    fakeFloor({
+      claim: vi.fn().mockResolvedValueOnce([dispatchOf("e1", brief.visitId)] as FloorEventView[]).mockResolvedValue([] as FloorEventView[]),
+      brief: vi.fn(() => Promise.resolve({ kind: "brief", brief } as BriefOutcome)),
+    });
+
+  const postedVisits = (): string[] => [...new Set(harness.posts.map(({ visitId }) => visitId))];
+
+  const oneTick = () => {
+    let ticked = false;
+
+    return { running: () => !ticked, sleep: () => Promise.resolve(void (ticked = true)) };
+  };
+
+  const runUntil = (done: () => boolean) => ({ running: () => !done(), sleep: () => pause(10) });
+
+  const runOnce = (floor: FakeFloor, settings = settingsWith()): Promise<void> =>
+    runLocalAgents({ floor: floor.client, settings, ...oneTick() });
+
+  it("fails v1 on the floor with its own token and warns as [local-agents] when its end event was refused", async () => {
+    installFakeClaude();
+    harness.firstAnswerWith = 503;
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      await runLocalAgents({
+        floor: floorDispatching(briefWith()).client,
+        settings: settingsWith(),
+        timings: { endedGraceMs: 0, endedCheckMs: 0 },
+        ...runUntil(() => harness.posts.length > 1),
+      });
+
+      expect({ failPost: harness.posts.at(-1), warnings: callsOf(warned) }).toEqual({
+        failPost: {
+          visitId: "v1",
+          authorization: "Bearer visit-token-abc",
+          body: { kind: "lifecycle", phase: "agent", status: "failed", reason: "the agent ended (Succeeded) and its report never arrived" },
+        },
+        warnings: [["[local-agents] visit v1: its agent ended (Succeeded) and never reported; failed it"]],
+      });
+    } finally {
+      warned.mockRestore();
+    }
+  });
+
+  it("posts the init failure git need repo has no local checkout for https://github.com/acme/app when settings.checkouts is empty", async () => {
+    installFakeClaude();
+
+    await runOnce(floorDispatching(briefWith({ needs: repoNeed() })));
+    await endPosted();
+
+    expect(bodies()).toEqual([initFailure(`git need repo has no local checkout for ${REPO_URL}`)]);
+  });
+
+  it("registers cluster local with tags kind:agent and cluster:local, and claims with the same tags", async () => {
+    const floor = fakeFloor();
+    const tags = ["kind:agent", "cluster:local"];
+
+    await runOnce(floor);
+
+    expect({ registered: callsOf(floor.register), claimed: callsOf(floor.claim) }).toEqual({
+      registered: [["local", { tags, build: "dev", subsystem: null, models: null }]],
+      claimed: [[{ tags, limit: 10 }]],
+    });
+  });
+
+  it("runs the CLI of the claimed dispatch for v1 in the folder root/v1 and sends its JSON line to the sink", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+
+    await runOnce(floorDispatching(briefWith()));
+    await endPosted();
+
+    expect({ first: bodies()[0], last: bodies().at(-1), sinkVisits: postedVisits() }).toEqual({
+      first: expect.objectContaining({ type: "seen", cwd: join(harness.root, "v1") }) as object,
+      last: LIFECYCLE_SUCCEEDED,
+      sinkVisits: ["v1"],
+    });
+  });
+
+  it("lets the CLI read repo/README.md through the link when settings.checkouts holds https://github.com/acme/app", async () => {
+    const checkout = harness.tempDir("local-agents-checkout-");
+    writeFileSync(join(checkout, "README.md"), "# App");
+    installFakeClaude({ printsWhatItSaw: true, reads: ["repo/README.md"] });
+
+    await runOnce(floorDispatching(briefWith({ needs: repoNeed() })), settingsWith({ checkouts: { [REPO_URL]: checkout } }));
+    await endPosted();
+
+    expect((bodies()[0] as { files: object }).files).toEqual({ "repo/README.md": "# App" });
+  });
+
+  it("gives the CLI the flag --dangerously-skip-permissions when settings.permission is bypass", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+
+    await runOnce(floorDispatching(briefWith()), settingsWith({ permission: "bypass" }));
+    await endPosted();
+
+    expect((bodies()[0] as { argv: string[] }).argv).toContain("--dangerously-skip-permissions");
+  });
+
+  it("logs [local-agents] alive, idle, claimed nothing when the floor has nothing to claim", async () => {
+    const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    try {
+      await runOnce(fakeFloor());
+
+      expect(callsOf(logged)).toEqual([["[local-agents] alive, idle, claimed nothing"]]);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});

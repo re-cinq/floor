@@ -35,7 +35,7 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 - If the floor refuses that last event, `ended()` lists the visit so the claim loop fails it. The visit's abort forgets it.
 - `abort` stops the CLI and posts nothing more for that visit.
 
-A way to run it from `scripts/dev.sh` comes next.
+`runLocalAgents` runs the claim loop with this launcher: it registers as the cluster in its settings (`local` by default), claims `kind:agent` and `cluster:<id>`, holds no recipes, fails a visit that ended with no report using that visit's token, and logs as `[local-agents]`. `localAgentsSettingsFrom` reads its settings from the environment and refuses a missing floor address or token, an unknown permission and a malformed checkout pair. `dist/local-agents-main.js` is the process built from the two, which `FLOOR_AGENTS=local npm start` runs (`docs/dev_loop.md`).
 
 ## The idle backoff and the liveness log
 
