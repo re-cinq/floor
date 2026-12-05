@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { contextOver } from "./agent-run.fixtures.js";
@@ -52,12 +52,15 @@ describe("test.answers", () => {
     });
   });
 
-  it("skips the run whose prepare visit.json is garbled and lists another run's prepare visit", async () => {
+  it.each([
+    { state: "is garbled", breakVisitFile: (visitFile: string) => writeFileSync(visitFile, "{not json") },
+    { state: "is missing", breakVisitFile: (visitFile: string) => rmSync(visitFile) },
+  ])("skips the run whose prepare visit.json $state and lists another run's prepare visit", async ({ breakVisitFile }) => {
     await withRememberedSetup(async (setup) => {
-      const [garbled, intact] = await startedRuns(setup);
+      const [broken, intact] = await startedRuns(setup);
 
-      placeVisit(garbled, visitRecord("001-prepare-1", {}));
-      writeFileSync(join(garbled, "visits", "001-prepare-1", "visit.json"), "{not json");
+      placeVisit(broken, visitRecord("001-prepare-1", {}));
+      breakVisitFile(join(broken, "visits", "001-prepare-1", "visit.json"));
       placeVisit(intact, visitRecord("001-prepare-1", { produced: { review_mode: "whole_diff" } }));
 
       expect(await askAfterRestart(setup)).toEqual({
@@ -97,6 +100,14 @@ describe("test.answers", () => {
         type: "result",
         result: [{ run: expect.any(String), folder, visit: "001-write-1", iteration: 1, outcome: "success", produced: { draft: join(folder, "visits", "001-write-1", "outputs", "draft.md") } }],
       });
+    });
+  });
+
+  it("answers [] for another line while review-loop has a reported write visit", async () => {
+    await withRememberedSetup(async ({ context, workspace }) => {
+      await startReviewLoop(workspace, context);
+
+      expect(await answerFrame(JSON.stringify({ ...ASK_PREPARE, line: "other-line", node: "write" }), context)).toEqual({ id: "a1", type: "result", result: [] });
     });
   });
 });

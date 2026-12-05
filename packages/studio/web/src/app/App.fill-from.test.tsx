@@ -8,6 +8,22 @@ import { answerInInspector, findWaitingReview, openVisitInspector, startReviewLo
 
 afterEach(closeStudios);
 
+describe("App Fill from on a waiting review visit", () => {
+  it("lists the review round 1 changes_requested answer under Fill from on the waiting 004-review-2", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      await answerInInspector("changes_requested", { review_feedback: "Shorter." });
+      await screen.findByRole("row", { name: /^004-review-2.*waiting/ });
+      const inspector = await screen.findByRole("complementary", { name: "Visit 4, review" });
+
+      const options = await within(inspector).findByRole("combobox", { name: "Fill from" });
+
+      expect(within(options).getAllByRole("option").map((option) => option.textContent)).toEqual([expect.stringMatching(/ · review, round 1 · changes_requested$/)]);
+    });
+  }, 20_000);
+});
+
 describe("App Edit the answer on a reported review visit", () => {
   it("lists the review round 2 approved answer under Fill from on 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {

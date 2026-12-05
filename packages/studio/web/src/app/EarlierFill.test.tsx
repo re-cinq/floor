@@ -6,7 +6,7 @@ import type { ComponentProps } from "react";
 import AnswerForm from "./AnswerForm";
 import { useAnswer } from "./use-answer";
 import type { EarlierAnswers } from "@/socket/studio-connection";
-import type { ReportField, StandInAction } from "./stand-in-report";
+import type { ReportField, ReportOutcome, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: false, enum: ["links_only", "whole_diff"] };
 const reviewNote: ReportField = { name: "review_note", kind: "value", required: false };
@@ -27,8 +27,8 @@ function AnswerFormWithAnswer(props: Omit<ComponentProps<typeof AnswerForm>, "an
   return <AnswerForm {...props} answer={useAnswer(props.actions)} />;
 }
 
-const renderFill = (actions: StandInAction[], earlier: EarlierAnswers) =>
-  render(<AnswerFormWithAnswer actions={actions} earlier={earlier} node="prepare" report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+const renderFill = (actions: StandInAction[], earlier: EarlierAnswers, report: ReportOutcome = () => undefined) =>
+  render(<AnswerFormWithAnswer actions={actions} earlier={earlier} node="prepare" report={report} sendEvent={() => undefined} listFolder={undefined} />);
 
 describe("EarlierFill in AnswerForm", () => {
   it("offers no Fill from combobox when the only earlier answer's outcome shipped is not declared by the actions", () => {
@@ -72,5 +72,42 @@ describe("EarlierFill in AnswerForm", () => {
       onDisk: within(screen.getByRole("radiogroup", { name: "evidence: give it as" })).queryByRole("radio", { name: "File on disk", checked: true }) !== null,
       path: screen.getByRole<HTMLInputElement>("textbox", { name: "evidence path" }).value,
     }).toEqual({ onDisk: true, path });
+  });
+
+  it("reports only review_note Looks fine when the earlier answer's review_mode per_file is outside the enum", async () => {
+    const actions: StandInAction[] = [{ kind: "report", outcome: "success", fields: [reviewMode, reviewNote], others: [] }];
+    const reported: Parameters<ReportOutcome>[0][] = [];
+    renderFill(actions, [earlierAnswer({ produced: { review_mode: "per_file", review_note: "Looks fine" } })], (answer) => reported.push(answer));
+    await userEvent.click(screen.getByRole("button", { name: "Fill" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Report success" }));
+
+    expect(reported.map((answer) => answer.produced)).toEqual([{ review_note: "Looks fine" }]);
+  });
+
+  it("reports only review_note when the earlier answer also produced the undeclared old_note", async () => {
+    const actions: StandInAction[] = [{ kind: "report", outcome: "success", fields: [reviewNote], others: [] }];
+    const reported: Parameters<ReportOutcome>[0][] = [];
+    renderFill(actions, [earlierAnswer({ produced: { review_note: "Looks fine", old_note: "stale" } })], (answer) => reported.push(answer));
+    await userEvent.click(screen.getByRole("button", { name: "Fill" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Report success" }));
+
+    expect(reported.map((answer) => answer.produced)).toEqual([{ review_note: "Looks fine" }]);
+  });
+
+  it("checks changes_requested and fills review_note Fix it when the earlier answer was changes_requested", async () => {
+    const actions: StandInAction[] = [
+      { kind: "report", outcome: "success", fields: [reviewNote], others: [] },
+      { kind: "report", outcome: "changes_requested", fields: [reviewNote], others: [] },
+    ];
+    renderFill(actions, [earlierAnswer({ outcome: "changes_requested", produced: { review_note: "Fix it" } })]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Fill" }));
+
+    expect({
+      checked: screen.getByRole<HTMLInputElement>("radio", { name: "changes_requested" }).checked,
+      note: screen.getByRole<HTMLInputElement>("textbox", { name: "review_note" }).value,
+    }).toEqual({ checked: true, note: "Fix it" });
   });
 });

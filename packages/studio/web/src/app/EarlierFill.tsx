@@ -4,6 +4,7 @@ import { isReport } from "./event-json";
 import { initialAnswerOf } from "./ReplayAnswerForm";
 import type { InitialAnswer } from "./use-answer";
 import type { StandInAction } from "./stand-in-report";
+import type { ReportAction } from "./event-json";
 import styles from "./answer-form.module.css";
 
 interface EarlierFillProps {
@@ -28,7 +29,15 @@ export default function EarlierFill({ earlier, node, actions, fill }: EarlierFil
       <select aria-labelledby={labelId} data-fit value={chosenIndex} onChange={(event) => setChosenIndex(Number(event.target.value))}>
         {listed.map((answer, index) => <option key={answer.visit + answer.run} value={index}>{`${folderName(answer.folder)} · ${node}, round ${answer.iteration} · ${answer.outcome}`}</option>)}
       </select>
-      <button type="button" data-quiet onClick={() => fill(initialAnswerOf(listed[chosenIndex], reportActions))}>Fill</button>
+      <button type="button" data-quiet onClick={() => fill(fillOf(listed[chosenIndex], reportActions))}>Fill</button>
     </div>
   );
+}
+
+function fillOf(answer: EarlierAnswers[number], actions: ReportAction[]): InitialAnswer {
+  const initial = initialAnswerOf(answer, actions);
+  const fields = actions.find((action) => action.outcome === initial.outcome)?.fields ?? [];
+  const isInEnum = ([name, value]: [string, string]) => (fields.find((field) => field.name === name)?.enum ?? [value]).includes(value);
+
+  return { ...initial, entered: Object.fromEntries(Object.entries(initial.entered).filter(isInEnum)) };
 }
