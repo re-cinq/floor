@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -45,7 +45,7 @@ const MIXED_LINE: LineBody = {
   entry: "work",
   exit: "done",
   args: {},
-  nodes: [{ id: "work", station: "worker" }, { id: "approve", station: "approver" }, { id: "ingest", station: "intake" }, { id: "done" }],
+  nodes: [{ id: "work", station: "worker" }, { id: "approve", station: "approver" }, { id: "ingest", station: "intake" }, { id: "audit", station: "worker" }, { id: "done" }],
   edges: [{ from: "work", to: "done", on: "success" }],
 };
 const MIXED_STATIONS: Record<string, StationBody> = {
@@ -63,7 +63,7 @@ async function mixedStores() {
   const { run } = await stores.runs().start({ lineId: "mixed", repo: null, startItems: {} });
   const open = async (nodeId: string) => (await stores.runs().openVisit(run.id, nodeId, 1)).visit.id;
 
-  return { stores, open };
+  return { stores, open, runId: run.id };
 }
 
 describe("stopRunningAgents", () => {
@@ -91,6 +91,23 @@ describe("stopRunningAgents", () => {
     const stopped = await stopRunningAgents(stores);
 
     expect({ stopped, report: (await stores.runs().visit(visitId))?.report }).toEqual({ stopped: [], report: { outcome: "success" } });
+  });
+
+  it("reports both open agent visits failed and settles the run when failed has no route", async () => {
+    const { stores, open, runId } = await mixedStores();
+    const visitIds = [await open("work"), await open("audit")];
+
+    const stopped = await stopRunningAgents(stores);
+
+    const reports = await Promise.all(visitIds.map(async (id) => (await stores.runs().visit(id))?.report));
+    expect({ stopped, reports, isRunFinished: (await stores.runs().get(runId))?.finishedAt !== null }).toEqual({
+      stopped: visitIds,
+      reports: [
+        { outcome: "failed", error: "Studio stopped" },
+        { outcome: "failed", error: "Studio stopped" },
+      ],
+      isRunFinished: true,
+    });
   });
 
   it("reports an open agent visit failed with Studio stopped", async () => {
@@ -167,6 +184,18 @@ describe("saveSnapshot", () => {
     );
 
     expect({ outcome, file: await readFile(file) }).toEqual({ outcome: "rejected", file: before });
+  });
+
+  it("leaves no temp file behind when the rename fails", async () => {
+    await mkdir(file);
+    await writeFile(path.join(file, "occupant"), "x");
+
+    const outcome = await saveSnapshot(file, emptyState()).then(
+      () => "saved",
+      () => "rejected",
+    );
+
+    expect({ outcome, tempFiles: (await readdir(folder)).filter((name) => name.includes(".tmp-")) }).toEqual({ outcome: "rejected", tempFiles: [] });
   });
 
   it("round trips user data shaped like a date, map or bytes tag as plain objects", async () => {

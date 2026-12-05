@@ -109,6 +109,20 @@ describe("persistMemoryStores", () => {
     expect(saves).toEqual(1);
   });
 
+  it("writes nothing more when a later change leaves the state as last saved", async () => {
+    let saves = 0;
+    const autosave = persisted({ onSaved: () => (saves += 1) });
+
+    await putLine(autosave.stores);
+    await waitFor(() => exists(file));
+    await sleep(QUIET_MS);
+    await putLine(autosave.stores);
+    await sleep(QUIET_MS);
+    await autosave.close();
+
+    expect(saves).toEqual(1);
+  });
+
   it("saves a put definition once the delay has passed", async () => {
     const autosave = persisted();
 

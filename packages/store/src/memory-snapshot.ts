@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isRecord, parseMemoryJson, stringifyMemoryJson } from "./memory-json.js";
 import { createMemoryState, type MemoryState, type MemoryStores } from "./memory-stores.js";
@@ -19,8 +19,12 @@ export async function saveSnapshot(file: string, state: MemoryState): Promise<vo
 export async function writeSnapshotText(file: string, text: string): Promise<void> {
   const tempFile = `${file}.tmp-${process.pid}`;
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(tempFile, text);
-  await rename(tempFile, file);
+  await writeFile(tempFile, text)
+    .then(() => rename(tempFile, file))
+    .catch(async (error) => {
+      await rm(tempFile, { force: true }).catch(() => undefined);
+      throw error;
+    });
 }
 
 export async function loadSnapshot(file: string): Promise<LoadedSnapshot> {
