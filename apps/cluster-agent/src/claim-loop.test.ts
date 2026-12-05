@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { runClaimLoop, tokenSecretKey } from "./claim-loop.js";
-import { claiming, dispatchBrief, dispatchOf, fakeFloor, fakeResources, fakeSecrets, runOneTick, type FakeFloor } from "./claim-loop.fixtures.js";
+import { tokenSecretKey } from "./kube/kube-launcher.js";
+import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, fakeResources, fakeSecrets, runKubeLoop, runOneTick, type FakeFloor } from "./claim-loop.fixtures.js";
 import type { AgentResourcesApi } from "./kube/agent-resources.js";
 import type { SecretKeyWriter } from "./kube/secret-writer.js";
 import { createStoppable } from "./lib/stoppable.js";
@@ -32,10 +32,6 @@ async function dispatchScenario(brief: VisitBrief): Promise<DispatchScenario> {
   await runOneTick(floor, { resources, secrets, tags: ["kind:agent"], sleep: async () => {} });
 
   return { floor, secrets, resources, applied };
-}
-
-function callsOf(spied: unknown): unknown[][] {
-  return (spied as { mock: { calls: unknown[][] } }).mock.calls;
 }
 
 const writeGitNeed = {
@@ -241,7 +237,7 @@ describe("runClaimLoop: stopping", () => {
       }),
     });
 
-    await runClaimLoop({ clusterId: "east", floor: floor.client, resources: fakeResources(), secrets: fakeSecrets(), tags: [], running, sleep });
+    await runKubeLoop({ clusterId: "east", floor: floor.client, resources: fakeResources(), secrets: fakeSecrets(), tags: [], running, sleep });
 
     expect({ acked: ack.mock.calls, claims: claimCalls.length }).toEqual({
       acked: [["e1"]],
@@ -254,7 +250,7 @@ async function aliveLogCount(nowValues: number[]): Promise<number> {
   let ticks = 0;
   const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-  await runClaimLoop({
+  await runKubeLoop({
     clusterId: "east",
     floor: fakeFloor().client,
     resources: fakeResources(),
@@ -288,7 +284,7 @@ describe("runClaimLoop: sweeping unused recipes", () => {
   async function runTicks(times: number[], resources: AgentResourcesApi, onError?: (error: unknown) => void): Promise<void> {
     let tick = 0;
 
-    await runClaimLoop({
+    await runKubeLoop({
       clusterId: "east",
       floor: fakeFloor().client,
       resources,

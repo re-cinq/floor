@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { runClaimLoop, tokenOfHeader, type EndedVisits } from "./claim-loop.js";
-import { fakeFloor, fakeResources, fakeSecrets } from "./claim-loop.fixtures.js";
+import type { EndedVisits } from "./claim-loop.js";
+import { tokenOfHeader } from "./kube/kube-launcher.js";
+import { callsOf, fakeFloor,fakeResources, fakeSecrets, runKubeLoop } from "./claim-loop.fixtures.js";
 import type { ListedAgent } from "./domain/recipe-sweep.js";
 
 const VISIT = "0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b";
@@ -11,10 +12,6 @@ const SUCCEEDED_UNREPORTED = { visitId: VISIT, token: "visit-token-abc", reason:
 
 function agent(given: Partial<ListedAgent> = {}): ListedAgent {
   return { name: `floor-${VISIT}`, phase: "Succeeded", createdAt: "2026-11-28T11:00:00Z", completedAt: "2026-11-28T11:58:00Z", ...given };
-}
-
-function callsOf(spied: unknown): unknown[][] {
-  return (spied as { mock: { calls: unknown[][] } }).mock.calls;
 }
 
 function timesCalled(spied: unknown): number {
@@ -40,13 +37,14 @@ async function ticked(scenario: Scenario) {
   const floor = fakeFloor();
   let tick = 0;
 
-  await runClaimLoop({
+  await runKubeLoop({
     clusterId: "east",
     floor: floor.client,
     resources: fakeResources({ agents: listed }),
     secrets: fakeSecrets(),
+    readKeys,
     tags: [],
-    endedVisits: { readKeys, failEnded },
+    endedVisits: { failEnded },
     endedGraceMs: scenario.endedGraceMs,
     endedCheckMs: scenario.endedCheckMs,
     now: () => times[Math.min(tick, times.length - 1)]!,
@@ -176,7 +174,7 @@ describe("runClaimLoop: an Agent that ended without its visit reporting", () => 
     const listed = vi.fn(() => Promise.resolve([agent()]));
     let ticks = 0;
 
-    await runClaimLoop({
+    await runKubeLoop({
       clusterId: "east",
       floor: fakeFloor().client,
       resources: fakeResources({ agents: listed }),

@@ -1,6 +1,8 @@
 // The fake floor, kube and secret writer every claim-loop test file drives the loop with, and one tick of it.
 import { vi } from "vitest";
-import { runClaimLoop } from "./claim-loop.js";
+import { runClaimLoop, type ClaimLoopDeps } from "./claim-loop.js";
+import type { AgentLauncher } from "./agent-launcher.js";
+import { DEFAULT_SECRET_NAME, KubeLauncher, type KubeLauncherDeps } from "./kube/kube-launcher.js";
 import type { AgentResourcesApi } from "./kube/agent-resources.js";
 import type { SecretKeyWriter } from "./kube/secret-writer.js";
 import type { BriefOutcome, FloorClient } from "@re-cinq/floor-client";
@@ -41,6 +43,10 @@ export function fakeFloor(overrides: Partial<FakeCalls> = {}): FakeFloor {
       clusters: { register: calls.register },
     } as unknown as FloorClient,
   };
+}
+
+export function callsOf(spied: unknown): unknown[][] {
+  return (spied as { mock: { calls: unknown[][] } }).mock.calls;
 }
 
 export function claiming(events: FloorEventView[]): FakeCalls["claim"] {
@@ -87,10 +93,27 @@ export const dispatchBrief: VisitBrief = {
   iteration: 1,
 };
 
-export async function runOneTick(floor: FakeFloor, rest: Omit<Parameters<typeof runClaimLoop>[0], "floor" | "clusterId">): Promise<void> {
+/** The loop's deps, with the Kubernetes launcher built over the given resources and secrets when no launcher is given. */
+export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher"> & {
+  secrets: SecretKeyWriter;
+  secretName?: string;
+  readKeys?: KubeLauncherDeps["readKeys"];
+  launcher?: AgentLauncher;
+};
+
+export function runKubeLoop({ secrets, secretName, readKeys, launcher, ...loop }: KubeLoopDeps): Promise<void> {
+  const { resources, modelSecretKeys } = loop;
+
+  return runClaimLoop({
+    ...loop,
+    launcher: launcher ?? new KubeLauncher({ resources, secrets, secretName: secretName ?? DEFAULT_SECRET_NAME, modelSecretKeys, readKeys }),
+  });
+}
+
+export async function runOneTick(floor: FakeFloor, rest: Omit<KubeLoopDeps, "floor" | "clusterId">): Promise<void> {
   let ticks = 0;
 
-  await runClaimLoop({
+  await runKubeLoop({
     clusterId: "east",
     ...rest,
     floor: floor.client,
