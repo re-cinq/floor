@@ -18,9 +18,10 @@ export function mockAnswerOf(replyText: string, action: ReportAction): MockAnswe
   }
 
   const { produced, files } = reply.data;
-  const refusal = firstRefusalOf(action.fields, produced, files);
+  const outputs = [...action.fields, ...action.others];
+  const refusal = firstRefusalOf(outputs, produced, files);
 
-  return refusal ? { refusal } : { produced: keptOf(action.fields, "value", produced), files: keptOf(action.fields, "file", files) };
+  return refusal ? { refusal } : { produced: keptOf(outputs, "value", produced), files: keptOf(outputs, "file", files) };
 }
 
 function firstRefusalOf(fields: OutcomeField[], produced: Record<string, string>, files: Record<string, string>): string | undefined {

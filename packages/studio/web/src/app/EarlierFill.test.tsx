@@ -110,4 +110,17 @@ describe("EarlierFill in AnswerForm", () => {
       note: screen.getByRole<HTMLInputElement>("textbox", { name: "review_note" }).value,
     }).toEqual({ checked: true, note: "Fix it" });
   });
+
+  it("shows the other output evidence on File on disk with the earlier outputs path when that answer's evidence was a path", async () => {
+    const path = "/runs/r1/visits/001-prepare-1/outputs/evidence.json";
+    const actions: StandInAction[] = [{ kind: "report", outcome: "success", fields: [], others: [evidence] }];
+    renderFill(actions, [earlierAnswer({ produced: { evidence: path } })]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Fill" }));
+
+    expect({
+      onDisk: within(screen.getByRole("radiogroup", { name: "evidence: give it as" })).queryByRole("radio", { name: "File on disk", checked: true }) !== null,
+      path: screen.getByRole<HTMLInputElement>("textbox", { name: "evidence path" }).value,
+    }).toEqual({ onDisk: true, path });
+  });
 });

@@ -4,7 +4,7 @@ import type { ReportField, StandInAction } from "./stand-in-report";
 
 const reviewMode: ReportField = { name: "review_mode", kind: "value", required: true, enum: ["links_only", "whole_diff"] };
 const reviewFeedback: ReportField = { name: "review_feedback", kind: "value", required: true };
-const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: false };
+const testEvidence: ReportField = { name: "test_evidence", kind: "file", required: true };
 
 const reportWith = (fields: ReportField[]): ReportAction => ({ kind: "report", outcome: "reviewed", fields, others: [] });
 
@@ -81,6 +81,33 @@ describe("exampleEventOf", () => {
     const { produced } = event.payload.report;
 
     expect(produced).toEqual({ test_evidence: "<blob hash of test_evidence>" });
+  });
+
+  it("leaves the optional other output audit_note out of produced when nothing is entered for it", () => {
+    const auditNote: ReportField = { name: "audit_note", kind: "value", required: false };
+    const event = exampleEventOf("visit-1", { kind: "report", outcome: "success", fields: [], others: [auditNote] });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({});
+  });
+
+  it("keeps the placeholder for the required summary when nothing is entered for it", () => {
+    const summary: ReportField = { name: "summary", kind: "value", required: true };
+    const event = exampleEventOf("visit-1", { kind: "report", outcome: "success", fields: [summary], others: [] });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ summary: "" });
+  });
+
+  it("shows the entered text for the optional value field audit_note", () => {
+    const auditNote: ReportField = { name: "audit_note", kind: "value", required: false };
+    const event = exampleEventOf("visit-1", { kind: "report", outcome: "success", fields: [auditNote], others: [] }, { audit_note: "checked" });
+
+    const { produced } = event.payload.report;
+
+    expect(produced).toEqual({ audit_note: "checked" });
   });
 
   it("leaves produced empty for an outcome with no fields", () => {

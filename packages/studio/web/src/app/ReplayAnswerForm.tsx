@@ -1,7 +1,7 @@
 import AnswerForm from "./AnswerForm";
 import { useAnswer, type InitialAnswer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
-import type { ReportAction } from "./event-json";
+import { outputsOf, type ReportAction } from "./event-json";
 import type { Produced, ReportField, StandInAnswer } from "./stand-in-report";
 import type { EarlierAnswers, TestReadResult } from "@/socket/studio-connection";
 
@@ -27,9 +27,9 @@ export default function ReplayAnswerForm({ actions, initial, listFolder, onRepla
 
 export function initialAnswerOf(report: ReportedVisit, actions: ReportAction[]): InitialAnswer {
   const reported = actions.find((action) => action.outcome === report.outcome);
-  const fields = reported?.fields ?? [];
+  const outputs = reported ? outputsOf(reported) : [];
 
-  return { outcome: report.outcome, entered: producedOfKind(report, fields, "value"), picked: producedOfKind(report, fields, "file") };
+  return { outcome: report.outcome, entered: producedOfKind(report, outputs, "value"), picked: producedOfKind(report, outputs, "file") };
 }
 
 function producedOfKind(report: ReportedVisit, fields: ReportField[], kind: ReportField["kind"]): Produced {

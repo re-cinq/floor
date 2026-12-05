@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import type { EarlierAnswers } from "@/socket/studio-connection";
-import { isReport } from "./event-json";
+import { isReport, outputsOf } from "./event-json";
 import { initialAnswerOf } from "./ReplayAnswerForm";
 import type { InitialAnswer } from "./use-answer";
 import type { StandInAction } from "./stand-in-report";
@@ -36,7 +36,7 @@ export default function EarlierFill({ earlier, node, actions, fill }: EarlierFil
 
 function fillOf({ answer, action }: { answer: EarlierAnswers[number]; action: ReportAction }, actions: ReportAction[]): InitialAnswer {
   const initial = initialAnswerOf(answer, actions);
-  const { fields } = action;
+  const fields = outputsOf(action);
   const isInEnum = ([name, value]: [string, string]) => (fields.find((field) => field.name === name)?.enum ?? [value]).includes(value);
 
   return { ...initial, entered: Object.fromEntries(Object.entries(initial.entered).filter(isInEnum)) };
