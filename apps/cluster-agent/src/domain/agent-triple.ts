@@ -55,6 +55,17 @@ export const RECIPE_LABEL = "floor.re-cinq.com/recipe";
 const STATION_LABEL = "agents.re-cinq.com/station";
 const AGENT_DEFINITION_LABEL = "agents.re-cinq.com/agent-definition";
 const RECIPE_HASH_LENGTH = 12;
+const AGENT_NAME_PREFIX = "floor-";
+
+/** The name of a visit's own Agent. */
+export function agentNameOf(visitId: string): string {
+  return `${AGENT_NAME_PREFIX}${visitId}`;
+}
+
+/** The visit an Agent named by `agentNameOf` belongs to. */
+export function visitIdOf(agentName: string): string {
+  return agentName.slice(AGENT_NAME_PREFIX.length);
+}
 
 /** What a recipe is made of: the settings alone, never the visit, so a recipe pushed before any visit is the one a visit of the same settings names. */
 export type RecipeInput = Pick<DispatchBrief, "settings" | "floorBaseUrl" | "modelSecretKey" | "gatewayTokenKeys"> & { deadlineMinutes?: number };
@@ -175,7 +186,7 @@ function buildAgent(recipe: string, input: DispatchBrief): Agent {
     apiVersion: API_VERSION,
     kind: "Agent",
     // Labelled as the controller would, at creation, so no moment passes in which the recipe looks unused.
-    metadata: { name: `floor-${input.visitId}`, labels: { [STATION_LABEL]: recipe, [AGENT_DEFINITION_LABEL]: recipe } },
+    metadata: { name: agentNameOf(input.visitId), labels: { [STATION_LABEL]: recipe, [AGENT_DEFINITION_LABEL]: recipe } },
     spec: {
       stationRef: recipe,
       taskId: input.visitId,

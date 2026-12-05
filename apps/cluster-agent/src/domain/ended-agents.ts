@@ -1,7 +1,6 @@
 // Pure: which visits' Agents ended long enough ago that their report, had it been sent, would have arrived. Each is told to the floor as failed, whatever its phase: see ../../README.md, "An Agent that ended without its visit reporting".
+import { agentNameOf, visitIdOf } from "./agent-triple.js";
 import { isFinishedVisitAgent, type ListedAgent } from "./recipe-sweep.js";
-
-const NAME_PREFIX = "floor-";
 
 /** What one process remembers between checks, and no longer than kube lists the Agent. */
 export interface EndedMemory {
@@ -25,12 +24,12 @@ export function unreportedEnded(agents: readonly ListedAgent[], memory: EndedMem
   const told = new Set(ended.map((agent) => agent.name).filter((name) => memory.told.has(name)));
   const overdue = ended.filter((agent) => !told.has(agent.name) && when.now - endedAt(agent, seenAt.get(agent.name)!) >= when.graceMs);
 
-  return { due: overdue.map((agent) => ({ visitId: agent.name.slice(NAME_PREFIX.length), phase: agent.phase ?? "" })), memory: { seenAt, told } };
+  return { due: overdue.map((agent) => ({ visitId: visitIdOf(agent.name), phase: agent.phase ?? "" })), memory: { seenAt, told } };
 }
 
 /** The same memory, with these visits told. */
 export function toldOf(memory: EndedMemory, visitIds: readonly string[]): EndedMemory {
-  return { seenAt: memory.seenAt, told: new Set([...memory.told, ...visitIds.map((visitId) => `${NAME_PREFIX}${visitId}`)]) };
+  return { seenAt: memory.seenAt, told: new Set([...memory.told, ...visitIds.map(agentNameOf)]) };
 }
 
 // The subsystem's own completion time when the status carries one that reads as a time; otherwise when this process first saw the Agent finished.

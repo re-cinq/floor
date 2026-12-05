@@ -1,6 +1,6 @@
 // The fake floor, kube and secret writer every claim-loop test file drives the loop with, and one tick of it.
 import { vi } from "vitest";
-import { runClaimLoop, type ClaimLoopDeps } from "./claim-loop.js";
+import { runClaimLoop, type ClaimLoopDeps, type RecipeHolding } from "./claim-loop.js";
 import type { AgentLauncher } from "./agent-launcher.js";
 import { DEFAULT_SECRET_NAME, KubeLauncher, type KubeLauncherDeps } from "./kube/kube-launcher.js";
 import type { AgentResourcesApi } from "./kube/agent-resources.js";
@@ -94,7 +94,7 @@ export const dispatchBrief: VisitBrief = {
 };
 
 /** The loop's deps, with the Kubernetes launcher built over the given resources and secrets when no launcher is given. */
-export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher"> & {
+export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher" | "recipes"> & RecipeHolding & {
   secrets: SecretKeyWriter;
   secretName?: string;
   readKeys?: KubeLauncherDeps["readKeys"];
@@ -102,24 +102,32 @@ export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher"> & {
 };
 
 export function runKubeLoop({ secrets, secretName, readKeys, launcher, ...loop }: KubeLoopDeps): Promise<void> {
-  const { resources, modelSecretKeys } = loop;
+  const { resources, modelSecretKeys, ...rest } = loop;
 
   return runClaimLoop({
-    ...loop,
+    ...rest,
+    recipes: { resources, modelSecretKeys },
     launcher: launcher ?? new KubeLauncher({ resources, secrets, secretName: secretName ?? DEFAULT_SECRET_NAME, modelSecretKeys, readKeys }),
   });
 }
 
 export async function runOneTick(floor: FakeFloor, rest: Omit<KubeLoopDeps, "floor" | "clusterId">): Promise<void> {
+  await runKubeLoop({ clusterId: "east", ...rest, floor: floor.client, ...oneTickOnly() });
+}
+
+/** One tick of a loop with the given launcher and no recipes, so nothing of Kubernetes is built. */
+export async function runLauncherLoop(floor: FakeFloor, rest: Omit<ClaimLoopDeps, "floor" | "clusterId" | "tags" | "sleep" | "running"> & { tags?: string[] }): Promise<void> {
+  await runClaimLoop({ clusterId: "east", tags: [], ...rest, floor: floor.client, ...oneTickOnly() });
+}
+
+// A loop that runs one tick and stops when it first rests.
+function oneTickOnly(): Pick<ClaimLoopDeps, "sleep" | "running"> {
   let ticks = 0;
 
-  await runKubeLoop({
-    clusterId: "east",
-    ...rest,
-    floor: floor.client,
+  return {
     sleep: async () => {
       ticks += 1;
     },
     running: () => ticks === 0,
-  });
+  };
 }

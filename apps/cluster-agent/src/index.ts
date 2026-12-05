@@ -28,17 +28,17 @@ async function main(): Promise<void> {
   process.once("SIGINT", stop);
   const clusterId = env("FLOOR_CLUSTER_ID");
   const resources = new KubeAgentResourcesApi();
-  const settings = clusterSettings();
+  const modelSecretKeys = parseKeyByFamily(process.env.FLOOR_MODEL_SECRET_KEYS);
   const healthServer = startHealthServer(Number(process.env.FLOOR_HEALTH_PORT ?? "8080"));
 
   watchRecipes({ report: (definitionId) => reportHolding({ floor, clusterId, resources }, definitionId), onError: onWatchError, running });
   await runClaimLoop({
     floor,
     clusterId,
-    resources,
-    launcher: kubeLauncher(resources, settings.modelSecretKeys),
+    recipes: { resources, modelSecretKeys },
+    launcher: kubeLauncher(resources, modelSecretKeys),
     tags: [...claimTags(), `cluster:${clusterId}`],
-    ...settings,
+    ...registration(),
     endedVisits: endedVisits(),
     ...loopTimings(),
     running,
@@ -64,10 +64,9 @@ function kubeLauncher(resources: KubeAgentResourcesApi, modelSecretKeys: KeyByFa
   });
 }
 
-// What this cluster holds and runs, from its environment: the model keys it holds, and the build and subsystem it registers with.
-function clusterSettings() {
+// What this cluster registers with, from its environment: its build, subsystem and model catalog.
+function registration() {
   return {
-    modelSecretKeys: parseKeyByFamily(process.env.FLOOR_MODEL_SECRET_KEYS),
     build: process.env.FLOOR_BUILD_SHA,
     readSubsystem: subsystemReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
     readModels: catalogReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),

@@ -1,7 +1,7 @@
 // The launcher of the deployed agent: a visit's Agent is a Kubernetes resource, and its tokens live in one Secret.
 import type { VisitBrief } from "@re-cinq/floor-contracts";
 import type { AgentLauncher, EndedAgent } from "../agent-launcher.js";
-import { buildAgentTriple } from "../domain/agent-triple.js";
+import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple.js";
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
 import { modelSecretKeyFor, type KeyByFamily } from "../domain/model-secret.js";
 import type { AgentResourcesApi } from "./agent-resources.js";
@@ -65,7 +65,7 @@ export class KubeLauncher implements AgentLauncher {
   async abort(visitId: string): Promise<void> {
     const { resources, secrets, secretName } = this.deps;
 
-    await resources.delete(`floor-${visitId}`);
+    await resources.delete(agentNameOf(visitId));
     await secrets.deleteKey(secretName, tokenSecretKey(visitId)).catch(() => undefined);
     await secrets.replaceKeys(secretName, gatewayTokenKeyPrefix(visitId), {}).catch(() => undefined);
   }
@@ -77,7 +77,7 @@ export class KubeLauncher implements AgentLauncher {
     // One read of the secret per check, and none when no agent's token is asked for.
     const readOnce = () => (keys ??= readKeys ? readKeys(secretName) : Promise.resolve<Record<string, string>>({}));
 
-    return agents.map((agent) => ({ ...agent, token: async () => tokenOfHeader((await readOnce())[tokenSecretKey(agent.name.slice("floor-".length))]) }));
+    return agents.map((agent) => ({ ...agent, token: async () => tokenOfHeader((await readOnce())[tokenSecretKey(visitIdOf(agent.name))]) }));
   }
 
   // Replaced whole, so a dispatch delivered again holds the tokens of its newest brief and none of an earlier one. A visit no server of which asks costs the Secret no write.
