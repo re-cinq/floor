@@ -208,6 +208,15 @@ describe("startEmbeddedFloor", () => {
     expect(await lineIdsOf(second)).toEqual(["code-review"]);
   });
 
+  it("writes code-review to floor-state.json while the floor is still running", async () => {
+    const stateFolder = await tempFolder();
+    const floor = await startOn(stateFolder, await vacantPort());
+
+    await postLine(floor, "code-review");
+
+    await vi.waitFor(async () => expect(await readFile(path.join(stateFolder, "floor-state.json"), "utf8")).toMatch(/code-review/), { timeout: AUTOSAVE_SETTLE_MS * 3 });
+  });
+
   it("frees the port after stop", async () => {
     const port = await vacantPort();
     const floor = await startOn(await tempFolder(), port);
