@@ -71,14 +71,16 @@ async function downloadFileNeeds(visit: VisitClient, brief: VisitBrief, folder: 
 }
 
 async function postProducedFiles(visit: VisitClient, post: Poster, brief: VisitBrief, folder: string): Promise<void> {
-  for (const produce of brief.produces) {
-    if (produce.kind !== "file" || produce.from === "output") continue;
-    const source = fileIn(folder, produce);
-    const bytes = source ? await readFile(source).catch(() => null) : null;
-    if (!bytes) continue;
-    const { hash } = await visit.storeBlob(bytes);
-    await post(producedFileEvent(produce.name, hash));
-  }
+  for (const produce of brief.produces) await postProducedFile(visit, post, produce, folder);
+}
+
+async function postProducedFile(visit: VisitClient, post: Poster, produce: VisitBrief["produces"][number], folder: string): Promise<void> {
+  if (produce.kind !== "file" || produce.from === "output") return;
+  const source = fileIn(folder, produce);
+  const bytes = source ? await readFile(source).catch(() => null) : null;
+  const stored = bytes ? await visit.storeBlob(bytes).catch(() => null) : null;
+  if (!stored) return;
+  await post(producedFileEvent(produce.name, stored.hash)).catch(() => undefined);
 }
 
 /** One rule for where a file need or produce lives: its declared path, or its name, under the visit's folder; a path that leaves the folder gives nothing. */
@@ -132,7 +134,7 @@ export class LocalCliLauncher implements AgentLauncher {
     });
     this.running.set(visitId, agent);
     void agent.done.then(async (ending) => {
-      await postProducedFiles(visit, post, brief, folder).catch(() => undefined);
+      await postProducedFiles(visit, post, brief, folder);
       await post(endEvent(ending)).catch(() => {
         if (this.aborted.has(visitId)) return;
         const phase = ending.exitCode === 0 ? "Succeeded" : "Failed";

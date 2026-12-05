@@ -42,6 +42,8 @@ export interface LauncherHarness {
   answerWith: number;
   blobsAnswerWith: number | undefined;
   blobsDropConnection: boolean;
+  refusedUploads: Set<string>;
+  refusedEvents: Set<string>;
   firstAnswerWith: number | undefined;
   firstAnswerDelayMs: number;
   floorUrl: string;
@@ -87,15 +89,7 @@ export function useLauncherHarness(): LauncherHarness {
 function newRig(tempDirs: string[]): Rig {
   const tempDir = tempDirMaker(tempDirs);
   const rig: Rig = {
-    posts: [],
-    uploads: [],
-    servedBlobs: new Map(),
-    answerWith: DEFAULT_ANSWER,
-    blobsAnswerWith: undefined,
-    blobsDropConnection: false,
-    firstAnswerWith: undefined,
-    firstAnswerDelayMs: 0,
-    floorUrl: "",
+    ...freshFloorState(),
     root: "",
     launcher: new LocalCliLauncher({ root: "", permission: "acceptEdits" }),
     tempDir,
@@ -115,6 +109,22 @@ function newRig(tempDirs: string[]): Rig {
   return rig;
 }
 
+function freshFloorState() {
+  return {
+    posts: [],
+    uploads: [],
+    servedBlobs: new Map<string, string>(),
+    answerWith: DEFAULT_ANSWER,
+    blobsAnswerWith: undefined,
+    blobsDropConnection: false,
+    refusedUploads: new Set<string>(),
+    refusedEvents: new Set<string>(),
+    firstAnswerWith: undefined,
+    firstAnswerDelayMs: 0,
+    floorUrl: "",
+  };
+}
+
 function tempDirMaker(tempDirs: string[]): (prefix: string) => string {
   return (prefix) => {
     const dir = mkdtempSync(join(realpathSync(tmpdir()), prefix));
@@ -131,6 +141,8 @@ function resetRig(rig: Rig): void {
   rig.answerWith = DEFAULT_ANSWER;
   rig.blobsAnswerWith = undefined;
   rig.blobsDropConnection = false;
+  rig.refusedUploads.clear();
+  rig.refusedEvents.clear();
   rig.firstAnswerWith = undefined;
   rig.firstAnswerDelayMs = 0;
   rig.root = rig.tempDir("launcher-root-");
@@ -148,15 +160,25 @@ function answerToRequest(rig: Rig, request: IncomingMessage, response: ServerRes
   if (isDroppedBlobRead(rig, request)) return void request.socket.destroy();
   const blobAnswer = answerToBlobRequest(rig, request.method, url, body);
   if (blobAnswer) return void response.writeHead(blobAnswer.status, { "content-type": "application/json" }).end(blobAnswer.body);
-  const visitId = /^\/station-runs\/([^/]+)\/sink$/.exec(url)?.[1] ?? "";
-  const postsBefore = rig.posts.length;
-  rig.posts.push({ visitId, authorization: request.headers.authorization, body: JSON.parse(body.toString("utf8")) });
-  const { status, delayMs } = answerToPost(rig, postsBefore);
+  const { status, delayMs } = recordSinkPost(rig, request, body);
   setTimeout(() => response.writeHead(status).end(), delayMs);
+}
+
+function recordSinkPost(rig: Rig, request: IncomingMessage, body: Buffer): { status: number; delayMs: number } {
+  const visitId = /^\/station-runs\/([^/]+)\/sink$/.exec(request.url ?? "")?.[1] ?? "";
+  const postsBefore = rig.posts.length;
+  const posted: unknown = JSON.parse(body.toString("utf8"));
+  rig.posts.push({ visitId, authorization: request.headers.authorization, body: posted });
+
+  return isRefusedEvent(rig, posted) ? { status: 500, delayMs: 0 } : answerToPost(rig, postsBefore);
 }
 
 function isDroppedBlobRead(rig: Rig, request: IncomingMessage): boolean {
   return rig.blobsDropConnection && request.method === "GET" && (request.url ?? "").startsWith("/blobs/");
+}
+
+function isRefusedEvent(rig: Rig, posted: unknown): boolean {
+  return rig.refusedEvents.has((posted as { event?: string }).event ?? "");
 }
 
 function answerToPost(rig: Rig, postsBefore: number): { status: number; delayMs: number } {
@@ -172,16 +194,19 @@ function answerToBlobRequest(rig: Rig, method: string | undefined, url: string, 
 }
 
 function answerToHealthyBlobRequest(rig: Rig, method: string | undefined, url: string, body: Buffer): { status: number; body: string } | undefined {
-  if (method === "POST" && url === "/blobs") {
-    rig.uploads.push(body.toString("utf8"));
-
-    return { status: 200, body: JSON.stringify({ hash: `sha256-${sha256Of(body.toString("utf8"))}`, size: body.length }) };
-  }
-
+  if (method === "POST" && url === "/blobs") return answerToUpload(rig, body);
   if (method !== "GET" || !url.startsWith("/blobs/")) return undefined;
   const served = rig.servedBlobs.get(url);
 
   return served === undefined ? { status: 404, body: "{}" } : { status: 200, body: served };
+}
+
+function answerToUpload(rig: Rig, body: Buffer): { status: number; body: string } {
+  const text = body.toString("utf8");
+  if (rig.refusedUploads.has(text)) return { status: 500, body: "{}" };
+  rig.uploads.push(text);
+
+  return { status: 200, body: JSON.stringify({ hash: `sha256-${sha256Of(text)}`, size: body.length }) };
 }
 
 function installFakeCli(bin: string, cli: FakeCli): void {

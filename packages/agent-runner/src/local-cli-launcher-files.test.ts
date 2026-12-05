@@ -94,6 +94,40 @@ describe("LocalCliLauncher with files", () => {
     expect(bodies()).toEqual([{ step: 1 }, LIFECYCLE_SUCCEEDED]);
   });
 
+  const FIRST_EVENT = { kind: "file", event: "produced.first", uploaded: true, sha256: sha256Of("# A") };
+  const SECOND_EVENT = { kind: "file", event: "produced.second", uploaded: true, sha256: sha256Of("# B") };
+
+  it.each([
+    {
+      name: "uploads only # B and posts the file event for second then succeeded when the upload of first answers 500",
+      refuse: () => harness.refusedUploads.add("# A"),
+      uploads: ["# B"],
+      bodies: [SECOND_EVENT, LIFECYCLE_SUCCEEDED],
+    },
+    {
+      name: "posts the file events for first and second then succeeded when the floor refuses the sink post of first",
+      refuse: () => harness.refusedEvents.add("produced.first"),
+      uploads: ["# A", "# B"],
+      bodies: [FIRST_EVENT, SECOND_EVENT, LIFECYCLE_SUCCEEDED],
+    },
+  ])("$name", async ({ refuse, uploads, bodies: expectedBodies }) => {
+    installFakeClaude({ writes: { "out/a.md": "# A", "out/b.md": "# B" } });
+    refuse();
+
+    await launch(
+      "v1",
+      briefWith({
+        produces: [
+          { name: "first", kind: "file", path: "out/a.md" },
+          { name: "second", kind: "file", path: "out/b.md" },
+        ],
+      }),
+    );
+    await endPosted();
+
+    expect({ uploads: harness.uploads, bodies: bodies() }).toEqual({ uploads, bodies: expectedBodies });
+  });
+
   it("uploads the written answer and posts its file event before the failed lifecycle when the CLI exits 3", async () => {
     installFakeClaude({ lines: ['{"step":1}'], writes: { "out/answer.md": "# Partial" }, exitCode: 3 });
 
