@@ -272,3 +272,12 @@ describeOnEachStore("DefinitionsStore.linesStartedBy", ({ definitions }) => {
     expect(started.map((row) => ({ id: row.id, hash: row.hash }))).toEqual([{ id: "started-by-match", hash: latest.hash }]);
   });
 }, { needs: ["definitions"] });
+
+describeOnEachStore("DefinitionsStore body key order", ({ definitions }) => {
+  it("returns keys shorter first then by bytes at every depth, as jsonb does", async () => {
+    await definitions().put("line", "ship", { pr_url: "u", repo: "r", args: { aaaa: 1, bcd: 2, abc: 3, Zed: 4 } });
+    const latest = await definitions().latest("line", "ship");
+
+    expect(JSON.stringify(latest?.body)).toEqual(JSON.stringify({ args: { Zed: 4, abc: 3, bcd: 2, aaaa: 1 }, repo: "r", pr_url: "u" }));
+  });
+}, { needs: ["definitions"] });

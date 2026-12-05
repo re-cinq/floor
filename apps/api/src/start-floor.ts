@@ -13,7 +13,7 @@ export interface FloorStart {
   host?: string;
 }
 
-export async function startFloor({ deps, holder, host = "0.0.0.0" }: FloorStart): Promise<RunningFloor> {
+export async function startFloor({ deps, holder, host }: FloorStart): Promise<RunningFloor> {
   const loop = buildLoop(deps, holder);
   const server = await buildServer(deps, () => loop.holdsLease(), host);
 
