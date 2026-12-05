@@ -39,6 +39,7 @@ export interface LauncherHarness {
   posts: FloorPost[];
   uploads: string[];
   servedBlobs: Map<string, string>;
+  checkouts: Map<string, string>;
   answerWith: number;
   blobsAnswerWith: number | undefined;
   blobsDropConnection: boolean;
@@ -79,7 +80,9 @@ export function useLauncherHarness(): LauncherHarness {
 
   afterEach(async () => {
     vi.unstubAllEnvs();
-    await new Promise((closed) => floor.close(closed));
+    const closed = new Promise((stopped) => floor.close(stopped));
+    floor.closeAllConnections();
+    await closed;
     tempDirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
   });
 
@@ -91,7 +94,7 @@ function newRig(tempDirs: string[]): Rig {
   const rig: Rig = {
     ...freshFloorState(),
     root: "",
-    launcher: new LocalCliLauncher({ root: "", permission: "acceptEdits" }),
+    launcher: new LocalCliLauncher({ root: "", permission: "acceptEdits", checkoutOf: () => undefined }),
     tempDir,
     installFakeClaude: (cli = {}) => installFakeCli(tempDir("launcher-bin-"), cli),
     briefWith: (overrides = {}) => briefFor(rig.floorUrl, overrides),
@@ -99,7 +102,7 @@ function newRig(tempDirs: string[]): Rig {
     endPosted: () => waitForEndPost(rig),
     endedAgents: () => waitForEndedAgent(rig),
     useLauncher: (permission) => {
-      rig.launcher = new LocalCliLauncher({ root: rig.root, permission });
+      rig.launcher = new LocalCliLauncher({ root: rig.root, permission, checkoutOf: (repoUrl) => rig.checkouts.get(repoUrl) });
     },
     launch: (visitId, brief) => rig.launcher.launch(visitId, brief),
     abort: (visitId) => rig.launcher.abort(visitId),
@@ -114,6 +117,7 @@ function freshFloorState() {
     posts: [],
     uploads: [],
     servedBlobs: new Map<string, string>(),
+    checkouts: new Map<string, string>(),
     answerWith: DEFAULT_ANSWER,
     blobsAnswerWith: undefined,
     blobsDropConnection: false,
@@ -138,6 +142,7 @@ function resetRig(rig: Rig): void {
   rig.posts.length = 0;
   rig.uploads.length = 0;
   rig.servedBlobs.clear();
+  rig.checkouts.clear();
   rig.answerWith = DEFAULT_ANSWER;
   rig.blobsAnswerWith = undefined;
   rig.blobsDropConnection = false;
