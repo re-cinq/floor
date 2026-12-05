@@ -38,7 +38,7 @@ function privateImportProblems(manifest, directory, packed) {
 }
 
 function isModuleFile(path) {
-  return /\.(js|d\.ts)$/.test(path);
+  return /\.[cm]?js$|\.d\.[cm]?ts$/.test(path);
 }
 
 function privateNamesOfWorkspaces() {
