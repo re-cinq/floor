@@ -57,7 +57,7 @@ export async function chooseAnswerInInspector(outcome: string, fields: Record<st
     await userEvent.type(await within(cameOut).findByRole("textbox", { name }), text);
   }
 
-  return within(cameOut).getByRole("button", { name: /^(Report|Send) / });
+  return within(cameOut).getByRole("button", { name: /^(Report|Send) (?!as the worker)/ });
 }
 
 export async function answerInInspector(outcome: string, fields: Record<string, string> = {}, inspectorName = "Visit 2, review"): Promise<void> {

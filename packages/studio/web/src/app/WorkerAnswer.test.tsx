@@ -27,6 +27,14 @@ function WorkerAnswerWithAnswer({ initial, ...props }: Omit<ComponentProps<typeo
 
 const renderTab = () => render(<WorkerAnswerWithAnswer controls={controls} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" });
+
+function deferred<Value>() {
+  let resolve: (value: Value) => void = () => undefined;
+  const promise = new Promise<Value>((done) => { resolve = done; });
+
+  return { promise, resolve };
+}
+
 const brokenJson = '{ "name": ';
 
 describe("WorkerAnswer", () => {
@@ -42,12 +50,18 @@ describe("WorkerAnswer", () => {
     expect(screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("data-quiet")).toBe(true);
   });
 
+  it("turns Send as the worker off when there is no test floor to send to", () => {
+    render(<WorkerAnswerWithAnswer controls={undefined} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+
+    expect(screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("turns Send as the worker off when the event JSON does not parse", () => {
     renderTab();
 
     fireEvent.change(editor(), { target: { value: brokenJson } });
 
-    expect((screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("turns Send as the worker off when the event reports shipped, an outcome the actions do not declare", () => {
@@ -56,7 +70,7 @@ describe("WorkerAnswer", () => {
 
     fireEvent.change(editor(), { target: { value: shipped } });
 
-    expect((screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("names the JSON error under the editor when the event JSON does not parse", () => {
@@ -111,8 +125,22 @@ describe("WorkerAnswer", () => {
     await waitFor(() => expect({
       evidence: JSON.parse(editor().value).payload.report.produced.evidence,
       status: screen.queryByRole("status")?.textContent,
-      sendDisabled: (screen.getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled,
+      sendDisabled: screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("disabled"),
     }).toEqual({ evidence: "<blob hash of evidence>", status: "evidence: reading the file", sendDisabled: true }));
+  });
+
+  it("keeps notes' hash sha256-notes when evidence's hash arrives after the outcome changed to skipped", async () => {
+    const evidenceHash = deferred<{ hash: string }>();
+    const notesHash = deferred<{ hash: string }>();
+    const hashOf = (source: { path: string } | { text: string }) => ("path" in source && source.path === "/work/evidence.json" ? evidenceHash.promise : notesHash.promise);
+    const twoOutcomes: StandInAction[] = [...evidenceFile, { kind: "report", outcome: "skipped", fields: [{ name: "notes", kind: "file", required: true }], others: [] }];
+    render(<WorkerAnswerWithAnswer controls={{ ...controls, storeBlob: hashOf }} floorVisitId="visit-1" actions={twoOutcomes} nodeId="build" stationId="builder" initial={{ outcome: "reviewed", entered: {}, picked: { evidence: "/work/evidence.json", notes: "/work/notes.md" } }} />);
+    fireEvent.change(editor(), { target: { value: JSON.stringify({ name: "station_run.reported", payload: { visitId: "visit-1", worker: "studio", report: { outcome: "skipped", produced: {} } } }) } });
+    await userEvent.click(screen.getByRole("button", { name: "Reset to the fields" }));
+    await act(async () => { notesHash.resolve({ hash: "sha256-notes" }); await notesHash.promise; });
+    await act(async () => { evidenceHash.resolve({ hash: "sha256-evidence" }); await evidenceHash.promise; });
+
+    expect({ report: JSON.parse(editor().value).payload.report, status: screen.queryByRole("status") }).toEqual({ report: { outcome: "skipped", produced: { notes: "sha256-notes" } }, status: null });
   });
 
   it("shows the studio's refusal when Send as the worker is refused", async () => {
@@ -127,7 +155,7 @@ describe("WorkerAnswer", () => {
   it("shows the editor without worker steps and with Copy as curl off when there are no controls", () => {
     render(<WorkerAnswerWithAnswer controls={undefined} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 
-    expect({ steps: screen.queryByRole("list", { name: "Worker steps" }), copyOff: (screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled }).toEqual({ steps: null, copyOff: true });
+    expect({ steps: screen.queryByRole("list", { name: "Worker steps" }), copyOff: screen.getByRole("button", { name: "Copy as curl" }).hasAttribute("disabled") }).toEqual({ steps: null, copyOff: true });
   });
 
   it("keeps Copy as curl off when the floor connection is refused", async () => {
@@ -135,12 +163,12 @@ describe("WorkerAnswer", () => {
     render(<WorkerAnswerWithAnswer controls={refused} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     await act(() => Promise.resolve());
 
-    expect((screen.getByRole("button", { name: "Copy as curl" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Copy as curl" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("clears the floor's 400 alert when a later Send is answered 201", async () => {
     const answers: FloorAnswer[] = [{ status: 400, body: '{"detail":"bad report"}' }, { status: 201, body: "" }];
-    const queued = { ...controls, postToFloor: () => Promise.resolve(answers.shift() as FloorAnswer) };
+    const queued = { ...controls, postToFloor: () => Promise.resolve(answers.shift() ?? { status: 500, body: "" }) };
     render(<WorkerAnswerWithAnswer controls={queued} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
     const send = screen.getByRole("button", { name: "Send as the worker" });
     await userEvent.click(send);

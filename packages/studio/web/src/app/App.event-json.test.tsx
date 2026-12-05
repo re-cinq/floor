@@ -16,7 +16,7 @@ async function openEventJson(): Promise<string> {
   const inspector = await screen.findByRole("complementary", { name: "Visit 1, build" });
   const region = await within(inspector).findByRole("region", { name: "As the worker sends it" });
 
-  return (await within(region).findByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value;
+  return (await within(region).findByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" })).value;
 }
 
 describe("App waiting visit answer with its Event JSON", () => {
@@ -206,7 +206,7 @@ describe("App waiting visit answer with its Event JSON", () => {
       const inspector = screen.getByRole("complementary", { name: "Visit 1, build" });
       fireEvent.change(within(inspector).getByRole("textbox", { name: "Event JSON" }), { target: { value: editedText } });
       await userEvent.type(within(inspector).getByRole("textbox", { name: "digest" }), "ghi789");
-      const { payload } = JSON.parse((within(inspector).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value);
+      const { payload } = JSON.parse(within(inspector).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value);
       const { worker, report } = payload;
 
       expect({ worker, produced: report.produced }).toEqual({ worker: "studio", produced: { digest: "ghi789" } });
@@ -224,7 +224,7 @@ describe("App waiting visit answer with its Event JSON", () => {
       fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence" }), { target: { value: pasted } });
       const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
 
-      await waitFor(() => expect(JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence)
+      await waitFor(() => expect(JSON.parse(within(region).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value).payload.report.produced.evidence)
         .toBe(`sha256-${createHash("sha256").update(pasted).digest("hex")}`));
     });
   }, 20_000);
@@ -240,7 +240,7 @@ describe("App waiting visit answer with its Event JSON", () => {
       fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence path" }), { target: { value: filePath } });
       const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
 
-      await waitFor(() => expect(JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence)
+      await waitFor(() => expect(JSON.parse(within(region).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value).payload.report.produced.evidence)
         .toBe(`sha256-${createHash("sha256").update(fileText).digest("hex")}`));
     });
   }, 20_000);
@@ -257,9 +257,9 @@ describe("App waiting visit answer with its Event JSON", () => {
       const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
 
       await waitFor(() => expect({
-        evidence: JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence,
+        evidence: JSON.parse(within(region).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value).payload.report.produced.evidence,
         status: within(region).queryByText(`evidence: no file at ${missingPath}`)?.textContent,
-        sendDisabled: (within(region).getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement).disabled,
+        sendDisabled: within(region).getByRole("button", { name: "Send as the worker" }).hasAttribute("disabled"),
       }).toEqual({ evidence: "<blob hash of evidence>", status: `evidence: no file at ${missingPath}`, sendDisabled: true }));
     });
   }, 20_000);
@@ -273,19 +273,22 @@ describe("App waiting visit answer with its Event JSON", () => {
       await userEvent.click(within(inspector).getByRole("radio", { name: "Paste text" }));
       fireEvent.change(within(inspector).getByRole("textbox", { name: "evidence" }), { target: { value: pasted } });
       const region = within(inspector).getByRole("region", { name: "As the worker sends it" });
-      const sendButton = within(region).getByRole("button", { name: "Send as the worker" }) as HTMLButtonElement;
-      await waitFor(() => expect({
-        evidence: JSON.parse((within(region).getByRole("textbox", { name: "Event JSON" }) as HTMLTextAreaElement).value).payload.report.produced.evidence,
-        sendDisabled: sendButton.disabled,
-      }).toEqual({ evidence: `sha256-${createHash("sha256").update(pasted).digest("hex")}`, sendDisabled: false }));
+      const sendButton = within(region).getByRole("button", { name: "Send as the worker" });
+      const hashedEvidence = `sha256-${createHash("sha256").update(pasted).digest("hex")}`;
+      await waitFor(() => {
+        const { evidence } = JSON.parse(within(region).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value).payload.report.produced;
+        if (evidence !== hashedEvidence || sendButton.hasAttribute("disabled")) throw new Error("the evidence hash is not in the event JSON yet");
+      });
       await userEvent.click(sendButton);
-      await waitFor(() => expect({
-        reported: screen.queryByRole("row", { name: /001-build-1.*success/ }) !== null,
-        alert: within(inspector).queryByRole("alert")?.textContent,
-      }).toEqual({ reported: true, alert: undefined }));
+      await waitFor(() => {
+        if (screen.queryByRole("row", { name: /001-build-1.*success/ }) === null) throw new Error("001-build-1 is not reported yet");
+      });
       const runFolder = readdirSync(workspace).find((entry) => entry.startsWith("service-line-"));
 
-      expect(readFileSync(`${workspace}/${runFolder}/visits/001-build-1/outputs/evidence.json`, "utf8")).toBe(pasted);
+      expect({
+        alert: within(inspector).queryByRole("alert")?.textContent,
+        stored: readFileSync(`${workspace}/${runFolder}/visits/001-build-1/outputs/evidence.json`, "utf8"),
+      }).toEqual({ alert: undefined, stored: pasted });
     });
   }, 20_000);
 });
