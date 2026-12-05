@@ -64,11 +64,12 @@ export function changedEvent(id: string, hash: string, clusterId: string): Enque
   return { name: AGENT_DEFINITION_CHANGED, payload: { id, hash }, tags: [clusterTag(clusterId)] };
 }
 
-/** An event that already carries this cluster's copy of a change to the definition and is not yet settled. */
-export function isPendingChange(event: FloorEvent, id: string, clusterId: string): boolean {
-  const isOwnTag = event.tags.length === 1 && event.tags[0] === clusterTag(clusterId);
+/** Ids of the definitions whose change for this cluster is queued and not yet settled. */
+export function pendingChangeIds(events: FloorEvent[], clusterId: string): Set<string> {
+  const ownTag = clusterTag(clusterId);
+  const pending = events.filter((event) => event.name === AGENT_DEFINITION_CHANGED && event.tags.length === 1 && event.tags[0] === ownTag && isUnsettled(event));
 
-  return event.name === AGENT_DEFINITION_CHANGED && isOwnTag && (event.payload as { id?: string }).id === id && isUnsettled(event);
+  return new Set(pending.map((event) => (event.payload as { id?: string }).id).filter((id): id is string => id !== undefined));
 }
 
 function isUnsettled(event: FloorEvent): boolean {

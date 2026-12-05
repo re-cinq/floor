@@ -4,7 +4,7 @@ import { definitionHash, enforce } from "@re-cinq/floor-assembly-lines";
 import {
   changedEvent,
   clusterTag,
-  isPendingChange,
+  pendingChangeIds,
   presenceByDefinition,
   type ClusterBuild,
   type ClusterHoldingRow,
@@ -114,7 +114,8 @@ export class MemoryClusterStore implements ClusterRegistry {
   private async queueMissing(clusterId: string): Promise<void> {
     const latest = await this.deps.definitions.listLatest("agent_definition");
     const held = new Map(this.deps.state.holdings.filter((holding) => holding.clusterId === clusterId).map((holding) => [holding.definitionId, holding.hash]));
-    const missing = latest.filter(({ id, hash }) => held.get(id) !== hash && !this.deps.eventState.events.some((event) => isPendingChange(event, id, clusterId)));
+    const pending = pendingChangeIds(this.deps.eventState.events, clusterId);
+    const missing = latest.filter(({ id, hash }) => held.get(id) !== hash && !pending.has(id));
 
     for (const { id, hash } of missing) {
       await this.deps.events.enqueue(changedEvent(id, hash, clusterId));
