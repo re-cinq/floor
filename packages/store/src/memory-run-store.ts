@@ -26,6 +26,7 @@ import { advanceRun, announceSettled, announceStop, nextTransitionOf, settleInpu
 import { settled, type SettleInput } from "./run-settling.js";
 import type { RecordTrail } from "./records.js";
 import { runReportEffects } from "./report-effects.js";
+import { toJsonForm } from "./json-form.js";
 import { applyReport } from "./visit-report.js";
 import { countQuantities } from "./memory-run-metrics.js";
 import { claimLatencies, runDurations, visitDurations } from "./memory-run-histograms.js";
@@ -259,7 +260,7 @@ export class MemoryRunStore implements RunStore {
     return this.deps.lock.run(stored.runId, async () => {
       const isFirstReport = stored.report === null;
 
-      Object.assign(stored, applyReport(stored, { visitId, report, worker, now: this.deps.now() }));
+      Object.assign(stored, applyReport(stored, { visitId, report: toJsonForm(report), worker, now: this.deps.now() }));
       if (isFirstReport) this.appendToRunJournal(stored.runId, { kind: "visit_reported", visitId });
       const visit = visitOf(stored);
 

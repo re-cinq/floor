@@ -138,6 +138,21 @@ describeOnEachStore("RunStore.report", (harness) => {
     expect(bag.review_findings).toEqual({ kind: "file", ref: "sha256-findings", by: visitId });
   });
 
+  it("returns the report with produced keys in jsonb order, shortest first", async () => {
+    const { visitId } = await openEntryVisit();
+
+    await store().report(visitId, {
+      sessionRef: undefined,
+      produced: { review_findings: "sha256-findings", review_verdict: "success" },
+      outcome: "success",
+    });
+    const visit = await store().visit(visitId);
+
+    expect(JSON.stringify(visit?.report)).toEqual(
+      '{"outcome":"success","produced":{"review_verdict":"success","review_findings":"sha256-findings"}}',
+    );
+  });
+
   it("settles the run once the walk reaches the exit", async () => {
     const { run } = await reviewSucceedsIntoRetrospective();
 
