@@ -5,6 +5,7 @@ import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTab
 import ReplayInputsForm from "./ReplayInputsForm";
 import AnswerForm from "./AnswerForm";
 import { useAnswer } from "./use-answer";
+import MockAnswer from "./MockAnswer";
 import { useEarlierAnswers } from "./use-earlier-answers";
 import WorkerAnswer from "./WorkerAnswer";
 import type { ListFolder } from "./PathPicker";
@@ -52,7 +53,7 @@ export default function VisitInspector({ line, run, folder, visit, station, cont
 
   return (
     <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} actions={<RunAgain visit={visit.id} onRunAgain={onRunAgain} />} onClose={onClose}>
-      <InspectorBody line={line} tabChoice={tabChoice} controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} onRunAgain={onRunAgain} />
+      <InspectorBody line={line} run={run} tabChoice={tabChoice} controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} onRunAgain={onRunAgain} />
     </InspectorSheet>
   );
 }
@@ -77,6 +78,7 @@ function RunAgain({ visit, onRunAgain }: { visit: string; onRunAgain: ReplayFrom
 }
 
 interface InspectorBodyProps {
+  run: string;
   line: string;
   tabChoice: TabChoice;
   controls: TestRunControls | undefined;
@@ -90,11 +92,11 @@ interface InspectorBodyProps {
   onRunAgain: ReplayFrom | undefined;
 }
 
-function InspectorBody({ line, tabChoice, controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering, onRunAgain }: InspectorBodyProps) {
+function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering, onRunAgain }: InspectorBodyProps) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
   const wentIn = <WentIn detail={answer.detail} replayInputs={replayInputsOf(visit, onRunAgain, controls)} />;
-  const cameOut = <OutcomePane line={line} controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
+  const cameOut = <OutcomePane line={line} run={run} controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
 
   return (
     <div className={styles.visitTabs}>
@@ -118,6 +120,7 @@ function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: Repla
 }
 
 interface OutcomePaneProps {
+  run: string;
   line: string;
   controls: TestRunControls | undefined;
   visit: VisitRow;
@@ -126,16 +129,17 @@ interface OutcomePaneProps {
   cameOut: (action: ReactNode) => ReactNode;
 }
 
-function OutcomePane({ line, controls, visit, answering, replaying, cameOut }: OutcomePaneProps) {
+function OutcomePane({ line, run, controls, visit, answering, replaying, cameOut }: OutcomePaneProps) {
   if (replaying) return <ReplayablePane key={visit.id} line={line} controls={controls} visit={visit} replaying={replaying} cameOut={cameOut} />;
   if (!answering) return cameOut(null);
 
   return (
-    <AnswerPage key={visit.id} line={line} controls={controls} visit={visit} answering={answering} />
+    <AnswerPage key={visit.id} line={line} run={run} controls={controls} visit={visit} answering={answering} />
   );
 }
 
 interface AnswerPageProps {
+  run: string;
   line: string;
   controls: TestRunControls | undefined;
   visit: VisitRow;
@@ -171,11 +175,11 @@ function EditingReplay({ line, controls, visit, replaying, onCancel }: EditingRe
   return <ReplayAnswerForm {...replaying} earlier={earlier} node={visit.nodeId} onCancel={onCancel} />;
 }
 
-function AnswerPage({ line, controls, visit, answering }: AnswerPageProps) {
+function AnswerPage({ line, run, controls, visit, answering }: AnswerPageProps) {
   const { stationId, ...formTools } = answering;
   const answer = useAnswer(answering.actions);
   const earlier = useEarlierAnswers(controls, line, visit.nodeId);
-  const form = <AnswerForm {...formTools} answer={answer} earlier={earlier} node={visit.nodeId} />;
+  const form = <AnswerForm {...formTools} answer={answer} earlier={earlier} node={visit.nodeId} mock={<MockAnswer controls={controls} run={run} visit={visit.id} actions={answering.actions} answer={answer} />} />;
   if (visit.kind !== "service") return form;
 
   return (

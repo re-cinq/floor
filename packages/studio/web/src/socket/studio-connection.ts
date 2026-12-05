@@ -35,43 +35,36 @@ interface Attempt {
   ended: boolean;
 }
 
-type PreviewRequest = Extract<Request, { type: "run.preview" }>;
-export type PreviewFields = Omit<PreviewRequest, "id" | "type">;
-export type RunPreviewResult = ResultOf<PreviewRequest>;
-type TestPreviewRequest = Extract<Request, { type: "test.preview" }>;
-export type TestPreviewFields = Omit<TestPreviewRequest, "id" | "type">;
-export type TestPreviewResult = ResultOf<TestPreviewRequest>;
-type TestStartRequest = Extract<Request, { type: "test.start" }>;
-export type TestStartFields = Omit<TestStartRequest, "id" | "type">;
-export type TestStartResult = ResultOf<TestStartRequest>;
-type TestReplayRequest = Extract<Request, { type: "test.replay" }>;
-export type TestReplayFields = Omit<TestReplayRequest, "id" | "type">;
-export type TestReplayResult = ResultOf<TestReplayRequest>;
-type TestLastRequest = Extract<Request, { type: "test.last" }>;
-export type LastTest = NonNullable<ResultOf<TestLastRequest>>;
-export type FloorConnection = ResultOf<Extract<Request, { type: "floor.connection" }>>;
-export type FloorAnswer = ResultOf<Extract<Request, { type: "floor.post" }>>;
-export type StoredBlob = ResultOf<Extract<Request, { type: "floor.blob" }>>;
+type Asked<Type extends Request["type"]> = Extract<Request, { type: Type }>;
+type FieldsOf<Type extends Request["type"]> = Omit<Asked<Type>, "id" | "type">;
+type ResultFor<Type extends Request["type"]> = ResultOf<Asked<Type>>;
+
+export type PreviewFields = FieldsOf<"run.preview">;
+export type RunPreviewResult = ResultFor<"run.preview">;
+export type TestPreviewFields = FieldsOf<"test.preview">;
+export type TestPreviewResult = ResultFor<"test.preview">;
+export type TestStartFields = FieldsOf<"test.start">;
+export type TestStartResult = ResultFor<"test.start">;
+export type TestReplayFields = FieldsOf<"test.replay">;
+export type TestReplayResult = ResultFor<"test.replay">;
+export type LastTest = NonNullable<ResultFor<"test.last">>;
+export type FloorConnection = ResultFor<"floor.connection">;
+export type FloorAnswer = ResultFor<"floor.post">;
+export type StoredBlob = ResultFor<"floor.blob">;
 export type BlobSource = { text: string } | { path: string };
-type TestListRequest = Extract<Request, { type: "test.list" }>;
-export type TestRunListings = ResultOf<TestListRequest>;
-type TestAnswersRequest = Extract<Request, { type: "test.answers" }>;
-export type EarlierAnswers = ResultOf<TestAnswersRequest>;
-type TestReportRequest = Extract<Request, { type: "test.report" }>;
-export type TestReportFields = Omit<TestReportRequest, "id" | "type">;
-type TestEventRequest = Extract<Request, { type: "test.event" }>;
-export type TestEventFields = Omit<TestEventRequest, "id" | "type">;
-type StartRequest = Extract<Request, { type: "run.start" }>;
-export type StartFields = Omit<StartRequest, "id" | "type">;
-export type RunStartResult = ResultOf<StartRequest>;
-type ReadRequest = Extract<Request, { type: "run.read" }>;
-export type RunReadResult = ResultOf<ReadRequest>;
+export type TestRunListings = ResultFor<"test.list">;
+export type EarlierAnswers = ResultFor<"test.answers">;
+export type MockHarness = ResultFor<"mock.harness">;
+export type MockedAnswer = ResultFor<"test.mock">;
+export type TestReportFields = FieldsOf<"test.report">;
+export type TestEventFields = FieldsOf<"test.event">;
+export type StartFields = FieldsOf<"run.start">;
+export type RunStartResult = ResultFor<"run.start">;
+export type RunReadResult = ResultFor<"run.read">;
 export type RunFrameListener = (frame: RunFrame) => void;
-type TestReadRequest = Extract<Request, { type: "test.read" }>;
-export type TestReadResult = ResultOf<TestReadRequest>;
-type TestVisitRequest = Extract<Request, { type: "test.visit" }>;
-export type VisitDetail = ResultOf<TestVisitRequest>;
-export type FolderListing = ResultOf<Extract<Request, { type: "folder.list" }>>;
+export type TestReadResult = ResultFor<"test.read">;
+export type VisitDetail = ResultFor<"test.visit">;
+export type FolderListing = ResultFor<"folder.list">;
 export type TestChangedFrame = Extract<ServerFrame, { type: "test.changed" }>;
 export type TestChangedListener = (frame: TestChangedFrame) => void;
 
@@ -131,6 +124,11 @@ export class StudioConnection {
     });
   }
 
+  /** One request of the protocol: its fields and its result are the ones the protocol declares for `type`. */
+  private ask<Type extends Request["type"]>(type: Type, fields?: FieldsOf<Type>): Promise<ResultFor<Type>> {
+    return this.request(type, fields) as Promise<ResultFor<Type>>;
+  }
+
   /** Asks the backend to write an agent's prompt, given the version of the file the page read. */
   writeAgent(fields: { line: string; agent: string; prompt: string; settings?: Record<string, unknown>; version: string }): Promise<unknown> {
     return this.request("agent.write", fields);
@@ -143,52 +141,62 @@ export class StudioConnection {
 
   /** Asks the backend what a run of one station would do, without starting it. */
   previewRun(fields: PreviewFields): Promise<RunPreviewResult> {
-    return this.request("run.preview", fields) as Promise<RunPreviewResult>;
+    return this.ask("run.preview", fields);
   }
 
   /** Asks the backend what a test run of a whole line would need, without starting it. */
   previewTest(fields: TestPreviewFields): Promise<TestPreviewResult> {
-    return this.request("test.preview", fields) as Promise<TestPreviewResult>;
+    return this.ask("test.preview", fields);
   }
 
   /** Asks the backend to start a test run of a whole line. */
   startTest(fields: TestStartFields): Promise<TestStartResult> {
-    return this.request("test.start", fields) as Promise<TestStartResult>;
+    return this.ask("test.start", fields);
   }
 
   /** Asks the backend to start a new test run that replays an earlier one from a visit. */
   replayTest(fields: TestReplayFields): Promise<TestReplayResult> {
-    return this.request("test.replay", fields) as Promise<TestReplayResult>;
+    return this.ask("test.replay", fields);
   }
 
   /** Asks which workspace and inputs a line was last tested with. */
   lastTest(line: string): Promise<LastTest | null> {
-    return this.request("test.last", { line }) as Promise<LastTest | null>;
+    return this.ask("test.last", { line });
   }
 
   /** Asks where the test floor listens and the token that opens it. */
   floorConnection(): Promise<FloorConnection> {
-    return this.request("floor.connection") as Promise<FloorConnection>;
+    return this.ask("floor.connection");
   }
 
   /** Sends event text to the test floor as a worker would and returns its answer. */
   postToFloor(text: string): Promise<FloorAnswer> {
-    return this.request("floor.post", { text }) as Promise<FloorAnswer>;
+    return this.ask("floor.post", { text });
   }
 
   /** Stores pasted text or a file on the test floor and answers the blob's hash. */
   storeBlob(source: BlobSource): Promise<StoredBlob> {
-    return this.request("floor.blob", { source }) as Promise<StoredBlob>;
+    return this.ask("floor.blob", { source });
+  }
+
+  /** Asks the backend for the answers earlier visits of one node reported in the runs of a line. */
+  earlierAnswers(line: string, node: string): Promise<EarlierAnswers> {
+    return this.ask("test.answers", { line, node });
+  }
+
+  /** Asks which agent CLI the machine has, if any. */
+  mockHarness(): Promise<MockHarness> {
+    return this.ask("mock.harness");
+  }
+
+  /** Asks the agent CLI to make up an answer of the right format for a waiting visit. */
+  mockAnswer(run: string, visit: string, outcome: string): Promise<MockedAnswer> {
+    return this.ask("test.mock", { run, visit, outcome });
   }
 
   /** Asks for every test run the studio knows, newest first. */
-  /** Asks the backend for the answers earlier visits of one node reported in the runs of a line. */
-  earlierAnswers(line: string, node: string): Promise<EarlierAnswers> {
-    return this.request("test.answers", { line, node }) as Promise<EarlierAnswers>;
-  }
-
   listTests(): Promise<TestRunListings> {
-    return this.request("test.list") as Promise<TestRunListings>;
+    return this.ask("test.list");
   }
 
   /** Reports a waiting visit of a test run on a person's behalf. */
@@ -203,7 +211,7 @@ export class StudioConnection {
 
   /** Asks the backend which folders and files a folder holds. */
   listFolder(path?: string): Promise<FolderListing> {
-    return this.request("folder.list", path === undefined ? {} : { path }) as Promise<FolderListing>;
+    return this.ask("folder.list", path === undefined ? {} : { path });
   }
 
   /** Asks the backend to open a folder inside a test run's folder. */
@@ -213,17 +221,17 @@ export class StudioConnection {
 
   /** Asks the backend to start a run of one station. */
   startRun(fields: StartFields): Promise<RunStartResult> {
-    return this.request("run.start", fields) as Promise<RunStartResult>;
+    return this.ask("run.start", fields);
   }
 
   /** Asks the backend for a run's transcript from a line on, and how it ended if it has. */
   readRun(fields: { run: string; after: number }): Promise<RunReadResult> {
-    return this.request("run.read", fields) as Promise<RunReadResult>;
+    return this.ask("run.read", fields);
   }
 
   /** Asks the backend for the need values kept for a node's station. */
   readFixture(fields: { line: string; node: string }): Promise<{ needs: Record<string, string> }> {
-    return this.request("fixture.read", fields) as Promise<{ needs: Record<string, string> }>;
+    return this.ask("fixture.read", fields);
   }
 
   /** Asks the backend to keep the need values for a node's station. */
@@ -238,12 +246,12 @@ export class StudioConnection {
 
   /** Asks the backend for a test run's state as it stands. */
   readTest(run: string): Promise<TestReadResult> {
-    return this.request("test.read", { run }) as Promise<TestReadResult>;
+    return this.ask("test.read", { run });
   }
 
   /** Asks the backend for what one visit of a test run was given and did. */
   readVisit(run: string, visit: string): Promise<VisitDetail> {
-    return this.request("test.visit", { run, visit }) as Promise<VisitDetail>;
+    return this.ask("test.visit", { run, visit });
   }
 
   /** Asks the backend to cancel a test run. */
