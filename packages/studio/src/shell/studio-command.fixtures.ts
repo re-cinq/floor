@@ -1,14 +1,36 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Server } from "node:http";
+import { parseEnv } from "node:util";
+import { vi } from "vitest";
 import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import type { ServerFrame } from "../protocol.js";
+import { closeServer } from "./loopback-server.js";
 import { studioCommand, type RunningStudio, type Shell } from "./studio-command.js";
 
 export const WAIT_MS = 5000;
 export const running: RunningStudio[] = [];
+
+export async function closeStarted(holders: Server[]): Promise<void> {
+  await Promise.all([...running.splice(0).map((studio) => studio.close()), ...holders.splice(0).map(closeServer)]);
+}
+
+const listeningServers = (): number => process.getActiveResourcesInfo().filter((resource) => resource === "TCPServerWrap").length;
+
+const SETTLE_MS = 50;
+
+export async function settledServerCount(): Promise<number> {
+  await new Promise((settled) => setTimeout(settled, SETTLE_MS));
+
+  return listeningServers();
+}
+
+export function serversClosedTo(count: number): Promise<boolean> {
+  return vi.waitFor(() => listeningServers() <= count || Promise.reject(new Error("servers still listening"))).catch(() => false);
+}
 
 export async function startedStudio(argv: string[], shell: Shell) {
   const outcome = await studioCommand(argv, shell);
@@ -42,21 +64,19 @@ export async function waitingServiceVisitId(client: Pick<Client, "send" | "nextO
   return (await waitingServiceRun(client)).visit.floorVisitId;
 }
 
-export function printedExport(out: readonly string[], name: string): string | undefined {
-  const printed = new RegExp(`${name}=(\\S+)`).exec(out.join("\n"));
-
-  return printed?.[1];
+export function printedExport(collectionDir: string, name: string): string | undefined {
+  return parseEnv(readFileSync(join(collectionDir, ".floor-studio", "floor.env"), "utf8"))[name];
 }
 
 export async function waitingServiceVisit(collection: readonly CollectionFile[] = SERVICE_LINE_COLLECTION) {
-  const { out, shell } = collected();
+  const { shell } = collected();
   const collectionDir = collectionOnDisk(collection);
   const { fragment, origin } = await startedStudio([collectionDir, "--no-open"], shell);
   const client = recordingClient(await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin }));
   const { run, visit } = await waitingServiceRun(client);
   const visitId = visit.floorVisitId;
-  const floorUrl = printedExport(out, "FLOOR_API_URL");
-  const floorToken = printedExport(out, "FLOOR_SERVICE_TOKEN") ?? "missing";
+  const floorUrl = printedExport(collectionDir, "FLOOR_API_URL");
+  const floorToken = printedExport(collectionDir, "FLOOR_SERVICE_TOKEN") ?? "missing";
   const claimStationBuilder = (headers: Record<string, string>) =>
     fetch(`${floorUrl}/events/claim`, {
       method: "POST",

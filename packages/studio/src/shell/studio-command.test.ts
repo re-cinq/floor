@@ -2,13 +2,13 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:http";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import type { ServerFrame } from "../protocol.js";
-import { closeServer, listenOnLoopback } from "./loopback-server.js";
-import { collected, printedExport, running, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
+import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
+import { closeStarted, collected, printedExport, serversClosedTo, settledServerCount, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
 import { studioCommand, USAGE } from "./studio-command.js";
 
 const holders: Server[] = [];
@@ -25,15 +25,6 @@ async function heldPort() {
   holders.push(holder);
 
   return listenOnLoopback(holder, 0);
-}
-
-async function freePort() {
-  const probe = createServer();
-  const port = await listenOnLoopback(probe, 0);
-
-  await closeServer(probe);
-
-  return port;
 }
 
 async function rebindResult(port: number) {
@@ -63,9 +54,7 @@ function frameTypesCarrying(frames: readonly ServerFrame[], text: string): strin
   return frames.filter((frame) => JSON.stringify(frame).includes(text)).map((frame) => frame.type);
 }
 
-afterEach(async () => {
-  await Promise.all([...running.splice(0).map((studio) => studio.close()), ...holders.splice(0).map(closeServer)]);
-});
+afterEach(() => closeStarted(holders));
 
 describe("studioCommand", () => {
   it("prints the usage and exits 0 for --help", async () => {
@@ -79,7 +68,7 @@ describe("studioCommand", () => {
 
     await studioCommand(["--help"], shell);
 
-    expect(out.join("\n").split("\n").filter((line) => line.startsWith("  --floor-port"))).toEqual(["  --floor-port <n>  the port of the test floor custom-station workers connect to, on 127.0.0.1. Default: a free one"]);
+    expect(out.join("\n").split("\n").filter((line) => line.startsWith("  --floor-port"))).toEqual(["  --floor-port <n>  the port of the test floor custom-station workers connect to, on 127.0.0.1. Default: the port kept in .floor-studio/floor.env, a free one the first time"]);
   });
 
   it("prints the reason and the usage to stderr and exits 2 for a bad argument", async () => {
@@ -99,7 +88,7 @@ describe("studioCommand", () => {
     const { running: started, fragment, origin } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open"], shell);
 
     expect({ lines: out.length, printed: out[0], origin: origin.startsWith("http://127.0.0.1:"), keys: [...fragment.keys()], socket: fragment.get("socket")?.startsWith("ws://127.0.0.1:") }).toEqual({
-      lines: 4,
+      lines: 2,
       printed: `floor-studio: ${started.pageUrl}`,
       origin: true,
       keys: ["socket", "token"],
@@ -107,17 +96,13 @@ describe("studioCommand", () => {
     });
   });
 
-  it("prints the test floor's url and token as export lines after the page url", async () => {
+  it("prints the floor.env path after the page url", async () => {
     const { out, shell } = collected();
+    const dir = collectionOnDisk(WORKER_COLLECTION);
 
-    await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--floor-port", "0"], shell);
+    await startedStudio([dir, "--no-open", "--floor-port", "0"], shell);
 
-    expect(out).toEqual([
-      expect.stringMatching(/^floor-studio: http:/),
-      "floor-studio: test floor for custom stations:",
-      expect.stringMatching(/^ {2}export FLOOR_API_URL=http:\/\/127\.0\.0\.1:\d+$/),
-      expect.stringMatching(/^ {2}export FLOOR_SERVICE_TOKEN=[0-9a-f]{64}$/),
-    ]);
+    expect(out).toEqual([expect.stringMatching(/^floor-studio: http:/), `floor-studio: floor for your own stations: ${join(dir, ".floor-studio", "floor.env")}`]);
   });
 
   it("lets the page, and no other origin, open the socket with the token from the fragment", async () => {
@@ -173,7 +158,7 @@ describe("studioCommand", () => {
   });
 
   it("frees its --floor-port when the running studio closes", async () => {
-    const floorPort = await freePort();
+    const floorPort = await freeLoopbackPort();
     const { running: started } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--floor-port", String(floorPort)], collected().shell);
 
     await started.close();
@@ -184,7 +169,7 @@ describe("studioCommand", () => {
   it("exits 1 naming the port when --floor-port is taken", async () => {
     const { port, err, outcome } = await failedOnTakenPort("--floor-port");
 
-    expect({ outcome, err }).toEqual({ outcome: { exitCode: 1 }, err: [`floor-studio: the test floor cannot listen on 127.0.0.1:${port}: the port is in use`] });
+    expect({ outcome, err }).toEqual({ outcome: { exitCode: 1 }, err: [`floor-studio: the test floor cannot listen on 127.0.0.1:${port}: the port is in use; pass --floor-port <n> to use another`] });
   });
 
   it("exits 1 with the listen error when --port is taken", async () => {
@@ -194,18 +179,18 @@ describe("studioCommand", () => {
   });
 
   it("frees its --port again when --floor-port is taken", async () => {
-    const backendPort = await freePort();
+    const backendPort = await freeLoopbackPort();
     const outcome = await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--port", String(backendPort), "--floor-port", String(await heldPort())], collected().shell);
 
     expect({ outcome, rebound: await rebindResult(backendPort) }).toEqual({ outcome: { exitCode: 1 }, rebound: true });
   });
 
-  it("exits 1 with EISDIR and frees its --port when .floor-studio/test-floor.json is a folder", async () => {
+  it("exits 1 with EISDIR and frees its --port when .floor-studio/floor.env is a folder", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const port = await freePort();
+    const port = await freeLoopbackPort();
     const { err, shell } = collected();
 
-    mkdirSync(join(dir, ".floor-studio", "test-floor.json"), { recursive: true });
+    mkdirSync(join(dir, ".floor-studio", "floor.env"), { recursive: true });
     const outcome = await studioCommand([dir, "--no-open", "--port", String(port)], shell);
 
     expect({ outcome, failedOnFolder: err.map((line) => line.startsWith("floor-studio: EISDIR")), rebound: await rebindResult(port) }).toEqual({ outcome: { exitCode: 1 }, failedOnFolder: [true], rebound: true });
@@ -213,27 +198,25 @@ describe("studioCommand", () => {
 
   it("exits 1 with EEXIST and frees its page and its --port when .floor-studio/blobs is a file", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const listeningServers = () => process.getActiveResourcesInfo().filter((resource) => resource === "TCPServerWrap").length;
-    const port = await freePort();
+    const port = await freeLoopbackPort();
     const { err, shell } = collected();
-    await new Promise((settled) => setTimeout(settled, 50));
-    const serversBefore = listeningServers();
+    const serversBefore = await settledServerCount();
 
     mkdirSync(join(dir, ".floor-studio"), { recursive: true });
     writeFileSync(join(dir, ".floor-studio", "blobs"), "");
     const outcome = await studioCommand([dir, "--no-open", "--port", String(port)], shell);
 
-    const serversClosed = await vi.waitFor(() => listeningServers() <= serversBefore || Promise.reject(new Error("servers still listening"))).catch(() => false);
+    const serversClosed = await serversClosedTo(serversBefore);
 
     expect({ outcome, failedOnFile: err.map((line) => line.startsWith("floor-studio: EEXIST")), serversClosed, rebound: await rebindResult(port) }).toEqual({ outcome: { exitCode: 1 }, failedOnFile: [true], serversClosed: true, rebound: true });
   });
 
   it("answers 200 with the brief of the waiting service visit of service-line over the test floor it printed", async () => {
-    const { out, shell } = collected();
-    const { fragment, origin } = await startedStudio([collectionOnDisk(SERVICE_LINE_COLLECTION), "--no-open"], shell);
+    const dir = collectionOnDisk(SERVICE_LINE_COLLECTION);
+    const { fragment, origin } = await startedStudio([dir, "--no-open"], collected().shell);
     const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
-    const floorUrl = printedExport(out, "FLOOR_API_URL");
-    const floorToken = printedExport(out, "FLOOR_SERVICE_TOKEN");
+    const floorUrl = printedExport(dir, "FLOOR_API_URL");
+    const floorToken = printedExport(dir, "FLOOR_SERVICE_TOKEN");
     const visitId = await waitingServiceVisitId(client);
     const brief = await fetch(`${floorUrl}/station-runs/${visitId}/brief`, { headers: { authorization: `Bearer ${floorToken}` }, signal: AbortSignal.timeout(WAIT_MS) });
 
@@ -266,13 +249,13 @@ describe("studioCommand", () => {
   });
 
   it("answers the page's floor.connection with the url and token it printed", async () => {
-    const { out, shell } = collected();
-    const { fragment, origin } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open"], shell);
+    const dir = collectionOnDisk(WORKER_COLLECTION);
+    const { fragment, origin } = await startedStudio([dir, "--no-open"], collected().shell);
     const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
 
     await client.next();
     client.send({ id: "c1", type: "floor.connection" });
 
-    expect(await client.next()).toEqual({ id: "c1", type: "result", result: { url: printedExport(out, "FLOOR_API_URL"), token: printedExport(out, "FLOOR_SERVICE_TOKEN") } });
+    expect(await client.next()).toEqual({ id: "c1", type: "result", result: { url: printedExport(dir, "FLOOR_API_URL"), token: printedExport(dir, "FLOOR_SERVICE_TOKEN") } });
   });
 });
