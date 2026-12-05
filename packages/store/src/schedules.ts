@@ -2,12 +2,12 @@
 import { CronExpressionParser } from "cron-parser";
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import type { DefinitionCatalog, PutResult } from "./definitions.js";
-import type { EventStore, FloorEvent } from "./events.js";
+import type { EventQueue, FloorEvent } from "./events.js";
 import type { ScheduleBody } from "./types.js";
 
 export interface SchedulesStoreDeps {
   definitions: DefinitionCatalog;
-  events: EventStore;
+  events: EventQueue;
   now: () => Date;
 }
 

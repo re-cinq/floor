@@ -160,3 +160,32 @@ describeOnEachStore("RecordsStore.latest", ({ records }) => {
   });
 }, { needs: ["records"] });
 
+describeOnEachStore("RecordsStore.pricedCallExists", ({ records }) => {
+  it("answers false for a visit with no llm_call record", async () => {
+    await records().append(VISIT_A, [{ kind: "log", body: { line: "hello" }, occurredAt: FIXED_AT }]);
+
+    expect(await records().pricedCallExists(VISIT_A)).toEqual(false);
+  });
+
+  it.each([
+    { situation: "no costUsd", body: { usage: { input_tokens: 1 } } },
+    { situation: "a null costUsd", body: { costUsd: null, usage: { input_tokens: 1 } } },
+  ])("answers false for an llm_call with $situation", async ({ body }) => {
+    await records().append(VISIT_A, [{ kind: "llm_call", body, occurredAt: FIXED_AT }]);
+
+    expect(await records().pricedCallExists(VISIT_A)).toEqual(false);
+  });
+
+  it("answers true for an llm_call with costUsd 0", async () => {
+    await records().append(VISIT_A, [{ kind: "llm_call", body: { costUsd: 0 }, occurredAt: FIXED_AT }]);
+
+    expect(await records().pricedCallExists(VISIT_A)).toEqual(true);
+  });
+
+  it("answers false for visit a when only visit b has a priced llm_call", async () => {
+    await records().append(VISIT_B, [{ kind: "llm_call", body: { costUsd: 1 }, occurredAt: FIXED_AT }]);
+
+    expect(await records().pricedCallExists(VISIT_A)).toEqual(false);
+  });
+}, { needs: ["records"] });
+

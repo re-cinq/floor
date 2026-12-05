@@ -84,8 +84,8 @@ type SeriesSnapshot = Omit<RunMetrics, keyof CountSnapshot>;
 
 async function seriesSnapshot(client: Queryable): Promise<SeriesSnapshot> {
   const [runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, claimLatencies, costs, missingCost] = await Promise.all([
-    countSeries(client, `select line_id, coalesce(repo, '') as repo, count(*)::text as count from assembly_runs group by line_id, repo order by line_id, repo`, ["line_id", "repo"]),
-    countSeries(client, `select line_id, outcome, count(*)::text as count from assembly_runs where outcome is not null group by line_id, outcome order by line_id, outcome`, ["line_id", "outcome"]),
+    countSeries(client, `select line_id, coalesce(repo, '') as repo, count(*)::text as count from assembly_runs group by line_id, repo order by line_id collate "C", repo collate "C"`, ["line_id", "repo"]),
+    countSeries(client, `select line_id, outcome, count(*)::text as count from assembly_runs where outcome is not null group by line_id, outcome order by line_id collate "C", outcome collate "C"`, ["line_id", "outcome"]),
     countSeries(client, visitCounts(STARTED_LABELS, ""), STARTED_LABELS),
     countSeries(client, visitCounts(FINISHED_LABELS, "where sr.finished_at is not null and sr.outcome is not null"), FINISHED_LABELS),
     histogram(client, SETTLED_RUNS, ["line_id", "outcome"], RUN_DURATION_BOUNDS),
@@ -106,32 +106,39 @@ const FINISHED_VISITS = `select ar.line_id, sr.node_id, sr.outcome, extract(epoc
   from station_runs sr join assembly_runs ar on ar.id = sr.assembly_run_id
   where sr.finished_at is not null and sr.outcome is not null`;
 
-const STARTED_LABELS = ["line_id", "node_id", "kind", "repo"];
-const FINISHED_LABELS = ["line_id", "node_id", "outcome", "kind", "repo"];
+export const STARTED_LABELS = ["line_id", "node_id", "kind", "repo"];
+export const FINISHED_LABELS = ["line_id", "node_id", "outcome", "kind", "repo"];
+/** The kind a visit counts under when its node has no station definition. */
+export const NO_STATION_KIND = "none";
 
 /** Visits counted by line, station, the station's kind (agent, service, human) and the run's repository: what a board needs to show work by kind and by repository. A node with no station definition (a marker) counts as kind `none`. Stations whose bodies are identical share a hash, so the definitions are taken once per hash, or each would count the visit again. */
 function visitCounts(labelNames: string[], where: string): string {
   return `select ${labelNames.join(", ")}, count(*)::text as count from (
-      select ar.line_id, sr.node_id, sr.outcome, coalesce(d.kind, 'none') as kind, coalesce(ar.repo, '') as repo
+      select ar.line_id, sr.node_id, sr.outcome, coalesce(d.kind, '${NO_STATION_KIND}') as kind, coalesce(ar.repo, '') as repo
       from station_runs sr
       join assembly_runs ar on ar.id = sr.assembly_run_id
       left join (select distinct on (hash) hash, body->>'kind' as kind from definitions where kind = 'station') d on d.hash = sr.station_hash
       ${where}
     ) visits
-    group by ${labelNames.join(", ")} order by ${labelNames.join(", ")}`;
+    group by ${labelNames.join(", ")} order by ${byCodePoint(labelNames)}`;
+}
+
+/** An ORDER BY list that sorts the named columns by code point, the order the memory store sorts label values in. */
+function byCodePoint(columns: string[]): string {
+  return columns.map((column) => `${column} collate "C"`).join(", ");
 }
 
 /** Visits that were a revisit of their node: the loop went round again. */
 const REVISITS = `select ar.line_id, sr.node_id, count(*)::text as count
   from station_runs sr join assembly_runs ar on ar.id = sr.assembly_run_id
-  where sr.iteration > 1 group by ar.line_id, sr.node_id order by ar.line_id, sr.node_id`;
+  where sr.iteration > 1 group by ar.line_id, sr.node_id order by ar.line_id collate "C", sr.node_id collate "C"`;
 
 const ACKED_EVENTS = `select extract(epoch from claimed_at - not_before)::float8 as seconds
   from events where acked_at is not null and claimed_at is not null`;
 
 async function settledRunCounts(client: Queryable): Promise<OutcomeCount[]> {
   const { rows } = await client.query<{ outcome: string; count: string }>(
-    `select outcome, count(*) as count from assembly_runs where outcome is not null group by outcome`,
+    `select outcome, count(*) as count from assembly_runs where outcome is not null group by outcome order by outcome collate "C"`,
   );
 
   return rows.map((row) => ({ outcome: row.outcome, count: Number(row.count) }));
@@ -162,11 +169,12 @@ export interface HistogramRow extends Record<string, string | number> {
 export async function histogram(client: Queryable, sample: string, labelNames: string[], bounds: number[]): Promise<HistogramSeries[]> {
   const labels = labelNames.length ? `${labelNames.join(", ")},` : "";
   const grouping = labelNames.length ? `${labelNames.join(", ")}, bucket` : "bucket";
+  const ordering = [byCodePoint(labelNames), "bucket"].filter(Boolean).join(", ");
   const { rows } = await client.query<HistogramRow>(
     `with sample as (${sample})
      select ${labels} ($1::int - width_bucket(-seconds, $2::float8[])) as bucket, count(*)::text as count, sum(seconds)::float8 as sum
        from sample
-      group by ${grouping} order by ${grouping}`,
+      group by ${grouping} order by ${ordering}`,
     [bounds.length, bounds.map((bound) => -bound).reverse()],
   );
 

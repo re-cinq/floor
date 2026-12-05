@@ -31,7 +31,14 @@ export interface CostsStoreDeps {
   connection: Pool | PoolClient;
 }
 
-export class CostsStore {
+/** What the cost rollups read through: the Postgres ledger sums in SQL, the in-memory one folds the runs' records. */
+export interface CostLedger {
+  summary(filter: CostsFilter, groupBy: CostsGroupBy): Promise<CostsRow[]>;
+  /** What one run cost, or null when nothing was counted for it. */
+  ofRun(runId: string): Promise<CostsRow | null>;
+}
+
+export class CostsStore implements CostLedger {
   constructor(private readonly deps: CostsStoreDeps) {}
 
   async summary(filter: CostsFilter, groupBy: CostsGroupBy): Promise<CostsRow[]> {
@@ -41,12 +48,14 @@ export class CostsStore {
     return rows.map(toCostsRow);
   }
 
-  /** What one run cost, or null when nothing was counted for it. */
   async ofRun(runId: string): Promise<CostsRow | null> {
-    const rows = await this.summary({ runId }, "run");
-
-    return rows.find(wasCounted) ?? null;
+    return costOfRun(await this.summary({ runId }, "run"));
   }
+}
+
+/** The row of a summary grouped by run that counted something, or null: a run whose visits called no model has a row of zeros, which is no cost. */
+export function costOfRun(rowsByRun: CostsRow[]): CostsRow | null {
+  return rowsByRun.find(wasCounted) ?? null;
 }
 
 function wasCounted(row: CostsRow): boolean {
@@ -98,7 +107,7 @@ function byVisit(scope: string): string {
 `;
 }
 
-// A record's models are taken one by one only when they account for its cost: where the record has a cost and no model has one, the cost is the record's, and splitting it would lose it.
+// A record's models are taken one by one only when they account for its cost: where the record has a cost and no model has one, the cost is the record's, and splitting it would lose it. The in-memory twin is namesModels in llm-call.ts.
 const NAMES_MODELS = `jsonb_typeof(body->'models') = 'object' and body->'models' <> '{}'::jsonb
       and (body->>'costUsd' is null or jsonb_path_exists(body->'models', '$.*.cost_usd'))`;
 
@@ -120,7 +129,7 @@ function byModel(scope: string): string {
 }
 
 /** A millionth of a dollar. An agent reports its cost as a fraction a machine cannot write exactly, and a sum of those ends in noise. */
-const COST_DECIMALS = 6;
+export const COST_DECIMALS = 6;
 
 const MISSING_COST = "agent_definition_hash is not null and report is not null and cost_usd is null";
 
@@ -141,12 +150,12 @@ function summarySql(where: string, groupBy: CostsGroupBy): string {
       count(distinct station_run_id) as visits,
       count(distinct station_run_id) filter (where ${MISSING_COST}) as visits_missing_cost,
       array(
-        select distinct unpriced.model from unpriced join visits grouped using (station_run_id)
+        select distinct unpriced.model collate "C" from unpriced join visits grouped using (station_run_id)
         where grouped.key is not distinct from visits.key order by 1
       ) as unpriced
     from visits
     group by key
-    order by key
+    order by key collate "C"
   `;
 }
 
@@ -217,16 +226,18 @@ const BY_MODEL = byModel("");
 
 const SERIES_SQL = `
   with ${BY_MODEL}
-  select ar.line_id, sr.node_id, coalesce(lt.model, sr.input->'agentSettings'->>'model', '') as model, coalesce(ar.repo, '') as repo,
-    round(coalesce(sum(lt.cost_usd), 0), ${COST_DECIMALS}) as cost_usd,
-    coalesce(sum(lt.tokens_in), 0) as tokens_in,
-    coalesce(sum(lt.tokens_cache_read), 0) as tokens_cache_read,
-    coalesce(sum(lt.tokens_out), 0) as tokens_out
-  from station_runs sr
-  join assembly_runs ar on ar.id = sr.assembly_run_id
-  join totals lt on lt.station_run_id = sr.station_run_id
-  group by 1, 2, 3, 4
-  order by 1, 2, 3, 4
+  select * from (
+    select ar.line_id, sr.node_id, coalesce(lt.model, sr.input->'agentSettings'->>'model', '') as model, coalesce(ar.repo, '') as repo,
+      round(coalesce(sum(lt.cost_usd), 0), ${COST_DECIMALS}) as cost_usd,
+      coalesce(sum(lt.tokens_in), 0) as tokens_in,
+      coalesce(sum(lt.tokens_cache_read), 0) as tokens_cache_read,
+      coalesce(sum(lt.tokens_out), 0) as tokens_out
+    from station_runs sr
+    join assembly_runs ar on ar.id = sr.assembly_run_id
+    join totals lt on lt.station_run_id = sr.station_run_id
+    group by 1, 2, 3, 4
+  ) series
+  order by line_id collate "C", node_id collate "C", model collate "C", repo collate "C"
 `;
 
 export async function costSeries(client: Queryable): Promise<CostSeriesRow[]> {
@@ -261,7 +272,7 @@ export async function missingCostByLine(client: Queryable): Promise<MissingCostC
     left join totals lt on lt.station_run_id = sr.station_run_id
     where sr.agent_definition_hash is not null and sr.report is not null and lt.cost_usd is null
       and exists (select 1 from station_run_records r where r.station_run_id = sr.station_run_id and r.kind = 'llm_call')
-    group by ar.line_id order by ar.line_id
+    group by ar.line_id order by ar.line_id collate "C"
   `);
 
   return rows.map((row) => ({ lineId: row.line_id!, count: Number(row.count) }));
