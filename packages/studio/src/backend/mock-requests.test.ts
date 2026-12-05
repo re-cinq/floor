@@ -20,7 +20,9 @@ const MOCKED_RESULT = {
 };
 const BAD_MODE_REPLY = JSON.stringify({ produced: { review_mode: "per_file" }, files: { evidence: '{"ok":true}' } });
 
-function installHarness(setup: Pick<TestRunSetup, "context">, name: HarnessName, replies: string[]): { bin: string; spool: string } {
+type Reply = string | { exitCode: number; stderr: string };
+
+function installHarness(setup: Pick<TestRunSetup, "context">, name: HarnessName, replies: Reply[]): { bin: string; spool: string } {
   const scratch = scratchOf(setup);
   const bin = join(scratch, `${name}-bin`);
   const spool = join(scratch, `${name}-spool`);
@@ -29,7 +31,7 @@ function installHarness(setup: Pick<TestRunSetup, "context">, name: HarnessName,
 
   mkdirSync(bin);
   mkdirSync(spool);
-  replies.forEach((text, index) => writeFileSync(join(spool, `reply-${index === lastIndex ? "last" : index + 1}`), name === "claude" ? `${JSON.stringify({ type: "result", result: text })}\n` : text));
+  replies.forEach((reply, index) => writeReply(spool, index === lastIndex ? "last" : String(index + 1), name, reply));
   writeFileSync(
     join(bin, name),
     `#!/bin/sh
@@ -46,12 +48,39 @@ while [ $# -gt 0 ]; do
 done
 reply="$spool/reply-$count"
 [ -f "$reply" ] || reply="$spool/reply-last"
+if [ -f "$reply.code" ]; then
+  cat "$reply.stderr" >&2
+  exit $(cat "$reply.code")
+fi
 ${deliver}
 `,
     { mode: 0o755 },
   );
 
   return { bin, spool };
+}
+
+function writeReply(spool: string, suffix: string, name: HarnessName, reply: Reply): void {
+  const file = join(spool, `reply-${suffix}`);
+
+  if (typeof reply !== "string") {
+    writeFileSync(file, "");
+    writeFileSync(`${file}.code`, String(reply.exitCode));
+    writeFileSync(`${file}.stderr`, reply.stderr);
+
+    return;
+  }
+
+  writeFileSync(file, name === "claude" ? `${JSON.stringify({ type: "result", result: reply })}\n` : reply);
+}
+
+function installUnrunnableClaude(setup: Pick<TestRunSetup, "context">): string {
+  const bin = join(scratchOf(setup), "unrunnable-bin");
+
+  mkdirSync(bin);
+  writeFileSync(join(bin, "claude"), "#!/nonexistent\n", { mode: 0o755 });
+
+  return bin;
 }
 
 function scratchOf({ context }: Pick<TestRunSetup, "context">): string {
@@ -182,6 +211,32 @@ describe("test.mock", () => {
       const frame = await mockOf(onPath(setup.context, bin), session, WAITING_VISIT, "changes_requested");
 
       expect(frame).toEqual(MOCKED_RESULT);
+    });
+  });
+
+  it("is refused with the exit code and stderr when claude exits 1 printing not logged in, without a retry", async () => {
+    await withMockableReviewLoop(async (setup, session) => {
+      const { bin, spool } = installHarness(setup, "claude", [{ exitCode: 1, stderr: "not logged in" }]);
+      const frame = await mockOf(onPath(setup.context, bin), session, WAITING_VISIT, "changes_requested");
+
+      expect({ frame, retried: existsSync(join(spool, "argv-2")) }).toEqual({ frame: refusedWith("claude ended with exit code 1: not logged in"), retried: false });
+    });
+  });
+
+  it("is refused with codex wrote no reply when codex exits 0 without a reply file, without a retry", async () => {
+    await withMockableReviewLoop(async (setup, session) => {
+      const { bin, spool } = installHarness(setup, "codex", [{ exitCode: 0, stderr: "" }]);
+      const frame = await mockOf(onPath(setup.context, bin), session, WAITING_VISIT, "changes_requested");
+
+      expect({ frame, retried: existsSync(join(spool, "argv-2")) }).toEqual({ frame: refusedWith("codex wrote no reply"), retried: false });
+    });
+  });
+
+  it("is refused with could not start claude when the claude file on PATH has a missing interpreter", async () => {
+    await withMockableReviewLoop(async (setup, session) => {
+      const frame = await mockOf(onPath(setup.context, installUnrunnableClaude(setup)), session, WAITING_VISIT, "changes_requested");
+
+      expect(frame).toEqual(refusedWith("could not start claude: spawn claude ENOENT"));
     });
   });
 });

@@ -1,5 +1,5 @@
 // The requests that name the agent CLI on this machine and ask it to make up the answer of a waiting visit.
-import { accessSync, constants } from "node:fs";
+import { accessSync, constants, existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { runProcess } from "@floor/agent-runner";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { Request, RunLine } from "../protocol.js";
 import { harnessOn, type Harness } from "../run/harness.js";
-import { mockAnswerOf } from "../run/mock-answer.js";
+import { mockAnswerOf, type MockAnswer } from "../run/mock-answer.js";
 import { mockCommandOf } from "../run/mock-command.js";
 import { mockPromptOf } from "../run/mock-prompt.js";
 import { lastResultLine } from "../run/result-line.js";
@@ -47,9 +47,9 @@ export const testMockHandler: Handler<TestMockRequest> = {
     const first = mockAnswerOf(await replyOf(context, harness, prompt), action);
     const answer = "refusal" in first ? mockAnswerOf(await replyOf(context, harness, `${prompt}\n\nYour last reply was refused: ${first.refusal}`), action) : first;
 
-    enforce(!("refusal" in answer), "refusal" in answer ? answer.refusal : "");
+    const { produced, files } = enforceAnswer(answer);
 
-    return { outcome, produced: answer.produced, files: answer.files };
+    return { outcome, produced, files };
   },
 };
 
@@ -76,10 +76,31 @@ async function replyOf(context: StudioContext, harness: Harness, prompt: string)
     const running = runProcess({ command: mockCommandOf(harness, prompt, replyFile), folder, env: context.runEnv }, (line) => lines.push(line));
     const timer = setTimeout(running.cancel, MOCK_TIMEOUT_MS);
 
-    await running.done.finally(() => clearTimeout(timer));
+    const ending = await running.done.finally(() => clearTimeout(timer));
 
-    return harness === "claude" ? (lastResultLine(lines)?.result ?? "") : await readFile(replyFile, "utf8");
+    enforce(!ending.error, ending.error ?? "");
+    enforce(ending.exitCode === 0, `${harness} ended with exit code ${ending.exitCode}: ${stderrOf(lines)}`);
+
+    return harness === "claude" ? (lastResultLine(lines)?.result ?? "") : await codexReplyIn(replyFile);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+}
+
+function stderrOf(lines: RunLine[]): string {
+  return lines.filter((line) => line.stream === "stderr").map((line) => line.text).join("\n");
+}
+
+async function codexReplyIn(replyFile: string): Promise<string> {
+  enforce(existsSync(replyFile), "codex wrote no reply");
+
+  return readFile(replyFile, "utf8");
+}
+
+function enforceAnswer(answer: MockAnswer): Extract<MockAnswer, { produced: unknown }> {
+  if ("refusal" in answer) {
+    throw new Error(answer.refusal);
+  }
+
+  return answer;
 }

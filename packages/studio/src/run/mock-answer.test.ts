@@ -36,6 +36,12 @@ describe("mockAnswerOf", () => {
     });
   });
 
+  it("refuses review_mode per_file before the missing test_evidence", () => {
+    const reply = JSON.stringify({ produced: { review_mode: "per_file" }, files: {} });
+
+    expect(mockAnswerOf(reply, action)).toEqual({ refusal: "review_mode cannot be per_file: allowed links_only, whole_diff" });
+  });
+
   it("refuses a test_evidence text that is not JSON", () => {
     const reply = JSON.stringify({ produced: { review_mode: "whole_diff" }, files: { test_evidence: "all green" } });
 
