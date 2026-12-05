@@ -82,6 +82,12 @@ describe("floor.blob", () => {
     expect(answer).toMatchObject({ id: "b1", type: "refused", reason: expect.stringMatching(/^the test floor refused the blob: 4\d\d /) });
   });
 
+  it("refuses with cannot reach the test floor when nothing listens at the floor url", async () => {
+    const answer = await answerFrame(JSON.stringify({ id: "b1", type: "floor.blob", source: { text: "{}" } }), { ...IDLE_CONTEXT, floorConnection: { url: "http://127.0.0.1:1", token: SERVICE_TOKEN } });
+
+    expect(answer).toMatchObject({ id: "b1", type: "refused", reason: expect.stringMatching(/^cannot reach the test floor at http:\/\/127\.0\.0\.1:1: /) });
+  });
+
   it("answers the sha256 hash of the text and the floor serves that text back when text is given", async () => {
     const text = '{"passed": 3}';
 

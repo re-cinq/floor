@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shownOf, type Produced, type ReportField, type Sides } from "./stand-in-report";
 import type { Answer } from "./use-answer";
 import type { TestRunControls } from "./use-test-run";
@@ -28,13 +28,14 @@ export function blobSourcesOf(fields: ReportField[], sides: Sides, entered: Prod
 }
 
 export function useBlobHashes(fields: ReportField[], { sides, entered, picked }: Pick<Answer, "sides" | "entered" | "picked">, storeBlob: StoreBlob | undefined): BlobHashes {
+  const storedPaths = useRef(new Map<string, Promise<string>>());
   const [latest, setLatest] = useState<{ sourcesKey: string; result: BlobHashes }>();
   const sources = blobSourcesOf(fields, sides, entered, picked);
   const sourcesKey = JSON.stringify(sources);
 
   useEffect(() => {
     let isCurrent = true;
-    void settledOf(sources, storeBlob).then((settled) => {
+    void settledOf(sources, storeBlob, storedPaths.current).then((settled) => {
       if (isCurrent) setLatest({ sourcesKey, result: blobHashesOf(settled) });
     });
 
@@ -55,9 +56,17 @@ function blobHashesOf(settled: Settled[]): BlobHashes {
   };
 }
 
-async function settledOf({ pasted, onDisk }: BlobSources, storeBlob: StoreBlob | undefined): Promise<Settled[]> {
+async function settledOf({ pasted, onDisk }: BlobSources, storeBlob: StoreBlob | undefined, storedPaths: Map<string, Promise<string>>): Promise<Settled[]> {
   const fromPasted = Object.entries(pasted).map(async ([name, text]): Promise<Settled> => ({ name, hash: await blobHashOfText(text) }));
-  const fromDisk = Object.entries(onDisk).map(([name, path]) => storeBlob?.({ path }).then(({ hash }): Settled => ({ name, hash }), (reason: Error): Settled => ({ name, refusal: `${name}: ${reason.message}` })));
+
+  const storedOnce = (path: string): Promise<string> | undefined => {
+    const stored = storedPaths.get(path) ?? storeBlob?.({ path }).then(({ hash }) => hash);
+    if (stored) storedPaths.set(path, stored);
+
+    return stored;
+  };
+
+  const fromDisk = Object.entries(onDisk).map(([name, path]) => storedOnce(path)?.then((hash): Settled => ({ name, hash }), (reason: Error): Settled => ({ name, refusal: `${name}: ${reason.message}` })));
   const settled = await Promise.all([...fromPasted, ...fromDisk]);
 
   return settled.filter((result) => result !== undefined);
