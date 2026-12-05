@@ -17,6 +17,12 @@ describe("promptParameters", () => {
     expect(promptParameters(needs, [])).toEqual({ plan_path: "/workspace/plan.md" });
   });
 
+  it("gives a file need its path under the given workspace root", () => {
+    const needs = [{ name: "issue", kind: "file" as const, path: "in/issue.json", url: "http://floor/blobs/sha256-a" }];
+
+    expect(promptParameters(needs, [], "/tmp/w")).toEqual({ issue_path: "/tmp/w/in/issue.json" });
+  });
+
   it("gives a git need the path it was cloned to", () => {
     const needs = [{ name: "workspace", kind: "git" as const, path: "repo", repoUrl: "https://github.com/re-cinq/lore", ref: "main", access: "read" as const }];
 
