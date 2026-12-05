@@ -8,6 +8,7 @@ export interface LocalAgentsSettings {
   clusterId: string;
   root: string;
   permission: "acceptEdits" | "bypass";
+  gitAndGh: boolean;
   checkouts: Record<string, string>;
 }
 
@@ -21,6 +22,7 @@ export function localAgentsSettingsFrom(
     clusterId: given(env, "FLOOR_CLUSTER_ID") ?? "local",
     root: resolve(cwd, given(env, "FLOOR_LOCAL_AGENTS_ROOT") ?? ".floor-agents"),
     permission: permissionFrom(given(env, "FLOOR_LOCAL_AGENTS_PERMISSION") ?? "acceptEdits"),
+    gitAndGh: gitAndGhFrom(given(env, "FLOOR_LOCAL_AGENTS_GIT_AND_GH") ?? "0"),
     checkouts: checkoutsFrom(env.FLOOR_LOCAL_CHECKOUTS ?? "", cwd),
   };
 }
@@ -53,6 +55,12 @@ function permissionFrom(raw: string): LocalAgentsSettings["permission"] {
   );
 
   return raw;
+}
+
+function gitAndGhFrom(raw: string): boolean {
+  enforce(raw === "1" || raw === "0", `FLOOR_LOCAL_AGENTS_GIT_AND_GH must be 1 or 0, got "${raw}"`);
+
+  return raw === "1";
 }
 
 function given(env: Record<string, string | undefined>, name: string): string | undefined {

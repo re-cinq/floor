@@ -14,12 +14,12 @@ export interface LocalAgentsDeps {
 }
 
 export function runLocalAgents({ floor, settings, timings, sleep, running, onError }: LocalAgentsDeps): Promise<void> {
-  const { clusterId, floorUrl, root, permission, checkouts } = settings;
+  const { clusterId, floorUrl, root, permission, gitAndGh, checkouts } = settings;
 
   return runClaimLoop({
     floor,
     clusterId,
-    launcher: new LocalCliLauncher({ root, permission, checkoutOf: (repoUrl) => checkouts[repoUrl] }),
+    launcher: new LocalCliLauncher({ root, permission, gitAndGh, checkoutOf: (repoUrl) => checkouts[repoUrl] }),
     tags: ["kind:agent", `cluster:${clusterId}`],
     endedVisits: {
       failEnded: ({ visitId, token, reason }) => createVisitClient({ url: floorUrl, token: visitToken(token), visitId }).failEnded(reason),

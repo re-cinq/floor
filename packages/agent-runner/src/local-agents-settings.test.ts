@@ -29,6 +29,25 @@ describe("localAgentsSettingsFrom", () => {
     );
   });
 
+  it('throws when FLOOR_LOCAL_AGENTS_GIT_AND_GH is "yes"', () => {
+    const env = { ...requiredEnv, FLOOR_LOCAL_AGENTS_GIT_AND_GH: "yes" };
+
+    expect(() => localAgentsSettingsFrom(env, cwd)).toThrow(
+      new Error('FLOOR_LOCAL_AGENTS_GIT_AND_GH must be 1 or 0, got "yes"'),
+    );
+  });
+
+  it.each([
+    { given: "1", value: "1", gitAndGh: true },
+    { given: "0", value: "0", gitAndGh: false },
+    { given: "empty", value: "", gitAndGh: false },
+    { given: "unset", value: undefined, gitAndGh: false },
+  ])("returns gitAndGh $gitAndGh when FLOOR_LOCAL_AGENTS_GIT_AND_GH is $given", ({ value, gitAndGh }) => {
+    const env = { ...requiredEnv, FLOOR_LOCAL_AGENTS_GIT_AND_GH: value };
+
+    expect(localAgentsSettingsFrom(env, cwd).gitAndGh).toEqual(gitAndGh);
+  });
+
   it.each(["nourl", "=/x", "https://github.com/acme/app="])(
     'throws when FLOOR_LOCAL_CHECKOUTS entry is "%s"',
     (entry) => {
@@ -48,6 +67,7 @@ describe("localAgentsSettingsFrom", () => {
       root: "/work/.floor-agents",
       permission: "acceptEdits",
       checkouts: {},
+      gitAndGh: false,
     });
   });
 
@@ -67,6 +87,7 @@ describe("localAgentsSettingsFrom", () => {
       root: "/work/.floor-agents",
       permission: "acceptEdits",
       checkouts: {},
+      gitAndGh: false,
     });
   });
 
@@ -76,6 +97,7 @@ describe("localAgentsSettingsFrom", () => {
       FLOOR_CLUSTER_ID: "laptop",
       FLOOR_LOCAL_AGENTS_ROOT: "agents",
       FLOOR_LOCAL_AGENTS_PERMISSION: "bypass",
+      FLOOR_LOCAL_AGENTS_GIT_AND_GH: "1",
       FLOOR_LOCAL_CHECKOUTS:
         " https://github.com/acme/app=/srv/app , https://github.com/acme/lib=code/lib ,",
     };
@@ -90,6 +112,7 @@ describe("localAgentsSettingsFrom", () => {
         "https://github.com/acme/app": "/srv/app",
         "https://github.com/acme/lib": "/work/code/lib",
       },
+      gitAndGh: true,
     });
   });
 

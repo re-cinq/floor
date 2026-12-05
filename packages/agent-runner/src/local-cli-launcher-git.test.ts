@@ -93,6 +93,45 @@ describe("LocalCliLauncher with git needs", () => {
     expect(existsSync(notesPath) ? readFileSync(notesPath, "utf8") : undefined).toEqual("# Notes");
   });
 
+  const seenFlags = (flag: string): string[] => {
+    const { argv } = bodies()[0] as { argv: string[] };
+
+    return argv.flatMap((arg, index) => (arg === flag ? [argv[index + 1]] : []));
+  };
+
+  it("runs the CLI with --add-dir <checkout> when the need repo is linked", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+    const checkout = checkoutWith();
+
+    await launch("v1", briefWith({ needs: repoNeed() }));
+    await endPosted();
+
+    expect(seenFlags("--add-dir")).toEqual([checkout]);
+  });
+
+  it("runs the CLI with no --add-dir when the visit has no git need", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+
+    await launch("v1", briefWith());
+    await endPosted();
+
+    expect(seenFlags("--add-dir")).toEqual([]);
+  });
+
+  it.each([
+    { gitAndGh: true, allowedTools: ["Bash(git:*)", "Bash(gh:*)"] },
+    { gitAndGh: false, allowedTools: [] },
+  ])("runs the CLI with allowed tools $allowedTools when gitAndGh is $gitAndGh", async ({ gitAndGh, allowedTools }) => {
+    installFakeClaude({ printsWhatItSaw: true });
+    harness.gitAndGh = gitAndGh;
+    harness.useLauncher("acceptEdits");
+
+    await launch("v1", briefWith());
+    await endPosted();
+
+    expect(seenFlags("--allowedTools")).toEqual(allowedTools);
+  });
+
   it("gives the CLI the prompt Work in <root>/v1/repo when the prompt is Work in {repo_path} and the need repo is at repo", async () => {
     installFakeClaude({ printsWhatItSaw: true });
     checkoutWith();
