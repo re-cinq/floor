@@ -3,7 +3,7 @@ import type { LineBody, StationBody } from "@re-cinq/floor-contracts";
 import { runCost } from "./run-cost.js";
 import { edgeTaken } from "./run-edge.js";
 import { runOutcome } from "./run-outcome.js";
-import type { RunLine } from "./run-process.js";
+import type { RunLine } from "../protocol.js";
 import { producesFound, valuesStated } from "./run-produces.js";
 import type { RunEnding } from "./run-records.js";
 

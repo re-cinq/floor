@@ -1,4 +1,5 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": { "emitDeclarationOnly": true },
   "exclude": ["src/**/*.test.ts", "src/**/*.fixtures.ts"]
 }

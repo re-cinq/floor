@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { prepareWorkspace } from "../run/prepare-workspace.js";
 import { blockerReasonOf } from "../run/run-preview.js";
-import { runProcess } from "../run/run-process.js";
+import { runProcess } from "@floor/agent-runner";
 import { appendLine, endRecord, type RunEnding, type RunRecord } from "../run/run-records.js";
 import { runResult } from "../run/run-result.js";
 import type { StudioContext } from "./requests.js";

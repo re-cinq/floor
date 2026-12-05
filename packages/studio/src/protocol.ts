@@ -2,7 +2,6 @@
 import { z } from "zod";
 import type { ItemKind, LineArgSpec, LineEdge, LineStart, StationKind } from "@re-cinq/floor-contracts";
 import type { NodeEvents, PromptPlaceholders } from "@re-cinq/floor-assembly-lines";
-import type { RunLine } from "./run/run-process.js";
 import type { RunEnding } from "./run/run-records.js";
 import type { RunPreview } from "./run/run-preview.js";
 import type { CollectionView, NodeNeed, NodeProduce } from "./view.js";
@@ -12,6 +11,8 @@ import type { TestRunListing, TestRunState } from "./test-run/test-run-state.js"
 import type { ReportAction, StandInAction } from "./test-run/stand-in-actions.js";
 import type { DispatchedVisit } from "./test-run/test-run-state.js";
 
+// One line of agent output; the private agent-runner declares the same shape.
+export type RunLine = { stream: "stdout" | "stderr"; text: string };
 export type { AgentUse, AgentView, CollectionView, LineView, NodeAgent, NodeNeed, NodeView, RefusedFile, ViewProblem } from "./view.js";
 
 /** Sent in the first frame of a socket, so a client built for another protocol can say so. */
@@ -20,6 +21,7 @@ export const PROTOCOL_VERSION = 1;
 const requestId = z.string().min(1).describe("Chosen by the client; the answer carries it.");
 
 const permissionSchema = z.enum(["acceptEdits", "bypass"]);
+export type Permission = z.infer<typeof permissionSchema>;
 
 export const collectionReadRequest = z.strictObject({ id: requestId, type: z.literal("collection.read") });
 

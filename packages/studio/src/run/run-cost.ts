@@ -1,6 +1,6 @@
 // Reads what an agent run cost and how long it took from the final "result" line of its stream-json transcript.
 import { lastResultLine } from "./result-line.js";
-import type { RunLine } from "./run-process.js";
+import type { RunLine } from "../protocol.js";
 
 export interface RunCost {
   costUsd?: number;

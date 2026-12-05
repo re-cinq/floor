@@ -153,7 +153,7 @@ jobs:
           cache: npm
       - run: ./scripts/release-version.sh v0.0.0
       - run: npm ci --ignore-scripts
-      - run: for package in $(./scripts/release-version.sh --list); do npm run build -w "${package}"; done
+      - run: npm run build:studio
       - run: node scripts/check-pack-list.mjs $(./scripts/release-version.sh --list)
       - run: for package in $(./scripts/release-version.sh --list); do (cd "${package}" && npm publish --dry-run --access public --ignore-scripts); done
 

@@ -56,11 +56,11 @@ When `dist/web` does not exist the page server answers a plain page saying the p
 
 ## The page
 
-`web/` holds the page: Vite, React and TypeScript, styled with plain CSS custom properties and CSS Modules in lore's look. The tokens are in `web/src/theme/theme.css`, the fonts are IBM Plex Sans and JetBrains Mono as local files, and the theme is light, dark or auto. It draws the assembly lines with [`@re-cinq/floor-graph`](../graph/README.md) and loads nothing from another host. Everything the page needs is bundled, so React, Vite and the test tools are devDependencies and the published package needs none of them at run time.
+`web/` holds the page: Vite, React and TypeScript, styled with plain CSS custom properties and CSS Modules in lore's look. The tokens are in `web/src/theme/theme.css`, the fonts are IBM Plex Sans and JetBrains Mono as local files, and the theme is light, dark or auto. It draws the assembly lines with [`@re-cinq/floor-graph`](../graph/README.md) and loads nothing from another host. Everything the page needs is bundled, so React, Vite and the test tools are devDependencies and the published package needs none of them at run time. The backend bundles the private `@floor/*` code it uses, such as running an agent's CLI (`@floor/agent-runner`), so the published package depends on no private package; `scripts/check-pack-list.mjs` refuses a release that would.
 
 | where | what |
 |---|---|
-| `npm run build -w @re-cinq/floor-studio` | `tsc` writes `dist` except `dist/web`, then `vite build` writes only `dist/web` (it empties that folder and nothing else), so the two steps do not depend on their order |
+| `npm run build:studio` (root) | Builds what Studio needs, `@floor/agent-runner` included, then Studio. In Studio, `tsc` writes only the `.d.ts` files, `vite.node.config.ts` bundles `cli`, `backend/index` and `protocol` into `dist`, and `vite build` writes only `dist/web` (it empties that folder and nothing else) |
 | `dist/web/index.html` | The built page, the one the command serves |
 | `npm run dev:web -w @re-cinq/floor-studio` | The Vite dev server with hot reload |
 | `npm run typecheck -w @re-cinq/floor-studio` | Checks `src` and `web` |

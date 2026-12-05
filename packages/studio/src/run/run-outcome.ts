@@ -2,7 +2,7 @@
 import { readAgentVerdict, requiredVerdict } from "@re-cinq/floor-assembly-lines";
 import type { StationBody } from "@re-cinq/floor-contracts";
 import { lastResultLine } from "./result-line.js";
-import type { RunLine } from "./run-process.js";
+import type { RunLine } from "../protocol.js";
 
 interface RunOutcomeInput {
   lines: RunLine[];

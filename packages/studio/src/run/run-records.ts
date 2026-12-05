@@ -1,6 +1,6 @@
 // What the backend remembers of each run: its transcript, how it ended, and its process while it runs.
 import type { LineEdge } from "@re-cinq/floor-contracts";
-import type { RunLine, RunningProcess } from "./run-process.js";
+import type { RunLine } from "../protocol.js";
 
 export interface RunEnding {
   exitCode: number | null;
@@ -26,8 +26,13 @@ export interface RunTranscript {
   ended?: RunEnding;
 }
 
+/** The running agent process, as far as a record needs it. */
+interface Cancellable {
+  cancel(): void;
+}
+
 export interface RunRecord extends RunTranscript {
-  process?: RunningProcess;
+  process?: Cancellable;
 }
 
 export function appendLine(record: RunRecord, line: RunLine): void {

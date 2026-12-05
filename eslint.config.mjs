@@ -30,6 +30,7 @@ export default tseslint.config(
           allowDefaultProject: [
             "*.mjs",
             "packages/*/vitest.config.ts",
+            "packages/*/vite.node.config.ts",
             "apps/*/vitest.config.ts",
           ],
           maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
@@ -131,7 +132,7 @@ export default tseslint.config(
 
   // A config file has no tsconfig of its own, so no strict-mode info reaches this type-aware rule.
   {
-    files: ["**/vitest.config.ts"],
+    files: ["**/vitest.config.ts", "**/vite.node.config.ts"],
     rules: { "@typescript-eslint/no-unnecessary-condition": "off" },
   },
 

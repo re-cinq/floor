@@ -1,7 +1,7 @@
 // What the visit inspector shows of one visit: the needs it was given.
 import type { BagEntry } from "./test-run-state.js";
 import type { GivenNeed, VisitDetail } from "../protocol.js";
-import type { RunLine } from "../run/run-process.js";
+import type { RunLine } from "../protocol.js";
 import type { ReportAction } from "./stand-in-actions.js";
 
 export const GIVEN_TEXT_LIMIT = 65_536;
