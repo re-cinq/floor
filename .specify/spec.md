@@ -20,7 +20,7 @@ Components:
 - Store and version assembly lines by content.
 - Accept events (`POST /events`), route each to start a new run or join the open run on its subject.
 - Replay visits to derive run status, bag, current node and cost; open the next visit and freeze its brief.
-- Dispatch work through a tagged queue that workers claim by offering tags (`FOR UPDATE SKIP LOCKED`).
+- Dispatch work through a tagged queue that workers claim by offering tags (`FOR UPDATE SKIP LOCKED`). ([validated by never claims the same row twice at once, even under concurrent callers (FOR UPDATE SKIP LOCKED)](packages/store/src/events.test.ts#L113))
 - Run agent stations in pods (briefs, turns, costs and files posted to a sink), service stations as functions, and human steps.
 - Sweep stuck or abandoned visits; issue short-lived git credentials to pods.
 - Live updates over a socket; CLI and client for authoring, linting and running pipelines.
@@ -45,7 +45,7 @@ Nine Postgres tables in `packages/store`, centred on assembly lines (definitions
 - No code of ours runs inside an agent pod.
 - A run's derived state is computed from its visits and never persisted.
 - Writing a report and advancing the walk happen in one transaction.
-- A run is one line; one line has many runs; one open run per subject.
+- A run is one line; one line has many runs; one open run per subject. ([validated by joins the open run already holding the subject, rather than starting a second one](packages/store/src/assembly-run-store.test.ts#L53))
 - Releases: a `vX.Y.Z` tag on a commit on `main` publishes the image, chart and npm packages after the CI gates rerun; npm versions are permanent.
 - The image carries no native-binding runtime dependency and is built for amd64 and arm64.
 
