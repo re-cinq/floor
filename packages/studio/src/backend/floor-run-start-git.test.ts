@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { realpathSync, symlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 import { visitsOf } from "./embedded-floor.fixtures.js";
@@ -82,16 +83,27 @@ describe("startFloorRun with git arguments", () => {
     });
   });
 
-  it("starts the run and maps the folder once when app and docs are given the same folder", async () => {
-    const shared = rig.checkoutNamed("app", "git@github.com:acme/app.git");
+  const symlinkBeside = (folder: string) => {
+    const link = join(dirname(folder), "docs-link");
+    symlinkSync(folder, link);
 
-    expect(await startedHolding(["app", "docs"], { app: shared, docs: shared })).toEqual({
+    return link;
+  };
+
+  it.each([
+    { writing: "the same folder as app", docsOf: (app: string) => app },
+    { writing: "the folder of app with a trailing slash", docsOf: (app: string) => `${app}/` },
+    { writing: "a symlink to the folder of app", docsOf: symlinkBeside },
+  ])("starts the run and maps the real path once when docs is $writing", async ({ docsOf }) => {
+    const app = rig.checkoutNamed("app", "git@github.com:acme/app.git");
+
+    expect(await startedHolding(["app", "docs"], { app, docs: docsOf(app) })).toEqual({
       repo: "github.com/acme/app",
       startItems: {
         app: { kind: "git", ref: "github.com/acme/app", by: "start" },
         docs: { kind: "git", ref: "github.com/acme/app", by: "start" },
       },
-      checkouts: { "https://github.com/acme/app": shared },
+      checkouts: { "https://github.com/acme/app": realpathSync(app) },
     });
   });
 

@@ -1,4 +1,5 @@
 // The git arguments of a started run: each entered checkout folder becomes the git start item of its repository, and the folders stay findable by that repository's https url.
+import { realpath } from "node:fs/promises";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { Item } from "@re-cinq/floor-contracts";
 import { repoRefOfUrl, repoUrlOfCheckout } from "./checkout-repo-url.js";
@@ -11,7 +12,13 @@ export interface EnteredCheckout {
 
 export async function enteredCheckoutsOf(asked: Record<string, Item>): Promise<EnteredCheckout[]> {
   const gitArguments = Object.entries(asked).filter(([, entry]) => entry.kind === "git");
-  const checkouts = await Promise.all(gitArguments.map(async ([name, { ref: folder }]) => ({ name, folder, url: await repoUrlOfCheckout(folder) })));
+  const checkouts = await Promise.all(
+    gitArguments.map(async ([name, { ref: enteredFolder }]) => {
+      const folder = await realpath(enteredFolder).catch(() => enteredFolder);
+
+      return { name, folder, url: await repoUrlOfCheckout(folder) };
+    }),
+  );
 
   enforceNoTwoFoldersForOneUrl(checkouts);
 
