@@ -8,7 +8,7 @@ import { installFakeClaude } from "../backend/embedded-agents.fixtures.js";
 import { BRIEF_COLLECTION } from "../backend/floor-run-start.fixtures.js";
 import { STORE_FOLDER } from "../backend/store-folder.js";
 import { closeStarted } from "./studio-command.fixtures.js";
-import { answerOf, embeddedPage, emptyWorkspace, foldersIn, lastChangedState, refusalOfStart, runIdsOn, startedRun, waitingStateOf } from "./studio-command-floor-test-start.fixtures.js";
+import { answerOf, embeddedPage, emptyWorkspace, foldersIn, lastChangedState, refusalOfStart, runIdsOn, startedRun, stateWithStatusOf } from "./studio-command-floor-test-start.fixtures.js";
 
 const TEST_TIMEOUT_MS = 15000;
 const AGENT_CLAIM_TIMEOUT_MS = 20000;
@@ -81,7 +81,7 @@ describe("test.start on the embedded floor", () => {
 
     const { run, folder } = await startedRun(client, workspace);
 
-    const state = await waitingStateOf(client, run);
+    const state = await stateWithStatusOf(client, "waiting", run);
 
     expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: expect.objectContaining({ status: "waiting", lineId: "service-line", folder }), onFloor: true });
   }, TEST_TIMEOUT_MS);
@@ -90,7 +90,7 @@ describe("test.start on the embedded floor", () => {
     const { client, floor } = await embeddedPage();
     const { run } = await startedRun(client, emptyWorkspace());
 
-    await waitingStateOf(client, run);
+    await stateWithStatusOf(client, "waiting", run);
     client.send({ id: "r1", type: "test.read", run });
     const state = await answerOf(client, "r1");
 
