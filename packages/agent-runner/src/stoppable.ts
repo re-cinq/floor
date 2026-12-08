@@ -14,6 +14,12 @@ export function createStoppable(): Stoppable {
     running: () => isRunning,
     sleep: (delayMs) =>
       new Promise((resolve) => {
+        if (!isRunning) {
+          resolve();
+
+          return;
+        }
+
         const wake = (): void => {
           clearTimeout(timer);
           sleepers.delete(wake);
