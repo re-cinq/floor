@@ -1,8 +1,9 @@
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { blobHashOf } from "@re-cinq/floor-assembly-lines";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
+import { floorClientOf } from "../backend/floor-client.js";
 import { EVIDENCE_SERVICE_COLLECTION } from "../backend/test-run.fixtures.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
@@ -112,6 +113,35 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: missing } });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: evidence: the file ${missing} is not on disk`, runs: runsBefore });
+  }, TEST_TIMEOUT_MS);
+
+  it("refuses with the file's reason and starts no run when an agent file added to the line's folder after the source run has no image", async () => {
+    const { client, floor, dir } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+    const runsBefore = await runIdsOn(floor);
+
+    mkdirSync(join(dir, "service-line", "agents"));
+    writeFileSync(join(dir, "service-line", "agents", "spare.md"), "---\ntimeout_minutes: 10\n---\nHelp out.\n");
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits" });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({
+      answer: "refused: service-line/agents/spare.md: spare has no image, and a full agent definition needs a prompt, an image and timeout_minutes",
+      runs: runsBefore,
+    });
+  }, TEST_TIMEOUT_MS);
+
+  it("opens the replayed publish visit on the station as saved now when the publisher gained a produce after the source run", async () => {
+    const { client, floor, dir } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+    const linePath = join(dir, "service-line", "assembly-line.yaml");
+    const stationHashOf = async (runId: string): Promise<string | null | undefined> => (await floorClientOf(floor).stationRuns.list({ run: runId, node: "publish" })).at(-1)?.stationHash;
+
+    writeFileSync(linePath, readFileSync(linePath, "utf8").replace("    produces: []\n", "    produces:\n      - name: note\n        kind: value\n"));
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits" });
+    const replay = (await answerOf(client, "p1")) as { run: string };
+    await stateWithStatusOf(client, "waiting", replay.run);
+
+    expect(await stationHashOf(replay.run)).not.toEqual(await stationHashOf(run));
   }, TEST_TIMEOUT_MS);
 
   it("refuses with the node has no need and starts no run when a need is one its station does not declare", async () => {

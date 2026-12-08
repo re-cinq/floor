@@ -24,6 +24,10 @@ const visitStateOf = (id: string): VisitState => ({
   report: { outcome: "success" },
   openedAt: "2026-12-05T09:00:01.000Z",
 });
+const copiedWriteAndReview = [
+  { ...visitStateOf("001-write-1"), copiedFrom: "review-loop-20261205-090000" },
+  { ...visitStateOf("002-review-1"), copiedFrom: "review-loop-20261205-090000" },
+];
 const topic = { kind: "value", ref: "tides", by: "start" } as const;
 const givenOf = {folder: FOLDER, line: reviewLoopLine, run: runView(), bag: { topic }, visits: [] };
 
@@ -197,13 +201,19 @@ describe("floorRunStateOf", () => {
   });
 
   it("continues the labels after the copied visits, so a replay's own visit is 003-write-2 after 001-write-1 and 002-review-1", () => {
+    const visits = [visitView({ id: "7f3a9d21-0000-4000-8000-000000000003", nodeId: "write", iteration: 1 })];
+
+    expect(floorRunStateOf({ ...givenOf, copied: copiedWriteAndReview, visits }).visits).toMatchObject([{ label: "003-write-2" }]);
+  });
+
+  it("labels a replay's own write visit 003-write-3 when the floor restarted its iteration at 1 after two copied writes", () => {
     const copied = [
       { ...visitStateOf("001-write-1"), copiedFrom: "review-loop-20261205-090000" },
-      { ...visitStateOf("002-review-1"), copiedFrom: "review-loop-20261205-090000" },
+      { ...visitStateOf("002-write-2"), copiedFrom: "review-loop-20261205-090000" },
     ];
-    const visits = [visitView({ id: "7f3a9d21-0000-4000-8000-000000000003", nodeId: "write", iteration: 2 })];
+    const visits = [visitView({ id: "7f3a9d21-0000-4000-8000-000000000003", nodeId: "write", iteration: 1 })];
 
-    expect(floorRunStateOf({ ...givenOf, copied, visits }).visits).toMatchObject([{ label: "003-write-2" }]);
+    expect(floorRunStateOf({ ...givenOf, copied, visits }).visits).toMatchObject([{ label: "003-write-3" }]);
   });
 
   it("settles finished with both visits in opening order and the bag from start and from write when the run succeeded", () => {

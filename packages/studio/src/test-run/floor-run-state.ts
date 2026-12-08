@@ -35,7 +35,7 @@ export function startingFloorRunState({ line, folder }: Pick<FloorRun, "line" | 
 export function floorRunStateOf({ run, bag, visits: views, line, folder, copied = [] }: FloorRun): TestRunState {
   const visits = views.map((view, position) => ({
     ...visitStateOf(line, view),
-    label: visitFolderName(copied.length + position + 1, view.nodeId, view.iteration),
+    label: visitFolderName(copied.length + position + 1, view.nodeId, view.iteration + copied.filter(({ nodeId }) => nodeId === view.nodeId).length),
   }));
   const { outcome, reason } = run;
 
