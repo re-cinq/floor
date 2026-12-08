@@ -26,6 +26,8 @@ import type { RunRecord, RunTranscript } from "../run/run-records.js";
 export interface FollowedFloorRun {
   /** The latest state the watch of the floor's run heard; a running state without visits before the first. */
   state: TestRunState;
+  /** The floor connection the run was started on. */
+  floor: { url: string; token: string };
   stop(): void;
 }
 

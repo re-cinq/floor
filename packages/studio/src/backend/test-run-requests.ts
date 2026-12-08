@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { FolderListing } from "../folder-listing.js";
 import type { Request, VisitDetail } from "../protocol.js";
-import type { Handler, StudioContext } from "./requests.js";
+import type { FollowedFloorRun, Handler, StudioContext } from "./requests.js";
 import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
 import { replayRefusalOf } from "../test-run/replay-walk.js";
 import { enforceNeedsDeclared, fileNeedsOf } from "../test-run/replay-needs.js";
@@ -15,6 +15,7 @@ import { readPastRun } from "./past-test-run-state.js";
 import { rememberLastTest } from "./last-tests.js";
 import { enforceAbsolute, isFolder } from "./test-run-folder.js";
 import { readTestLine } from "./read-test-line.js";
+import { readFloorVisitDetail } from "./floor-visit-detail.js";
 import { readRunSummary } from "./test-run-timeline.js";
 import { SNAPSHOT_FOLDER, snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
@@ -139,11 +140,22 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
 
     const { nodeId } = enforceVisitIn(state, visit);
 
-    const [given, next, prompt, transcript, answerActions] = await Promise.all([readVisitGiven(state.folder, visit, state.bag ?? []), readVisitNext(state.folder, visit), readVisitPrompt(state.folder, visit), readVisitTranscript(state.folder, visit), answerActionsIn(state.folder, state.lineId, nodeId)]);
+    const followed = context.floorRuns.get(run);
 
-    return visitDetailOf({ visit, given, answerActions, next, prompt, transcript });
+    return followed ? floorVisitDetail(context, followed, state, { run, visit }) : sessionVisitDetail(state, visit, nodeId);
   },
 };
+
+// The embedded floor holds the visit; the line is the collection's, which is what that floor was started from.
+async function floorVisitDetail({ collectionDir }: StudioContext, { floor }: FollowedFloorRun, state: TestRunState, { run, visit }: { run: string; visit: string }): Promise<VisitDetail> {
+  return readFloorVisitDetail(floor, { runId: run, visitId: visit, line: await readTestLine(collectionDir, state.lineId) });
+}
+
+async function sessionVisitDetail(state: TestRunState, visit: string, nodeId: string): Promise<VisitDetail> {
+  const [given, next, prompt, transcript, answerActions] = await Promise.all([readVisitGiven(state.folder, visit, state.bag ?? []), readVisitNext(state.folder, visit), readVisitPrompt(state.folder, visit), readVisitTranscript(state.folder, visit), answerActionsIn(state.folder, state.lineId, nodeId)]);
+
+  return visitDetailOf({ visit, given, answerActions, next, prompt, transcript });
+}
 
 // A past run's definitions folder may be gone; its visit then offers no answer.
 async function answerActionsIn(folder: string, lineId: string, nodeId: string): Promise<ReportAction[]> {
@@ -200,11 +212,12 @@ export const folderOpenHandler: Handler<FolderOpenRequest> = {
   },
 };
 
-async function runFolderOf({ testRuns, collectionDir }: StudioContext, path: string): Promise<string | undefined> {
+async function runFolderOf({ testRuns, floorRuns, collectionDir }: StudioContext, path: string): Promise<string | undefined> {
   const liveFolders = [...testRuns.values()].map((session) => session.state().folder);
+  const followedFolders = [...floorRuns.values()].map(({ state }) => state.folder);
   const pastFolders = (await pastTestRuns(collectionDir)).map(({ folder }) => folder);
 
-  return [...liveFolders, ...pastFolders].find((folder) => isInside(folder, path));
+  return [...liveFolders, ...followedFolders, ...pastFolders].find((folder) => isInside(folder, path));
 }
 
 async function enforceRealFolderInside(runFolder: string, path: string): Promise<void> {
