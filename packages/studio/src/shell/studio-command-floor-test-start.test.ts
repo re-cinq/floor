@@ -97,6 +97,19 @@ describe("test.start on the embedded floor", () => {
     expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: lastChangedState(client), onFloor: true });
   }, TEST_TIMEOUT_MS);
 
+  it("refuses with the open run and makes no second folder when service-line starts again for ticket T-1", async () => {
+    const { client } = await embeddedPage();
+    const workspace = emptyWorkspace();
+    const first = await startedRun(client, workspace);
+
+    await stateWithStatusOf(client, "waiting", first.run);
+    const foldersBefore = foldersIn(workspace);
+
+    const answer = await startedRun(client, workspace);
+
+    expect({ answer, folders: foldersIn(workspace) }).toEqual({ answer: `refused: line service-line already has an open run ${first.run} for ticket T-1`, folders: foldersBefore });
+  }, TEST_TIMEOUT_MS);
+
   it("runs the agent visit in the run folder and makes nothing under the agents folder when flow starts with permission bypass", async () => {
     briefDirs.push(installFakeClaude(100));
     const { client, dir } = await embeddedPage(WORKER_COLLECTION);
