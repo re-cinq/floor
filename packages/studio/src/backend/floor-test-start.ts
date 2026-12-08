@@ -1,10 +1,17 @@
 // Starts a test run on the embedded floor: its run folder and picks, and the watch that pushes the run's state to the pages.
+import { dirname } from "node:path";
+import { bagOf, enforce } from "@re-cinq/floor-assembly-lines";
+import { floorClientOf } from "./floor-client.js";
 import { runFolderName } from "../test-run/folder-names.js";
 import type { Permission } from "../protocol.js";
 import { startingFloorRunState } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
-import { startFloorRun } from "./floor-run-start.js";
+import type { Item } from "@re-cinq/floor-contracts";
+import { fileNeedsOf } from "../test-run/replay-needs.js";
+import type { StandInAnswer } from "../test-run/stand-in-report.js";
+import { checkedReportOf, postFloorReport } from "./floor-report.js";
+import { startFloorRun, withFilesStored } from "./floor-run-start.js";
 import { watchFloorRun } from "./floor-run-watch.js";
 import { readTestLine } from "./read-test-line.js";
 import type { FollowedFloorRun, StudioContext } from "./requests.js";
@@ -24,10 +31,55 @@ export async function startFloorTestRun(context: StudioContext, floor: FloorConn
   const folder = await createRunFolder(workspace, runFolderName(line, new Date()));
   const { run, checkouts } = await startFloorRun(floor, { collectionDir: context.collectionDir, lineId: line, entered, hostKeys: context.hostKeys }).catch(removingFolder(folder));
 
-  context.picks.set(run.id, { root: folder, permission, gitAndGh: false, checkoutOf: (url) => checkouts[url] });
-  followFloorRun(context, floor, { runId: run.id, line: testLine, folder });
+  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, checkoutOf: (url) => checkouts[url] });
+}
 
-  return { run: run.id, folder };
+export interface FloorTestReplay {
+  run: string;
+  from: TestRunState;
+  visitIndex: number;
+  permission: Permission;
+  needs: Readonly<Record<string, string>>;
+  answer?: StandInAnswer;
+}
+
+/** Starts a new run at the chosen visit's node, its bag the source run's start items and what the visits before it produced, each given need replacing the item of its name. */
+export async function replayFloorTestRun(context: StudioContext, floor: FloorConnection, { run: sourceRun, from, visitIndex, permission, needs, answer }: FloorTestReplay): Promise<{ run: string; folder: string }> {
+  const testLine = await readTestLine(context.collectionDir, from.lineId);
+  const client = floorClientOf(floor);
+  const source = await client.runs.get(sourceRun);
+
+  enforce(source, `the floor has no run ${sourceRun}`);
+  const { visits } = from;
+  const { nodeId } = visits[visitIndex];
+  const fileNeeds = fileNeedsOf(testLine, nodeId, needs);
+  const needItems = Object.fromEntries(Object.entries(needs).map(([name, ref]): [string, Item] => [name, { kind: name in fileNeeds ? "file" : "value", ref, by: "start" }]));
+  const startItems = { ...bagBeforeVisit(source.run.startItems, testLine, visits.slice(0, visitIndex)), ...(await withFilesStored(client, needItems)) };
+  const folder = await createRunFolder(dirname(from.folder), runFolderName(from.lineId, new Date()));
+  const starting = client.lines.start(from.lineId, { startItems, entry: nodeId });
+  const { run } = await starting.catch(removingFolder(folder));
+
+  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, checkoutOf: () => undefined, answering: answer && { nodeId, answer } });
+}
+
+function bagBeforeVisit(startItems: Parameters<typeof bagOf>[0], line: TestLine, earlier: TestRunState["visits"]): ReturnType<typeof bagOf> {
+  const producing = earlier.map(({ id, station, report }) => ({ id, stationHash: station, report }));
+
+  const { stations } = line;
+
+  return bagOf(startItems, producing, (name) => stations.get(name)?.produces);
+}
+
+interface Answering {
+  nodeId: string;
+  answer: StandInAnswer;
+}
+
+function followedStart(context: StudioContext, floor: FloorConnection, { runId, line, folder, permission, checkoutOf, answering }: { runId: string; line: TestLine; folder: string; permission: Permission; checkoutOf: (url: string) => string | undefined; answering?: Answering }): { run: string; folder: string } {
+  context.picks.set(runId, { root: folder, permission, gitAndGh: false, checkoutOf });
+  followFloorRun(context, floor, { runId, line, folder, answering });
+
+  return { run: runId, folder };
 }
 
 function removingFolder(folder: string): (cause: Error) => Promise<never> {
@@ -37,11 +89,26 @@ function removingFolder(folder: string): (cause: Error) => Promise<never> {
   };
 }
 
-function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, line, folder }: { runId: string; line: TestLine; folder: string }): void {
+function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, line, folder, answering }: { runId: string; line: TestLine; folder: string; answering?: Answering }): void {
+  let pending = answering;
+
+  const reportAnswerOnFirstOpenVisit = (state: TestRunState): void => {
+    const open = pending && state.visits.find(({ nodeId, report }) => nodeId === pending?.nodeId && report === null);
+
+    if (!pending || !open) return;
+    const { answer } = pending;
+
+    pending = undefined;
+    const report = checkedReportOf(line, open.nodeId, answer);
+
+    postFloorReport(floor, { run: runId, visit: open.id, report, files: answer.files }).catch((cause: Error) => onProblem(cause.message));
+  };
+
   // The watch tells a state only after its first awaited frame, so `followed` exists by then.
   const show = (state: TestRunState): void => {
     followed.state = state;
     context.broadcast({ type: "test.changed", run: runId, state });
+    reportAnswerOnFirstOpenVisit(state);
   };
 
   const onProblem = (message: string): void => show({ ...followed.state, problem: message });
