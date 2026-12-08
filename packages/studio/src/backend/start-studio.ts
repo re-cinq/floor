@@ -58,8 +58,8 @@ export interface Studio {
   /** Hands a worker's report to the test run that owns the visit. */
   reportFromWorker: ReportFromWorker;
   startFromVisit: StartFromVisit;
-  /** Tells the pages where the floor listens, once it does; the real embedded floor unless `testFloor` says it is the test floor. */
-  serveFloor(connection: { url: string; token: string; testFloor?: boolean }): void;
+  /** Tells the pages where the floor listens, once it does; the test floor unless `embedded` says it is the real embedded one. */
+  serveFloor(connection: { url: string; token: string; embedded?: boolean }): void;
   /** What the embedded agents pick up for the floor's run; none for a run the studio did not start. */
   picksOfRun(runId: string): RunPicks | undefined;
   close(): Promise<void>;
@@ -129,9 +129,9 @@ function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "test
     dispatchChanged: (floorVisitIds) => changedRunsOf(context, floorVisitIds),
     reportFromWorker: workerReportOf(context.testRuns),
     startFromVisit: workerStartOf(context),
-    serveFloor: ({ testFloor, ...connection }) => {
+    serveFloor: ({ embedded, ...connection }) => {
       context.floorConnection = connection;
-      context.embeddedFloor = !testFloor;
+      context.embeddedFloor = embedded === true;
     },
     picksOfRun: (runId) => context.picks.get(runId),
   };

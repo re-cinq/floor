@@ -78,7 +78,7 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   const floor = await startFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
 
   await saveFloorEnv(floorEnv).catch(closing(page, studio, floor));
-  studio.serveFloor({ url: floor.url, token: floorEnv.token, testFloor: !given.embeddedFloor });
+  studio.serveFloor({ url: floor.url, token: floorEnv.token, embedded: given.embeddedFloor });
   const url = pageUrl({ origin: page.origin, socket: studio.url, token: studio.token });
 
   [`floor-studio: ${url}`, `floor-studio: floor for your own stations: ${floorEnv.file}`].forEach((line) => shell.out(line));
@@ -109,11 +109,11 @@ async function startedTestFloor({ dir, floorEnv, studio }: FloorStart): Promise<
   return startTestFloor({ port: floorEnv.port, token: floorEnv.token, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs, dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit });
 }
 
-async function startedEmbeddedFloor({ dir, floorEnv, shell }: FloorStart): Promise<StartedFloor> {
+async function startedEmbeddedFloor({ dir, floorEnv, studio, shell }: FloorStart): Promise<StartedFloor> {
   const stateFolder = join(dir, STORE_FOLDER);
   const onWarning = (message: string): void => shell.err(`floor-studio: ${message}`);
   const floor = await startEmbeddedFloor({ stateFolder, port: floorEnv.port, serviceToken: floorEnv.token, visitTokenSecret: randomBytes(TOKEN_BYTES).toString("hex"), onWarning });
-  const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken: floorEnv.token, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, onWarning });
+  const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken: floorEnv.token, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, picksOfRun: studio.picksOfRun, onWarning });
 
   return { url: floor.url, close: async () => { await agents.stop(); await floor.stop(); } };
 }

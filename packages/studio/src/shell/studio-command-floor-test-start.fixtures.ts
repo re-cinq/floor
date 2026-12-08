@@ -1,12 +1,11 @@
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openClient } from "../backend/studio.fixtures.js";
+import type { CollectionFile } from "@re-cinq/floor-pipeline";
+import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
 import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { recordingClient } from "./studio-command.fixtures.js";
 import { printedFloor, startedEmbedded } from "./studio-command-embedded-floor.fixtures.js";
-import type { CollectionFile } from "@re-cinq/floor-pipeline";
-import { collectionOnDisk } from "../backend/studio.fixtures.js";
 
 const REQUEST_TIMEOUT_MS = 5000;
 const EVERY_RUN = "?since=1970-01-01T00:00:00.000Z";

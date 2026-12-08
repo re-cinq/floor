@@ -1,6 +1,5 @@
 // A local test run in flight: its folder, its snapshot of the collection and the visits the line's walk has opened so far.
 import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Report } from "@re-cinq/floor-contracts";
 import { endsRun, enforce, type Transition } from "@re-cinq/floor-assembly-lines";
@@ -29,7 +28,7 @@ import type { StudioContext } from "./requests.js";
 import { cancelRun } from "./run-cancel-request.js";
 import { runAgentVisit } from "./test-run-agent-visit.js";
 import { answeredReportOf, type AcceptedReport } from "./test-run-answered-report.js";
-import { createRunFolder } from "./test-run-folder.js";
+import { createRunFolder, removeRunFolder } from "./test-run-folder.js";
 import { SNAPSHOT_FOLDER, snapshotCollection } from "./test-run-snapshot.js";
 import { enforcePickedFilesOnDisk, writeSuppliedFiles } from "./test-run-supplied-files.js";
 import { appendTimeline, writeRunSummary } from "./test-run-timeline.js";
@@ -92,7 +91,7 @@ export async function createRun(context: StudioContext, start: TestRunStart, cre
 
     return work;
   }).catch(async (error: unknown) => {
-    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+    await removeRunFolder(folder);
     throw error;
   });
 }

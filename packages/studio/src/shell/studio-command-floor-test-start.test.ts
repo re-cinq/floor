@@ -1,18 +1,23 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
+import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
+import { installFakeClaude } from "../backend/embedded-agents.fixtures.js";
 import { BRIEF_COLLECTION } from "../backend/floor-run-start.fixtures.js";
+import { STORE_FOLDER } from "../backend/store-folder.js";
 import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, foldersIn, lastChangedState, refusalOfStart, runIdsOn, startedRun, waitingStateOf } from "./studio-command-floor-test-start.fixtures.js";
 
 const TEST_TIMEOUT_MS = 15000;
+const AGENT_CLAIM_TIMEOUT_MS = 20000;
 const briefDirs: string[] = [];
 
 afterEach(async () => {
   briefDirs.splice(0).forEach((briefDir) => rmSync(briefDir, { recursive: true, force: true }));
   await closeStarted([]);
+  vi.unstubAllEnvs();
 });
 
 describe("test.start on the embedded floor", () => {
@@ -91,4 +96,24 @@ describe("test.start on the embedded floor", () => {
 
     expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: lastChangedState(client), onFloor: true });
   }, TEST_TIMEOUT_MS);
+
+  it("runs the agent visit in the run folder and makes nothing under the agents folder when flow starts with permission bypass", async () => {
+    briefDirs.push(installFakeClaude(100));
+    const { client, dir } = await embeddedPage(WORKER_COLLECTION);
+    const agentsFolder = join(dir, STORE_FOLDER, "agents");
+
+    client.send({ id: "t1", type: "test.start", line: "flow", workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "bypass" });
+    const { folder } = (await answerOf(client, "t1")) as { run: string; folder: string };
+    const entriesOf = (root: string): string[] => (existsSync(root) ? readdirSync(root) : []);
+    const visitsRunIn = (root: string): string[] => entriesOf(root).filter((visitId) => existsSync(join(root, visitId, "pid")));
+
+    await vi.waitFor(
+      () => {
+        if (visitsRunIn(folder).length + visitsRunIn(agentsFolder).length === 0) throw new Error("still waiting for the agent visit to start");
+      },
+      { timeout: AGENT_CLAIM_TIMEOUT_MS },
+    );
+
+    expect({ ranInRunFolder: visitsRunIn(folder).length === 1, agentsRootEntries: entriesOf(agentsFolder) }).toEqual({ ranInRunFolder: true, agentsRootEntries: [] });
+  }, AGENT_CLAIM_TIMEOUT_MS + TEST_TIMEOUT_MS);
 });
