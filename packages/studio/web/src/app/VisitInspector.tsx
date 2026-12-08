@@ -47,7 +47,7 @@ interface VisitInspectorProps {
 }
 
 export default function VisitInspector({ line, run, folder, visit, station, controls, visits, onSelectVisit, onClose, onRunAgain, answering }: VisitInspectorProps) {
-  const answer = useVisitAnswer(controls, run, visit?.id ?? "");
+  const answer = useVisitAnswer(controls, run, visit);
   const tabChoice = useTabChoice(visit, answering);
   if (!visit || !station || !answer) return null;
 

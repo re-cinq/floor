@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { GEMINI_SETTINGS, LIFECYCLE_SUCCEEDED, lifecycleFailed, pause, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
+import { GEMINI_SETTINGS, LIFECYCLE_SUCCEEDED, lifecycleFailed, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
 
 describe("LocalCliLauncher", () => {
   const harness = useLauncherHarness();
-  const { posts, bodies, installFakeClaude, briefWith, endPosted, endedAgents, tempDir, launch, abort, listEnded } = harness;
+  const { posts, bodies, cliBodies, installFakeClaude, briefWith, endPosted, endedAgents, tempDir, launch, abort, listEnded } = harness;
 
   it("rejects with no agent settings when the brief has settings null", async () => {
     installFakeClaude({ lines: ['{"type":"never"}'] });
@@ -35,13 +35,22 @@ describe("LocalCliLauncher", () => {
     expect(posts).toEqual([]);
   });
 
+  it("links no git need checkout when the model is gemini-2.5-pro", async () => {
+    installFakeClaude();
+    harness.checkouts.set(REPO_URL, tempDir("launcher-checkout-"));
+
+    await launch("v1", briefWith({ settings: GEMINI_SETTINGS, needs: repoNeed() })).catch(() => undefined);
+
+    expect(existsSync(join(harness.root, "v1", "repo"))).toBe(false);
+  });
+
   it("posts only a failed lifecycle with the spawn error when claude is not on PATH", async () => {
     vi.stubEnv("PATH", tempDir("launcher-empty-"));
 
     await launch("v1", briefWith());
     await endPosted();
 
-    expect(bodies()).toEqual([{ kind: "lifecycle", phase: "agent", status: "failed", reason: "could not start claude: spawn claude ENOENT" }]);
+    expect(cliBodies()).toEqual([{ kind: "lifecycle", phase: "agent", status: "failed", reason: "could not start claude: spawn claude ENOENT" }]);
   });
 
   it("posts the line then a failed lifecycle with exit code 3 when the CLI exits 3", async () => {
@@ -50,7 +59,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith());
     await endPosted();
 
-    expect(bodies()).toEqual([{ type: "result" }, lifecycleFailed(3)]);
+    expect(cliBodies()).toEqual([{ type: "result" }, lifecycleFailed(3)]);
   });
 
   it("skips the non-JSON line hello and posts the JSON lines around it in order", async () => {
@@ -59,7 +68,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith());
     await endPosted();
 
-    expect(bodies()).toEqual([{ step: 1 }, { step: 2 }, LIFECYCLE_SUCCEEDED]);
+    expect(cliBodies()).toEqual([{ step: 1 }, { step: 2 }, LIFECYCLE_SUCCEEDED]);
   });
 
   it("skips the JSON line written to stderr and posts the stdout line then the succeeded lifecycle", async () => {
@@ -68,7 +77,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith());
     await endPosted();
 
-    expect(bodies()).toEqual([{ step: 1 }, LIFECYCLE_SUCCEEDED]);
+    expect(cliBodies()).toEqual([{ step: 1 }, LIFECYCLE_SUCCEEDED]);
   });
 
   it("lists a failed visit with its own token in ended when the floor answers 503 to the end event", async () => {
@@ -137,7 +146,7 @@ describe("LocalCliLauncher", () => {
     await abort("v1");
     await pause(500);
 
-    expect(bodies()).toEqual([{ step: 1 }]);
+    expect(cliBodies()).toEqual([{ step: 1 }]);
   });
 
   it("resolves when a visit it never launched is aborted", async () => {
@@ -157,14 +166,28 @@ describe("LocalCliLauncher", () => {
     ]);
   });
 
+  const triageBrief = () =>
+    briefWith({
+      settings: { model: "claude-sonnet-4-6", prompt: "Triage {issue} for {run_id}", image: "unused" },
+      needs: [{ name: "issue", kind: "value", value: "42" }],
+    });
+
   it("gives the CLI the prompt Triage 42 for run-1 when the prompt has issue and run_id placeholders and issue is 42", async () => {
     installFakeClaude({ printsWhatItSaw: true });
-    const settings = { model: "claude-sonnet-4-6", prompt: "Triage {issue} for {run_id}", image: "unused" };
 
-    await launch("v1", briefWith({ settings, needs: [{ name: "issue", kind: "value", value: "42" }] }));
+    await launch("v1", triageBrief());
     await endPosted();
 
-    expect((bodies()[0] as { prompt: string }).prompt).toBe("Triage 42 for run-1");
+    expect((cliBodies()[0] as { prompt: string }).prompt).toBe("Triage 42 for run-1");
+  });
+
+  it("posts the prompt Triage 42 for run-1 before the first CLI line when the issue is 42", async () => {
+    installFakeClaude({ lines: ['{"step":1}'] });
+
+    await launch("v1", triageBrief());
+    await endPosted();
+
+    expect(bodies().slice(0, 2)).toEqual([{ kind: "prompt", text: "Triage 42 for run-1" }, { step: 1 }]);
   });
 
   it("gives the CLI the flag --dangerously-skip-permissions when the permission is bypass", async () => {
@@ -174,7 +197,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith());
     await endPosted();
 
-    expect((bodies()[0] as { argv: string[] }).argv).toContain("--dangerously-skip-permissions");
+    expect((cliBodies()[0] as { argv: string[] }).argv).toContain("--dangerously-skip-permissions");
   });
 
   it("lists a succeeded visit in ended when the floor answers 500 to the end event of exit 0", async () => {
@@ -195,7 +218,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith({ settings }));
     await endPosted();
 
-    expect((bodies()[0] as { prompt: string }).prompt).toBe("triage/read");
+    expect((cliBodies()[0] as { prompt: string }).prompt).toBe("triage/read");
   });
 
   it("gives the CLI the prompt Run settled-7 when the need run_id is settled-7", async () => {
@@ -205,7 +228,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith({ settings, needs: [{ name: "run_id", kind: "value", value: "settled-7" }] }));
     await endPosted();
 
-    expect((bodies()[0] as { prompt: string }).prompt).toBe("Run settled-7");
+    expect((cliBodies()[0] as { prompt: string }).prompt).toBe("Run settled-7");
   });
 
   it("posts the refused first line, the second line and the succeeded lifecycle when the floor answers 503 to the first line only", async () => {
@@ -215,7 +238,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith());
     await endPosted();
 
-    expect({ bodies: bodies(), ended: await listEnded() }).toEqual({ bodies: [{ step: 1 }, { step: 2 }, LIFECYCLE_SUCCEEDED], ended: [] });
+    expect({ bodies: cliBodies(), ended: await listEnded() }).toEqual({ bodies: [{ step: 1 }, { step: 2 }, LIFECYCLE_SUCCEEDED], ended: [] });
   });
 
   it("posts only the line and lists nothing in ended when a visit is aborted after the CLI exited 0 with its line post held", async () => {
@@ -230,7 +253,7 @@ describe("LocalCliLauncher", () => {
     await abort("v1");
     await pause(500);
 
-    expect({ bodies: bodies(), ended: await listEnded() }).toEqual({ bodies: [{ step: 1 }], ended: [] });
+    expect({ bodies: cliBodies(), ended: await listEnded() }).toEqual({ bodies: [{ step: 1 }], ended: [] });
   });
 
   it("runs claude when the settings have no model", async () => {
@@ -239,7 +262,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith({ settings: { prompt: "Look around", image: "unused" } }));
     await endPosted();
 
-    expect((bodies()[0] as { type: string }).type).toBe("seen");
+    expect((cliBodies()[0] as { type: string }).type).toBe("seen");
   });
 
   it("runs codex when the model is gpt-5-codex", async () => {
@@ -248,7 +271,7 @@ describe("LocalCliLauncher", () => {
     await launch("v1", briefWith({ settings: { model: "gpt-5-codex", prompt: "Look around", image: "unused" } }));
     await endPosted();
 
-    expect(bodies()[0]).toEqual({ type: "codex-ran" });
+    expect(cliBodies()[0]).toEqual({ type: "codex-ran" });
   });
 
   it("runs the CLI in an existing folder named for the visit under the root", async () => {
@@ -256,7 +279,7 @@ describe("LocalCliLauncher", () => {
 
     await launch("v1", briefWith());
     await endPosted();
-    const { cwd } = bodies()[0] as { cwd: string };
+    const { cwd } = cliBodies()[0] as { cwd: string };
 
     expect({ cwd, exists: existsSync(cwd) }).toEqual({ cwd: join(harness.root, "v1"), exists: true });
   });
