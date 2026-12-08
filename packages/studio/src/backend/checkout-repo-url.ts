@@ -8,7 +8,7 @@ import { isFolder } from "./test-run-folder.js";
 const execFileAsync = promisify(execFile);
 const urlSchemes = new Set(["https:", "http:", "ssh:", "git:"]);
 const gitRefSeparator = "@";
-const scpLikeOrigin = /^(?:(?<user>[^/]*)@)?(?<host>[^@/:]+):\/?(?<path>.+)$/;
+const scpLikeOrigin = /^(?:(?<user>[^/]*)@)?(?<host>[^@/:]+):\/?(?<path>[^?#]+)/;
 
 export async function repoUrlOfCheckout(folder: string): Promise<string> {
   enforce(await isFolder(folder), `${folder} is not a folder on disk`);

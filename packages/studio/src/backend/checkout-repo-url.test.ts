@@ -82,6 +82,10 @@ describe("repoUrlOfCheckout", () => {
     { origin: "https://git.example.com:8443/acme/app.git", expected: "https://git.example.com/acme/app" },
     { origin: "git://github.com/acme/app.git", expected: "https://github.com/acme/app" },
     { origin: "https://github.com/acme/app.git?ref=main#readme", expected: "https://github.com/acme/app" },
+    { origin: "git@github.com:acme/app.git?ref=main", expected: "https://github.com/acme/app" },
+    { origin: "git@github.com:acme/app.git#readme", expected: "https://github.com/acme/app" },
+    { origin: "git@github.com:acme/app.git?ref=main#readme", expected: "https://github.com/acme/app" },
+    { origin: "git@github.com:acme/app/?x=1", expected: "https://github.com/acme/app" },
   ];
 
   it.each(originForms)("answers $expected when origin is $origin", async ({ origin, expected }) => {
