@@ -24,8 +24,8 @@ import type { DispatchQueue } from "../test-floor/dispatch-queue.js";
 import type { RunRecord, RunTranscript } from "../run/run-records.js";
 
 export interface FollowedFloorRun {
-  /** The latest state the watch of the floor's run heard; none before the first. */
-  state?: TestRunState;
+  /** The latest state the watch of the floor's run heard; a running state without visits before the first. */
+  state: TestRunState;
   stop(): void;
 }
 

@@ -1,6 +1,7 @@
 // Starts a test run on the embedded floor: its run folder and picks, and the watch that pushes the run's state to the pages.
 import { runFolderName } from "../test-run/folder-names.js";
 import type { Permission } from "../protocol.js";
+import { startingFloorRunState } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { startFloorRun } from "./floor-run-start.js";
@@ -44,7 +45,7 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
   };
 
   const { stop } = watchFloorRun(floor, { runId, line, folder }, { onState, onProblem: ignoreProblem });
-  const followed: FollowedFloorRun = { stop };
+  const followed: FollowedFloorRun = { stop, state: startingFloorRunState({ line, folder }) };
 
   context.floorRuns.set(runId, followed);
 }

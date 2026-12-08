@@ -166,7 +166,9 @@ export async function runStateOf(context: StudioContext, run: string): Promise<T
   const followed = context.floorRuns.get(run);
   const session = context.testRuns.get(run);
 
-  return followed?.state ?? (session ? session.state() : pastRunOf(context, run));
+  if (followed) return followed.state;
+
+  return session ? session.state() : pastRunOf(context, run);
 }
 
 async function pastRunOf(context: StudioContext, run: string): Promise<TestRunState> {

@@ -24,6 +24,11 @@ const ENDING_OUTCOMES = new Map<string, TestRunEnding["outcome"]>([
   ["cancelled", "cancelled"],
 ]);
 
+/** What a run reads as between its start and the floor's first frame. */
+export function startingFloorRunState({ line, folder }: Pick<FloorRun, "line" | "folder">): TestRunState {
+  return { folder, lineId: line.id, status: "running", visits: [], actions: {} };
+}
+
 export function floorRunStateOf({ run, bag, visits: views, line, folder }: FloorRun): TestRunState {
   const visits = views.map((view) => visitStateOf(line, view));
   const { outcome, reason } = run;

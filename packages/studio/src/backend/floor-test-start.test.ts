@@ -15,19 +15,38 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
+async function studioOnRelayedFloor(prefix: string, options?: { holdWatches?: boolean }) {
+  const stateFolder = mkdtempSync(join(tmpdir(), prefix));
+  const floor = await startFloorIn(stateFolder);
+  const relay = await relayedFloor(floor, options);
+
+  cleanups.push(relay.close, () => floor.stop(), async () => rmSync(stateFolder, { recursive: true, force: true }));
+  const studio = await startedStudio({ dir: collectionOnDisk(KEYED_SERVICE_COLLECTION), origins: [] });
+
+  studio.serveFloor({ url: relay.url, token: SERVICE_TOKEN, embedded: true });
+  const client = await openClient(studio.url, { token: studio.token });
+
+  client.send({ id: "t1", type: "test.start", line: "service-line", workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "acceptEdits" });
+
+  return { studio, client, relay };
+}
+
+describe("reading a just-started floor run", () => {
+  it("answers a running state with no visits when the run is read before the floor's first frame", async () => {
+    const { client } = await studioOnRelayedFloor("floor-read-before-frame-", { holdWatches: true });
+    const { result } = await client.nextOfType("result");
+    const { run, folder } = result as { run: string; folder: string };
+
+    client.send({ id: "t2", type: "test.read", run });
+
+    expect(await client.next()).toMatchObject({ id: "t2", type: "result", result: { folder, lineId: "service-line", status: "running", visits: [] } });
+  }, 15000);
+});
+
 describe("closing the studio", () => {
   it("leaves no live watch open on the floor when a followed run is still waiting", async () => {
-    const stateFolder = mkdtempSync(join(tmpdir(), "floor-follow-close-"));
-    const floor = await startFloorIn(stateFolder);
-    const relay = await relayedFloor(floor);
+    const { studio, client, relay } = await studioOnRelayedFloor("floor-follow-close-");
 
-    cleanups.push(relay.close, () => floor.stop(), async () => rmSync(stateFolder, { recursive: true, force: true }));
-    const studio = await startedStudio({ dir: collectionOnDisk(KEYED_SERVICE_COLLECTION), origins: [] });
-
-    studio.serveFloor({ url: relay.url, token: SERVICE_TOKEN, embedded: true });
-    const client = await openClient(studio.url, { token: studio.token });
-
-    client.send({ id: "t1", type: "test.start", line: "service-line", workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "acceptEdits" });
     await changedFrame(client, "waiting");
     const whileOpen = relay.liveWatches();
 
