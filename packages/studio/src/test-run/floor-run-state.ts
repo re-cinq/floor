@@ -1,6 +1,7 @@
 // The floor's view of a run, its bag and its visits, as the TestRunState Studio's page reads.
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { Item, RunView, VisitView } from "@re-cinq/floor-contracts";
+import { visitFolderName } from "./folder-names.js";
 import { entriesOfBag } from "./run-bag.js";
 import { isWaiting, waitingActionsOf } from "./stand-in-actions.js";
 import { nodeAt, type TestLine } from "./test-line.js";
@@ -14,6 +15,7 @@ interface FloorRun {
   visits: VisitView[];
   line: TestLine;
   folder: string;
+  copied?: VisitState[];
 }
 
 const ENDING_OUTCOMES = new Map<string, TestRunEnding["outcome"]>([
@@ -29,8 +31,11 @@ export function startingFloorRunState({ line, folder }: Pick<FloorRun, "line" | 
   return { folder, lineId: line.id, status: "running", visits: [], actions: {} };
 }
 
-export function floorRunStateOf({ run, bag, visits: views, line, folder }: FloorRun): TestRunState {
-  const visits = views.map((view) => visitStateOf(line, view));
+export function floorRunStateOf({ run, bag, visits: views, line, folder, copied = [] }: FloorRun): TestRunState {
+  const visits = views.map((view, position) => ({
+    ...visitStateOf(line, view),
+    label: visitFolderName(copied.length + position + 1, view.nodeId, view.iteration),
+  }));
   const { outcome, reason } = run;
 
   return {

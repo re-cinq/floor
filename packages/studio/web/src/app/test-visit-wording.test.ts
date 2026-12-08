@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitMetaOf } from "./test-visit-wording";
+import { costWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitLabelOf, visitMetaOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -122,6 +122,24 @@ describe("visitMetaOf", () => {
 
   it("names a service station's worker and its description in 1's meta line", () => {
     expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: "Greets by name." })).toEqual("Visit 1 · worker of hello · Greets by name.");
+  });
+});
+
+describe("visit numbers of a floor run's visits", () => {
+  const secondVisit = { id: "3e5f9a10-0000-4000-8000-000000000002", label: "002-review-1", nodeId: "review" };
+
+  it("heads the second visit Visit 2, review although its id starts with 3", () => {
+    expect(visitLabelOf(secondVisit)).toEqual("Visit 2, review");
+  });
+
+  it("leaves the floor visit out of 2's meta line when the id is the label", () => {
+    expect(visitMetaOf({ id: "002-review-1" }, { kind: "agent", station: "reviewer", description: undefined })).toEqual("Visit 2 · agent reviewer");
+  });
+
+  it("starts the second visit's meta line with Visit 2 although its id starts with 3, and ends it with its floor visit id", () => {
+    expect(visitMetaOf(secondVisit, { kind: "agent", station: "reviewer", description: undefined })).toEqual(
+      "Visit 2 · agent reviewer · floor visit 3e5f9a10-0000-4000-8000-000000000002",
+    );
   });
 });
 

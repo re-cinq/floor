@@ -6,11 +6,13 @@ import { floorClientOf } from "./floor-client.js";
 import { floorRunStateOf } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
+import type { VisitState } from "../test-run/test-visit.js";
 
 interface Watched {
   runId: string;
   line: TestLine;
   folder: string;
+  copied?: VisitState[];
 }
 
 interface Heard {
@@ -76,12 +78,12 @@ function tellProblem(listener: Heard, message: string): void {
   }
 }
 
-async function readState(client: FloorClient, { runId, line, folder }: Watched): Promise<TestRunState> {
+async function readState(client: FloorClient, { runId, line, folder, copied = [] }: Watched): Promise<TestRunState> {
   const [found, visits] = await Promise.all([client.runs.get(runId), client.stationRuns.list({ run: runId })]);
 
   enforce(found, "the floor no longer has the run");
 
-  return floorRunStateOf({ run: found.run, bag: found.bag, visits, line, folder });
+  return floorRunStateOf({ run: found.run, bag: found.bag, visits, line, folder, copied });
 }
 
 async function tellRefusal(watch: Watch, runId: string, listener: Heard): Promise<void> {
