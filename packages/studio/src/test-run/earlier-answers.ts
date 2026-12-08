@@ -13,7 +13,7 @@ export interface EarlierAnswer {
 interface RunVisits {
   run: string;
   folder: string;
-  records: VisitRecord[];
+  records: Pick<VisitRecord, "id" | "node" | "iteration" | "reportedAt" | "outcome" | "produced" | "error">[];
 }
 
 export function earlierAnswersOf(runs: RunVisits[], node: string): EarlierAnswer[] {
