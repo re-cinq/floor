@@ -33,14 +33,17 @@ jobs:
       # `npm pkg` reads the workspaces' own package.json files, so this needs no install; `npm query` asks the installed tree and answers nothing before one.
       - id: list
         run: |
-          # Studio runs one vitest worker (maxWorkers 25% keeps its page tests from flaking under load) and took 5.5 minutes alone, so its suite is split across parallel jobs instead.
+          # Studio is the longest suite, so it is split across parallel jobs.
           STUDIO_SHARDS=3
-          entries="$(npm pkg get name --workspaces | jq -c --argjson shards "${STUDIO_SHARDS}" '
+          # Only the store and api suites reach Postgres: `FOR UPDATE SKIP LOCKED` has no meaningful in-memory stand-in.
+          DB_WORKSPACES='["@floor/store", "@floor/api"]'
+          entries="$(npm pkg get name --workspaces | jq -c --argjson shards "${STUDIO_SHARDS}" --argjson db "${DB_WORKSPACES}" '
             keys | map(
-              if . == "@re-cinq/floor-studio"
-              then range(1; $shards + 1) as $shard | {workspace: ., shard: "\($shard)/\($shards)"}
-              else {workspace: ., shard: ""}
-              end
+              (. as $name | $db | index($name) != null) as $needsDb
+              | if . == "@re-cinq/floor-studio"
+                then range(1; $shards + 1) as $shard | {workspace: ., shard: "\($shard)/\($shards)", db: $needsDb}
+                else {workspace: ., shard: "", db: $needsDb}
+                end
             )')"
           # An empty matrix runs no jobs and reports success, which is worse than a red one.
           [ "$(jq -r 'length' <<<"${entries}")" -gt 0 ] || { echo "no workspaces found: the test matrix would be empty" >&2; exit 1; }
@@ -59,36 +62,22 @@ jobs:
       matrix:
         entry: ${{ fromJSON(needs.workspaces.outputs.entries) }}
 
-    services:
-      # The store and api suites need a real Postgres: `FOR UPDATE SKIP LOCKED` has
-      # no meaningful in-memory stand-in. 5433, as `npm run db:up` uses locally, so
-      # the default test URL needs no override. The suites create and migrate the
-      # test database themselves.
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_PASSWORD: floor
-          POSTGRES_DB: floor
-        ports:
-          - 5433:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      # A step, not a service, so the suites that never reach it do not wait for it. 5433, as
+      # `npm run db:up` uses locally, so the default test URL needs no override. The suites
+      # create and migrate the test database themselves.
+      - name: Postgres
+        if: matrix.entry.db
+        run: |
+          docker run -d --name postgres -e POSTGRES_PASSWORD=floor -e POSTGRES_DB=floor -p 5433:5432 pgvector/pgvector:pg16
+          for attempt in $(seq 1 30); do docker exec postgres pg_isready -U postgres -q && exit 0; sleep 1; done
+          echo "postgres did not get ready in 30 s" >&2; exit 1
+
+      - uses: ./.github/actions/install
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      # --ignore-scripts: dependency lifecycle scripts are a supply-chain execution
-      # vector and nothing in this tree needs them.
-      - name: Install
-        run: npm ci --ignore-scripts
 
       # Before the tests, always. Cross-package suites import a workspace through its
       # `main` — that is, its `dist` — so a suite run without this tests the last
@@ -103,11 +92,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/install
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci --ignore-scripts
       - name: Build
         run: npm run build
       - name: Typecheck
@@ -117,11 +104,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/install
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci --ignore-scripts
       # Type-aware rules read the compiled d.ts of the packages they import.
       - name: Build
         run: npm run build
