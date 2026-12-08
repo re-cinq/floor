@@ -19,19 +19,52 @@ afterEach(async () => {
 });
 
 async function startedFlow(choices: { permission: "acceptEdits" | "bypass"; gitAndGh?: boolean }) {
-  const floor = await startFloorIn(mkdtempSync(join(tmpdir(), "floor-picks-state-")));
-  floors.push(floor);
-  const studio = await startedStudio({ dir: collectionOnDisk(gitLineCollection(["app"])) });
+  const studio = await embeddedStudio(gitLineCollection(["app"]));
   const client = await openClient(studio.url, { token: studio.token });
-  const workspace = mkdtempSync(join(tmpdir(), "floor-picks-workspace-"));
-  const checkout = realpathSync(checkoutIn(mkdtempSync(join(tmpdir(), "floor-picks-checkout-")), "app", "https://github.com/acme/app"));
+  const workspace = workspaceDir();
+  const checkout = appCheckout();
 
-  studio.serveFloor({ url: floor.url, token: SERVICE_TOKEN, embedded: true });
   await client.next();
   client.send({ id: "s1", type: "test.start", line: "flow", workspace, entered: { app: checkout }, ...choices });
   const { run, folder } = (await resultOf(client, "s1")) as { run: string; folder: string };
 
   return { picks: studio.picksOfRun(run), folder, checkout };
+}
+
+async function replayedFromSettled(collection: Parameters<typeof collectionOnDisk>[0], start: { line: string; entered: Record<string, string>; gitAndGh?: boolean }) {
+  const studio = await embeddedStudio(collection);
+  const client = recordingClient(await openClient(studio.url, { token: studio.token }));
+
+  await client.next();
+  client.send({ id: "s1", type: "test.start", workspace: workspaceDir(), permission: "acceptEdits", ...start });
+  const { run } = (await answerOf(client, "s1")) as { run: string };
+  const visit = await waitingVisitOf(client, run);
+
+  client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {} });
+  await answerOf(client, "r1");
+  await stateWithStatusOf(client, "settled", run);
+  client.send({ id: "p1", type: "test.replay", run, visit, permission: "acceptEdits" });
+  const replay = (await answerOf(client, "p1")) as { run: string };
+
+  return studio.picksOfRun(replay.run);
+}
+
+async function embeddedStudio(collection: Parameters<typeof collectionOnDisk>[0]) {
+  const floor = await startFloorIn(mkdtempSync(join(tmpdir(), "floor-picks-state-")));
+  floors.push(floor);
+  const studio = await startedStudio({ dir: collectionOnDisk(collection) });
+
+  studio.serveFloor({ url: floor.url, token: SERVICE_TOKEN, embedded: true });
+
+  return studio;
+}
+
+function workspaceDir(): string {
+  return mkdtempSync(join(tmpdir(), "floor-picks-workspace-"));
+}
+
+function appCheckout(): string {
+  return realpathSync(checkoutIn(mkdtempSync(join(tmpdir(), "floor-picks-checkout-")), "app", "https://github.com/acme/app"));
 }
 
 describe("studio.picksOfRun", () => {
@@ -54,23 +87,16 @@ describe("studio.picksOfRun", () => {
   });
 
   it("holds gitAndGh true for a run replayed from a settled run started with gitAndGh true", async () => {
-    const floor = await startFloorIn(mkdtempSync(join(tmpdir(), "floor-picks-state-")));
-    floors.push(floor);
-    const studio = await startedStudio({ dir: collectionOnDisk(KEYED_SERVICE_COLLECTION) });
-    const client = recordingClient(await openClient(studio.url, { token: studio.token }));
+    const picks = await replayedFromSettled(KEYED_SERVICE_COLLECTION, { line: "service-line", entered: { ticket: "T-1" }, gitAndGh: true });
 
-    studio.serveFloor({ url: floor.url, token: SERVICE_TOKEN, embedded: true });
-    await client.next();
-    client.send({ id: "s1", type: "test.start", line: "service-line", workspace: mkdtempSync(join(tmpdir(), "floor-picks-workspace-")), entered: { ticket: "T-1" }, permission: "acceptEdits", gitAndGh: true });
-    const { run } = (await answerOf(client, "s1")) as { run: string };
-    const visit = await waitingVisitOf(client, run);
+    expect(picks?.gitAndGh).toBe(true);
+  }, 15000);
 
-    client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {} });
-    await answerOf(client, "r1");
-    await stateWithStatusOf(client, "settled", run);
-    client.send({ id: "p1", type: "test.replay", run, visit, permission: "acceptEdits" });
-    const replay = (await answerOf(client, "p1")) as { run: string };
+  it("holds the source run's checkout of its repository for a run replayed from a settled run started with a git argument", async () => {
+    const serviceGitLine = gitLineCollection(["app"]).map((file) => ({ ...file, text: file.text.replace("kind: agent\n    agent_definition: worker", "kind: service") }));
+    const checkout = appCheckout();
+    const picks = await replayedFromSettled(serviceGitLine, { line: "flow", entered: { app: checkout } });
 
-    expect(studio.picksOfRun(replay.run)?.gitAndGh).toBe(true);
+    expect(picks?.checkoutOf("https://github.com/acme/app")).toBe(checkout);
   }, 15000);
 });

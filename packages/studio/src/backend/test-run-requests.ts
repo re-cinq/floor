@@ -181,11 +181,11 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
   handle: async (context, { run, visit }): Promise<VisitDetail> => {
     const state = await runStateOf(context, run);
 
-    const { nodeId } = enforceVisitIn(state, visit);
+    const { nodeId, copiedFrom = run } = enforceVisitIn(state, visit);
 
     const followed = context.floorRuns.get(run);
 
-    return followed ? floorVisitDetail(context, followed, state, { run, visit }) : sessionVisitDetail(state, visit, nodeId);
+    return followed ? floorVisitDetail(context, followed, state, { run: copiedFrom, visit }) : sessionVisitDetail(state, visit, nodeId);
   },
 };
 

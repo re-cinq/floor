@@ -27,7 +27,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
   it("refuses test.visit with the run has no visit when the visit id is the one of another floor run", async () => {
     const { client } = await embeddedPage();
     const first = await startedRun(client, emptyWorkspace());
-    const second = await startedRun(client, emptyWorkspace());
+    const second = await startedRun(client, emptyWorkspace(), "T-2");
     const visit = await waitingVisitOf(client, first.run);
 
     await stateWithStatusOf(client, "waiting", second.run);
