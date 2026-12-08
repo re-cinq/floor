@@ -98,6 +98,31 @@ describe("readFloorVisitDetail", () => {
     expect(transcript).toEqual(stdoutLinesOf(streamed));
   });
 
+  it("gives no prompt when the agent visit logged no prompt record", async () => {
+    const visit = await startStreamedAgentVisit(rig.floor, [{ type: "assistant", message: { content: "reading the diff" } }]);
+
+    const detail = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(detail.prompt).toBeUndefined();
+  });
+
+  it("gives the prompt Write the draft when the agent visit logged that prompt record", async () => {
+    const visit = await startStreamedAgentVisit(rig.floor, [{ kind: "prompt", text: "Write the draft" }, { type: "assistant", message: { content: "reading the diff" } }]);
+
+    const detail = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(detail.prompt).toBe("Write the draft");
+  });
+
+  it("ends the transcript with the result line of 1 turn, 8400 ms and $0.0421 when the agent visit streamed its result", async () => {
+    const resultLine = { type: "result", result: "done", is_error: false, num_turns: 1, duration_ms: 8400, total_cost_usd: 0.0421 };
+    const visit = await startStreamedAgentVisit(rig.floor, [{ type: "assistant", message: { content: "reading the diff" } }, resultLine]);
+
+    const { transcript } = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(JSON.parse(transcript?.at(-1)?.text ?? "null")).toMatchObject(resultLine);
+  });
+
   it("gives all 120 lines in order when the stream spans three record pages of 50", async () => {
     const streamed = [...Array(120).keys()].map((turn) => ({ turn, type: "assistant" }));
     const visit = await startStreamedAgentVisit(rig.floor, streamed);
@@ -107,14 +132,14 @@ describe("readFloorVisitDetail", () => {
     expect(transcript).toEqual(stdoutLinesOf(streamed));
   });
 
-  it("asks for 7 record pages and cuts the transcript at 346 lines when 420 lines of 3030 bytes stream past the limit", async () => {
+  it("asks for 7 turn pages and cuts the transcript at 346 lines when 420 lines of 3030 bytes stream past the limit", async () => {
     const line = { type: "assistant", text: "x".repeat(3000) };
     const visit = await startStreamedAgentVisit(rig.floor, Array.from({ length: 420 }, () => line));
     const relay = await startCountingRelay(rig.floor.url);
 
     const { transcript, transcriptCut } = await readFloorVisitDetail({ ...accessOf(rig.floor), url: relay.url }, { runId: visit.runId, visitId: visit.id, line: AGENT_TEST_LINE }).finally(relay.stop);
 
-    expect({ recordsReads: relay.recordsReads(), kept: transcript?.length, transcriptCut }).toEqual({ recordsReads: 7, kept: 346, transcriptCut: true });
+    expect({ turnPageReads: relay.turnPageReads(), kept: transcript?.length, transcriptCut }).toEqual({ turnPageReads: 7, kept: 346, transcriptCut: true });
   });
 
   it("cuts the transcript and marks it cut when the stream passes the transcript limit", async () => {

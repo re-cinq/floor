@@ -17,9 +17,9 @@ export async function readFloorVisitDetail(floor: { url: string; token: string }
   const visit = await client.stationRuns.get(asked.visitId);
 
   enforce(visit && visit.runId === asked.runId, noVisitMessage(asked.visitId));
-  const [given, transcript] = await Promise.all([readGiven(client, visit, asked.line), readTranscript(client, visit.id)]);
+  const [given, transcript, prompt] = await Promise.all([readGiven(client, visit, asked.line), readTranscript(client, visit.id), readPrompt(client, visit.id)]);
 
-  return visitDetailOf({ visit: visit.id, given, answerActions: answerActionsOf(asked.line, visit.nodeId), next: nextOf(visit, asked.line), transcript });
+  return visitDetailOf({ visit: visit.id, given, answerActions: answerActionsOf(asked.line, visit.nodeId), next: nextOf(visit, asked.line), prompt, transcript });
 }
 
 async function readGiven(client: FloorClient, visit: VisitView, line: TestLine): Promise<GivenNeed[]> {
@@ -52,9 +52,10 @@ function nextOf({ report, nodeId }: VisitView, line: TestLine): string | undefin
 }
 
 async function readTranscript(client: FloorClient, visitId: string): Promise<Transcript | undefined> {
-  const turns = await readTurns(client, visitId);
+  const [turns, resultLine] = await Promise.all([readTurns(client, visitId), readResultLine(client, visitId)]);
+  const lines = resultLine === undefined ? turns : [...turns, resultLine];
 
-  return turns.length === 0 ? undefined : transcriptOf(turns.join("\n"));
+  return lines.length === 0 ? undefined : transcriptOf(lines.join("\n"));
 }
 
 async function readTurns(client: FloorClient, visitId: string): Promise<string[]> {
@@ -68,6 +69,44 @@ async function readTurns(client: FloorClient, visitId: string): Promise<string[]
   }
 
   return turns;
+}
+
+async function readPrompt(client: FloorClient, visitId: string): Promise<FileHead | undefined> {
+  const logs = await readAllBodies(client, visitId, "log");
+  const prompts = logs.filter((body): body is { kind: "prompt"; text: string } => (body as { kind?: unknown } | null)?.kind === "prompt");
+  const newest = prompts.at(-1);
+
+  return newest && fileHeadOf(Buffer.from(newest.text));
+}
+
+interface ResultNote {
+  text?: string;
+  failed?: boolean;
+  turns?: number;
+  durationMs?: number;
+  costUsd?: number;
+}
+
+async function readResultLine(client: FloorClient, visitId: string): Promise<string | undefined> {
+  const note = (await readAllBodies(client, visitId, "llm_call")).at(-1) as ResultNote | undefined;
+
+  if (!note) return undefined;
+  const { text, failed, turns, durationMs, costUsd } = note;
+
+  return JSON.stringify({ type: "result", result: text, is_error: failed, num_turns: turns, duration_ms: durationMs, total_cost_usd: costUsd });
+}
+
+async function readAllBodies(client: FloorClient, visitId: string, kind: "log" | "llm_call"): Promise<unknown[]> {
+  const bodies: unknown[] = [];
+
+  for (let since: number | null = 0; since !== null; ) {
+    const page = await client.stationRuns.records(visitId, { kind, since });
+
+    bodies.push(...page.items.map(({ body }) => body));
+    since = page.nextCursor;
+  }
+
+  return bodies;
 }
 
 function joinedBytesOf(turns: readonly string[]): number {

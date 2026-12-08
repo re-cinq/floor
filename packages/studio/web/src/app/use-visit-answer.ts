@@ -5,8 +5,10 @@ import type { TestRunControls } from "./use-test-run";
 type VisitOutcome = { detail: VisitDetail } | { refusal: string };
 export type VisitAnswer = { visit: string } & VisitOutcome;
 
-export function useVisitAnswer(controls: TestRunControls | undefined, run: string, visit: string): VisitAnswer | undefined {
+export function useVisitAnswer(controls: TestRunControls | undefined, run: string, row: { id: string; report: unknown } | undefined): VisitAnswer | undefined {
   const [answer, setAnswer] = useState<VisitAnswer>();
+  const visit = row?.id ?? "";
+  const reportKey = JSON.stringify(row?.report);
 
   useEffect(() => {
     let isCurrent = true;
@@ -16,7 +18,7 @@ export function useVisitAnswer(controls: TestRunControls | undefined, run: strin
     return () => {
       isCurrent = false;
     };
-  }, [controls, run, visit]);
+  }, [controls, run, visit, reportKey]);
 
   return answer?.visit === visit ? answer : undefined;
 }

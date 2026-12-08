@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import VisitInspector, { type Answering } from "./VisitInspector";
 import type { TestRunControls } from "./use-test-run";
@@ -61,5 +61,27 @@ describe("VisitInspector waiting human visit", () => {
       editor: (await screen.findByRole("textbox", { name: "Event JSON" })).tagName,
       copy: (await screen.findByRole("button", { name: "Copy as curl" })).tagName,
     }).toEqual({ heading: "As the worker sends it", editor: "TEXTAREA", copy: "BUTTON" });
+  });
+});
+
+describe("VisitInspector without a chosen visit", () => {
+  it("renders nothing when no visit is chosen", () => {
+    const { container } = render(<VisitInspector line="release" run="run-1" folder={undefined} visit={undefined} station={approveStation} controls={controls} visits={[]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
+
+    expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("VisitInspector visit detail", () => {
+  it("reads the visit detail twice when the visit's report arrives after the Inspector opened", async () => {
+    const readVisit = vi.fn(controls.readVisit);
+    const watching = { ...controls, readVisit };
+    const inspectorOf = (visit: VisitRow) => <VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={watching} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />;
+    const { rerender } = render(inspectorOf(waitingHuman));
+    await screen.findByRole("button", { name: /approved/ });
+
+    rerender(inspectorOf({ ...waitingHuman, report: { outcome: "approved" } }));
+
+    await vi.waitFor(() => expect(readVisit).toHaveBeenCalledTimes(2));
   });
 });

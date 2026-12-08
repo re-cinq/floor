@@ -3,7 +3,7 @@ import { isAlive, LIFECYCLE_SUCCEEDED, pause, useLauncherHarness } from "./local
 
 describe("LocalCliLauncher.stop", () => {
   const harness = useLauncherHarness();
-  const { posts, bodies, installFakeClaude, briefWith, endPosted, listEnded, launch, stop, pidOf } = harness;
+  const { posts, cliBodies: bodies, installFakeClaude, briefWith, endPosted, listEnded, launch, stop, pidOf } = harness;
 
   const lingering = { lines: ['{"step":1}'], lingerMs: 30_000, savesPid: true };
 

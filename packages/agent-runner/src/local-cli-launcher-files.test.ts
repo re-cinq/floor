@@ -6,7 +6,7 @@ import { LIFECYCLE_SUCCEEDED, lifecycleFailed, sha256Of, useLauncherHarness } fr
 
 describe("LocalCliLauncher with files", () => {
   const harness = useLauncherHarness();
-  const { bodies, installFakeClaude, briefWith, endPosted, launch } = harness;
+  const { cliBodies: bodies, installFakeClaude, briefWith, endPosted, launch } = harness;
   const issueNeed = (): VisitBrief["needs"] => [{ name: "issue", kind: "file", path: "in/issue.json", url: `${harness.floorUrl}/blobs/sha256-issue` }];
   const answerProduce = { name: "answer", kind: "file", path: "out/answer.md" } as const;
   const answerEvent = (text: string): object => ({ kind: "file", event: "produced.answer", uploaded: true, sha256: sha256Of(text) });
