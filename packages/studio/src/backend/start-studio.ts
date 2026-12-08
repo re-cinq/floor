@@ -21,6 +21,7 @@ import { readCollectionView } from "./read-collection-view.js";
 import { watchCollection } from "./watcher.js";
 import { floorVisitsOf, type ReportFromWorker, type StartFromVisit, workerReportOf, workerStartOf } from "./floor-visits.js";
 import type { FloorVisits } from "./floor-brief-route.js";
+import { followRememberedRuns } from "./follow-remembered-runs.js";
 import { createDispatchQueue, type DispatchQueue } from "../test-floor/dispatch-queue.js";
 
 const MAX_FRAME_BYTES = 4_194_304;
@@ -59,7 +60,7 @@ export interface Studio {
   reportFromWorker: ReportFromWorker;
   startFromVisit: StartFromVisit;
   /** Tells the pages where the floor listens, once it does; the test floor unless `embedded` says it is the real embedded one. */
-  serveFloor(connection: { url: string; token: string; embedded?: boolean }): void;
+  serveFloor(connection: { url: string; token: string; embedded?: boolean; onWarning: (message: string) => void }): Promise<void>;
   /** What the embedded agents pick up for the floor's run; none for a run the studio did not start. */
   picksOfRun(runId: string): RunPicks | undefined;
   close(): Promise<void>;
@@ -102,6 +103,7 @@ function contextOf({ dir, hostKeys, runEnv, openFolder }: StudioOptions, sockets
     ...fixtureFilesIn(dir),
     ...runFilesIn(dir),
     hostKeys,
+    warn: () => undefined,
     picks: new Map(),
     floorRuns: new Map(),
     runs: new Map(),
@@ -129,9 +131,11 @@ function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "test
     dispatchChanged: (floorVisitIds) => changedRunsOf(context, floorVisitIds),
     reportFromWorker: workerReportOf(context.testRuns),
     startFromVisit: workerStartOf(context),
-    serveFloor: ({ embedded, ...connection }) => {
+    serveFloor: async ({ embedded, onWarning, ...connection }) => {
       context.floorConnection = connection;
       context.embeddedFloor = embedded === true;
+      context.warn = onWarning;
+      if (embedded) await followRememberedRuns(context, connection);
     },
     picksOfRun: (runId) => context.picks.get(runId),
   };

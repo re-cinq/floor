@@ -72,6 +72,7 @@ export function contextOver(dir: string, runEnv: StudioContext["runEnv"]): Recor
     hostKeys: [],
     picks: new Map(),
     floorRuns: new Map(),
+    warn: () => undefined,
     runs: new Map(),
     collectionDir: dir,
     testRuns: new Map(),

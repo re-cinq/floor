@@ -25,7 +25,7 @@ async function studioOnRelayedFloor(prefix: string, { files = KEYED_SERVICE_COLL
   cleanups.push(relay.close, () => floor.stop(), async () => rmSync(stateFolder, { recursive: true, force: true }));
   const studio = await startedStudio({ dir: collectionOnDisk(files), origins: [] });
 
-  studio.serveFloor({ url: relay.url, token: SERVICE_TOKEN, embedded: true });
+  await studio.serveFloor({ url: relay.url, token: SERVICE_TOKEN, embedded: true, onWarning: () => undefined });
   const client = await openClient(studio.url, { token: studio.token });
 
   client.send({ id: "t1", type: "test.start", line: "service-line", workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "acceptEdits" });

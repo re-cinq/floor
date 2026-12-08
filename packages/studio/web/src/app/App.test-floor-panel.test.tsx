@@ -111,7 +111,7 @@ describe("App test locally start screen of a line with a service station, floor 
       const panel = await screen.findByRole("region", { name: "Test floor" });
       await within(panel).findByText("the test floor is not running");
 
-      studio.serveFloor({ url: "http://127.0.0.1:4100", token: "tok-abc" });
+      await studio.serveFloor({ url: "http://127.0.0.1:4100", token: "tok-abc", onWarning: () => undefined });
       relay.cut();
       relay.mend();
       await untilRelayed(relay, 2);

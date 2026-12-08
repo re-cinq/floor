@@ -48,13 +48,24 @@ function withSecondStep(line: string): string {
 }
 
 export async function embeddedPage(files: readonly CollectionFile[] = KEYED_SERVICE_COLLECTION) {
-  const started = await startedEmbedded(collectionOnDisk(files));
+  return pageOf(await startedEmbedded(collectionOnDisk(files)));
+}
+
+async function pageOf(started: Awaited<ReturnType<typeof startedEmbedded>>) {
   const { fragment, origin } = started;
   const client = recordingClient(await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin }));
 
   await client.next();
 
   return { ...started, client, floor: printedFloor(started.dir) };
+}
+
+/** The studio closed, which writes the floor's snapshot, and started again on the same collection and floor state folder. */
+export async function restartedPage(previous: Pick<Awaited<ReturnType<typeof startedEmbedded>>, "dir" | "running">, whileStopped: () => void = () => undefined) {
+  await previous.running.close();
+  whileStopped();
+
+  return pageOf(await startedEmbedded(previous.dir));
 }
 
 export async function runIdsOn(floor: { url: string; token: string }): Promise<string[]> {

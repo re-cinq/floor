@@ -46,7 +46,7 @@ export async function openPage(files: CollectionFile[], options: PageOptions = {
   const studio = await startStudio({ dir, port: 0, hostKeys: [], origins: [], runEnv: options.runEnv ?? { PATH: pathWithoutGh() }, openFolder: options.openFolder, watchDebounceMs: options.watchDebounceMs });
 
   running.push(studio);
-  if (options.floor) studio.serveFloor(options.floor);
+  if (options.floor) await studio.serveFloor({ ...options.floor, onWarning: () => undefined });
   if (options.realFloor) await serveRealFloor(studio);
   window.location.hash = hashOf(studio, options);
   render(<App />);
@@ -64,7 +64,7 @@ async function serveRealFloor(studio: Studio): Promise<void> {
   const blobsDir = mkdtempSync(join(tmpdir(), "floor-page-blobs-"));
   const floor = await startTestFloor({ port: 0, token, queue: studio.testFloor, visits: studio.floorVisits, tokens: createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex")), blobs: createBlobStore(blobsDir), dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit });
 
-  studio.serveFloor({ url: floor.url, token });
+  await studio.serveFloor({ url: floor.url, token, onWarning: () => undefined });
   floorClosers.push(async () => {
     await floor.close();
     rmSync(blobsDir, { recursive: true, force: true });

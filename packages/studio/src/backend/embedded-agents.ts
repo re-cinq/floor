@@ -2,12 +2,14 @@
 import { createStoppable, runLocalAgents } from "@floor/agent-runner";
 import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 
-// The picks of one run; the private agent-runner declares the same shape.
+// The picks of one run: the private agent-runner's shape (declared again here, since published types may not name it) plus the checkouts Studio remembers for a restart.
 export interface RunPicks {
   root: string;
   permission: "acceptEdits" | "bypass";
   gitAndGh: boolean;
   checkoutOf: (repoUrl: string) => string | undefined;
+  /** The folders checkoutOf answers from, by repo url. */
+  checkouts: Record<string, string>;
 }
 
 export interface EmbeddedAgentsOptions {
@@ -17,7 +19,7 @@ export interface EmbeddedAgentsOptions {
   permission: "acceptEdits" | "bypass";
   gitAndGh: boolean;
   checkouts: Record<string, string>;
-  picksOfRun?: (runId: string) => RunPicks | undefined;
+  picksOfRun?: (runId: string) => Omit<RunPicks, "checkouts"> | undefined;
   onWarning?: (message: string) => void;
   timings?: { idleMs?: number; maxIdleMs?: number };
 }
