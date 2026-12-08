@@ -15,6 +15,10 @@ function typesToldOf(watched: Watched, runId: string): string[] {
   return ofRun.map((frame) => frame.type);
 }
 
+async function toldCountOf(watched: Watched, runId: string, count: number): Promise<void> {
+  await vi.waitFor(() => expect(typesToldOf(watched, runId)).toHaveLength(count));
+}
+
 beforeAll(async () => {
   await server().start();
 });
@@ -53,14 +57,16 @@ describe("GET /assembly-runs/live, watched", () => {
   });
 
   it("tells a viewer a run changed when a start by hand reopens it", async () => {
+    const watched = await listeningToFloor(server());
     const { runId } = await workStarted(deps());
 
     await deps().runs.cancel(runId, "not needed");
-    const watched = await listeningToFloor(server());
+    await toldCountOf(watched, runId, 3);
+    const toldBeforeReopen = typesToldOf(watched, runId).length;
 
     await deps().runs.openVisitByHand(runId, "work", "ana");
 
-    await vi.waitFor(() => expect(typesToldOf(watched, runId)).toEqual(["run_changed", "run_changed", "run_changed"]));
+    await vi.waitFor(() => expect(typesToldOf(watched, runId).slice(toldBeforeReopen)).toEqual(["run_changed", "run_changed", "run_changed"]));
     watched.socket.close();
   });
 });
