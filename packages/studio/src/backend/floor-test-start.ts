@@ -46,7 +46,7 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
 
   const onProblem = (message: string): void => show({ ...followed.state, problem: message });
   const { stop } = watchFloorRun(floor, { runId, line, folder }, { onState: show, onProblem });
-  const followed: FollowedFloorRun = { stop, state: startingFloorRunState({ line, folder }) };
+  const followed: FollowedFloorRun = { floor, stop, state: startingFloorRunState({ line, folder }) };
 
   context.floorRuns.set(runId, followed);
 }

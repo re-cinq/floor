@@ -1,7 +1,9 @@
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
+import type { TestRunState } from "../test-run/test-run-state.js";
 import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
 import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { recordingClient } from "./studio-command.fixtures.js";
@@ -17,6 +19,11 @@ export const foldersIn = (workspace: string): string[] => readdirSync(workspace)
 export const KEYED_SERVICE_COLLECTION: readonly CollectionFile[] = SERVICE_LINE_COLLECTION.map((file) => ({
   ...file,
   text: file.text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n"),
+}));
+
+export const TICKET_NEEDING_COLLECTION: readonly CollectionFile[] = KEYED_SERVICE_COLLECTION.map((file) => ({
+  ...file,
+  text: file.text.replace("    needs: []\n", "    needs:\n      - name: ticket\n        kind: value\n"),
 }));
 
 /** The keyed service line whose builder is asked twice before the run is done. */
@@ -78,4 +85,22 @@ export async function startedRun(client: ReturnType<typeof recordingClient>, wor
   client.send({ id: "t1", type: "test.start", line: "service-line", workspace, entered: { ticket: "T-1" }, permission: "acceptEdits" });
 
   return (await answerOf(client, "t1")) as { run: string; folder: string };
+}
+
+export async function waitingVisitOf(client: ReturnType<typeof recordingClient>, run: string): Promise<string> {
+  const { visits } = (await waitingStateOf(client, run)) as TestRunState;
+
+  return visits[0].id;
+}
+
+/** A run started in a fresh workspace, once its first visit waits; `visit` is that visit's id. */
+export async function waitingRun(client: ReturnType<typeof recordingClient>): Promise<{ run: string; folder: string; visit: string }> {
+  const { run, folder } = await startedRun(client, emptyWorkspace());
+
+  return { run, folder, visit: await waitingVisitOf(client, run) };
+}
+
+/** No file manager is launched: xdg-open and open are not found in an empty PATH, and the failure to open is not an error. */
+export function stubEmptyPath(): void {
+  vi.stubEnv("PATH", mkdtempSync(join(tmpdir(), "floor-studio-empty-path-")));
 }
