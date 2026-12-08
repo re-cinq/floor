@@ -112,7 +112,7 @@ describe("isCollectionFile", () => {
     ["node_modules/foo/assembly-line.yaml", false],
     ["code-review/node_modules/x/README.md", false],
     ["node_modules-notes/assembly-line.yaml", true],
-  ])("answers %s for the path %s", (path, expected) => {
+  ])("the path %s answers %s", (path, expected) => {
     expect(isCollectionFile(path)).toEqual(expected);
   });
 });
@@ -127,7 +127,12 @@ describe("isReadPath", () => {
     ["stock/code-review/assembly-line.yaml", true],
     ["stock/code-review/agents/reviewer.md", true],
     ["stock/code-review/notes.md", false],
-  ])("answers %s for the path %s", (path, expected) => {
+    ["node_modules/foo/assembly-line.yaml", false],
+    ["node_modules/foo/agents/x.md", false],
+    ["code-review/node_modules/assembly-line.yaml", false],
+    ["code-review/node_modules/agents/x.md", false],
+    ["node_modules-notes/assembly-line.yaml", true],
+  ])("the path %s answers %s", (path, expected) => {
     expect(isReadPath(path)).toEqual(expected);
   });
 

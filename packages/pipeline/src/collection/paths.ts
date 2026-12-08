@@ -2,8 +2,8 @@
 /** The host's own top folders: the skills it serves its agents, not lines. */
 const HOST_FOLDERS = ["skills", "agent-skills"];
 
-/** A line or group folder: any name but a host folder or one starting with a dot. */
-const FOLDER = String.raw`(?!\.)(?!(?:${HOST_FOLDERS.join("|")})\/)[^/]+`;
+/** A line or group folder: any name but node_modules, a host folder or one starting with a dot. */
+const FOLDER = String.raw`(?!\.)(?!(?:node_modules|${HOST_FOLDERS.join("|")})\/)[^/]+`;
 
 /** A folder that holds lines. One directly above `agents/` is a line folder, never a group, and a top-level `docs/` is never one. */
 function optionalGroup(group: string): string {
