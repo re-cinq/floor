@@ -24,7 +24,7 @@ jobs:
   workspaces:
     runs-on: ubuntu-latest
     outputs:
-      names: ${{ steps.list.outputs.names }}
+      entries: ${{ steps.list.outputs.entries }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -33,23 +33,31 @@ jobs:
       # `npm pkg` reads the workspaces' own package.json files, so this needs no install; `npm query` asks the installed tree and answers nothing before one.
       - id: list
         run: |
-          names="$(npm pkg get name --workspaces | jq -c 'keys')"
+          # Studio runs one vitest worker (maxWorkers 25% keeps its page tests from flaking under load) and took 5.5 minutes alone, so its suite is split across parallel jobs instead.
+          STUDIO_SHARDS=3
+          entries="$(npm pkg get name --workspaces | jq -c --argjson shards "${STUDIO_SHARDS}" '
+            keys | map(
+              if . == "@re-cinq/floor-studio"
+              then range(1; $shards + 1) as $shard | {workspace: ., shard: "\($shard)/\($shards)"}
+              else {workspace: ., shard: ""}
+              end
+            )')"
           # An empty matrix runs no jobs and reports success, which is worse than a red one.
-          [ "$(jq -r 'length' <<<"${names}")" -gt 0 ] || { echo "no workspaces found: the test matrix would be empty" >&2; exit 1; }
-          echo "names=${names}" >> "$GITHUB_OUTPUT"
-          echo "${names}" | jq -r '.[]' | sed 's/^/testing /'
+          [ "$(jq -r 'length' <<<"${entries}")" -gt 0 ] || { echo "no workspaces found: the test matrix would be empty" >&2; exit 1; }
+          echo "entries=${entries}" >> "$GITHUB_OUTPUT"
+          echo "${entries}" | jq -r '.[] | "testing \(.workspace) \(.shard)"'
 
 
   test:
-    # One job a workspace: a red suite must not mask the others, which is what the
-    # root scripts' `&&` chaining does locally.
-    name: test ${{ matrix.workspace }}
+    # One job a workspace, and one a shard for a sharded one: a red suite must not mask
+    # the others, which is what the root scripts' `&&` chaining does locally.
+    name: test ${{ matrix.entry.workspace }}${{ matrix.entry.shard && format(' {0}', matrix.entry.shard) || '' }}
     needs: workspaces
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        workspace: ${{ fromJSON(needs.workspaces.outputs.names) }}
+        entry: ${{ fromJSON(needs.workspaces.outputs.entries) }}
 
     services:
       # The store and api suites need a real Postgres: `FOR UPDATE SKIP LOCKED` has
@@ -89,7 +97,7 @@ jobs:
         run: npm run build
 
       - name: Test
-        run: npm run test -w ${{ matrix.workspace }}
+        run: npm run test -w ${{ matrix.entry.workspace }}${{ matrix.entry.shard && format(' -- --shard={0}', matrix.entry.shard) || '' }}
 
   typecheck:
     runs-on: ubuntu-latest
