@@ -39,16 +39,14 @@ function removingFolder(folder: string): (cause: Error) => Promise<never> {
 
 function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, line, folder }: { runId: string; line: TestLine; folder: string }): void {
   // The watch tells a state only after its first awaited frame, so `followed` exists by then.
-  const onState = (state: TestRunState): void => {
+  const show = (state: TestRunState): void => {
     followed.state = state;
     context.broadcast({ type: "test.changed", run: runId, state });
   };
 
-  const { stop } = watchFloorRun(floor, { runId, line, folder }, { onState, onProblem: ignoreProblem });
+  const onProblem = (message: string): void => show({ ...followed.state, problem: message });
+  const { stop } = watchFloorRun(floor, { runId, line, folder }, { onState: show, onProblem });
   const followed: FollowedFloorRun = { floor, stop, state: startingFloorRunState({ line, folder }) };
 
   context.floorRuns.set(runId, followed);
 }
-
-/** No frame carries a problem of one run yet, so a problem while following a run is not shown. */
-function ignoreProblem(): void {}
