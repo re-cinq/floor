@@ -66,6 +66,7 @@ export {
 } from "./assembly-run-store.js";
 export type { StartRunInput, StartResult, RunStart, RunFilter, Page, PageOf } from "./run-shapes.js";
 export type { CostSeriesRow } from "./costs.js";
+export type { LlmCallBody } from "./llm-call.js";
 export type { CountSeries, HistogramBucket, HistogramSeries, MetricLabels, OutcomeCount, RunMetrics } from "./metrics-sql.js";
 export type { VisitFilter } from "./rows.js";
 export type {

@@ -1,6 +1,7 @@
 // The floor's view of a run, its bag and its visits, as the TestRunState Studio's page reads.
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import type { Item, RunView, VisitView } from "@re-cinq/floor-contracts";
+import type { CostedVisit } from "@re-cinq/floor-client";
+import type { Item, RunView, VisitCost } from "@re-cinq/floor-contracts";
 import { visitFolderName } from "./folder-names.js";
 import { entriesOfBag } from "./run-bag.js";
 import { isWaiting, waitingActionsOf } from "./stand-in-actions.js";
@@ -12,7 +13,7 @@ import { visitKindOf } from "./visit-kind.js";
 interface FloorRun {
   run: RunView;
   bag: Record<string, Item>;
-  visits: VisitView[];
+  visits: CostedVisit[];
   line: TestLine;
   folder: string;
   copied?: VisitState[];
@@ -64,7 +65,7 @@ function endingOf(outcome: string, reason: string | null): TestRunEnding {
   return { outcome: ending, ...(reason === null ? {} : { reason }) };
 }
 
-function visitStateOf(line: TestLine, visit: VisitView): VisitState {
+function visitStateOf(line: TestLine, visit: CostedVisit): VisitState {
   return {
     id: visit.id,
     floorVisitId: visit.id,
@@ -77,5 +78,16 @@ function visitStateOf(line: TestLine, visit: VisitView): VisitState {
     openedAt: visit.openedAt,
     ...(visit.worker === null ? {} : { answeredBy: { worker: visit.worker } }),
     ...(visit.finishedAt === null ? {} : { reportedAt: visit.finishedAt }),
+    ...costStateOf(visit.cost),
+  };
+}
+
+function costStateOf(cost: VisitCost | null): Pick<VisitState, "costUsd" | "agentDurationMs"> {
+  const costUsd = cost?.costUsd;
+  const agentDurationMs = cost?.durationMs;
+
+  return {
+    ...(typeof costUsd === "number" ? { costUsd } : {}),
+    ...(typeof agentDurationMs === "number" ? { agentDurationMs } : {}),
   };
 }

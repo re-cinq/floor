@@ -1,5 +1,5 @@
 // Visits: what a service reads about them, and the brief an executor runs from.
-import type { RecordKind, StationRunRecordView, VisitBrief, VisitView } from "@re-cinq/floor-contracts";
+import type { RecordKind, StationRunRecordView, VisitBrief, VisitCost, VisitView } from "@re-cinq/floor-contracts";
 import { FloorProblem, problemOf } from "./problem.js";
 import { asked, send, type Reachable } from "./send.js";
 
@@ -20,9 +20,11 @@ export interface RecordsPage {
   nextCursor: number | null;
 }
 
+export type CostedVisit =VisitView & { cost: VisitCost | null };
+
 export interface StationRunsApi {
-  list(query: { run: string; node?: string; open?: boolean }): Promise<VisitView[]>;
-  get(visitId: string): Promise<(VisitView & { cost: unknown }) | null>;
+  list(query: { run: string; node?: string; open?: boolean }): Promise<CostedVisit[]>;
+  get(visitId: string): Promise<CostedVisit | null>;
   brief(visitId: string): Promise<BriefOutcome>;
   records(visitId: string, query: { kind: RecordKind; since?: number; limit?: number }): Promise<RecordsPage>;
 }
@@ -30,11 +32,11 @@ export interface StationRunsApi {
 export function stationRunsApi(floor: Reachable): StationRunsApi {
   return {
     list: async (query) => {
-      const page = await asked<{ items: VisitView[] }>(floor, { method: "GET", path: "/station-runs", query });
+      const page = await asked<{ items: CostedVisit[] }>(floor, { method: "GET", path: "/station-runs", query });
 
       return page?.items ?? [];
     },
-    get: (visitId) => asked<VisitView & { cost: unknown }>(floor, { method: "GET", path: `/station-runs/${visitId}` }, [HTTP_NOT_FOUND]),
+    get: (visitId) => asked<CostedVisit>(floor, { method: "GET", path: `/station-runs/${visitId}` }, [HTTP_NOT_FOUND]),
     brief: (visitId) => briefOutcome(floor, visitId),
     records: async (visitId, query) => (await asked<RecordsPage>(floor, { method: "GET", path: `/station-runs/${visitId}/records`, query }))!,
   };
