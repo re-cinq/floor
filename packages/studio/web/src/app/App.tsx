@@ -213,6 +213,7 @@ function testStartControls(connection: StudioConnection | undefined, line: strin
     last: () => connection.lastTest(line),
     floorConnection: () => connection.floorConnection(),
     workers: () => connection.floorWorkers(),
+    githubStatus: () => connection.githubStatus(),
     reopened: (listener) => connection.onOpened(listener),
   };
 }

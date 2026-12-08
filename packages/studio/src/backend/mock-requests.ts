@@ -1,5 +1,5 @@
 // The requests that name the agent CLI on this machine and ask it to make up the answer of a waiting visit.
-import { accessSync, constants, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +14,7 @@ import { lastResultLine } from "../run/result-line.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import { enforceVisitIn } from "../test-run/test-run-state.js";
 import { stationAt } from "../test-run/test-line.js";
+import { hostPathOf, isExecutable } from "./host-cli.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { readVisitGiven } from "./test-run-visit-files.js";
 import { readSnapshotLine, runStateOf } from "./test-run-requests.js";
@@ -55,17 +56,7 @@ export const testMockHandler: Handler<TestMockRequest> = {
 };
 
 function harnessOf(context: StudioContext): Harness | undefined {
-  return harnessOn(context.runEnv?.PATH ?? process.env.PATH ?? "", isExecutable);
-}
-
-function isExecutable(file: string): boolean {
-  try {
-    accessSync(file, constants.X_OK);
-
-    return true;
-  } catch {
-    return false;
-  }
+  return harnessOn(hostPathOf(context),isExecutable);
 }
 
 async function replyOf(context: StudioContext, harness: Harness, prompt: string): Promise<string> {

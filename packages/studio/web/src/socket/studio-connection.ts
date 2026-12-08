@@ -166,9 +166,7 @@ export class StudioConnection {
   }
 
   /** Asks where the test floor listens and the token that opens it. */
-  floorConnection(): Promise<FloorConnection> {
-    return this.ask("floor.connection");
-  }
+  floorConnection(): Promise<FloorConnection> { return this.ask("floor.connection"); }
 
   /** Asks which workers have claimed work from the test floor, and when last. */
   floorWorkers(): Promise<WorkerClaims> { return this.ask("floor.workers"); }
@@ -192,6 +190,9 @@ export class StudioConnection {
   mockHarness(): Promise<MockHarness> {
     return this.ask("mock.harness");
   }
+
+  /** Asks whether gh is installed and logged in on this machine. */
+  githubStatus(): Promise<ResultFor<"github.status">> { return this.ask("github.status"); }
 
   /** Asks the agent CLI to make up an answer of the right format for a waiting visit. */
   mockAnswer(run: string, visit: string, outcome: string): Promise<MockedAnswer> {
