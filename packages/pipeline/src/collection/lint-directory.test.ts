@@ -75,6 +75,15 @@ describe("lintCollectionDirectory", () => {
     expect((await lintCollectionDirectory(root)).refused).toEqual([]);
   });
 
+  it("refuses nothing for a README.md under node_modules beside a good line", async () => {
+    const root = collectionOnDisk({
+      "acme-flow/agents/acme-worker.md": NEW_AGENT,
+      "node_modules/pkg/README.md": "# a dependency",
+    });
+
+    expect((await lintCollectionDirectory(root)).refused).toEqual([]);
+  });
+
   it("fills an environment variable an agent names, since the install's environment is not the linter's", async () => {
     const root = collectionOnDisk({ "acme-flow/agents/acme-worker.md": "---\nimage: ${ACME_AGENT_IMAGE}\ntimeout_minutes: 10\n---\nWork.\n" });
 

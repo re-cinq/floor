@@ -108,6 +108,10 @@ describe("isCollectionFile", () => {
     ["stock/code-review/notes.md", true],
     ["stock/README.md", true],
     ["skills/stock/code-review/assembly-line.yaml", false],
+    ["node_modules/@babel/code-frame/README.md", false],
+    ["node_modules/foo/assembly-line.yaml", false],
+    ["code-review/node_modules/x/README.md", false],
+    ["node_modules-notes/assembly-line.yaml", true],
   ])("answers %s for the path %s", (path, expected) => {
     expect(isCollectionFile(path)).toEqual(expected);
   });
