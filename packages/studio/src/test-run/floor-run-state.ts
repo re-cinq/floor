@@ -62,6 +62,7 @@ function endingOf(outcome: string, reason: string | null): TestRunEnding {
 function visitStateOf(line: TestLine, visit: VisitView): VisitState {
   return {
     id: visit.id,
+    floorVisitId: visit.id,
     nodeId: visit.nodeId,
     iteration: visit.iteration,
     station: nodeAt(line, visit.nodeId).station ?? null,

@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import VisitInspector, { type Answering } from "./VisitInspector";
+import type { TestRunControls } from "./use-test-run";
+import type { TestReadResult } from "@/socket/studio-connection";
+import type { LineView } from "@protocol";
+
+afterEach(cleanup);
+
+type VisitRow = TestReadResult["visits"][number];
+
+const approve: Answering["actions"][number] = { kind: "report", outcome: "approved", fields: [], others: [] };
+
+const controls: TestRunControls = {
+  read: () => Promise.reject(new Error("not read here")),
+  readVisit: (...[, visit]) => Promise.resolve({ visit, given: [], answerActions: [approve] }),
+  report: () => Promise.resolve({}),
+  sendEvent: () => Promise.resolve({}),
+  openFolder: () => Promise.resolve({}),
+  listFolder: () => Promise.reject(new Error("no folders")),
+  cancel: () => Promise.resolve({}),
+  replay: () => Promise.reject(new Error("no replay")),
+  earlierAnswers: () => Promise.resolve([]),
+  mockHarness: () => Promise.resolve({ harness: null }),
+  mockAnswer: () => Promise.reject(new Error("no mock")),
+  follow: () => () => undefined,
+  floorConnection: () => Promise.resolve({ url: "http://127.0.0.1:4100", token: "secret" }),
+  postToFloor: () => Promise.resolve({ status: 200, body: "" }),
+  storeBlob: () => Promise.resolve({ hash: "sha256-0" }),
+  reopened: () => () => undefined,
+};
+
+const approveStation: LineView["nodes"][number] = { id: "approve", outcomes: ["approved"], needs: [], produces: [], events: { startedBy: [], answeredBy: [], raises: [] } };
+
+const answering: Answering = { stationId: "approve-release", actions: [approve], report: () => undefined, sendEvent: () => undefined, listFolder: undefined };
+
+const waitingHuman: VisitRow = { id: "0001-approve-1", nodeId: "approve", iteration: 1, station: "approve-release", kind: "stand-in", needs: {}, report: null, openedAt: "2026-12-05T10:00:01.000Z" };
+
+function renderInspector(visit: VisitRow) {
+  render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={controls} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
+}
+
+describe("VisitInspector waiting human visit", () => {
+  it("shows no As the worker sends it section without a floorVisitId", async () => {
+    renderInspector(waitingHuman);
+    await screen.findByRole("button", { name: /approved/ });
+
+    expect({
+      heading: screen.queryByText("As the worker sends it"),
+      editor: screen.queryByRole("textbox", { name: "Event JSON" }),
+    }).toEqual({ heading: null, editor: null });
+  });
+
+  it("shows the As the worker sends it section with Event JSON and Copy as curl with a floorVisitId", async () => {
+    renderInspector({ ...waitingHuman, floorVisitId: "0001-approve-1" });
+    await screen.findByRole("button", { name: /approved/ });
+
+    expect({
+      heading: screen.queryByText("As the worker sends it")?.textContent,
+      editor: (await screen.findByRole("textbox", { name: "Event JSON" })).tagName,
+      copy: (await screen.findByRole("button", { name: "Copy as curl" })).tagName,
+    }).toEqual({ heading: "As the worker sends it", editor: "TEXTAREA", copy: "BUTTON" });
+  });
+});

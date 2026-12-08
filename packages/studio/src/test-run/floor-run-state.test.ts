@@ -118,7 +118,7 @@ describe("floorRunStateOf", () => {
       lineId: "human-approval",
       status: "running",
       visits: [
-        { id: "0001-approve-1", nodeId: "approve", iteration: 1, station: "approve-release", kind: "stand-in", needs: {}, report: null, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
+        { id: "0001-approve-1", floorVisitId: "0001-approve-1", nodeId: "approve", iteration: 1, station: "approve-release", kind: "stand-in", needs: {}, report: null, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
       ],
       actions: {},
       bag: [topicEntry],
@@ -133,7 +133,7 @@ describe("floorRunStateOf", () => {
       lineId: "review-loop",
       status: "running",
       visits: [
-        { id: "0003-done-1", nodeId: "done", iteration: 1, station: null, kind: "marker", needs: {}, report: { outcome: "success" }, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: "2026-12-05T10:00:30.000Z" },
+        { id: "0003-done-1", floorVisitId: "0003-done-1", nodeId: "done", iteration: 1, station: null, kind: "marker", needs: {}, report: { outcome: "success" }, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: "2026-12-05T10:00:30.000Z" },
       ],
       actions: {},
       bag: [topicEntry],
@@ -168,8 +168,8 @@ describe("floorRunStateOf", () => {
       status: "settled",
       ending: { outcome: "finished" },
       visits: [
-        { id: "0001-write-1", nodeId: "write", iteration: 1, station: "draft-writer", kind: "agent", needs: {}, report: writeReported.report, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
-        { id: "0002-review-1", nodeId: "review", iteration: 1, station: "reviewer", kind: "stand-in", needs: {}, report: { outcome: "approved" }, openedAt: "2026-12-05T10:00:10.000Z", reportedAt: "2026-12-05T10:00:20.000Z" },
+        { id: "0001-write-1", floorVisitId: "0001-write-1", nodeId: "write", iteration: 1, station: "draft-writer", kind: "agent", needs: {}, report: writeReported.report, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
+        { id: "0002-review-1", floorVisitId: "0002-review-1", nodeId: "review", iteration: 1, station: "reviewer", kind: "stand-in", needs: {}, report: { outcome: "approved" }, openedAt: "2026-12-05T10:00:10.000Z", reportedAt: "2026-12-05T10:00:20.000Z" },
       ],
       actions: {},
       bag: [
