@@ -18,8 +18,9 @@ import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
-import { latestVisitOf, visitOf } from "./test-visit-wording";
+import { fileWording, latestVisitOf, visitOf } from "./test-visit-wording";
 import ReplayOrigin from "./ReplayOrigin";
+import { isBlobHash } from "@protocol";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
@@ -187,11 +188,11 @@ function RunBag({ state }: { state: TestReadResult | undefined }) {
         </tr>
       </thead>
       <tbody>
-        {bag.map(({ name, kind, ref, by }) => (
+        {bag.map(({ name, kind, ref, by, size }) => (
           <tr key={name}>
             <td>{name}</td>
             <td>{kind}</td>
-            <td><ValueText value={ref} /></td>
+            <td>{isBlobHash(ref) ? fileWording(size) : <ValueText value={ref} />}</td>
             <td>{by}</td>
           </tr>
         ))}

@@ -6,6 +6,7 @@ import type { Item, RunView } from "@re-cinq/floor-contracts";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { TestLine } from "../test-run/test-line.js";
 import { enforceStartable } from "../test-run/start-blockers.js";
+import { isBlobHash } from "../test-run/blob-hash.js";
 import { startItemsOf } from "../test-run/start-items.js";
 import { AS_WRITTEN } from "./collection-view.js";
 import { enteredCheckoutsOf, firstRepoOf, foldersByUrl, gitItemsOf, type EnteredCheckout } from "./entered-checkouts.js";
@@ -117,6 +118,8 @@ export async function withFilesStored(client: FloorClient, asked: Record<string,
 }
 
 async function fileStored(client: FloorClient, file: Item): Promise<Item> {
+  if (isBlobHash(file.ref)) return file;
+
   const { hash } = await client.blobs.put(await readFile(file.ref));
 
   return { ...file, ref: hash };
