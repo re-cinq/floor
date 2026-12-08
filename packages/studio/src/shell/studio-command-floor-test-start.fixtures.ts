@@ -5,7 +5,7 @@ import { vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
-import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
+import { DIGEST_SERVICE_COLLECTION, NOTES_SERVICE_COLLECTION, SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { recordingClient } from "./studio-command.fixtures.js";
 import { printedFloor, startedEmbedded } from "./studio-command-embedded-floor.fixtures.js";
 
@@ -16,9 +16,20 @@ export const emptyWorkspace = (): string => mkdtempSync(join(tmpdir(), "floor-st
 
 export const foldersIn = (workspace: string): string[] => readdirSync(workspace);
 
+const withTicketArg = (text: string): string => text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n");
+const withDigestEnum = (text: string): string =>
+  text.replace("      - name: digest\n        kind: value\n  publisher:", "      - name: digest\n        kind: value\n        enum: [abc, def]\n  publisher:");
+
 export const KEYED_SERVICE_COLLECTION: readonly CollectionFile[] = SERVICE_LINE_COLLECTION.map((file) => ({
   ...file,
-  text: file.text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n"),
+  text: withTicketArg(file.text),
+}));
+
+export const KEYED_NOTES_COLLECTION: readonly CollectionFile[] = NOTES_SERVICE_COLLECTION.map((file) => ({ ...file, text: withTicketArg(file.text) }));
+
+export const KEYED_ENUM_DIGEST_COLLECTION: readonly CollectionFile[] = DIGEST_SERVICE_COLLECTION.map((file) => ({
+  ...file,
+  text: withDigestEnum(withTicketArg(file.text)),
 }));
 
 export const TICKET_NEEDING_COLLECTION: readonly CollectionFile[] = KEYED_SERVICE_COLLECTION.map((file) => ({
@@ -52,13 +63,15 @@ export async function runIdsOn(floor: { url: string; token: string }): Promise<s
   return runs.map(({ id }) => id);
 }
 
-export async function waitingStateOf(client: ReturnType<typeof recordingClient>, run: string): Promise<unknown> {
-  const seen = client.frames.find((frame) => frame.type === "test.changed" && frame.run === run && frame.state.status === "waiting");
+/** The state a run's `test.changed` frame carries once its status is `status`; `run` narrows it to one run. */
+export async function stateWithStatusOf(client: ReturnType<typeof recordingClient>, status: string, run?: string): Promise<unknown> {
+  const hasStatus = (frame: { run: string; state: { status: string } }): boolean => frame.state.status === status && (run === undefined || frame.run === run);
+  const seen = client.frames.find((frame) => frame.type === "test.changed" && hasStatus(frame));
 
   if (seen?.type === "test.changed") return seen.state;
   const changed = await client.nextOfType("test.changed");
 
-  return changed.run === run && changed.state.status === "waiting" ? changed.state : waitingStateOf(client, run);
+  return hasStatus(changed) ? changed.state : stateWithStatusOf(client, status, run);
 }
 
 export function lastChangedState(client: ReturnType<typeof recordingClient>): unknown {
@@ -88,7 +101,7 @@ export async function startedRun(client: ReturnType<typeof recordingClient>, wor
 }
 
 export async function waitingVisitOf(client: ReturnType<typeof recordingClient>, run: string): Promise<string> {
-  const { visits } = (await waitingStateOf(client, run)) as TestRunState;
+  const { visits } = (await stateWithStatusOf(client, "waiting", run)) as TestRunState;
 
   return visits[0].id;
 }

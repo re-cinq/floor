@@ -21,12 +21,12 @@ import { SNAPSHOT_FOLDER, snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
 import { answerActionsOf, type ReportAction } from "../test-run/stand-in-actions.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
-import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.js";
 import type { TestLine } from "../test-run/test-line.js";
 import { startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
-import { enforceNeedFilesOnDisk, enforcePickedFilesOnDisk } from "./test-run-supplied-files.js";
+import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
+import { checkedReportOf, postFloorReport } from "./floor-report.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
 export type TestReplayRequest = Extract<Request, { type: "test.replay" }>;
@@ -80,7 +80,7 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     const refusal = replayRefusalOf(line, visits, index);
 
     enforce(refusal === undefined, refusal ?? "");
-    enforceAnswerFits(line, visits[index].nodeId, answer);
+    if (answer) checkedReportOf(line, visits[index].nodeId, answer);
     enforceNeedsDeclared(line, visits[index].nodeId, needs);
     enforceNeedFilesOnDisk(fileNeedsOf(line, visits[index].nodeId, needs));
     const { startItems } = await readRunSummary(folder);
@@ -92,17 +92,22 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
   },
 };
 
-function enforceAnswerFits(line: TestLine, nodeId: string, answer?: StandInAnswer): void {
-  if (!answer) return;
-
-  enforcePickedFilesOnDisk(answer.files ?? {});
-  standInReport(line, nodeId, answer);
-}
-
 export const testReportHandler: Handler<TestReportRequest> = {
   type: "test.report",
   handle: async (context, { run, visit, outcome, produced, files }) => {
-    await sessionOf(context, run).report(visit, { outcome, produced, ...(files && { files }) });
+    const followed = context.floorRuns.get(run);
+
+    if (!followed) {
+      await sessionOf(context, run).report(visit, { outcome, produced, ...(files && { files }) });
+
+      return { reported: visit };
+    }
+
+    const line = await readTestLine(context.collectionDir, followed.state.lineId);
+
+    const report = checkedReportOf(line, enforceVisitIn(followed.state, visit).nodeId, { outcome, produced, files });
+
+    await postFloorReport(followed.floor, { run, visit, report, files });
 
     return { reported: visit };
   },
