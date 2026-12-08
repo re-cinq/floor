@@ -181,12 +181,11 @@ function AnswerPage({ line, run, controls, visit, answering }: AnswerPageProps) 
   const earlier = useEarlierAnswers(controls, line, visit.nodeId);
   const form = <AnswerForm {...formTools} answer={answer} earlier={earlier} node={visit.nodeId} mock={<MockAnswer controls={controls} run={run} visit={visit.id} actions={answering.actions} answer={answer} />} />;
   const answersAsWorker = visit.kind === "service" || visit.floorVisitId !== undefined;
-  if (!answersAsWorker) return form;
 
   return (
     <>
       {form}
-      <WorkerAnswer controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} answer={answer} nodeId={visit.nodeId} stationId={stationId} />
+      {answersAsWorker && <WorkerAnswer controls={controls} floorVisitId={visit.floorVisitId} actions={answering.actions} answer={answer} nodeId={visit.nodeId} stationId={stationId} />}
     </>
   );
 }
