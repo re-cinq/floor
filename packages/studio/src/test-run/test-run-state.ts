@@ -21,6 +21,7 @@ export interface TestRunState {
 export interface ReplaySource {
   run: string;
   visit: string;
+  label?: string;
 }
 
 export type DispatchedVisit = VisitState & { dispatch?: DispatchStatus };

@@ -35,7 +35,7 @@ export default function VisitTable({ visits, runStatus, openVisitFolder, selecte
 function VisitRow({ visit, runStatus, openVisitFolder, selectedVisit, onSelectVisit }: { visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void } & VisitSelection) {
   return (
     <tr aria-selected={visit.id === selectedVisit} aria-current={isCurrentVisit(visit, runStatus) ? "step" : undefined} onClick={() => onSelectVisit(visit.id)}>
-      <td>{visit.id}</td>
+      <td>{visit.label ?? visit.id}</td>
       <td>{visit.nodeId}</td>
       <td>
         {outcomeWording(visit, runStatus)}
@@ -44,7 +44,7 @@ function VisitRow({ visit, runStatus, openVisitFolder, selectedVisit, onSelectVi
       <td>{timeWording(visit)}</td>
       <td>{costWording(visit.costUsd)}</td>
       <td>
-        <button aria-label={`Open visit folder ${visit.id}`} onClick={(event) => {
+        <button aria-label={`Open visit folder ${visit.label ?? visit.id}`} onClick={(event) => {
             event.stopPropagation();
             openVisitFolder(visit.id);
           }}>
