@@ -1,4 +1,6 @@
 import { connect, createServer, type Server, type Socket } from "node:net";
+import { vi } from "vitest";
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { LineBody, StationBody, VisitView } from "@re-cinq/floor-contracts";
 import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
 
@@ -20,26 +22,34 @@ export async function vacantPort(): Promise<number> {
 export interface RelayedFloor {
   url: string;
   liveWatches: () => number;
+  /** From now on every connection that is not a live watch is closed unanswered, so the floor's HTTP reads fail. */
+  breakReads: () => void;
+  /** Undoes `breakReads`: connections that are not live watches are forwarded again. */
+  restoreReads: () => void;
   close: () => Promise<void>;
 }
 
-/** A TCP relay in front of the floor that keeps the sockets that asked for a websocket upgrade, the floor's live watch connections. With `holdWatches` it never forwards that upgrade, so the floor sends no frame. */
-export async function relayedFloor(floor: Pick<EmbeddedFloor, "url">, { holdWatches = false }: { holdWatches?: boolean } = {}): Promise<RelayedFloor> {
-  const { port: floorPort } = new URL(floor.url);
+export interface UpgradeHandling {
+  holdWatches?: boolean;
+  wrongWatchToken?: boolean;
+}
+
+/** A TCP relay in front of the floor that keeps the sockets that asked for a websocket upgrade, the floor's live watch connections. With `holdWatches` it never forwards that upgrade, so the floor sends no frame. With `wrongWatchToken` it swaps the service token in that upgrade for a wrong one, so the floor refuses the watch. */
+export async function relayedFloor(floor: Pick<EmbeddedFloor, "url">, upgrades: UpgradeHandling = {}): Promise<RelayedFloor> {
+  const floorPort = Number(new URL(floor.url).port);
   const watching = new Set<Socket>();
   const open = new Set<Socket>();
+  let readsBroken = false;
   const relay: Server = createServer((incoming) => {
     open.add(incoming);
-    incoming.on("close", () => {
-      open.delete(incoming);
-      watching.delete(incoming);
-    });
-    relayTo(Number(floorPort), incoming, (chunk) => {
+    incoming.on("close", () => forgetSocket(incoming, [open, watching]));
+    relayTo(floorPort, incoming, (chunk) => {
       const isUpgrade = /upgrade: websocket/i.test(chunk.toString("latin1"));
 
       if (isUpgrade) watching.add(incoming);
+      if (readsBroken && !watching.has(incoming)) return dropped(incoming);
 
-      return !isUpgrade || !holdWatches;
+      return isUpgrade ? upgradeForwarded(chunk, upgrades) : chunk;
     });
   });
 
@@ -48,22 +58,50 @@ export async function relayedFloor(floor: Pick<EmbeddedFloor, "url">, { holdWatc
   return {
     url: `http://${LOCAL_HOST}:${(relay.address() as { port: number }).port}`,
     liveWatches: () => watching.size,
-    close: () => {
-      const closing = new Promise<void>((closed) => relay.close(() => closed()));
-
-      for (const socket of open) socket.destroy();
-
-      return closing;
+    breakReads: () => {
+      readsBroken = true;
     },
+    restoreReads: () => {
+      readsBroken = false;
+    },
+    close: () => closeRelay(relay, open),
   };
 }
 
+function forgetSocket(socket: Socket, sets: Array<Set<Socket>>): void {
+  for (const known of sets) known.delete(socket);
+}
+
+/** Destroying the incoming sockets also ends their outgoing halves, so no socket outlives the relay. */
+function closeRelay(relay: Server, open: Set<Socket>): Promise<void> {
+  const closing = new Promise<void>((closed) => relay.close(() => closed()));
+
+  for (const socket of open) socket.destroy();
+
+  return closing;
+}
+
+function upgradeForwarded(upgrade: Buffer, { holdWatches, wrongWatchToken }: UpgradeHandling): Buffer | null {
+  if (holdWatches) return null;
+  if (wrongWatchToken) return Buffer.from(upgrade.toString("latin1").replace(SERVICE_TOKEN, "a-wrong-token"), "latin1");
+
+  return upgrade;
+}
+
+function dropped(incoming: Socket): null {
+  incoming.destroy();
+
+  return null;
+}
+
 /** Pipes both ways between the incoming socket and the floor; `forwards` decides per chunk from the incoming socket. */
-function relayTo(floorPort: number, incoming: Socket, forwards: (chunk: Buffer) => boolean): void {
+function relayTo(floorPort: number, incoming: Socket, forwards: (chunk: Buffer) => Buffer | null): void {
   const outgoing = connect(floorPort, LOCAL_HOST);
 
   incoming.on("data", (chunk: Buffer) => {
-    if (forwards(chunk)) outgoing.write(chunk);
+    const forwarded = forwards(chunk);
+
+    if (forwarded) outgoing.write(forwarded);
   });
   incoming.on("end", () => outgoing.end());
   incoming.on("close", () => outgoing.destroy());
@@ -84,7 +122,7 @@ export function call(floor: FloorAddress, route: string, init: RequestInit = {},
   return fetch(`${floor.url}${route}`, { ...init, headers: { ...authorization, ...init.headers }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
-export async function readJson<Answer>(floor: EmbeddedFloor, route: string): Promise<Answer> {
+export async function readJson<Answer>(floor: FloorAddress, route: string): Promise<Answer> {
   return (await call(floor, route, {}, SERVICE_TOKEN)).json() as Promise<Answer>;
 }
 
@@ -94,8 +132,21 @@ export async function postJson<Answer = unknown>(floor: FloorAddress, route: str
   return (response.status === NO_CONTENT ? null : await response.json()) as Answer;
 }
 
-export async function visitsOf(floor: EmbeddedFloor, runId: string): Promise<VisitView[]> {
+export async function visitsOf(floor: FloorAddress, runId: string): Promise<VisitView[]> {
   return (await readJson<{ items: VisitView[] }>(floor, `/station-runs?run=${runId}`)).items;
+}
+
+/** Reports success for the run's open visit, waiting until the floor has one. */
+export async function reportOpenVisit(floor: FloorAddress, run: string): Promise<unknown> {
+  const { id } = await vi.waitFor(async () => {
+    const [open] = (await visitsOf(floor, run)).filter(({ finishedAt }) => finishedAt === null);
+
+    enforce(open, "no visit is open yet");
+
+    return open!;
+  });
+
+  return postJson(floor, "/events", { name: "station_run.reported", runId: run, payload: { visitId: id, report: { outcome: "success" } } });
 }
 
 export const AGENT_LINE_BODY: LineBody = { entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };

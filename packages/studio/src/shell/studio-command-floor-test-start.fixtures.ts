@@ -19,6 +19,15 @@ export const KEYED_SERVICE_COLLECTION: readonly CollectionFile[] = SERVICE_LINE_
   text: file.text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n"),
 }));
 
+/** The keyed service line whose builder is asked twice before the run is done. */
+export const TWO_STEP_COLLECTION: readonly CollectionFile[] = KEYED_SERVICE_COLLECTION.map((file) => ({ ...file, text: withSecondStep(file.text) }));
+
+function withSecondStep(line: string): string {
+  const withNode = line.replace("    - id: done\n", "    - id: again\n      station: builder\n    - id: done\n");
+
+  return withNode.replace("      to: done\n      on: success\n", "      to: again\n      on: success\n    - from: again\n      to: done\n      on: success\n    - from: again\n      to: stopped\n      on: failed\n");
+}
+
 export async function embeddedPage(files: readonly CollectionFile[] = KEYED_SERVICE_COLLECTION) {
   const started = await startedEmbedded(collectionOnDisk(files));
   const { fragment, origin } = started;

@@ -183,6 +183,7 @@ const testRunStateSchema: z.ZodType<TestRunState> = z.strictObject({
   ending: z.strictObject({ outcome: z.enum(["finished", "iteration_max", "error", "failed", "cancelled"]), reason: z.string().optional() }).optional(),
   replayOf: z.strictObject({ run: z.string(), visit: z.string() }).optional(),
   permission: permissionSchema.optional(),
+  problem: z.string().optional(),
   visits: z.array(presentObject<DispatchedVisit>()),
   actions: z.record(z.string(), z.array(presentObject<StandInAction>())),
   bag: z.optional(z.array(z.strictObject({ name: z.string(), kind: z.enum(["value", "file", "git"]), ref: z.string(), by: z.string() }))),

@@ -139,9 +139,13 @@ function RunTitle({ lineId, state, cancel, onOpenRun, permission, refusal }: Run
       {state && status && <span role="status" className={styles.statusPill} data-tone={statusTone(state)}>{status}</span>}
       <ReplayOrigin replayOf={state?.replayOf} onOpenRun={onOpenRun} />
       <RunTitleAction status={state?.status} cancel={cancel} permission={permission} />
-      {refusal && <p role="alert">{refusal}</p>}
+      <RunAlerts messages={[refusal, state?.problem]} />
     </header>
   );
+}
+
+function RunAlerts({ messages }: { messages: (string | undefined)[] }) {
+  return messages.map((message) => message && <p key={message} role="alert">{message}</p>);
 }
 
 /** Cancel while the run goes, the permission its replays run under once it has ended, nothing before the run is read. */
