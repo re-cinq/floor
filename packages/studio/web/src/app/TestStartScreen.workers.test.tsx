@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import TestStartScreen from "./TestStartScreen";
+import { testStartControls } from "./test-start-controls.fixtures";
 import type { TestStartControls } from "./use-test-start";
 import type { LineView } from "@protocol";
 
@@ -19,7 +20,7 @@ afterEach(() => {
 });
 
 function controlsWithClaim(): TestStartControls {
-  return {
+  return testStartControls({
     preview: async () => ({
       asked: [],
       missing: [],
@@ -28,13 +29,8 @@ function controlsWithClaim(): TestStartControls {
       definitions: [],
       whoAnswers: [{ nodeId: "fetch", stationId: "fetcher", answeredBy: { kind: "worker", tag: "station:fetcher" } }],
     }),
-    start: async () => ({ run: "run-1", folder: "/tmp/run-1" }),
-    listFolder: async () => ({ path: "/", parent: null, folders: [], files: [] }),
-    last: async () => null,
-    floorConnection: async () => ({ url: "http://floor.test", token: "token" }),
     workers: async () => [{ tag: "station:fetcher", claimedBy: "worker-1", lastClaimAt: CLAIMED_TWO_SECONDS_AGO }],
-    reopened: () => () => undefined,
-  };
+  });
 }
 
 describe("TestStartScreen worker claims", () => {

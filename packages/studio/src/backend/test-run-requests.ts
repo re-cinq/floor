@@ -47,8 +47,8 @@ export type TestEventRequest = Extract<Request, { type: "test.event" }>;
 
 export const testStartHandler: Handler<TestStartRequest> = {
   type: "test.start",
-  handle: async (context, { line, workspace, entered, permission }) => {
-    const started = await startedRun(context, { line, workspace, entered, permission });
+  handle: async (context, { line, workspace, entered, permission, gitAndGh }) => {
+    const started = await startedRun(context, { line, workspace, entered, permission, gitAndGh });
 
     // Remembering is a convenience, the run has started.
     await rememberLastTest(context.collectionDir, line, { workspace, entered }).catch(() => undefined);

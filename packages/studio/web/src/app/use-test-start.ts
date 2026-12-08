@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { GithubStatus } from "@protocol";
 import type { ListFolder } from "./PathPicker";
 import type { FloorConnection, LastTest, TestPreviewFields, TestPreviewResult, TestStartFields, TestStartResult, WorkerClaims } from "@/socket/studio-connection";
 
@@ -16,6 +17,7 @@ export interface TestStartControls {
   last: () => Promise<LastTest | null>;
   floorConnection: () => Promise<FloorConnection>;
   workers: () => Promise<WorkerClaims>;
+  githubStatus: () => Promise<GithubStatus>;
   reopened: (listener: () => void) => () => void;
 }
 

@@ -20,8 +20,13 @@ describe("requestSchema", () => {
     expect(requestSchema.safeParse({ id: "r1", type: "collection.read", fixture: "x" }).success).toBe(false);
   });
 
+  it("refuses a test.start whose gitAndGh is the string yes", () => {
+    const start = { id: "r1", type: "test.start", line: "a.yaml", workspace: "/w", entered: {}, permission: "acceptEdits", gitAndGh: "yes" };
+    expect(requestSchema.safeParse(start).success).toBe(false);
+  });
+
   it("lists every request type there is", () => {
-    expect(REQUEST_TYPES).toEqual(["collection.read", "agent.write", "extra.write", "fixture.write", "fixture.read", "run.preview", "run.start", "run.cancel", "run.read", "test.start", "test.replay", "test.report", "test.cancel", "test.read", "test.visit", "test.preview", "folder.open", "folder.list", "test.event", "test.last", "test.list", "test.answers", "mock.harness", "test.mock", "floor.connection", "floor.workers", "floor.post", "floor.blob"]);
+    expect(REQUEST_TYPES).toEqual(["collection.read", "agent.write", "extra.write", "fixture.write", "fixture.read", "run.preview", "run.start", "run.cancel", "run.read", "test.start", "test.replay", "test.report", "test.cancel", "test.read", "test.visit", "test.preview", "folder.open", "folder.list", "test.event", "test.last", "test.list", "test.answers", "mock.harness", "test.mock", "github.status", "floor.connection", "floor.workers", "floor.post", "floor.blob"]);
   });
 });
 
