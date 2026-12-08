@@ -14,6 +14,7 @@ import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { checkedReportOf, postFloorReport } from "./floor-report.js";
 import { enforceNotJoined, startFloorRun, subjectOf, withFilesStored } from "./floor-run-start.js";
 import { watchFloorRun } from "./floor-run-watch.js";
+import { rememberRun } from "./followed-run-memory.js";
 import { readTestLine } from "./read-test-line.js";
 import type { FollowedFloorRun, StudioContext } from "./requests.js";
 import { createRunFolder, removeRunFolder } from "./test-run-folder.js";
@@ -39,7 +40,7 @@ export async function startFloorTestRun(context: StudioContext, floor: FloorConn
     })
     .catch(removingFolder(folder));
 
-  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh, checkoutOf: (url) => checkouts[url] });
+  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh, checkouts });
 }
 
 export interface FloorTestReplay {
@@ -70,7 +71,7 @@ export async function replayFloorTestRun(context: StudioContext, floor: FloorCon
 
   enforce(sourcePicks, `the studio has no picks for run ${sourceRun}`);
 
-  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh: sourcePicks.gitAndGh, checkoutOf: sourcePicks.checkoutOf, answering: answer && { nodeId, answer }, replaying: replayingOf(sourceRun, visits, visitIndex) });
+  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh: sourcePicks.gitAndGh, checkouts: sourcePicks.checkouts, answering: answer && { nodeId, answer }, replaying: replayingOf(sourceRun, visits, visitIndex) });
 }
 
 async function startReplayNotJoined(client: FloorClient, lineId: string, body: ReturnType<typeof replayStartOf>, subject: string) {
@@ -109,11 +110,30 @@ interface Replaying {
   copied: TestRunState["visits"];
 }
 
-function followedStart(context: StudioContext, floor: FloorConnection, { runId, line, folder, permission, gitAndGh, checkoutOf, answering, replaying }: { runId: string; line: TestLine; folder: string; permission: Permission; gitAndGh: boolean; checkoutOf: (url: string) => string | undefined; answering?: Answering; replaying?: Replaying }): { run: string; folder: string } {
-  context.picks.set(runId, { root: folder, permission, gitAndGh, checkoutOf });
-  followFloorRun(context, floor, { runId, line, folder, answering, replaying });
+export interface FollowedStart {
+  runId: string;
+  line: TestLine;
+  folder: string;
+  permission: Permission;
+  gitAndGh: boolean;
+  checkouts: Record<string, string>;
+  answering?: Answering;
+  replaying?: Replaying;
+}
+
+async function followedStart(context: StudioContext, floor: FloorConnection, start: FollowedStart): Promise<{ run: string; folder: string }> {
+  const { runId, line, folder, permission, gitAndGh, checkouts, replaying } = start;
+
+  void followStartedRun(context, floor, start);
+  await rememberRun(context.collectionDir, folder, { runId, lineId: line.id, permission, gitAndGh, checkouts, replaying }).catch((cause: Error) => context.warn(`run ${runId} will not be followed after a restart: ${cause.message}`));
 
   return { run: runId, folder };
+}
+
+export function followStartedRun(context: StudioContext, floor: FloorConnection, { runId, line, folder, permission, gitAndGh, checkouts, answering, replaying }: FollowedStart): Promise<void> {
+  context.picks.set(runId, { root: folder, permission, gitAndGh, checkouts, checkoutOf: (url) => checkouts[url] });
+
+  return followFloorRun(context, floor, { runId, line, folder, answering, replaying });
 }
 
 function removingFolder(folder: string): (cause: Error) => Promise<never> {
@@ -123,7 +143,7 @@ function removingFolder(folder: string): (cause: Error) => Promise<never> {
   };
 }
 
-function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, line, folder, answering, replaying }: { runId: string; line: TestLine; folder: string; answering?: Answering; replaying?: Replaying }): void {
+function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, line, folder, answering, replaying }: { runId: string; line: TestLine; folder: string; answering?: Answering; replaying?: Replaying }): Promise<void> {
   let pending = answering;
 
   const afterCopied = (state: TestRunState): TestRunState => (replaying ? { ...state, replayOf: replaying.replayOf, visits: [...replaying.copied, ...state.visits] } : state);
@@ -140,11 +160,15 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
     postFloorReport(floor, { run: runId, visit: open.id, report, files: answer.files }).catch((cause: Error) => onProblem(cause.message));
   };
 
+  let shown!: () => void;
+  const firstShown = new Promise<void>((resolve) => (shown = resolve));
+
   // The watch tells a state only after its first awaited frame, so `followed` exists by then.
   const show = (state: TestRunState): void => {
     followed.state = state;
     context.broadcast({ type: "test.changed", run: runId, state });
     reportAnswerOnFirstOpenVisit(state);
+    shown();
   };
 
   const onProblem = (message: string): void => show({ ...followed.state, problem: message });
@@ -152,4 +176,6 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
   const followed: FollowedFloorRun = { floor, stop, state: afterCopied(startingFloorRunState({ line, folder })) };
 
   context.floorRuns.set(runId, followed);
+
+  return firstShown;
 }

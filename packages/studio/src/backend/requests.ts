@@ -64,6 +64,8 @@ export interface StudioContext {
   floorConnection?: { url: string; token: string; timeoutMs?: number };
   /** Whether the floor served is the real embedded one, not the test floor. */
   embeddedFloor?: boolean;
+  /** Reports a problem that does not refuse a request; the embedded floor's is standard error. */
+  warn: (message: string) => void;
   /** Sends a frame to every open socket. */
   broadcast(frame: ServerFrame): void;
   /** Opens a folder in the desktop's file manager. */

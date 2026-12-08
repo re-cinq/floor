@@ -54,7 +54,7 @@ async function embeddedStudio(collection: Parameters<typeof collectionOnDisk>[0]
   floors.push(floor);
   const studio = await startedStudio({ dir: collectionOnDisk(collection) });
 
-  studio.serveFloor({ url: floor.url, token: SERVICE_TOKEN, embedded: true });
+  await studio.serveFloor({ url: floor.url, token: SERVICE_TOKEN, embedded: true, onWarning: () => undefined });
 
   return studio;
 }
