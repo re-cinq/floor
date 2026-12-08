@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import TestRunScreen from "./TestRunScreen";
+import type { TestRunControls } from "./use-test-run";
+import { bagRowsOf } from "./test-run-page.fixtures";
+import type { TestReadResult } from "@/socket/studio-connection";
+import type { LineView } from "@protocol";
+
+afterEach(cleanup);
+
+const DRAFT_HASH = "sha256-268ad70eb5bc4737a2ae28162cbca30118cc94520e49ef1ac5f72c85d3f2caa9";
+
+const line: LineView = {
+  id: "review-loop",
+  file: "review-loop/line.yaml",
+  entry: "write",
+  exit: "write",
+  args: {},
+  nodes: [{ id: "write", station: "writer", outcomes: ["success"], needs: [], produces: [], events: { startedBy: [], answeredBy: [], raises: [] } }],
+  edges: [],
+  problems: [],
+};
+
+const settledWithDraft: TestReadResult = {
+  folder: "/w/review-loop-1",
+  lineId: "review-loop",
+  status: "settled",
+  ending: { outcome: "finished" },
+  visits: [],
+  actions: {},
+  bag: [{ name: "draft", kind: "file", ref: DRAFT_HASH, by: "001-write-1" }],
+};
+
+const controls: TestRunControls = {
+  read: () => Promise.resolve(settledWithDraft),
+  readVisit: (...[, visit]) => Promise.resolve({ visit, given: [], answerActions: [] }),
+  report: () => Promise.resolve({}),
+  sendEvent: () => Promise.resolve({}),
+  openFolder: () => Promise.resolve({}),
+  listFolder: () => Promise.reject(new Error("no folders")),
+  cancel: () => Promise.resolve({}),
+  replay: () => Promise.reject(new Error("no replay")),
+  earlierAnswers: () => Promise.resolve([]),
+  mockHarness: () => Promise.resolve({ harness: null }),
+  mockAnswer: () => Promise.reject(new Error("no mock")),
+  follow: () => () => undefined,
+  floorConnection: () => Promise.resolve({ url: "http://127.0.0.1:4100", token: "secret" }),
+  postToFloor: () => Promise.resolve({ status: 200, body: "" }),
+  storeBlob: () => Promise.resolve({ hash: "sha256-0" }),
+  reopened: (listener) => {
+    listener();
+
+    return () => undefined;
+  },
+};
+
+async function bagRowsWith(size: number | undefined) {
+  const read = () => Promise.resolve({ ...settledWithDraft, bag: [{ name: "draft", kind: "file" as const, ref: DRAFT_HASH, by: "001-write-1", ...(size !== undefined && { size }) }] });
+
+  render(<TestRunScreen line={line} run="run-1" controls={{ ...controls, read }} barActions={null} selectedVisit={undefined} onSelectVisit={() => undefined} onReplayed={() => undefined} onOpenRun={() => undefined} />);
+
+  return bagRowsOf(await screen.findByRole("table", { name: "Bag" }));
+}
+
+describe("TestRunScreen Bag", () => {
+  it("shows no sha256 hash as the value of the file item draft", async () => {
+    render(<TestRunScreen line={line} run="run-1" controls={controls} barActions={null} selectedVisit={undefined} onSelectVisit={() => undefined} onReplayed={() => undefined} onOpenRun={() => undefined} />);
+    const table = await screen.findByRole("table", { name: "Bag" });
+
+    expect(bagRowsOf(table)).toEqual([{ name: "draft", kind: "file", value: expect.not.stringMatching(/sha256-/), by: "001-write-1" }]);
+  });
+
+  it("shows file · 12 KiB as the value of the file item draft of size 12288", async () => {
+    expect(await bagRowsWith(12288)).toEqual([{ name: "draft", kind: "file", value: "file · 12 KiB", by: "001-write-1" }]);
+  });
+
+  it("shows file as the value of the file item draft of unknown size", async () => {
+    expect(await bagRowsWith(undefined)).toEqual([{ name: "draft", kind: "file", value: "file", by: "001-write-1" }]);
+  });
+});

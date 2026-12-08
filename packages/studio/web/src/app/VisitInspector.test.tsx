@@ -41,6 +41,29 @@ function renderInspector(visit: VisitRow) {
   render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={controls} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
 }
 
+const RECEIPT_HASH = "sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+
+const valueOfName = async (name: string): Promise<string | null | undefined> => (await screen.findByText(name, { selector: "dt" })).nextElementSibling?.textContent;
+
+describe("VisitInspector floor file", () => {
+  it("shows the produced file receipt as file, not its sha256 hash, under What came out", async () => {
+    const visit: VisitRow = { ...waitingHuman, report: { outcome: "approved", produced: { receipt: RECEIPT_HASH } } };
+
+    render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={controls} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} />);
+
+    expect(await valueOfName("receipt")).toEqual("file");
+  });
+
+  it("shows the binary given file receipt as file, not its sha256 hash, under What went in", async () => {
+    const readVisit: TestRunControls["readVisit"] = (...[, visit]) => Promise.resolve({ visit, given: [{ name: "receipt", kind: "file", ref: RECEIPT_HASH, size: 4, binary: true }], answerActions: [] });
+    const visit: VisitRow = { ...waitingHuman, needs: { receipt: RECEIPT_HASH } };
+
+    render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={{ ...controls, readVisit }} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} />);
+
+    expect(await valueOfName("receipt")).toEqual("file binary, 4 B");
+  });
+});
+
 describe("VisitInspector waiting human visit", () => {
   it("shows no As the worker sends it section without a floorVisitId", async () => {
     renderInspector(waitingHuman);
