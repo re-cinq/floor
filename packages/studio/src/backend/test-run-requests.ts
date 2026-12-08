@@ -10,6 +10,8 @@ import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js
 import { replayRefusalOf } from "../test-run/replay-walk.js";
 import { enforceNeedsDeclared, fileNeedsOf } from "../test-run/replay-needs.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
+import { whoAnswersOf } from "../test-run/who-answers.js";
+import { readCollectionView } from "./read-collection-view.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readPastRun } from "./past-test-run-state.js";
 import { rememberLastTest } from "./last-tests.js";
@@ -134,9 +136,10 @@ export const testCancelHandler: Handler<TestCancelRequest> = {
 export const testPreviewHandler: Handler<TestPreviewRequest> = {
   type: "test.preview",
   handle: async (context, { line, entered }) => {
-    const [testLine, definitions] = await Promise.all([readTestLine(context.collectionDir, line), snapshotPathsIn(context.collectionDir)]);
+    const [testLine, definitions, { agents }] = await Promise.all([readTestLine(context.collectionDir, line), snapshotPathsIn(context.collectionDir), readCollectionView(context.collectionDir, context.hostKeys)]);
+    const agentSettings = new Map(agents.map(({ name, settings }) => [name, settings]));
 
-    return testPreviewOf(testLine, entered, definitions);
+    return { ...testPreviewOf(testLine, entered, definitions), whoAnswers: whoAnswersOf(testLine, agentSettings) };
   },
 };
 

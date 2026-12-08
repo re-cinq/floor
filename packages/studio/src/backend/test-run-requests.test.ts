@@ -104,13 +104,15 @@ describe("test.cancel", () => {
 describe("test.preview", () => {
   const definitions = ["review-loop/agents/draft-writer.md", "review-loop/assembly-line.yaml"];
   const topicAsked = [{ name: "topic", kind: "value" }];
+  const writeAnswer = { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", model: "claude-sonnet-5-5" } };
+  const reviewAnswer = { nodeId: "review", stationId: "reviewer", answeredBy: { kind: "person" } };
 
   it.each([
     {
       summary: "topic missing and no blockers",
       files: REVIEW_LOOP_COLLECTION,
       entered: {},
-      expected: { asked: topicAsked, missing: ["topic"], blockers: [], startItems: {}, definitions },
+      expected: { asked: topicAsked, missing: ["topic"], blockers: [], startItems: {}, definitions, whoAnswers: [writeAnswer, reviewAnswer] },
     },
     {
       summary: "the reviewer@abc123 pin as its blocker and topic tides as its start item",
@@ -122,6 +124,7 @@ describe("test.preview", () => {
         blockers: ["node review pins station reviewer@abc123, and a local test run only has the station its file defines: remove the pin to test it"],
         startItems: { topic: { kind: "value", ref: "tides", by: "start" } },
         definitions,
+        whoAnswers: [writeAnswer],
       },
     },
   ])("answers test.preview of review-loop with $summary", async ({ files, entered, expected }) => {
@@ -134,6 +137,25 @@ describe("test.preview", () => {
         id: "p1",
         type: "result",
         result: expected,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("answers test.preview of review-loop with claude-sonnet-5-5 for write and a person for review", async () => {
+    const dir = collectionOnDisk(REVIEW_LOOP_COLLECTION);
+
+    try {
+      const { context } = contextOver(dir, undefined);
+
+      expect(await answerFrame(JSON.stringify({ id: "p2", type: "test.preview", line: "review-loop", entered: {} }), context)).toMatchObject({
+        result: {
+          whoAnswers: [
+            { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", model: "claude-sonnet-5-5" } },
+            { nodeId: "review", stationId: "reviewer", answeredBy: { kind: "person" } },
+          ],
+        },
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
