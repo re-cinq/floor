@@ -5,6 +5,7 @@ import TestFloorPanel from "./TestFloorPanel";
 import WhoAnswersTable from "./WhoAnswersTable";
 import WorkspaceField from "./WorkspaceField";
 import { useTestPreview, useTestStart, type TestStartControls } from "./use-test-start";
+import { useWorkerClaims } from "./use-worker-claims";
 import { enteredAfterLast, workspaceAfterLast } from "./last-test-fill";
 import styles from "./screens.module.css";
 import type { LineView } from "@protocol";
@@ -22,6 +23,7 @@ export default function TestStartScreen({ line, controls, onStarted }: Props) {
   const [entered, setEntered] = useState<TestPreviewFields["entered"]>({});
   useLastTest(controls, setWorkspace, setEntered);
   const { preview, missing, refusal: previewRefusal } = useTestPreview(controls, entered);
+  const { workers, now } = useWorkerClaims(controls);
   const { start, refusal } = useTestStart(controls, { workspace, entered, permission }, previewRefusal, onStarted);
 
   return (
@@ -30,7 +32,7 @@ export default function TestStartScreen({ line, controls, onStarted }: Props) {
       {preview && (
         <>
           <BagTable line={line} asked={preview.asked} entered={entered} missing={missing} onEnter={setEntered} listFolder={controls?.listFolder} />
-          <WhoAnswersTable rows={preview.whoAnswers} />
+          <WhoAnswersTable now={now} workers={workers} rows={preview.whoAnswers} />
         </>
       )}
       <TestFloorPanel line={line} controls={controls} />
