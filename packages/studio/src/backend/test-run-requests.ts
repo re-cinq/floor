@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { FolderListing } from "../folder-listing.js";
 import type { Request, VisitDetail } from "../protocol.js";
-import type { Handler, StudioContext } from "./requests.js";
+import type { FollowedFloorRun, Handler, StudioContext } from "./requests.js";
 import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
 import { replayRefusalOf } from "../test-run/replay-walk.js";
 import { enforceNeedsDeclared, fileNeedsOf } from "../test-run/replay-needs.js";
@@ -140,15 +140,15 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
 
     const { nodeId } = enforceVisitIn(state, visit);
 
-    return context.floorRuns.has(run) ? floorVisitDetail(context, state, { run, visit }) : sessionVisitDetail(state, visit, nodeId);
+    const followed = context.floorRuns.get(run);
+
+    return followed ? floorVisitDetail(context, followed, state, { run, visit }) : sessionVisitDetail(state, visit, nodeId);
   },
 };
 
 // The embedded floor holds the visit; the line is the collection's, which is what that floor was started from.
-async function floorVisitDetail({ floorConnection, collectionDir }: StudioContext, state: TestRunState, { run, visit }: { run: string; visit: string }): Promise<VisitDetail> {
-  enforce(floorConnection, "the test floor is not running");
-
-  return readFloorVisitDetail(floorConnection, { runId: run, visitId: visit, line: await readTestLine(collectionDir, state.lineId) });
+async function floorVisitDetail({ collectionDir }: StudioContext, { floor }: FollowedFloorRun, state: TestRunState, { run, visit }: { run: string; visit: string }): Promise<VisitDetail> {
+  return readFloorVisitDetail(floor, { runId: run, visitId: visit, line: await readTestLine(collectionDir, state.lineId) });
 }
 
 async function sessionVisitDetail(state: TestRunState, visit: string, nodeId: string): Promise<VisitDetail> {
