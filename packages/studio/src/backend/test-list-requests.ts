@@ -19,8 +19,13 @@ export const testListHandler: Handler<TestListRequest> = {
 
 export async function testRunListings(context: StudioContext): Promise<TestRunListing[]> {
   const live = [...context.testRuns.values()].map(listingOf);
-  const liveFolders = new Set(live.map(({ folder }) => folder));
+  const floor = [...context.floorRuns].map(([run, { state, startedAt }]): TestRunListing => {
+    const { lineId, folder, status, ending } = state;
+
+    return { run, line: lineId, folder, status, startedAt, ...(ending && { ending }) };
+  });
+  const liveFolders = new Set([...live, ...floor].map(({ folder }) => folder));
   const past = (await pastTestRuns(context.collectionDir)).filter(({ folder }) => !liveFolders.has(folder));
 
-  return [...live, ...past].sort((first, second) => second.startedAt.localeCompare(first.startedAt));
+  return [...live, ...floor, ...past].sort((first, second) => second.startedAt.localeCompare(first.startedAt));
 }
