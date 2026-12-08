@@ -7,6 +7,7 @@ import { isFolder } from "./test-run-folder.js";
 
 const execFileAsync = promisify(execFile);
 const urlSchemes = new Set(["https:", "http:", "ssh:", "git:"]);
+const httpsScheme = "https://";
 const gitRefSeparator = "@";
 const scpLikeOrigin = /^(?:(?<user>[^/]*)@)?(?<host>[^@/:]+):\/?(?<path>[^?#]+)/;
 
@@ -28,7 +29,11 @@ function repoUrlOfOrigin(origin: string): string | undefined {
   const location = hostAndPathOf(origin);
   if (location === undefined || wouldBeCutAsGitRef(location.path)) return undefined;
 
-  return `https://${location.host}${location.path}`.replace(/\/$/, "").replace(/\.git$/, "").toLowerCase();
+  return `${httpsScheme}${location.host}${location.path}`.replace(/\/$/, "").replace(/\.git$/, "").toLowerCase();
+}
+
+export function repoRefOfUrl(url: string): string {
+  return url.slice(httpsScheme.length);
 }
 
 function wouldBeCutAsGitRef(path: string): boolean {
@@ -53,5 +58,5 @@ function hostAndPathOfScpLike(origin: string): { host: string; path: string } | 
 }
 
 function localCheckoutUrl(folder: string): string {
-  return `https://local/checkout/${encodeURIComponent(basename(folder))}`.toLowerCase();
+  return `${httpsScheme}local/checkout/${encodeURIComponent(basename(folder))}`.toLowerCase();
 }

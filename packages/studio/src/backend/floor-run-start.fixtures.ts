@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { afterEach, beforeEach } from "vitest";
+import { checkoutIn } from "./checkout.fixtures.js";
 import { startEmbeddedFloor, type EmbeddedFloor } from "./embedded-floor.js";
 import { readJson, SERVICE_TOKEN, vacantPort, VISIT_TOKEN_SECRET } from "./embedded-floor.fixtures.js";
+import { agentMarkdown } from "./collection-view.fixtures.js";
 import { collectionOnDisk } from "./studio.fixtures.js";
 import { GREET_COLLECTION } from "./test-run.fixtures.js";
 
@@ -20,6 +22,7 @@ export interface FloorRig {
   access: { url: string; token: string };
   collectionOf: (files: readonly CollectionFile[]) => string;
   fileWith: (text: string) => string;
+  checkoutNamed: (name: string, origin?: string) => string;
   holding: () => Promise<FloorHolding>;
   refusedWith: (starting: Promise<unknown>) => Promise<{ refusal: string; held: FloorHolding }>;
 }
@@ -62,6 +65,36 @@ export const KEYED_GREET_COLLECTION: readonly CollectionFile[] = GREET_COLLECTIO
 
 export const UNKEYED_GREET_COLLECTION: readonly CollectionFile[] = GREET_COLLECTION.slice(1);
 
+export const gitLineCollection = (argNames: readonly string[]): readonly CollectionFile[] => [
+  {
+    path: "flow/assembly-line.yaml",
+    text: `line:
+  id: flow
+  entry: work
+  exit: done
+  args:
+${argNames.map((name, index) => `    ${name}:\n      kind: git\n${index === 0 ? "      subject: true\n" : ""}`).join("")}  nodes:
+    - id: work
+      station: work
+    - id: done
+  edges:
+    - from: work
+      to: done
+      on: success
+stations:
+  work:
+    description: Works in the checkouts.
+    kind: agent
+    agent_definition: worker
+    outcomes:
+      - success
+    needs:
+${argNames.map((name) => `      - name: ${name}\n        kind: git\n        path: ${name}\n`).join("")}    produces: []
+`,
+  },
+  { path: "flow/agents/worker.md", text: agentMarkdown("Work in the checkouts.") },
+];
+
 export const UNUSED_AGENT_WITHOUT_IMAGE: CollectionFile = { path: "flow/agents/spare.md", text: "---\ntimeout_minutes: 10\n---\nHelp out.\n" };
 
 const TEAM_GROUP: CollectionFile = { path: "floor-collection.yaml", text: "groups: [team]\n" };
@@ -102,6 +135,12 @@ function rigActions(rig: FloorRig, folders: string[]): Omit<FloorRig, "floor"> {
       writeFileSync(join(dir, "brief.md"), text);
 
       return join(dir, "brief.md");
+    },
+    checkoutNamed: (name, origin) => {
+      const parent = mkdtempSync(join(tmpdir(), "floor-run-start-checkout-"));
+      folders.push(parent);
+
+      return checkoutIn(parent, name, origin);
     },
     holding: () => holdingOf(rig.floor),
     refusedWith: async (starting) => {
