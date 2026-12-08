@@ -89,7 +89,15 @@ export interface CostsRow {
   unpriced: string[];
 }
 
+/** The last claim a worker made with this tag, GET /workers. */
+export interface WorkerClaimFields<Time> {
+  tag: string;
+  claimedBy: string;
+  lastClaimAt: Time;
+}
+
 export type RunView = RunFields<string>;
+export type WorkerClaimView = WorkerClaimFields<string>;
 export type VisitView = VisitFields<string>;
 export type FloorEventView = FloorEventFields<string>;
 export type StationRunRecordView = StationRunRecordFields<string>;

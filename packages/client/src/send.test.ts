@@ -107,6 +107,31 @@ describe("what the client makes of a refusal", () => {
 
     expect(await client.events.claim({ tags: ["kind:agent"], limit: 5 })).toEqual([]);
   });
+
+  it("throws a FloorProblem with status 403 when the workers are listed with a visit token", async () => {
+    const problem = { type: "about:blank", title: "forbidden", status: 403, detail: "the workers are listed with the service token" };
+    const { client } = floorAnswering([{ status: 403, body: problem, contentType: "application/problem+json" }]);
+
+    await expect(client.workers.list()).rejects.toMatchObject({ status: 403, title: "forbidden", method: "GET", path: "/workers" });
+  });
+});
+
+describe("the workers that claimed from the queue", () => {
+  it("lists the tag, the claimer and the last claim time of a worker that claimed station:fetch-issue", async () => {
+    const claim = { tags: ["station:fetch-issue"], limit: 1 };
+    const workers = [{ tag: "station:fetch-issue", claimedBy: "worker-1", lastClaimAt: "2026-12-08T10:00:00.000Z" }];
+    const { asked, client } = floorAnswering([{ status: 204 }, { status: 200, body: workers }]);
+
+    await client.events.claim(claim);
+
+    expect({ listed: await client.workers.list(), asks: asked.map(({ method, url }) => ({ method, url })) }).toEqual({
+      listed: workers,
+      asks: [
+        { method: "POST", url: "http://floor.test/events/claim" },
+        { method: "GET", url: "http://floor.test/workers" },
+      ],
+    });
+  });
 });
 
 describe("the brief, whose status is the answer", () => {

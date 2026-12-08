@@ -337,6 +337,8 @@ A new version of an agent definition does not wait for a visit to reach the clus
 
 `GET /agent-definitions/presence` answers per agent definition. It says `all` when every cluster seen in the last five minutes holds the latest version, `some` when one holds a version but not every one the latest, and `none` when none holds any. Each entry also carries `modelAvailable`: the base settings' model judged against the model catalogs of the live clusters that could take its visits (those whose tags cover `kind:agent` and the definition's tags, as at dispatch), `true`, `false`, or `"unverified"` when no catalog can tell or the definition names no model. `GET /agent-definitions/{id}/clusters` answers what each cluster read back out of its kube.
 
+`worker_claims` keeps, per tag, who last claimed it and when: `tag`, `claimed_by`, `last_claim_at`. Every valid `POST /events/claim` writes it, one that claims nothing included, so it is the only trace of a claim that found no event. `GET /workers` reads it. The in-memory floor keeps it outside the snapshot and forgets it on restart.
+
 ## Templates
 
 Routes, prompts and start-argument mappings reference only declared names, which are a station's needs or an event payload's fields. Templates are logic-less and single-pass. Every value is escaped for where it lands and never enters a shell or a query.

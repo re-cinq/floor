@@ -114,6 +114,7 @@ async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (!parsed.success) return badRequest(toolkit, "invalid claim request", parsed.errors);
   const workerHeader = request.headers["x-worker-id"];
   const claimedBy = typeof workerHeader === "string" ? workerHeader : request.info.remoteAddress;
+  await deps.workerClaims.record({ tags: parsed.value.tags, claimedBy });
   const claimed = await deps.events.claim({ names: WORKER_EVENT_NAMES, tags: parsed.value.tags, limit: parsed.value.limit, claimedBy });
 
   return claimed.length > 0 ? claimed : toolkit.response().code(HTTP_NO_CONTENT);

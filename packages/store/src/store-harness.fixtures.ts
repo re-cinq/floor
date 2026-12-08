@@ -18,6 +18,7 @@ import { PgVisitHistory } from "./visit-history.js";
 import type { PgPool } from "./pg.js";
 import { RecordsStore, type RecordTrail } from "./records.js";
 import { openTestPool } from "./test-database.js";
+import { PgWorkerClaims, type WorkerClaims } from "./worker-claims.js";
 
 export const FIXED_NOW = new Date("2026-01-01T00:00:00Z");
 
@@ -35,6 +36,7 @@ interface OptionalStores {
   schedules: () => SchedulesStore;
   costs: () => CostLedger;
   clusters: (now?: () => Date) => ClusterRegistry;
+  workerClaims: (now?: () => Date) => WorkerClaims;
   notifier: () => RunNotifier;
 }
 
@@ -59,12 +61,10 @@ function createPostgresHarness(): StoreHarness {
 
   return {
     name: "postgres",
-    open: async () => {
-      pool = await openTestPool();
-    },
+    open: async () => void (pool = await openTestPool()),
     reset: async () => {
       await notifiers.closeAll();
-      await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records, clusters restart identity cascade");
+      await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records, clusters, worker_claims restart identity cascade");
     },
     close: () => notifiers.closeAll().then(() => pool.end()),
     events: (now = () => FIXED_NOW) => new EventStore({ connection: pool, now }),
@@ -78,6 +78,7 @@ function createPostgresHarness(): StoreHarness {
     schedules: () => new SchedulesStore({ definitions: definitions(), events: events(), now: () => FIXED_NOW }),
     costs: () => new CostsStore({ connection: pool }),
     clusters: (now = () => FIXED_NOW) => new ClusterStore({ pool, now }),
+    workerClaims: (now = () => FIXED_NOW) => new PgWorkerClaims({ pool, now }),
     notifier: notifiers.open,
   };
 }
@@ -122,6 +123,7 @@ function createMemoryHarness(): StoreHarness {
     schedules: () => stores.schedules(),
     costs: () => stores.costs(),
     clusters: (now) => stores.clusters(now),
+    workerClaims: (now) => stores.workerClaims(now),
     notifier: () => stores.notifier,
   };
 }
