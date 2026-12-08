@@ -32,6 +32,10 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
+async function runStateOf(client: Client, status: "waiting" | "settled", run: string): Promise<TestRunState> {
+  return (await stateWithStatusOf(client, status, run)) as TestRunState;
+}
+
 async function settledRunOf(client: Client, built: { produced: Record<string, string>; files?: Record<string, { pasted: string }> }): Promise<{ run: string; publishVisit: string }> {
   const { run, visit: buildVisit } = await waitingRun(client);
 
@@ -55,7 +59,7 @@ async function replayedFromPublish(client: Client): Promise<{ source: { run: str
 async function waitingReplayFromPublish(client: Client): Promise<{ source: { run: string; publishVisit: string }; replayed: TestRunState }> {
   const { source, replay } = await replayedFromPublish(client);
 
-  return { source, replayed: (await stateWithStatusOf(client, "waiting", replay.run)) as TestRunState };
+  return { source, replayed: await runStateOf(client, "waiting", replay.run) };
 }
 
 async function stateWithVisitsOf(client: Client, run: string, count: number): Promise<TestRunState> {
@@ -165,6 +169,19 @@ describe("test.replay of a run on the embedded floor", () => {
     expect(replayed).toMatchObject({ bag: expect.arrayContaining([expect.objectContaining({ name: "digest", kind: "value", ref: "def" }), expect.objectContaining({ name: "ticket", kind: "value", ref: "T-1" })]) });
   }, TEST_TIMEOUT_MS);
 
+  it("starts the new floor run with the file need evidence kept as the source's hash when evidence is that hash", async () => {
+    const { client } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
+    const { run, publishVisit } = await settledEvidenceRun(client);
+    const evidenceHash = blobHashOf(Buffer.from("{}"));
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: evidenceHash } });
+    const replay = await answerOf(client, "p1");
+
+    const replayed = await runStateOf(client, "waiting", (replay as { run: string }).run);
+
+    expect({ replay, bag: replayed.bag }).toMatchObject({ replay: { run: expect.any(String), folder: expect.any(String) }, bag: expect.arrayContaining([expect.objectContaining({ name: "evidence", kind: "file", ref: evidenceHash })]) });
+  }, TEST_TIMEOUT_MS);
+
   it("starts the new floor run with the file need evidence stored as a blob of its content when evidence is a file path", async () => {
     const { client } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
     const { run, publishVisit } = await settledEvidenceRun(client);
@@ -220,6 +237,26 @@ describe("test.replay of a run on the embedded floor", () => {
     };
 
     expect(await problemOf()).toMatchObject({ status: "waiting", problem: `EACCES: permission denied, open '${receipt}'`, visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: null }] });
+  }, TEST_TIMEOUT_MS);
+
+  it("settles the new floor run with the publish visit's report carrying the source's receipt hash when the answer keeps that hash as its picked file", async () => {
+    const receipting = PUBLISHING_SERVICE_COLLECTION.map((file) => ({ ...file, text: file.text.replace(/ {4}produces: \[\]\n$/, "    produces:\n      - name: receipt\n        kind: file\n") }));
+    const { client } = await embeddedPage(receipting);
+    const { run, visit: buildVisit } = await waitingRun(client);
+
+    await reported(client, "r1", { run, visit: buildVisit, outcome: "success", produced: { digest: "abc" } });
+    const { visits } = await stateWithVisitsOf(client, run, 2);
+
+    await reported(client, "r2", { run, visit: visits[1].id, outcome: "approved", produced: {}, files: { receipt: { pasted: "paid" } } });
+    await stateWithStatusOf(client, "settled", run);
+    const receiptHash = blobHashOf(Buffer.from("paid"));
+
+    client.send({ id: "p1", type: "test.replay", run, visit: visits[1].id, permission: "acceptEdits", answer: { outcome: "approved", produced: {}, files: { receipt: { picked: receiptHash } } } });
+    const replay = await answerOf(client, "p1");
+
+    const settled = await runStateOf(client, "settled", (replay as { run: string }).run);
+
+    expect({ replay, visits: settled.visits }).toMatchObject({ replay: { run: expect.any(String), folder: expect.any(String) }, visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: { outcome: "approved", produced: { receipt: receiptHash } } }] });
   }, TEST_TIMEOUT_MS);
 
   it("refuses with the open run and makes no second folder when the same publish visit is replayed again for ticket T-1", async () => {

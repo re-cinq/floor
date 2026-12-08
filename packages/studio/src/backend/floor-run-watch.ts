@@ -3,6 +3,7 @@ import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { FloorClient } from "@re-cinq/floor-client";
 import type { LiveFrame } from "@re-cinq/floor-contracts";
 import { floorClientOf } from "./floor-client.js";
+import { withBlobSizes } from "./floor-blob-size.js";
 import { floorRunStateOf } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
@@ -83,7 +84,9 @@ async function readState(client: FloorClient, { runId, line, folder, copied = []
 
   enforce(found, "the floor no longer has the run");
 
-  return floorRunStateOf({ run: found.run, bag: found.bag, visits, line, folder, copied });
+  const state = floorRunStateOf({ run: found.run, bag: found.bag, visits, line, folder, copied });
+
+  return state.bag ? { ...state, bag: await withBlobSizes(client, state.bag) } : state;
 }
 
 async function tellRefusal(watch: Watch, runId: string, listener: Heard): Promise<void> {
