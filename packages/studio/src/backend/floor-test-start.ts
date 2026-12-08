@@ -1,6 +1,7 @@
 // Starts a test run on the embedded floor: its run folder and picks, and the watch that pushes the run's state to the pages.
 import { runFolderName } from "../test-run/folder-names.js";
 import type { Permission } from "../protocol.js";
+import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { startFloorRun } from "./floor-run-start.js";
 import { watchFloorRun } from "./floor-run-watch.js";
@@ -18,11 +19,12 @@ export interface FloorTestStart {
 }
 
 export async function startFloorTestRun(context: StudioContext, floor: FloorConnection, { line, workspace, entered, permission }: FloorTestStart): Promise<{ run: string; folder: string }> {
+  const testLine = await readTestLine(context.collectionDir, line);
   const folder = await createRunFolder(workspace, runFolderName(line, new Date()));
   const { run, checkouts } = await startFloorRun(floor, { collectionDir: context.collectionDir, lineId: line, entered, hostKeys: context.hostKeys }).catch(removingFolder(folder));
 
   context.picks.set(run.id, { root: folder, permission, gitAndGh: false, checkoutOf: (url) => checkouts[url] });
-  await followFloorRun(context, floor, { runId: run.id, lineId: line, folder });
+  followFloorRun(context, floor, { runId: run.id, line: testLine, folder });
 
   return { run: run.id, folder };
 }
@@ -34,9 +36,7 @@ function removingFolder(folder: string): (cause: Error) => Promise<never> {
   };
 }
 
-async function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, lineId, folder }: { runId: string; lineId: string; folder: string }): Promise<void> {
-  const line = await readTestLine(context.collectionDir, lineId);
-
+function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, line, folder }: { runId: string; line: TestLine; folder: string }): void {
   // The watch tells a state only after its first awaited frame, so `followed` exists by then.
   const onState = (state: TestRunState): void => {
     followed.state = state;

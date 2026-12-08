@@ -1,4 +1,4 @@
-import { createServer } from "node:net";
+import { connect, createServer, type Server, type Socket } from "node:net";
 import type { LineBody, StationBody, VisitView } from "@re-cinq/floor-contracts";
 import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
 
@@ -15,6 +15,36 @@ export async function vacantPort(): Promise<number> {
   await new Promise((closed) => probe.close(closed));
 
   return port;
+}
+
+export interface RelayedFloor {
+  url: string;
+  liveWatches: () => number;
+  close: () => Promise<void>;
+}
+
+/** A TCP relay in front of the floor that keeps the sockets that asked for a websocket upgrade, the floor's live watch connections. */
+export async function relayedFloor(floor: Pick<EmbeddedFloor, "url">): Promise<RelayedFloor> {
+  const { port: floorPort } = new URL(floor.url);
+  const watching = new Set<Socket>();
+  const relay: Server = createServer((incoming) => {
+    const outgoing = connect(Number(floorPort), LOCAL_HOST);
+
+    incoming.on("data", (chunk) => /upgrade: websocket/i.test(chunk.toString("latin1")) && watching.add(incoming));
+    incoming.on("close", () => watching.delete(incoming));
+    incoming.on("error", () => outgoing.destroy());
+    outgoing.on("error", () => incoming.destroy());
+    incoming.pipe(outgoing);
+    outgoing.pipe(incoming);
+  });
+
+  await new Promise<void>((listening) => relay.listen(0, LOCAL_HOST, listening));
+
+  return {
+    url: `http://${LOCAL_HOST}:${(relay.address() as { port: number }).port}`,
+    liveWatches: () => watching.size,
+    close: () => new Promise<void>((closed) => relay.close(() => closed())),
+  };
 }
 
 export async function startFloorIn(stateFolder: string): Promise<EmbeddedFloor> {

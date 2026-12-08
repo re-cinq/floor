@@ -14,7 +14,7 @@ export const emptyWorkspace = (): string => mkdtempSync(join(tmpdir(), "floor-st
 
 export const foldersIn = (workspace: string): string[] => readdirSync(workspace);
 
-const KEYED_SERVICE_COLLECTION: readonly CollectionFile[] = SERVICE_LINE_COLLECTION.map((file) => ({
+export const KEYED_SERVICE_COLLECTION: readonly CollectionFile[] = SERVICE_LINE_COLLECTION.map((file) => ({
   ...file,
   text: file.text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n"),
 }));
