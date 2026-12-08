@@ -7,11 +7,12 @@ import type { Permission } from "../protocol.js";
 import { startingFloorRunState } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { ReplaySource, TestRunState } from "../test-run/test-run-state.js";
+import type { FloorClient } from "@re-cinq/floor-client";
 import type { Item } from "@re-cinq/floor-contracts";
 import { fileNeedsOf } from "../test-run/replay-needs.js";
 import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { checkedReportOf, postFloorReport } from "./floor-report.js";
-import { startFloorRun, withFilesStored } from "./floor-run-start.js";
+import { enforceNotJoined, startFloorRun, subjectOf, withFilesStored } from "./floor-run-start.js";
 import { watchFloorRun } from "./floor-run-watch.js";
 import { readTestLine } from "./read-test-line.js";
 import type { FollowedFloorRun, StudioContext } from "./requests.js";
@@ -30,7 +31,13 @@ export interface FloorTestStart {
 export async function startFloorTestRun(context: StudioContext, floor: FloorConnection, { line, workspace, entered, permission, gitAndGh = false }: FloorTestStart): Promise<{ run: string; folder: string }> {
   const testLine = await readTestLine(context.collectionDir, line);
   const folder = await createRunFolder(workspace, runFolderName(line, new Date()));
-  const { run, checkouts } = await startFloorRun(floor, { collectionDir: context.collectionDir, lineId: line, entered, hostKeys: context.hostKeys }).catch(removingFolder(folder));
+  const { run, checkouts } = await startFloorRun(floor, { collectionDir: context.collectionDir, lineId: line, entered, hostKeys: context.hostKeys })
+    .then((started) => {
+      enforceNotJoined(line, started, started.subject);
+
+      return started;
+    })
+    .catch(removingFolder(folder));
 
   return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh, checkoutOf: (url) => checkouts[url] });
 }
@@ -57,13 +64,21 @@ export async function replayFloorTestRun(context: StudioContext, floor: FloorCon
   const needItems = Object.fromEntries(Object.entries(needs).map(([name, ref]): [string, Item] => [name, { kind: name in fileNeeds ? "file" : "value", ref, by: "start" }]));
   const startItems = { ...bagBeforeVisit(source.run.startItems, testLine, visits.slice(0, visitIndex)), ...(await withFilesStored(client, needItems)) };
   const folder = await createRunFolder(dirname(from.folder), runFolderName(from.lineId, new Date()));
-  const starting = client.lines.start(from.lineId, replayStartOf(source.run.repo, startItems, nodeId));
+  const starting = startReplayNotJoined(client, from.lineId, replayStartOf(source.run.repo, startItems, nodeId), subjectOf(testLine, startItems));
   const { run } = await starting.catch(removingFolder(folder));
   const sourcePicks = context.picks.get(sourceRun);
 
   enforce(sourcePicks, `the studio has no picks for run ${sourceRun}`);
 
   return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh: sourcePicks.gitAndGh, checkoutOf: sourcePicks.checkoutOf, answering: answer && { nodeId, answer }, replaying: replayingOf(sourceRun, visits, visitIndex) });
+}
+
+async function startReplayNotJoined(client: FloorClient, lineId: string, body: ReturnType<typeof replayStartOf>, subject: string) {
+  const started = await client.lines.start(lineId, body);
+
+  enforceNotJoined(lineId, started, subject);
+
+  return started;
 }
 
 function replayStartOf(repo: string | null, startItems: Record<string, Item>, entry: string) {

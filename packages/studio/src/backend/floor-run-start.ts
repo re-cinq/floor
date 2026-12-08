@@ -4,6 +4,7 @@ import { applyCollection, collectionSettingsIn, readCollectionDirectory } from "
 import type { FloorClient } from "@re-cinq/floor-client";
 import type { Item, RunView } from "@re-cinq/floor-contracts";
 import { enforce } from "@re-cinq/floor-assembly-lines";
+import type { TestLine } from "../test-run/test-line.js";
 import { enforceStartable } from "../test-run/start-blockers.js";
 import { startItemsOf } from "../test-run/start-items.js";
 import { AS_WRITTEN } from "./collection-view.js";
@@ -32,15 +33,18 @@ interface Refused {
 export interface FloorRunStarted {
   run: RunView;
   checkouts: Record<string, string>;
+  joined: boolean;
+  subject: string;
 }
 
 interface ReadyStart {
+  line: TestLine;
   asked: Record<string, Item>;
   checkouts: EnteredCheckout[];
 }
 
 export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): Promise<FloorRunStarted> {
-  const { asked, checkouts } = await enforceStartableLocally(start);
+  const { line, asked, checkouts } = await enforceStartableLocally(start);
   const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: AS_WRITTEN });
 
   enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
@@ -48,9 +52,9 @@ export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): P
   const startItems = await withFilesStored(client, asked);
   await applyCollection(floor, collection);
   const repo = firstRepoOf(checkouts);
-  const { run } = await client.lines.start(start.lineId, { startItems, ...(repo === undefined ? {} : { repo }) });
+  const { run, joined } = await client.lines.start(start.lineId, { startItems, ...(repo === undefined ? {} : { repo }) });
 
-  return { run, checkouts: foldersByUrl(checkouts) };
+  return { run, checkouts: foldersByUrl(checkouts), joined, subject: subjectOf(line, startItems) };
 }
 
 async function enforceStartableLocally({ collectionDir, lineId, entered }: FloorRunStart): Promise<ReadyStart> {
@@ -61,7 +65,20 @@ async function enforceStartableLocally({ collectionDir, lineId, entered }: Floor
   enforceNeedFilesOnDisk(filePathsOf(enteredItems));
   const checkouts = await enteredCheckoutsOf(enteredItems);
 
-  return { asked: { ...enteredItems, ...gitItemsOf(checkouts) }, checkouts };
+  return { line, asked: { ...enteredItems, ...gitItemsOf(checkouts) }, checkouts };
+}
+
+export function subjectOf({ body }: TestLine, startItems: Record<string, Item>): string {
+  const { args } = body;
+  const name = Object.keys(args).find((argName) => args[argName].subject);
+
+  enforce(name !== undefined, "a line with no subject argument is refused by the collection reader before it starts");
+
+  return `${name} ${startItems[name].ref}`;
+}
+
+export function enforceNotJoined(lineId: string, { run, joined }: { run: RunView; joined: boolean }, subject: string): void {
+  enforce(!joined, `line ${lineId} already has an open run ${run.id} for ${subject}`);
 }
 
 function enforceLineNotRefused(lineFolders: readonly string[], refused: readonly Refused[]): void {

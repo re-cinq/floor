@@ -1,12 +1,12 @@
 import { chmodSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { blobHashOf } from "@re-cinq/floor-assembly-lines";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { EVIDENCE_SERVICE_COLLECTION } from "../backend/test-run.fixtures.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
-import { answerOf, embeddedPage, emptyWorkspace, KEYED_ENUM_DIGEST_COLLECTION, runIdsOn, settledRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
+import { answerOf, embeddedPage, emptyWorkspace, foldersIn, KEYED_ENUM_DIGEST_COLLECTION, runIdsOn, settledRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
 const TEST_TIMEOUT_MS = 15000;
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
@@ -43,12 +43,12 @@ async function settledRunOf(client: Client, built: { produced: Record<string, st
   return { run, publishVisit: visits[1].id };
 }
 
-async function replayedFromPublish(client: Client): Promise<{ source: { run: string; publishVisit: string }; replay: { run: string } }> {
+async function replayedFromPublish(client: Client): Promise<{ source: { run: string; publishVisit: string }; replay: { run: string; folder: string } }> {
   const source = await settledRunOf(client, { produced: { digest: "abc" } });
 
   client.send({ id: "p1", type: "test.replay", run: source.run, visit: source.publishVisit, permission: "acceptEdits" });
 
-  return { source, replay: (await answerOf(client, "p1")) as { run: string } };
+  return { source, replay: (await answerOf(client, "p1")) as { run: string; folder: string } };
 }
 
 async function waitingReplayFromPublish(client: Client): Promise<{ source: { run: string; publishVisit: string }; replayed: TestRunState }> {
@@ -190,6 +190,19 @@ describe("test.replay of a run on the embedded floor", () => {
     };
 
     expect(await problemOf()).toMatchObject({ status: "waiting", problem: `EACCES: permission denied, open '${receipt}'`, visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: null }] });
+  }, TEST_TIMEOUT_MS);
+
+  it("refuses with the open run and makes no second folder when the same publish visit is replayed again for ticket T-1", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { source, replay } = await replayedFromPublish(client);
+
+    await stateWithStatusOf(client, "waiting", replay.run);
+    const workspace = dirname(replay.folder);
+    const foldersBefore = foldersIn(workspace);
+
+    client.send({ id: "p2", type: "test.replay", run: source.run, visit: source.publishVisit, permission: "acceptEdits" });
+
+    expect({ answer: await answerOf(client, "p2"), folders: foldersIn(workspace) }).toEqual({ answer: `refused: line service-line already has an open run ${replay.run} for ticket T-1`, folders: foldersBefore });
   }, TEST_TIMEOUT_MS);
 
   it("refuses test.visit with the run has no visit when the id is neither the replay's own nor a copied visit", async () => {
