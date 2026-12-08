@@ -22,6 +22,7 @@ import { answerActionsOf, type ReportAction } from "../test-run/stand-in-actions
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import { standInReport, type StandInAnswer } from "../test-run/stand-in-report.js";
 import type { TestLine } from "../test-run/test-line.js";
+import { startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 import { enforceNeedFilesOnDisk, enforcePickedFilesOnDisk } from "./test-run-supplied-files.js";
@@ -41,15 +42,26 @@ export type TestEventRequest = Extract<Request, { type: "test.event" }>;
 export const testStartHandler: Handler<TestStartRequest> = {
   type: "test.start",
   handle: async (context, { line, workspace, entered, permission }) => {
-    const session = await startTestRun(context, { collectionDir: context.collectionDir, lineId: line, workspace, entered, permission });
+    const started = await startedRun(context, { line, workspace, entered, permission });
 
-    context.testRuns.set(session.id, session);
     // Remembering is a convenience, the run has started.
     await rememberLastTest(context.collectionDir, line, { workspace, entered }).catch(() => undefined);
 
-    return { run: session.id, folder: session.state().folder };
+    return started;
   },
 };
+
+async function startedRun(context: StudioContext, start: FloorTestStart): Promise<{ run: string; folder: string }> {
+  const { floorConnection, embeddedFloor } = context;
+
+  if (floorConnection && embeddedFloor) return startFloorTestRun(context, floorConnection, start);
+  const { line: lineId, ...rest } = start;
+  const session = await startTestRun(context, { collectionDir: context.collectionDir, lineId, ...rest });
+
+  context.testRuns.set(session.id, session);
+
+  return { run: session.id, folder: session.state().folder };
+}
 
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
@@ -151,7 +163,10 @@ export const testEventHandler: Handler<TestEventRequest> = {
 };
 
 export async function runStateOf(context: StudioContext, run: string): Promise<TestRunState> {
+  const followed = context.floorRuns.get(run);
   const session = context.testRuns.get(run);
+
+  if (followed) return followed.state;
 
   return session ? session.state() : pastRunOf(context, run);
 }

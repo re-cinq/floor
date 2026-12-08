@@ -2,11 +2,12 @@ import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { contextOver } from "./agent-run.fixtures.js";
-import { EVENT_REVIEW_COLLECTION, PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
+import { EVENT_REVIEW_COLLECTION, PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION, SERVICE_LINE_COLLECTION } from "./test-run.fixtures.js";
 import { RUN_FOLDER, SLEEPS_THEN_WRITES, startedReviewLoop, changedFrame, withRegisteredReviewLoop, WRITES_DRAFT } from "./test-run-session.fixtures.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
+import { emptyWorkspace } from "../shell/studio-command-floor-test-start.fixtures.js";
 import { closeStartedStudios, collectionOnDisk, withFakeClaude } from "./studio.fixtures.js";
 
 afterEach(closeStartedStudios);
@@ -227,6 +228,21 @@ describe("test.event", () => {
     },
     10_000,
   );
+});
+
+describe("test.start on a connection that is not embedded", () => {
+  it("starts a local session and follows no floor run when floorConnection is set and embeddedFloor is false", async () => {
+    const dir = collectionOnDisk(SERVICE_LINE_COLLECTION);
+    const workspace = emptyWorkspace();
+    const { context } = contextOver(dir, undefined);
+
+    context.floorConnection = { url: "http://127.0.0.1:1", token: "not-a-floor" };
+    context.embeddedFloor = false;
+    const answer = await answerFrame(JSON.stringify({ id: "s1", type: "test.start", line: "service-line", workspace, entered: {}, permission: "acceptEdits" }), context);
+    const run = answer.type === "result" ? (answer.result as { run: string }).run : `refused: ${JSON.stringify(answer)}`;
+
+    expect({ local: context.testRuns.has(run), followed: context.floorRuns.has(run) }).toEqual({ local: true, followed: false });
+  });
 });
 
 describe("a test run the studio does not have", () => {

@@ -1,4 +1,4 @@
-import { createServer } from "node:net";
+import { connect, createServer, type Server, type Socket } from "node:net";
 import type { LineBody, StationBody, VisitView } from "@re-cinq/floor-contracts";
 import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
 
@@ -15,6 +15,61 @@ export async function vacantPort(): Promise<number> {
   await new Promise((closed) => probe.close(closed));
 
   return port;
+}
+
+export interface RelayedFloor {
+  url: string;
+  liveWatches: () => number;
+  close: () => Promise<void>;
+}
+
+/** A TCP relay in front of the floor that keeps the sockets that asked for a websocket upgrade, the floor's live watch connections. With `holdWatches` it never forwards that upgrade, so the floor sends no frame. */
+export async function relayedFloor(floor: Pick<EmbeddedFloor, "url">, { holdWatches = false }: { holdWatches?: boolean } = {}): Promise<RelayedFloor> {
+  const { port: floorPort } = new URL(floor.url);
+  const watching = new Set<Socket>();
+  const open = new Set<Socket>();
+  const relay: Server = createServer((incoming) => {
+    open.add(incoming);
+    incoming.on("close", () => {
+      open.delete(incoming);
+      watching.delete(incoming);
+    });
+    relayTo(Number(floorPort), incoming, (chunk) => {
+      const isUpgrade = /upgrade: websocket/i.test(chunk.toString("latin1"));
+
+      if (isUpgrade) watching.add(incoming);
+
+      return !isUpgrade || !holdWatches;
+    });
+  });
+
+  await new Promise<void>((listening) => relay.listen(0, LOCAL_HOST, listening));
+
+  return {
+    url: `http://${LOCAL_HOST}:${(relay.address() as { port: number }).port}`,
+    liveWatches: () => watching.size,
+    close: () => {
+      const closing = new Promise<void>((closed) => relay.close(() => closed()));
+
+      for (const socket of open) socket.destroy();
+
+      return closing;
+    },
+  };
+}
+
+/** Pipes both ways between the incoming socket and the floor; `forwards` decides per chunk from the incoming socket. */
+function relayTo(floorPort: number, incoming: Socket, forwards: (chunk: Buffer) => boolean): void {
+  const outgoing = connect(floorPort, LOCAL_HOST);
+
+  incoming.on("data", (chunk: Buffer) => {
+    if (forwards(chunk)) outgoing.write(chunk);
+  });
+  incoming.on("end", () => outgoing.end());
+  incoming.on("close", () => outgoing.destroy());
+  incoming.on("error", () => outgoing.destroy());
+  outgoing.on("error", () => incoming.destroy());
+  outgoing.pipe(incoming);
 }
 
 export async function startFloorIn(stateFolder: string): Promise<EmbeddedFloor> {

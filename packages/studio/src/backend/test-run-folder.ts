@@ -1,5 +1,5 @@
 // The fresh folder a local test run lives in, made inside the workspace the person picked, and how the JSON files in it are written.
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 
@@ -21,6 +21,10 @@ function makeFirstFreeFolder(wanted: string, attempt: number): Promise<string> {
       return makeFirstFreeFolder(wanted, attempt + 1);
     },
   );
+}
+
+export function removeRunFolder(folder: string): Promise<void> {
+  return rm(folder, { recursive: true, force: true }).catch(() => undefined);
 }
 
 /** The text of a JSON file in a run folder: indented, one trailing newline. */
