@@ -86,7 +86,7 @@ function filePathsOf(asked: Record<string, Item>): Record<string, string> {
   return Object.fromEntries(files.map(([name, entry]) => [name, entry.ref]));
 }
 
-async function withFilesStored(client: FloorClient, asked: Record<string, Item>): Promise<Record<string, Item>> {
+export async function withFilesStored(client: FloorClient, asked: Record<string, Item>): Promise<Record<string, Item>> {
   const stored = await Promise.all(Object.entries(asked).map(async ([name, entry]): Promise<[string, Item]> => [name, entry.kind === "file" ? await fileStored(client, entry) : entry]));
 
   return Object.fromEntries(stored);

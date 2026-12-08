@@ -24,7 +24,7 @@ import { visitDetailOf } from "../test-run/visit-detail.js";
 import { answerActionsOf, type ReportAction } from "../test-run/stand-in-actions.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import type { TestLine } from "../test-run/test-line.js";
-import { startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
+import { replayFloorTestRun, startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
@@ -71,31 +71,55 @@ async function startedRun(context: StudioContext, start: FloorTestStart): Promis
 
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
-  handle: async (context, { run, visit, permission, answer, needs = {} }) => {
-    enforce(!answer || Object.keys(needs).length === 0, "a replay takes an answer or needs, not both");
-    const { status, visits, lineId, folder } = await runStateOf(context, run);
+  handle: async (context, request) => {
+    const checked = await checkedReplay(context, request);
+    const { floorConnection } = context;
 
-    enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
+    if (context.floorRuns.has(request.run) && floorConnection) return replayFloorTestRun(context, floorConnection, { run: request.run, from: checked.from, visitIndex: checked.index, permission: request.permission, needs: request.needs ?? {}, answer: request.answer });
 
-    const line = await readTestLine(context.collectionDir, lineId);
-    const index = visits.findIndex(({ id }) => id === visit);
-
-    enforce(index !== -1, `run ${run} has no visit ${visit}`);
-
-    const refusal = replayRefusalOf(line, visits, index);
-
-    enforce(refusal === undefined, refusal ?? "");
-    if (answer) checkedReportOf(line, visits[index].nodeId, answer);
-    enforceNeedsDeclared(line, visits[index].nodeId, needs);
-    enforceNeedFilesOnDisk(fileNeedsOf(line, visits[index].nodeId, needs));
-    const { startItems } = await readRunSummary(folder);
-    const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission, startItems, from: folder, visit, copied: visits.slice(0, index), answer, needs });
-
-    context.testRuns.set(session.id, session);
-
-    return { run: session.id, folder: session.state().folder };
+    return replayedLocally(context, request, checked);
   },
 };
+
+interface CheckedReplay {
+  from: TestRunState;
+  line: TestLine;
+  index: number;
+}
+
+async function checkedReplay(context: StudioContext, { run, visit, answer, needs = {} }: TestReplayRequest): Promise<CheckedReplay> {
+  enforce(!answer || Object.keys(needs).length === 0, "a replay takes an answer or needs, not both");
+  const from = await runStateOf(context, run);
+  const { status, visits } = from;
+
+  enforce(status !== "running" && status !== "waiting", `cancel run ${run} before replaying from it`);
+
+  const line = await readTestLine(context.collectionDir, from.lineId);
+  const index = visits.findIndex(({ id }) => id === visit);
+
+  enforce(index !== -1, `run ${run} has no visit ${visit}`);
+
+  const refusal = replayRefusalOf(line, visits, index);
+  const { nodeId } = visits[index];
+
+  enforce(refusal === undefined, refusal ?? "");
+  if (answer) checkedReportOf(line, nodeId, answer);
+  enforceNeedsDeclared(line, nodeId, needs);
+  enforceNeedFilesOnDisk(fileNeedsOf(line, nodeId, needs));
+
+  return { from, line, index };
+}
+
+async function replayedLocally(context: StudioContext, { visit, permission, answer, needs = {} }: TestReplayRequest, { from, index }: CheckedReplay): Promise<{ run: string; folder: string }> {
+  const { visits, folder, lineId } = from;
+
+  const { startItems } = await readRunSummary(folder);
+  const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission, startItems, from: folder, visit, copied: visits.slice(0, index), answer, needs });
+
+  context.testRuns.set(session.id, session);
+
+  return { run: session.id, folder: session.state().folder };
+}
 
 export const testReportHandler: Handler<TestReportRequest> = {
   type: "test.report",

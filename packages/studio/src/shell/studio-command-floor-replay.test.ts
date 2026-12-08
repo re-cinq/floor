@@ -1,0 +1,185 @@
+import { chmodSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { blobHashOf } from "@re-cinq/floor-assembly-lines";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CollectionFile } from "@re-cinq/floor-pipeline";
+import { EVIDENCE_SERVICE_COLLECTION } from "../backend/test-run.fixtures.js";
+import type { TestRunState } from "../test-run/test-run-state.js";
+import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
+import { answerOf, embeddedPage, emptyWorkspace, KEYED_ENUM_DIGEST_COLLECTION, runIdsOn, settledRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
+
+const TEST_TIMEOUT_MS = 15000;
+const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
+
+type Client = ReturnType<typeof recordingClient>;
+
+const PUBLISHING_SERVICE_COLLECTION: readonly CollectionFile[] = KEYED_ENUM_DIGEST_COLLECTION.map((file) => ({ ...file, text: file.text.replace("    kind: human\n", "    kind: service\n") }));
+
+const REJECTABLE_EDITS: readonly (readonly [string, string])[] = [
+  ["    outcomes:\n      - approved\n", "    outcomes:\n      - approved\n      - rejected\n"],
+  ["      to: done\n      on: approved\n", "      to: done\n      on: approved\n    - from: publish\n      to: stopped\n      on: rejected\n"],
+  ["    produces: []\n", "    produces:\n      - name: note\n        kind: value\n"],
+];
+
+const REJECTABLE_PUBLISHING_COLLECTION: readonly CollectionFile[] = PUBLISHING_SERVICE_COLLECTION.map((file) => ({
+  ...file,
+  text: REJECTABLE_EDITS.reduce((text, [from, to]) => text.replace(from, to), file.text),
+}));
+
+afterEach(async () => {
+  await closeStarted([]);
+  vi.unstubAllEnvs();
+});
+
+async function settledRunOf(client: Client, built: { produced: Record<string, string>; files?: Record<string, { pasted: string }> }): Promise<{ run: string; publishVisit: string }> {
+  const { run, visit: buildVisit } = await waitingRun(client);
+
+  await reported(client, "r1", { run, visit: buildVisit, outcome: "success", ...built });
+  const { visits } = await stateWithVisitsOf(client, run, 2);
+
+  await reported(client, "r2", { run, visit: visits[1].id, outcome: "approved", produced: {} });
+  await stateWithStatusOf(client, "settled", run);
+
+  return { run, publishVisit: visits[1].id };
+}
+
+async function stateWithVisitsOf(client: Client, run: string, count: number): Promise<TestRunState> {
+  const hasVisits = ({ run: framed, state }: { run: string; state: TestRunState }): boolean => framed === run && state.visits.length === count && state.status === "waiting";
+  const seen = client.frames.find((frame) => frame.type === "test.changed" && hasVisits(frame));
+
+  if (seen?.type === "test.changed") return seen.state as TestRunState;
+  const changed = await client.nextOfType("test.changed");
+
+  return hasVisits(changed) ? (changed.state as TestRunState) : stateWithVisitsOf(client, run, count);
+}
+
+async function reported(client: Client, id: string, report: { run: string; visit: string; outcome: string; produced: Record<string, string>; files?: Record<string, { pasted: string }> }): Promise<void> {
+  client.send({ id, type: "test.report", ...report });
+  await answerOf(client, id);
+}
+
+const withTicketArg = (text: string): string => text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n");
+const PUBLISHING_EVIDENCE_COLLECTION: readonly CollectionFile[] = EVIDENCE_SERVICE_COLLECTION.map(({ path, text }) => ({ path, text: withTicketArg(text.replace("    kind: human\n", "    kind: service\n")) }));
+
+const settledEvidenceRun = (client: Client): Promise<{ run: string; publishVisit: string }> => settledRunOf(client, { produced: { digest: "abc" }, files: { evidence: { pasted: "{}" } } });
+
+describe("test.replay of a run on the embedded floor", () => {
+  it("refuses with cancel run before replaying from it and starts no run when the floor run is still waiting", async () => {
+    const { client, floor } = await embeddedPage();
+    const { run, visit } = await waitingRun(client);
+
+    client.send({ id: "p1", type: "test.replay", run, visit, permission: "acceptEdits" });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: cancel run ${run} before replaying from it`, runs: [run] });
+  }, TEST_TIMEOUT_MS);
+
+  it("refuses with the run has no visit when the visit id is not one of the floor run's visits", async () => {
+    const { client } = await embeddedPage();
+    const { run } = await settledRun(client);
+
+    client.send({ id: "p1", type: "test.replay", run, visit: UNKNOWN_VISIT, permission: "acceptEdits" });
+
+    expect(await answerOf(client, "p1")).toEqual(`refused: run ${run} has no visit ${UNKNOWN_VISIT}`);
+  }, TEST_TIMEOUT_MS);
+
+  it("starts a new floor run at the second node with the start item ticket T-1 and the first node's digest abc in its bag when replaying from the publish visit", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits" });
+    const replay = (await answerOf(client, "p1")) as { run: string };
+    const replayed = await stateWithStatusOf(client, "waiting", replay.run);
+
+    expect(replayed).toMatchObject({ visits: [{ nodeId: "publish", floorVisitId: expect.any(String) }], bag: [{ name: "digest", ref: "abc" }, { name: "ticket", ref: "T-1" }] });
+  }, TEST_TIMEOUT_MS);
+
+  it("refuses with the file is not on disk and starts no run when a need's file path does not exist", async () => {
+    const { client, floor } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
+    const { run, publishVisit } = await settledEvidenceRun(client);
+    const missing = join(emptyWorkspace(), "gone.json");
+    const runsBefore = await runIdsOn(floor);
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: missing } });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: evidence: the file ${missing} is not on disk`, runs: runsBefore });
+  }, TEST_TIMEOUT_MS);
+
+  it("refuses with the node has no need and starts no run when a need is one its station does not declare", async () => {
+    const { client, floor } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
+    const { run, publishVisit } = await settledEvidenceRun(client);
+    const runsBefore = await runIdsOn(floor);
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { colour: "red" } });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: "refused: publish has no need colour: its station publisher needs digest, evidence", runs: runsBefore });
+  }, TEST_TIMEOUT_MS);
+
+  it("starts the new floor run with digest def in its bag when a value need digest is def", async () => {
+    const { client } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
+    const { run, publishVisit } = await settledEvidenceRun(client);
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { digest: "def" } });
+    const replay = (await answerOf(client, "p1")) as { run: string };
+    const replayed = await stateWithStatusOf(client, "waiting", replay.run);
+
+    expect(replayed).toMatchObject({ bag: expect.arrayContaining([expect.objectContaining({ name: "digest", kind: "value", ref: "def" }), expect.objectContaining({ name: "ticket", kind: "value", ref: "T-1" })]) });
+  }, TEST_TIMEOUT_MS);
+
+  it("starts the new floor run with the file need evidence stored as a blob of its content when evidence is a file path", async () => {
+    const { client } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
+    const { run, publishVisit } = await settledEvidenceRun(client);
+    const path = join(emptyWorkspace(), "evidence.json");
+
+    writeFileSync(path, '{"edited":true}');
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: path } });
+    const replay = (await answerOf(client, "p1")) as { run: string };
+    const replayed = await stateWithStatusOf(client, "waiting", replay.run);
+
+    expect(replayed).toMatchObject({ bag: expect.arrayContaining([expect.objectContaining({ name: "evidence", kind: "file", ref: blobHashOf(Buffer.from('{"edited":true}')) })]) });
+  }, TEST_TIMEOUT_MS);
+
+  it.each([
+    { name: "the answer's outcome rejected is not one of the station's outcomes", edit: { answer: { outcome: "rejected", produced: {} } }, refusal: "publish cannot report rejected: its station publisher has the outcomes approved" },
+    { name: "both an answer and needs come", edit: { answer: { outcome: "approved", produced: {} }, needs: { digest: "def" } }, refusal: "a replay takes an answer or needs, not both" },
+  ])("refuses with $refusal and starts no run when $name", async ({ edit, refusal }) => {
+    const { client, floor } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+    const runsBefore = await runIdsOn(floor);
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", ...edit });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: ${refusal}`, runs: runsBefore });
+  }, TEST_TIMEOUT_MS);
+
+  it("settles the new floor run with the publish visit reporting rejected with note too late when the replay answers rejected with note too late", async () => {
+    const { client } = await embeddedPage(REJECTABLE_PUBLISHING_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", answer: { outcome: "rejected", produced: { note: "too late" } } });
+    const replay = (await answerOf(client, "p1")) as { run: string };
+    const replayed = await stateWithStatusOf(client, "settled", replay.run);
+
+    expect(replayed).toMatchObject({ visits: [{ nodeId: "publish", report: { outcome: "rejected", produced: { note: "too late" } } }] });
+  }, TEST_TIMEOUT_MS);
+
+  it("leaves the replayed visit unreported and shows the read failure as the run's problem when the answer's picked file cannot be read", async () => {
+    const receipting = PUBLISHING_SERVICE_COLLECTION.map((file) => ({ ...file, text: file.text.replace(/ {4}produces: \[\]\n$/, "    produces:\n      - name: receipt\n        kind: file\n") }));
+    const { client } = await embeddedPage(receipting);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+    const receipt = join(emptyWorkspace(), "receipt.txt");
+
+    writeFileSync(receipt, "paid");
+    chmodSync(receipt, 0o000);
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", answer: { outcome: "approved", produced: {}, files: { receipt: { picked: receipt } } } });
+    const replay = (await answerOf(client, "p1")) as { run: string };
+
+    const problemOf = async (): Promise<TestRunState> => {
+      const seen = client.frames.find((frame) => frame.type === "test.changed" && frame.run === replay.run && (frame.state as TestRunState).problem !== undefined);
+
+      return seen?.type === "test.changed" ? (seen.state as TestRunState) : (await client.nextOfType("test.changed"), problemOf());
+    };
+
+    expect(await problemOf()).toMatchObject({ status: "waiting", problem: `EACCES: permission denied, open '${receipt}'`, visits: [{ nodeId: "publish", report: null }] });
+  }, TEST_TIMEOUT_MS);
+
+});
