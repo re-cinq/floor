@@ -241,7 +241,7 @@ The image is always `ghcr.io/re-cinq/floor`. Every tag is one index of `linux/am
 | a tag `v1.2.3` is pushed | `publish.yml` | `1.2.3` and `1.2`; the chart `1.2.3` to `oci://ghcr.io/re-cinq/charts/floor`; the npm packages |
 | `build.yml` run by hand on a branch | `build.yml` | the commit's short SHA |
 
-`.github/workflows/ci.yml` gates pull requests: one test job a workspace so a red suite cannot mask the others, then typecheck, lint, `scripts/check-chart.sh`, and a Docker build and image check for each of `amd64` and `arm64`. Every job builds before it tests. Cross-package suites import a workspace through its `dist`, so a run without a build tests the last build and not the branch.
+`.github/workflows/ci.yml` gates pull requests: one test job a workspace so a red suite cannot mask the others (the studio's suite is split into three shard jobs, since it runs one file at a time), then typecheck, lint, `scripts/check-chart.sh`, and a Docker build and image check for each of `amd64` and `arm64`. Every job builds before it tests. Cross-package suites import a workspace through its `dist`, so a run without a build tests the last build and not the branch.
 
 ## Verified on a cluster
 
