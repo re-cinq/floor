@@ -43,7 +43,7 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 
 ## The idle backoff and the liveness log
 
-`poll-loop.ts` ticks, then sleeps 5 seconds after an idle tick, growing to a minute while nothing comes. A `[cluster-agent] alive, ...` line says what the last tick did, at most once a minute (`liveness.ts`). `stoppable.ts` stops the loop and cuts an idle sleep short. A dispatch in flight is finished first.
+`poll-loop.ts` ticks, then sleeps 5 seconds after an idle tick, growing to a minute while nothing comes. A `[cluster-agent] alive, ...` line says what the last tick did, at most once a minute (`liveness.ts`). `stoppable.ts` stops the loop and cuts an idle sleep short, one begun after the stop included, since a tick in flight when the stop comes still sleeps once it returns. A dispatch in flight is finished first.
 
 ## An Agent that ended without its visit reporting
 

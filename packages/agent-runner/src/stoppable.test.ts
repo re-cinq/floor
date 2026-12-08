@@ -3,6 +3,7 @@ import { createStoppable } from "./stoppable.js";
 
 const SHORT_DELAY_MS = 20;
 const LONG_DELAY_MS = 60_000;
+const RACE_TIMER_MS = 50;
 
 describe("createStoppable", () => {
   it("is running until it is told to stop", () => {
@@ -21,6 +22,18 @@ describe("createStoppable", () => {
     stoppable.stop();
 
     await expect(sleeping).resolves.toBeUndefined();
+  });
+
+  it("resolves a sleep asked for after stop at once", async () => {
+    const stoppable = createStoppable();
+    stoppable.stop();
+
+    const winner = await Promise.race([
+      stoppable.sleep(LONG_DELAY_MS).then(() => "sleep"),
+      new Promise<string>((resolve) => setTimeout(() => resolve("timer"), RACE_TIMER_MS)),
+    ]);
+
+    expect(winner).toBe("sleep");
   });
 
   it("sleeps the whole delay when nobody stops it", async () => {
