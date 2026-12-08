@@ -97,7 +97,7 @@ npm run db:up      # from the repo root; floor-postgres on :5433
 npm test -w @floor/store
 ```
 
-The suites run in their own database, `floor_test`, created on first use. Every suite truncates its tables between tests, which on the database a floor is running against would delete its runs from under it. `FLOOR_TEST_DATABASE_URL` overrides the default `postgres://postgres:floor@localhost:5433/floor_test`.
+The suites run in databases of their own, one per vitest worker, named `floor_test_<suite>_r<pid of the vitest run>_w<worker>` and created on first use, so test files run in parallel and two runs at once never share one. Every suite truncates its tables between tests, which on the database a floor is running against would delete its runs from under it. The global setup (`testDatabasesSetup` in `src/test-database.ts`) drops the run's databases when it ends and, at its start, those of runs whose process is gone, so a crashed run leaves them only until the next one. A run killed outright leaves its databases until then. `FLOOR_TEST_DATABASE_URL` overrides the server and the base name, by default `postgres://postgres:floor@localhost:5433/floor_test`; outside vitest the suites' URL is that one unchanged.
 
 ### Shared suites
 

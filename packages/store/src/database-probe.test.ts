@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DatabaseProbe } from "./database-probe.js";
+import { ensureTestDatabase } from "./pg-test-pool.js";
 import { testDatabaseUrl } from "./test-database.js";
+
+ensureTestDatabase();
 
 describe("DatabaseProbe.reachable", () => {
   it("returns true for the test database", async () => {

@@ -2,11 +2,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPool, migrate, type PgPool } from "./pg.js";
-import { connectionString } from "./pg-test-pool.js";
+import { connectionString, ensureTestDatabase } from "./pg-test-pool.js";
 
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "slow-migrations");
 const SCHEMA = "migrate_test";
 const SLOW_FILE = "0001_slow.sql";
+
+ensureTestDatabase();
 
 let admin: PgPool;
 let poolA: PgPool;

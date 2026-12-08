@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPool, type PgPool } from "./pg.js";
 import { acquireLease } from "./lease.js";
-import { connectionString } from "./pg-test-pool.js";
+import { connectionString, ensureTestDatabase } from "./pg-test-pool.js";
+
+ensureTestDatabase();
 
 let poolA: PgPool;
 let poolB: PgPool;
