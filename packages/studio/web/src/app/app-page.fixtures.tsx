@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { WORKER_COLLECTION } from "../../../src/backend/collection-view.fixtures";
+import { isExecutable } from "../../../src/backend/host-cli";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { startStudio, type Studio } from "../../../src/backend/start-studio";
 import { startTestFloor } from "../../../src/backend/test-floor-server";
@@ -42,7 +43,7 @@ interface PageOptions {
 
 export async function openPage(files: CollectionFile[], options: PageOptions = {}): Promise<OpenedPage> {
   const dir = options.dir ?? collectionOnDisk(files);
-  const studio = await startStudio({ dir, port: 0, hostKeys: [], origins: [], runEnv: options.runEnv, openFolder: options.openFolder, watchDebounceMs: options.watchDebounceMs });
+  const studio = await startStudio({ dir, port: 0, hostKeys: [], origins: [], runEnv: options.runEnv ?? { PATH: pathWithoutGh() }, openFolder: options.openFolder, watchDebounceMs: options.watchDebounceMs });
 
   running.push(studio);
   if (options.floor) studio.serveFloor(options.floor);
@@ -51,6 +52,11 @@ export async function openPage(files: CollectionFile[], options: PageOptions = {
   render(<App />);
 
   return { dir, studio };
+}
+
+/** This process's PATH minus the folders holding a gh, so a page never shows the host's GitHub login. */
+function pathWithoutGh(): string {
+  return (process.env.PATH ?? "").split(delimiter).filter((directory) => !isExecutable(join(directory, "gh"))).join(delimiter);
 }
 
 async function serveRealFloor(studio: Studio): Promise<void> {

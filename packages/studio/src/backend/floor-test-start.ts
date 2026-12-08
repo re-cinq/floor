@@ -24,14 +24,15 @@ export interface FloorTestStart {
   workspace: string;
   entered: Record<string, string>;
   permission: Permission;
+  gitAndGh?: boolean;
 }
 
-export async function startFloorTestRun(context: StudioContext, floor: FloorConnection, { line, workspace, entered, permission }: FloorTestStart): Promise<{ run: string; folder: string }> {
+export async function startFloorTestRun(context: StudioContext, floor: FloorConnection, { line, workspace, entered, permission, gitAndGh = false }: FloorTestStart): Promise<{ run: string; folder: string }> {
   const testLine = await readTestLine(context.collectionDir, line);
   const folder = await createRunFolder(workspace, runFolderName(line, new Date()));
   const { run, checkouts } = await startFloorRun(floor, { collectionDir: context.collectionDir, lineId: line, entered, hostKeys: context.hostKeys }).catch(removingFolder(folder));
 
-  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, checkoutOf: (url) => checkouts[url] });
+  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh, checkoutOf: (url) => checkouts[url] });
 }
 
 export interface FloorTestReplay {
@@ -58,8 +59,11 @@ export async function replayFloorTestRun(context: StudioContext, floor: FloorCon
   const folder = await createRunFolder(dirname(from.folder), runFolderName(from.lineId, new Date()));
   const starting = client.lines.start(from.lineId, { startItems, entry: nodeId });
   const { run } = await starting.catch(removingFolder(folder));
+  const sourcePicks = context.picks.get(sourceRun);
 
-  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, checkoutOf: () => undefined, answering: answer && { nodeId, answer } });
+  enforce(sourcePicks, `the studio has no picks for run ${sourceRun}`);
+
+  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh: sourcePicks.gitAndGh, checkoutOf: () => undefined, answering: answer && { nodeId, answer } });
 }
 
 function bagBeforeVisit(startItems: Parameters<typeof bagOf>[0], line: TestLine, earlier: TestRunState["visits"]): ReturnType<typeof bagOf> {
@@ -75,8 +79,8 @@ interface Answering {
   answer: StandInAnswer;
 }
 
-function followedStart(context: StudioContext, floor: FloorConnection, { runId, line, folder, permission, checkoutOf, answering }: { runId: string; line: TestLine; folder: string; permission: Permission; checkoutOf: (url: string) => string | undefined; answering?: Answering }): { run: string; folder: string } {
-  context.picks.set(runId, { root: folder, permission, gitAndGh: false, checkoutOf });
+function followedStart(context: StudioContext, floor: FloorConnection, { runId, line, folder, permission, gitAndGh, checkoutOf, answering }: { runId: string; line: TestLine; folder: string; permission: Permission; gitAndGh: boolean; checkoutOf: (url: string) => string | undefined; answering?: Answering }): { run: string; folder: string } {
+  context.picks.set(runId, { root: folder, permission, gitAndGh, checkoutOf });
   followFloorRun(context, floor, { runId, line, folder, answering });
 
   return { run: runId, folder };
