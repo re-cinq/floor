@@ -212,6 +212,7 @@ function testStartControls(connection: StudioConnection | undefined, line: strin
     listFolder: (path) => connection.listFolder(path),
     last: () => connection.lastTest(line),
     floorConnection: () => connection.floorConnection(),
+    workers: () => connection.floorWorkers(),
     reopened: (listener) => connection.onOpened(listener),
   };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ListFolder } from "./PathPicker";
-import type { FloorConnection, LastTest, TestPreviewFields, TestPreviewResult, TestStartFields, TestStartResult } from "@/socket/studio-connection";
+import type { FloorConnection, LastTest, TestPreviewFields, TestPreviewResult, TestStartFields, TestStartResult, WorkerClaims } from "@/socket/studio-connection";
 
 /** Previews a test run of the line for the inputs entered so far. */
 export type PreviewTest = (entered: TestPreviewFields["entered"]) => Promise<TestPreviewResult>;
@@ -15,6 +15,7 @@ export interface TestStartControls {
   listFolder: ListFolder;
   last: () => Promise<LastTest | null>;
   floorConnection: () => Promise<FloorConnection>;
+  workers: () => Promise<WorkerClaims>;
   reopened: (listener: () => void) => () => void;
 }
 

@@ -49,6 +49,7 @@ export type TestReplayFields = FieldsOf<"test.replay">;
 export type TestReplayResult = ResultFor<"test.replay">;
 export type LastTest = NonNullable<ResultFor<"test.last">>;
 export type FloorConnection = ResultFor<"floor.connection">;
+export type WorkerClaims = ResultFor<"floor.workers">;
 export type FloorAnswer = ResultFor<"floor.post">;
 export type StoredBlob = ResultFor<"floor.blob">;
 export type BlobSource = { text: string } | { path: string };
@@ -168,6 +169,9 @@ export class StudioConnection {
   floorConnection(): Promise<FloorConnection> {
     return this.ask("floor.connection");
   }
+
+  /** Asks which workers have claimed work from the test floor, and when last. */
+  floorWorkers(): Promise<WorkerClaims> { return this.ask("floor.workers"); }
 
   /** Sends event text to the test floor as a worker would and returns its answer. */
   postToFloor(text: string): Promise<FloorAnswer> {
