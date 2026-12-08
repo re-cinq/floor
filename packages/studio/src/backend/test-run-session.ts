@@ -359,9 +359,11 @@ export function openNextVisit(work: RunWork): VisitState {
 
 function openVisit({ run, state, clock }: RunWork, { nodeId, iteration }: Extract<Transition, { kind: "launch" }>, edited?: Record<string, string>): VisitState {
   const { line } = run;
+  const id = visitFolderName(state.visits.length + 1, nodeId, iteration);
 
   return {
-    id: visitFolderName(state.visits.length + 1, nodeId, iteration),
+    id,
+    folder: join(state.folder, "visits", id),
     nodeId,
     iteration,
     station: nodeAt(line, nodeId).station ?? null,

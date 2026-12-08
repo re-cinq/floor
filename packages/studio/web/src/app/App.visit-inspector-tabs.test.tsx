@@ -78,7 +78,7 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
       const inspector = await openStarted(workspace, "002-review-1", "Visit 2, review");
 
       await userEvent.click(within(await findRunHeader()).getByRole("button", { name: "Cancel" }));
-      await screen.findByText("cancelled");
+      await within(await findRunHeader()).findByText("cancelled");
 
       expect({
         selected: within(inspector).getByRole("tab", { name: "What came out" }).getAttribute("aria-selected"),
