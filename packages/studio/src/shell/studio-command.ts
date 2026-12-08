@@ -1,13 +1,10 @@
 // The `floor-studio` command without the process around it: arguments in, an exit code or a running studio out.
 import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
-import { createBlobStore } from "../test-floor/blob-store.js";
-import { createVisitTokens } from "../test-floor/visit-tokens.js";
 import { startStudio, type Studio } from "../backend/start-studio.js";
-import { startTestFloor } from "../backend/test-floor-server.js";
 import { startEmbeddedFloor } from "../backend/embedded-floor.js";
 import { startEmbeddedAgents } from "../backend/embedded-agents.js";
-import { STORE_FOLDER, storeFolderIn } from "../backend/store-folder.js";
+import { STORE_FOLDER } from "../backend/store-folder.js";
 import { floorEnvFor, saveFloorEnv, type FloorEnv } from "../backend/floor-env.js";
 import { freeLoopbackPort } from "./loopback-server.js";
 import { parseStudioArguments, type RunArguments } from "./arguments.js";
@@ -16,7 +13,7 @@ import { startPageServer } from "./static-files.js";
 
 const TOKEN_BYTES = 32;
 
-export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open] [--embedded-floor]
+export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open]
 
   dir               the collection: one folder a line, with its assembly-line.yaml and agents/. Default: the current directory
   --port <n>        the port of the backend's socket on 127.0.0.1. Default: a free one
@@ -24,7 +21,6 @@ export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host
   --host-key <name> a frontmatter key the host owns, accepted in an agent file; as often as needed
   --no-open         print the url and do not open a browser. Without it a browser opens after 3 seconds, unless a page
                     (such as a tab left open from before a restart) has connected by then
-  --embedded-floor  run test runs on the real floor, embedded (being moved onto; not every request works on it yet)
   --help            this text`;
 
 export interface Shell {
@@ -74,11 +70,10 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   // Only the page's own origin may use the socket, whether the browser shows it as 127.0.0.1 or localhost.
   const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost")] }).catch(closing(page));
   const floorEnv = await floorEnvFor(dir, { port: given.floorPort || undefined, freePort: freeLoopbackPort }).catch(closing(page, studio));
-  const startFloor = given.embeddedFloor ? startedEmbeddedFloor : startedTestFloor;
-  const floor = await startFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
+  const floor = await startedEmbeddedFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
 
   await saveFloorEnv(floorEnv).catch(closing(page, studio, floor));
-  await studio.serveFloor({ url: floor.url, token: floorEnv.token, embedded: given.embeddedFloor, onWarning: (message) => shell.err(`floor-studio: ${message}`) }).catch(closing(page, studio, floor));
+  await studio.serveFloor({ url: floor.url, token: floorEnv.token, embedded: true, onWarning: (message) => shell.err(`floor-studio: ${message}`) }).catch(closing(page, studio, floor));
   const url = pageUrl({ origin: page.origin, socket: studio.url, token: studio.token });
 
   [`floor-studio: ${url}`, `floor-studio: floor for your own stations: ${floorEnv.file}`].forEach((line) => shell.out(line));
@@ -100,13 +95,6 @@ interface FloorStart {
   floorEnv: FloorEnv;
   studio: Studio;
   shell: Shell;
-}
-
-async function startedTestFloor({ dir, floorEnv, studio }: FloorStart): Promise<StartedFloor> {
-  const blobs = createBlobStore(await storeFolderIn(dir, "blobs"));
-  const tokens = createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex"));
-
-  return startTestFloor({ port: floorEnv.port, token: floorEnv.token, queue: studio.testFloor, visits: studio.floorVisits, tokens, blobs, dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit });
 }
 
 async function startedEmbeddedFloor({ dir, floorEnv, studio, shell }: FloorStart): Promise<StartedFloor> {

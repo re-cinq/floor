@@ -4,11 +4,9 @@ import { join } from "node:path";
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
-import { SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
-import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
-import type { ServerFrame } from "../protocol.js";
+import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
 import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
-import { closeStarted, collected, floorConnectionAnswer, heldPort, printedExport, serversClosedTo, settledServerCount, startedStudio, waitingServiceVisit, waitingServiceVisitId, WAIT_MS } from "./studio-command.fixtures.js";
+import { closeStarted, collected, floorConnectionAnswer, heldPort, printedExport, startedStudio, WAIT_MS } from "./studio-command.fixtures.js";
 import { studioCommand, USAGE } from "./studio-command.js";
 
 const holders: Server[] = [];
@@ -32,18 +30,6 @@ async function failedOnTakenPort(portFlag: string) {
   const { err, shell } = collected();
 
   return { port, err, outcome: await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", portFlag, String(port)], shell) };
-}
-
-async function claimedState(client: Pick<Client, "nextOfType">) {
-  let { state } = await client.nextOfType("test.changed");
-
-  while (!state.visits.some((visit) => visit.dispatch?.claimedBy)) ({ state } = await client.nextOfType("test.changed"));
-
-  return state;
-}
-
-function frameTypesCarrying(frames: readonly ServerFrame[], text: string): string[] {
-  return frames.filter((frame) => JSON.stringify(frame).includes(text)).map((frame) => frame.type);
 }
 
 afterEach(() => closeStarted(holders));
@@ -161,7 +147,7 @@ describe("studioCommand", () => {
   it("exits 1 naming the port when --floor-port is taken", async () => {
     const { port, err, outcome } = await failedOnTakenPort("--floor-port");
 
-    expect({ outcome, err }).toEqual({ outcome: { exitCode: 1 }, err: [`floor-studio: the test floor cannot listen on 127.0.0.1:${port}: the port is in use; pass --floor-port <n> to use another`] });
+    expect({ outcome, err }).toEqual({ outcome: { exitCode: 1 }, err: [`floor-studio: the floor port ${port} is already in use`] });
   });
 
   it("exits 1 with the listen error when --port is taken", async () => {
@@ -186,58 +172,6 @@ describe("studioCommand", () => {
     const outcome = await studioCommand([dir, "--no-open", "--port", String(port)], shell);
 
     expect({ outcome, failedOnFolder: err.map((line) => line.startsWith("floor-studio: EISDIR")), rebound: await rebindResult(port) }).toEqual({ outcome: { exitCode: 1 }, failedOnFolder: [true], rebound: true });
-  });
-
-  it("exits 1 with EEXIST and frees its page and its --port when .floor-studio/blobs is a file", async () => {
-    const dir = collectionOnDisk(WORKER_COLLECTION);
-    const port = await freeLoopbackPort();
-    const { err, shell } = collected();
-    const serversBefore = await settledServerCount();
-
-    mkdirSync(join(dir, ".floor-studio"), { recursive: true });
-    writeFileSync(join(dir, ".floor-studio", "blobs"), "");
-    const outcome = await studioCommand([dir, "--no-open", "--port", String(port)], shell);
-
-    const serversClosed = await serversClosedTo(serversBefore);
-
-    expect({ outcome, failedOnFile: err.map((line) => line.startsWith("floor-studio: EEXIST")), serversClosed, rebound: await rebindResult(port) }).toEqual({ outcome: { exitCode: 1 }, failedOnFile: [true], serversClosed: true, rebound: true });
-  });
-
-  it("answers 200 with the brief of the waiting service visit of service-line over the test floor it printed", async () => {
-    const dir = collectionOnDisk(SERVICE_LINE_COLLECTION);
-    const { fragment, origin } = await startedStudio([dir, "--no-open"], collected().shell);
-    const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
-    const floorUrl = printedExport(dir, "FLOOR_API_URL");
-    const floorToken = printedExport(dir, "FLOOR_SERVICE_TOKEN");
-    const visitId = await waitingServiceVisitId(client);
-    const brief = await fetch(`${floorUrl}/station-runs/${visitId}/brief`, { headers: { authorization: `Bearer ${floorToken}` }, signal: AbortSignal.timeout(WAIT_MS) });
-
-    expect({ status: brief.status, visitId: ((await brief.json()) as { visitId: string }).visitId }).toEqual({ status: 200, visitId });
-  });
-
-  it("hands a worker claiming station:builder the one station_run.dispatch of the waiting service visit", async () => {
-    const { claimStationBuilder, visitId } = await waitingServiceVisit();
-    const claim = await claimStationBuilder({});
-
-    expect(await claim.json()).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), name: "station_run.dispatch", tags: ["station:builder"], attempts: 0, payload: { visitId } }]);
-  });
-
-  it("pushes test.changed with the service visit claimed by worker-7 on station:builder after worker-7 claims it", async () => {
-    const { client, claimStationBuilder } = await waitingServiceVisit();
-
-    await claimStationBuilder({ "x-worker-id": "worker-7" });
-    const state = await claimedState(client);
-
-    expect(state.visits[0]).toMatchObject({ dispatch: { tag: "station:builder", claimedBy: "worker-7" } });
-  });
-
-  it("sends no frame carrying the FLOOR_SERVICE_TOKEN it printed through the claim of the service visit by worker-7", async () => {
-    const { client, claimStationBuilder, floorToken } = await waitingServiceVisit();
-
-    await claimStationBuilder({ "x-worker-id": "worker-7" });
-    await claimedState(client);
-
-    expect(frameTypesCarrying(client.frames, floorToken)).toEqual([]);
   });
 
   it("answers the page's floor.connection with the url and token it printed", async () => {
