@@ -161,4 +161,14 @@ describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LO
     await teardown();
     expect(await existing()).toEqual([liveOtherRunName, otherHostLiveName].sort());
   });
+  it("start keeps the database of pid 1, a live run it may not signal", async () => {
+    const unsignalledName = `${base}_api_h${ownHost}_r1_w1`;
+
+    await admin.query(`create database "${unsignalledName}"`);
+    const teardown = await testDatabasesSetup("store");
+    const afterStart = await existing();
+
+    await teardown();
+    expect(afterStart).toEqual([unsignalledName]);
+  });
 });
