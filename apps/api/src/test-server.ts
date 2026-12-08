@@ -78,7 +78,7 @@ export function setupTestServer(configured: Partial<Config> = {}): TestServer {
   return { server: () => server, loop: () => loop, deps: () => deps, pool: () => pool };
 }
 
-const TRUNCATE_ALL = "truncate definitions, assembly_runs, station_runs, station_run_records, events, blobs, clusters restart identity cascade";
+const TRUNCATE_ALL = "truncate definitions, assembly_runs, station_runs, station_run_records, events, blobs, clusters, worker_claims restart identity cascade";
 const DEADLOCK = "40P01";
 const TRUNCATE_TRIES = 5;
 

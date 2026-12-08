@@ -1,5 +1,5 @@
 // A floor, as a service reaches it. The namespaces are the floor's own route files, one for one.
-import type { AgentDefinitionBody, AgentPresence, AgentRecipes, ClusterHolding, ClusterRegistration, ClusterVersions, LineBody, MigrationBody, PutResult, ScheduleBody, StationBody, DefinitionRowView, FloorEventView } from "@re-cinq/floor-contracts";
+import type { AgentDefinitionBody, AgentPresence, AgentRecipes, ClusterHolding, ClusterRegistration, ClusterVersions, LineBody, MigrationBody, PutResult, ScheduleBody, StationBody, DefinitionRowView, FloorEventView, WorkerClaimView } from "@re-cinq/floor-contracts";
 import { blobsApi, conversationApi, type BlobsApi, type ConversationApi } from "./blobs.js";
 import { definitionApi, type DefinitionApi } from "./definitions.js";
 import { eventsApi, type EventsApi } from "./events.js";
@@ -81,6 +81,7 @@ export interface FloorClient {
   readonly blobs: BlobsApi;
   readonly conversations: ConversationApi;
   readonly costs: CostsRowsApi;
+  readonly workers: { list(): Promise<WorkerClaimView[]> };
 }
 
 export function createFloorClient(access: FloorAccess): FloorClient {
@@ -104,6 +105,7 @@ export function createFloorClient(access: FloorAccess): FloorClient {
     blobs: blobsApi(floor),
     conversations: conversationApi(floor),
     costs: costsApi(floor),
+    workers: { list: async () => (await asked<WorkerClaimView[]>(floor, { method: "GET", path: "/workers" }))! },
   };
 }
 

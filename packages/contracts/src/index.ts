@@ -77,4 +77,6 @@ export type {
   StationRunRecordView,
   VisitFields,
   VisitView,
+  WorkerClaimFields,
+  WorkerClaimView,
 } from "./views.js";

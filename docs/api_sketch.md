@@ -27,7 +27,7 @@ GET    /version                          // build sha, schema version, whether t
 `/version` answers:
 
 ```
-{ "sha": "180a511…", "schemaVersion": 9, "runsLoop": true,
+{ "sha": "180a511…", "schemaVersion": 11, "runsLoop": true,
   "clusters": [ { "id": "internal", "build": "180a511…", "lastSeenAt": "2026-11-13T10:00:00Z",
                   "subsystem": { "version": "0.19.0",
                                  "clis": { "claude": "2.1.311", "codex": "0.167.1", "gemini": "0.62.0", "opencode": "1.2.0" } },
@@ -302,6 +302,7 @@ Workers pull. Opening a visit for an agent or service station enqueues `station_
 
 ```
 POST   /events/claim                     // body: tags, limit; returns dispatch and abort events whose tags the caller offers
+GET    /workers                          // service token only. [{ tag, claimedBy, lastClaimAt }], the last claim each tag saw, by tag
 POST   /events/:id/ack
 POST   /events/:id/fail                  // body: error, permanent; requeues with backoff, or dead-letters
 ```

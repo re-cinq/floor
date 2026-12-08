@@ -19,6 +19,7 @@ import { registerSkillRoutes } from "./routes/skills.js";
 import { registerCostsRoutes } from "./routes/costs.js";
 import { registerScheduleRoutes } from "./routes/schedules.js";
 import { registerMigrationRoutes } from "./routes/migrations.js";
+import { registerWorkerRoutes } from "./routes/workers.js";
 
 const ROUTES = [
   registerClusterRoutes,
@@ -33,6 +34,7 @@ const ROUTES = [
   registerCostsRoutes,
   registerScheduleRoutes,
   registerMigrationRoutes,
+  registerWorkerRoutes,
 ];
 
 export async function buildServer(deps: Deps, holdsLease: () => boolean, host = "0.0.0.0"): Promise<Hapi.Server> {
