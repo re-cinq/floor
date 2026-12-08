@@ -46,7 +46,7 @@ my-collection/
 | `<line>/agents/<agent>.extra.md` | An extension of an agent the host ships |
 | `<group>/<line>/assembly-line.yaml`, `<group>/<line>/agents/<agent>.md`, `<group>/<line>/agents/<agent>.extra.md` | The same three files, for a line folder in a group folder |
 | `floor-collection.yaml` at the top level | The collection's settings: `host_keys`, the frontmatter keys its host owns, and `groups`, the order of its group folders |
-| Any other file at the top level, anything under `docs/`, `skills/` or `agent-skills/` (the host's skills), anything under a folder whose name starts with `.` | Ignored |
+| Any other file at the top level, anything under `docs/`, `skills/` or `agent-skills/` (the host's skills), anything under a folder whose name starts with `.`, anything under a `node_modules` folder at any depth | Ignored |
 | Any other `.md`, `.yml` or `.yaml` file in a line folder or a group folder | Refused |
 | Any other file in a line folder or a group folder | Ignored |
 
