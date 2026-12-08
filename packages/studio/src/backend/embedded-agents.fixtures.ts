@@ -20,7 +20,7 @@ export interface AgentsRig {
   root: string;
   warnings: string[];
   start: (overrides?: Partial<AgentsOptions>) => EmbeddedAgents;
-  installFakeClaude: (lingerMs: number) => void;
+  installFakeClaude: (lingerMs: number, cost?: { totalCostUsd: number; durationMs: number }) => void;
   waitFor: (what: string, isDone: () => boolean | Promise<boolean>) => Promise<void>;
   vacantUrl: () => Promise<string>;
   startAgentRun: () => Promise<string>;
@@ -78,7 +78,7 @@ function rigActions(rig: AgentsRig, agents: EmbeddedAgents[], scratches: string[
 
       return running;
     },
-    installFakeClaude: (lingerMs) => scratches.push(installFakeClaude(lingerMs)),
+    installFakeClaude: (lingerMs, cost) => scratches.push(installFakeClaude(lingerMs, undefined, cost)),
     waitFor,
     vacantUrl: async () => `http://${LOCAL_HOST}:${await vacantPort()}`,
     startAgentRun: () => startAgentRun(rig.floor),
@@ -108,8 +108,8 @@ export function isAlive(pid: number): boolean {
   }
 }
 
-export function installFakeClaude(lingerMs: number, answerText?: string): string {
-  const resultLine = JSON.stringify({ type: "result", result: "LORE_NODE_RESULT: success", is_error: false });
+export function installFakeClaude(lingerMs: number, answerText?: string, cost?: { totalCostUsd: number; durationMs: number }): string {
+  const resultLine = JSON.stringify({ type: "result", result: "LORE_NODE_RESULT: success", is_error: false, ...(cost && { total_cost_usd: cost.totalCostUsd, duration_ms: cost.durationMs }) });
   const writesAnswer = answerText === undefined ? "" : `fs.mkdirSync("out", { recursive: true });\nfs.writeFileSync("out/answer.md", ${JSON.stringify(answerText)});\n`;
   const script = `#!/usr/bin/env node\nconst fs = require("node:fs");\n${writesAnswer}fs.writeFileSync("pid", String(process.pid));\nconsole.log(${JSON.stringify(resultLine)});\nsetTimeout(() => process.exit(0), ${lingerMs});\n`;
   const { scratch, runEnv } = fakeClaudeScratch("embedded-agents-claude-", script);

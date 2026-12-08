@@ -103,6 +103,26 @@ export type FloorEventView = FloorEventFields<string>;
 export type StationRunRecordView = StationRunRecordFields<string>;
 export type DefinitionRowView<Body> = DefinitionRowFields<Body, string>;
 
+// snake_case is how an agent's transcript names its counts, a third-party shape rather than ours to rename.
+/* eslint-disable @typescript-eslint/naming-convention */
+export interface TokenCounts {
+  input_tokens?: number;
+  cache_creation_input_tokens?: number;
+  cache_read_input_tokens?: number;
+  output_tokens?: number;
+}
+
+/** What an agent counted for a visit and what it cost; every part is absent when the agent did not state it. */
+export interface VisitCost {
+  costUsd?: number | null;
+  durationMs?: number;
+  turns?: number;
+  usage?: TokenCounts;
+  models?: Record<string, TokenCounts & { cost_usd?: number }>;
+  unpriced?: string[];
+}
+/* eslint-enable @typescript-eslint/naming-convention */
+
 /** One frame of `GET /assembly-runs/:id/live`. Every frame but `unsupported` carries the `seq` to come back with. */
 export type LiveFrame =
   | { type: "record"; seq: number; visitId: string; nodeId: string; iteration: number; record: StationRunRecordView }

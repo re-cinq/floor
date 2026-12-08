@@ -62,6 +62,16 @@ export class MemoryRecordTrail implements RecordTrail {
     return newest ? structuredClone(newest) : null;
   }
 
+  async latestForVisits(visitIds: string[], kind: RecordKind): Promise<Map<string, StationRunRecord>> {
+    const newest = visitIds.flatMap((visitId): [string, StationRunRecord][] => {
+      const record = this.trailOf(visitId, kind).at(-1);
+
+      return record ? [[visitId, structuredClone(record)]] : [];
+    });
+
+    return new Map(newest);
+  }
+
   async list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage> {
     const page = this.trailOf(visitId, kind)
       .filter((record) => record.seq > (options.after ?? 0))

@@ -1,7 +1,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type { Run, StationRunRecord, Visit } from "@floor/store";
-import type { FloorEvent } from "@floor/store";
-import type { FloorEventView, LiveFrame, RunView, StationRunRecordView, VisitView } from "@re-cinq/floor-contracts";
+import type { FloorEvent, LlmCallBody } from "@floor/store";
+import type { FloorEventView, LiveFrame, RunView, StationRunRecordView, VisitCost, VisitView } from "@re-cinq/floor-contracts";
 import type { Frame } from "./live/run-feed.js";
 
 type Jsonified<Value> = Value extends Date
@@ -27,6 +27,10 @@ describe("a row and the view a client reads of it", () => {
 
   it("agrees on a record", () => {
     expectTypeOf<Jsonified<StationRunRecord>>().toEqualTypeOf<StationRunRecordView>();
+  });
+
+  it("agrees on a visit's cost, an llm_call body less what the agent said, plus its duration and turns", () => {
+    expectTypeOf<Omit<VisitCost, "durationMs" | "turns">>().toEqualTypeOf<LlmCallBody>();
   });
 
   it("agrees on every frame the live socket sends, which is what a relay reads", () => {

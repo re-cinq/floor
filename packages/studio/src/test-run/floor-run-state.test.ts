@@ -140,6 +140,16 @@ describe("floorRunStateOf", () => {
     });
   });
 
+  it("states costUsd 0.0421 and agentDurationMs 8400 when the floor visit carries that cost, and neither when its cost is null", () => {
+    const priced = visitView({ id: "0001-write-1", cost: { costUsd: 0.0421, durationMs: 8400 }, report: { outcome: "success" }, finishedAt: writeFinishedAt });
+    const unpriced = visitView({ id: "0002-review-1", nodeId: "review", cost: null, report: { outcome: "approved" }, finishedAt: writeFinishedAt });
+
+    const { visits } = floorRunStateOf({ ...givenOf, visits: [priced, unpriced] });
+    const costFields = visits.map((visit) => Object.fromEntries(Object.entries(visit).filter(([key]) => key === "costUsd" || key === "agentDurationMs")));
+
+    expect(costFields).toStrictEqual([{ costUsd: 0.0421, agentDurationMs: 8400 }, {}]);
+  });
+
   it("runs with no visits and no actions when nothing is open yet", () => {
     expect(floorRunStateOf(givenOf)).toEqual({
       folder: FOLDER,

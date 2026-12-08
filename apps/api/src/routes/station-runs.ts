@@ -1,5 +1,6 @@
 // Station runs (docs/api_sketch.md, "Station runs"): read-only except for a visit's own records; a report itself still arrives as an event.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
+import type { VisitCost } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
 import { VISITS_TOO, refusalForVisit, type Credentials } from "../auth.js";
 import { HTTP_CREATED } from "../http-status.js";
@@ -25,7 +26,10 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (!query.run) return badRequest(toolkit, "filter required: run");
   const visits = await deps.runs.visits(query.run, { station: query.station, since: dateOf(query.since) });
 
-  return { items: visits.filter((visit) => matches(visit, query)) };
+  const listed = visits.filter((visit) => matches(visit, query));
+  const counted = await deps.records.latestForVisits(listed.map((visit) => visit.id), "llm_call");
+
+  return { items: listed.map((visit) => ({ ...visit, cost: costOfLatest(counted.get(visit.id)) })) };
 }
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -35,16 +39,17 @@ async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (!visit) return notFound(toolkit, `no station run "${visitId}"`);
   const counted = await deps.records.latest(visitId, "llm_call");
 
-  return { ...visit, cost: counted ? costOf(counted.body) : null };
+  return { ...visit, cost: costOfLatest(counted) };
 }
 
 const SAID = ["text", "failed"];
 
 // What the agent counted and what it cost, without what it said: that is the visit's report, and its records.
-function costOf(counted: unknown): unknown {
-  const kept = Object.entries(counted as Record<string, unknown>).filter(([name]) => !SAID.includes(name));
+function costOfLatest(latest: { body: unknown } | null | undefined): VisitCost | null {
+  if (!latest) return null;
+  const kept = Object.entries(latest.body as Record<string, unknown>).filter(([name]) => !SAID.includes(name));
 
-  return Object.fromEntries(kept);
+  return Object.fromEntries(kept) as VisitCost;
 }
 
 async function createRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {

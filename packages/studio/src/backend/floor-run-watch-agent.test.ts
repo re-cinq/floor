@@ -19,8 +19,8 @@ describe("watchFloorRun on the keyed agent line flow answered by the embedded ag
 
   afterEach(() => stops.splice(0).forEach((stop) => stop()));
 
-  it("gives a settled finished state with the work visit reported success and no problem when the fake claude prints success", async () => {
-    rig.installFakeClaude(100);
+  async function settledRunOf(...claudeArgs: Parameters<typeof rig.installFakeClaude>) {
+    rig.installFakeClaude(...claudeArgs);
     const collectionDir = collectionOnDisk(WORKER_COLLECTION);
     const folder = mkdtempSync(join(tmpdir(), "run-folder-"));
     const picks = new Map<string, ReturnType<typeof rig.picksWith>>();
@@ -33,7 +33,12 @@ describe("watchFloorRun on the keyed agent line flow answered by the embedded ag
     const { stop } = watchFloorRun({ url: rig.floor.url, token: SERVICE_TOKEN }, { runId: run.id, line: await readTestLine(collectionDir, "flow"), folder }, { onState: (state) => states.push(state), onProblem: (message) => problems.push(message) });
     stops.push(stop);
     await rig.waitFor("a settled state", () => states.some(({ status }) => status === "settled"));
-    const settled = states.find(({ status }) => status === "settled");
+
+    return { settled: states.find(({ status }) => status === "settled"), problems };
+  }
+
+  it("gives a settled finished state with the work visit reported success and no problem when the fake claude prints success", async () => {
+    const { settled, problems } = await settledRunOf(100);
 
     expect({ status: settled?.status, ending: settled?.ending, visits: settled?.visits.map(({ nodeId, kind, report }) => ({ nodeId, kind, report })), problems }).toEqual({
       status: "settled",
@@ -41,5 +46,11 @@ describe("watchFloorRun on the keyed agent line flow answered by the embedded ag
       visits: [{ nodeId: "work", kind: "agent", report: { outcome: "success", produced: {} } }],
       problems: [],
     });
+  }, AGENT_CLAIM_TIMEOUT_MS);
+
+  it("shows the work visit costUsd 0.0421 and agentDurationMs 8400 when the fake claude's result line states them", async () => {
+    const { settled } = await settledRunOf(100, { totalCostUsd: 0.0421, durationMs: 8400 });
+
+    expect(settled?.visits).toMatchObject([{ nodeId: "work", costUsd: 0.0421, agentDurationMs: 8400 }]);
   }, AGENT_CLAIM_TIMEOUT_MS);
 });
