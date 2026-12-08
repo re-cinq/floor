@@ -1,4 +1,5 @@
 import { readdir } from "node:fs/promises";
+import type { RunPicks } from "@floor/agent-runner";
 import { describe, expect, it } from "vitest";
 import { isAlive, useAgentsRig } from "./embedded-agents.fixtures.js";
 
@@ -70,6 +71,60 @@ describe("startEmbeddedAgents", () => {
       visitReport: { outcome: "success", produced: {} },
       ranInVisitFolder: true,
       warnings: [],
+    });
+  });
+
+  it("settles the run success under root and leaves the picked root empty when picksOfRun knows only another run", async () => {
+    rig.installFakeClaude(0);
+    const pickedRoot = rig.tempRoot();
+    const runId = await rig.startAgentRun();
+    rig.start({ picksOfRun: (pickedRunId) => (pickedRunId === "another-run" ? rig.picksWith(pickedRoot) : undefined) });
+    await rig.waitFor("the run to settle", async () => (await rig.runOf(runId)).outcome !== null);
+    const [visit] = await rig.visitsOf(runId);
+
+    expect({ runOutcome: (await rig.runOf(runId)).outcome, ownRootEntries: await readdir(rig.root), pickedRootEntries: await readdir(pickedRoot) }).toEqual({
+      runOutcome: "success",
+      ownRootEntries: [visit.id],
+      pickedRootEntries: [],
+    });
+  });
+
+  it("warns nothing, leaves the visit unreported and makes no folder under root when picksOfRun throws for the run", async () => {
+    rig.installFakeClaude(0);
+    let asked = false;
+
+    const picksOfRun = (): RunPicks => {
+      asked = true;
+      throw new Error("picks registry broke");
+    };
+
+    const runId = await rig.startAgentRun();
+    rig.start({ picksOfRun });
+    await rig.waitFor("picksOfRun to be asked", () => asked);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const [visit] = await rig.visitsOf(runId);
+
+    expect({ warnings: rig.warnings, report: visit.report, runOutcome: (await rig.runOf(runId)).outcome, ownRootEntries: await readdir(rig.root) }).toEqual({
+      warnings: [],
+      report: null,
+      runOutcome: null,
+      ownRootEntries: [],
+    });
+  });
+
+  it("settles the run success in pickedRoot/visitId and makes nothing under root when picksOfRun holds the picked root for the run", async () => {
+    rig.installFakeClaude(0);
+    const pickedRoot = rig.tempRoot();
+    const runId = await rig.startAgentRun();
+    rig.start({ picksOfRun: (pickedRunId) => (pickedRunId === runId ? rig.picksWith(pickedRoot) : undefined) });
+    await rig.waitFor("the run to settle", async () => (await rig.runOf(runId)).outcome !== null);
+    const [visit] = await rig.visitsOf(runId);
+
+    expect({ runOutcome: (await rig.runOf(runId)).outcome, ranInPickedFolder: (await rig.pidOf(visit.id, pickedRoot)) > 0, pickedRootEntries: await readdir(pickedRoot), ownRootEntries: await readdir(rig.root) }).toEqual({
+      runOutcome: "success",
+      ranInPickedFolder: true,
+      pickedRootEntries: [visit.id],
+      ownRootEntries: [],
     });
   });
 

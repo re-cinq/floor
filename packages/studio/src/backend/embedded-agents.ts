@@ -1,5 +1,5 @@
 // Runs the local agents beside the embedded floor: the claim loop that starts agent stations on the host.
-import { createStoppable, runLocalAgents } from "@floor/agent-runner";
+import { createStoppable, runLocalAgents, type RunPicks } from "@floor/agent-runner";
 import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 
 export interface EmbeddedAgentsOptions {
@@ -9,18 +9,20 @@ export interface EmbeddedAgentsOptions {
   permission: "acceptEdits" | "bypass";
   gitAndGh: boolean;
   checkouts: Record<string, string>;
+  picksOfRun?: (runId: string) => RunPicks | undefined;
   onWarning?: (message: string) => void;
   timings?: { idleMs?: number; maxIdleMs?: number };
 }
 
 export function startEmbeddedAgents(options: EmbeddedAgentsOptions): { stop: () => Promise<void> } {
-  const { floorUrl, root, permission, gitAndGh, checkouts, onWarning, timings } = options;
+  const { floorUrl, root, permission, gitAndGh, checkouts, picksOfRun, onWarning, timings } = options;
   const floor = createFloorClient({ url: floorUrl, token: serviceToken(options.serviceToken) });
   const { running, sleep, stop } = createStoppable();
   const settings = { floorUrl, token: options.serviceToken, clusterId: "local", root, permission, gitAndGh, checkouts };
   const loop = runLocalAgents({
     floor,
     settings,
+    picksOfRun,
     timings,
     sleep,
     running,

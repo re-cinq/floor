@@ -244,6 +244,7 @@ await studio.close();
 `startEmbeddedAgents({ floorUrl, serviceToken, root, permission, gitAndGh, checkouts, onWarning })` (in `src/backend/embedded-agents.ts`, not exported from `@re-cinq/floor-studio/backend` until the studio uses it) runs the agent stations of that floor on this machine and returns `{ stop }`. It is the claim loop of `@floor/agent-runner` with its `LocalCliLauncher`, registered as the cluster `local`:
 
 - Each agent visit runs `claude` or `codex` in `<root>/<visit id>`, and what the CLI prints goes to the floor's sink, as from a pod.
+- The optional `picksOfRun(runId)` gives a run's own picks (root, permission, git and gh, checkouts), which replace the agents' own for that run's visits; a run without picks uses theirs.
 - A floor that cannot be reached or refuses the token is told to `onWarning` as `The local agents could not reach the floor: <why>`, and the loop tries again.
 - `stop()` ends the loop and every agent CLI still running, and resolves when none is left. Such a visit is not reported; the next start fails it with "Studio stopped".
 
