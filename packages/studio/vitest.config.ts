@@ -10,6 +10,6 @@ export default defineConfig({
       "@protocol": fileURLToPath(new URL("./src/protocol.ts", import.meta.url)),
     },
   },
-  // Each page test starts a backend and fake agent processes of its own, and each worker uses more than one core, so a quarter of the cores keeps the machine from being oversubscribed.
-  test: { setupFiles: ["./web/vitest.setup.ts"], environment: "node", testTimeout: 20000, maxWorkers: "25%", include: ["src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}"] },
+  // Each page test starts a backend and fake agent processes of its own, and each worker uses more than one core, so half the cores keeps the machine from being oversubscribed.
+  test: { setupFiles: ["./web/vitest.setup.ts"], environment: "node", testTimeout: 20000, maxWorkers: "50%", include: ["src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}"] },
 });

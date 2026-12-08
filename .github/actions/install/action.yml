@@ -1,0 +1,26 @@
+name: Install
+description: Node and the workspace's node_modules, restored from a cache keyed on the lockfile; npm ci runs only when the lockfile changed.
+inputs:
+  node-version:
+    description: The Node version to set up.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+    # npm ci takes most of a minute in every job; the tree it builds depends only on the lockfile, the Node version and the runner.
+    - id: modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          apps/*/node_modules
+        key: node-modules-${{ runner.os }}-node${{ inputs.node-version }}-${{ hashFiles('package-lock.json') }}
+    # --ignore-scripts: dependency lifecycle scripts are a supply-chain execution vector and nothing in this tree needs them.
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --ignore-scripts
