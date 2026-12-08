@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
 import { call } from "../backend/embedded-floor.fixtures.js";
 import { closeStarted } from "./studio-command.fixtures.js";
-import { answerOf, embeddedPage, KEYED_ENUM_DIGEST_COLLECTION, KEYED_NOTES_COLLECTION, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
+import { answerOf, embeddedPage, KEYED_ENUM_DIGEST_COLLECTION, KEYED_NOTES_COLLECTION, settledRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
 const TEST_TIMEOUT_MS = 15000;
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
@@ -112,11 +112,8 @@ describe("test.report on the embedded floor", () => {
 
   it("answers reported and keeps the first outcome success and the run finished when the same visit is then reported failed", async () => {
     const { client, floor } = await embeddedPage();
-    const { run, visit } = await waitingRun(client);
+    const { run, visit } = await settledRun(client);
 
-    client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {} });
-    await answerOf(client, "r1");
-    await settledStateOf(client);
     client.send({ id: "r2", type: "test.report", run, visit, outcome: "failed", produced: {} });
 
     const second = await answerOf(client, "r2");

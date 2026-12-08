@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import type { Report } from "@re-cinq/floor-contracts";
-import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 import { standInReport, type StandInAnswer, type SuppliedFile } from "../test-run/stand-in-report.js";
 import type { TestLine } from "../test-run/test-line.js";
+import { floorClientOf } from "./floor-client.js";
 import type { FollowedFloorRun } from "./requests.js";
 import { enforcePickedFilesOnDisk } from "./test-run-supplied-files.js";
 
@@ -24,8 +24,8 @@ export function reportWithBlobs(report: Report, blobs: readonly (readonly [strin
   return blobs.length === 0 ? report : { ...report, produced: { ...report.produced, ...Object.fromEntries(blobs) } };
 }
 
-export async function postFloorReport({ url, token }: FollowedFloorRun["floor"], { run, visit, report, files = {} }: FloorReportPost): Promise<void> {
-  const client = createFloorClient({ url, token: serviceToken(token) });
+export async function postFloorReport(floor: FollowedFloorRun["floor"], { run, visit, report, files = {} }: FloorReportPost): Promise<void> {
+  const client = floorClientOf(floor);
   const blobs = await Promise.all(Object.entries(files).map(async ([name, file]): Promise<[string, string]> => [name, (await client.blobs.put(await bytesOf(file))).hash]));
 
   await client.events.post({ name: "station_run.reported", runId: run, payload: { visitId: visit, report: reportWithBlobs(report, blobs) } });

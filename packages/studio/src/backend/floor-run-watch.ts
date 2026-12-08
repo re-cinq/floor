@@ -1,7 +1,8 @@
 // Follows one floor run and hands the page a fresh TestRunState whenever a visit or the run itself changes.
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { createFloorClient, serviceToken, type FloorClient } from "@re-cinq/floor-client";
+import type { FloorClient } from "@re-cinq/floor-client";
 import type { LiveFrame } from "@re-cinq/floor-contracts";
+import { floorClientOf } from "./floor-client.js";
 import { floorRunStateOf } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
@@ -22,7 +23,7 @@ type Watch = ReturnType<FloorClient["runs"]["watch"]>;
 const FRAMES_THAT_MATTER = new Set<LiveFrame["type"]>(["visit_opened", "visit_reported", "run_settled", "run_reopened", "caught_up"]);
 
 export function watchFloorRun(floor: { url: string; token: string }, watched: Watched, heard: Heard): { stop: () => void; ended: Promise<void> } {
-  const client = createFloorClient({ url: floor.url, token: serviceToken(floor.token) });
+  const client = floorClientOf(floor);
   const watch = client.runs.watch(watched.runId);
   const { listener, silence } = silenceable(heard);
 

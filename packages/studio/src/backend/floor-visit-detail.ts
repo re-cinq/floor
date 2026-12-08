@@ -2,7 +2,8 @@
 import { posix } from "node:path";
 import { selectEdge, enforce } from "@re-cinq/floor-assembly-lines";
 import type { NeedSpec } from "@re-cinq/floor-contracts";
-import { createFloorClient, serviceToken, type FloorClient, type VisitView } from "@re-cinq/floor-client";
+import type { FloorClient, VisitView } from "@re-cinq/floor-client";
+import { floorClientOf } from "./floor-client.js";
 import type { GivenNeed, RunLine, VisitDetail } from "../protocol.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import { stationAt, walkGraphOfLine, type TestLine } from "../test-run/test-line.js";
@@ -12,7 +13,7 @@ import { fileHeadOf, givenOf, transcriptOf, TRANSCRIPT_LIMIT, visitDetailOf, typ
 type Transcript = { lines: RunLine[]; cut: boolean };
 
 export async function readFloorVisitDetail(floor: { url: string; token: string }, asked: { runId: string; visitId: string; line: TestLine }): Promise<VisitDetail> {
-  const client = createFloorClient({ url: floor.url, token: serviceToken(floor.token) });
+  const client = floorClientOf(floor);
   const visit = await client.stationRuns.get(asked.visitId);
 
   enforce(visit && visit.runId === asked.runId, noVisitMessage(asked.visitId));

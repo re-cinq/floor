@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import type { TestRunState } from "../test-run/test-run-state.js";
+import { call } from "../backend/embedded-floor.fixtures.js";
 import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
 import { DIGEST_SERVICE_COLLECTION, NOTES_SERVICE_COLLECTION, SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { recordingClient } from "./studio-command.fixtures.js";
@@ -102,6 +103,25 @@ export async function waitingRun(client: ReturnType<typeof recordingClient>): Pr
   const { run, folder } = await startedRun(client, emptyWorkspace());
 
   return { run, folder, visit: await waitingVisitOf(client, run) };
+}
+
+/** A run whose only waiting visit was answered success, once the run has settled; `visit` is that visit's id. */
+export async function settledRun(client: ReturnType<typeof recordingClient>): Promise<{ run: string; visit: string }> {
+  const { run, visit } = await waitingRun(client);
+
+  client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {} });
+  await answerOf(client, "r1");
+  await stateWithStatusOf(client, "settled");
+
+  return { run, visit };
+}
+
+/** The visits the floor queued a `station_run.abort` for in a run. */
+export async function abortedVisitsOn(floor: ReturnType<typeof printedFloor>, run: string): Promise<string[]> {
+  const answer = await call(floor, `/events?run=${run}&name=station_run.abort`, {}, floor.token);
+  const { items: aborts } = (await answer.json()) as { items: { payload: { visitId: string } }[] };
+
+  return aborts.map(({ payload }) => payload.visitId);
 }
 
 /** No file manager is launched: xdg-open and open are not found in an empty PATH, and the failure to open is not an error. */
