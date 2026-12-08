@@ -21,7 +21,9 @@ async function followAgain(context: StudioContext, floor: FloorConnection, { run
   const { permission, gitAndGh, checkouts, replaying } = run;
   const line = await readTestLine(context.collectionDir, run.lineId);
 
-  enforce(await floorClientOf(floor).runs.get(runId), `the floor has no run ${runId}`);
+  const found = await floorClientOf(floor).runs.get(runId);
 
-  return followStartedRun(context, floor, { runId, line, folder, permission, gitAndGh, checkouts, replaying });
+  enforce(found, `the floor has no run ${runId}`);
+
+  return followStartedRun(context, floor, { runId, startedAt: found.run.createdAt, line, folder, permission, gitAndGh, checkouts, replaying });
 }

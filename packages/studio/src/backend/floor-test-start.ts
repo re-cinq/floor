@@ -40,7 +40,7 @@ export async function startFloorTestRun(context: StudioContext, floor: FloorConn
     })
     .catch(removingFolder(folder));
 
-  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh, checkouts });
+  return followedStart(context, floor, { runId: run.id, startedAt: run.createdAt, line: testLine, folder, permission, gitAndGh, checkouts });
 }
 
 export interface FloorTestReplay {
@@ -71,7 +71,7 @@ export async function replayFloorTestRun(context: StudioContext, floor: FloorCon
 
   enforce(sourcePicks, `the studio has no picks for run ${sourceRun}`);
 
-  return followedStart(context, floor, { runId: run.id, line: testLine, folder, permission, gitAndGh: sourcePicks.gitAndGh, checkouts: sourcePicks.checkouts, answering: answer && { nodeId, answer }, replaying: replayingOf(sourceRun, visits, visitIndex) });
+  return followedStart(context, floor, { runId: run.id, startedAt: run.createdAt, line: testLine, folder, permission, gitAndGh: sourcePicks.gitAndGh, checkouts: sourcePicks.checkouts, answering: answer && { nodeId, answer }, replaying: replayingOf(sourceRun, visits, visitIndex) });
 }
 
 async function startReplayNotJoined(client: FloorClient, lineId: string, body: ReturnType<typeof replayStartOf>, subject: string) {
@@ -112,6 +112,7 @@ interface Replaying {
 
 export interface FollowedStart {
   runId: string;
+  startedAt: string;
   line: TestLine;
   folder: string;
   permission: Permission;
@@ -130,10 +131,10 @@ async function followedStart(context: StudioContext, floor: FloorConnection, sta
   return { run: runId, folder };
 }
 
-export function followStartedRun(context: StudioContext, floor: FloorConnection, { runId, line, folder, permission, gitAndGh, checkouts, answering, replaying }: FollowedStart): Promise<void> {
+export function followStartedRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, permission, gitAndGh, checkouts, answering, replaying }: FollowedStart): Promise<void> {
   context.picks.set(runId, { root: folder, permission, gitAndGh, checkouts, checkoutOf: (url) => checkouts[url] });
 
-  return followFloorRun(context, floor, { runId, line, folder, answering, replaying });
+  return followFloorRun(context, floor, { runId, startedAt, line, folder, answering, replaying });
 }
 
 function removingFolder(folder: string): (cause: Error) => Promise<never> {
@@ -143,7 +144,7 @@ function removingFolder(folder: string): (cause: Error) => Promise<never> {
   };
 }
 
-function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, line, folder, answering, replaying }: { runId: string; line: TestLine; folder: string; answering?: Answering; replaying?: Replaying }): Promise<void> {
+function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, answering, replaying }: { runId: string; startedAt: string; line: TestLine; folder: string; answering?: Answering; replaying?: Replaying }): Promise<void> {
   let pending = answering;
 
   const afterCopied = (state: TestRunState): TestRunState => (replaying ? { ...state, replayOf: replaying.replayOf, visits: [...replaying.copied, ...state.visits] } : state);
@@ -173,7 +174,7 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
 
   const onProblem = (message: string): void => show({ ...followed.state, problem: message });
   const { stop } = watchFloorRun(floor, { runId, line, folder }, { onState: (state) => show(afterCopied(state)), onProblem });
-  const followed: FollowedFloorRun = { floor, stop, state: afterCopied(startingFloorRunState({ line, folder })) };
+  const followed: FollowedFloorRun = { floor, stop, startedAt, state: afterCopied(startingFloorRunState({ line, folder })) };
 
   context.floorRuns.set(runId, followed);
 

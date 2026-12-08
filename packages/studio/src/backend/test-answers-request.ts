@@ -11,7 +11,7 @@ export type TestAnswersRequest = Extract<Request, { type: "test.answers" }>;
 export const testAnswersHandler: Handler<TestAnswersRequest> = {
   type: "test.answers",
   handle: async (context, { line, node }): Promise<EarlierAnswer[]> => {
-    const listings = (await testRunListings(context)).filter((listing) => listing.line === line);
+    const listings = (await testRunListings(context)).filter((listing) => listing.line === line && !context.floorRuns.has(listing.run));
     const runs = await Promise.all(
       listings.map(async ({ run, folder }) => ({ run, folder, records: await visitRecordsIn(folder) })),
     );

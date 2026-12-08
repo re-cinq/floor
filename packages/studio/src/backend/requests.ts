@@ -31,6 +31,8 @@ export interface FollowedFloorRun {
   /** The floor connection the run was started on. */
   floor: { url: string; token: string };
   stop(): void;
+  /** When the floor created the run, an ISO time. */
+  startedAt: string;
 }
 
 export interface StudioContext {
