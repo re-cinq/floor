@@ -7,6 +7,8 @@ export interface SocketRelay {
   through: (studio: { url: string }) => string;
   /** How many page sockets the relay has let through, never counting the ones it refused. */
   accepted: () => number;
+  /** Sends a frame to every page socket as if the studio had sent it. */
+  toPage: (frame: unknown) => void;
   /** Closes every relayed pair and refuses page sockets until `mend`. */
   cut: () => void;
   mend: () => void;
@@ -50,6 +52,7 @@ export async function startSocketRelay(): Promise<SocketRelay> {
       return `ws://127.0.0.1:${port}`;
     },
     accepted: () => state.accepted,
+    toPage: (frame) => state.pairs.forEach(({ page }) => page.send(JSON.stringify(frame))),
     cut: () => cutAll(state),
     mend: () => {
       state.isCut = false;

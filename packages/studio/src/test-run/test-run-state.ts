@@ -12,6 +12,7 @@ export interface TestRunState {
   ending?: TestRunEnding;
   replayOf?: ReplaySource;
   permission?: "acceptEdits" | "bypass";
+  problem?: string;
   visits: DispatchedVisit[];
   actions: Record<string, StandInAction[]>;
   bag?: BagEntry[];

@@ -1,5 +1,5 @@
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -7,7 +7,7 @@ import { expect } from "vitest";
 import { StudioConnection, type TestChangedFrame } from "../socket/studio-connection";
 import userEvent from "@testing-library/user-event";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
-import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
+import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { openPage, type OpenedPage } from "./app-page.fixtures";
 
 export async function openStartScreen(
@@ -151,6 +151,31 @@ export async function withScratchWorkspace(
     const opened: string[] = [];
     const { studio } = await openStartScreen(runEnv, (path) => opened.push(path), collection, socketOf);
     await body(workspace, opened, studio);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+export const REPLAY_REFUSAL = "the line on disk no longer sends 001-write-1's success to review";
+
+export async function withRefusedReplay(
+  script: string,
+  body: (studio: OpenedPage["studio"]) => Promise<void>,
+  socketOf?: (studio: OpenedPage["studio"]) => string,
+): Promise<void> {
+  const { scratch, runEnv } = fakeClaudeScratch("floor-test-page-", script);
+  const dir = collectionOnDisk(REVIEW_LOOP_COLLECTION);
+  const workspace = join(scratch, "workspace");
+  mkdirSync(workspace);
+
+  try {
+    const { studio } = await openPage([], { dir, hash: "&line=review-loop&test=new", runEnv, socketOf });
+    await finishReviewLoop(workspace);
+    const lineFile = join(dir, "review-loop", "assembly-line.yaml");
+    writeFileSync(lineFile, readFileSync(lineFile, "utf8").replace("to: review\n      on: success", "to: abandoned\n      on: success"));
+    const inspector = await openReviewInspector();
+    await userEvent.click(within(inspector).getByRole("button", { name: "Run again from here" }));
+    await body(studio);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

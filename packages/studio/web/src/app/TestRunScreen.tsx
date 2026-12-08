@@ -139,8 +139,17 @@ function RunTitle({ lineId, state, cancel, onOpenRun, permission, refusal }: Run
       {state && status && <span role="status" className={styles.statusPill} data-tone={statusTone(state)}>{status}</span>}
       <ReplayOrigin replayOf={state?.replayOf} onOpenRun={onOpenRun} />
       <RunTitleAction status={state?.status} cancel={cancel} permission={permission} />
-      {refusal && <p role="alert">{refusal}</p>}
+      <RunAlerts refusal={refusal} problem={state?.problem} />
     </header>
+  );
+}
+
+function RunAlerts({ refusal, problem }: { refusal: string | undefined; problem: string | undefined }) {
+  return (
+    <>
+      {refusal && <p role="alert">{refusal}</p>}
+      {problem && <p role="alert">{problem}</p>}
+    </>
   );
 }
 
