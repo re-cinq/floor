@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { readTestLine } from "../backend/read-test-line.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import { closeStarted } from "./studio-command.fixtures.js";
-import { answerOf, embeddedPage, emptyWorkspace, startedRun, stubEmptyPath, TICKET_NEEDING_COLLECTION, waitingRun, waitingStateOf, waitingVisitOf } from "./studio-command-floor-test-start.fixtures.js";
+import { answerOf, embeddedPage, emptyWorkspace, startedRun, stubEmptyPath, TICKET_NEEDING_COLLECTION, waitingRun, stateWithStatusOf, waitingVisitOf } from "./studio-command-floor-test-start.fixtures.js";
 
 const TEST_TIMEOUT_MS = 15000;
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
@@ -30,7 +30,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     const second = await startedRun(client, emptyWorkspace());
     const visit = await waitingVisitOf(client, first.run);
 
-    await waitingStateOf(client, second.run);
+    await stateWithStatusOf(client, "waiting", second.run);
     client.send({ id: "v1", type: "test.visit", run: second.run, visit });
 
     expect(await answerOf(client, "v1")).toEqual(`refused: the run has no visit ${visit}`);
