@@ -28,7 +28,9 @@ import { startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
-import { cancelFloorRun } from "./floor-client.js";
+import { cancelFloorRun, floorClientOf } from "./floor-client.js";
+import { answeredVisitsOf, type SentEvent } from "../test-run/event-answer.js";
+import type { VisitState } from "../test-run/test-visit.js";
 import { checkedReportOf, postFloorReport } from "./floor-report.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
@@ -188,8 +190,31 @@ export function readSnapshotLine(folder: string, lineId: string): Promise<TestLi
 
 export const testEventHandler: Handler<TestEventRequest> = {
   type: "test.event",
-  handle: async (context, { run, event, payload }) => sessionOf(context, run).event({ name: event, payload }),
+  handle: async (context, { run, event, payload }) => {
+    const followed = context.floorRuns.get(run);
+
+    if (!followed) return sessionOf(context, run).event({ name: event, payload });
+
+    const line = await readTestLine(context.collectionDir, followed.state.lineId);
+    const answered = answeredByFloorEvent(line, followed.state.visits, { name: event, payload });
+
+    await floorClientOf(followed.floor).events.post({ name: event, runId: run, payload: routedToRun(payload, run) });
+
+    return { answered };
+  },
 };
+
+// The floor routes an outside event to a run by payload.runId or payload.subjectKey.
+function routedToRun(payload: SentEvent["payload"], run: string): SentEvent["payload"] {
+  return payload.runId === undefined && payload.subjectKey === undefined ? { ...payload, runId: run } : payload;
+}
+
+// A report names its visit; any other event answers the visits whose node reports match it.
+function answeredByFloorEvent(line: TestLine, visits: readonly VisitState[], sent: SentEvent): string[] {
+  if (sent.name !== "station_run.reported") return answeredVisitsOf(line, visits, sent).map(({ visit }) => visit.id);
+
+  return visits.filter(({ id, report }) => id === sent.payload.visitId && report === null).map(({ id }) => id);
+}
 
 export async function runStateOf(context: StudioContext, run: string): Promise<TestRunState> {
   const followed = context.floorRuns.get(run);

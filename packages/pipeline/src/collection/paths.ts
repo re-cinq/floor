@@ -2,8 +2,8 @@
 /** The host's own top folders: the skills it serves its agents, not lines. */
 const HOST_FOLDERS = ["skills", "agent-skills"];
 
-/** A line or group folder: any name but a host folder or one starting with a dot. */
-const FOLDER = String.raw`(?!\.)(?!(?:${HOST_FOLDERS.join("|")})\/)[^/]+`;
+/** A line or group folder: any name but node_modules, a host folder or one starting with a dot. */
+const FOLDER = String.raw`(?!\.)(?!(?:node_modules|${HOST_FOLDERS.join("|")})\/)[^/]+`;
 
 /** A folder that holds lines. One directly above `agents/` is a line folder, never a group, and a top-level `docs/` is never one. */
 function optionalGroup(group: string): string {
@@ -65,8 +65,8 @@ function agentFilePlaceOf(path: string): { agent: string; isExtension: boolean; 
   return match ? { agent: match[2], isExtension: Boolean(match[3]), group: match[1] } : undefined;
 }
 
-/** A markdown or YAML file inside a line folder: read, or refused as a path a collection does not read. A file at the top, under `docs/`, under a host folder or under a dot folder is not the collection's. */
-const LINE_FOLDER_FILE = new RegExp(String.raw`^(?!(?:docs|${HOST_FOLDERS.join("|")})\/)[^./][^/]*\/.+\.(md|ya?ml)$`);
+/** A markdown or YAML file inside a line folder: read, or refused as a path a collection does not read. A file at the top, under `docs/`, under a host folder, under a dot folder or under a `node_modules` folder at any depth is not the collection's. */
+const LINE_FOLDER_FILE = new RegExp(String.raw`^(?!(?:docs|${HOST_FOLDERS.join("|")})\/)(?!(?:.*\/)?node_modules\/)[^./][^/]*\/.+\.(md|ya?ml)$`);
 
 export function isCollectionFile(path: string): boolean {
   return LINE_FOLDER_FILE.test(path);
