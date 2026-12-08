@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { floorRunStateOf } from "./floor-run-state.js";
 import { FOLDER, runView, visitView } from "./floor-run-state.fixtures.js";
+import type { VisitState } from "./test-visit.js";
 import { humanApprovalLine, reviewLoopLine, serviceLine } from "./test-run.fixtures.js";
 
-const topic = { kind: "value", ref: "tides", by: "start" } as const;
 const draft = { kind: "file", ref: "blob-9f2", by: "0001-write-1" } as const;
 const settledAt = "2026-12-05T10:05:00.000Z";
 const writeFinishedAt = "2026-12-05T10:00:09.000Z";
@@ -13,7 +13,19 @@ const writeReported = visitView({
   report: { outcome: "success", produced: { draft: "blob-9f2" } },
   finishedAt: writeFinishedAt,
 });
-const givenOf = { folder: FOLDER, line: reviewLoopLine, run: runView(), bag: { topic }, visits: [] };
+const visitStateOf = (id: string): VisitState => ({
+  id,
+  label: id,
+  nodeId: id.split("-")[1],
+  iteration: 1,
+  station: "draft-writer",
+  kind: "agent",
+  needs: {},
+  report: { outcome: "success" },
+  openedAt: "2026-12-05T09:00:01.000Z",
+});
+const topic = { kind: "value", ref: "tides", by: "start" } as const;
+const givenOf = {folder: FOLDER, line: reviewLoopLine, run: runView(), bag: { topic }, visits: [] };
 
 describe("floorRunStateOf", () => {
   it("throws when a visit is at ghost, which review-loop does not have", () => {
@@ -118,7 +130,7 @@ describe("floorRunStateOf", () => {
       lineId: "human-approval",
       status: "running",
       visits: [
-        { id: "0001-approve-1", floorVisitId: "0001-approve-1", nodeId: "approve", iteration: 1, station: "approve-release", kind: "stand-in", needs: {}, report: null, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
+        { id: "0001-approve-1", floorVisitId: "0001-approve-1", label: "001-approve-1", nodeId: "approve", iteration: 1, station: "approve-release", kind: "stand-in", needs: {}, report: null, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
       ],
       actions: {},
       bag: [topicEntry],
@@ -133,7 +145,7 @@ describe("floorRunStateOf", () => {
       lineId: "review-loop",
       status: "running",
       visits: [
-        { id: "0003-done-1", floorVisitId: "0003-done-1", nodeId: "done", iteration: 1, station: null, kind: "marker", needs: {}, report: { outcome: "success" }, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: "2026-12-05T10:00:30.000Z" },
+        { id: "0003-done-1", floorVisitId: "0003-done-1", label: "001-done-1", nodeId: "done", iteration: 1, station: null, kind: "marker", needs: {}, report: { outcome: "success" }, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: "2026-12-05T10:00:30.000Z" },
       ],
       actions: {},
       bag: [topicEntry],
@@ -168,6 +180,32 @@ describe("floorRunStateOf", () => {
     expect(floorRunStateOf({ ...givenOf, visits: [writeOpened, reviewOpened] }).visits).toMatchObject([{ needs: { topic: "tides" } }, { needs: { draft: "blob-9f2" } }]);
   });
 
+  it("labels the visits 001-write-1, 002-review-1, 003-write-2 and 004-review-2 by position, node and iteration", () => {
+    const visits = [
+      visitView({ id: "9c1e4f0a-0000-4000-8000-000000000001", nodeId: "write", iteration: 1 }),
+      visitView({ id: "2b7d5a3c-0000-4000-8000-000000000002", nodeId: "review", iteration: 1 }),
+      visitView({ id: "7f3a9d21-0000-4000-8000-000000000003", nodeId: "write", iteration: 2 }),
+      visitView({ id: "5e8c0b64-0000-4000-8000-000000000004", nodeId: "review", iteration: 2 }),
+    ];
+
+    expect(floorRunStateOf({ ...givenOf, visits }).visits.map(({ id, label }) => ({ id, label }))).toEqual([
+      { id: "9c1e4f0a-0000-4000-8000-000000000001", label: "001-write-1" },
+      { id: "2b7d5a3c-0000-4000-8000-000000000002", label: "002-review-1" },
+      { id: "7f3a9d21-0000-4000-8000-000000000003", label: "003-write-2" },
+      { id: "5e8c0b64-0000-4000-8000-000000000004", label: "004-review-2" },
+    ]);
+  });
+
+  it("continues the labels after the copied visits, so a replay's own visit is 003-write-2 after 001-write-1 and 002-review-1", () => {
+    const copied = [
+      { ...visitStateOf("001-write-1"), copiedFrom: "review-loop-20261205-090000" },
+      { ...visitStateOf("002-review-1"), copiedFrom: "review-loop-20261205-090000" },
+    ];
+    const visits = [visitView({ id: "7f3a9d21-0000-4000-8000-000000000003", nodeId: "write", iteration: 2 })];
+
+    expect(floorRunStateOf({ ...givenOf, copied, visits }).visits).toMatchObject([{ label: "003-write-2" }]);
+  });
+
   it("settles finished with both visits in opening order and the bag from start and from write when the run succeeded", () => {
     const reviewReported = visitView({ id: "0002-review-1", nodeId: "review", report: { outcome: "approved" }, finishedAt: "2026-12-05T10:00:20.000Z", openedAt: "2026-12-05T10:00:10.000Z" });
     const run = runView({ outcome: "success", finishedAt: "2026-12-05T10:00:20.000Z" });
@@ -178,8 +216,8 @@ describe("floorRunStateOf", () => {
       status: "settled",
       ending: { outcome: "finished" },
       visits: [
-        { id: "0001-write-1", floorVisitId: "0001-write-1", nodeId: "write", iteration: 1, station: "draft-writer", kind: "agent", needs: {}, report: writeReported.report, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
-        { id: "0002-review-1", floorVisitId: "0002-review-1", nodeId: "review", iteration: 1, station: "reviewer", kind: "stand-in", needs: {}, report: { outcome: "approved" }, openedAt: "2026-12-05T10:00:10.000Z", reportedAt: "2026-12-05T10:00:20.000Z" },
+        { id: "0001-write-1", floorVisitId: "0001-write-1", label: "001-write-1", nodeId: "write", iteration: 1, station: "draft-writer", kind: "agent", needs: {}, report: writeReported.report, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
+        { id: "0002-review-1", floorVisitId: "0002-review-1", label: "002-review-1", nodeId: "review", iteration: 1, station: "reviewer", kind: "stand-in", needs: {}, report: { outcome: "approved" }, openedAt: "2026-12-05T10:00:10.000Z", reportedAt: "2026-12-05T10:00:20.000Z" },
       ],
       actions: {},
       bag: [

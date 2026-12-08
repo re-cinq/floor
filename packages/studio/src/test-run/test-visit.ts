@@ -13,6 +13,8 @@ export interface TestVisit {
 
 export interface VisitState extends TestVisit {
   kind: VisitKind;
+  /** What a person reads for the visit, like 001-write-1; set on a floor run's visits. */
+  label?: string;
   /** The visit's id on the test floor's wire; service visits only. */
   floorVisitId?: string;
   /** Set when a worker, not a person or agent here, answered the visit. */

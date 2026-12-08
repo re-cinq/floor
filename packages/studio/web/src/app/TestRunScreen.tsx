@@ -18,7 +18,8 @@ import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
-import { folderNameOf, latestVisitOf, visitOf } from "./test-visit-wording";
+import { latestVisitOf, visitOf } from "./test-visit-wording";
+import ReplayOrigin from "./ReplayOrigin";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
@@ -159,17 +160,6 @@ function RunTitleAction({ status, cancel, permission }: { status: TestReadResult
   if (isInProgress(status)) return <button onClick={cancel}>Cancel</button>;
 
   return <PermissionChoice value={permission.chosen} onChange={permission.onChange} />;
-}
-
-function ReplayOrigin({ replayOf, onOpenRun }: { replayOf: { run: string; visit: string } | undefined; onOpenRun: (run: string) => void }) {
-  if (!replayOf) return null;
-
-  return (
-    <p>
-      Replayed from {replayOf.visit} of{" "}
-      <button type="button" onClick={() => onOpenRun(replayOf.run)}>{folderNameOf(replayOf.run)}</button>
-    </p>
-  );
 }
 
 function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; visible: boolean; onOpen: () => void }) {

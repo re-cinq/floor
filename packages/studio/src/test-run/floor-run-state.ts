@@ -2,6 +2,7 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { CostedVisit } from "@re-cinq/floor-client";
 import type { Item, RunView, VisitCost } from "@re-cinq/floor-contracts";
+import { visitFolderName } from "./folder-names.js";
 import { entriesOfBag } from "./run-bag.js";
 import { isWaiting, waitingActionsOf } from "./stand-in-actions.js";
 import { nodeAt, type TestLine } from "./test-line.js";
@@ -15,6 +16,7 @@ interface FloorRun {
   visits: CostedVisit[];
   line: TestLine;
   folder: string;
+  copied?: VisitState[];
 }
 
 const ENDING_OUTCOMES = new Map<string, TestRunEnding["outcome"]>([
@@ -30,8 +32,11 @@ export function startingFloorRunState({ line, folder }: Pick<FloorRun, "line" | 
   return { folder, lineId: line.id, status: "running", visits: [], actions: {} };
 }
 
-export function floorRunStateOf({ run, bag, visits: views, line, folder }: FloorRun): TestRunState {
-  const visits = views.map((view) => visitStateOf(line, view));
+export function floorRunStateOf({ run, bag, visits: views, line, folder, copied = [] }: FloorRun): TestRunState {
+  const visits = views.map((view, position) => ({
+    ...visitStateOf(line, view),
+    label: visitFolderName(copied.length + position + 1, view.nodeId, view.iteration),
+  }));
   const { outcome, reason } = run;
 
   return {

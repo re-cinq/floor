@@ -221,6 +221,13 @@ describe("test.replay of a run on the embedded floor", () => {
     expect(replayed).toMatchObject({ replayOf: { run: source.run, visit: source.publishVisit } });
   }, TEST_TIMEOUT_MS);
 
+  it("carries the source publish visit's label 002-publish-1 in replayOf when replaying from the publish visit", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { source, replayed } = await waitingReplayFromPublish(client);
+
+    expect(replayed).toMatchObject({ replayOf: { run: source.run, visit: source.publishVisit, label: "002-publish-1" } });
+  }, TEST_TIMEOUT_MS);
+
   it("lists the source's build visit copiedFrom the source run before the new publish visit when replaying from the publish visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
     const { source, replayed } = await waitingReplayFromPublish(client);

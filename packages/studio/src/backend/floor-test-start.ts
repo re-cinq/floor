@@ -89,7 +89,11 @@ function replayStartOf(repo: string | null, startItems: Record<string, Item>, en
 function replayingOf(sourceRun: string, visits: TestRunState["visits"], visitIndex: number): Replaying {
   const copied = visits.slice(0, visitIndex).map((visit) => ({ ...visit, copiedFrom: visit.copiedFrom ?? sourceRun }));
 
-  return { replayOf: { run: sourceRun, visit: visits[visitIndex].id }, copied };
+  const { id, label } = visits[visitIndex];
+
+  enforce(label, "every floor visit has a label");
+
+  return { replayOf: { run: sourceRun, visit: id, label }, copied };
 }
 
 function bagBeforeVisit(startItems: Parameters<typeof bagOf>[0], line: TestLine, earlier: TestRunState["visits"]): ReturnType<typeof bagOf> {
@@ -173,7 +177,7 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
   };
 
   const onProblem = (message: string): void => show({ ...followed.state, problem: message });
-  const { stop } = watchFloorRun(floor, { runId, line, folder }, { onState: (state) => show(afterCopied(state)), onProblem });
+  const { stop } = watchFloorRun(floor, { runId, line, folder, copied: replaying?.copied }, { onState: (state) => show(afterCopied(state)), onProblem });
   const followed: FollowedFloorRun = { floor, stop, startedAt, state: afterCopied(startingFloorRunState({ line, folder })) };
 
   context.floorRuns.set(runId, followed);
