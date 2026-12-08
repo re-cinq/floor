@@ -26,6 +26,7 @@ import { startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
 import { replayTestRun } from "./test-run-replay.js";
 import { startTestRun, type TestRunSession } from "./test-run-session.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
+import { cancelFloorRun } from "./floor-client.js";
 import { checkedReportOf, postFloorReport } from "./floor-report.js";
 
 export type TestStartRequest = Extract<Request, { type: "test.start" }>;
@@ -116,7 +117,15 @@ export const testReportHandler: Handler<TestReportRequest> = {
 export const testCancelHandler: Handler<TestCancelRequest> = {
   type: "test.cancel",
   handle: async (context, { run }) => {
-    await sessionOf(context, run).cancel();
+    const followed = context.floorRuns.get(run);
+
+    if (!followed) {
+      await sessionOf(context, run).cancel();
+
+      return { cancelled: run };
+    }
+
+    await cancelFloorRun(followed.floor, run);
 
     return { cancelled: run };
   },

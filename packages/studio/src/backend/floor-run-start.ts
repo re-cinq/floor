@@ -1,13 +1,14 @@
 // Starts a run of a collection's line on a real floor, refusing in Studio's own words before anything reaches it, and storing the files before the collection is applied.
 import { readFile } from "node:fs/promises";
 import { applyCollection, collectionSettingsIn, readCollectionDirectory } from "@re-cinq/floor-pipeline";
-import { createFloorClient, serviceToken, type FloorClient } from "@re-cinq/floor-client";
+import type { FloorClient } from "@re-cinq/floor-client";
 import type { Item, RunView } from "@re-cinq/floor-contracts";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { enforceStartable } from "../test-run/start-blockers.js";
 import { startItemsOf } from "../test-run/start-items.js";
 import { AS_WRITTEN } from "./collection-view.js";
 import { enteredCheckoutsOf, firstRepoOf, foldersByUrl, gitItemsOf, type EnteredCheckout } from "./entered-checkouts.js";
+import { floorClientOf } from "./floor-client.js";
 import { readTestLine } from "./read-test-line.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
 
@@ -43,7 +44,7 @@ export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): P
   const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: AS_WRITTEN });
 
   enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
-  const client = createFloorClient({ url: floor.url, token: serviceToken(floor.token) });
+  const client = floorClientOf(floor);
   const startItems = await withFilesStored(client, asked);
   await applyCollection(floor, collection);
   const repo = firstRepoOf(checkouts);
