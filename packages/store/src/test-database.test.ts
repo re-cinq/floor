@@ -1,9 +1,14 @@
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { hostname } from "node:os";
 import postgres from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { staleTestDatabases, testDatabaseUrl, testDatabasesSetup } from "./test-database.js";
+import { describe, expect, it, vi } from "vitest";
+import { openTestPool, staleTestDatabases, testDatabaseUrl, testDatabasesSetup } from "./test-database.js";
+import {
+  CHECKPOINT_UNDER_LOAD_TIMEOUT_MS,
+  deadPid,
+  otherHost,
+  ownHost,
+  serverDatabaseUrl,
+  useScratchServer,
+} from "./test-database.fixtures.js";
 
 const TODAYS_URL = "postgres://postgres:floor@localhost:5433/floor_test";
 
@@ -75,46 +80,16 @@ describe("staleTestDatabases", () => {
   });
 });
 
-const CHECKPOINT_UNDER_LOAD_TIMEOUT_MS = 60_000;
 const ignoreForcedDisconnect = (): void => undefined;
 
 describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LOAD_TIMEOUT_MS }, () => {
-  const base = "floor_test_dbwsetup";
-  const priorEnv = { ...process.env };
-  const deadPid = spawnSync(process.execPath, ["-e", ""]).pid;
-  const ownHost = createHash("sha256").update(hostname()).digest("hex").slice(0, 8);
-  const otherHost = ownHost === "ffffffff" ? "eeeeeeee" : "ffffffff";
-  const deadName = `${base}_api_h${ownHost}_r${deadPid}_w1`;
-  const ownName = `${base}_store_h${ownHost}_r${process.pid}_w1`;
-  const liveOtherRunName = `${base}_api_h${ownHost}_r${process.ppid}_w1`;
-  const otherHostLiveName = `${base}_api_h${otherHost}_r${process.pid}_w1`;
-  const otherHostDeadName = `${base}_api_h${otherHost}_r${deadPid}_w1`;
-  const adminUrl = "postgres://postgres:floor@localhost:5433/postgres";
-  const admin = new postgres.Client({ connectionString: adminUrl });
-
-  async function existing(): Promise<string[]> {
-    const { rows } = await admin.query<{ datname: string }>(`select datname from pg_database where datname like $1 order by datname`, [`${base}%`]);
-
-    return rows.map((row) => row.datname);
-  }
-
-  async function dropAll(): Promise<void> {
-    for (const name of await existing()) await admin.query(`drop database if exists "${name}" with (force)`);
-  }
-
-  beforeAll(async () => {
-    process.env.FLOOR_TEST_DATABASE_URL = `postgres://postgres:floor@localhost:5433/${base}`;
-    await admin.connect();
-    await dropAll();
-  });
-
-  beforeEach(dropAll);
-
-  afterAll(async () => {
-    await dropAll();
-    await admin.end();
-    process.env = priorEnv;
-  });
+  const { admin, existing, workerName } = useScratchServer("floor_test_dbwsetup");
+  const dead = deadPid();
+  const deadName = workerName("api", ownHost, dead);
+  const ownName = workerName("store", ownHost, process.pid);
+  const liveOtherRunName = workerName("api", ownHost, process.ppid);
+  const otherHostLiveName = workerName("api", otherHost, process.pid);
+  const otherHostDeadName = workerName("api", otherHost, dead);
 
   it("start drops a dead pid's database and keeps the one named for this process", async () => {
     await admin.query(`create database "${deadName}"`);
@@ -130,7 +105,7 @@ describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LO
   it("teardown drops this run's databases while a pool is still connected", async () => {
     await admin.query(`create database "${ownName}"`);
     const teardown = await testDatabasesSetup("store");
-    const pool = new postgres.Pool({ connectionString: `postgres://postgres:floor@localhost:5433/${ownName}` });
+    const pool = new postgres.Pool({ connectionString: serverDatabaseUrl(ownName) });
 
     pool.on("error", ignoreForcedDisconnect);
     await pool.query("select 1");
@@ -161,8 +136,9 @@ describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LO
     await teardown();
     expect(await existing()).toEqual([liveOtherRunName, otherHostLiveName].sort());
   });
+
   it("start keeps the database of pid 1, a live run it may not signal", async () => {
-    const unsignalledName = `${base}_api_h${ownHost}_r1_w1`;
+    const unsignalledName = workerName("api", ownHost, 1);
 
     await admin.query(`create database "${unsignalledName}"`);
     const teardown = await testDatabasesSetup("store");
@@ -170,5 +146,92 @@ describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LO
 
     await teardown();
     expect(afterStart).toEqual([unsignalledName]);
+  });
+});
+
+const BACKEND_EXIT_TIMEOUT_MS = 2_000;
+
+describe("a failing step on a real Postgres", { timeout: CHECKPOINT_UNDER_LOAD_TIMEOUT_MS }, () => {
+  const { admin, existing, workerName } = useScratchServer("floor_test_dbwfail");
+  const dead = deadPid();
+  const stuckStale = workerName("api", ownHost, dead);
+  const otherStale = workerName("api", ownHost, dead, 2);
+  const stuckOwn = workerName("store", ownHost, process.pid);
+  const otherOwn = workerName("store", ownHost, process.pid, 2);
+  const brokenName = "floor_test_dbwfail_migrationbroken";
+
+  async function connectionsTo(name: string): Promise<number> {
+    const { rows } = await admin.query<{ total: string }>(`select count(*) as total from pg_stat_activity where datname = $1`, [name]);
+
+    return Number(rows[0]?.total);
+  }
+
+  async function stuckAndOther(stuck: string, other: string): Promise<void> {
+    await admin.query(`create database "${stuck}"`);
+    await admin.query(`alter database "${stuck}" is_template true`);
+    await admin.query(`create database "${other}"`);
+  }
+
+  it("start resolves, drops the other stale database and warns of the template one that cannot be dropped", async () => {
+    const warnings: string[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation((...parts: unknown[]) => void warnings.push(parts.join(" ")));
+
+    await stuckAndOther(stuckStale, otherStale);
+    const resolved = await testDatabasesSetup("store").then(
+      async (teardown) => {
+        await teardown();
+
+        return true;
+      },
+      () => false,
+    );
+    const remaining = await existing();
+
+    warn.mockRestore();
+    expect({ resolved, remaining, warned: warnings.some((line) => line.includes(stuckStale)) }).toEqual({ resolved: true, remaining: [stuckStale], warned: true });
+  });
+
+  it("teardown resolves, drops the other database of this run and warns of the template one that cannot be dropped", async () => {
+    const warnings: string[] = [];
+    const teardown = await testDatabasesSetup("store");
+    const warn = vi.spyOn(console, "warn").mockImplementation((...parts: unknown[]) => void warnings.push(parts.join(" ")));
+
+    await stuckAndOther(stuckOwn, otherOwn);
+    const resolved = await teardown().then(
+      () => true,
+      () => false,
+    );
+    const remaining = await existing();
+
+    warn.mockRestore();
+    expect({ resolved, remaining, warned: warnings.some((line) => line.includes(stuckOwn)) }).toEqual({ resolved: true, remaining: [stuckOwn], warned: true });
+  });
+
+  it("openTestPool rejects and leaves no connection open when the migration fails", async () => {
+    await admin.query(`create database "${brokenName}"`);
+    const broken = new postgres.Client({ connectionString: serverDatabaseUrl(brokenName) });
+
+    await broken.connect();
+    await broken.query(`create table schema_migrations (name integer)`);
+    await broken.end();
+
+    const rejected = await openTestPool(serverDatabaseUrl(brokenName)).then(
+      () => false,
+      () => true,
+    );
+    const connections = await vi
+      .waitFor(
+        async () => {
+          const open = await connectionsTo(brokenName);
+
+          if (open > 0) throw new Error(`${open} connections still open`);
+
+          return open;
+        },
+        { timeout: BACKEND_EXIT_TIMEOUT_MS },
+      )
+      .catch(() => connectionsTo(brokenName));
+
+    expect({ rejected, connections }).toEqual({ rejected: true, connections: 0 });
   });
 });

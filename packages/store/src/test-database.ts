@@ -29,7 +29,7 @@ export function staleTestDatabases(names: string[], base: string, host: string, 
 
 /** Vitest globalSetup body: names this run, sweeps the databases of crashed runs on this host, and returns the teardown that drops this run's. */
 export async function testDatabasesSetup(suite: string): Promise<() => Promise<void>> {
-  const host = createHash("sha256").update(hostname()).digest("hex").slice(0, HOST_HASH_LENGTH);
+  const host = thisHostHash();
 
   process.env.FLOOR_TEST_SUITE = suite;
   process.env.FLOOR_TEST_HOST = host;
@@ -41,12 +41,19 @@ export async function testDatabasesSetup(suite: string): Promise<() => Promise<v
   return () => dropMatching((names) => names.filter((name) => runPid(name, base, host) === process.pid), base);
 }
 
+export function thisHostHash(): string {
+  return createHash("sha256").update(hostname()).digest("hex").slice(0, HOST_HASH_LENGTH);
+}
+
 /** A migrated pool on the test database, created on the server first if it is not there yet. */
 export async function openTestPool(connectionString: string = testDatabaseUrl()): Promise<postgres.Pool> {
   await createDatabaseIfMissing(connectionString);
   const pool = createPool(connectionString);
 
-  await migrate(pool);
+  await migrate(pool).catch(async (error: unknown) => {
+    await pool.end();
+    throw error;
+  });
 
   return pool;
 }
@@ -69,8 +76,17 @@ async function dropMatching(chosen: (names: string[]) => string[], base: string)
   await withAdmin(baseDatabaseUrl(process.env), async (admin) => {
     const { rows } = await admin.query<{ datname: string }>(`select datname from pg_database where datname like $1`, [`${base}\\_%`]);
 
-    for (const name of chosen(rows.map((row) => row.datname))) await admin.query(`drop database if exists "${name}" with (force)`);
+    for (const name of chosen(rows.map((row) => row.datname))) await dropDatabase(admin, name);
   });
+}
+
+function dropDatabase(admin: postgres.Client, name: string): Promise<void> {
+  return admin
+    .query(`drop database if exists "${name}" with (force)`)
+    .then(() => undefined)
+    .catch((error: unknown) => {
+      console.warn(`could not drop test database ${name}: ${error instanceof Error ? error.message : String(error)}`);
+    });
 }
 
 async function withAdmin(serverUrl: URL, run: (admin: postgres.Client) => Promise<void>): Promise<void> {
