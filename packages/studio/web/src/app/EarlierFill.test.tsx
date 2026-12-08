@@ -136,3 +136,90 @@ describe("EarlierFill in AnswerForm", () => {
     expect(reported.map((answer) => answer.produced)).toEqual([{ review_note: "Looks fine" }]);
   });
 });
+
+const formState = () => ({
+  checked: ["success", "changes_requested"].filter((name) => screen.queryByRole("radio", { name, checked: true }) !== null),
+  note: screen.queryByRole<HTMLInputElement>("textbox", { name: "review_note" })?.value,
+  mode: screen.queryByRole<HTMLSelectElement>("combobox", { name: "review_mode" })?.value,
+  hasLastAnswer: screen.queryByText(/^Last answer,/) !== null,
+});
+
+describe("the form opening with an earlier answer", () => {
+  const twoActions: StandInAction[] = [
+    { kind: "report", outcome: "success", fields: [reviewMode, reviewNote], others: [] },
+    { kind: "report", outcome: "changes_requested", fields: [reviewMode, reviewNote], others: [] },
+  ];
+
+  it("stays blank without a Last answer line when there are no earlier answers", () => {
+    renderFill(twoActions, []);
+
+    expect(formState()).toEqual({ checked: ["success"], note: "", mode: "", hasLastAnswer: false });
+  });
+
+  it("stays blank without a Last answer line when the newest answer's outcome shipped is not an action though an older success fits", () => {
+    renderFill(twoActions, [
+      earlierAnswer({ outcome: "shipped", produced: { review_note: "Gone" } }),
+      earlierAnswer({ visit: "002-prepare-2", iteration: 2, outcome: "success", produced: { review_note: "Older" } }),
+    ]);
+
+    expect(formState()).toEqual({ checked: ["success"], note: "", mode: "", hasLastAnswer: false });
+  });
+
+  it("reports only review_note Fix it when the newest answer's review_mode per_file is outside the enum", async () => {
+    const reported: Parameters<ReportOutcome>[0][] = [];
+    renderFill(twoActions, [earlierAnswer({ outcome: "changes_requested", produced: { review_mode: "per_file", review_note: "Fix it" } })], (answer) => reported.push(answer));
+
+    await userEvent.click(screen.getByRole("button", { name: "Report changes_requested" }));
+
+    expect(reported.map((answer) => answer.produced)).toEqual([{ review_note: "Fix it" }]);
+  });
+
+  it("returns to the blank form and drops the Last answer line when Clear is pressed", async () => {
+    const blank = renderFill(twoActions, []);
+    const blankState = formState();
+    blank.unmount();
+    renderFill(twoActions, [earlierAnswer({ outcome: "changes_requested", produced: { review_mode: "whole_diff", review_note: "Fix it" } })]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(formState()).toEqual(blankState);
+  });
+
+  it("keeps the edited note Mine when the earlier answers arrive again as new props", async () => {
+    const earlier = [earlierAnswer({ outcome: "changes_requested", produced: { review_note: "Fix it" } })];
+    const view = renderFill(twoActions, earlier);
+    const note = screen.getByRole<HTMLInputElement>("textbox", { name: "review_note" });
+    await userEvent.clear(note);
+    await userEvent.type(note, "Mine");
+
+    view.rerender(<AnswerFormWithAnswer actions={twoActions} earlier={[...earlier, earlierAnswer({ visit: "002-prepare-2", iteration: 2 })]} node="prepare" report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "review_note" }).value).toBe("Mine");
+  });
+
+  it("keeps changes_requested chosen with no Last answer line when the success answer arrives after the click", async () => {
+    const view = renderFill(twoActions, []);
+    await userEvent.click(screen.getByRole("radio", { name: "changes_requested" }));
+
+    view.rerender(<AnswerFormWithAnswer actions={twoActions} earlier={[earlierAnswer({ outcome: "success", produced: { review_note: "Old" } })]} node="prepare" report={() => undefined} sendEvent={() => undefined} listFolder={undefined} />);
+
+    expect(formState()).toEqual({ checked: ["changes_requested"], note: "", mode: "", hasLastAnswer: false });
+  });
+
+  it("starts filled with the newest answer changes_requested and Fix it under Last answer with its date", () => {
+    const actions: StandInAction[] = [
+      { kind: "report", outcome: "success", fields: [reviewNote], others: [] },
+      { kind: "report", outcome: "changes_requested", fields: [reviewNote], others: [] },
+    ];
+    const reportedAt = "2026-12-05T10:45:49.000Z";
+    const date = new Date(reportedAt);
+
+    renderFill(actions, [earlierAnswer({ outcome: "changes_requested", reportedAt, produced: { review_note: "Fix it" } })]);
+
+    expect({
+      checked: screen.getByRole<HTMLInputElement>("radio", { name: "changes_requested" }).checked,
+      note: screen.getByRole<HTMLInputElement>("textbox", { name: "review_note" }).value,
+      line: screen.queryByText(`Last answer, ${date.toLocaleDateString([], { dateStyle: "medium" })} ${date.toLocaleTimeString([], { timeStyle: "short" })}`) !== null,
+    }).toEqual({ checked: true, note: "Fix it", line: true });
+  });
+});

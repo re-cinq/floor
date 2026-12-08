@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Answer } from "./use-answer";
 import type { ListFolder } from "./PathPicker";
 import styles from "./answer-form.module.css";
@@ -26,6 +26,7 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
   const { chosen, choose, entered, setEntered, picked, setPicked, sides, setSide } = answer;
   const [refusal, setRefusal] = useState<string>();
   const groupName = useId();
+  const hasSettled = useRef(Boolean(was));
   const { fields, others, outputs } = groupsOf(chosen);
 
   const submit = () => {
@@ -38,8 +39,8 @@ export default function AnswerForm({ actions, report, sendEvent, listFolder, ans
   };
 
   return (
-    <form className={styles.form} onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <EarlierFill earlier={earlier} node={node} actions={actions} fill={answer.fill} />
+    <form className={styles.form} onClickCapture={() => { hasSettled.current = true; }} onInputCapture={() => { hasSettled.current = true; }} onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <EarlierFill earlier={earlier} node={node} actions={actions} fill={answer.fill} settled={hasSettled} />
       {mock}
       <p className={styles.outcomeLabel}>Outcome</p>
       <div role="radiogroup" aria-label="Outcome" className={styles.outcomes}>
