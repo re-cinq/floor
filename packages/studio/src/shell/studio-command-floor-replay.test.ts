@@ -43,6 +43,20 @@ async function settledRunOf(client: Client, built: { produced: Record<string, st
   return { run, publishVisit: visits[1].id };
 }
 
+async function replayedFromPublish(client: Client): Promise<{ source: { run: string; publishVisit: string }; replay: { run: string } }> {
+  const source = await settledRunOf(client, { produced: { digest: "abc" } });
+
+  client.send({ id: "p1", type: "test.replay", run: source.run, visit: source.publishVisit, permission: "acceptEdits" });
+
+  return { source, replay: (await answerOf(client, "p1")) as { run: string } };
+}
+
+async function waitingReplayFromPublish(client: Client): Promise<{ source: { run: string; publishVisit: string }; replayed: TestRunState }> {
+  const { source, replay } = await replayedFromPublish(client);
+
+  return { source, replayed: (await stateWithStatusOf(client, "waiting", replay.run)) as TestRunState };
+}
+
 async function stateWithVisitsOf(client: Client, run: string, count: number): Promise<TestRunState> {
   const hasVisits = ({ run: framed, state }: { run: string; state: TestRunState }): boolean => framed === run && state.visits.length === count && state.status === "waiting";
   const seen = client.frames.find((frame) => frame.type === "test.changed" && hasVisits(frame));
@@ -84,13 +98,9 @@ describe("test.replay of a run on the embedded floor", () => {
 
   it("starts a new floor run at the second node with the start item ticket T-1 and the first node's digest abc in its bag when replaying from the publish visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
-    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+    const { source, replayed } = await waitingReplayFromPublish(client);
 
-    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits" });
-    const replay = (await answerOf(client, "p1")) as { run: string };
-    const replayed = await stateWithStatusOf(client, "waiting", replay.run);
-
-    expect(replayed).toMatchObject({ visits: [{ nodeId: "publish", floorVisitId: expect.any(String) }], bag: [{ name: "digest", ref: "abc" }, { name: "ticket", ref: "T-1" }] });
+    expect(replayed).toMatchObject({ visits: [{ nodeId: "build", copiedFrom: source.run }, { nodeId: "publish", floorVisitId: expect.any(String) }], bag: [{ name: "digest", ref: "abc" }, { name: "ticket", ref: "T-1" }] });
   }, TEST_TIMEOUT_MS);
 
   it("refuses with the file is not on disk and starts no run when a need's file path does not exist", async () => {
@@ -159,7 +169,7 @@ describe("test.replay of a run on the embedded floor", () => {
     const replay = (await answerOf(client, "p1")) as { run: string };
     const replayed = await stateWithStatusOf(client, "settled", replay.run);
 
-    expect(replayed).toMatchObject({ visits: [{ nodeId: "publish", report: { outcome: "rejected", produced: { note: "too late" } } }] });
+    expect(replayed).toMatchObject({ visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: { outcome: "rejected", produced: { note: "too late" } } }] });
   }, TEST_TIMEOUT_MS);
 
   it("leaves the replayed visit unreported and shows the read failure as the run's problem when the answer's picked file cannot be read", async () => {
@@ -179,7 +189,43 @@ describe("test.replay of a run on the embedded floor", () => {
       return seen?.type === "test.changed" ? (seen.state as TestRunState) : (await client.nextOfType("test.changed"), problemOf());
     };
 
-    expect(await problemOf()).toMatchObject({ status: "waiting", problem: `EACCES: permission denied, open '${receipt}'`, visits: [{ nodeId: "publish", report: null }] });
+    expect(await problemOf()).toMatchObject({ status: "waiting", problem: `EACCES: permission denied, open '${receipt}'`, visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: null }] });
   }, TEST_TIMEOUT_MS);
 
+  it("refuses test.visit with the run has no visit when the id is neither the replay's own nor a copied visit", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { replay } = await replayedFromPublish(client);
+
+    client.send({ id: "v1", type: "test.visit", run: replay.run, visit: UNKNOWN_VISIT });
+
+    expect(await answerOf(client, "v1")).toEqual(`refused: the run has no visit ${UNKNOWN_VISIT}`);
+  }, TEST_TIMEOUT_MS);
+
+  it("carries replayOf the source run and the publish visit in the new run's state when replaying from the publish visit", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { source, replayed } = await waitingReplayFromPublish(client);
+
+    expect(replayed).toMatchObject({ replayOf: { run: source.run, visit: source.publishVisit } });
+  }, TEST_TIMEOUT_MS);
+
+  it("lists the source's build visit copiedFrom the source run before the new publish visit when replaying from the publish visit", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { source, replayed } = await waitingReplayFromPublish(client);
+    const [buildVisit] = (await stateWithVisitsOf(client, source.run, 2)).visits;
+
+    expect(replayed).toMatchObject({ visits: [{ ...buildVisit, copiedFrom: source.run }, { nodeId: "publish" }] });
+  }, TEST_TIMEOUT_MS);
+
+  it("answers test.visit of the replay with the source's detail of its build visit when the id is the copied build visit", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { source, replay } = await replayedFromPublish(client);
+    const [buildVisit] = (await stateWithVisitsOf(client, source.run, 2)).visits;
+
+    client.send({ id: "v1", type: "test.visit", run: source.run, visit: buildVisit.id });
+    const sourceDetail = await answerOf(client, "v1");
+
+    client.send({ id: "v2", type: "test.visit", run: replay.run, visit: buildVisit.id });
+
+    expect(await answerOf(client, "v2")).toEqual(sourceDetail);
+  }, TEST_TIMEOUT_MS);
 });

@@ -95,8 +95,8 @@ export async function refusalOfStart(client: ReturnType<typeof recordingClient>,
   return (await client.nextOfType("refused")).reason;
 }
 
-export async function startedRun(client: ReturnType<typeof recordingClient>, workspace: string): Promise<{ run: string; folder: string }> {
-  client.send({ id: "t1", type: "test.start", line: "service-line", workspace, entered: { ticket: "T-1" }, permission: "acceptEdits" });
+export async function startedRun(client: ReturnType<typeof recordingClient>, workspace: string, ticket = "T-1"): Promise<{ run: string; folder: string }> {
+  client.send({ id: "t1", type: "test.start", line: "service-line", workspace, entered: { ticket }, permission: "acceptEdits" });
 
   return (await answerOf(client, "t1")) as { run: string; folder: string };
 }

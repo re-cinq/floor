@@ -17,6 +17,8 @@ export interface VisitState extends TestVisit {
   floorVisitId?: string;
   /** Set when a worker, not a person or agent here, answered the visit. */
   answeredBy?: { worker?: string };
+  /** The run this visit was copied from into a replay; unset on a run's own visits. */
+  copiedFrom?: string;
   needs: Record<string, string>;
   report: Report | null;
   openedAt: string;
