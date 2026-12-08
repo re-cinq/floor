@@ -17,11 +17,25 @@ import { floorPostHandler, type FloorPostRequest } from "./floor-post-request.js
 import { floorBlobHandler, type FloorBlobRequest } from "./floor-blob-request.js";
 import { testLastHandler, type TestLastRequest } from "./test-last-requests.js";
 import { folderListHandler, testEventHandler, folderOpenHandler, testCancelHandler, testPreviewHandler, testReadHandler, testVisitHandler, testReportHandler, testStartHandler, testReplayHandler, type FolderListRequest, type TestEventRequest, type FolderOpenRequest, type TestCancelRequest, type TestPreviewRequest, type TestReadRequest, type TestVisitRequest, type TestReportRequest, type TestStartRequest, type TestReplayRequest } from "./test-run-requests.js";
+import type { RunPicks } from "./embedded-agents.js";
+import type { TestRunState } from "../test-run/test-run-state.js";
 import type { TestRunSession } from "./test-run-session.js";
 import type { DispatchQueue } from "../test-floor/dispatch-queue.js";
 import type { RunRecord, RunTranscript } from "../run/run-records.js";
 
+export interface FollowedFloorRun {
+  /** The latest state the watch of the floor's run heard; none before the first. */
+  state?: TestRunState;
+  stop(): void;
+}
+
 export interface StudioContext {
+  /** The frontmatter keys the host owns, accepted in an agent file. */
+  hostKeys: readonly string[];
+  /** What the embedded agents pick up for each floor run, by the floor's run id. */
+  picks: Map<string, RunPicks>;
+  /** Each floor run the studio watches, by the floor's run id. */
+  floorRuns: Map<string, FollowedFloorRun>;
   readCollection(): Promise<CollectionView>;
   /** Rewrites the agent file at a collection-relative path, refused when it changed since it was read. */
   writeAgent(file: string, edit: AgentEdit): Promise<void>;
@@ -44,6 +58,8 @@ export interface StudioContext {
   testFloor: DispatchQueue;
   /** Where the test floor is serving; absent while it is not. */
   floorConnection?: { url: string; token: string; timeoutMs?: number };
+  /** Whether the floor served is the real embedded one, not the test floor. */
+  embeddedFloor?: boolean;
   /** Sends a frame to every open socket. */
   broadcast(frame: ServerFrame): void;
   /** Opens a folder in the desktop's file manager. */

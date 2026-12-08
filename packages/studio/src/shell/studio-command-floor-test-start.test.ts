@@ -1,0 +1,94 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
+import { BRIEF_COLLECTION } from "../backend/floor-run-start.fixtures.js";
+import { closeStarted } from "./studio-command.fixtures.js";
+import { answerOf, embeddedPage, emptyWorkspace, foldersIn, lastChangedState, refusalOfStart, runIdsOn, startedRun, waitingStateOf } from "./studio-command-floor-test-start.fixtures.js";
+
+const TEST_TIMEOUT_MS = 15000;
+const briefDirs: string[] = [];
+
+afterEach(async () => {
+  briefDirs.splice(0).forEach((briefDir) => rmSync(briefDir, { recursive: true, force: true }));
+  await closeStarted([]);
+});
+
+describe("test.start on the embedded floor", () => {
+  it("refuses with the workspace refusal and leaves the floor without runs when the workspace is not on disk", async () => {
+    const { client, floor } = await embeddedPage();
+    const workspace = join(emptyWorkspace(), "missing");
+
+    const refusal = await refusalOfStart(client, { line: "service-line", workspace, entered: {} });
+
+    expect({ refusal, runs: await runIdsOn(floor) }).toEqual({ refusal: `the workspace folder ${workspace} is not a folder on disk`, runs: [] });
+  });
+
+  it("refuses with the missing line and leaves the workspace empty when the line is nobody-home", async () => {
+    const { client, floor } = await embeddedPage();
+    const workspace = emptyWorkspace();
+
+    const refusal = await refusalOfStart(client, { line: "nobody-home", workspace, entered: {} });
+
+    expect({ refusal, folders: foldersIn(workspace), runs: await runIdsOn(floor) }).toEqual({ refusal: "the collection has no line nobody-home", folders: [], runs: [] });
+  });
+
+  it("refuses with the missing value and leaves the workspace empty when brief-line is given no brief", async () => {
+    const { client, floor } = await embeddedPage(BRIEF_COLLECTION);
+    const workspace = emptyWorkspace();
+
+    const refusal = await refusalOfStart(client, { line: "brief-line", workspace, entered: {} });
+
+    expect({ refusal, folders: foldersIn(workspace), runs: await runIdsOn(floor) }).toEqual({ refusal: "brief-line cannot start: brief is missing", folders: [], runs: [] });
+  });
+
+  it("refuses with the floor's blob cap and removes the run folder again when the brief file is one byte over the cap", async () => {
+    const { client, floor } = await embeddedPage(BRIEF_COLLECTION);
+    const workspace = emptyWorkspace();
+    const briefDir = mkdtempSync(join(tmpdir(), "floor-studio-brief-"));
+    const brief = join(briefDir, "brief.md");
+
+    briefDirs.push(briefDir);
+
+    writeFileSync(brief, "a".repeat(MAX_BLOB_BYTES + 1));
+    const refusal = await refusalOfStart(client, { line: "brief-line", workspace, entered: { brief } });
+
+    expect({ refusal, folders: foldersIn(workspace), runs: await runIdsOn(floor) }).toEqual({
+      refusal: `the floor refused POST /blobs with 413: Payload content length greater than maximum allowed: ${MAX_BLOB_BYTES}`,
+      folders: [],
+      runs: [],
+    });
+  }, TEST_TIMEOUT_MS);
+
+  it("answers the floor's run id and a run folder inside the workspace when service-line starts", async () => {
+    const { client, floor } = await embeddedPage();
+    const workspace = emptyWorkspace();
+
+    const { run, folder } = await startedRun(client, workspace);
+
+    expect({ onFloor: (await runIdsOn(floor)).includes(run), parent: dirname(folder), made: existsSync(folder), inWorkspace: foldersIn(workspace).length }).toEqual({ onFloor: true, parent: workspace, made: true, inWorkspace: 1 });
+  });
+
+  it("pushes test.changed for the floor's run with the status waiting once the service station builder waits", async () => {
+    const { client, floor } = await embeddedPage();
+    const workspace = emptyWorkspace();
+
+    const { run, folder } = await startedRun(client, workspace);
+
+    const state = await waitingStateOf(client, run);
+
+    expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: expect.objectContaining({ status: "waiting", lineId: "service-line", folder }), onFloor: true });
+  }, TEST_TIMEOUT_MS);
+
+  it("answers test.read with the state of the last test.changed for the floor's run", async () => {
+    const { client, floor } = await embeddedPage();
+    const { run } = await startedRun(client, emptyWorkspace());
+
+    await waitingStateOf(client, run);
+    client.send({ id: "r1", type: "test.read", run });
+    const state = await answerOf(client, "r1");
+
+    expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: lastChangedState(client), onFloor: true });
+  }, TEST_TIMEOUT_MS);
+});

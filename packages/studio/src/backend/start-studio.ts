@@ -7,6 +7,7 @@ import type { Duplex } from "node:stream";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { hostKeysIn, readAgentFile } from "@re-cinq/floor-pipeline";
 import { WebSocket, WebSocketServer } from "ws";
+import type { RunPicks } from "./embedded-agents.js";
 import { PROTOCOL_VERSION, type ServerFrame } from "../protocol.js";
 import type { CollectionView } from "../view.js";
 import { upgradeRefusal, type UpgradeRefusal } from "./guard.js";
@@ -57,8 +58,10 @@ export interface Studio {
   /** Hands a worker's report to the test run that owns the visit. */
   reportFromWorker: ReportFromWorker;
   startFromVisit: StartFromVisit;
-  /** Tells the pages where the test floor listens, once it does. */
-  serveFloor(connection: { url: string; token: string }): void;
+  /** Tells the pages where the floor listens, once it does; the real embedded floor unless `testFloor` says it is the test floor. */
+  serveFloor(connection: { url: string; token: string; testFloor?: boolean }): void;
+  /** What the embedded agents pick up for the floor's run; none for a run the studio did not start. */
+  picksOfRun(runId: string): RunPicks | undefined;
   close(): Promise<void>;
 }
 
@@ -87,7 +90,7 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
     token,
     pageCount: () => sockets.clients.size,
     ...floorSideOf(context),
-    close: () => closed({ watcher, sockets, server, runs: context.runs }),
+    close: () => closed({ watcher, sockets, server, context }),
   };
 }
 
@@ -98,6 +101,9 @@ function contextOf({ dir, hostKeys, runEnv, openFolder }: StudioOptions, sockets
     writeExtra: (file, edit) => writeExtraFile(join(dir, file), edit),
     ...fixtureFilesIn(dir),
     ...runFilesIn(dir),
+    hostKeys,
+    picks: new Map(),
+    floorRuns: new Map(),
     runs: new Map(),
     collectionDir: dir,
     testRuns: new Map(),
@@ -116,14 +122,18 @@ async function writeAgentFile({ dir, hostKeys, file, edit }: { dir: string; host
   await writeFile(path, text);
 }
 
-function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "testFloor" | "dispatchChanged" | "reportFromWorker" | "startFromVisit" | "serveFloor"> {
+function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "testFloor" | "dispatchChanged" | "reportFromWorker" | "startFromVisit" | "serveFloor" | "picksOfRun"> {
   return {
     floorVisits: floorVisitsOf(context.testRuns),
     testFloor: context.testFloor,
     dispatchChanged: (floorVisitIds) => changedRunsOf(context, floorVisitIds),
     reportFromWorker: workerReportOf(context.testRuns),
     startFromVisit: workerStartOf(context),
-    serveFloor: (connection) => void (context.floorConnection = connection),
+    serveFloor: ({ testFloor, ...connection }) => {
+      context.floorConnection = connection;
+      context.embeddedFloor = !testFloor;
+    },
+    picksOfRun: (runId) => context.picks.get(runId),
   };
 }
 
@@ -169,9 +179,10 @@ async function pushCollection(sockets: WebSocketServer, readCollection: () => Pr
   sockets.clients.forEach((socket) => send(socket, frame));
 }
 
-async function closed({ watcher, sockets, server, runs }: { watcher: { close(): void }; sockets: WebSocketServer; server: ReturnType<typeof createServer>; runs: StudioContext["runs"] }): Promise<void> {
+async function closed({ watcher, sockets, server, context }: { watcher: { close(): void }; sockets: WebSocketServer; server: ReturnType<typeof createServer>; context: StudioContext }): Promise<void> {
   watcher.close();
-  runs.forEach((record) => record.process?.cancel());
+  context.runs.forEach((record) => record.process?.cancel());
+  context.floorRuns.forEach((followed) => followed.stop());
   sockets.clients.forEach((socket) => socket.close(GOING_AWAY, "the studio is stopping"));
   await new Promise<void>((resolve) => sockets.close(() => resolve()));
   await new Promise<void>((resolve) => server.close(() => resolve()));

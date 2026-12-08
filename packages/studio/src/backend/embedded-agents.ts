@@ -2,6 +2,14 @@
 import { createStoppable, runLocalAgents } from "@floor/agent-runner";
 import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 
+// The picks of one run; the private agent-runner declares the same shape.
+export interface RunPicks {
+  root: string;
+  permission: "acceptEdits" | "bypass";
+  gitAndGh: boolean;
+  checkoutOf: (repoUrl: string) => string | undefined;
+}
+
 export interface EmbeddedAgentsOptions {
   floorUrl: string;
   serviceToken: string;
