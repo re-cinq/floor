@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RunPicks } from "@floor/agent-runner";
 import type { RunView, VisitView } from "@re-cinq/floor-contracts";
 import { afterEach, beforeEach, vi } from "vitest";
 import { startEmbeddedAgents } from "./embedded-agents.js";
@@ -25,7 +26,9 @@ export interface AgentsRig {
   startAgentRun: () => Promise<string>;
   visitsOf: (runId: string) => Promise<VisitView[]>;
   runOf: (runId: string) => Promise<RunView>;
-  pidOf: (visitId: string) => Promise<number>;
+  pidOf: (visitId: string, root?: string) => Promise<number>;
+  tempRoot: () => string;
+  picksWith: (root: string) => RunPicks;
 }
 
 export function useAgentsRig(): AgentsRig {
@@ -34,12 +37,9 @@ export function useAgentsRig(): AgentsRig {
   const rig = {} as AgentsRig;
 
   beforeEach(async () => {
-    const stateFolder = mkdtempSync(join(tmpdir(), "embedded-agents-state-"));
-    scratches.push(stateFolder);
-    rig.root = mkdtempSync(join(tmpdir(), "embedded-agents-root-"));
-    scratches.push(rig.root);
+    rig.root = scratchFolder(scratches, "embedded-agents-root-");
     rig.warnings = [];
-    rig.floor = await startFloorIn(stateFolder);
+    rig.floor = await startFloorIn(scratchFolder(scratches, "embedded-agents-state-"));
     Object.assign(rig, rigActions(rig, agents, scratches));
   });
 
@@ -51,6 +51,13 @@ export function useAgentsRig(): AgentsRig {
   });
 
   return rig;
+}
+
+function scratchFolder(scratches: string[], prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  scratches.push(folder);
+
+  return folder;
 }
 
 function rigActions(rig: AgentsRig, agents: EmbeddedAgents[], scratches: string[]): Omit<AgentsRig, "floor" | "root" | "warnings"> {
@@ -77,7 +84,9 @@ function rigActions(rig: AgentsRig, agents: EmbeddedAgents[], scratches: string[
     startAgentRun: () => startAgentRun(rig.floor),
     visitsOf: (runId) => visitsOf(rig.floor, runId),
     runOf: async (runId) => (await readJson<{ run: RunView }>(rig.floor, `/assembly-runs/${runId}`)).run,
-    pidOf: (visitId) => waitForPid(join(rig.root, visitId, "pid")),
+    pidOf: (visitId, root = rig.root) => waitForPid(join(root, visitId, "pid")),
+    tempRoot: () => scratchFolder(scratches, "embedded-agents-picked-root-"),
+    picksWith: (root) => ({ root, permission: "acceptEdits", gitAndGh: false, checkoutOf: () => undefined }),
   };
 }
 
