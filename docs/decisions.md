@@ -297,6 +297,22 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **The private packages stay private, and Studio bundles them.** Decided 2026-12-05 over publishing them: `@floor/agent-runner`, `@floor/api` and `@floor/store` are bundled into Studio's build, the published Studio carries no `@floor/*` dependency, and `scripts/check-pack-list.mjs` refuses a public package that depends on or imports a private one. What the bundled code imports from npm (`@hapi/hapi`, `@hapi/boom`, `cron-parser`, `pg`) becomes Studio's own dependency. `pg` is installed and never connected to: the store's entry imports it, and the embedded floor Studio ships runs on the in-memory stores.
 
+## Studio on the embedded floor
+
+**Studio runs test runs on the real floor, embedded, not on a copy.** Decided 2026-12-04: `floor-studio` starts `apps/api` on the in-memory stores with a snapshot in `.floor-studio/floor-state.json`, and the local agents beside it. It is the default since 2026-12-08; `--embedded-floor` is still accepted and changes nothing. Studio's own test floor and run engine are being deleted.
+
+**A start or a replay the floor joins is refused.** Decided 2026-12-08 over answering the open run: when an open run already holds the subject, the floor's start joins it, and Studio used to make a second run folder, overwrite the run's picks and leak a watch. It now answers `line <id> already has an open run <run> for <subject>` and keeps no folder.
+
+**The floor records each worker tag's last claim.** Decided 2026-12-08 over a Studio-only hook and over showing only a visit's claimer: every valid `POST /events/claim` stamps its tags, even one that finds nothing, in `worker_claims`, and `GET /workers` serves them. A deployed floor shows the same, and the in-memory floor forgets them on restart. Studio calls a worker connected when its tag was claimed in the last 10 s.
+
+**A floor visit shows a readable label, its UUID stays its id.** Decided 2026-12-08 over showing the UUID or the node and order: Studio labels a floor run's visits like the old engine's ids (`002-review-1`: position, node, iteration), continuing after a replay's copied visits. Requests and curl keep using the floor's visit id, which ends the Inspector's meta line.
+
+**A local agent's cost comes through the floor, not from Studio's own parsing.** Decided 2026-12-08 over leaving it unstated: the local launcher already posts the CLI's result line to the visit's sink, and the floor stores it as an `llm_call`. The visit list now answers each visit's cost, and Studio shows it. An agent that states no duration shows none; Studio does not count it from the visit's times.
+
+**Studio remembers the runs it started, beside the floor's snapshot.** The floor's run records hold no run folder, permission or checkouts, so Studio writes them to `studio-run.json` in the run folder and indexes the run in `.floor-studio/runs.json`. On start it follows every remembered run the floor still has. A broken entry is warned about and skipped; a failed write warns and never refuses the start.
+
+**A worker's curl posts with the service token.** The plan asked for a visit token from the brief for a human visit's curl; the service token already reports any visit, so Event JSON and curl use it for every visit.
+
 ## Known and accepted, for now
 
 - An event that starts a line with no subject starts it twice if its ack is lost after the start. A run has no dedupe key.
