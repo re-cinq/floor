@@ -37,7 +37,7 @@ describe("studioCommand with floor.env", () => {
     expect({ outcome, failure: err.map((line) => line.startsWith("floor-studio: ") && line.includes(envPathIn(dir))), serversClosed }).toEqual({ outcome: { exitCode: 1 }, failure: [true], serversClosed: true });
   });
 
-  it("exits 1 naming the stored port and the --floor-port hint when another server holds it", async () => {
+  it("exits 1 naming the stored port when another server holds it", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
     const holder = createServer();
     const { err, shell } = collected();
@@ -47,7 +47,7 @@ describe("studioCommand with floor.env", () => {
     storeFloorEnv(dir, port);
     const outcome = await studioCommand([dir, "--no-open"], shell);
 
-    expect({ outcome, failure: err.map((line) => line.startsWith("floor-studio: ") && line.includes(String(port)) && line.includes("--floor-port")) }).toEqual({ outcome: { exitCode: 1 }, failure: [true] });
+    expect({ outcome, err }).toEqual({ outcome: { exitCode: 1 }, err: [`floor-studio: the floor port ${port} is already in use`] });
   });
 
   it("serves the floor on the same port with the same token when started twice on one collection", async () => {

@@ -7,7 +7,7 @@ import { collectionOnDisk } from "../backend/studio.fixtures.js";
 import { freeLoopbackPort } from "./loopback-server.js";
 import { startAgentRun } from "../backend/embedded-floor.fixtures.js";
 import { ANSWER_STATION, ANSWER_TEXT, canListenOn, claimOn, connectFailureOf, EMBEDDED_ARGUMENTS, floorEnvPathIn, installAnswerWritingClaude, liveClusterIds, printedFloor, removeAnswerWritingClaudes, SNAPSHOT_WITH_TAGLESS_CHANGE_EVENT, startedEmbedded, stateFileIn, waitForLingeringClaude } from "./studio-command-embedded-floor.fixtures.js";
-import { closeStarted, collected, floorConnectionAnswer, heldPort, serversClosedTo, settledServerCount } from "./studio-command.fixtures.js";
+import { closeStarted, collected, floorConnectionAnswer, heldPort, serversClosedTo, settledServerCount, startedStudio } from "./studio-command.fixtures.js";
 import { studioCommand, USAGE } from "./studio-command.js";
 
 const holders: Server[] = [];
@@ -19,11 +19,21 @@ afterEach(async () => {
   removeAnswerWritingClaudes();
 });
 
-describe("studioCommand with --embedded-floor", () => {
-  it("lists --embedded-floor in the usage", () => {
-    expect(USAGE).toContain("  --embedded-floor  run test runs on the real floor, embedded (being moved onto; not every request works on it yet)");
-  });
+describe("studioCommand without --embedded-floor", () => {
+  it("lists the cluster local in /version within seconds, the embedded floor being the default", async () => {
+    const dir = collectionOnDisk(WORKER_COLLECTION);
 
+    await startedStudio([dir, "--no-open"], collected().shell);
+
+    await vi.waitFor(async () => expect(await liveClusterIds(printedFloor(dir))).toEqual(["local"]), { timeout: CLUSTER_WAIT_MS });
+  }, TEST_TIMEOUT_MS);
+
+  it("leaves the usage free of the being-moved-onto note", () => {
+    expect(USAGE).not.toContain("being moved onto");
+  });
+});
+
+describe("studioCommand with --embedded-floor", () => {
   it("exits 1 naming the port, writing no floor.env or floor-state.json and leaving nothing listening when --floor-port is taken", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
     const port = await heldPort(holders);

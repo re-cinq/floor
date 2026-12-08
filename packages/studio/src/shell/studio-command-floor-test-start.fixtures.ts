@@ -1,12 +1,13 @@
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { vi } from "vitest";
+import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
+import { expect, vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { call } from "../backend/embedded-floor.fixtures.js";
 import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
-import { DIGEST_SERVICE_COLLECTION, NOTES_SERVICE_COLLECTION, SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
+import { DIGEST_SERVICE_COLLECTION, GREET_COLLECTION, NOTES_SERVICE_COLLECTION, SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
 import { recordingClient } from "./studio-command.fixtures.js";
 import { printedFloor, startedEmbedded } from "./studio-command-embedded-floor.fixtures.js";
 
@@ -32,6 +33,11 @@ export const KEYED_ENUM_DIGEST_COLLECTION: readonly CollectionFile[] = DIGEST_SE
   ...file,
   text: withDigestEnum(withTicketArg(file.text)),
 }));
+
+const withNameAsSubject = (text: string): string => text.replace("    name:\n      kind: value\n", "    name:\n      kind: value\n      subject: true\n");
+
+/** The keyed service line beside the line greet, which takes the required value arg name, its subject, at start. */
+export const KEYED_GREET_COLLECTION: readonly CollectionFile[] = GREET_COLLECTION.map((file) => (file.path.startsWith("service-line/") ? { ...file, text: withTicketArg(file.text) } : { ...file, text: withNameAsSubject(file.text) }));
 
 export const TICKET_NEEDING_COLLECTION: readonly CollectionFile[] = KEYED_SERVICE_COLLECTION.map((file) => ({
   ...file,
@@ -73,6 +79,30 @@ export async function runIdsOn(floor: { url: string; token: string }): Promise<s
   const { items: runs } = (await answer.json()) as { items: { id: string }[] };
 
   return runs.map(({ id }) => id);
+}
+
+export const workerOf = ({ floor }: { floor: { url: string; token: string } }) => createFloorClient({ url: floor.url, token: serviceToken(floor.token) });
+
+/** A worker's `station_run.reported` for a visit, posted to the floor as the floor's own client would. */
+export function postReport({ floor }: { floor: { url: string; token: string } }, visit: string, report: object): Promise<Response> {
+  const body = { name: "station_run.reported", payload: { visitId: visit, report } };
+
+  return call(floor, "/events", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, floor.token);
+}
+
+export async function reportOutcomeOf({ floor }: { floor: { url: string; token: string } }, visit: string): Promise<string | undefined> {
+  const { report } = (await (await call(floor, `/station-runs/${visit}`, {}, floor.token)).json()) as { report: { outcome: string } | null };
+
+  return report?.outcome;
+}
+
+/** Waits until the floor's loop has taken `count` reports of the run off the queue, acked or dropped, since a report is only queued when posted. */
+export async function reportsHandled({ floor }: { floor: { url: string; token: string } }, run: string, count: number): Promise<void> {
+  await vi.waitFor(async () => {
+    const { items: reports } = (await (await call(floor, `/events?run=${run}&name=station_run.reported`, {}, floor.token)).json()) as { items: { ackedAt: string | null; droppedAt: string | null }[] };
+
+    expect(reports.filter(({ ackedAt, droppedAt }) => ackedAt !== null || droppedAt !== null)).toHaveLength(count);
+  });
 }
 
 /** The state a run's `test.changed` frame carries once its status is `status`; `run` narrows it to one run. */
