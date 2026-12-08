@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { repoUrlOfCheckout } from "./checkout-repo-url.js";
+import { checkoutIn, git } from "./checkout.fixtures.js";
 
 describe("repoUrlOfCheckout", () => {
   let scratch: string;
@@ -23,16 +23,8 @@ describe("repoUrlOfCheckout", () => {
     return folder;
   }
 
-  function git(folder: string, ...args: string[]): void {
-    execFileSync("git", ["-C", folder, ...args]);
-  }
-
   function checkoutNamed(name: string, origin?: string): string {
-    const folder = folderNamed(name);
-    git(folder, "init", "-q");
-    if (origin !== undefined) git(folder, "remote", "add", "origin", origin);
-
-    return folder;
+    return checkoutIn(mkdtempSync(join(scratch, "parent-")), name, origin);
   }
 
   it("answers the local url of the folder name when the folder is not a git repository", async () => {

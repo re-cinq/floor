@@ -11,13 +11,14 @@ describe("startFloorRun", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  const startGreet = (entered: Record<string, string>, lineId = "greet", files = KEYED_GREET_COLLECTION) =>
-    startFloorRun(rig.access, { collectionDir: rig.collectionOf(files), lineId, entered, hostKeys: [] });
+  const startGreet = async (entered: Record<string, string>, lineId = "greet", files = KEYED_GREET_COLLECTION) =>
+    (await startFloorRun(rig.access, { collectionDir: rig.collectionOf(files), lineId, entered, hostKeys: [] })).run;
 
-  const startWorker = (access = rig.access, files = WORKER_COLLECTION) =>
-    startFloorRun(access, { collectionDir: rig.collectionOf(files), lineId: "flow", entered: { ticket: "T-1" }, hostKeys: [] });
+  const startWorker = async (access = rig.access, files = WORKER_COLLECTION) =>
+    (await startFloorRun(access, { collectionDir: rig.collectionOf(files), lineId: "flow", entered: { ticket: "T-1" }, hostKeys: [] })).run;
 
-  const startBrief = (path: string) => startFloorRun(rig.access, { collectionDir: rig.collectionOf(BRIEF_COLLECTION), lineId: "brief-line", entered: { brief: path }, hostKeys: [] });
+  const startBrief = async (path: string) =>
+    (await startFloorRun(rig.access, { collectionDir: rig.collectionOf(BRIEF_COLLECTION), lineId: "brief-line", entered: { brief: path }, hostKeys: [] })).run;
 
   const openVisitsOf = async (runId: string) => {
     await vi.waitFor(async () => expect(await visitsOf(rig.floor, runId)).toHaveLength(1));
@@ -107,14 +108,11 @@ describe("startFloorRun", () => {
     expect(await refused).toEqual({ refusal: `flow cannot start: ${reasons}`, held: NOTHING_HELD });
   });
 
-  it("refuses with the floor's 400 that a git argument needs a repo, keeps the line and its station and holds no run when greet takes its name as a git argument", async () => {
+  it("refuses the url as not a folder and holds nothing when greet takes its name as a git argument and is given https://example.com/ada.git", async () => {
     const gitGreet = KEYED_GREET_COLLECTION.map((file) => ({ ...file, text: file.text.replaceAll("kind: value", "kind: git") }));
     const refused = rig.refusedWith(startGreet({ name: "https://example.com/ada.git" }, "greet", gitGreet));
 
-    expect(await refused).toEqual({
-      refusal: 'the floor refused POST /assembly-lines/greet/start with 400: line "greet" has a git argument, so a start must name its repo',
-      held: { ...NOTHING_HELD, lines: ["greet"], stations: ["greeter"] },
-    });
+    expect(await refused).toEqual({ refusal: "https://example.com/ada.git is not a folder on disk", held: NOTHING_HELD });
   });
 
   it("starts an open run of greet on the floor, with its line, station and one open visit at the entry node", async () => {

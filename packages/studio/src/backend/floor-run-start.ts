@@ -7,6 +7,7 @@ import { enforce } from "@re-cinq/floor-assembly-lines";
 import { enforceStartable } from "../test-run/start-blockers.js";
 import { startItemsOf } from "../test-run/start-items.js";
 import { AS_WRITTEN } from "./collection-view.js";
+import { enteredCheckoutsOf, firstRepoOf, foldersByUrl, gitItemsOf, type EnteredCheckout } from "./entered-checkouts.js";
 import { readTestLine } from "./read-test-line.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
 
@@ -27,26 +28,39 @@ interface Refused {
   reason: string;
 }
 
-export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): Promise<RunView> {
-  const asked = await enforceStartableLocally(start);
+export interface FloorRunStarted {
+  run: RunView;
+  checkouts: Record<string, string>;
+}
+
+interface ReadyStart {
+  asked: Record<string, Item>;
+  checkouts: EnteredCheckout[];
+}
+
+export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): Promise<FloorRunStarted> {
+  const { asked, checkouts } = await enforceStartableLocally(start);
   const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: AS_WRITTEN });
 
   enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
   const client = createFloorClient({ url: floor.url, token: serviceToken(floor.token) });
   const startItems = await withFilesStored(client, asked);
   await applyCollection(floor, collection);
+  const repo = firstRepoOf(checkouts);
+  const { run } = await client.lines.start(start.lineId, { startItems, ...(repo === undefined ? {} : { repo }) });
 
-  return (await client.lines.start(start.lineId, { startItems })).run;
+  return { run, checkouts: foldersByUrl(checkouts) };
 }
 
-async function enforceStartableLocally({ collectionDir, lineId, entered }: FloorRunStart): Promise<Record<string, Item>> {
+async function enforceStartableLocally({ collectionDir, lineId, entered }: FloorRunStart): Promise<ReadyStart> {
   const line = await readTestLine(collectionDir, lineId);
-  const { items: asked, missing } = startItemsOf(line, entered);
+  const { items: enteredItems, missing } = startItemsOf(line, entered);
 
   enforceStartable(lineId, line, missing);
-  enforceNeedFilesOnDisk(filePathsOf(asked));
+  enforceNeedFilesOnDisk(filePathsOf(enteredItems));
+  const checkouts = await enteredCheckoutsOf(enteredItems);
 
-  return asked;
+  return { asked: { ...enteredItems, ...gitItemsOf(checkouts) }, checkouts };
 }
 
 function enforceLineNotRefused(lineFolders: readonly string[], refused: readonly Refused[]): void {
