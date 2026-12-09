@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FloorConnection, WorkerClaims } from "@/socket/studio-connection";
 import { secondsSinceClaim } from "./WhoAnswersTable";
 import shell from "./shell.module.css";
@@ -29,44 +29,85 @@ export default function FloorServerButton({ floorConnection, workers, now, stati
 
 function ServerDialog({ floorConnection, workers, now, stations, onClose }: Props & { onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
 
   useEffect(() => {
     dialogRef.current?.showModal();
   }, []);
 
   return (
-    <dialog ref={dialogRef} aria-label="Floor server" className={styles.dialog} onCancel={onClose}>
+    <dialog ref={dialogRef} aria-labelledby={headingId} className={styles.dialog} onCancel={onClose}>
+      <h2 id={headingId}>Run your own stations</h2>
+      <p>Stations you write in code take their work from this Studio's floor. Start one in a terminal; it restarts on save.</p>
       {typeof floorConnection === "object" ? <Connection connection={floorConnection} /> : <p role="alert">{floorConnection}</p>}
-      <ul className={styles.stations}>
-        {stations.map((name) => <li key={name}>{stationText(name, now, workers)}</li>)}
-      </ul>
+      <ServiceStations {...{ stations, now, workers }} />
       <button type="button" className={styles.close} onClick={onClose}>Close</button>
     </dialog>
   );
 }
 
-function Connection({ connection }: { connection: FloorConnection }) {
+function ServiceStations({ stations, now, workers }: Pick<Props, "stations" | "now" | "workers">) {
   return (
-    <>
-      <p className={styles.code}>{connection.url}</p>
-      <ExportLine text={`export FLOOR_API_URL=${connection.url}`} name="export FLOOR_API_URL" />
-      <ExportLine text={`export FLOOR_SERVICE_TOKEN=${connection.token}`} name="export FLOOR_SERVICE_TOKEN" />
-      <p className={styles.code}>{`node --env-file=${connection.envPath} --watch <your station>.js`}</p>
-    </>
+    <section className={styles.step}>
+      <h3>2 Your service stations</h3>
+      {stations.length === 0 ? (
+        <p>This line has no service stations. Agent and human stations need no worker.</p>
+      ) : (
+        <>
+          <p>{stations.filter((name) => stationHasWorker(name, now, workers)).length} of {stations.length} have a worker running</p>
+          <div className={styles.stationScroll}>
+            <table className={styles.stations}>
+              <tbody>
+                {stations.map((name) => <StationRow key={name} {...{ name, now, workers }} />)}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
-function ExportLine({ text, name }: { text: string; name: string }) {
+function StationRow({ name, now, workers }: Pick<Props, "now" | "workers"> & { name: string }) {
+  const seconds = secondsSinceClaim(`station:${name}`, now, workers);
+
+  return (
+    <tr>
+      <th scope="row">{name}</th>
+      <td>
+        <span className={styles.status}>
+          <span className={seconds === undefined ? shell.dot : `${shell.dot} ${shell.dotOpen}`} aria-hidden="true" />
+          {seconds === undefined ? "waiting for your worker" : `running, last claim ${seconds} s ago`}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+function Connection({ connection }: { connection: FloorConnection }) {
+  return (
+    <section className={styles.step}>
+      <h3>1 Start a station</h3>
+      <CopyLine text={`node --env-file=${connection.envPath} --watch <your station>.js`} label="Copy the command" />
+      <p>The address and token in floor.env stay the same for this folder.</p>
+      <details>
+        <summary>For other languages or curl</summary>
+        <CopyLine text={`export FLOOR_API_URL=${connection.url}`} label="Copy export FLOOR_API_URL" />
+        <CopyLine text={`export FLOOR_SERVICE_TOKEN=${connection.token}`} label="Copy export FLOOR_SERVICE_TOKEN" />
+      </details>
+    </section>
+  );
+}
+
+function CopyLine({ text, label }: { text: string; label: string }) {
   return (
     <div className={styles.line}>
       <code className={styles.code}>{text}</code>
-      <button type="button" className={styles.copy} aria-label={`Copy ${name}`} onClick={() => void navigator.clipboard.writeText(text)}>Copy</button>
+      <button type="button" className={styles.copy} aria-label={label} onClick={() => void navigator.clipboard.writeText(text)}>Copy</button>
     </div>
   );
 }
 
-function stationText(name: string, now: number, workers: WorkerClaims): string {
-  const seconds = secondsSinceClaim(`station:${name}`, now, workers);
-
-  return seconds === undefined ? `station:${name}: no worker yet` : `station:${name}: connected, last claim ${seconds}s ago`;
+function stationHasWorker(name: string, now: number, workers: WorkerClaims): boolean {
+  return secondsSinceClaim(`station:${name}`, now, workers) !== undefined;
 }
