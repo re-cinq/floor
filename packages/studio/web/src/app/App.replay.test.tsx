@@ -47,8 +47,8 @@ describe("App visit Inspector of a finished review-loop run", () => {
       const write = cellsOf(await screen.findByRole("row", { name: /^001-write-1/ }));
 
       expect({ write, review }).toEqual({
-        write: ["001-write-1", "write", "success", "8.4 s", "$0.0421", "Open"],
-        review: ["002-review-1", "review", "waiting", "", "not stated", ""],
+        write: ["001-write-1", "write", "success", "8.4 s", "$0.0421", "Open", "claude, model claude-sonnet-5-5, on this machine"],
+        review: ["002-review-1", "review", "waiting", "", "not stated", "", "you (form or curl)"],
       });
     });
   }, 20_000);

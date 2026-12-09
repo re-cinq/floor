@@ -18,14 +18,19 @@ import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
 import { latestVisitOf, visitOf } from "./test-visit-wording";
+import { rowAnswerText } from "./WhoAnswersTable";
+import { useTestPreview, type TestStartControls } from "./use-test-start";
 import ReplayOrigin from "./ReplayOrigin";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
+
+const NOTHING_ENTERED = {};
 
 interface TestRunScreenProps {
   line: LineView;
   run: string;
   controls: TestRunControls | undefined;
+  previewControls?: TestStartControls;
   barActions: HTMLElement | null;
   selectedVisit: string | undefined;
   onSelectVisit: (visit: string | undefined) => void;
@@ -33,7 +38,7 @@ interface TestRunScreenProps {
   onOpenRun: (run: string) => void;
 }
 
-export default function TestRunScreen({ line, run, controls, barActions, selectedVisit, onSelectVisit, onReplayed, onOpenRun }: TestRunScreenProps) {
+export default function TestRunScreen({ line, run, controls, previewControls, barActions, selectedVisit, onSelectVisit, onReplayed, onOpenRun }: TestRunScreenProps) {
   const closeVisit = () => onSelectVisit(undefined);
   useCloseOnEscape(closeVisit);
   const { state, refusal, report, sendEvent, cancel, replay, openRunFolder, openVisitFolder } = useTestRun(controls, run);
@@ -45,7 +50,7 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
       <div className={`${styles.screen} ${styles.testRun}`}>
         <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} permission={{ chosen, onChange: setPicked }} refusal={refusal} />
         <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-        <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+        <RunVisits state={state} previewControls={previewControls} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         <RunBag state={state} />
       </div>
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />
@@ -166,8 +171,16 @@ function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; vi
   return createPortal(<button className={styles.openRunFolder} onClick={onOpen}><FolderIcon />Open run folder</button>, slot);
 }
 
-function RunVisits({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (folder: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
-  return <VisitTable visits={state?.visits ?? []} runStatus={state?.status} ending={state?.ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
+function RunVisits({ state, previewControls, openVisitFolder, selectedVisit, onSelectVisit }: { previewControls: TestStartControls | undefined; state: TestReadResult | undefined; openVisitFolder: (folder: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
+  const answers = useAnswers(previewControls);
+
+  return <VisitTable answers={answers} visits={state?.visits ?? []} runStatus={state?.status} ending={state?.ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
+}
+
+function useAnswers(previewControls: TestStartControls | undefined) {
+  const { preview } = useTestPreview(previewControls, NOTHING_ENTERED);
+
+  return Object.fromEntries((preview?.whoAnswers ?? []).map(({ nodeId, answeredBy }) => [nodeId, rowAnswerText(answeredBy)]));
 }
 
 function runStatus(state: TestReadResult | undefined): string | undefined {

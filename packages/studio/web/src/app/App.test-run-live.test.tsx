@@ -25,7 +25,7 @@ describe("App test locally, run screen of one run", () => {
         await untilFrame(frames, run, "settled");
         await pageCatchesUp();
 
-        expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", ""]);
+        expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", "", "you (form or curl)"]);
       } finally {
         connection.close();
       }
