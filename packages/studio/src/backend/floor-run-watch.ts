@@ -4,10 +4,10 @@ import type { FloorClient } from "@re-cinq/floor-client";
 import type { LiveFrame } from "@re-cinq/floor-contracts";
 import { floorClientOf } from "./floor-client.js";
 import { withBlobSizes } from "./floor-blob-size.js";
-import { floorRunStateOf } from "../test-run/floor-run-state.js";
+import { dispatchOf, floorRunStateOf } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
-import type { VisitState } from "../test-run/test-visit.js";
+import type { Dispatch, VisitState } from "../test-run/test-visit.js";
 
 interface Watched {
   runId: string;
@@ -80,13 +80,34 @@ function tellProblem(listener: Heard, message: string): void {
 }
 
 async function readState(client: FloorClient, { runId, line, folder, copied = [] }: Watched): Promise<TestRunState> {
-  const [found, visits] = await Promise.all([client.runs.get(runId), client.stationRuns.list({ run: runId })]);
+  const [found, visits, dispatches] = await Promise.all([client.runs.get(runId), client.stationRuns.list({ run: runId }), dispatchesOf(client, runId)]);
 
   enforce(found, "the floor no longer has the run");
 
   const state = floorRunStateOf({ run: found.run, bag: found.bag, visits, line, folder, copied });
 
-  return state.bag ? { ...state, bag: await withBlobSizes(client, state.bag) } : state;
+  const sized = { ...state, bag: await withBlobSizes(client, state.bag) };
+
+  return { ...sized, visits: sized.visits.map((visit) => withDispatch(visit, dispatches.get(visit.id))) };
+}
+
+function withDispatch(visit: VisitState, dispatch: Dispatch | undefined): VisitState {
+  return visit.report === null && dispatch ? { ...visit, dispatch } : visit;
+}
+
+async function dispatchesOf(client: FloorClient, runId: string): Promise<Map<string, Dispatch>> {
+  const dispatches = new Map<string, Dispatch>();
+  let since: string | undefined;
+
+  do {
+    const page = await client.events.feed({ run: runId, name: "station_run.dispatch", since });
+
+    page.items.forEach((event) => dispatches.set((event.payload as { visitId: string }).visitId, dispatchOf(event)));
+
+    since = page.nextCursor ?? undefined;
+  } while (since);
+
+  return dispatches;
 }
 
 async function tellRefusal(watch: Watch, runId: string, listener: Heard): Promise<void> {

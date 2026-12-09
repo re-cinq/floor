@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitLabelOf, visitMetaOf } from "./test-visit-wording";
+import { costWording, dispatchWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitLabelOf, visitMetaOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -140,6 +140,17 @@ describe("visit numbers of a floor run's visits", () => {
     expect(visitMetaOf(secondVisit, { kind: "agent", station: "reviewer", description: undefined })).toEqual(
       "Visit 2 · agent reviewer · floor visit 3e5f9a10-0000-4000-8000-000000000002",
     );
+  });
+});
+
+describe("dispatchWording", () => {
+  it.each([
+    { name: "returns empty when the visit has no dispatch", dispatch: undefined, expected: "" },
+    { name: "returns waiting for station:builder when no worker has claimed it", dispatch: { tag: "station:builder" }, expected: "waiting for station:builder" },
+    { name: "returns claimed by worker-1 when worker-1 claimed it", dispatch: { tag: "station:builder", claimedBy: "worker-1", claimedAt: "2026-12-09T10:00:00.000Z" }, expected: "claimed by worker-1" },
+    { name: "returns station:builder gave up: no capacity when it gave up with no capacity", dispatch: { tag: "station:builder", gaveUp: "no capacity" }, expected: "station:builder gave up: no capacity" },
+  ])("$name", ({ dispatch, expected }) => {
+    expect(dispatchWording(dispatch)).toEqual(expected);
   });
 });
 

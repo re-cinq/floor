@@ -38,7 +38,7 @@ export function eventsApi(floor: Reachable): EventsApi {
   };
 
   return {
-    feed: async (filter, page) => (await asked<EventsPage>(floor, { method: "GET", path: "/events", query: { ...filter, ...page } }))!,
+    feed: async (filter, page) => (await asked<EventsPage>(floor, { method: "GET", path: "/events", query: { ...filterQueryOf(filter), ...page } }))!,
     get: (eventId) => asked<FloorEventView>(floor, { method: "GET", path: `/events/${eventId}` }, [HTTP_NOT_FOUND]),
     post: async (event) => (await asked<FloorEventView>(floor, { method: "POST", path: "/events", body: { ...event, availableAt: event.availableAt?.toISOString() } }))!,
     claim: async (claiming) => (await asked<ClaimedEvent[]>(floor, { method: "POST", path: "/events/claim", body: claiming })) ?? [],
@@ -48,4 +48,8 @@ export function eventsApi(floor: Reachable): EventsApi {
     fail: (eventId, error) => refused(eventId, { error, permanent: false }),
     deadLetter: (eventId, error) => refused(eventId, { error, permanent: true }),
   };
+}
+
+function filterQueryOf({ stationRun, ...rest }: EventFilter): Record<string, string | boolean | undefined> {
+  return { ...rest, "station-run": stationRun };
 }
