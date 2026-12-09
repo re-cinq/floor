@@ -39,6 +39,8 @@ export interface StudioOptions {
   openFolder?: (path: string) => void;
   /** How long the folder stays quiet before the collection is pushed again; the watcher's own default when none is given. */
   watchDebounceMs?: number;
+  /** The token a socket must present; a random one when none is given. */
+  token?: string;
 }
 
 export interface Studio {
@@ -58,7 +60,7 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
   const { dir, origins = [] } = options;
 
   enforce((await stat(dir).catch(() => undefined))?.isDirectory(), `${dir} is not a directory`);
-  const token = randomBytes(TOKEN_BYTES).toString("hex");
+  const token = options.token ?? randomBytes(TOKEN_BYTES).toString("hex");
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
   const context = contextOf(options, sockets);
   const server = createServer(refuseHttp);

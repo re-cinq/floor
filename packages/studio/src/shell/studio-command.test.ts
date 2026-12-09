@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
 import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
@@ -32,7 +32,11 @@ async function failedOnTakenPort(portFlag: string) {
   return { port, err, outcome: await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", portFlag, String(port)], shell) };
 }
 
-afterEach(() => closeStarted(holders));
+afterEach(() => {
+  vi.unstubAllEnvs();
+
+  return closeStarted(holders);
+});
 
 describe("studioCommand", () => {
   it("prints the usage and exits 0 for --help", async () => {
@@ -88,6 +92,16 @@ describe("studioCommand", () => {
     const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin });
 
     expect(await client.next()).toMatchObject({ type: "hello" });
+  });
+
+  it("lets the --origin page open the socket and refuses another origin", async () => {
+    const { fragment } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--origin", "http://localhost:5173"], collected().shell);
+    const options = { token: fragment.get("token") ?? "" };
+    const socket = fragment.get("socket") ?? "";
+    const opened = await openClient(socket, { ...options, origin: "http://localhost:5173" }).then(async (client) => (await client.next()).type, (cause: Error) => cause.message);
+    const refused = await openClient(socket, { ...options, origin: "http://localhost:9999" }).then(() => "opened", (cause: Error) => cause.message);
+
+    expect({ opened, refused: refused.startsWith("refused") }).toEqual({ opened: "hello", refused: true });
   });
 
   it("lets a page shown at localhost on the page port open the socket", async () => {
@@ -172,6 +186,25 @@ describe("studioCommand", () => {
     const outcome = await studioCommand([dir, "--no-open", "--port", String(port)], shell);
 
     expect({ outcome, failedOnFolder: err.map((line) => line.startsWith("floor-studio: EISDIR")), rebound: await rebindResult(port) }).toEqual({ outcome: { exitCode: 1 }, failedOnFolder: [true], rebound: true });
+  });
+
+  it("exits 1 naming the minimum when FLOOR_STUDIO_TOKEN is shorter than 32 characters", async () => {
+    const { err, shell } = collected();
+
+    vi.stubEnv("FLOOR_STUDIO_TOKEN", "x".repeat(31));
+
+    expect({ outcome: await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open"], shell), err }).toEqual({ outcome: { exitCode: 1 }, err: ["floor-studio: FLOOR_STUDIO_TOKEN must be at least 32 characters"] });
+  });
+
+  it("uses a 32-character FLOOR_STUDIO_TOKEN as the page url token and the socket token", async () => {
+    const token = "t".repeat(32);
+    const { shell } = collected();
+
+    vi.stubEnv("FLOOR_STUDIO_TOKEN", token);
+    const { fragment, origin } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open"], shell);
+    const client = await openClient(fragment.get("socket") ?? "", { token, origin });
+
+    expect({ urlToken: fragment.get("token"), firstFrame: (await client.next()).type }).toEqual({ urlToken: token, firstFrame: "hello" });
   });
 
   it("answers the page's floor.connection with the url and token it printed", async () => {
