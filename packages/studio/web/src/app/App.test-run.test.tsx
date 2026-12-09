@@ -7,6 +7,8 @@ import { closeStudios, openPage } from "./app-page.fixtures";
 import { SLEEPS_THEN_WRITES, WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/fake-agents.fixtures";
 import { addressKey, answerInInspector, bagFileOf, chooseAnswerInInspector, cellsOf, findWaitingReview, marksOfCard, openedFolders, openStartScreen, secondClientOf, startReviewLoop, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 
+const AGENT_WORDING = "claude, model claude-sonnet-5-5, on this machine";
+
 afterEach(closeStudios);
 
 describe("App test locally", () => {
@@ -106,7 +108,7 @@ describe("App test locally", () => {
 
       const row = await screen.findByRole("row", { name: /001-write-1.*success/ });
 
-      expect(cellsOf(row)).toEqual(["001-write-1", "write", "success", "8.4 s", "$0.0421", "Open"]);
+      expect(cellsOf(row)).toEqual(["001-write-1", "write", "success", "8.4 s", "$0.0421", "Open", AGENT_WORDING]);
     });
   });
 
@@ -124,7 +126,7 @@ describe("App test locally", () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
 
-      expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", ""]);
+      expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", "", "you (form or curl)"]);
     });
   });
 
@@ -133,7 +135,7 @@ describe("App test locally", () => {
       await startReviewLoop(workspace);
       await findWaitingReview();
 
-      expect(cellsOf(await screen.findByRole("row", { name: /^Total/ }))).toEqual(["Total", "", "", "8.4 s", "$0.0421", ""]);
+      expect(cellsOf(await screen.findByRole("row", { name: /^Total/ }))).toEqual(["Total", "", "", "8.4 s", "$0.0421", "", ""]);
     });
   });
 
@@ -257,7 +259,7 @@ describe("App test locally", () => {
       const cells = cellsOf(row);
       await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
-      expect(cells).toEqual(["001-write-1", "write", "running", "", "not stated", "Open"]);
+      expect(cells).toEqual(["001-write-1", "write", "running", "", "not stated", "Open", AGENT_WORDING]);
     });
   }, 10_000);
 

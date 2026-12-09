@@ -7,7 +7,7 @@ interface VisitSelection {
   onSelectVisit: (visit: string) => void;
 }
 
-export default function VisitTable({ visits, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit }: { visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
+export default function VisitTable({ visits, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit, answers = {} }: { answers?: Record<string, string>; visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
   return (
     <table className={styles.visits}>
       <thead>
@@ -18,11 +18,12 @@ export default function VisitTable({ visits, runStatus, ending, openVisitFolder,
           <th>Time</th>
           <th>Cost</th>
           <th>Folder</th>
+          <th>Who answers</th>
         </tr>
       </thead>
       <tbody>
         {visits.map((visit) => (
-          <VisitRow key={visit.id} visit={visit} runStatus={runStatus} ending={ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+          <VisitRow key={visit.id} visit={visit} runStatus={runStatus} ending={ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} answer={answers[visit.nodeId]} />
         ))}
       </tbody>
       <tfoot>
@@ -32,7 +33,7 @@ export default function VisitTable({ visits, runStatus, ending, openVisitFolder,
   );
 }
 
-function VisitRow({ visit, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit }: { visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
+function VisitRow({ visit, answer, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit }: { answer: string | undefined; visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
   const { folder } = visit;
 
   return (
@@ -55,6 +56,7 @@ function VisitRow({ visit, runStatus, ending, openVisitFolder, selectedVisit, on
           </button>
         )}
       </td>
+      <td>{answer}</td>
     </tr>
   );
 }
@@ -69,6 +71,7 @@ function TotalRow({ visits }: { visits: TestReadResult["visits"] }) {
       <td></td>
       <td>{timeWording(total)}</td>
       <td>{costWording(total.costUsd)}</td>
+      <td></td>
       <td></td>
     </tr>
   );
