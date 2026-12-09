@@ -15,7 +15,7 @@ const actions: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields:
 const evidenceFile: StandInAction[] = [{ kind: "report", outcome: "reviewed", fields: [{ name: "evidence", kind: "file", required: true }], others: [] }];
 
 const controls = {
-  floorConnection: () => Promise.resolve({ url: floorUrl, token: "secret" }),
+  floorConnection: () => Promise.resolve({ url: floorUrl, token: "secret", envPath: "/w/.floor-studio/floor.env" }),
   reopened: () => () => undefined,
   storeBlob: () => Promise.resolve({ hash: "sha256-0" }),
   postToFloor: () => Promise.resolve({ status: 200, body: "" }),

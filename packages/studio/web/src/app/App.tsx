@@ -48,7 +48,7 @@ export default function App() {
         selectedLineId={lineId}
         inProgress={inProgressCounts(allTestRuns)}
         hrefOf={(next) => withSelection(window.location.hash, { line: next })}
-        scheme={{ pref: scheme.pref, onChoose: scheme.choose }}
+        scheme={{ pref: scheme.pref, onChoose: scheme.choose }} studio={connection}
       />
       <main className={shell.main}>
         <TopBar crumbs={trailOf(snapshot.collection, { line: lineId, test: selection.test }, allTestRuns)} actionsRef={setBarActions} />

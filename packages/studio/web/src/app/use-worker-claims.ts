@@ -5,7 +5,7 @@ import type { WorkerClaims } from "@/socket/studio-connection";
 const WORKER_POLL_MS = 2000;
 
 /** The workers that claimed from the floor, asked now and every two seconds, with the moment of the latest ask; a refused ask means none. */
-export function useWorkerClaims(controls: TestStartControls | undefined) {
+export function useWorkerClaims(controls: Pick<TestStartControls, "workers"> | undefined) {
   const [claims, setClaims] = useState<{ workers: WorkerClaims; now: number }>({ workers: [], now: Date.now() });
 
   useEffect(() => {
