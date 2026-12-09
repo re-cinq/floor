@@ -1,8 +1,8 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { createPool, migrate, type PgPool } from "./pg.js";
-import { connectionString, ensureTestDatabase } from "./pg-test-pool.js";
+import { connectionString, describeOnPostgres, ensureTestDatabase } from "./pg-test-pool.js";
 
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "slow-migrations");
 const SCHEMA = "migrate_test";
@@ -35,7 +35,7 @@ function inSchema(url: string): string {
   return target.toString();
 }
 
-describe("migrate", () => {
+describeOnPostgres("migrate",() => {
   it("applies a migration once when two pools migrate at the same moment", async () => {
     const runs = await Promise.all([migrate(poolA, FIXTURE_DIR), migrate(poolB, FIXTURE_DIR)]);
 

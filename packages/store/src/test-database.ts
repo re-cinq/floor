@@ -9,6 +9,11 @@ const HOST_HASH_LENGTH = 8;
 const SUITE_PATTERN = "[a-z]+";
 const DEFAULT_TEST_DATABASE_URL = "postgres://postgres:floor@localhost:5433/floor_test";
 
+/** Whether the suites that need Postgres run: only when FLOOR_TEST_PG=1, so a plain test run never contacts a database. */
+export function testsOnPostgres(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.FLOOR_TEST_PG === "1";
+}
+
 export function testDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const { FLOOR_TEST_SUITE: suite, FLOOR_TEST_RUN: run, FLOOR_TEST_HOST: host, VITEST_POOL_ID: worker } = env;
   const base = baseDatabaseUrl(env);

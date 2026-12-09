@@ -86,6 +86,9 @@ jobs:
         run: npm run build
 
       - name: Test
+        # The store suites run on Postgres too only when asked; CI always asks where the database is up.
+        env:
+          FLOOR_TEST_PG: ${{ matrix.entry.db && '1' || '' }}
         run: npm run test -w ${{ matrix.entry.workspace }}${{ matrix.entry.shard && format(' -- --shard={0}', matrix.entry.shard) || '' }}
 
   typecheck:
