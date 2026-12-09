@@ -319,6 +319,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **A worker's curl posts with the service token.** The plan asked for a visit token from the brief for a human visit's curl; the service token already reports any visit, so Event JSON and curl use it for every visit.
 
+**A worker's claim and a dead-letter are journal entries.** Decided 2026-12-09 over Studio listening to the floor-wide feed: claiming a run's `station_run.dispatch` journals `visit_claimed`, and dead-lettering it journals `visit_gave_up` (claimed or not), so every viewer of the run, Studio's or the deployed floor's, sees them live through the run feed. Postgres writes them by trigger, the memory store by a hook on its event queue; a dispatch whose run does not exist journals nothing.
+
 ## Known and accepted, for now
 
 - An event that starts a line with no subject starts it twice if its ack is lost after the start. A run has no dedupe key.

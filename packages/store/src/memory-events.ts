@@ -18,6 +18,8 @@ export interface MemoryEventStoreDeps {
   now: () => Date;
   /** When a run settled (null while open, undefined if unknown). */
   settledAt: (runId: string) => Date | null | undefined;
+  /** The triggers of migration 0012: told when a worker claims, or the queue dead-letters, the dispatch of a run's visit. */
+  onDispatchChanged?: (kind: "visit_claimed" | "visit_gave_up", runId: string, visitId: string) => void;
 }
 
 /** The delete in events-retention.ts: a non-internal event of a run that settled before the cutoff. */
@@ -168,6 +170,7 @@ export class MemoryEventStore implements EventQueue {
     for (const event of claimed) {
       event.claimedAt = now;
       event.claimedBy = input.claimedBy;
+      if (event.name === "station_run.dispatch" && event.runId !== null) this.deps.onDispatchChanged?.("visit_claimed", event.runId,(event.payload as { visitId: string }).visitId);
     }
 
     return structuredClone(claimed);
@@ -204,6 +207,7 @@ export class MemoryEventStore implements EventQueue {
     event.lastError = error;
     event.deadAt = this.deps.now();
     event.claimedAt = null;
+    if (event.name === "station_run.dispatch" && event.runId !== null) this.deps.onDispatchChanged?.("visit_gave_up", event.runId,(event.payload as { visitId: string }).visitId);
   }
 
   private find(id: string): FloorEvent | undefined {

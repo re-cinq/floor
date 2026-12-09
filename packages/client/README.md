@@ -74,7 +74,7 @@ There is no idle timeout, on purpose. A caught-up quiet run says nothing for min
 
 An assembly run reopened by a start by hand goes on past its `run_settled`. `run_reopened` follows it, and the watch ends only at the settling the journal ends on.
 
-One caveat for a relay: `visit_opened` and `visit_reported` carry the whole visit, `agentSettings` included, which holds the model, the prompt and the image. Filter those before they reach a browser.
+One caveat for a relay: `visit_opened`, `visit_claimed`, `visit_gave_up` and `visit_reported` carry the whole visit, `agentSettings` included, which holds the model, the prompt and the image. Filter those before they reach a browser.
 
 `runs.watchFloor(options)` follows the whole floor instead of one run. It emits `run_started` and `run_changed`, each with a run's id and nothing else. It has no cursor. The floor opens every connection with `resync`, which means "read your list again", so a watch that drops reconnects with nothing to remember. It is refused without the service token and reconnects after everything else.
 

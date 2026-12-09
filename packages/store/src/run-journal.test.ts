@@ -1,3 +1,4 @@
+import { MAX_EVENT_ATTEMPTS } from "@re-cinq/floor-assembly-lines";
 import { expect, it } from "vitest";
 import { FIXED_NOW, runScenarios, startItems } from "./assembly-run-store.fixtures.js";
 import type { JournalEntry } from "./run-journal.js";
@@ -5,7 +6,7 @@ import { describeOnEachStore, type StoreHarnessWith } from "./store-harness.fixt
 
 const EVERYTHING = 100;
 
-type Harness = StoreHarnessWith<"runs" | "definitions" | "records" | "journal">;
+type Harness = StoreHarnessWith<"runs" | "definitions" | "records" | "journal" | "journalFeed">;
 
 async function reviewStarted(harness: Harness, prUrl = "https://github.com/re-cinq/lore/pull/412"): Promise<{ runId: string; visitId: string }> {
   await runScenarios(harness).seedReviewLine();
@@ -26,6 +27,13 @@ async function twoTurnsAppended(harness: Harness, visitId: string): Promise<void
     { kind: "turn", body: {}, occurredAt: FIXED_NOW },
     { kind: "turn", body: {}, occurredAt: FIXED_NOW },
   ]);
+}
+
+async function dispatchClaimedByWorker(harness: Harness, ids: { runId: string; visitId: string }): Promise<{ id: string }> {
+  const dispatch = await harness.events().enqueue({ name: "station_run.dispatch", payload: { visitId: ids.visitId }, runId: ids.runId, tags: ["kind:agent"] });
+  await harness.events().claim({ names: ["station_run.dispatch"], tags: ["kind:agent"], limit: 1, claimedBy: "worker-1" });
+
+  return dispatch;
 }
 
 function told(entries: JournalEntry[]): string[] {
@@ -116,6 +124,77 @@ describeOnEachStore(
       expect(reported).toMatchObject({ visit: { id: visitId, report: { outcome: "failed", error: "lint failed" } } });
     });
 
+    it("tells a visit claimed by worker-1 when worker-1 claims its dispatch", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+
+      await dispatchClaimedByWorker(harness, { runId, visitId });
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed"]);
+    });
+
+    it("tells a visit given up when its claimed dispatch is dead-lettered", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+
+      const dispatch = await dispatchClaimedByWorker(harness, { runId, visitId });
+      await harness.events().deadLetter(dispatch.id, "no such station");
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed", "3 visit_gave_up"]);
+    });
+
+    it("tells a visit given up when failing its dispatch the last allowed time", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+
+      const dispatch = await dispatchClaimedByWorker(harness, { runId, visitId });
+      for (let attempt = 0; attempt < MAX_EVENT_ATTEMPTS; attempt++) await harness.events().fail(dispatch.id, "agent pod crashed");
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed", "3 visit_gave_up"]);
+    });
+
+    it("tells a visit given up only after the last allowed failure of its dispatch, not the one before", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+
+      const dispatch = await dispatchClaimedByWorker(harness, { runId, visitId });
+      for (let attempt = 0; attempt < MAX_EVENT_ATTEMPTS - 1; attempt++) await harness.events().fail(dispatch.id, "agent pod crashed");
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed"]);
+    });
+
+    it("journals nothing more for a worker offering kind:shell when the dispatch is tagged kind:agent", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+
+      await harness.events().enqueue({ name: "station_run.dispatch", payload: { visitId }, runId, tags: ["kind:agent"] });
+      await harness.events().claim({ names: ["station_run.dispatch"], tags: ["kind:shell"], limit: 1, claimedBy: "worker-1" });
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened"]);
+    });
+
+    it("journals nothing more when a run's station_run.reported event is dead-lettered", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+
+      const reported = await harness.events().enqueue({ name: "station_run.reported", payload: { visitId }, runId, tags: [] });
+      await harness.events().deadLetter(reported.id, "no such station");
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened"]);
+    });
+
+    it("journals nothing for dead-lettering the dispatch of a run that does not exist", async () => {
+      const missingRunId = "11111111-2222-3333-4444-555555555555";
+
+      const dispatch = await harness.events().enqueue({ name: "station_run.dispatch", payload: { visitId: "66666666-7777-8888-9999-000000000000" }, runId: missingRunId, tags: ["kind:agent"] });
+      await harness.events().deadLetter(dispatch.id, "no such station");
+
+      expect(await harness.journalFeed().rowsSince(missingRunId, 0, EVERYTHING)).toEqual([]);
+    });
+
+    it("journals nothing for worker-1 claiming the dispatch of a run that does not exist", async () => {
+      const missingRunId = "11111111-2222-3333-4444-555555555555";
+
+      await harness.events().enqueue({ name: "station_run.dispatch", payload: { visitId: "66666666-7777-8888-9999-000000000000" }, runId: missingRunId, tags: ["kind:agent"] });
+      await harness.events().claim({ names: ["station_run.dispatch"], tags: ["kind:agent"], limit: 1, claimedBy: "worker-1" });
+
+      expect(await harness.journalFeed().rowsSince(missingRunId, 0, EVERYTHING)).toEqual([]);
+    });
+
     it("keeps each run's numbering its own", async () => {
       const first = await reviewStarted(harness, "https://github.com/re-cinq/lore/pull/1");
       const second = await reviewStarted(harness, "https://github.com/re-cinq/lore/pull/2");
@@ -177,5 +256,5 @@ describeOnEachStore(
       expect({ first: told(first!.items), rest: told(rest!.items) }).toEqual({ first: ["1 visit_opened", "2 record"], rest: ["3 record"] });
     });
   },
-  { needs: ["runs", "definitions", "records", "journal"] },
+  { needs: ["runs", "definitions", "records", "journal", "journalFeed"] },
 );

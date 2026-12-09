@@ -126,7 +126,7 @@ export interface VisitCost {
 /** One frame of `GET /assembly-runs/:id/live`. Every frame but `unsupported` carries the `seq` to come back with. */
 export type LiveFrame =
   | { type: "record"; seq: number; visitId: string; nodeId: string; iteration: number; record: StationRunRecordView }
-  | { type: "visit_opened" | "visit_reported"; seq: number; visit: VisitView }
+  | { type: "visit_opened" | "visit_claimed" | "visit_gave_up" | "visit_reported"; seq: number; visit: VisitView }
   | { type: "run_settled" | "run_reopened"; seq: number; run: RunView }
   | { type: "caught_up"; seq: number }
   | { type: "unsupported" };

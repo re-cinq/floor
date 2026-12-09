@@ -476,6 +476,8 @@ A record's `seq` counts within one visit and one kind. A run had no single order
 |---|---|
 | `record` | a `log`, `turn`, `llm_call` or `produced` record is appended to a visit of the run |
 | `visit_opened` | a visit is opened |
+| `visit_claimed` | a worker claims the visit's `station_run.dispatch` |
+| `visit_gave_up` | that dispatch is dead-lettered: nobody will work the visit |
 | `visit_reported` | a visit's report is written |
 | `run_settled` | the run gets its `finished_at` |
 | `run_reopened` | a start by hand clears it again |
@@ -569,7 +571,7 @@ create table station_run_records (
 create table run_feed (
   run_id      uuid   not null references assembly_runs(id) on delete cascade,
   seq         bigint not null,                      -- the cursor: 1, 2, 3 with no gap, per run
-  kind        text   not null,                      -- record | visit_opened | visit_reported | run_settled | run_reopened
+  kind        text   not null,                      -- record | visit_opened | visit_claimed | visit_gave_up | visit_reported | run_settled | run_reopened
   visit_id    uuid,
   record_kind text,
   record_seq  int,
