@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { floorRunStateOf } from "./floor-run-state.js";
+import type { FloorEventView } from "@re-cinq/floor-contracts";
+import { dispatchOf, floorRunStateOf } from "./floor-run-state.js";
 import { FOLDER, runView, visitView } from "./floor-run-state.fixtures.js";
 import type { VisitState } from "./test-visit.js";
 import { humanApprovalLine, reviewLoopLine, serviceLine } from "./test-run.fixtures.js";
@@ -235,5 +236,54 @@ describe("floorRunStateOf", () => {
         { name: "draft", kind: "file", ref: "blob-9f2", by: "0001-write-1" },
       ],
     });
+  });
+});
+
+const queuedAt = "2026-12-05T10:00:02.000Z";
+const dispatchEvent = (overrides: Partial<FloorEventView> = {}): FloorEventView => ({
+  id: "event-1",
+  name: "station_run.dispatch",
+  payload: { visitId: "visit-1" },
+  dedupeKey: null,
+  tags: ["station:builder"],
+  runId: "run-1",
+  availableAt: queuedAt,
+  createdAt: queuedAt,
+  claimedAt: null,
+  claimedBy: null,
+  ackedAt: null,
+  attempts: 0,
+  lastError: null,
+  deadAt: null,
+  droppedAt: null,
+  ...overrides,
+});
+
+describe("dispatchOf", () => {
+  it("is just the tag for a dispatch nobody claimed", () => {
+    expect(dispatchOf(dispatchEvent())).toEqual({ tag: "station:builder" });
+  });
+
+  it("names the station tag among the event's tags", () => {
+    expect(dispatchOf(dispatchEvent({ tags: ["urgent", "station:builder"] }))).toEqual({ tag: "station:builder" });
+  });
+
+  it("falls back to the first tag when none starts with station:", () => {
+    expect(dispatchOf(dispatchEvent({ tags: ["urgent", "other"] }))).toEqual({ tag: "urgent" });
+  });
+
+  it("adds who claimed it and when once claimed", () => {
+    expect(dispatchOf(dispatchEvent({ claimedBy: "worker-7", claimedAt: queuedAt }))).toEqual({ tag: "station:builder", claimedBy: "worker-7", claimedAt: queuedAt });
+  });
+
+  it("gives up with the last error once dead-lettered", () => {
+    expect(dispatchOf(dispatchEvent({ deadAt: queuedAt, lastError: "no builder can run this" }))).toEqual({ tag: "station:builder", gaveUp: "no builder can run this" });
+  });
+
+  it.each([
+    { case: "a failed attempt still queued", overrides: { lastError: "boom" } },
+    { case: "a dead-letter without an error", overrides: { deadAt: queuedAt } },
+  ])("does not give up for $case", ({ overrides }) => {
+    expect(dispatchOf(dispatchEvent(overrides))).toEqual({ tag: "station:builder" });
   });
 });

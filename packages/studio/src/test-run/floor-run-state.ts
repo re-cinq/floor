@@ -1,13 +1,13 @@
 // The floor's view of a run, its bag and its visits, as the TestRunState Studio's page reads.
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { CostedVisit } from "@re-cinq/floor-client";
-import type { Item, RunView, VisitCost } from "@re-cinq/floor-contracts";
+import type { FloorEventView, Item, RunView, VisitCost } from "@re-cinq/floor-contracts";
 import { visitFolderName } from "./folder-names.js";
 import { entriesOfBag } from "./run-bag.js";
 import { isWaiting, waitingActionsOf } from "./stand-in-actions.js";
 import { nodeAt, type TestLine } from "./test-line.js";
 import type { TestRunEnding, TestRunState } from "./test-run-state.js";
-import type { VisitState } from "./test-visit.js";
+import type { Dispatch, VisitState } from "./test-visit.js";
 import { visitKindOf } from "./visit-kind.js";
 
 interface FloorRun {
@@ -63,6 +63,18 @@ function endingOf(outcome: string, reason: string | null): TestRunEnding {
   enforce(ending, `the run settled with the outcome ${outcome}, which Studio does not know`);
 
   return { outcome: ending, ...(reason === null ? {} : { reason }) };
+}
+
+/** What the floor's station_run.dispatch event says about its visit's wait on the queue. */
+export function dispatchOf(event: FloorEventView): Dispatch {
+  const tag = event.tags.find((candidate) => candidate.startsWith("station:")) ?? event.tags[0];
+
+  return {
+    tag,
+    ...(event.claimedBy === null ? {} : { claimedBy: event.claimedBy }),
+    ...(event.claimedAt === null ? {} : { claimedAt: event.claimedAt }),
+    ...(event.deadAt === null || event.lastError === null ? {} : { gaveUp: event.lastError }),
+  };
 }
 
 function visitStateOf(line: TestLine, visit: CostedVisit): VisitState {
