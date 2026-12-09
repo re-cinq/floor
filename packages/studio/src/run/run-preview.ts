@@ -19,6 +19,8 @@ export interface RunPreviewInput {
   fixture: Readonly<Record<string, string>>;
   folder: string;
   permission: Permission;
+  /** The launcher that would run the model, named when it is not this machine. */
+  launcherName?: string;
 }
 
 export interface RunPreview {
@@ -34,11 +36,11 @@ export interface RunPreview {
 /** The pod's `/workspace` in the prompt's own text, pointed at the picked folder as written, as the parameters already are. */
 const POD_WORKSPACE = /\/workspace(?![\w-])/;
 
-export function runPreview({ station, prompt, settings, fixture, folder, permission }: RunPreviewInput): RunPreview {
+export function runPreview({ station, prompt, settings, fixture, folder, permission, launcherName }: RunPreviewInput): RunPreview {
   const { parameters, copies, links, missing } = workspaceOf({ station, fixture, folder });
   const rendered = prompt.split(POD_WORKSPACE).map((piece) => renderPrompt(piece, parameters)).join(folder);
   const vendor = vendorOf(settings.model ?? "");
-  const unrunnable = runnableVendors.includes(vendor) ? [] : [unrunnableBlocker(settings.model ?? "", vendor)];
+  const unrunnable = runnableVendors.includes(vendor) ? [] : [unrunnableBlocker(String(settings.model), vendor, launcherName)];
   const command = unrunnable.length ? [] : agentCommand({ vendor, settings: commandSettingsOf(settings), permission });
 
   return { prompt: rendered, command, copies, links, env: agentEnvOf(settings), blockers: [...missing.map((name) => `"${name}" has no value`), ...outsideFolderBlockers(station, folder), ...unrunnable, ...relativeFolderBlockers(folder)] };
@@ -68,7 +70,9 @@ function relativeFolderBlockers(folder: string): string[] {
   return isAbsolute(folder) ? [] : [`the folder must be an absolute path: ${folder}`];
 }
 
-function unrunnableBlocker(model: string, vendor: string): string {
+function unrunnableBlocker(model: string, vendor: string, launcherName?: string): string {
+  if (launcherName) return `${model} runs through ${launcherName}; use Test locally to run it`;
+
   return `the studio runs ${runnableVendors.join(" and ")} agents; ${model} is a ${vendor} model`;
 }
 

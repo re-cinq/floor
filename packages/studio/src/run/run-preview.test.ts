@@ -118,4 +118,11 @@ describe("runPreview", () => {
       blockers: ["the studio runs claude and codex agents; gemini-2.5-pro is a gemini model"],
     });
   });
+
+  it("blocks with 'gemini-2.5-pro runs through gemini on a test box; use Test locally to run it' when that launcher is registered", () => {
+    expect(runPreview(previewInput({ settings: { model: "gemini-2.5-pro" }, fixture: { ticket: "ENG-1" }, launcherName: "gemini on a test box" }))).toMatchObject({
+      command: [],
+      blockers: ["gemini-2.5-pro runs through gemini on a test box; use Test locally to run it"],
+    });
+  });
 });
