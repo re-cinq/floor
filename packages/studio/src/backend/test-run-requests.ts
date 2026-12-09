@@ -26,7 +26,7 @@ import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } f
 import type { TestLine } from "../test-run/test-line.js";
 import { replayFloorTestRun, startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
 import { replayTestRun } from "./test-run-replay.js";
-import { startTestRun, type TestRunSession } from "./test-run-session.js";
+import { type TestRunSession } from "./test-run-session.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
 import { cancelFloorRun, floorClientOf } from "./floor-client.js";
 import { answeredVisitsOf, type SentEvent } from "../test-run/event-answer.js";
@@ -60,13 +60,9 @@ export const testStartHandler: Handler<TestStartRequest> = {
 async function startedRun(context: StudioContext, start: FloorTestStart): Promise<{ run: string; folder: string }> {
   const { floorConnection, embeddedFloor } = context;
 
-  if (floorConnection && embeddedFloor) return startFloorTestRun(context, floorConnection, start);
-  const { line: lineId, ...rest } = start;
-  const session = await startTestRun(context, { collectionDir: context.collectionDir, lineId, ...rest });
+  enforce(floorConnection && embeddedFloor, "the floor is not running");
 
-  context.testRuns.set(session.id, session);
-
-  return { run: session.id, folder: session.state().folder };
+  return startFloorTestRun(context, floorConnection, start);
 }
 
 export const testReplayHandler: Handler<TestReplayRequest> = {

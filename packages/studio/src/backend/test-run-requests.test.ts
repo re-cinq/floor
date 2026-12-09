@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeStarted } from "../shell/studio-command.fixtures.js";
-import { answerOf, embeddedPage } from "../shell/studio-command-floor-test-start.fixtures.js";
+import { KEYED_SERVICE_COLLECTION, answerOf, embeddedPage, emptyWorkspace, foldersIn } from "../shell/studio-command-floor-test-start.fixtures.js";
+import { recordingClient } from "../shell/studio-command.fixtures.js";
+import { closeStartedStudios, collectionOnDisk, openClient, startedStudio } from "./studio.fixtures.js";
 import { PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
 
 const TEST_TIMEOUT_MS = 15000;
 
 afterEach(async () => {
   await closeStarted([]);
+  await closeStartedStudios();
   vi.unstubAllEnvs();
 });
 
@@ -65,5 +68,24 @@ describe("a test run the studio does not have", () => {
     client.send(request);
 
     expect(await answerOf(client, "q1")).toEqual("refused: there is no test run no-such-run");
+  }, TEST_TIMEOUT_MS);
+});
+
+describe("test.start on a Studio that serves no floor", () => {
+  it("refuses test.start with the floor is not running and makes no run folder when Studio serves no floor", async () => {
+    const studio = await startedStudio({ dir: collectionOnDisk(KEYED_SERVICE_COLLECTION), origins: [] });
+    const client = recordingClient(await openClient(studio.url, { token: studio.token }));
+    const workspace = emptyWorkspace();
+
+    await client.next();
+    client.send({ id: "t1", type: "test.start", line: "service-line", workspace, entered: { ticket: "T-1" }, permission: "acceptEdits" });
+    const refusal = await answerOf(client, "t1");
+    client.send({ id: "l1", type: "test.list" });
+
+    expect({ refusal, folders: foldersIn(workspace), listed: await answerOf(client, "l1") }).toEqual({
+      refusal: "refused: the floor is not running",
+      folders: [],
+      listed: [],
+    });
   }, TEST_TIMEOUT_MS);
 });
