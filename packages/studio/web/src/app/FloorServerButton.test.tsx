@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import FloorServerButton from "./FloorServerButton";
@@ -62,5 +62,13 @@ describe("FloorServerButton", () => {
     await user.click(screen.getByRole("button", { name: "Copy export FLOOR_SERVICE_TOKEN" }));
 
     expect(await navigator.clipboard.readText()).toBe("export FLOOR_SERVICE_TOKEN=secret");
+  });
+
+  it("removes the Floor server dialog when it is cancelled", async () => {
+    await openDialog();
+
+    fireEvent(screen.getByRole("dialog", { name: "Floor server" }), new Event("cancel", { cancelable: true }));
+
+    expect(screen.queryByRole("dialog", { name: "Floor server" })).toBeNull();
   });
 });

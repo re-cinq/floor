@@ -19,7 +19,7 @@ async function openFloorServerDialog() {
 
 describe("App sidebar floor server button on the embedded floor", () => {
   it("shows the FLOOR_API_URL export, the floor.env path of the collection and the station builder", async () => {
-    const { dir } = await openPage([...SERVICE_LINE_COLLECTION], { realFloor: true });
+    const { dir } = await openPage([...SERVICE_LINE_COLLECTION]);
 
     const dialog = await openFloorServerDialog();
 
@@ -44,7 +44,7 @@ describe("App sidebar floor server button on a served floor of url http://127.0.
 
 describe("App sidebar floor server button when no floor is served", () => {
   it("shows the reason the test floor is not running as an alert", async () => {
-    await openPage([...SERVICE_LINE_COLLECTION]);
+    await openPage([...SERVICE_LINE_COLLECTION], { floor: null });
 
     const dialog = await openFloorServerDialog();
 
@@ -57,7 +57,7 @@ describe("App sidebar floor server button when the floor is served after the ref
     const relay = await startSocketRelay();
 
     try {
-      const { studio } = await openPage([...SERVICE_LINE_COLLECTION], { socketOf: relay.through });
+      const { studio } = await openPage([...SERVICE_LINE_COLLECTION], { floor: null, socketOf: relay.through });
       const dialog = await openFloorServerDialog();
       await within(dialog).findByText("the test floor is not running");
 

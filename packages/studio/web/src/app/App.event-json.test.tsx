@@ -64,10 +64,11 @@ describe("App waiting visit answer with its Event JSON", () => {
       await startServiceLine(workspace);
       const text = await openEventJson();
       const { visitId } = JSON.parse(text).payload;
-      const exportLine = await screen.findByText(/export FLOOR_API_URL=/);
-      const url = exportLine.textContent.replace("export FLOOR_API_URL=", "");
       const steps = screen.getByRole("list", { name: "Worker steps" });
       const stepTexts = within(steps).getAllByRole("listitem").map((step) => step.textContent);
+      await userEvent.click(screen.getByRole("button", { name: /^floor server/ }));
+      const exportLine = await within(await screen.findByRole("dialog", { name: "Floor server" })).findByText(/export FLOOR_API_URL=/);
+      const url = exportLine.textContent.replace("export FLOOR_API_URL=", "");
 
       expect(stepTexts).toEqual([
         expect.stringContaining(`GET ${url}/station-runs/${visitId}/brief`),

@@ -4,7 +4,6 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
-import { startServiceLine, withScratchWorkspace as withServiceWorkspace } from "./service-run-page.fixtures";
 import { answerInInspector, cellsOf, findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
@@ -53,16 +52,6 @@ describe("App test run waiting visit", () => {
       await answerInInspector("changes_requested", { review_feedback: "tighter" });
 
       expect(await screen.findByRole("row", { name: /004-review-2.*waiting/ })).toBeTruthy();
-    });
-  }, 20_000);
-
-  it("puts the visits table before the test floor panel while 001-build-1 waits", async () => {
-    await withServiceWorkspace(async (workspace) => {
-      await startServiceLine(workspace);
-      const visitRow = await screen.findByRole("row", { name: /^001-build-1/ });
-      const panel = await screen.findByRole("region", { name: "Test floor" });
-
-      expect(Boolean(panel.compareDocumentPosition(visitRow) & Node.DOCUMENT_POSITION_PRECEDING)).toBe(true);
     });
   }, 20_000);
 
