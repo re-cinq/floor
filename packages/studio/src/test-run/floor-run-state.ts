@@ -7,7 +7,7 @@ import { visitFolderName } from "./folder-names.js";
 import { entriesOfBag } from "./run-bag.js";
 import { isWaiting, waitingActionsOf } from "./stand-in-actions.js";
 import { nodeAt, type TestLine } from "./test-line.js";
-import type { TestRunEnding, TestRunState } from "./test-run-state.js";
+import type { BagEntry, TestRunEnding, TestRunState } from "./test-run-state.js";
 import type { Dispatch, VisitState } from "./test-visit.js";
 import { visitKindOf } from "./visit-kind.js";
 
@@ -33,7 +33,7 @@ export function startingFloorRunState({ line, folder }: Pick<FloorRun, "line" | 
   return { folder, lineId: line.id, status: "running", visits: [], actions: {} };
 }
 
-export function floorRunStateOf({ run, bag, visits: views, line, folder, copied = [] }: FloorRun): TestRunState {
+export function floorRunStateOf({ run, bag, visits: views, line, folder, copied = [] }: FloorRun): TestRunState & { bag: BagEntry[] } {
   const visits = views.map((view, position) => ({
     ...visitStateOf(line, folder, view),
     label: visitFolderName(copied.length + position + 1, view.nodeId, view.iteration + copied.filter(({ nodeId }) => nodeId === view.nodeId).length),

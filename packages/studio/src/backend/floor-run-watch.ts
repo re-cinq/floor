@@ -86,7 +86,7 @@ async function readState(client: FloorClient, { runId, line, folder, copied = []
 
   const state = floorRunStateOf({ run: found.run, bag: found.bag, visits, line, folder, copied });
 
-  const sized = state.bag ? { ...state, bag: await withBlobSizes(client, state.bag) } : state;
+  const sized = { ...state, bag: await withBlobSizes(client, state.bag) };
 
   return { ...sized, visits: sized.visits.map((visit) => withDispatch(visit, dispatches.get(visit.id))) };
 }
@@ -100,7 +100,7 @@ async function dispatchesOf(client: FloorClient, runId: string): Promise<Map<str
   let since: string | undefined;
 
   do {
-    const page = await client.events.feed({ run: runId, name: "station_run.dispatch", ...(since ? { since } : {}) });
+    const page = await client.events.feed({ run: runId, name: "station_run.dispatch", since });
 
     page.items.forEach((event) => dispatches.set((event.payload as { visitId: string }).visitId, dispatchOf(event)));
 
