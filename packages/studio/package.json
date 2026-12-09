@@ -52,12 +52,12 @@
     "dev:web": "vite --config web/vite.config.ts"
   },
   "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@hapi/hapi": "21.4.10",
     "@re-cinq/floor-assembly-lines": "*",
     "@re-cinq/floor-contracts": "*",
     "@re-cinq/floor-graph": "*",
     "@re-cinq/floor-pipeline": "*",
-    "@hapi/boom": "^10.0.1",
-    "@hapi/hapi": "21.4.10",
     "cron-parser": "^5.10.1",
     "pg": "^8.23.0",
     "ws": "^8.22.0",
@@ -81,6 +81,8 @@
     "jsdom": "^31.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.0.0"
