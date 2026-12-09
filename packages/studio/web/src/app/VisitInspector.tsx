@@ -110,13 +110,10 @@ function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeL
 
   const { detail } = answer;
   const onFloor = visit.floorVisitId !== undefined;
-  const tabs: InspectorTab[] = ["What went in"];
-  if (detail.prompt !== undefined) tabs.push("Prompt");
-  if (detail.transcript !== undefined || visit.kind === "agent") tabs.push("Transcript");
-  tabs.push("What came out");
+  const tabs = visitTabsOf(detail, visit);
   const wentIn = <GivenPanel given={detail.given} replayInputs={replayInputsOf(visit, onRunAgain, controls)} />;
   const prompt = detail.prompt !== undefined && <VisitPrompt text={detail.prompt} cut={detail.promptCut} onFloor={onFloor} />;
-  const transcript = detail.transcript === undefined ? <p>No turns yet.</p> : <VisitTranscript lines={detail.transcript} cut={detail.transcriptCut} onFloor={onFloor} />;
+  const transcript = <TranscriptPanel lines={detail.transcript} cut={detail.transcriptCut} onFloor={onFloor} />;
   const cameOut = <OutcomePane line={line} run={run} controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} openFile={controls?.openFile} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} storedFiles={answer.detail.produced ?? []} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
 
   return (
@@ -124,6 +121,21 @@ function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeL
       <InspectorTabs keepMounted tabs={tabs} tabChoice={tabChoice} panels={{ "What went in": wentIn, Prompt: prompt, Transcript: transcript, "What came out": cameOut }} />
     </div>
   );
+}
+
+function visitTabsOf(detail: VisitDetail, visit: VisitRow): InspectorTab[] {
+  const tabs: InspectorTab[] = ["What went in"];
+  if (detail.prompt !== undefined) tabs.push("Prompt");
+  if (detail.transcript !== undefined || visit.kind === "agent") tabs.push("Transcript");
+  tabs.push("What came out");
+
+  return tabs;
+}
+
+function TranscriptPanel({ lines, cut, onFloor }: { lines: VisitDetail["transcript"]; cut: VisitDetail["transcriptCut"]; onFloor: boolean }) {
+  if (lines === undefined) return <p>No turns yet.</p>;
+
+  return <VisitTranscript lines={lines} cut={cut} onFloor={onFloor} />;
 }
 
 function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): Replaying | undefined {
