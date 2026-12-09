@@ -1,18 +1,18 @@
 import { useId, useState } from "react";
 import { answerOfEventText, type EventCheck, curlOf, eventTextOf, exampleActionOf, exampleEventOf, floorAnswerOf, outputsOf } from "./event-json";
 import type { Produced, ReportField, StandInAction } from "./stand-in-report";
-import { useFloorConnection, type TestFloorControls } from "./use-floor-connection";
+import { useFloorConnection, type FloorControls } from "./use-floor-connection";
 import type { Answer } from "./use-answer";
 import type { TestRunControls } from "./use-test-run";
 import { blobSourcesOf, useBlobHashes } from "./use-blob-hashes";
 import JsonEditor from "./JsonEditor";
 import styles from "./line.module.css";
 
-type EventJsonControls = TestFloorControls & Pick<TestRunControls, "postToFloor" | "storeBlob">;
+type EventJsonControls = FloorControls & Pick<TestRunControls, "postToFloor" | "storeBlob">;
 
 interface WorkerAnswerProps {
   controls: EventJsonControls | undefined;
-  floorVisitId: string | undefined;
+  floorVisitId: string;
   actions: StandInAction[];
   answer: Answer;
   nodeId: string;
@@ -27,12 +27,9 @@ export default function WorkerAnswer({ controls, floorVisitId, actions, answer, 
   return (
     <section className={styles.workerAnswer} aria-labelledby={headingId}>
       <h3 id={headingId}>As the worker sends it</h3>
-      {floorVisitId === undefined ? <p>Waiting for the test floor to queue this visit.</p> : (
-        <>
-          <WorkerSteps floorUrl={floorUrl} floorVisitId={floorVisitId} />
-          <EventJsonEditor controls={controls} floorUrl={floorUrl} floorVisitId={floorVisitId} actions={actions} answer={answer} check={{ nodeId, stationId, actions }} />
-        </>
-      )}
+      <WorkerSteps floorUrl={floorUrl} floorVisitId={floorVisitId} />
+      <EventJsonEditor controls={controls} floorUrl={floorUrl} floorVisitId={floorVisitId} actions={actions} answer={answer} check={{ nodeId, stationId, actions }} />
+
     </section>
   );
 }

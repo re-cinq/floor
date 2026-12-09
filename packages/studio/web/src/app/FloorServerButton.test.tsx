@@ -25,9 +25,9 @@ async function openDialog(props: Partial<ComponentProps<typeof FloorServerButton
 
 describe("FloorServerButton", () => {
   it("shows the refusal as an alert and no export lines when floor.connection is refused", async () => {
-    await openDialog({ floorConnection: "the test floor is not running" });
+    await openDialog({ floorConnection: "the floor is not running" });
 
-    expect({ alert: screen.getByRole("alert").textContent, exports: screen.queryAllByText(/^export FLOOR_/).length }).toEqual({ alert: "the test floor is not running", exports: 0 });
+    expect({ alert: screen.getByRole("alert").textContent, exports: screen.queryAllByText(/^export FLOOR_/).length }).toEqual({ alert: "the floor is not running", exports: 0 });
   });
 
   it("names the button no worker connected and lists builder as no worker yet when nobody claimed", async () => {

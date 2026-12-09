@@ -3,7 +3,7 @@ import { isAbsolute } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { z } from "zod";
 import type { Request } from "../protocol.js";
-import { postToTestFloor } from "./post-to-test-floor.js";
+import { postToEmbeddedFloor } from "./post-to-embedded-floor.js";
 import type { Handler } from "./requests.js";
 
 const storedBlob = z.object({ hash: z.string() });
@@ -23,9 +23,9 @@ async function bytesOf({ source }: FloorBlobRequest): Promise<Buffer> {
 export const floorBlobHandler: Handler<FloorBlobRequest> = {
   type: "floor.blob",
   async handle({ floorConnection }, request) {
-    const response = await postToTestFloor(floorConnection, "/blobs", new Uint8Array(await bytesOf(request)), "application/octet-stream");
+    const response = await postToEmbeddedFloor(floorConnection, "/blobs", new Uint8Array(await bytesOf(request)), "application/octet-stream");
     const answer = await response.text();
-    enforce(response.ok, `the test floor refused the blob: ${response.status} ${answer}`);
+    enforce(response.ok, `the floor refused the blob: ${response.status} ${answer}`);
 
     return storedBlob.parse(JSON.parse(answer));
   },

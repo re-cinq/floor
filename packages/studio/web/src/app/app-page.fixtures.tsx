@@ -2,11 +2,13 @@ import { randomBytes } from "node:crypto";
 import { delimiter, join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import type { ClaimedEvent } from "@re-cinq/floor-contracts";
 import { createFloorClient, serviceToken as asServiceToken, type FloorClient } from "@re-cinq/floor-client";
 import { WORKER_COLLECTION } from "../../../src/backend/collection-view.fixtures";
 import { isExecutable } from "../../../src/backend/host-cli";
+import { isolateConfigHome } from "../../../src/backend/config-home.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { startStudio, type Studio } from "../../../src/backend/start-studio";
 import { startEmbeddedAgents } from "../../../src/backend/embedded-agents";
@@ -23,6 +25,7 @@ const HOST_PATH = process.env.PATH;
 export async function closeStudios(): Promise<void> {
   await Promise.all(running.splice(0).map(closeStudio));
   process.env.PATH = HOST_PATH;
+  vi.unstubAllEnvs();
   window.location.hash = "";
 }
 
@@ -54,6 +57,8 @@ interface PageOptions {
 export async function openPage(files: CollectionFile[], options: PageOptions = {}): Promise<OpenedPage> {
   const dir = options.dir ?? collectionOnDisk(files);
   const runEnv = options.runEnv ?? { PATH: pathWithoutGh() };
+
+  isolateConfigHome();
   const studio = await startStudio({ dir, port: 0, hostKeys: [], origins: [], runEnv, openFolder: options.openFolder, watchDebounceMs: options.watchDebounceMs });
 
   running.push(studio);

@@ -10,7 +10,7 @@ export type FloorConnectionRequest = Extract<Request, { type: "floor.connection"
 export const floorConnectionHandler: Handler<FloorConnectionRequest> = {
   type: "floor.connection",
   async handle({ floorConnection, collectionDir }) {
-    enforce(floorConnection, "the test floor is not running");
+    enforce(floorConnection, "the floor is not running");
 
     return { ...floorConnection, envPath: join(collectionDir, STORE_FOLDER, FLOOR_ENV_FILE) };
   },

@@ -43,12 +43,12 @@ describe("App sidebar floor server button on a served floor of url http://127.0.
 });
 
 describe("App sidebar floor server button when no floor is served", () => {
-  it("shows the reason the test floor is not running as an alert", async () => {
+  it("shows the reason the floor is not running as an alert", async () => {
     await openPage([...SERVICE_LINE_COLLECTION], { floor: null });
 
     const dialog = await openFloorServerDialog();
 
-    expect((await within(dialog).findByRole("alert")).textContent).toBe("the test floor is not running");
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("the floor is not running");
   });
 });
 
@@ -59,7 +59,7 @@ describe("App sidebar floor server button when the floor is served after the ref
     try {
       const { studio } = await openPage([...SERVICE_LINE_COLLECTION], { floor: null, socketOf: relay.through });
       const dialog = await openFloorServerDialog();
-      await within(dialog).findByText("the test floor is not running");
+      await within(dialog).findByText("the floor is not running");
 
       await studio.serveFloor({ ...FLOOR, onWarning: () => undefined });
       relay.cut();

@@ -8,7 +8,7 @@ export type FloorWorkersRequest = Extract<Request, { type: "floor.workers" }>;
 export const floorWorkersHandler: Handler<FloorWorkersRequest> = {
   type: "floor.workers",
   async handle({ floorConnection }) {
-    enforce(floorConnection, "the test floor is not running");
+    enforce(floorConnection, "the floor is not running");
 
     return floorClientOf(floorConnection).workers.list();
   },

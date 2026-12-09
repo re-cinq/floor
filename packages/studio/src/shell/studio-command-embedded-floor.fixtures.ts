@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { installFakeClaude, waitFor } from "../backend/embedded-agents.fixtures.js";
 import { AGENT_STATION_BODY } from "../backend/embedded-floor.fixtures.js";
 import { STORE_FOLDER } from "../backend/store-folder.js";
+import { isolateConfigHome } from "../backend/config-home.fixtures.js";
 import { collectionOnDisk } from "../backend/studio.fixtures.js";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { closeServer, listenOnLoopback } from "./loopback-server.js";
@@ -52,6 +53,8 @@ export function waitForLingeringClaude(dir: string): Promise<void> {
 
 export async function startedEmbedded(dir: string = collectionOnDisk(WORKER_COLLECTION), extraArguments: string[] = []) {
   const { err, shell } = collected();
+
+  isolateConfigHome();
   const started = await startedStudio([dir, ...EMBEDDED_ARGUMENTS, ...extraArguments], shell);
 
   return { ...started, dir, err };

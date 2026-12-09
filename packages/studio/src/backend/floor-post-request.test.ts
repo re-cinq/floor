@@ -46,10 +46,10 @@ describe("floor.post", () => {
     expect(await postAnswer("p1", reportText("success"))).toMatchObject({ id: "p1", type: "result", result: { status: 201 } });
   });
 
-  it("refuses with the test floor is not running when the context has no floor connection", async () => {
+  it("refuses with the floor is not running when the context has no floor connection", async () => {
     const answer = await answerFrame(JSON.stringify({ id: "p2", type: "floor.post", text: "{}" }), IDLE_CONTEXT);
 
-    expect(answer).toEqual({ id: "p2", type: "refused", reason: "the test floor is not running" });
+    expect(answer).toEqual({ id: "p2", type: "refused", reason: "the floor is not running" });
   });
 
   it("answers a 400 invalid JSON result when the text is not JSON", async () => {
@@ -61,7 +61,7 @@ describe("floor.post", () => {
     const closedUrl = closing.url;
     await closing.stop();
 
-    expect(await postAnswer("p6", "{}", closedUrl)).toEqual({ id: "p6", type: "refused", reason: `cannot reach the test floor at ${closedUrl}: fetch failed` });
+    expect(await postAnswer("p6", "{}", closedUrl)).toEqual({ id: "p6", type: "refused", reason: `cannot reach the floor at ${closedUrl}: fetch failed` });
   });
 
   it("refuses with the abort message when the floor accepts the connection and never answers", async () => {
@@ -71,7 +71,7 @@ describe("floor.post", () => {
     const answer = await answerFrame(JSON.stringify({ id: "p7", type: "floor.post", text: "{}" }), { ...IDLE_CONTEXT, floorConnection: { url: silentUrl, token: SERVICE_TOKEN, timeoutMs: 50 } });
     await closeServer(silentFloor);
 
-    expect(answer).toEqual({ id: "p7", type: "refused", reason: `cannot reach the test floor at ${silentUrl}: The operation was aborted due to timeout` });
+    expect(answer).toEqual({ id: "p7", type: "refused", reason: `cannot reach the floor at ${silentUrl}: The operation was aborted due to timeout` });
   }, 1000);
 
   it("refuses the frame when its text is not a string", async () => {

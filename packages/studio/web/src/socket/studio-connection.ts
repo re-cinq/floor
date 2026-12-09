@@ -165,18 +165,18 @@ export class StudioConnection {
     return this.ask("test.last", { line });
   }
 
-  /** Asks where the test floor listens and the token that opens it. */
+  /** Asks where the floor listens and the token that opens it. */
   floorConnection(): Promise<FloorConnection> { return this.ask("floor.connection"); }
 
-  /** Asks which workers have claimed work from the test floor, and when last. */
+  /** Asks which workers have claimed work from the floor, and when last. */
   floorWorkers(): Promise<WorkerClaims> { return this.ask("floor.workers"); }
 
-  /** Sends event text to the test floor as a worker would and returns its answer. */
+  /** Sends event text to the floor as a worker would and returns its answer. */
   postToFloor(text: string): Promise<FloorAnswer> {
     return this.ask("floor.post", { text });
   }
 
-  /** Stores pasted text or a file on the test floor and answers the blob's hash. */
+  /** Stores pasted text or a file on the floor and answers the blob's hash. */
   storeBlob(source: BlobSource): Promise<StoredBlob> {
     return this.ask("floor.blob", { source });
   }

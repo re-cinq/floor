@@ -9,7 +9,7 @@ export interface RunArguments {
   dir: string;
   /** The backend's socket port; 0 picks a free one. */
   port: number;
-  /** The local test floor's socket port; 0 picks a free one. */
+  /** The embedded floor's socket port; 0 picks a free one. */
   floorPort: number;
   hostKeys: string[];
   open: boolean;
