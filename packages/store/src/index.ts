@@ -12,7 +12,7 @@ export { backoffMs } from "@re-cinq/floor-assembly-lines";
 export { EVENT_RETENTION_MS } from "./events-retention.js";
 export { DatabaseProbe, PROBE_TIMEOUT_MS, type ReadinessProbe } from "./database-probe.js";
 export { acquireLease, type Lease } from "./lease.js";
-export { openTestPool, testDatabaseUrl } from "./test-database.js";
+export { openTestPool, staleTestDatabases, testDatabaseUrl, testDatabasesSetup } from "./test-database.js";
 export { FAN_STATIONS, Refusal, VisitAlreadyOpen, enforce, fanLine, validateLine, type KnownDefinitions } from "@re-cinq/floor-assembly-lines";
 export { InvalidStart } from "./start-args.js";
 export { canonicalRepo } from "./repo-name.js";

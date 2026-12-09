@@ -70,7 +70,7 @@ The CLIs use your own login, so no secret is set up. `packages/agent-runner/READ
 | `scripts/walk-gemini.sh` | the same walk on a Gemini model, with a gcloud login and no API key. A relay on this machine asks Vertex AI as you, and the pod holds a key for that walk alone |
 | `scripts/walk-git.sh` | walks a run whose station writes to a repository. git in the pod asks the floor for its credential |
 
-Setup pins a kubeconfig to the minikube context, so neither it nor the cluster agent can act on whatever cluster `kubectl` points at. The test suites run in their own database, `floor_test`. They truncate their tables, which would delete a running floor's runs from under it.
+Setup pins a kubeconfig to the minikube context, so neither it nor the cluster agent can act on whatever cluster `kubectl` points at. The store and api test suites run in databases of their own, one per vitest worker, dropped when the run ends. They truncate their tables, which would delete a running floor's runs from under it.
 
 ## Alternatives considered
 

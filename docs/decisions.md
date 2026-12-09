@@ -297,6 +297,10 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **The private packages stay private, and Studio bundles them.** Decided 2026-12-05 over publishing them: `@floor/agent-runner`, `@floor/api` and `@floor/store` are bundled into Studio's build, the published Studio carries no `@floor/*` dependency, and `scripts/check-pack-list.mjs` refuses a public package that depends on or imports a private one. What the bundled code imports from npm (`@hapi/hapi`, `@hapi/boom`, `cron-parser`, `pg`) becomes Studio's own dependency. `pg` is installed and never connected to: the store's entry imports it, and the embedded floor Studio ships runs on the in-memory stores.
 
+## Test databases
+
+**Each vitest worker of the store and api suites gets a database of its own, and the name carries a hash of the host.** Decided 2026-12-08 (#308). The run that created a database drops it at its end, and the next run on the same host drops those whose vitest process is gone, so a crash leaves them only until then. The host part keeps one machine from dropping the live databases of another machine's run that happens to share a pid. The cost: a database left by a host that never runs again, such as a CI runner, stays on that server. CI runs its own throwaway Postgres, so only a shared developer server could collect them, and they can be dropped by hand.
+
 ## Studio on the embedded floor
 
 **Studio runs test runs on the real floor, embedded, not on a copy.** Decided 2026-12-04: `floor-studio` starts `apps/api` on the in-memory stores with a snapshot in `.floor-studio/floor-state.json`, and the local agents beside it. It is the default since 2026-12-08; `--embedded-floor` is still accepted and changes nothing. Studio's own test floor and run engine are being deleted.

@@ -52,7 +52,7 @@ FLOOR_SERVICE_TOKEN=dev FLOOR_VISIT_TOKEN_SECRET=dev npm start -w @floor/api
 
 ## Testing
 
-The tests use real Postgres and a real hapi server through `server.inject()`. `test-server.ts` builds one server per test file, migrated once and truncated between tests. They use the same container as the rest of the workspace, in its own `floor_test` database (`FLOOR_TEST_DATABASE_URL` overrides it), so a suite never truncates the tables of a floor you have running.
+The tests use real Postgres and a real hapi server through `server.inject()`. `test-server.ts` builds one server per test file, migrated once and truncated between tests. They use the same container as the rest of the workspace, in a database of their own per vitest worker (see the store's README), so a suite never truncates the tables of a floor you have running, and test files run in parallel.
 
 The route tests run on Postgres only. Pointed at `memoryDeps` once by hand (2026-12-05), 538 of 555 passed. The 15 that failed use SQL to set up state or need a second database connection. Two were differences between the stores. One was body key order, now kept as jsonb's. The other is still open: for a path id that cannot be an id (`/assembly-runs/nope`), Postgres answers `nothing is at <path>` and memory answers `no run "nope"`. Both are 404s.
 

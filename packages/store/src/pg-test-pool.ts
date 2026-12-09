@@ -18,3 +18,9 @@ export function setupTestPool(): () => PgPool {
 
   return () => pool;
 }
+
+export function ensureTestDatabase(): void {
+  beforeAll(async () => {
+    await (await openTestPool()).end();
+  });
+}
