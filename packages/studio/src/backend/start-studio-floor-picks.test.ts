@@ -2,12 +2,14 @@ import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { checkoutIn } from "./checkout.fixtures.js";
 import { startFloorIn } from "./embedded-floor.fixtures.js";
 import { gitLineCollection } from "./floor-run-start.fixtures.js";
 import { closeStartedStudios, collectionOnDisk, openClient, startedStudio } from "./studio.fixtures.js";
+import type { TestRunState } from "../test-run/test-run-state.js";
 import { recordingClient, resultOf } from "../shell/studio-command.fixtures.js";
-import { answerOf, KEYED_SERVICE_COLLECTION, stateWithStatusOf, waitingVisitOf } from "../shell/studio-command-floor-test-start.fixtures.js";
+import { answerOf, KEYED_SERVICE_COLLECTION, stateWithStatusOf } from "../shell/studio-command-floor-test-start.fixtures.js";
 import { SERVICE_TOKEN } from "./embedded-floor.fixtures.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
 
@@ -31,22 +33,31 @@ async function startedFlow(choices: { permission: "acceptEdits" | "bypass"; gitA
   return { picks: studio.picksOfRun(run), folder, checkout };
 }
 
-async function replayedFromSettled(collection: Parameters<typeof collectionOnDisk>[0], start: { line: string; entered: Record<string, string>; gitAndGh?: boolean }) {
+async function replayedFromSettled(collection: Parameters<typeof collectionOnDisk>[0], start: { line: string; entered: Record<string, string>; gitAndGh?: boolean }, answer?: { outcome: string; produced: Record<string, string> }) {
   const studio = await embeddedStudio(collection);
   const client = recordingClient(await openClient(studio.url, { token: studio.token }));
 
   await client.next();
   client.send({ id: "s1", type: "test.start", workspace: workspaceDir(), permission: "acceptEdits", ...start });
   const { run } = (await answerOf(client, "s1")) as { run: string };
-  const visit = await waitingVisitOf(client, run);
+  const visit = await firstVisitOf(client, run);
 
   client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {} });
   await answerOf(client, "r1");
   await stateWithStatusOf(client, "settled", run);
-  client.send({ id: "p1", type: "test.replay", run, visit, permission: "acceptEdits" });
+  client.send({ id: "p1", type: "test.replay", run, visit, permission: "acceptEdits", answer });
   const replay = (await answerOf(client, "p1")) as { run: string };
 
   return studio.picksOfRun(replay.run);
+}
+
+async function firstVisitOf(client: ReturnType<typeof recordingClient>, run: string): Promise<string> {
+  const opened = client.frames.find((frame) => frame.type === "test.changed" && frame.run === run && (frame.state as TestRunState).visits.length > 0);
+
+  if (opened?.type === "test.changed") return ((opened.state as TestRunState).visits.at(0) as { id: string }).id;
+  await client.nextOfType("test.changed");
+
+  return firstVisitOf(client, run);
 }
 
 async function embeddedStudio(collection: Parameters<typeof collectionOnDisk>[0]) {
@@ -98,5 +109,17 @@ describe("studio.picksOfRun", () => {
     const picks = await replayedFromSettled(serviceGitLine, { line: "flow", entered: { app: checkout } });
 
     expect(picks?.checkoutOf("https://github.com/acme/app")).toBe(checkout);
+  }, 15000);
+
+  it("holds answeredHere work iteration 1 for a run replayed from a settled run with an answer on the agent node work", async () => {
+    const picks = await replayedFromSettled(WORKER_COLLECTION, { line: "flow", entered: { ticket: "T-1" } }, { outcome: "success", produced: {} });
+
+    expect(picks).toMatchObject({ answeredHere: { nodeId: "work", iteration: 1 } });
+  }, 15000);
+
+  it("holds no answeredHere for a run replayed from a settled run without an answer", async () => {
+    const picks = await replayedFromSettled(WORKER_COLLECTION, { line: "flow", entered: { ticket: "T-1" } });
+
+    expect(Object.keys(picks ?? {})).not.toContain("answeredHere");
   }, 15000);
 });

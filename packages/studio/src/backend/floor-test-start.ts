@@ -153,7 +153,7 @@ async function followedStart(context: StudioContext, floor: FloorConnection, sta
 }
 
 export function followStartedRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, permission, gitAndGh, checkouts, answering, replaying }: FollowedStart): Promise<void> {
-  context.picks.set(runId, { root: folder, permission, gitAndGh, checkouts, checkoutOf: (url) => checkouts[url] });
+  context.picks.set(runId, { root: folder, permission, gitAndGh, checkouts, checkoutOf: (url) => checkouts[url], ...(answering && { answeredHere: { nodeId: answering.nodeId, iteration: 1 } }) });
 
   return followFloorRun(context, floor, { runId, startedAt, line, folder, permission, answering, replaying });
 }
