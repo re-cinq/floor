@@ -1,14 +1,18 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { transcriptEntries, type TranscriptEntry } from "./transcript-entries";
+import { useFollowBottom } from "./use-follow-bottom";
 import type { RunOutput } from "./use-run";
 
 /** What the run did, read for a person: what the agent said, the tools it called, what was refused, and the sum. Raw shows each line as printed. Standalone it is a region named Transcript; inside a section that already carries the name, it is unnamed, so one region answers to Transcript. */
 export default function RunTranscript({ lines, standalone = true }: { lines: RunOutput[]; standalone?: boolean }) {
   const [raw, setRaw] = useState(false);
+  const transcript = useRef<HTMLElement>(null);
   const entries: TranscriptEntry[] = raw ? lines.map((line) => ({ kind: line.stream === "stderr" ? "error" : "raw", text: line.text })) : transcriptEntries(lines);
 
+  useFollowBottom(transcript, entries.length);
+
   return (
-    <section aria-label={standalone ? "Transcript" : undefined} data-transcript="">
+    <section ref={transcript} aria-label={standalone ? "Transcript" : undefined} data-transcript="">
       <button type="button" data-quiet aria-pressed={raw} onClick={() => setRaw(!raw)}>
         Raw
       </button>

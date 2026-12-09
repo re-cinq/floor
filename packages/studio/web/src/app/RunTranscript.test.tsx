@@ -95,6 +95,53 @@ describe("RunTranscript", () => {
     expect(within(screen.getByRole("region", { name: "Transcript" })).getAllByRole("listitem").map((entry) => entry.textContent)).toEqual(LINES.map((line) => line.text));
   });
 
+  describe("following the newest row in the scrolling tab panel", () => {
+    const NEW_LINE = { stream: "stdout" as const, text: JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "Now the tide chart." }] } }) };
+
+    function renderInPanel(scroll: { scrollTop: number; scrollHeight: number; clientHeight: number }) {
+      const panel = document.createElement("div");
+      panel.setAttribute("role", "tabpanel");
+      Object.defineProperties(panel, {
+        scrollTop: { value: scroll.scrollTop, writable: true },
+        scrollHeight: { value: scroll.scrollHeight, writable: true },
+        clientHeight: { value: scroll.clientHeight },
+      });
+      document.body.append(panel);
+      const view = render(<RunTranscript lines={LINES} standalone={false} />, { container: panel.appendChild(document.createElement("div")) });
+
+      return { panel, grow: (newScrollHeight: number) => {
+        (panel as { scrollHeight: number }).scrollHeight = newScrollHeight;
+        view.rerender(<RunTranscript lines={[...LINES, NEW_LINE]} standalone={false} />);
+      } };
+    }
+
+    it("scrolls to the new bottom 1100 when a row arrives while the reader sits at the bottom of 1000", () => {
+      const { panel, grow } = renderInPanel({ scrollTop: 600, scrollHeight: 1000, clientHeight: 400 });
+
+      grow(1100);
+
+      expect(panel.scrollTop).toBe(1100);
+    });
+
+    it("stays at scrollTop 100 when a row arrives while the reader has scrolled up from the bottom of 1000", () => {
+      const { panel, grow } = renderInPanel({ scrollTop: 100, scrollHeight: 1000, clientHeight: 400 });
+
+      grow(1100);
+
+      expect(panel.scrollTop).toBe(100);
+    });
+
+    it("stays at scrollTop 100 when a row arrives after the reader at the bottom of 1000 scrolled up", () => {
+      const { panel, grow } = renderInPanel({ scrollTop: 600, scrollHeight: 1000, clientHeight: 400 });
+      panel.scrollTop = 100;
+      panel.dispatchEvent(new Event("scroll"));
+
+      grow(1100);
+
+      expect(panel.scrollTop).toBe(100);
+    });
+  });
+
   it("is no region of its own when it sits inside a section that is not standalone", () => {
     const { container } = render(<RunTranscript lines={LINES} standalone={false} />);
 
