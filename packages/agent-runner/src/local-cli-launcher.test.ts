@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { GEMINI_SETTINGS, LIFECYCLE_SUCCEEDED, lifecycleFailed, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
@@ -109,6 +109,16 @@ describe("LocalCliLauncher", () => {
         roundTrips: JSON.parse(JSON.stringify(posted)).text === posted.text && prompt.startsWith(posted.text) && !posted.text.endsWith("\uD83D"),
       }).toEqual({ cut: true, fits: true, roundTrips: true });
     });
+  });
+
+  it("hands the CLI the whole 200 KiB prompt on stdin", async () => {
+    const prompt = "p".repeat(200 * 1024);
+    installFakeClaude({ savesStdin: true });
+
+    await launch("v1", briefWith({ settings: { model: "claude-sonnet-4-6", prompt, image: "unused" } }));
+    await endPosted();
+
+    expect(readFileSync(join(harness.root, "v1", "stdin.txt"), "utf8")).toEqual(prompt);
   });
 
   it("lists a failed visit with its own token in ended when the floor answers 503 to the end event", async () => {

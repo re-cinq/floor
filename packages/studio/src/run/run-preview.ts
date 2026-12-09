@@ -39,7 +39,7 @@ export function runPreview({ station, prompt, settings, fixture, folder, permiss
   const rendered = prompt.split(POD_WORKSPACE).map((piece) => renderPrompt(piece, parameters)).join(folder);
   const vendor = vendorOf(settings.model ?? "");
   const unrunnable = runnableVendors.includes(vendor) ? [] : [unrunnableBlocker(settings.model ?? "", vendor)];
-  const command = unrunnable.length ? [] : agentCommand({ vendor, settings: commandSettingsOf(settings), prompt: rendered, permission });
+  const command = unrunnable.length ? [] : agentCommand({ vendor, settings: commandSettingsOf(settings), permission });
 
   return { prompt: rendered, command, copies, links, env: agentEnvOf(settings), blockers: [...missing.map((name) => `"${name}" has no value`), ...outsideFolderBlockers(station, folder), ...unrunnable, ...relativeFolderBlockers(folder)] };
 }

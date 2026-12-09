@@ -1,10 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TestRunState } from "../test-run/test-run-state.js";
+import { postJson, startFloorIn } from "./embedded-floor.fixtures.js";
+import { accessOf, openVisitOf } from "./floor-visit-detail.fixtures.js";
 import { installHarness, scratchOf } from "./mock-harness.fixtures.js";
-import { stoppedReviewLoopRun, withPastRunSetup } from "./past-run.fixtures.js";
+import { PAST_STARTED_AT, stoppedReviewLoopRun, withPastRunSetup } from "./past-run.fixtures.js";
 import { answerFrame, type StudioContext } from "./requests.js";
+import { fakeClaudeScratch } from "./studio.fixtures.js";
+import { SERVICE_LINE_COLLECTION } from "./test-run.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -83,6 +88,56 @@ describe("mock.harness", () => {
 
       expect(frame).toEqual({ id: "h1", type: "result", result: { harness: "codex" } });
     });
+  });
+});
+
+describe("test.mock of a followed floor run", () => {
+  it("sends a prompt over 128 KiB to claude on stdin and answers success when the station description is 130 KiB", async () => {
+    const description = "d".repeat(130 * 1024);
+    const stateFolder = mkdtempSync(join(tmpdir(), "floor-mock-state-"));
+    const floor = await startFloorIn(stateFolder);
+    const reply = JSON.stringify({ type: "result", result: JSON.stringify({ produced: {} }) });
+    const claude = `#!/usr/bin/env node\nconst fs = require("node:fs");\nfs.writeFileSync(__filename + ".stdin", fs.readFileSync(0, "utf8"));\nconsole.log(${JSON.stringify(reply)});\n`;
+    const { scratch, runEnv } = fakeClaudeScratch("floor-mock-claude-", claude);
+    const collection = SERVICE_LINE_COLLECTION.map((file) => ({ ...file, text: file.text.replace("A worker of yours builds the digest.", description) }));
+
+    try {
+      await withPastRunSetup(async (past) => {
+        await postJson(floor, "/stations", { id: "builder", kind: "service", outcomes: ["success", "failed"], needs: [], produces: [] });
+        await postJson(floor, "/assembly-lines", {
+          id: "service-line",
+          entry: "build",
+          exit: "done",
+          fail: "stopped",
+          args: {},
+          nodes: [{ id: "build", station: "builder" }, { id: "done" }, { id: "stopped" }],
+          edges: [{ from: "build", to: "done", on: "success" }, { from: "build", to: "stopped", on: "failed" }],
+        });
+        const started = await postJson<{ run: { id: string } }>(floor, "/assembly-lines/service-line/start", { startItems: {} });
+        const run = started.run.id;
+        const visit = await openVisitOf(floor, run);
+        const state: TestRunState = {
+          folder: past.workspace,
+          lineId: "service-line",
+          status: "waiting",
+          visits: [{ id: visit.id, nodeId: "build", iteration: 1, station: "builder", report: null, kind: "service", needs: {}, openedAt: PAST_STARTED_AT }],
+          actions: { [visit.id]: [] },
+        };
+        const context: StudioContext = { ...past.context, runEnv, floorRuns: new Map([[run, { state, floor: accessOf(floor), stop: () => undefined, startedAt: PAST_STARTED_AT }]]) };
+
+        const frame = await mockOf(context, run, visit.id, "success");
+
+        const stdinHasDescription = readFileSync(join(scratch, "bin", "claude.stdin"), "utf8").includes(description);
+
+        expect({ frame, stdinHasDescription }).toEqual({
+          frame: { id: "m1", type: "result", result: { outcome: "success", produced: {}, files: {} } },
+          stdinHasDescription: true,
+        });
+      }, collection);
+    } finally {
+      await floor.stop();
+      [stateFolder, scratch].forEach((folder) => rmSync(folder, { recursive: true, force: true }));
+    }
   });
 });
 

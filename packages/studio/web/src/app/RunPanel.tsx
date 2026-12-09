@@ -134,6 +134,7 @@ function PreviewView({ preview }: { preview: RunPreviewResult }) {
       </section>
       <section aria-label="Command">
         <code>{commandLine(preview.command)}</code>
+        <p>The rendered prompt goes to the command on stdin.</p>
       </section>
       {preview.blockers.length > 0 && (
         <section aria-label="Blockers">

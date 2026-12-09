@@ -32,6 +32,7 @@ count=$((count + 1))
 echo $count > "$spool/count"
 pwd > "$spool/pwd-$count"
 printf '%s' "$*" > "$spool/argv-$count"
+cat > "$spool/stdin-$count"
 while [ $# -gt 0 ]; do
   [ "$1" = "--output-last-message" ] && out="$2"
   shift

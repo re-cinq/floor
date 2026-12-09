@@ -4,7 +4,7 @@ The claim loop that runs agent stations, with nothing of where they run. It clai
 
 ## Running an agent CLI on the host
 
-`vendor.ts` names the CLI a model runs on, `agent-command.ts` builds its argv (`claude` or `codex`), `render-prompt.ts` fills a prompt's `{name}` parameters, and `run-process.ts` spawns the CLI in a folder, streams its lines and cancels its process group. Studio's Run tab and the local launcher use them.
+`vendor.ts` names the CLI a model runs on, `agent-command.ts` builds its argv (`claude` or `codex`, never holding the prompt, which the CLI reads on stdin), `render-prompt.ts` fills a prompt's `{name}` parameters, and `run-process.ts` spawns the CLI in a folder, streams its lines and cancels its process group. Studio's Run tab and the local launcher use them.
 
 ## The launcher
 

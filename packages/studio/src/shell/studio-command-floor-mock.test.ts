@@ -89,7 +89,7 @@ describe("test.mock of a waiting visit on the embedded floor", () => {
 
     const answer = await answerOf(client, "m1");
 
-    expect({ answer, promptMentionsTicket: readFileSync(join(spool, "argv-1"), "utf8").includes("T-1") }).toEqual({
+    expect({ answer, promptMentionsTicket: readFileSync(join(spool, "stdin-1"), "utf8").includes("T-1") }).toEqual({
       answer: { outcome: "success", produced: {}, files: {} },
       promptMentionsTicket: true,
     });
@@ -118,7 +118,7 @@ describe("test.mock of a waiting visit on the embedded floor", () => {
   it("asks the second time with the first refusal in the prompt", async () => {
     const { spool } = await mockedWith([BAD_MODE_REPLY, GOOD_REPLY]);
 
-    expect(readFileSync(join(spool, "argv-2"), "utf8")).toContain("review_mode cannot be per_file: allowed links_only, whole_diff");
+    expect(readFileSync(join(spool, "stdin-2"), "utf8")).toContain("review_mode cannot be per_file: allowed links_only, whole_diff");
   }, TEST_TIMEOUT_MS);
 
   it("removes the scratch folder claude ran in after a good reply", async () => {

@@ -2,12 +2,7 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runProcess } from "./run-process.js";
-
-interface RunLine {
-  stream: "stdout" | "stderr";
-  text: string;
-}
+import { runProcess, type RunLine } from "./run-process.js";
 
 describe("runProcess", () => {
   const tempDirs: string[] = [];
@@ -16,10 +11,17 @@ describe("runProcess", () => {
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
-  async function fakeClaude(script: string): Promise<{ folder: string; bin: string }> {
+  async function makeFolder(): Promise<string> {
     const folder = await mkdtemp(join(tmpdir(), "run-process-folder-"));
+    tempDirs.push(folder);
+
+    return folder;
+  }
+
+  async function fakeClaude(script: string): Promise<{ folder: string; bin: string }> {
+    const folder = await makeFolder();
     const bin = await mkdtemp(join(tmpdir(), "run-process-bin-"));
-    tempDirs.push(folder, bin);
+    tempDirs.push(bin);
     await writeFile(join(bin, "claude"), script);
     await chmod(join(bin, "claude"), 0o755);
 
@@ -102,8 +104,7 @@ describe("runProcess", () => {
   });
 
   it("ends with the could-not-start error and no throw when cancel() is called on the missing program floor-no-such-cli-xyz", async () => {
-    const folder = await mkdtemp(join(tmpdir(), "run-process-folder-"));
-    tempDirs.push(folder);
+    const folder = await makeFolder();
     const running = runProcess({ command: ["floor-no-such-cli-xyz"], folder, env: {} }, () => {});
 
     running.cancel();
@@ -114,11 +115,39 @@ describe("runProcess", () => {
     });
   });
 
+  it("reports stdout lines hello and world for cat given the input 'hello\\nworld'", async () => {
+    const folder = await makeFolder();
+    const lines: RunLine[] = [];
+
+    const { done } = runProcess({ command: ["cat"], folder, input: "hello\nworld" }, (line) =>
+      lines.push(line),
+    );
+    await done;
+
+    expect(lines).toEqual([
+      { stream: "stdout", text: "hello" },
+      { stream: "stdout", text: "world" },
+    ]);
+  }, 5000);
+
+  it("ends with exit code 0 and no stdin error for true given 8 MiB of input it never reads", async () => {
+    const folder = await makeFolder();
+    const input = "x".repeat(8 * 1024 * 1024);
+    const stdinErrors: Error[] = [];
+    const collectError = (error: Error) => stdinErrors.push(error);
+    process.on("uncaughtException", collectError);
+
+    const ending = await runProcess({ command: ["true"], folder, input }, () => {}).done;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    process.off("uncaughtException", collectError);
+
+    expect({ ending, stdinErrors }).toEqual({ ending: { exitCode: 0 }, stdinErrors: [] });
+  }, 5000);
+
   it(
     "ends with exit code null and 'could not start floor-studio-no-such-agent: spawn floor-studio-no-such-agent ENOENT' when the program is not on PATH",
     async () => {
-      const folder = await mkdtemp(join(tmpdir(), "run-process-folder-"));
-      tempDirs.push(folder);
+      const folder = await makeFolder();
 
       const { done } = runProcess(
         { command: ["floor-studio-no-such-agent"], folder, env: {} },

@@ -21,6 +21,7 @@ export interface FakeCli {
   exitCode?: number;
   lingerMs?: number;
   savesPid?: boolean;
+  savesStdin?: boolean;
   printsWhatItSaw?: boolean;
   writes?: Record<string, string>;
   reads?: string[];
@@ -247,7 +248,7 @@ function answerToUpload(rig: Rig, body: Buffer): { status: number; body: string 
 
 function installFakeCli(bin: string, cli: FakeCli): void {
   const { executable = "claude", ...behavior } = cli;
-  const config = { lines: [], errorLines: [], exitCode: 0, lingerMs: 0, savesPid: false, printsWhatItSaw: false, writes: {}, reads: [], ...behavior };
+  const config = { lines: [], errorLines: [], exitCode: 0, lingerMs: 0, savesPid: false, savesStdin: false, printsWhatItSaw: false, writes: {}, reads: [], ...behavior };
   writeFileSync(join(bin, executable), fakeCliScript(config), { mode: 0o755 });
   vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
 }
@@ -258,8 +259,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const config = ${JSON.stringify(config)};
 if (config.savesPid) fs.writeFileSync("pid", String(process.pid));
+const stdin = config.savesStdin || config.printsWhatItSaw ? fs.readFileSync(0, "utf8") : "";
+if (config.savesStdin) fs.writeFileSync("stdin.txt", stdin);
 const files = Object.fromEntries(config.reads.map((file) => [file, fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null]));
-if (config.printsWhatItSaw) console.log(JSON.stringify({ type: "seen", prompt: process.argv.at(-1), argv: process.argv.slice(2), cwd: process.cwd(), files }));
+if (config.printsWhatItSaw) console.log(JSON.stringify({ type: "seen", prompt: stdin, argv: process.argv.slice(2), cwd: process.cwd(), files }));
 Object.entries(config.writes).forEach(([file, text]) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); });
 config.errorLines.forEach((line) => console.error(line));
 config.lines.forEach((line) => console.log(line));

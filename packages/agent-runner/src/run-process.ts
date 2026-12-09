@@ -1,4 +1,4 @@
-// Spawns an agent CLI in a folder, streaming its stdout and stderr line by line, with cancel; ends with its exit code or why it could not start.
+// Spawns an agent CLI in a folder, feeding it the input on stdin and streaming its stdout and stderr line by line, with cancel; ends with its exit code or why it could not start.
 import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
 import { createInterface } from "node:readline";
@@ -7,6 +7,7 @@ export interface RunProcessRequest {
   command: string[];
   folder: string;
   env?: Record<string, string>;
+  input?: string;
 }
 
 export interface RunLine {
@@ -32,9 +33,12 @@ export function runProcess(
   const child = spawn(program, args, {
     cwd: request.folder,
     env: { ...process.env, ...request.env },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["pipe", "pipe", "pipe"],
     detached: true,
   });
+  // A stdin write error means the child stopped reading its input; its exit code already tells how it ended.
+  child.stdin.on("error", () => {});
+  child.stdin.end(request.input);
   readLines(child.stdout, "stdout", onLine);
   readLines(child.stderr, "stderr", onLine);
   const done = new Promise<ProcessEnding>((resolve) => {
