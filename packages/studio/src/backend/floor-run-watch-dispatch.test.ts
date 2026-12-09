@@ -4,7 +4,7 @@ import type { FloorClient } from "@re-cinq/floor-client";
 import type { LineBody, StationBody } from "@re-cinq/floor-contracts";
 import { postJson, reportOpenVisit, SERVICE_TOKEN } from "./embedded-floor.fixtures.js";
 import { floorClientOf } from "./floor-client.js";
-import { cleanUpFloors, startTempFloor, watching, type Watching } from "./floor-run-watch.fixtures.js";
+import { cleanUpFloors, startedWatch, startTempFloor, stayQuiet, watching, type Watching } from "./floor-run-watch.fixtures.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { VisitState } from "../test-run/test-visit.js";
@@ -96,5 +96,14 @@ describe("watchFloorRun dispatch of a service visit", () => {
     });
 
     expect(reported).not.toHaveProperty("dispatch");
+  });
+
+  it("gives an open agent visit no dispatch", async () => {
+    const { watch } = await startedWatch();
+    await stayQuiet();
+
+    const visit = builderVisitOf(watch);
+
+    expect({ nodeId: visit?.nodeId, hasDispatchKey: visit !== undefined && "dispatch" in visit }).toEqual({ nodeId: "work", hasDispatchKey: false });
   });
 });

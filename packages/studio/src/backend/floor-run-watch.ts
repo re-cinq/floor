@@ -92,7 +92,7 @@ async function readState(client: FloorClient, { runId, line, folder, copied = []
 }
 
 function withDispatch(visit: VisitState, dispatch: Dispatch | undefined): VisitState {
-  return visit.report === null && dispatch ? { ...visit, dispatch } : visit;
+  return visit.report === null && visit.kind === "service" && dispatch ? { ...visit, dispatch } : visit;
 }
 
 async function dispatchesOf(client: FloorClient, runId: string): Promise<Map<string, Dispatch>> {
