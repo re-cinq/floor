@@ -1,6 +1,7 @@
 .dialog {
   box-sizing: border-box;
   max-width: 92vw;
+  max-height: 92vh;
   margin: auto;
   padding: var(--space-5);
   border: 1px solid var(--border);
@@ -17,7 +18,24 @@
 .dialog[open] {
   display: flex;
   flex-direction: column;
+  gap: var(--space-5);
+}
+
+.dialog h2,
+.dialog h3,
+.dialog p {
+  margin: 0;
+}
+
+.dialog p {
+  max-width: 72ch;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
+  min-height: 0;
 }
 
 .line {
@@ -42,14 +60,36 @@
   background: var(--bg-hover);
 }
 
+.stationScroll {
+  min-height: 0;
+  overflow: auto;
+}
+
 .stations {
-  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-5);
+  row-gap: var(--space-2);
+}
+
+.stations tbody,
+.stations tr {
+  display: contents;
+}
+
+.stations th,
+.stations td {
   padding: 0;
-  list-style: none;
+  border: none;
+  text-align: left;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .close {
   align-self: flex-end;
-  background: var(--bg-surface);
-  color: var(--text);
 }

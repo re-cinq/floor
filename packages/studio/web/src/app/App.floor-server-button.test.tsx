@@ -14,7 +14,7 @@ const FLOOR = { url: "http://127.0.0.1:4100", token: "tok-abc" };
 async function openFloorServerDialog() {
   await userEvent.click(await screen.findByRole("button", { name: /^floor server/ }));
 
-  return screen.findByRole("dialog", { name: "Floor server" });
+  return screen.findByRole("dialog", { name: "Run your own stations" });
 }
 
 describe("App sidebar floor server button on the embedded floor", () => {

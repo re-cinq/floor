@@ -65,4 +65,4 @@ Under the graph, the run screen lists visits with outcome and cost, marks the cu
 
 An ended run's header sets the replays' permission; its Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved. Edit the answer or Edit inputs replays with your changes.
 
-Studio runs the real floor, embedded. The sidebar's floor server button gives your worker's `export` lines and each `station:<name>` tag; its dot shows a connected worker. Under the form, "As the worker sends it" is the body your worker posts, checked as you type, to send or copy.
+Studio runs the real floor, embedded. The sidebar's floor server button opens a dialog: the start command, the `export` lines, then your service stations. Under the form, "As the worker sends it" is the body your worker posts, checked as you type, to send or copy.
