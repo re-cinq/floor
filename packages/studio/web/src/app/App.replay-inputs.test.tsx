@@ -8,7 +8,7 @@ import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { addressKey, finishReviewLoop, inspectorTab, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, finishReviewLoop, findRunHeader, inspectorTab, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -66,7 +66,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
       await startReviewLoop(workspace);
       await findWaitingReview();
       await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-      await screen.findByText("cancelled");
+      await within(await findRunHeader()).findByText("cancelled");
       const inspector = await openReviewInspector();
 
       expect(within(await inspectorTab(inspector, "What went in")).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);

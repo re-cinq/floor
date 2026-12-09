@@ -30,6 +30,8 @@ export interface VisitState extends TestVisit {
   /** The run this visit was copied from into a replay; unset on a run's own visits. */
   copiedFrom?: string;
   dispatch?: Dispatch;
+  /** The visit's own folder on disk; set on agent visits. */
+  folder?: string;
   needs: Record<string, string>;
   report: Report | null;
   openedAt: string;

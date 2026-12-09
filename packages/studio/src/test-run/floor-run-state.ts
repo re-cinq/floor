@@ -1,4 +1,5 @@
 // The floor's view of a run, its bag and its visits, as the TestRunState Studio's page reads.
+import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { CostedVisit } from "@re-cinq/floor-client";
 import type { FloorEventView, Item, RunView, VisitCost } from "@re-cinq/floor-contracts";
@@ -34,7 +35,7 @@ export function startingFloorRunState({ line, folder }: Pick<FloorRun, "line" | 
 
 export function floorRunStateOf({ run, bag, visits: views, line, folder, copied = [] }: FloorRun): TestRunState {
   const visits = views.map((view, position) => ({
-    ...visitStateOf(line, view),
+    ...visitStateOf(line, folder, view),
     label: visitFolderName(copied.length + position + 1, view.nodeId, view.iteration + copied.filter(({ nodeId }) => nodeId === view.nodeId).length),
   }));
   const { outcome, reason } = run;
@@ -77,14 +78,17 @@ export function dispatchOf(event: FloorEventView): Dispatch {
   };
 }
 
-function visitStateOf(line: TestLine, visit: CostedVisit): VisitState {
+function visitStateOf(line: TestLine, runFolder: string, visit: CostedVisit): VisitState {
+  const kind = visitKindOf(line, visit.nodeId);
+
   return {
     id: visit.id,
     floorVisitId: visit.id,
     nodeId: visit.nodeId,
     iteration: visit.iteration,
     station: nodeAt(line, visit.nodeId).station ?? null,
-    kind: visitKindOf(line, visit.nodeId),
+    kind,
+    ...(kind === "agent" ? { folder: join(runFolder, visit.id) } : {}),
     needs: visit.brief.needs,
     report: visit.report,
     openedAt: visit.openedAt,

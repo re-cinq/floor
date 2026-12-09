@@ -2,11 +2,16 @@ import type { LineView } from "@protocol";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { isInProgress } from "./in-progress-counts";
 
-export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"]): string {
+export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"], ending?: { outcome: string }): string {
   if (visit.report) return visit.report.outcome;
   if (runStatus === "stopped") return "stopped";
+  if (isCancelled(runStatus, ending)) return "cancelled";
 
   return visit.kind === "agent" ? "running" : "waiting";
+}
+
+function isCancelled(runStatus: TestReadResult["status"] | undefined, ending: { outcome: string } | undefined): boolean {
+  return runStatus === "settled" && ending?.outcome === "cancelled";
 }
 
 export function isCurrentVisit(visit: { report: unknown }, runStatus: TestReadResult["status"] | undefined): boolean {
@@ -118,6 +123,10 @@ export function givenMarkOf({ missing, binary, cut, size = 0 }: { missing?: true
   return cut ? { text: `cut at 64 KiB of ${sizeWording(size)}` } : undefined;
 }
 
-function sizeWording(bytes: number): string {
+export function fileWording(size?: number): string {
+  return size === undefined ? "file" : `file · ${sizeWording(size)}`;
+}
+
+export function sizeWording(bytes: number): string {
   return bytes < BYTES_PER_KIB ? `${bytes} B` : `${Math.round(bytes / BYTES_PER_KIB)} KiB`;
 }

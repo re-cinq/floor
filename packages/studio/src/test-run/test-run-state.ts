@@ -31,6 +31,7 @@ export interface BagEntry {
   kind: Item["kind"];
   ref: string;
   by: string;
+  size?: number;
 }
 
 export interface TestRunListing {

@@ -3,6 +3,7 @@ import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { FloorClient } from "@re-cinq/floor-client";
 import type { LiveFrame } from "@re-cinq/floor-contracts";
 import { floorClientOf } from "./floor-client.js";
+import { withBlobSizes } from "./floor-blob-size.js";
 import { dispatchOf, floorRunStateOf } from "../test-run/floor-run-state.js";
 import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
@@ -85,7 +86,9 @@ async function readState(client: FloorClient, { runId, line, folder, copied = []
 
   const state = floorRunStateOf({ run: found.run, bag: found.bag, visits, line, folder, copied });
 
-  return { ...state, visits: state.visits.map((visit) => withDispatch(visit, dispatches.get(visit.id))) };
+  const sized = state.bag ? { ...state, bag: await withBlobSizes(client, state.bag) } : state;
+
+  return { ...sized, visits: sized.visits.map((visit) => withDispatch(visit, dispatches.get(visit.id))) };
 }
 
 function withDispatch(visit: VisitState, dispatch: Dispatch | undefined): VisitState {
