@@ -7,7 +7,7 @@ interface VisitSelection {
   onSelectVisit: (visit: string) => void;
 }
 
-export default function VisitTable({ visits, runStatus, openVisitFolder, selectedVisit, onSelectVisit }: { visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void } & VisitSelection) {
+export default function VisitTable({ visits, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit }: { visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
   return (
     <table className={styles.visits}>
       <thead>
@@ -22,7 +22,7 @@ export default function VisitTable({ visits, runStatus, openVisitFolder, selecte
       </thead>
       <tbody>
         {visits.map((visit) => (
-          <VisitRow key={visit.id} visit={visit} runStatus={runStatus} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
+          <VisitRow key={visit.id} visit={visit} runStatus={runStatus} ending={ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         ))}
       </tbody>
       <tfoot>
@@ -32,24 +32,28 @@ export default function VisitTable({ visits, runStatus, openVisitFolder, selecte
   );
 }
 
-function VisitRow({ visit, runStatus, openVisitFolder, selectedVisit, onSelectVisit }: { visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; openVisitFolder: (visitId: string) => void } & VisitSelection) {
+function VisitRow({ visit, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit }: { visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
+  const { folder } = visit;
+
   return (
     <tr aria-selected={visit.id === selectedVisit} aria-current={isCurrentVisit(visit, runStatus) ? "step" : undefined} onClick={() => onSelectVisit(visit.id)}>
       <td>{visit.label ?? visit.id}</td>
       <td>{visit.nodeId}</td>
       <td>
-        {outcomeWording(visit, runStatus)}
+        {outcomeWording(visit, runStatus, ending)}
         <span className={styles.dispatch}>{dispatchWording(visit.dispatch)}</span>
       </td>
       <td>{timeWording(visit)}</td>
       <td>{costWording(visit.costUsd)}</td>
       <td>
-        <button aria-label={`Open visit folder ${visit.label ?? visit.id}`} onClick={(event) => {
-            event.stopPropagation();
-            openVisitFolder(visit.id);
-          }}>
-          Open
-        </button>
+        {folder && (
+          <button aria-label={`Open visit folder ${visit.label ?? visit.id}`} onClick={(event) => {
+              event.stopPropagation();
+              openVisitFolder(folder);
+            }}>
+            Open
+          </button>
+        )}
       </td>
     </tr>
   );

@@ -2,11 +2,16 @@ import type { LineView } from "@protocol";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { isInProgress } from "./in-progress-counts";
 
-export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"]): string {
+export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"], ending?: { outcome: string }): string {
   if (visit.report) return visit.report.outcome;
   if (runStatus === "stopped") return "stopped";
+  if (isCancelled(runStatus, ending)) return "cancelled";
 
   return visit.kind === "agent" ? "running" : "waiting";
+}
+
+function isCancelled(runStatus: TestReadResult["status"] | undefined, ending: { outcome: string } | undefined): boolean {
+  return runStatus === "settled" && ending?.outcome === "cancelled";
 }
 
 export function isCurrentVisit(visit: { report: unknown }, runStatus: TestReadResult["status"] | undefined): boolean {

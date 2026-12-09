@@ -97,6 +97,18 @@ describe("test.start on the embedded floor", () => {
     expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: lastChangedState(client), onFloor: true });
   }, TEST_TIMEOUT_MS);
 
+  it("answers test.read with the permission bypass when service-line starts with permission bypass", async () => {
+    const { client } = await embeddedPage();
+
+    client.send({ id: "t1", type: "test.start", line: "service-line", workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "bypass" });
+    const { run } = (await answerOf(client, "t1")) as { run: string };
+
+    await stateWithStatusOf(client, "waiting", run);
+    client.send({ id: "r1", type: "test.read", run });
+
+    expect(await answerOf(client, "r1")).toMatchObject({ permission: "bypass" });
+  }, TEST_TIMEOUT_MS);
+
   it("refuses with the open run and makes no second folder when service-line starts again for ticket T-1", async () => {
     const { client } = await embeddedPage();
     const workspace = emptyWorkspace();
