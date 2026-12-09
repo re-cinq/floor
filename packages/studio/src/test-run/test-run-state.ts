@@ -56,6 +56,10 @@ export function enforceVisitIn({ visits }: Pick<TestRunState, "visits">, visitId
   return visit;
 }
 
+export function enforceNotReported(visit: VisitState): void {
+  enforce(visit.report === null, `visit ${visit.label ?? visit.id} has already reported ${visit.report?.outcome}`);
+}
+
 export function noVisitMessage(visitId: string): string {
   return `the run has no visit ${visitId}`;
 }

@@ -6,7 +6,7 @@ import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { FolderListing } from "../folder-listing.js";
 import type { Request, VisitDetail } from "../protocol.js";
 import type { FollowedFloorRun, Handler, StudioContext } from "./requests.js";
-import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
+import { enforceNotReported, enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
 import { replayRefusalOf } from "../test-run/replay-walk.js";
 import { enforceNeedsDeclared, fileNeedsOf } from "../test-run/replay-needs.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
@@ -134,7 +134,11 @@ export const testReportHandler: Handler<TestReportRequest> = {
 
     const line = await readTestLine(context.collectionDir, followed.state.lineId);
 
-    const report = checkedReportOf(line, enforceVisitIn(followed.state, visit).nodeId, { outcome, produced, files });
+    const followedVisit = enforceVisitIn(followed.state, visit);
+
+    enforceNotReported(followedVisit);
+
+    const report = checkedReportOf(line, followedVisit.nodeId, { outcome, produced, files });
 
     await postFloorReport(followed.floor, { run, visit, report, files });
 

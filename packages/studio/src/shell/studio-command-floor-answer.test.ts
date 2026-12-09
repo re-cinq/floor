@@ -110,21 +110,27 @@ describe("test.report on the embedded floor", () => {
     });
   }, TEST_TIMEOUT_MS);
 
-  it("answers reported and keeps the first outcome success and the run finished when the same visit is then reported failed", async () => {
-    const { client, floor } = await embeddedPage();
-    const { run, visit } = await settledRun(client);
+  it.each(["success", "failed"] as const)(
+    "refuses with visit 001-build-1 has already reported success and keeps the run finished with one report when the same visit is then reported %s",
+    async (outcome) => {
+      const { client, floor } = await embeddedPage();
+      const { run, visit } = await settledRun(client);
 
-    client.send({ id: "r2", type: "test.report", run, visit, outcome: "failed", produced: {} });
+      client.send({ id: "r2", type: "test.report", run, visit, outcome, produced: {} });
 
-    const second = await answerOf(client, "r2");
-    const visitOnFloor = await (await call(floor, `/station-runs/${visit}`, {}, floor.token)).json();
+      const second = await answerOf(client, "r2");
+      const visitOnFloor = await (await call(floor, `/station-runs/${visit}`, {}, floor.token)).json();
+      const { items: reports } = (await (await call(floor, `/events?run=${run}&name=station_run.reported`, {}, floor.token)).json()) as { items: unknown[] };
 
-    expect({ second, settled: await settledStateOf(client), visitOnFloor }).toMatchObject({
-      second: { reported: visit },
-      settled: { status: "settled", ending: { outcome: "finished" } },
-      visitOnFloor: { report: { outcome: "success" } },
-    });
-  }, TEST_TIMEOUT_MS);
+      expect({ second, settled: await settledStateOf(client), visitOnFloor, reports: reports.length }).toMatchObject({
+        second: "refused: visit 001-build-1 has already reported success",
+        settled: { status: "settled", ending: { outcome: "finished" } },
+        visitOnFloor: { report: { outcome: "success" } },
+        reports: 1,
+      });
+    },
+    TEST_TIMEOUT_MS,
+  );
 
   it("reports notes as a blob the floor holds with the picked file's bytes when notes is picked from disk", async () => {
     const page = await embeddedPage(KEYED_NOTES_COLLECTION);
