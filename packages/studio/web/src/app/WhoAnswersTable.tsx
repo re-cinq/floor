@@ -34,8 +34,14 @@ export default function WhoAnswersTable({ rows, now, workers }: Props) {
 }
 
 function answerText(answeredBy: Row["answeredBy"], now: number, workers: WorkerClaims): string {
-  if (answeredBy.kind === "person") return "you (form or curl)";
   if (answeredBy.kind === "worker") return workerText(answeredBy.tag, now, workers);
+
+  return rowAnswerText(answeredBy);
+}
+
+export function rowAnswerText(answeredBy: Row["answeredBy"]): string {
+  if (answeredBy.kind === "person") return "you (form or curl)";
+  if (answeredBy.kind === "worker") return `your worker ${answeredBy.tag}`;
   const model = answeredBy.model === undefined ? "its default model" : `model ${answeredBy.model}`;
 
   return `${answeredBy.vendor}, ${model}, on this machine`;

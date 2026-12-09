@@ -35,7 +35,7 @@ describe("App test locally, run screen after the socket drops", () => {
 
             const row = await screen.findByRole("row", { name: /002-review-1.*approved/ });
 
-            expect(cellsOf(row)).toEqual(["002-review-1", "review", "approved", "", "not stated", ""]);
+            expect(cellsOf(row)).toEqual(["002-review-1", "review", "approved", "", "not stated", "", "you (form or curl)"]);
           } finally {
             connection.close();
           }

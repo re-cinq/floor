@@ -46,7 +46,7 @@ describe("App test locally with a picked file", () => {
 
         expect({ alert: (await screen.findByRole("alert")).textContent, row: cellsOf(await findWaitingReview()) }).toEqual({
           alert: `annotated: the picked file ${absentPath} is not on disk`,
-          row: ["002-review-1", "review", "waiting", "", "not stated", ""],
+          row: ["002-review-1", "review", "waiting", "", "not stated", "", "you (form or curl)"],
         });
       },
       REQUIRED_ANNOTATION_COLLECTION,
