@@ -6,4 +6,9 @@ export const WRITES_DRAFT = `#!/bin/sh\nprintf 'A draft about tides.\\n' > draft
 export const WRITES_ITS_PROMPT = `#!/bin/sh\nprintf '%s\\n' "$@" > draft.md\ncat >> draft.md\nprintf '%s\\n' '${JSON.stringify(RESULT_LINE)}'\n`;
 /** A fake claude that says one line, then sleeps 5 s before it would write survived.txt. */
 export const SLEEPS_THEN_WRITES = `#!/bin/sh\nprintf '%s\\n' '{"type":"system","subtype":"init"}'\nsleep 5\nprintf 'still here\\n' > survived.txt\n`;
+const ASSISTANT_TURN = { type: "assistant", message: { content: [{ type: "text", text: "Reading the brief" }] } };
+
+/** A fake claude that says 'Reading the brief', then waits (at most 20 s) for the file at releasePath before it writes draft.md and states success. */
+export const waitsForRelease = (releasePath: string): string =>
+  `#!/bin/sh\nprintf '%s\\n' '{"type":"system","subtype":"init"}'\nprintf '%s\\n' '${JSON.stringify(ASSISTANT_TURN)}'\ni=0\nwhile [ ! -f '${releasePath}' ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i+1)); done\n` + WRITES_DRAFT.split("\n").slice(1).join("\n");
 export const EXITS_WITH_3 = "#!/bin/sh\nexit 3\n";

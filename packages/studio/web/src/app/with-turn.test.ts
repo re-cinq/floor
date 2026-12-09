@@ -4,10 +4,11 @@ import type { VisitAnswer } from "./use-visit-answer";
 import { withTurn } from "./with-turn";
 
 const heldLine = { stream: "stdout", text: "held" } as const;
-const pushedLine = { stream: "stdout", text: "pushed" } as const;
+const pushedEvent = JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "pushed" }] } });
+const pushedLine = { stream: "stdout", text: pushedEvent } as const;
 
 const detailOf = (extra: object = {}): VisitAnswer => ({ visit: "v1", detail: { visit: "v1", given: [], answerActions: [], ...extra } });
-const turnOf = (fields: Partial<TestTurnFrame> = {}): TestTurnFrame => ({ run: "r1", visit: "v1", seq: 5, line: JSON.stringify(pushedLine), ...fields });
+const turnOf = (fields: Partial<TestTurnFrame> = {}): TestTurnFrame => ({ run: "r1", visit: "v1", seq: 5, line: pushedEvent, ...fields });
 const heldAnswer = detailOf({ transcript: [heldLine], lastTurnSeq: 4 });
 
 describe("withTurn", () => {
