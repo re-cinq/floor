@@ -1,6 +1,7 @@
 // The `floor-studio` command without the process around it: arguments in, an exit code or a running studio out.
 import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import { startStudio, type Studio } from "../backend/start-studio.js";
 import { startEmbeddedFloor } from "../backend/embedded-floor.js";
 import { startEmbeddedAgents } from "../backend/embedded-agents.js";
@@ -71,7 +72,7 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
 
   const token = process.env.FLOOR_STUDIO_TOKEN;
 
-  if (token !== undefined && token.length < MINIMUM_TOKEN_LENGTH) throw new Error(`FLOOR_STUDIO_TOKEN must be at least ${MINIMUM_TOKEN_LENGTH} characters`);
+  enforce(token === undefined || token.length >= MINIMUM_TOKEN_LENGTH, `FLOOR_STUDIO_TOKEN must be at least ${MINIMUM_TOKEN_LENGTH} characters`);
 
   const page = await startPageServer(shell.pageDir);
   // Only the page's own origin may use the socket, whether the browser shows it as 127.0.0.1 or localhost.

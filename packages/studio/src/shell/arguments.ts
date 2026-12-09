@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { enforce } from "@re-cinq/floor-assembly-lines";
 
 const MAX_PORT = 65535;
 const PORT_OPTIONS = ["port", "floor-port"] as const;
@@ -32,7 +33,7 @@ function parsed(argv: string[]) {
   const { origin: origins = [] } = result.values;
   const refusedOrigin = origins.find((origin) => !isHttpOrigin(origin));
 
-  if (refusedOrigin) throw new Error(`--origin ${refusedOrigin} is not an http origin such as http://localhost:5173`);
+  enforce(!refusedOrigin, `--origin ${refusedOrigin} is not an http origin such as http://localhost:5173`);
 
   return result;
 }

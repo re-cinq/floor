@@ -26,7 +26,7 @@ node packages/studio/dist/cli.js path/to/collection
 ```
 
 ```
-floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open] [--embedded-floor]
+floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--origin <url>]... [--no-open] [--embedded-floor]
 ```
 
 | option | meaning |
@@ -35,6 +35,7 @@ floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-
 | `--port <n>` | The port of the backend's socket on `127.0.0.1`. Default: a free one. The page's own port is always a free one |
 | `--floor-port <n>` | The port of the embedded floor on `127.0.0.1`. Default: the port kept in `.floor-studio/floor.env`, a free one the first time. A given port replaces the kept one. A port that is taken stops the start with exit 1, naming the port and `--floor-port` |
 | `--host-key <name>` | A frontmatter key the host owns, accepted in an agent file and left out of its settings. Repeat it as often as needed. The `host_keys` of the collection's `floor-collection.yaml` count too, and are read again when that file changes. Studio reads its `groups` as well |
+| `--origin <url>` | Another page origin allowed to open the socket, such as the Vite dev server's `http://localhost:5173`. Repeat it as often as needed. It must be an `http` or `https` origin with no path, or the command exits 2. The command's own page stays allowed |
 | `--no-open` | Print the url and do not open a browser. Without it the studio waits 3 seconds and opens the default browser with `xdg-open`, `open` or `start`. It skips that when a page has connected by then, such as a tab left open from before a restart. Failing to open a browser is not an error |
 | `--embedded-floor` | Accepted so older scripts still start; it changes nothing. Studio always starts the real floor, embedded, and the local agents (see [Testing a whole line](#testing-a-whole-line)) |
 | `--help` | Print the usage and exit 0. A bad argument prints the usage to standard error and exits 2 |
@@ -70,14 +71,17 @@ When `dist/web` does not exist the page server answers a plain page saying the p
 | `npm run dev:web -w @re-cinq/floor-studio` | The Vite dev server with hot reload |
 | `npm run typecheck -w @re-cinq/floor-studio` | Checks `src` and `web` |
 
-To work on the page, start a backend and give the dev server its address:
+### Working on Studio
 
 ```
-node packages/studio/dist/cli.js path/to/collection --no-open     # prints floor-studio: http://127.0.0.1:<page port>/#socket=...&token=...
-npm run dev:web -w @re-cinq/floor-studio                           # serves http://localhost:5173/
+npm run studio:dev -- path/to/collection
 ```
 
-Open `http://localhost:5173/` with the fragment the command printed (`#socket=...&token=...`). The backend refuses a browser page whose origin it was not told. The command allows only its own page, as `127.0.0.1` or `localhost` on the page's port. To allow the dev server, start the backend from a script with `startStudio({ ..., origins: ["http://localhost:5173"] })`.
+It builds Studio once, then keeps four things running, each line of output named: `tsc --watch` for the private `@floor/*` packages the backend bundle is made of (`agent-runner`, `store`, `api`), `vite build --watch` for the backend bundle in `dist`, the backend itself, and the Vite dev server for the page. A save in the page reloads it in place. A save in the backend or in those packages rebuilds the bundle, and the backend restarts on its own. Ctrl-C stops all of them.
+
+It prints `Studio is at http://localhost:5173/#socket=ws%3A%2F%2F127.0.0.1%3A5198&token=<token>`, the page's url with the socket and the token in the fragment. The token is made once per run, so a restart of the backend keeps the open tab working. `STUDIO_DEV_TOKEN`, `STUDIO_DEV_SOCKET_PORT` (default 5198) and `STUDIO_DEV_PAGE_PORT` (default 5173) replace the token and the two ports.
+
+Two things make that work. The backend refuses a browser page whose origin it was not told, and the command allows only its own page, so the script starts it with `--origin http://localhost:<page port>`. A restarted backend would otherwise make a new token, so the script sets `FLOOR_STUDIO_TOKEN`, which the command takes as the token when it is at least 32 characters and refuses when it is shorter.
 
 ### Selection
 
