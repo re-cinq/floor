@@ -1,7 +1,8 @@
 import type { CollectionView } from "@protocol";
 import type { SchemePref } from "@/theme/scheme";
-import type { ConnectionState } from "@/socket/studio-connection";
+import type { ConnectionState, StudioConnection } from "@/socket/studio-connection";
 import ConnectionIndicator from "./ConnectionIndicator";
+import FloorServer from "./FloorServer";
 import LineList from "./LineList";
 import EnvironmentList from "./EnvironmentList";
 import RefusedFiles from "./RefusedFiles";
@@ -15,9 +16,10 @@ export interface SidebarProps {
   hrefOf: (lineId: string) => string;
   inProgress: Record<string, number>;
   scheme: { pref: SchemePref; onChoose: (pref: SchemePref) => void };
+  studio?: StudioConnection;
 }
 
-export default function Sidebar({ collection, connection, selectedLineId, hrefOf, inProgress, scheme }: SidebarProps) {
+export default function Sidebar({ collection, connection, selectedLineId, hrefOf, inProgress, scheme, studio }: SidebarProps) {
   return (
     <aside className={styles.sidebar} aria-label="Collection">
       <div className={styles.brand}>
@@ -35,6 +37,7 @@ export default function Sidebar({ collection, connection, selectedLineId, hrefOf
       <div className={styles.footer}>
         <ThemeSwitch pref={scheme.pref} onChoose={scheme.onChoose} />
         <ConnectionIndicator state={connection} />
+        {studio && collection && <FloorServer studio={studio} collection={collection} />}
       </div>
     </aside>
   );

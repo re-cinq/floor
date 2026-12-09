@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import BagTable from "./BagTable";
 import GithubStatusLine from "./GithubStatusLine";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
-import TestFloorPanel from "./TestFloorPanel";
 import WhoAnswersTable from "./WhoAnswersTable";
 import WorkspaceField from "./WorkspaceField";
 import { useTestPreview, useTestStart, type TestStartControls } from "./use-test-start";
@@ -37,7 +36,6 @@ export default function TestStartScreen({ line, controls, onStarted }: Props) {
           <WhoAnswersTable now={now} workers={workers} rows={preview.whoAnswers} />
         </>
       )}
-      <TestFloorPanel line={line} controls={controls} />
       <WorkspaceField controls={controls} workspace={workspace} onChange={setWorkspace} error={workspace ? undefined : "Choose a workspace folder"} />
       <PermissionChoice value={permission} onChange={setPermission} />
       <label><input type="checkbox" checked={gitAndGh} onChange={(event) => setGitAndGh(event.target.checked)} /> Agents may use git and gh</label>

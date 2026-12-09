@@ -8,6 +8,8 @@ import { LOOPBACK } from "../shell/loopback-server.js";
 import { parseJsonText } from "./parse-json-text.js";
 import { storeFolderIn } from "./store-folder.js";
 
+export const FLOOR_ENV_FILE = "floor.env";
+
 const TOKEN_BYTES = 32;
 const MAX_PORT = 65535;
 const URL_PATTERN = new RegExp(`^http://${LOOPBACK.replaceAll(".", "\\.")}:(\\d+)$`);
@@ -29,7 +31,7 @@ export interface FloorEnvOptions {
 
 export async function floorEnvFor(collectionDir: string, { port, freePort }: FloorEnvOptions): Promise<FloorEnv> {
   const store = await storeFolderIn(collectionDir);
-  const file = join(store, "floor.env");
+  const file = join(store, FLOOR_ENV_FILE);
   const stored = await readStored(file);
 
   return { port: port ?? stored?.port ?? (await freePort()), token: await decideToken(stored, store), file };

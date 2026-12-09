@@ -97,7 +97,7 @@ describe("studioCommand with --embedded-floor", () => {
   it("answers the page's floor.connection with the url and token floor.env holds", async () => {
     const started = await startedEmbedded();
 
-    expect(await floorConnectionAnswer(started)).toEqual({ id: "c1", type: "result", result: printedFloor(started.dir) });
+    expect(await floorConnectionAnswer(started)).toEqual({ id: "c1", type: "result", result: { ...printedFloor(started.dir), envPath: floorEnvPathIn(started.dir) } });
   });
 
   it("keeps the answer the lingering claude wrote in floor-state.json when the studio closes mid-visit", async () => {

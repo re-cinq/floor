@@ -178,6 +178,6 @@ describe("studioCommand", () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
     const started = await startedStudio([dir, "--no-open"], collected().shell);
 
-    expect(await floorConnectionAnswer(started)).toEqual({ id: "c1", type: "result", result: { url: printedExport(dir, "FLOOR_API_URL"), token: printedExport(dir, "FLOOR_SERVICE_TOKEN") } });
+    expect(await floorConnectionAnswer(started)).toEqual({ id: "c1", type: "result", result: { url: printedExport(dir, "FLOOR_API_URL"), token: printedExport(dir, "FLOOR_SERVICE_TOKEN"), envPath: join(dir, ".floor-studio", "floor.env") } });
   });
 });

@@ -6,7 +6,6 @@ import type { LineView } from "@protocol";
 import type { ReplayChange, ReplayFrom, ReportVisit, SendEvent } from "./stand-in-report";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { useTestRun, type TestRunControls } from "./use-test-run";
-import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
 import { RunBag } from "./RunBag";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
@@ -47,7 +46,6 @@ export default function TestRunScreen({ line, run, controls, barActions, selecte
         <RunTitle lineId={line.id} state={state} cancel={cancel} onOpenRun={onOpenRun} permission={{ chosen, onChange: setPicked }} refusal={refusal} />
         <RunGraph line={line} state={state} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
         <RunVisits state={state} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />
-        {isInProgress(state?.status) && <TestFloorPanel line={line} controls={controls} />}
         <RunBag state={state} />
       </div>
       <OpenRunFolder slot={barActions} visible={Boolean(state)} onOpen={openRunFolder} />

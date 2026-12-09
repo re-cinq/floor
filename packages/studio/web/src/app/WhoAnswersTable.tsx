@@ -41,11 +41,15 @@ function answerText(answeredBy: Row["answeredBy"], now: number, workers: WorkerC
   return `${answeredBy.vendor}, ${model}, on this machine`;
 }
 
-function workerText(tag: string, now: number, workers: WorkerClaims): string {
+export function secondsSinceClaim(tag: string, now: number, workers: WorkerClaims): number | undefined {
   const claim = workers.find((worker) => worker.tag === tag);
   const sinceClaim = claim ? now - Date.parse(claim.lastClaimAt) : Infinity;
 
-  if (sinceClaim > CONNECTED_WITHIN_MS) return `your worker ${tag}: not connected`;
+  return sinceClaim > CONNECTED_WITHIN_MS ? undefined : Math.round(sinceClaim / MS_PER_SECOND);
+}
 
-  return `your worker ${tag}: connected, last claim ${Math.round(sinceClaim / MS_PER_SECOND)}s ago`;
+function workerText(tag: string, now: number, workers: WorkerClaims): string {
+  const seconds = secondsSinceClaim(tag, now, workers);
+
+  return seconds === undefined ? `your worker ${tag}: not connected` : `your worker ${tag}: connected, last claim ${seconds}s ago`;
 }
