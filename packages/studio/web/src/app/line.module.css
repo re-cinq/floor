@@ -656,6 +656,20 @@
   font-size: var(--fs-2xs);
 }
 
+.inspector [data-transcript] li[data-kind="system"],
+.inspector [data-transcript] li[data-kind="event"] {
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
+
+.inspector [data-transcript] [data-part] {
+  margin: var(--space-2) 0 0 var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .inspector [data-transcript] li[data-kind="error"],
 .inspector [data-transcript] li[data-error] {
   color: var(--danger);

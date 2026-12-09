@@ -2,8 +2,9 @@
 import type { RunOutput } from "./use-run";
 
 export type TranscriptEntry =
-  | { kind: "said" | "error" | "result" | "raw" | "thinking" | "pointer"; text: string }
-  | { kind: "tool"; summary: string; preview?: string; result?: string; isError?: true };
+  | { kind: "said" | "user" | "error" | "result" | "raw" | "thinking"; text: string }
+  | { kind: "system" | "event"; text: string; json: string }
+  | { kind: "tool"; summary: string; input?: string; preview?: string; result?: string; isError?: true };
 
 type Fields = Record<string, unknown>;
 
@@ -23,18 +24,10 @@ const SUMMARY_MAX = 100;
 const PREVIEW_MAX = 120;
 const SUMMARY_KEYS = ["command", "file_path", "pattern", "path", "description", "url"];
 
-const FINAL_ANSWER_POINTER: TranscriptEntry = { kind: "pointer", text: "Final answer, shown under Answer" };
-
-/** The final answer the result event repeats is shown once, under Answer: the agent's last message, when it is that answer, becomes a pointer to it. */
 export function transcriptEntries(lines: readonly RunOutput[]): TranscriptEntry[] {
-  const finals = new Set(lines.flatMap((line) => finalTextOf(line.text)));
   const answers = toolAnswersOf(lines);
-  const entries = lines.flatMap((line) => entriesOfLine(line, answers));
-  const lastSaid = entries.findLastIndex((entry) => entry.kind === "said");
-  const last = entries.at(lastSaid);
-  const isFinal = last?.kind === "said" && finals.has(last.text);
 
-  return entries.map((entry, index) => (isFinal && index === lastSaid ? FINAL_ANSWER_POINTER : entry));
+  return lines.flatMap((line) => entriesOfLine(line, answers));
 }
 
 function toolAnswersOf(lines: readonly RunOutput[]): ToolAnswers {
@@ -59,12 +52,6 @@ function blocksOf(text: string): Fields[] {
   return event?.type === "assistant" || event?.type === "user" ? contentOf(event) : [];
 }
 
-function finalTextOf(text: string): string[] {
-  const event = parsedEvent(text);
-
-  return event?.type === "result" && typeof event.result === "string" ? [event.result] : [];
-}
-
 function entriesOfLine(line: RunOutput, answers: ToolAnswers): TranscriptEntry[] {
   if (line.stream === "stderr") return [{ kind: "error", text: line.text }];
   const event = parsedEvent(line.text);
@@ -74,13 +61,22 @@ function entriesOfLine(line: RunOutput, answers: ToolAnswers): TranscriptEntry[]
 
 function entriesOfEvent(event: Fields, answers: ToolAnswers): TranscriptEntry[] {
   if (event.type === "result") return [{ kind: "result", text: resultSummary(event) }];
-  if (event.type === "assistant" || event.type === "user") return contentOf(event).flatMap((block) => entryOfBlock(block, answers));
+  if (event.type === "assistant" || event.type === "user") return contentOf(event).flatMap((block) => entryOfBlock(block, answers, event.type === "user" ? "user" : "said"));
+  if (event.type === "system") return [{ kind: "system", text: systemLabel(event), json: JSON.stringify(event, null, 2) }];
 
-  return [];
+  return [{ kind: "event", text: String(event.type), json: JSON.stringify(event, null, 2) }];
 }
 
-function entryOfBlock(block: Fields, answers: ToolAnswers): TranscriptEntry[] {
-  if (block.type === "text") return [{ kind: "said", text: String(block.text) }];
+function systemLabel(event: Fields): string {
+  if (event.subtype !== "init") return String(event.subtype);
+  const model = typeof event.model === "string" ? [event.model] : [];
+  const tools = Array.isArray(event.tools) ? [`${String(event.tools.length)} tools`] : [];
+
+  return ["session", ...model, ...tools].join(" · ");
+}
+
+function entryOfBlock(block: Fields, answers: ToolAnswers, textKind: "said" | "user"): TranscriptEntry[] {
+  if (block.type === "text") return [{ kind: textKind, text: String(block.text) }];
   if (block.type === "thinking") return String(block.thinking).trim() === "" ? [] : [{ kind: "thinking", text: String(block.thinking) }];
   if (block.type === "tool_use") return [toolEntry(block, answers)];
 
@@ -93,14 +89,25 @@ function isUnmatchedRefusal(block: Fields, answers: ToolAnswers): boolean {
 
 function toolEntry(call: Fields, answers: ToolAnswers): TranscriptEntry {
   const summary = toolSummary(String(call.name), asFields(call.input), answers.cwd);
+  const input = toolInput(String(call.name), asFields(call.input), answers.cwd);
   const result = answers.results.get(String(call.id));
-  if (result === undefined) return { kind: "tool", summary };
+  if (result === undefined) return { kind: "tool", summary, input };
 
   const preview = clipped(withoutFolder(result, answers.cwd).replace(/\n[\s\S]*/, "…"), PREVIEW_MAX);
 
   const errorFlag = answers.errorIds.has(String(call.id)) ? { isError: true as const } : {};
 
-  return preview === result ? { kind: "tool", summary, result, ...errorFlag } : { kind: "tool", summary, preview, result, ...errorFlag };
+  return preview === result ? { kind: "tool", summary, input, result, ...errorFlag } : { kind: "tool", summary, input, preview, result, ...errorFlag };
+}
+
+/** What the call was given, in full: a written file's content, an edit's old and new text, a command, or the arguments as JSON. */
+function toolInput(name: string, input: Fields, cwd: string | undefined): string {
+  const path = withoutFolder(String(input.file_path), cwd);
+  if (name === "Write") return `${path}\n\n${String(input.content)}`;
+  if (name === "Edit") return `${path}\n\n- ${String(input.old_string)}\n+ ${String(input.new_string)}`;
+  if (name === "Bash") return withoutFolder(String(input.command), cwd);
+
+  return withoutFolder(JSON.stringify(input, null, 2), cwd);
 }
 
 function clipped(text: string, max: number): string {
