@@ -80,6 +80,37 @@ describe("LocalCliLauncher", () => {
     expect(cliBodies()).toEqual([{ step: 1 }, LIFECYCLE_SUCCEEDED]);
   });
 
+  describe("prompt post against the floor's 64 KiB record cap", () => {
+    const RECORD_CAP_BYTES = 64 * 1024;
+
+    async function promptPostFor(prompt: string): Promise<{ kind: "prompt"; text: string; cut?: true }> {
+      installFakeClaude();
+      await launch("v1", briefWith({ settings: { model: "claude-sonnet-4-6", prompt, image: "unused" } }));
+      await endPosted();
+
+      return bodies().find((body) => (body as { kind?: string }).kind === "prompt") as { kind: "prompt"; text: string; cut?: true };
+    }
+
+    it("posts the whole prompt with no cut field when the prompt is 1 KiB", async () => {
+      expect(await promptPostFor("p".repeat(1024))).toEqual({ kind: "prompt", text: "p".repeat(1024) });
+    });
+
+    it.each([
+      { kind: "ASCII letters", prompt: "p".repeat(100 * 1024) },
+      { kind: "2-byte characters", prompt: "é".repeat(40_000) },
+      { kind: "surrogate-pair emoji", prompt: "😀".repeat(20_000) },
+      { kind: "JSON-escaped quotes and newlines", prompt: '"\n'.repeat(50_000) },
+    ])("posts a body within 64 KiB cut on a character boundary when the prompt is $kind past the cap", async ({ prompt }) => {
+      const posted = await promptPostFor(prompt);
+
+      expect({
+        cut: posted.cut,
+        fits: Buffer.byteLength(JSON.stringify(posted)) <= RECORD_CAP_BYTES,
+        roundTrips: JSON.parse(JSON.stringify(posted)).text === posted.text && prompt.startsWith(posted.text) && !posted.text.endsWith("\uD83D"),
+      }).toEqual({ cut: true, fits: true, roundTrips: true });
+    });
+  });
+
   it("lists a failed visit with its own token in ended when the floor answers 503 to the end event", async () => {
     installFakeClaude({ exitCode: 3 });
     harness.answerWith = 503;

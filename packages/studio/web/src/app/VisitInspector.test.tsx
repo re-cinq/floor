@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import VisitInspector, { type Answering } from "./VisitInspector";
 import type { TestRunControls } from "./use-test-run";
 import type { TestReadResult } from "@/socket/studio-connection";
@@ -37,8 +37,8 @@ const answering: Answering = { stationId: "approve-release", actions: [approve],
 
 const waitingHuman: VisitRow = { id: "0001-approve-1", nodeId: "approve", iteration: 1, station: "approve-release", kind: "stand-in", needs: {}, report: null, openedAt: "2026-12-05T10:00:01.000Z" };
 
-function renderInspector(visit: VisitRow) {
-  render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={controls} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
+function renderInspector(visit: VisitRow, inspectorControls: TestRunControls = controls) {
+  render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={inspectorControls}visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
 }
 
 const RECEIPT_HASH = "sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
@@ -61,6 +61,31 @@ describe("VisitInspector floor file", () => {
     render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={{ ...controls, readVisit }} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} />);
 
     expect(await valueOfName("receipt")).toEqual("file binary, 4 B");
+  });
+});
+
+describe("VisitInspector cut notices", () => {
+  const cutDetail = { given: [], answerActions: [], prompt: "Write the", promptCut: true as const, transcript: [{ stream: "stdout" as const, text: '{"type":"assistant"}' }], transcriptCut: true as const };
+
+  async function noticeOf(visit: VisitRow, tab: string, notice: RegExp): Promise<string | null> {
+    const readVisit: TestRunControls["readVisit"] = (...[, row]) => Promise.resolve({ visit: row, ...cutDetail });
+
+    renderInspector(visit, { ...controls, readVisit });
+    fireEvent.click(await screen.findByRole("tab", { name: "What went in" }));
+    fireEvent.click(await screen.findByRole("tab", { name: tab }));
+
+    return (await screen.findByText(notice)).textContent;
+  }
+
+  const floorVisit: VisitRow = { ...waitingHuman, floorVisitId: "0001-approve-1" };
+
+  it.each([
+    { tab: "Transcript", on: "an old visit", visit: waitingHuman, pattern: /^Cut at 1 MiB/, expected: "Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder." },
+    { tab: "Prompt", on: "an old visit", visit: waitingHuman, pattern: /^Cut at 64 KiB/, expected: "Cut at 64 KiB; the whole prompt is in prompt.md in the visit's folder." },
+    { tab: "Transcript", on: "a floor visit", visit: floorVisit, pattern: /^Cut at 1 MiB/, expected: "Cut at 1 MiB; the whole transcript is in the visit's records on the floor." },
+    { tab: "Prompt", on: "a floor visit", visit: floorVisit, pattern: /^Cut at 64 KiB/, expected: "Cut at 64 KiB; the floor keeps only the first 64 KiB of the prompt." },
+  ])("shows the $tab notice '$expected' on $on", async ({ tab, visit, pattern, expected }) => {
+    expect(await noticeOf(visit, tab, pattern)).toEqual(expected);
   });
 });
 

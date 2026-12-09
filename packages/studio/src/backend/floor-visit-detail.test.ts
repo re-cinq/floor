@@ -114,6 +114,14 @@ describe("readFloorVisitDetail", () => {
     expect(detail.prompt).toBe("Write the draft");
   });
 
+  it("marks the prompt cut when the agent visit logged a prompt record with cut true", async () => {
+    const visit = await startStreamedAgentVisit(rig.floor, [{ kind: "prompt", text: "Write the", cut: true }]);
+
+    const detail = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(detail).toMatchObject({ prompt: "Write the", promptCut: true });
+  });
+
   it("ends the transcript with the result line of 1 turn, 8400 ms and $0.0421 when the agent visit streamed its result", async () => {
     const resultLine = { type: "result", result: "done", is_error: false, num_turns: 1, duration_ms: 8400, total_cost_usd: 0.0421 };
     const visit = await startStreamedAgentVisit(rig.floor, [{ type: "assistant", message: { content: "reading the diff" } }, resultLine]);

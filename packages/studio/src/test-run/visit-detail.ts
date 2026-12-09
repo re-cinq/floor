@@ -11,6 +11,7 @@ export interface FileHead {
   text: string;
   size: number;
   binary: boolean;
+  cut?: boolean;
 }
 
 export interface UnreadableHead {
@@ -71,5 +72,5 @@ export function visitDetailOf({ visit, given, answerActions, next, prompt, trans
 function promptOf(head?: FileHead): Pick<VisitDetail, "prompt" | "promptCut"> {
   if (head === undefined) return {};
 
-  return { prompt: head.text, ...(isCut(head.size) && { promptCut: true as const }) };
+  return { prompt: head.text, ...((head.cut || isCut(head.size)) && { promptCut: true as const }) };
 }
