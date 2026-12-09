@@ -138,7 +138,7 @@ export const testPreviewHandler: Handler<TestPreviewRequest> = {
     const [testLine, definitions, { agents }] = await Promise.all([readTestLine(context.collectionDir, line), snapshotPathsIn(context.collectionDir), readCollectionView(context.collectionDir, context.hostKeys)]);
     const agentSettings = new Map(agents.map(({ name, settings }) => [name, settings]));
 
-    return { ...testPreviewOf(testLine, entered, definitions), whoAnswers: whoAnswersOf(testLine, agentSettings) };
+    return { ...testPreviewOf(testLine, entered, definitions), whoAnswers: whoAnswersOf(testLine, agentSettings, context.launcherNameFor) };
   },
 };
 

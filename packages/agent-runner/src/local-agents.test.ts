@@ -3,10 +3,10 @@ import { join } from "node:path";
 import type { BriefOutcome } from "@re-cinq/floor-client";
 import type { FloorEventView, VisitBrief } from "@re-cinq/floor-contracts";
 import { describe, expect, it, vi } from "vitest";
-import { runLocalAgents } from "./local-agents.js";
+import { runLocalAgents, type LocalAgentsDeps } from "./local-agents.js";
 import type { LocalAgentsSettings } from "./local-agents-settings.js";
-import { initFailure, isAlive, LIFECYCLE_SUCCEEDED, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
-import { callsOf, dispatchOf, fakeFloor, type FakeFloor } from "./testing.js";
+import { GEMINI_SETTINGS, initFailure, isAlive, LIFECYCLE_SUCCEEDED, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
+import { callsOf, dispatchOf, fakeFloor, recordingLauncher, type FakeFloor } from "./testing.js";
 
 describe("runLocalAgents", () => {
   const harness = useLauncherHarness();
@@ -171,6 +171,40 @@ describe("runLocalAgents", () => {
     await runUntilEnded(floorDispatching(briefWith()), settingsWith({ permission: "bypass" }));
 
     expect((bodies()[0] as { argv: string[] }).argv).toContain("--dangerously-skip-permissions");
+  });
+
+  it("launches v1 on the gemini launcher and runs no local CLI when launchers holds gemini and the model is gemini-2.5-pro", async () => {
+    installFakeClaude();
+    const geminiLauncher = recordingLauncher("recording gemini");
+
+    await runLocalAgents({
+      floor: floorDispatching(briefWith({ settings: GEMINI_SETTINGS })).client,
+      settings: settingsWith(),
+      launchers: { gemini: geminiLauncher },
+      ...oneTick(),
+    });
+
+    expect({ launched: geminiLauncher.launched, cliPosts: bodies() }).toEqual({ launched: ["v1"], cliPosts: [] });
+  });
+
+  it("rejects with no vendor llama and registers and claims nothing when launchers holds llama", async () => {
+    const floor = fakeFloor();
+
+    const outcome = await runLocalAgents({
+      floor: floor.client,
+      settings: settingsWith(),
+      launchers: { llama: recordingLauncher("recorder") } as unknown as LocalAgentsDeps["launchers"],
+      ...oneTick(),
+    }).then(
+      () => "resolved",
+      (error: unknown) => (error as Error).message,
+    );
+
+    expect({ outcome, registered: callsOf(floor.register), claimed: callsOf(floor.claim) }).toEqual({
+      outcome: "no vendor llama: vendors are claude, codex, exec, gemini, opencode",
+      registered: [],
+      claimed: [],
+    });
   });
 
   it("logs [local-agents] alive, idle, claimed nothing when the floor has nothing to claim", async () => {

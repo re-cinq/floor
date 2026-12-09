@@ -6,7 +6,7 @@ import type { RunView, VisitView } from "@re-cinq/floor-contracts";
 import { afterEach, beforeEach, vi } from "vitest";
 import { startEmbeddedAgents } from "./embedded-agents.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
-import { LOCAL_HOST, readJson, SERVICE_TOKEN, startAgentRun, startFloorIn, vacantPort, visitsOf } from "./embedded-floor.fixtures.js";
+import { AGENT_STATION_BODY, LOCAL_HOST, readJson, SERVICE_TOKEN, startAgentRun, startFloorIn, vacantPort, visitsOf } from "./embedded-floor.fixtures.js";
 import { fakeClaudeScratch } from "./studio.fixtures.js";
 
 const IDLE_MS = 20;
@@ -23,7 +23,7 @@ export interface AgentsRig {
   installFakeClaude: (lingerMs: number, cost?: { totalCostUsd: number; durationMs: number }) => void;
   waitFor: (what: string, isDone: () => boolean | Promise<boolean>) => Promise<void>;
   vacantUrl: () => Promise<string>;
-  startAgentRun: () => Promise<string>;
+  startAgentRun: (model?: string) => Promise<string>;
   visitsOf: (runId: string) => Promise<VisitView[]>;
   runOf: (runId: string) => Promise<RunView>;
   pidOf: (visitId: string, root?: string) => Promise<number>;
@@ -81,7 +81,7 @@ function rigActions(rig: AgentsRig, agents: EmbeddedAgents[], scratches: string[
     installFakeClaude: (lingerMs, cost) => scratches.push(installFakeClaude(lingerMs, undefined, cost)),
     waitFor,
     vacantUrl: async () => `http://${LOCAL_HOST}:${await vacantPort()}`,
-    startAgentRun: () => startAgentRun(rig.floor),
+    startAgentRun: (model) => startAgentRun(rig.floor, SERVICE_TOKEN, AGENT_STATION_BODY, model),
     visitsOf: (runId) => visitsOf(rig.floor, runId),
     runOf: async (runId) => (await readJson<{ run: RunView }>(rig.floor, `/assembly-runs/${runId}`)).run,
     pidOf: (visitId, root = rig.root) => waitForPid(join(root, visitId, "pid")),

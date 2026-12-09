@@ -34,6 +34,7 @@ export function tokenOfHeader(header: string | undefined): string | null {
 }
 
 export class KubeLauncher implements AgentLauncher {
+  readonly name = "in a Kubernetes pod";
   constructor(private readonly deps: KubeLauncherDeps) {}
 
   async launch(visitId: string, brief: VisitBrief): Promise<void> {

@@ -198,7 +198,10 @@ interface RunningAgent {
   finished: Promise<void>;
 }
 
+export const LOCAL_CLI_LAUNCHER_NAME = "on this machine";
+
 export class LocalCliLauncher implements AgentLauncher {
+  readonly name = LOCAL_CLI_LAUNCHER_NAME;
   private readonly running = new Map<string, RunningAgent>();
   private readonly aborted = new Set<string>();
   private readonly unreported = new Map<string, EndedAgent>();
