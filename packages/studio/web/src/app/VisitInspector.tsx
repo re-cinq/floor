@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import ValueText from "./ValueText";
 import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTabs";
@@ -20,7 +20,7 @@ import screensStyles from "./screens.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
-import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf, givenMarkOf, fileWording, type Mark } from "./test-visit-wording";
+import { runRelative, visitLabelOf, nextVisitOf, visitFactsOf, visitTitleOf, outcomeLineOf, givenMarkOf, fileWording, type Mark, type VisitFacts } from "./test-visit-wording";
 import { isBlobHash, type LineView } from "@protocol";
 
 type VisitRow = TestReadResult["visits"][number];
@@ -53,9 +53,20 @@ export default function VisitInspector({ line, run, folder, visit, station, cont
   if (!visit || !station || !answer) return null;
 
   return (
-    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<><p className={styles.inspectorNode}>{visitTitleOf(visit)}</p><p>{visitMetaOf(visit, station)}</p></>} actions={<RunAgain visit={visit.id} onRunAgain={onRunAgain} />} onClose={onClose}>
+    <InspectorSheet label={visitLabelOf(visit)} heading="Given" title={<VisitHeading title={visitTitleOf(visit)} facts={visitFactsOf(visit, station)} />} actions={<RunAgain visit={visit.id} onRunAgain={onRunAgain} />} onClose={onClose}>
       <InspectorBody line={line} run={run} tabChoice={tabChoice} controls={controls} answer={answer} visit={visit} outcomeLine={outcomeLineFor(visit, station)} visits={visits} folder={folder} onSelectVisit={onSelectVisit} answering={answering} onRunAgain={onRunAgain} />
     </InspectorSheet>
+  );
+}
+
+function VisitHeading({ title, facts }: { title: string; facts: VisitFacts }) {
+  return (
+    <>
+      <p className={styles.inspectorNode}>{title}</p>
+      <p data-meta><span data-role>{facts.role}</span>{[facts.station, facts.round].filter(Boolean).map((part) => ` · ${part}`)}</p>
+      {facts.description && <p data-description>{facts.description}</p>}
+      {facts.floorVisit && <p data-floor-visit>{facts.floorVisit}</p>}
+    </>
   );
 }
 
@@ -109,10 +120,26 @@ function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeL
 
 function WentIn({ detail, replayInputs, onFloor }: { detail: VisitDetail; replayInputs: ReplayInputs | undefined; onFloor: boolean }) {
   const given = <GivenPanel given={detail.given} replayInputs={replayInputs} />;
-  const tabs = tabsOf(detail);
-  if (tabs.length === 1) return given;
+  if (detail.prompt === undefined && detail.transcript === undefined) return given;
 
-  return <InspectorTabs tabs={tabs} panels={{ Given: given, Prompt: <VisitPrompt text={detail.prompt} cut={detail.promptCut} onFloor={onFloor} />, Transcript: detail.transcript && <VisitTranscript lines={detail.transcript} cut={detail.transcriptCut} onFloor={onFloor} /> }} />;
+  return (
+    <>
+      <WentInSection title="Given">{given}</WentInSection>
+      {detail.prompt !== undefined && <WentInSection title="Prompt"><VisitPrompt text={detail.prompt} cut={detail.promptCut} onFloor={onFloor} /></WentInSection>}
+      {detail.transcript !== undefined && <WentInSection title="Transcript"><VisitTranscript lines={detail.transcript} cut={detail.transcriptCut} onFloor={onFloor} /></WentInSection>}
+    </>
+  );
+}
+
+function WentInSection({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+
+  return (
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId}>{title}</h3>
+      {children}
+    </section>
+  );
 }
 
 function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): Replaying | undefined {
@@ -195,7 +222,7 @@ function AnswerPage({ line, run, controls, visit, answering }: AnswerPageProps) 
 function VisitTranscript({ lines, cut, onFloor }: { lines: NonNullable<VisitDetail["transcript"]>; cut: VisitDetail["transcriptCut"]; onFloor: boolean }) {
   return (
     <>
-      <RunTranscript lines={lines} />
+      <RunTranscript lines={lines} standalone={false} />
       {cut && <CutNotice limit="1 MiB" remainder={`the whole transcript is in ${onFloor ? "the visit's records on the floor" : "transcript.jsonl in the visit's folder"}`} />}
     </>
   );
@@ -214,12 +241,6 @@ function CutNotice({ limit, remainder }: { limit: string; remainder: string }) {
   return <p>{`Cut at ${limit}; ${remainder}.`}</p>;
 }
 
-function tabsOf(detail: VisitDetail): InspectorTab[] {
-  const tabs: InspectorTab[] = detail.prompt === undefined ? ["Given"] : ["Given", "Prompt"];
-
-  return detail.transcript === undefined ? tabs : [...tabs, "Transcript"];
-}
-
 function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSelectVisit }: { action: ReactNode; outcomeLine: string | undefined; error: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
   const values = Object.entries(produced).map(([name, value]) => ({ name, value: isBlobHash(value) ? fileWording() : runRelative(folder, value) }));
 
@@ -227,7 +248,7 @@ function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSe
 
   return (
     <>
-      {outcomeLine && <p>{outcomeLine}</p>}
+      {outcomeLine && <OutcomeLine line={outcomeLine} />}
       {error && <p data-error>{error}</p>}
       {values.length > 0 && <NamedValues values={values} />}
       {nextVisit && <button type="button" className={styles.nextVisit} onClick={() => onSelectVisit(nextVisit.id)}>Next: {visitTitleOf(nextVisit)}</button>}
@@ -235,6 +256,12 @@ function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSe
       {isUnanswered && <p>This visit has no answer.</p>}
     </>
   );
+}
+
+function OutcomeLine({ line }: { line: string }) {
+  const [outcome = line, ...reason] = line.split(" · ");
+
+  return <p data-outcome><b>{outcome}</b>{reason.length > 0 && ` · ${reason.join(" · ")}`}</p>;
 }
 
 function allEmpty(parts: ReadonlyArray<unknown>): boolean {

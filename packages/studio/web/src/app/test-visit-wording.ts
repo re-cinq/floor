@@ -71,15 +71,25 @@ export function visitLabelOf(visit: Pick<Visit, "id" | "nodeId"> & { label?: str
   return `Visit ${visitNumberOf(visit)}, ${visit.nodeId}`;
 }
 
-export function visitMetaOf(visit: Pick<Visit, "id"> & { label?: string }, station: Pick<LineView["nodes"][number], "station" | "description" | "kind">): string {
-  const role = (station.kind && ROLE_WORDING[station.kind]) ?? "you stand in for";
-
-  const floorVisit = visit.label ?`floor visit ${visit.id}` : "";
-
-  return [`Visit ${visitNumberOf(visit)}`, `${role} ${station.station}`, station.description, floorVisit].filter(Boolean).join(" · ");
+export interface VisitFacts {
+  role: string;
+  station: string | undefined;
+  round: string;
+  description: string | undefined;
+  floorVisit: string | undefined;
 }
 
-const ROLE_WORDING: Record<string, string> = { agent: "agent", service: "worker of" };
+export function visitFactsOf(visit: Pick<Visit, "id" | "iteration"> & { label?: string }, station: Pick<LineView["nodes"][number], "station" | "description" | "kind">): VisitFacts {
+  return {
+    role: (station.kind && ROLE_WORDING[station.kind]) ?? "stand-in",
+    station: station.station,
+    round: `round ${visit.iteration}`,
+    description: station.description,
+    floorVisit: visit.label ? visit.id : undefined,
+  };
+}
+
+const ROLE_WORDING: Record<string, string> = { agent: "agent", service: "worker" };
 
 export function runRelative(folder: string | undefined, value: string): string {
   const prefix = `${folder}/`;

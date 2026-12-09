@@ -60,6 +60,18 @@ describe("RunTranscript", () => {
     }).toEqual({ rows: ["→ Bash: ls …"], folds: 0 });
   });
 
+  it("reads → TodoWrite … with no accent label, for a TodoWrite call without argument still waiting for its answer", () => {
+    const lines = [
+      { stream: "stdout" as const, text: JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "TodoWrite", input: {} }] } }) },
+    ];
+    const { container } = render(<RunTranscript lines={lines} />);
+
+    expect({
+      rows: within(screen.getByRole("region", { name: "Transcript" })).getAllByRole("listitem").map((entry) => entry.textContent),
+      labels: container.querySelectorAll("[data-tool]").length,
+    }).toEqual({ rows: ["→ TodoWrite …"], labels: 0 });
+  });
+
   it("folds the thinking Check the tide table first into a closed details summarised thinking…, and opens to the text", async () => {
     const lines = [
       { stream: "stdout" as const, text: JSON.stringify({ type: "assistant", message: { content: [{ type: "thinking", thinking: "Check the tide table first" }] } }) },
@@ -81,5 +93,11 @@ describe("RunTranscript", () => {
     await userEvent.click(screen.getByRole("button", { name: "Raw" }));
 
     expect(within(screen.getByRole("region", { name: "Transcript" })).getAllByRole("listitem").map((entry) => entry.textContent)).toEqual(LINES.map((line) => line.text));
+  });
+
+  it("is no region of its own when it sits inside a section that is not standalone", () => {
+    const { container } = render(<RunTranscript lines={LINES} standalone={false} />);
+
+    expect({ regions: screen.queryAllByRole("region").length, rows: container.querySelectorAll("[data-transcript] li").length }).toEqual({ regions: 0, rows: 2 });
   });
 });

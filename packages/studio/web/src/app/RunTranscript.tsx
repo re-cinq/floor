@@ -2,14 +2,14 @@ import { useState } from "react";
 import { transcriptEntries, type TranscriptEntry } from "./transcript-entries";
 import type { RunOutput } from "./use-run";
 
-/** What the run did, read for a person: what the agent said, the tools it called, what was refused, and the sum. Raw shows each line as printed. */
-export default function RunTranscript({ lines }: { lines: RunOutput[] }) {
+/** What the run did, read for a person: what the agent said, the tools it called, what was refused, and the sum. Raw shows each line as printed. Standalone it is a region named Transcript; inside a section that already carries the name, it is unnamed, so one region answers to Transcript. */
+export default function RunTranscript({ lines, standalone = true }: { lines: RunOutput[]; standalone?: boolean }) {
   const [raw, setRaw] = useState(false);
   const entries: TranscriptEntry[] = raw ? lines.map((line) => ({ kind: line.stream === "stderr" ? "error" : "raw", text: line.text })) : transcriptEntries(lines);
 
   return (
-    <section aria-label="Transcript" data-transcript="">
-      <button type="button" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+    <section aria-label={standalone ? "Transcript" : undefined} data-transcript="">
+      <button type="button" data-quiet aria-pressed={raw} onClick={() => setRaw(!raw)}>
         Raw
       </button>
       <ol>
@@ -38,13 +38,38 @@ function TranscriptRow({ entry }: { entry: TranscriptEntry }) {
   return (
     <li data-kind={entry.kind} data-error={entry.isError ? "" : undefined}>
       {entry.result === undefined ? (
-        `${entry.summary} …`
+        <>
+          <ToolLabel summary={entry.summary} />
+          {" …"}
+        </>
       ) : (
-        <details>
-          <summary>{`${entry.summary} ← ${entry.preview ?? entry.result}`}</summary>
-          <pre>{entry.result}</pre>
-        </details>
+        <ToolResult summary={entry.summary} preview={entry.preview ?? entry.result} result={entry.result} />
       )}
     </li>
+  );
+}
+
+function ToolResult({ summary, preview, result }: { summary: string; preview: string; result: string }) {
+  return (
+    <details>
+      <summary>
+        <ToolLabel summary={summary} />
+        <span data-preview>{` ← ${preview}`}</span>
+      </summary>
+      <pre>{result}</pre>
+    </details>
+  );
+}
+
+/** "→ Write: notes.md": the tool's label is the accent, its argument stays in the row's colour. */
+function ToolLabel({ summary }: { summary: string }) {
+  const labelEnd = summary.indexOf(":") + 1;
+  if (labelEnd === 0) return <>{summary}</>;
+
+  return (
+    <>
+      <span data-tool>{summary.slice(0, labelEnd)}</span>
+      {summary.slice(labelEnd)}
+    </>
   );
 }

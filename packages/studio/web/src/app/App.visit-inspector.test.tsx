@@ -20,12 +20,8 @@ async function openVisit(workspace: string, visitId: string, title: string): Pro
 
 const UUID = /^[0-9a-f-]{36}$/;
 
-function floorMetaOf(meta: string): RegExp {
-  return new RegExp(`^${meta.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} · floor visit [0-9a-f-]{36}$`);
-}
-
-function metaTextOf(inspector: HTMLElement, meta: string): string {
-  return within(inspector).getByText((text) => text.startsWith(meta)).textContent;
+function headingLinesOf(inspector: HTMLElement): string[] {
+  return [...inspector.querySelectorAll("header p")].map((line) => line.textContent);
 }
 
 function graphNode(nodeId: string): HTMLElement {
@@ -53,12 +49,13 @@ const LONG_PROMPT_COLLECTION = REVIEW_LOOP_COLLECTION.map((file) => (file.path.e
 
 const STREAMS_OVER_1_MIB = WRITES_DRAFT.replace("> draft.md\n", `> draft.md\ni=0\nwhile [ $i -lt 420 ]; do printf '{"type":"assistant","message":"%s"}\\n' "$(head -c 3000 /dev/zero | tr '\\0' x)"; i=$((i+1)); done\n`);
 
-async function openWriteTab(tab: "Given" | "Prompt" | "Transcript", workspace: string): Promise<HTMLElement> {
+async function openWriteSection(title: "Given" | "Prompt" | "Transcript", workspace: string): Promise<HTMLElement> {
   const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
   const wentIn = await inspectorTab(inspector, "What went in");
-  await userEvent.click(within(wentIn).getByRole("tab", { name: tab }));
+  const section = (await within(wentIn).findByRole("heading", { name: title })).closest("section");
+  if (!section) throw new Error(`no ${title} section`);
 
-  return within(wentIn).getByRole("tabpanel", { name: tab });
+  return section;
 }
 
 describe("App test run visit selection", () => {
@@ -88,24 +85,19 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("titles Visit 2, review as review, round 1 with a meta line naming visit 2, you standing in for reviewer and the station description", async () => {
+  it("heads Visit 2, review with the title review, round 1, the meta line stand-in \u00b7 reviewer \u00b7 round 1, the station description and the floor visit id", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openReviewVisit(workspace);
-      const meta = "Visit 2 \u00b7 you stand in for reviewer \u00b7 A person reads the draft and approves it or asks for changes.";
 
-      expect({
-        title: within(inspector).getByText("review, round 1").textContent,
-        meta: metaTextOf(inspector, meta),
-      }).toEqual({ title: "review, round 1", meta: expect.stringMatching(floorMetaOf(meta)) });
+      expect(headingLinesOf(inspector)).toEqual(["review, round 1", "stand-in \u00b7 reviewer \u00b7 round 1", "A person reads the draft and approves it or asks for changes.", expect.stringMatching(UUID)]);
     });
   }, 20_000);
 
-  it("gives Visit 1, write the meta line Visit 1 \u00b7 agent draft-writer \u00b7 An agent drafts a short text about the topic and addresses the reviewer's feedback.", async () => {
+  it("heads Visit 1, write with the meta line agent \u00b7 draft-writer \u00b7 round 1, the station description and the floor visit id", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-      const meta = "Visit 1 \u00b7 agent draft-writer \u00b7 An agent drafts a short text about the topic and addresses the reviewer's feedback.";
 
-      expect(metaTextOf(inspector, meta)).toMatch(floorMetaOf(meta));
+      expect(headingLinesOf(inspector)).toEqual(["write, round 1", "agent \u00b7 draft-writer \u00b7 round 1", "An agent drafts a short text about the topic and addresses the reviewer's feedback.", expect.stringMatching(UUID)]);
     });
   }, 20_000);
 
@@ -128,7 +120,7 @@ describe("App test run visit selection", () => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
       const cameOut = await inspectorTab(inspector, "What came out");
 
-      expect(within(cameOut).getByText(/^success/).textContent).toEqual("success \u00b7 The draft is written to draft.md.");
+      expect(cameOut.querySelector("[data-outcome]")?.textContent).toEqual("success \u00b7 The draft is written to draft.md.");
     });
   }, 20_000);
 
@@ -153,20 +145,20 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("holds the tabs Given, Prompt, Transcript under What went in when Visit 1, write is open", async () => {
+  it("stacks the sections Given, Prompt, Transcript under What went in when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
       const wentIn = await inspectorTab(inspector, "What went in");
 
-      expect(within(wentIn).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Given", "Prompt", "Transcript"]);
+      expect(within(wentIn).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Given", "Prompt", "Transcript"]);
     });
   }, 20_000);
 
-  it("shows the prompt text the agent of Visit 1, write was given when the Prompt tab is selected", async () => {
+  it("shows the prompt text the agent of Visit 1, write was given in the Prompt section", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const panel = await openWriteTab("Prompt", workspace);
+      const panel = await openWriteSection("Prompt", workspace);
 
-      expect(panel.textContent).toMatch(/^Write a short draft about tides into the file \S*draft\.md\.\n\nIf there is feedback, address it: /);
+      expect(panel.textContent).toMatch(/^PromptWrite a short draft about tides into the file \S*draft\.md\.\n\nIf there is feedback, address it: /);
     });
   }, 20_000);
 
@@ -174,7 +166,7 @@ describe("App test run visit selection", () => {
     await withScratchWorkspace(
       WRITES_DRAFT,
       async (workspace) => {
-        const panel = await openWriteTab("Prompt", workspace);
+        const panel = await openWriteSection("Prompt", workspace);
 
         expect(within(panel).queryByText(/^Cut at 64 KiB/)?.textContent).toEqual("Cut at 64 KiB; the floor keeps only the first 64 KiB of the prompt.");
       },
@@ -184,15 +176,15 @@ describe("App test run visit selection", () => {
 
   it("says Cut at 1 MiB; the whole transcript is in the visit's records on the floor. when the transcript of Visit 1, write is over 1 MiB", async () => {
     await withScratchWorkspace(STREAMS_OVER_1_MIB, async (workspace) => {
-      const panel = await openWriteTab("Transcript", workspace);
+      const panel = await openWriteSection("Transcript", workspace);
 
       expect(within(panel).queryByText(/^Cut at 1 MiB/)?.textContent).toEqual("Cut at 1 MiB; the whole transcript is in the visit's records on the floor.");
     });
   }, 20_000);
 
-  it("shows the result entry ✓ finished — 8.4 s · $0.0421 · 1 turn when the Transcript tab of Visit 1, write is selected", async () => {
+  it("shows the result entry ✓ finished — 8.4 s · $0.0421 · 1 turn in the Transcript section of Visit 1, write", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const panel = await openWriteTab("Transcript", workspace);
+      const panel = await openWriteSection("Transcript", workspace);
 
       expect(within(panel).getByText(/8\.4 s/).textContent).toEqual("✓ finished — 8.4 s · $0.0421 · 1 turn");
     });
