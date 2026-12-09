@@ -17,11 +17,15 @@ async function openStarted(workspace: string, visitId: string, title: string): P
 }
 
 describe("App test run visit Inspector, What went in and What came out tabs", () => {
-  it("shows no Prompt or Transcript section in 002-review-1's What went in, a person visit with only Given", async () => {
+  it("shows no Prompt or Transcript tab on 002-review-1, a person visit with only Given", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const wentIn = await inspectorTab(await openStarted(workspace, "002-review-1", "Visit 2, review"), "What went in");
+      const inspector = await openStarted(workspace, "002-review-1", "Visit 2, review");
+      const wentIn = await inspectorTab(inspector, "What went in");
 
-      expect({ headings: within(wentIn).queryAllByRole("heading"), given: within(wentIn).getByText("A draft about tides.").textContent }).toEqual({ headings: [], given: "A draft about tides.\n" });
+      expect({
+        tabs: within(within(inspector).getByRole("tablist")).getAllByRole("tab").map((tab) => tab.textContent),
+        given: within(wentIn).getByText("A draft about tides.").textContent,
+      }).toEqual({ tabs: ["What went in", "What came out"], given: "A draft about tides.\n" });
     });
   }, 20_000);
 

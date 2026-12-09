@@ -823,21 +823,6 @@
   right: 0;
 }
 
-.visitTabs section[aria-labelledby]:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.visitTabs section[aria-labelledby] > h3 {
-  margin: 0 0 var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .visitTabs p {
   color: var(--text);
   font-size: var(--fs-sm);
