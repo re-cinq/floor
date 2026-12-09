@@ -25,15 +25,15 @@ export interface StandInAnswer {
   files: SuppliedFiles;
 }
 
-export type ReportOutcome = (answer: StandInAnswer) => void;
+export type ReportOutcome = (answer: StandInAnswer) => unknown;
 
-export type SendEvent = (event: string, payload: Record<string, unknown>) => void;
+export type SendEvent = (event: string, payload: Record<string, unknown>) => unknown;
 
 export type ReplayChange = { answer: StandInAnswer } | { needs: Record<string, string> };
 
-export type ReplayFrom = (visit: string, change?: ReplayChange) => void;
+export type ReplayFrom = (visit: string, change?: ReplayChange) => unknown;
 
-export type ReportVisit = (visit: string, answer: StandInAnswer) => void;
+export type ReportVisit = (visit: string, answer: StandInAnswer) => unknown;
 
 export function refusalOf(fields: Pick<ReportField, "name" | "required">[], entered: Produced, picked: Produced = {}): string | undefined {
   const missing = fields.find((field) => field.required && !(entered[field.name] || picked[field.name]));

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import AnswerForm from "./AnswerForm";
@@ -127,6 +127,41 @@ describe("AnswerForm", () => {
     expect(reported).toEqual([{ outcome: "changes_requested", produced: { review_feedback: "Cut the intro" }, files: {} }]);
   });
 
+  it("reports superseded once when the button is clicked twice while the first report is pending", async () => {
+    const actions: StandInAction[] = [{ kind: "report", outcome: "superseded", fields: [], others: [] }];
+    const reported: unknown[] = [];
+
+    const pending = (report: unknown) => { reported.push(report);
+
+ return new Promise<undefined>(() => undefined); };
+
+    render(<AnswerFormWithAnswer actions={actions} report={pending} sendEvent={() => undefined} listFolder={undefined} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Report superseded" }));
+    await userEvent.click(screen.getByRole("button", { name: "Report superseded" }));
+
+    expect(reported).toEqual([{ outcome: "superseded", produced: {}, files: {} }]);
+  });
+
+  it("reports superseded again when the button is clicked after the first report was refused", async () => {
+    const actions: StandInAction[] = [{ kind: "report", outcome: "superseded", fields: [], others: [] }];
+    const reported: unknown[] = [];
+    let refuse: (refusal: undefined) => void = () => undefined;
+    const refusal = new Promise<undefined>((resolve) => { refuse = resolve; });
+
+    const refused = (report: unknown) => { reported.push(report);
+
+ return refusal; };
+
+    render(<AnswerFormWithAnswer actions={actions} report={refused} sendEvent={() => undefined} listFolder={undefined} />);
+    await userEvent.click(screen.getByRole("button", { name: "Report superseded" }));
+    await act(async () => refuse(undefined));
+
+    await userEvent.click(screen.getByRole("button", { name: "Report superseded" }));
+
+    expect(reported).toHaveLength(2);
+  });
+
   it("reports the superseded outcome with empty produced and files when superseded has no fields", async () => {
     const actions: StandInAction[] = [{ kind: "report", outcome: "superseded", fields: [], others: [] }];
     const reported: unknown[] = [];
@@ -146,6 +181,22 @@ describe("AnswerForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send station_run.dispatch" }));
 
     expect(sent).toEqual([{ event: "station_run.dispatch", body: payload }]);
+  });
+
+  it("sends station_run.dispatch once when the button is clicked twice while the first send is pending", async () => {
+    const actions: StandInAction[] = [{ kind: "event", outcome: "dispatch", event: "station_run.dispatch", payload: { change: "42" } }];
+    const sent: unknown[] = [];
+
+    const pending = (event: string, body: unknown) => { sent.push({ event, body });
+
+ return new Promise<undefined>(() => undefined); };
+
+    render(<AnswerFormWithAnswer actions={actions} report={() => undefined} sendEvent={pending} listFolder={undefined} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Send station_run.dispatch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send station_run.dispatch" }));
+
+    expect(sent).toEqual([{ event: "station_run.dispatch", body: { change: "42" } }]);
   });
 
   it("keeps changes_requested chosen when re-rendered with fresh copies of the same actions", async () => {

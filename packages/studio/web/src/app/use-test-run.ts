@@ -35,7 +35,7 @@ export function useTestRun(controls: TestRunControls | undefined, run: string) {
 
   useAskOnReopen(controls?.reopened, read, [controls, run]);
 
-  const showRefusal = (attempt: Promise<unknown> | undefined) => void attempt?.then(() => setRefusal(undefined), (error: Error) => setRefusal(error.message));
+  const showRefusal = (attempt: Promise<unknown> | undefined) => attempt?.then(() => setRefusal(undefined), (error: Error) => setRefusal(error.message));
   const report: ReportVisit = (visit, answer) => showRefusal(controls?.report({ run, visit, ...answer }));
 
   const sendEvent: SendEvent = (event, payload) => showRefusal(controls?.sendEvent({ run, event, payload }));

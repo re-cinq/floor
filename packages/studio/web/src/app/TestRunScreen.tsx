@@ -105,7 +105,7 @@ function SelectedVisitInspector({ line, run, state, selectedVisit, controls, rep
   return <VisitInspector line={line.id} run={run} folder={state?.folder} visit={visit} station={station} controls={controls} visits={state?.visits ?? []} onSelectVisit={onSelectVisit} onClose={onClose} onRunAgain={onRunAgain} answering={answering} />;
 }
 
-function useReplayPermission(state: TestReadResult | undefined, replay: (visit: string, permission: Permission, change?: ReplayChange) => void) {
+function useReplayPermission(state: TestReadResult | undefined, replay: (visit: string, permission: Permission, change?: ReplayChange) => unknown) {
   const [picked, setPicked] = useState<Permission | undefined>(undefined);
   const chosen = picked ?? state?.permission ?? "acceptEdits";
   const onRunAgain: ReplayFrom | undefined = isInProgress(state?.status) ? undefined : (visit, change) => replay(visit, chosen, change);
@@ -128,7 +128,7 @@ interface ReplayPermission {
 interface RunTitleProps {
   lineId: string;
   state: TestReadResult | undefined;
-  cancel: () => void;
+  cancel: () => unknown;
   onOpenRun: (run: string) => void;
   permission: ReplayPermission;
   refusal: string | undefined;
@@ -158,20 +158,20 @@ function RunAlerts({ refusal, problem }: { refusal: string | undefined; problem:
 }
 
 /** Cancel while the run goes, the permission its replays run under once it has ended, nothing before the run is read. */
-function RunTitleAction({ status, cancel, permission }: { status: TestReadResult["status"] | undefined; cancel: () => void; permission: ReplayPermission }) {
+function RunTitleAction({ status, cancel, permission }: { status: TestReadResult["status"] | undefined; cancel: () => unknown; permission: ReplayPermission }) {
   if (!status) return null;
   if (isInProgress(status)) return <button onClick={cancel}>Cancel</button>;
 
   return <PermissionChoice value={permission.chosen} onChange={permission.onChange} />;
 }
 
-function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; visible: boolean; onOpen: () => void }) {
+function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; visible: boolean; onOpen: () => unknown }) {
   if (!slot || !visible) return null;
 
   return createPortal(<button className={styles.openRunFolder} onClick={onOpen}><FolderIcon />Open run folder</button>, slot);
 }
 
-function RunVisits({ state, previewControls, openVisitFolder, selectedVisit, onSelectVisit }: { previewControls: TestStartControls | undefined; state: TestReadResult | undefined; openVisitFolder: (folder: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
+function RunVisits({ state, previewControls, openVisitFolder, selectedVisit, onSelectVisit }: { previewControls: TestStartControls | undefined; state: TestReadResult | undefined; openVisitFolder: (folder: string) => unknown; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
   const answers = useAnswers(previewControls);
 
   return <VisitTable answers={answers} visits={state?.visits ?? []} runStatus={state?.status} ending={state?.ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;

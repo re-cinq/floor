@@ -5,6 +5,7 @@ import { useFloorConnection, type FloorControls } from "./use-floor-connection";
 import type { Answer } from "./use-answer";
 import type { TestRunControls } from "./use-test-run";
 import { blobSourcesOf, useBlobHashes } from "./use-blob-hashes";
+import { useInFlight } from "./use-in-flight";
 import JsonEditor from "./JsonEditor";
 import styles from "./line.module.css";
 
@@ -29,7 +30,6 @@ export default function WorkerAnswer({ controls, floorVisitId, actions, answer, 
       <h3 id={headingId}>As the worker sends it</h3>
       <WorkerSteps floorUrl={floorUrl} floorVisitId={floorVisitId} />
       <EventJsonEditor controls={controls} floorUrl={floorUrl} floorVisitId={floorVisitId} actions={actions} answer={answer} check={{ nodeId, stationId, actions }} />
-
     </section>
   );
 }
@@ -77,10 +77,14 @@ function EventJsonActions({ floorUrl, text, answer, send }: { floorUrl: string |
 
 function useSendToFloor(controls: EventJsonControls | undefined, fields: ReportField[], answer: Answer) {
   const [refusal, setRefusal] = useState<string>();
-  if (controls === undefined) return { send: undefined, refusal };
+  const { isInFlight, track } = useInFlight();
+  if (controls === undefined || isInFlight) return { send: undefined, refusal };
 
   const { pasted } = blobSourcesOf(fields, answer.sides, answer.entered, answer.picked);
-  const send = (eventText: string) => void storeThenPost(controls, pasted, eventText).then(setRefusal, (reason: Error) => setRefusal(reason.message));
+
+  const send = (eventText: string) => {
+    track(storeThenPost(controls, pasted, eventText).then(setRefusal, (reason: Error) => setRefusal(reason.message)));
+  };
 
   return { send, refusal };
 }
