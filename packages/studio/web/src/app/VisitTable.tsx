@@ -7,7 +7,7 @@ interface VisitSelection {
   onSelectVisit: (visit: string) => void;
 }
 
-export default function VisitTable({ visits, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit, answers = {} }: { answers?: Record<string, string>; visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
+export default function VisitTable({ visits, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit, answers = {} }: { answers?: Record<string, string>; visits: TestReadResult["visits"]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => unknown } & VisitSelection) {
   return (
     <table className={styles.visits}>
       <thead>
@@ -33,7 +33,7 @@ export default function VisitTable({ visits, runStatus, ending, openVisitFolder,
   );
 }
 
-function VisitRow({ visit, answer, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit }: { answer: string | undefined; visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => void } & VisitSelection) {
+function VisitRow({ visit, answer, runStatus, ending, openVisitFolder, selectedVisit, onSelectVisit }: { answer: string | undefined; visit: TestReadResult["visits"][number]; runStatus: TestReadResult["status"] | undefined; ending?: { outcome: string }; openVisitFolder: (folder: string) => unknown } & VisitSelection) {
   const { folder } = visit;
 
   return (

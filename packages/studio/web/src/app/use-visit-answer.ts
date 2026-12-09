@@ -11,6 +11,7 @@ export function useVisitAnswer(controls: TestRunControls | undefined, run: strin
   const reportKey = JSON.stringify(row?.report);
 
   useEffect(() => {
+    if (!visit) return undefined;
     let isCurrent = true;
     const answerWith = (outcome: VisitOutcome) => isCurrent && setAnswer({ visit, ...outcome });
     void controls?.readVisit(run, visit).then((detail) => answerWith({ detail }), (error: Error) => answerWith({ refusal: error.message }));

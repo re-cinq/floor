@@ -191,6 +191,20 @@ describe("WorkerAnswer", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
+  it("posts the event once when Send as the worker is clicked twice while the first post is pending", async () => {
+    const posted: string[] = [];
+    const pending = { ...controls, postToFloor: (body: string) => { posted.push(body);
+
+ return new Promise<FloorAnswer>(() => undefined); } };
+    render(<WorkerAnswerWithAnswer controls={pending} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
+    const send = screen.getByRole("button", { name: "Send as the worker" });
+
+    await userEvent.click(send);
+    await userEvent.click(send);
+
+    expect(posted).toHaveLength(1);
+  });
+
   it("stores the pasted text Release notes. of the other file notes when Send as the worker is clicked", async () => {
     const stored: Array<{ path: string } | { text: string }> = [];
     const recording = { ...controls, storeBlob: (source: { path: string } | { text: string }) => {

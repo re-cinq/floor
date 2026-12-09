@@ -5,6 +5,7 @@ import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTab
 import ReplayInputsForm from "./ReplayInputsForm";
 import AnswerForm from "./AnswerForm";
 import { useAnswer } from "./use-answer";
+import { useInFlight } from "./use-in-flight";
 import MockAnswer from "./MockAnswer";
 import { useEarlierAnswers } from "./use-earlier-answers";
 import WorkerAnswer from "./WorkerAnswer";
@@ -68,11 +69,12 @@ function useTabChoice(visit: VisitRow | undefined, answering: Answering | undefi
 }
 
 function RunAgain({ visit, onRunAgain }: { visit: string; onRunAgain: ReplayFrom | undefined }) {
+  const { isInFlight, track } = useInFlight();
   if (!onRunAgain) return null;
 
   return (
     <div data-actions>
-      <button type="button" onClick={() => onRunAgain(visit)}>Run again from here</button>
+      <button type="button" disabled={isInFlight} onClick={() => track(onRunAgain(visit))}>Run again from here</button>
     </div>
   );
 }
@@ -247,7 +249,7 @@ function replayInputsOf(visit: VisitRow, onRunAgain: ReplayFrom | undefined, con
 
 interface ReplayInputs {
   listFolder: ListFolder | undefined;
-  onReplay: (needs: Record<string, string>) => void;
+  onReplay: (needs: Record<string, string>) => unknown;
 }
 
 function GivenPanel({ given, replayInputs }: { given: VisitDetail["given"]; replayInputs: ReplayInputs | undefined }) {

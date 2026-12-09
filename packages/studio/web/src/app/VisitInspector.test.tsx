@@ -64,6 +64,25 @@ describe("VisitInspector floor file", () => {
   });
 });
 
+describe("VisitInspector run again", () => {
+  it("replays 0001-approve-1 once when Run again from here is clicked twice while the replay is pending", async () => {
+    const replayed: string[] = [];
+
+    const onRunAgain = (visit: string) => {
+      replayed.push(visit);
+
+      return new Promise<void>(() => undefined);
+    };
+
+    render(<VisitInspector line="release" run="run-1" folder={undefined} visit={waitingHuman} station={approveStation} controls={controls} visits={[waitingHuman]} onSelectVisit={() => undefined} onClose={() => undefined} onRunAgain={onRunAgain} />);
+    const runAgain = await screen.findByRole("button", { name: "Run again from here" });
+    fireEvent.click(runAgain);
+    fireEvent.click(runAgain);
+
+    expect(replayed).toEqual(["0001-approve-1"]);
+  });
+});
+
 describe("VisitInspector cut notices", () => {
   const cutDetail = { given: [], answerActions: [], prompt: "Write the", promptCut: true as const, transcript: [{ stream: "stdout" as const, text: '{"type":"assistant"}' }], transcriptCut: true as const };
 
