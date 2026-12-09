@@ -76,6 +76,21 @@ export async function startStreamedAgentVisit(floor: EmbeddedFloor, lines: objec
   return visit;
 }
 
+const NOTES_PRODUCES: StationBody["produces"] = [{ name: "notes", kind: "file", path: "notes.md" }];
+
+export const NOTES_TEST_LINE = testLineOf({ id: "agent-line", ...AGENT_LINE_BODY }, { id: "worker", ...AGENT_STATION_BODY, produces: NOTES_PRODUCES });
+
+/** An agent visit that reported success with `notes` stored as a blob of `text`. */
+export async function startVisitProducingNotes(floor: EmbeddedFloor, text: string): Promise<{ visit: VisitView; notesRef: string }> {
+  const visit = await openVisitOf(floor, await startAgentRun(floor, SERVICE_TOKEN, { ...AGENT_STATION_BODY, produces: NOTES_PRODUCES }));
+  const { hash: notesRef } = await serviceClientOf(floor).blobs.put(Buffer.from(text));
+
+  await postJson(floor, "/events", { name: "station_run.reported", payload: { visitId: visit.id, report: { outcome: "success", produced: { notes: notesRef } } }, runId: visit.runId });
+  await vi.waitFor(async () => enforce((await visitsOf(floor, visit.runId)).find(({ id }) => id === visit.id)?.report, `still waiting for visit ${visit.id} to report`), { timeout: WAIT_TIMEOUT_MS });
+
+  return { visit, notesRef };
+}
+
 export function stdoutLinesOf(streamed: object[]): { stream: string; text: string }[] {
   return streamed.map((line) => ({ stream: "stdout", text: JSON.stringify(line) }));
 }

@@ -38,6 +38,7 @@ const controls: TestRunControls = {
   report: () => Promise.resolve({}),
   sendEvent: () => Promise.resolve({}),
   openFolder: () => Promise.resolve({}),
+  openFile: () => Promise.resolve({}),
   listFolder: () => Promise.reject(new Error("no folders")),
   cancel: () => Promise.resolve({}),
   replay: () => Promise.reject(new Error("no replay")),

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import VisitInspector, { type Answering } from "./VisitInspector";
 import type { TestRunControls } from "./use-test-run";
 import type { TestReadResult } from "@/socket/studio-connection";
-import type { LineView } from "@protocol";
+import type { LineView, ProducedFile } from "@protocol";
 
 afterEach(cleanup);
 
@@ -18,6 +18,7 @@ const controls: TestRunControls = {
   report: () => Promise.resolve({}),
   sendEvent: () => Promise.resolve({}),
   openFolder: () => Promise.resolve({}),
+  openFile: () => Promise.resolve({}),
   listFolder: () => Promise.reject(new Error("no folders")),
   cancel: () => Promise.resolve({}),
   replay: () => Promise.reject(new Error("no replay")),
@@ -62,6 +63,63 @@ describe("VisitInspector floor file", () => {
     render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={{ ...controls, readVisit }} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} />);
 
     expect(await valueOfName("receipt")).toEqual("file binary, 4 B");
+  });
+});
+
+describe("VisitInspector produced file", () => {
+  const answeredAgent: VisitRow = { ...waitingHuman, kind: "agent", report: { outcome: "approved", produced: { notes: RECEIPT_HASH } } };
+
+  function renderAnswered(file: ProducedFile, controlsOverrides: Partial<TestRunControls> = {}) {
+    const readVisit: TestRunControls["readVisit"] = (...[, row]) => Promise.resolve({ visit: row, given: [], answerActions: [], produced: [file] });
+
+    render(<VisitInspector line="release" run="run-1" folder={undefined} visit={answeredAgent} station={approveStation} controls={{ ...controls, readVisit, ...controlsOverrides }} visits={[answeredAgent]} onSelectVisit={() => undefined} onClose={() => undefined} />);
+  }
+
+  it("opens /runs/r1/v1/notes.md when Open file is clicked on the notes entry", async () => {
+    const openFile = vi.fn(() => Promise.resolve({}));
+
+    renderAnswered({ name: "notes", found: true, ref: RECEIPT_HASH, text: "Tide table fixed.", size: 17, path: "/runs/r1/v1/notes.md" }, { openFile });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open file" }));
+
+    expect(openFile.mock.calls).toEqual([["/runs/r1/v1/notes.md"]]);
+  });
+
+  it("shows no Open file button when the notes entry has no path", async () => {
+    renderAnswered({ name: "notes", found: true, ref: RECEIPT_HASH, text: "Tide table fixed.", size: 17 });
+    await screen.findByText("Tide table fixed.");
+
+    expect(screen.queryByRole("button", { name: "Open file" })).toBeNull();
+  });
+
+  it("shows no Open file button when the notes entry was not found", async () => {
+    renderAnswered({ name: "notes", found: false, ref: RECEIPT_HASH, path: "/runs/r1/v1/notes.md" });
+    await valueOfName("notes");
+
+    expect(screen.queryByRole("button", { name: "Open file" })).toBeNull();
+  });
+
+  it("shows notes as file with a missing mark and no content when the produced file was not found", async () => {
+    renderAnswered({ name: "notes", found: false, ref: RECEIPT_HASH });
+
+    expect(await valueOfName("notes")).toEqual("file missing");
+  });
+
+  it("shows the notes excerpt with a cut at 64 KiB of 98 KiB mark when the produced file was cut", async () => {
+    renderAnswered({ name: "notes", found: true, ref: RECEIPT_HASH, text: "Tide table fi", size: 100_000, cut: true });
+
+    expect(await valueOfName("notes")).toEqual("Tide table fi cut at 64 KiB of 98 KiB");
+  });
+
+  it("renders the stored notes markdown under What came out as a Notes heading and Tide table fixed.", async () => {
+    const notesText = "# Notes\nTide table fixed.";
+    renderAnswered({ name: "notes", found: true, ref: RECEIPT_HASH, text: notesText, size: 25 });
+
+    expect({
+      heading: (await screen.findByRole("heading", { name: "Notes" })).textContent,
+      text: (await screen.findByText("Tide table fixed.")).textContent,
+      bareFile: screen.queryByText("file"),
+    }).toEqual({ heading: "Notes", text: "Tide table fixed.", bareFile: null });
   });
 });
 

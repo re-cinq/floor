@@ -12,6 +12,7 @@ export interface TestRunControls {
   report: (fields: TestReportFields) => Promise<unknown>;
   sendEvent: (fields: TestEventFields) => Promise<unknown>;
   openFolder: (path: string) => Promise<unknown>;
+  openFile: (path: string) => unknown;
   listFolder: ListFolder;
   cancel: (run: string) => Promise<unknown>;
   replay: (fields: TestReplayFields) => Promise<TestReplayResult>;

@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import type { VisitView } from "@re-cinq/floor-client";
 import { describe, expect, it } from "vitest";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
@@ -6,7 +9,7 @@ import { GIVEN_TEXT_LIMIT, TRANSCRIPT_LIMIT } from "../test-run/visit-detail.js"
 import { useAgentsRig } from "./embedded-agents.fixtures.js";
 import { readFloorVisitDetail } from "./floor-visit-detail.js";
 import { turnSeqsOf } from "./floor-run-watch.fixtures.js";
-import { accessOf,AGENT_TEST_LINE, MISSING_REF, NOTE, READING_STATION, READING_TEST_LINE, reportSuccess, startCountingRelay, startReadingRun, startReadingRunWith, startStreamedAgentVisit, stdoutLinesOf } from "./floor-visit-detail.fixtures.js";
+import { accessOf,AGENT_TEST_LINE, MISSING_REF, NOTE, NOTES_TEST_LINE, READING_STATION, READING_TEST_LINE, reportSuccess, startCountingRelay, startReadingRun, startVisitProducingNotes, startReadingRunWith, startStreamedAgentVisit, stdoutLinesOf } from "./floor-visit-detail.fixtures.js";
 
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
 const SMALL_DOC = "the spec";
@@ -88,6 +91,32 @@ describe("readFloorVisitDetail", () => {
     await reportSuccess(rig.floor, visit);
 
     expect(await detailOf(visit)).toMatchObject({ visit: visit.id, next: "done" });
+  });
+
+  it("gives the text of the produced file notes when the agent visit stored it", async () => {
+    const { visit, notesRef } = await startVisitProducingNotes(rig.floor, "# Notes\nTide table fixed.");
+
+    const { produced } = await detailOf(visit, NOTES_TEST_LINE);
+
+    expect(produced).toEqual([{ name: "notes", found: true, ref: notesRef, text: "# Notes\nTide table fixed.", size: 25 }]);
+  });
+
+  it.each([
+    { isOnDisk: true, caseName: "carries the absolute path of notes.md in the visit folder when that file exists there" },
+    { isOnDisk: false, caseName: "carries no path when the visit folder holds no notes.md" },
+  ])("the produced file $caseName", async ({ isOnDisk }) => {
+    const { visit, notesRef } = await startVisitProducingNotes(rig.floor, "# Notes\nTide table fixed.");
+    const runFolder = await mkdtemp(join(tmpdir(), "visit-detail-"));
+    const notesPath = join(runFolder, visit.id, "notes.md");
+
+    if (isOnDisk) {
+      await mkdir(dirname(notesPath), { recursive: true });
+      await writeFile(notesPath, "# Notes\nTide table fixed.");
+    }
+
+    const { produced } = await readFloorVisitDetail(accessOf(rig.floor), { runId: visit.runId, visitId: visit.id, line: NOTES_TEST_LINE, runFolder }).finally(() => rm(runFolder, { recursive: true, force: true }));
+
+    expect(produced).toEqual([{ name: "notes", found: true, ref: notesRef, text: "# Notes\nTide table fixed.", size: 25, ...(isOnDisk && { path: notesPath }) }]);
   });
 
   it("gives the transcript in order when the agent visit streamed three lines", async () => {

@@ -17,6 +17,7 @@ const controlsOver = (earlierAnswers: TestRunControls["earlierAnswers"]): TestRu
   mockHarness: never,
   mockAnswer: never,
   openFolder: never,
+  openFile: never,
   listFolder: never,
   cancel: never,
   replay: never,
