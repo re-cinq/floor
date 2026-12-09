@@ -34,9 +34,6 @@ export async function closeStudio(studio: Studio): Promise<void> {
   await Promise.all([studio.close(), closeFloor?.()]);
 }
 
-/** The address of the studio's own old test floor, which nothing listens on: for a page whose test must not have the embedded floor write into the collection folder, or that drives the old queue. */
-export const OLD_TEST_FLOOR = { url: "http://127.0.0.1:4100", token: "tok-abc" };
-
 export interface OpenedPage {
   dir: string;
   studio: Studio;

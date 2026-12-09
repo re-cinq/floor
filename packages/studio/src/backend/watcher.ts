@@ -28,8 +28,8 @@ export function watchCollection(dir: string, onChange: () => void, debounceMs = 
   const watcher = watch(dir, { recursive: true }, (...given) => {
     const filename = given[1];
 
-    // A name the platform leaves out may be any file.
-    if (filename === null || isWatchedPath(filename)) changed();
+    // A name the platform leaves out, or empty for the folder itself, may be any file.
+    if (!filename || isWatchedPath(filename)) changed();
   });
 
   // A folder removed under the watcher ends it with an error; the studio keeps answering its sockets, and a read says what is gone.

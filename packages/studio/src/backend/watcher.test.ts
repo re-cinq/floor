@@ -1,10 +1,11 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentMarkdown, lineYaml, WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { collectionOnDisk, openClient, type Client } from "./studio.fixtures.js";
 import { startStudio, type Studio } from "./start-studio.js";
-import { isWatchedPath } from "./watcher.js";
+import { isWatchedPath, watchCollection } from "./watcher.js";
 
 const running: Studio[] = [];
 
@@ -76,5 +77,25 @@ describe("a change on disk", () => {
     rmSync(dir, { recursive: true });
 
     expect(await client.nextOfType("refused")).toEqual({ type: "refused", reason: expect.stringContaining("ENOENT") });
+  });
+});
+
+describe("watchCollection", () => {
+  it("calls onChange when the collection folder holding .floor-studio is deleted", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "watched-collection-"));
+    mkdirSync(join(dir, "flow"));
+    mkdirSync(join(dir, ".floor-studio"));
+    writeFileSync(join(dir, "flow/assembly-line.yaml"), lineYaml("flow", "worker"));
+    writeFileSync(join(dir, ".floor-studio/answers.json"), "{}");
+    const onChange = vi.fn();
+    const watcher = watchCollection(dir, onChange, 20);
+
+    rmSync(dir, { recursive: true });
+
+    try {
+      await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 3000 });
+    } finally {
+      watcher.close();
+    }
   });
 });
