@@ -24,7 +24,6 @@ import { answerActionsOf, type ReportAction } from "../test-run/stand-in-actions
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import type { TestLine } from "../test-run/test-line.js";
 import { replayFloorTestRun, startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
-import { type TestRunSession } from "./test-run-session.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
 import { cancelFloorRun, floorClientOf } from "./floor-client.js";
 import { answeredVisitsOf, type SentEvent } from "../test-run/event-answer.js";
@@ -56,9 +55,9 @@ export const testStartHandler: Handler<TestStartRequest> = {
 };
 
 async function startedRun(context: StudioContext, start: FloorTestStart): Promise<{ run: string; folder: string }> {
-  const { floorConnection, embeddedFloor } = context;
+  const { floorConnection } = context;
 
-  enforce(floorConnection && embeddedFloor, "the floor is not running");
+  enforce(floorConnection, "the floor is not running");
 
   return startFloorTestRun(context, floorConnection, start);
 }
@@ -107,14 +106,7 @@ async function checkedReplay(context: StudioContext, { run, visit, answer, needs
 export const testReportHandler: Handler<TestReportRequest> = {
   type: "test.report",
   handle: async (context, { run, visit, outcome, produced, files }) => {
-    const followed = context.floorRuns.get(run);
-
-    if (!followed) {
-      await sessionOf(context, run).report(visit, { outcome, produced, ...(files && { files }) });
-
-      return { reported: visit };
-    }
-
+    const followed = followedRunOf(context, run);
     const line = await readTestLine(context.collectionDir, followed.state.lineId);
 
     const followedVisit = enforceVisitIn(followed.state, visit);
@@ -132,13 +124,7 @@ export const testReportHandler: Handler<TestReportRequest> = {
 export const testCancelHandler: Handler<TestCancelRequest> = {
   type: "test.cancel",
   handle: async (context, { run }) => {
-    const followed = context.floorRuns.get(run);
-
-    if (!followed) {
-      await sessionOf(context, run).cancel();
-
-      return { cancelled: run };
-    }
+    const followed = followedRunOf(context, run);
 
     await cancelFloorRun(followed.floor, run);
 
@@ -172,7 +158,7 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
 
     const followed = context.floorRuns.get(run);
 
-    return followed ? floorVisitDetail(context, followed, state, { run: copiedFrom, visit }) : sessionVisitDetail(state, visit, nodeId);
+    return followed ? floorVisitDetail(context, followed, state, { run: copiedFrom, visit }) : pastVisitDetail(state, visit, nodeId);
   },
 };
 
@@ -181,7 +167,7 @@ async function floorVisitDetail({ collectionDir }: StudioContext, { floor }: Fol
   return readFloorVisitDetail(floor, { runId: run, visitId: visit, line: await readTestLine(collectionDir, state.lineId) });
 }
 
-async function sessionVisitDetail(state: TestRunState, visit: string, nodeId: string): Promise<VisitDetail> {
+async function pastVisitDetail(state: TestRunState, visit: string, nodeId: string): Promise<VisitDetail> {
   const [given, next, prompt, transcript, answerActions] = await Promise.all([readVisitGiven(state.folder, visit, state.bag ?? []), readVisitNext(state.folder, visit), readVisitPrompt(state.folder, visit), readVisitTranscript(state.folder, visit), answerActionsIn(state.folder, state.lineId, nodeId)]);
 
   return visitDetailOf({ visit, given, answerActions, next, prompt, transcript });
@@ -194,18 +180,10 @@ async function answerActionsIn(folder: string, lineId: string, nodeId: string): 
   return line ? answerActionsOf(line, nodeId) : [];
 }
 
-/** The line as the run snapshotted it; what a mocked answer is shaped by. */
-export function readSnapshotLine(folder: string, lineId: string): Promise<TestLine> {
-  return readTestLine(join(folder, SNAPSHOT_FOLDER), lineId);
-}
-
 export const testEventHandler: Handler<TestEventRequest> = {
   type: "test.event",
   handle: async (context, { run, event, payload }) => {
-    const followed = context.floorRuns.get(run);
-
-    if (!followed) return sessionOf(context, run).event({ name: event, payload });
-
+    const followed = followedRunOf(context, run);
     const line = await readTestLine(context.collectionDir, followed.state.lineId);
     const answered = answeredByFloorEvent(line, followed.state.visits, { name: event, payload });
 
@@ -229,11 +207,8 @@ function answeredByFloorEvent(line: TestLine, visits: readonly VisitState[], sen
 
 export async function runStateOf(context: StudioContext, run: string): Promise<TestRunState> {
   const followed = context.floorRuns.get(run);
-  const session = context.testRuns.get(run);
 
-  if (followed) return followed.state;
-
-  return session ? session.state() : pastRunOf(context, run);
+  return followed ? followed.state : pastRunOf(context, run);
 }
 
 async function pastRunOf(context: StudioContext, run: string): Promise<TestRunState> {
@@ -244,12 +219,12 @@ async function pastRunOf(context: StudioContext, run: string): Promise<TestRunSt
   return past;
 }
 
-function sessionOf(context: StudioContext, run: string): TestRunSession {
-  const session = context.testRuns.get(run);
+function followedRunOf({ floorRuns }: StudioContext, run: string): FollowedFloorRun {
+  const followed = floorRuns.get(run);
 
-  enforce(session, `there is no test run ${run}`);
+  enforce(followed, `there is no test run ${run}`);
 
-  return session;
+  return followed;
 }
 
 export const folderOpenHandler: Handler<FolderOpenRequest> = {
@@ -265,12 +240,11 @@ export const folderOpenHandler: Handler<FolderOpenRequest> = {
   },
 };
 
-async function runFolderOf({ testRuns, floorRuns, collectionDir }: StudioContext, path: string): Promise<string | undefined> {
-  const liveFolders = [...testRuns.values()].map((session) => session.state().folder);
+async function runFolderOf({ floorRuns, collectionDir }: StudioContext, path: string): Promise<string | undefined> {
   const followedFolders = [...floorRuns.values()].map(({ state }) => state.folder);
   const pastFolders = (await pastTestRuns(collectionDir)).map(({ folder }) => folder);
 
-  return [...liveFolders, ...followedFolders, ...pastFolders].find((folder) => isInside(folder, path));
+  return [...followedFolders, ...pastFolders].find((folder) => isInside(folder, path));
 }
 
 async function enforceRealFolderInside(runFolder: string, path: string): Promise<void> {

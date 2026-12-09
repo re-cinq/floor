@@ -19,10 +19,7 @@ import { runFilesIn } from "./run-files.js";
 import { answerFrame, type StudioContext } from "./requests.js";
 import { readCollectionView } from "./read-collection-view.js";
 import { watchCollection } from "./watcher.js";
-import { floorVisitsOf, type ReportFromWorker, type StartFromVisit, workerReportOf, workerStartOf } from "./floor-visits.js";
-import type { FloorVisits } from "./floor-brief-route.js";
 import { followRememberedRuns } from "./follow-remembered-runs.js";
-import { createDispatchQueue, type DispatchQueue } from "../test-floor/dispatch-queue.js";
 
 const MAX_FRAME_BYTES = 4_194_304;
 const TOKEN_BYTES = 32;
@@ -50,17 +47,8 @@ export interface Studio {
   token: string;
   /** The sockets that passed the token and origin check and are still open. */
   pageCount(): number;
-  /** The waiting visits of the test runs, for the test floor to answer briefs from. */
-  floorVisits: FloorVisits;
-  /** The queue of work the test floor hands to custom stations. */
-  testFloor: DispatchQueue;
-  /** Pushes the state of the test run of each floor visit, after its dispatch changed. */
-  dispatchChanged(floorVisitIds: string[]): void;
-  /** Hands a worker's report to the test run that owns the visit. */
-  reportFromWorker: ReportFromWorker;
-  startFromVisit: StartFromVisit;
-  /** Tells the pages where the floor listens, once it does; the test floor unless `embedded` says it is the real embedded one. */
-  serveFloor(connection: { url: string; token: string; embedded?: boolean; onWarning: (message: string) => void }): Promise<void>;
+  /** Tells the pages where the embedded floor listens, once it does, and follows the runs the studio remembers. */
+  serveFloor(connection: { url: string; token: string; onWarning: (message: string) => void }): Promise<void>;
   /** What the embedded agents pick up for the floor's run; none for a run the studio did not start. */
   picksOfRun(runId: string): RunPicks | undefined;
   close(): Promise<void>;
@@ -108,8 +96,6 @@ function contextOf({ dir, hostKeys, runEnv, openFolder }: StudioOptions, sockets
     floorRuns: new Map(),
     runs: new Map(),
     collectionDir: dir,
-    testRuns: new Map(),
-    testFloor: createDispatchQueue(() => new Date()),
     runEnv,
     broadcast: (frame) => sockets.clients.forEach((socket) => send(socket, frame)),
     openFolder: openFolder ?? openOnDesktop,
@@ -124,27 +110,15 @@ async function writeAgentFile({ dir, hostKeys, file, edit }: { dir: string; host
   await writeFile(path, text);
 }
 
-function floorSideOf(context: StudioContext): Pick<Studio, "floorVisits" | "testFloor" | "dispatchChanged" | "reportFromWorker" | "startFromVisit" | "serveFloor" | "picksOfRun"> {
+function floorSideOf(context: StudioContext): Pick<Studio, "serveFloor" | "picksOfRun"> {
   return {
-    floorVisits: floorVisitsOf(context.testRuns),
-    testFloor: context.testFloor,
-    dispatchChanged: (floorVisitIds) => changedRunsOf(context, floorVisitIds),
-    reportFromWorker: workerReportOf(context.testRuns),
-    startFromVisit: workerStartOf(context),
-    serveFloor: async ({ embedded, onWarning, ...connection }) => {
+    serveFloor: async ({ onWarning, ...connection }) => {
       context.floorConnection = connection;
-      context.embeddedFloor = embedded === true;
       context.warn = onWarning;
-      if (embedded) await followRememberedRuns(context, connection);
+      await followRememberedRuns(context, connection);
     },
     picksOfRun: (runId) => context.picks.get(runId),
   };
-}
-
-function changedRunsOf({ testRuns, broadcast }: StudioContext, floorVisitIds: string[]): void {
-  const touched = [...testRuns.values()].filter((session) => floorVisitIds.some((floorVisitId) => session.floorVisit(floorVisitId)));
-
-  touched.forEach((session) => broadcast({ type: "test.changed", run: session.id, state: session.state() }));
 }
 
 async function writeExtraFile(path: string, { text, version }: { text: string; version: string }): Promise<void> {

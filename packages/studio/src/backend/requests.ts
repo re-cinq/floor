@@ -21,8 +21,6 @@ import { testLastHandler, type TestLastRequest } from "./test-last-requests.js";
 import { folderListHandler, testEventHandler, folderOpenHandler, testCancelHandler, testPreviewHandler, testReadHandler, testVisitHandler, testReportHandler, testStartHandler, testReplayHandler, type FolderListRequest, type TestEventRequest, type FolderOpenRequest, type TestCancelRequest, type TestPreviewRequest, type TestReadRequest, type TestVisitRequest, type TestReportRequest, type TestStartRequest, type TestReplayRequest } from "./test-run-requests.js";
 import type { RunPicks } from "./embedded-agents.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
-import type { TestRunSession } from "./test-run-session.js";
-import type { DispatchQueue } from "../test-floor/dispatch-queue.js";
 import type { RunRecord, RunTranscript } from "../run/run-records.js";
 
 export interface FollowedFloorRun {
@@ -56,16 +54,10 @@ export interface StudioContext {
   runs: Map<string, RunRecord>;
   /** The folder the studio serves: a test run snapshots it. */
   collectionDir: string;
-  /** Each local test run started by `test.start`, by run id; kept after the run ends. */
-  testRuns: Map<string, TestRunSession>;
   /** Environment laid over the studio's own for each started process. */
   runEnv?: Record<string, string>;
-  /** The test floor's queue: a service visit's dispatch waits there for the user's own worker. */
-  testFloor: DispatchQueue;
-  /** Where the test floor is serving; absent while it is not. */
+  /** Where the embedded floor is serving; absent while it is not. */
   floorConnection?: { url: string; token: string; timeoutMs?: number };
-  /** Whether the floor served is the real embedded one, not the test floor. */
-  embeddedFloor?: boolean;
   /** Reports a problem that does not refuse a request; the embedded floor's is standard error. */
   warn: (message: string) => void;
   /** Sends a frame to every open socket. */

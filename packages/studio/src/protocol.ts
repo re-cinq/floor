@@ -11,7 +11,7 @@ import type { TestPreview } from "./test-run/test-preview.js";
 import type { WhoAnswersRow } from "./test-run/who-answers.js";
 import type { TestRunListing, TestRunState } from "./test-run/test-run-state.js";
 import type { ReportAction, StandInAction } from "./test-run/stand-in-actions.js";
-import type { DispatchedVisit } from "./test-run/test-run-state.js";
+import type { VisitState } from "./test-run/test-visit.js";
 
 // One line of agent output; the private agent-runner declares the same shape.
 export type RunLine = { stream: "stdout" | "stderr"; text: string };
@@ -192,7 +192,7 @@ const testRunStateSchema: z.ZodType<TestRunState> = z.strictObject({
   replayOf: z.strictObject({ run: z.string(), visit: z.string(), label: z.string().optional() }).optional(),
   permission: permissionSchema.optional(),
   problem: z.string().optional(),
-  visits: z.array(presentObject<DispatchedVisit>()),
+  visits: z.array(presentObject<VisitState>()),
   actions: z.record(z.string(), z.array(presentObject<StandInAction>())),
   bag: z.optional(z.array(z.strictObject({ name: z.string(), kind: z.enum(["value", "file", "git"]), ref: z.string(), by: z.string(), size: z.number().optional() }))),
 });

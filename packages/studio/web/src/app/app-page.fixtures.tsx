@@ -88,7 +88,7 @@ async function serveEmbeddedFloor(studio: Studio, dir: string, agentPath: string
   const floor = await startEmbeddedFloor({ stateFolder, port: await vacantPort(), serviceToken, visitTokenSecret: randomBytes(TOKEN_BYTES).toString("hex"), onWarning });
   const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, picksOfRun: studio.picksOfRun, onWarning });
 
-  await studio.serveFloor({ url: floor.url, token: serviceToken, embedded: true, onWarning });
+  await studio.serveFloor({ url: floor.url, token: serviceToken, onWarning });
   floorsOf.set(studio, createFloorClient({ url: floor.url, token: asServiceToken(serviceToken) }));
   floorAddresses.set(studio, { url: floor.url, token: serviceToken });
   floorClosers.set(studio, async () => {

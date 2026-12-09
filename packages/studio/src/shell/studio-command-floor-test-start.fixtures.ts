@@ -6,7 +6,7 @@ import { expect, vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { call } from "../backend/embedded-floor.fixtures.js";
-import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
+import { collectionOnDisk, openClient, type Client } from "../backend/studio.fixtures.js";
 import { DIGEST_SERVICE_COLLECTION, GREET_COLLECTION, NOTES_SERVICE_COLLECTION, SERVICE_LINE_COLLECTION, withTicketArg } from "../backend/test-run.fixtures.js";
 import { recordingClient } from "./studio-command.fixtures.js";
 import { printedFloor, startedEmbedded } from "./studio-command-embedded-floor.fixtures.js";
@@ -113,6 +113,14 @@ export async function stateWithStatusOf(client: ReturnType<typeof recordingClien
   const changed = await client.nextOfType("test.changed");
 
   return hasStatus(changed) ? changed.state : stateWithStatusOf(client, status, run);
+}
+
+export async function changedFrame(client: Client, status: TestRunState["status"]) {
+  let changed = await client.nextOfType("test.changed");
+
+  while (changed.state.status !== status) changed = await client.nextOfType("test.changed");
+
+  return changed;
 }
 
 export function lastChangedState(client: ReturnType<typeof recordingClient>): unknown {

@@ -6,8 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { SERVICE_TOKEN, postJson, relayedFloor, reportOpenVisit, startFloorIn, type UpgradeHandling } from "./embedded-floor.fixtures.js";
 import { closeStartedStudios, collectionOnDisk, openClient, startedStudio, type Client } from "./studio.fixtures.js";
-import { emptyWorkspace, KEYED_SERVICE_COLLECTION, TWO_STEP_COLLECTION } from "../shell/studio-command-floor-test-start.fixtures.js";
-import { changedFrame } from "./test-run-session.fixtures.js";
+import { changedFrame, emptyWorkspace, KEYED_SERVICE_COLLECTION, TWO_STEP_COLLECTION } from "../shell/studio-command-floor-test-start.fixtures.js";
 
 const cleanups: Array<() => Promise<unknown>> = [];
 const PROBLEM_WAIT_MS = 3000;
@@ -25,7 +24,7 @@ async function studioOnRelayedFloor(prefix: string, { files = KEYED_SERVICE_COLL
   cleanups.push(relay.close, () => floor.stop(), async () => rmSync(stateFolder, { recursive: true, force: true }));
   const studio = await startedStudio({ dir: collectionOnDisk(files), origins: [] });
 
-  await studio.serveFloor({ url: relay.url, token: SERVICE_TOKEN, embedded: true, onWarning: () => undefined });
+  await studio.serveFloor({ url: relay.url, token: SERVICE_TOKEN, onWarning: () => undefined });
   const client = await openClient(studio.url, { token: studio.token });
 
   client.send({ id: "t1", type: "test.start", line: "service-line", workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "acceptEdits" });

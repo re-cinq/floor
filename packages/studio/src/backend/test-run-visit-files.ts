@@ -1,5 +1,5 @@
 // The files of one visit in a local test run's folder: visits/<id>/visit.json, inputs.json, prompt.md and transcript.jsonl.
-import { mkdir, open, readFile, writeFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { RunLine } from "../protocol.js";
@@ -8,7 +8,6 @@ import { GIVEN_TEXT_LIMIT, fileHeadOf, givenOf, transcriptOf, type FileHead, typ
 import type { GivenNeed } from "../protocol.js";
 import type { VisitRecord } from "../test-run/visit-record.js";
 import { parseJsonText } from "./parse-json-text.js";
-import { jsonFileText } from "./test-run-folder.js";
 
 const VISIT_FILE = "visit.json";
 const INPUTS_FILE = "inputs.json";
@@ -17,18 +16,6 @@ const TRANSCRIPT_FILE = "transcript.jsonl";
 
 export function visitFolderOf(runFolder: string, visitId: string): string {
   return join(runFolder, "visits", visitId);
-}
-
-export function outputsFolderOf(runFolder: string, visitId: string): string {
-  return join(visitFolderOf(runFolder, visitId), "outputs");
-}
-
-export function writeVisitRecord(runFolder: string, record: VisitRecord): Promise<void> {
-  return writeVisitFile(runFolder, record.id, VISIT_FILE, jsonFileText(record));
-}
-
-export function writeVisitInputs(runFolder: string, visitId: string, needs: Readonly<Record<string, string>>): Promise<void> {
-  return writeVisitFile(runFolder, visitId, INPUTS_FILE, jsonFileText(needs));
 }
 
 export async function readVisitInputs(runFolder: string, visitId: string): Promise<Record<string, string>> {
@@ -65,21 +52,6 @@ export async function readVisitTranscript(runFolder: string, visitId: string): P
   const fileText = await ifPresent(path, readFile(path, "utf8"));
 
   return fileText === undefined ? undefined : transcriptOf(fileText);
-}
-
-export function writeVisitPrompt(runFolder: string, visitId: string, prompt: string): Promise<void> {
-  return writeVisitFile(runFolder, visitId, PROMPT_FILE, prompt);
-}
-
-export function writeVisitTranscript(runFolder: string, visitId: string, lines: readonly RunLine[]): Promise<void> {
-  return writeVisitFile(runFolder, visitId, TRANSCRIPT_FILE, lines.map(({ text }) => `${text}\n`).join(""));
-}
-
-async function writeVisitFile(runFolder: string, visitId: string, fileName: string, content: string): Promise<void> {
-  const visitFolder = visitFolderOf(runFolder, visitId);
-
-  await mkdir(visitFolder, { recursive: true });
-  await writeFile(join(visitFolder, fileName), content);
 }
 
 function readGivenHead(path: string): Promise<FileHead | UnreadableHead | undefined> {

@@ -126,14 +126,6 @@ export const writeVisit = (sequence: number, iteration: number): TestVisit => {
   };
 };
 
-export const failedWriteVisit = (sequence: number, iteration: number, error: string): TestVisit => ({
-  id: visitFolderName(sequence, "write", iteration),
-  nodeId: "write",
-  iteration,
-  station: "draft-writer",
-  report: { outcome: "failed", error },
-});
-
 export const reviewVisit =(sequence: number, iteration: number, outcome: string, reason?: string): TestVisit => ({
   id: visitFolderName(sequence, "review", iteration),
   nodeId: "review",

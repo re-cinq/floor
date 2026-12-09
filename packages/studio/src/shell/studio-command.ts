@@ -73,7 +73,7 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   const floor = await startedEmbeddedFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
 
   await saveFloorEnv(floorEnv).catch(closing(page, studio, floor));
-  await studio.serveFloor({ url: floor.url, token: floorEnv.token, embedded: true, onWarning: (message) => shell.err(`floor-studio: ${message}`) }).catch(closing(page, studio, floor));
+  await studio.serveFloor({ url: floor.url, token: floorEnv.token, onWarning: (message) => shell.err(`floor-studio: ${message}`) }).catch(closing(page, studio, floor));
   const url = pageUrl({ origin: page.origin, socket: studio.url, token: studio.token });
 
   [`floor-studio: ${url}`, `floor-studio: floor for your own stations: ${floorEnv.file}`].forEach((line) => shell.out(line));

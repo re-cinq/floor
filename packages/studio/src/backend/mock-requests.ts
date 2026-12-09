@@ -14,14 +14,13 @@ import { mockPromptOf } from "../run/mock-prompt.js";
 import { lastResultLine } from "../run/result-line.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import type { VisitState } from "../test-run/test-visit.js";
-import { enforceVisitIn, type BagEntry, type TestRunState } from "../test-run/test-run-state.js";
+import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
 import { stationAt } from "../test-run/test-line.js";
 import { hostPathOf, isExecutable } from "./host-cli.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { readFloorVisitDetail } from "./floor-visit-detail.js";
 import { readTestLine } from "./read-test-line.js";
-import { readVisitGiven } from "./test-run-visit-files.js";
-import { readSnapshotLine, runStateOf } from "./test-run-requests.js";
+import { runStateOf } from "./test-run-requests.js";
 
 export type MockHarnessRequest = Extract<Request, { type: "mock.harness" }>;
 export type TestMockRequest = Extract<Request, { type: "test.mock" }>;
@@ -42,9 +41,8 @@ export const testMockHandler: Handler<TestMockRequest> = {
     const state = await runStateOf(context, run);
 
     enforce(state.actions[visit], `${visit} is not waiting`);
-    enforce(state.bag, `${visit} is not waiting`);
     const waiting = enforceVisitIn(state, visit);
-    const { line, readGiven } = await mockSourceOf(context, state, { run, visit: waiting, bag: state.bag });
+    const { line, readGiven } = await mockSourceOf(context, state, { run, visit: waiting });
     const { nodeId } = waiting;
     const action = answerActionsOf(line, nodeId).find((each) => each.outcome === outcome);
 
@@ -59,11 +57,11 @@ export const testMockHandler: Handler<TestMockRequest> = {
   },
 };
 
-// A followed floor run holds its visits on the embedded floor and its line in the collection; an old run keeps both in its folder.
-async function mockSourceOf(context: StudioContext, state: TestRunState, { run, visit, bag }: { run: string; visit: VisitState; bag: BagEntry[] }): Promise<{ line: TestLine; readGiven: () => Promise<GivenNeed[]> }> {
+// A waiting visit belongs to a followed floor run: it holds the visits on the embedded floor and the line in the collection.
+async function mockSourceOf(context: StudioContext, state: TestRunState, { run, visit }: { run: string; visit: VisitState }): Promise<{ line: TestLine; readGiven: () => Promise<GivenNeed[]> }> {
   const followed = context.floorRuns.get(run);
 
-  if (!followed) return { line: await readSnapshotLine(state.folder, state.lineId), readGiven: () => readVisitGiven(state.folder, visit.id, bag) };
+  enforce(followed, `${visit.id} is not waiting`);
   const line = await readTestLine(context.collectionDir, state.lineId);
 
   return { line, readGiven: async () => (await readFloorVisitDetail(followed.floor, { runId: run, visitId: visit.id, line })).given };
