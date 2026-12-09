@@ -131,7 +131,7 @@ An agent extended by `<line>/agents/<agent>.extra.md` (or `<group>/<line>/agents
 
 ### Running one station
 
-The Run tab of an agent node runs that station alone, with the agent CLI on your machine. It runs `claude` or `codex`, by the agent's model. Any other model family is a blocker.
+The Run tab of an agent node runs that station alone, with the agent CLI on your machine. It runs `claude` or `codex`, by the agent's model. Any other model family is a blocker. When a launcher is registered for that family (see `runStudio`), the blocker reads "<model> runs through <name>; use Test locally to run it", because the Run tab itself only starts `claude` and `codex`.
 
 The tab has a field for each need:
 

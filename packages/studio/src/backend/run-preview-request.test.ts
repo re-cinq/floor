@@ -1,10 +1,12 @@
 import { rmSync } from "node:fs";
+import { LOCAL_CLI_LAUNCHER_NAME } from "@floor/agent-runner";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
 import { describe, expect, it } from "vitest";
-import { agentMarkdown, WORKER_COLLECTION } from "./collection-view.fixtures.js";
+import { agentMarkdown, lineYaml, WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { collectionView } from "./collection-view.js";
 import { readCollectionView } from "./read-collection-view.js";
-import { previewOf } from "./run-preview-request.js";
+import { IDLE_CONTEXT } from "./requests.fixtures.js";
+import { previewOf, runPreviewHandler } from "./run-preview-request.js";
 import { collectionOnDisk } from "./studio.fixtures.js";
 
 describe("previewOf", () => {
@@ -30,6 +32,34 @@ describe("previewOf", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("previewOf agent without a file", () => {
+  it("previews flow/work with an empty prompt and no blockers when its agent_definition names ghost and the collection has no ghost.md", async () => {
+    const view = collectionView([{ path: "flow/assembly-line.yaml", text: lineYaml("flow", "ghost") }], []);
+
+    await expect(previewOf(view, { line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({ preview: { prompt: "", env: {}, blockers: [] } });
+  });
+});
+
+describe("runPreviewHandler", () => {
+  it("blocks with 'gemini-2.5-pro runs through gemini on a test box; use Test locally to run it' when the context registers that launcher for a gemini-2.5-pro node", async () => {
+    const geminiView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: gemini-2.5-pro\n") } : file)), []);
+    const context = { ...IDLE_CONTEXT, readCollection: async () => geminiView, launcherNameFor: () => "gemini on a test box" };
+
+    await expect(runPreviewHandler.handle(context, { id: "1", type: "run.preview", line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({
+      blockers: ["gemini-2.5-pro runs through gemini on a test box; use Test locally to run it"],
+    });
+  });
+
+  it("blocks with 'the studio runs claude and codex agents; gemini-2.5-pro is a gemini model' when the context names the local CLI launcher for a gemini-2.5-pro node", async () => {
+    const geminiView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: gemini-2.5-pro\n") } : file)), []);
+    const context = { ...IDLE_CONTEXT, readCollection: async () => geminiView, launcherNameFor: () => LOCAL_CLI_LAUNCHER_NAME };
+
+    await expect(runPreviewHandler.handle(context, { id: "1", type: "run.preview", line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({
+      blockers: ["the studio runs claude and codex agents; gemini-2.5-pro is a gemini model"],
+    });
   });
 });
 
