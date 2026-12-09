@@ -65,6 +65,16 @@ describe("replayRefusalOf", () => {
     expect(replayRefusalOf(movedAndRerouted, visits, 2)).toBe("the line on disk no longer starts at write");
   });
 
+  it("names 002-review-1 instead of the floor's visit id when the visit carries that label", () => {
+    const changesFinishLine = reroutedLine("review", "changes_requested", "done");
+    const floorReview = { ...reviewVisit(2, 1, "changes_requested", "tighter"), id: "3e5f9a10-0000-4000-8000-000000000002", label: "002-review-1" };
+    const visits = [writeVisit(1, 1), floorReview, writeVisit(3, 2)];
+
+    expect(replayRefusalOf(changesFinishLine, visits, 2)).toBe(
+      "the line on disk no longer sends 002-review-1's changes_requested to write",
+    );
+  });
+
   it("names 001-write-1 as never reported when its visit has no report and the run goes on from 002-review-1", () => {
     const visits = [{ ...writeVisit(1, 1), report: null }, reviewVisit(2, 1, "approved")];
 
