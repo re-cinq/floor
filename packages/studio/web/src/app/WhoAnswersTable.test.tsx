@@ -14,13 +14,23 @@ function tableRows(): string[][] {
 describe("WhoAnswersTable", () => {
   it("says your worker station:publisher: not connected for a worker and claude, its default model, on this machine for an agent with no model", () => {
     render(<WhoAnswersTable now={NOW} workers={[]} rows={[
-      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude" } },
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", launcher: "on this machine" } },
       { nodeId: "publish", stationId: "publisher", answeredBy: { kind: "worker", tag: "station:publisher" } },
     ]} />);
 
     expect(tableRows()).toEqual([
       ["draft-writer", "claude, its default model, on this machine"],
       ["publisher", "your worker station:publisher: not connected"],
+    ]);
+  });
+
+  it("says gemini, model gemini-2.5-pro, gemini on a test box for a gemini agent launched by gemini on a test box", () => {
+    render(<WhoAnswersTable now={NOW} workers={[]} rows={[
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "gemini", model: "gemini-2.5-pro", launcher: "gemini on a test box" } },
+    ]} />);
+
+    expect(tableRows()).toEqual([
+      ["draft-writer", "gemini, model gemini-2.5-pro, gemini on a test box"],
     ]);
   });
 

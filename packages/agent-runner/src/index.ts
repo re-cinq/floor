@@ -2,11 +2,12 @@ export { postHeldBody, runClaimLoop, type ClaimLoopDeps, type EndedVisits } from
 export type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 export type { RecipeHolder } from "./recipe-holder.js";
 export { createStoppable } from "./stoppable.js";
-export { vendorOf } from "./vendor.js";
+export { vendorOf, vendors } from "./vendor.js";
+export { enforceVendorKeys, LaunchersByVendor, launcherNameFor, type LaunchersByVendorOptions } from "./launchers-by-vendor.js";
 export { agentCommand, runnableVendors, type AgentCommandSettings } from "./agent-command.js";
 export { runProcess } from "./run-process.js";
 export { renderPrompt } from "./render-prompt.js";
-export { LocalCliLauncher, type RunPicks } from "./local-cli-launcher.js";
+export { LOCAL_CLI_LAUNCHER_NAME, LocalCliLauncher, type RunPicks } from "./local-cli-launcher.js";
 export { loopTimingsFrom } from "./loop-timings.js";
 export { runLocalAgents } from "./local-agents.js";
 export { localAgentsSettingsFrom, type LocalAgentsSettings } from "./local-agents-settings.js";

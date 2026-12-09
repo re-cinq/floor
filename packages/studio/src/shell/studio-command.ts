@@ -1,18 +1,11 @@
 // The `floor-studio` command without the process around it: arguments in, an exit code or a running studio out.
-import { randomBytes } from "node:crypto";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { startStudio, type Studio } from "../backend/start-studio.js";
-import { startEmbeddedFloor } from "../backend/embedded-floor.js";
-import { startEmbeddedAgents } from "../backend/embedded-agents.js";
-import { STORE_FOLDER } from "../backend/store-folder.js";
-import { floorEnvFor, saveFloorEnv, type FloorEnv } from "../backend/floor-env.js";
-import { freeLoopbackPort } from "./loopback-server.js";
+import { closing, runStudio } from "../backend/run-studio.js";
 import { parseStudioArguments, type RunArguments } from "./arguments.js";
 import { pageUrl } from "./page-url.js";
 import { startPageServer } from "./static-files.js";
 
-const TOKEN_BYTES = 32;
 const MINIMUM_TOKEN_LENGTH = 32;
 
 export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--origin <url>]... [--no-open]
@@ -76,47 +69,22 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
 
   const page = await startPageServer(shell.pageDir);
   // Only the page's own origin may use the socket, whether the browser shows it as 127.0.0.1 or localhost.
-  const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, token, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost"), ...given.origins] }).catch(closing(page));
-  const floorEnv = await floorEnvFor(dir, { port: given.floorPort || undefined, freePort: freeLoopbackPort }).catch(closing(page, studio));
-  const floor = await startedEmbeddedFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
+  const running = await runStudio({
+    dir,
+    port: given.port,
+    floorPort: given.floorPort,
+    hostKeys: given.hostKeys,
+    token,
+    origins: [page.origin, page.origin.replace("127.0.0.1", "localhost"), ...given.origins],
+    onWarning: (message) => shell.err(`floor-studio: ${message}`),
+  }).catch(closing(page));
+  const url = pageUrl({ origin: page.origin, socket: running.url, token: running.token });
 
-  await saveFloorEnv(floorEnv).catch(closing(page, studio, floor));
-  await studio.serveFloor({ url: floor.url, token: floorEnv.token, onWarning: (message) => shell.err(`floor-studio: ${message}`) }).catch(closing(page, studio, floor));
-  const url = pageUrl({ origin: page.origin, socket: studio.url, token: studio.token });
-
-  [`floor-studio: ${url}`, `floor-studio: floor for your own stations: ${floorEnv.file}`].forEach((line) => shell.out(line));
-  const opening = given.open ? setTimeout(() => studio.pageCount() === 0 && shell.openBrowser(url), shell.pageWaitMs) : undefined;
+  [`floor-studio: ${url}`, `floor-studio: floor for your own stations: ${running.floorEnvFile}`].forEach((line) => shell.out(line));
+  const opening = given.open ? setTimeout(() => running.pageCount() === 0 && shell.openBrowser(url), shell.pageWaitMs) : undefined;
 
   return { running: { pageUrl: url, close: async () => {
     clearTimeout(opening);
-    await Promise.all([studio.close(), page.close(), floor.close()]);
+    await Promise.all([running.close(), page.close()]);
   } } };
-}
-
-interface StartedFloor {
-  url: string;
-  close(): Promise<void>;
-}
-
-interface FloorStart {
-  dir: string;
-  floorEnv: FloorEnv;
-  studio: Studio;
-  shell: Shell;
-}
-
-async function startedEmbeddedFloor({ dir, floorEnv, studio, shell }: FloorStart): Promise<StartedFloor> {
-  const stateFolder = join(dir, STORE_FOLDER);
-  const onWarning = (message: string): void => shell.err(`floor-studio: ${message}`);
-  const floor = await startEmbeddedFloor({ stateFolder, port: floorEnv.port, serviceToken: floorEnv.token, visitTokenSecret: randomBytes(TOKEN_BYTES).toString("hex"), onWarning });
-  const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken: floorEnv.token, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, picksOfRun: studio.picksOfRun, onWarning });
-
-  return { url: floor.url, close: async () => { await agents.stop(); await floor.stop(); } };
-}
-
-function closing(...servers: { close(): Promise<void> }[]): (cause: Error) => Promise<never> {
-  return async (cause) => {
-    await Promise.all(servers.map((server) => server.close()));
-    throw cause;
-  };
 }

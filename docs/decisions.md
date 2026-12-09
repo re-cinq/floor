@@ -321,6 +321,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **A worker's claim and a dead-letter are journal entries.** Decided 2026-12-09 over Studio listening to the floor-wide feed: claiming a run's `station_run.dispatch` journals `visit_claimed`, and dead-lettering it journals `visit_gave_up` (claimed or not), so every viewer of the run, Studio's or the deployed floor's, sees them live through the run feed. Postgres writes them by trigger, the memory store by a hook on its event queue; a dispatch whose run does not exist journals nothing.
 
+**A custom agent launcher is registered per vendor, in code.** Decided 2026-12-09 over a launcher module named in `floor-collection.yaml` (code run from the collection folder on start) and over exporting the floor and agents to compose by hand: `runStudio({ dir, launchers: { gemini: myLauncher } })` starts what `npx floor-studio` starts, and `LaunchersByVendor` sends each agent visit to the launcher of its model's vendor, else to the local CLI. Every `AgentLauncher` has a `name`, which Studio shows as who answers a station; a key that is not a vendor is refused before anything starts.
+
 ## Known and accepted, for now
 
 - An event that starts a line with no subject starts it twice if its ack is lost after the start. A run has no dedupe key.

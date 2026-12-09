@@ -1,3 +1,4 @@
+import { LOCAL_CLI_LAUNCHER_NAME } from "@floor/agent-runner";
 import { describe, expect, it } from "vitest";
 import type { TestLine } from "./test-line.js";
 import { reviewLoopLine } from "./test-run.fixtures.js";
@@ -8,12 +9,14 @@ const writerOnlyLine: TestLine = {
   body: { ...reviewLoopLine.body, nodes: [{ id: "write", station: "draft-writer" }] },
 };
 
+const localLauncher = () => LOCAL_CLI_LAUNCHER_NAME;
+
 describe("whoAnswersOf", () => {
   it("answers claude with no model for an agent station whose settings name no model", () => {
     const agentSettings = new Map([["draft-writer", {}]]);
 
-    expect(whoAnswersOf(writerOnlyLine, agentSettings)).toEqual([
-      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude" } },
+    expect(whoAnswersOf(writerOnlyLine, agentSettings, localLauncher)).toEqual([
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", launcher: "on this machine" } },
     ]);
   });
 
@@ -23,8 +26,8 @@ describe("whoAnswersOf", () => {
       body: { ...writerOnlyLine.body, nodes: [{ id: "write", station: "draft-writer" }, { id: "ghost-node", station: "ghost" }, { id: "done" }] },
     };
 
-    expect(whoAnswersOf(line, new Map([["draft-writer", {}]]))).toEqual([
-      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude" } },
+    expect(whoAnswersOf(line, new Map([["draft-writer", {}]]), localLauncher)).toEqual([
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", launcher: "on this machine" } },
     ]);
   });
 
@@ -42,8 +45,8 @@ describe("whoAnswersOf", () => {
       ]),
     };
 
-    expect(whoAnswersOf(line, new Map([["draft-writer", { model: "gpt-5" }]]))).toEqual([
-      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "codex", model: "gpt-5" } },
+    expect(whoAnswersOf(line, new Map([["draft-writer", { model: "gpt-5" }]]), localLauncher)).toEqual([
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "codex", model: "gpt-5", launcher: "on this machine" } },
       { nodeId: "publish", stationId: "publisher", answeredBy: { kind: "worker", tag: "station:publisher" } },
       { nodeId: "review", stationId: "reviewer", answeredBy: { kind: "person" } },
     ]);
@@ -55,8 +58,8 @@ describe("whoAnswersOf", () => {
       stations: new Map([["draft-writer", { kind: "agent", agentDefinition: "writer-agent", outcomes: ["success"], needs: [], produces: [] }]]),
     };
 
-    expect(whoAnswersOf(line, new Map([["writer-agent", { model: "gpt-5" }]]))).toEqual([
-      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "codex", model: "gpt-5" } },
+    expect(whoAnswersOf(line, new Map([["writer-agent", { model: "gpt-5" }]]), localLauncher)).toEqual([
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "codex", model: "gpt-5", launcher: "on this machine" } },
     ]);
   });
 
@@ -66,8 +69,8 @@ describe("whoAnswersOf", () => {
       stations: new Map([["draft-writer", { kind: "agent", outcomes: ["success"], needs: [], produces: [] }]]),
     };
 
-    expect(whoAnswersOf(line, new Map([["draft-writer", { model: "gpt-5" }]]))).toEqual([
-      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude" } },
+    expect(whoAnswersOf(line, new Map([["draft-writer", { model: "gpt-5" }]]), localLauncher)).toEqual([
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", launcher: "on this machine" } },
     ]);
   });
 
@@ -77,6 +80,14 @@ describe("whoAnswersOf", () => {
       body: { ...writerOnlyLine.body, nodes: [{ id: "ghost-node", station: "ghost" }] },
     };
 
-    expect(whoAnswersOf(line, new Map([["ghost", { model: "gpt-5" }]]))).toEqual([]);
+    expect(whoAnswersOf(line, new Map([["ghost", { model: "gpt-5" }]]), localLauncher)).toEqual([]);
+  });
+
+  it("answers the launcher name the lookup gives for the station's model", () => {
+    const launcherFor = (model: string | undefined) => `box for ${model}`;
+
+    expect(whoAnswersOf(writerOnlyLine, new Map([["draft-writer", { model: "gpt-5" }]]), launcherFor)).toEqual([
+      { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "codex", model: "gpt-5", launcher: "box for gpt-5" } },
+    ]);
   });
 });

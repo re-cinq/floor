@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import type { RunPicks } from "@floor/agent-runner";
+import { recordingLauncher } from "@floor/agent-runner/testing";
 import { describe, expect, it } from "vitest";
 import { isAlive, useAgentsRig } from "./embedded-agents.fixtures.js";
 
@@ -126,6 +127,18 @@ describe("startEmbeddedAgents", () => {
       pickedRootEntries: [visit.id],
       ownRootEntries: [],
     });
+  });
+
+  it("launches the visit on the gemini launcher when launchers holds gemini and the agent station's model is gemini-2.5-pro", async () => {
+    rig.installFakeClaude(0);
+    const geminiLauncher = recordingLauncher("recording gemini");
+    const { launched } = geminiLauncher;
+    rig.start({ launchers: { gemini: geminiLauncher } });
+    const runId = await rig.startAgentRun("gemini-2.5-pro");
+    await rig.waitFor("the visit to launch or the run to settle", async () => launched.length > 0 || (await rig.runOf(runId)).outcome !== null);
+    const [visit] = await rig.visitsOf(runId);
+
+    expect(launched).toEqual([visit.id]);
   });
 
   it("leaves the lingering claude gone and its visit unreported when stop is called mid-visit", async () => {

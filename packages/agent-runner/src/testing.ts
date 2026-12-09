@@ -1,5 +1,6 @@
 // The fake floor every claim-loop test file drives the loop with, and one tick of a loop over a given launcher.
 import { vi } from "vitest";
+import type { AgentLauncher } from "./agent-launcher.js";
 import { runClaimLoop, type ClaimLoopDeps } from "./claim-loop.js";
 import type { BriefOutcome, FloorClient } from "@re-cinq/floor-client";
 import type { AgentDefinitionBody, AgentRecipes, ClusterRegistration, FloorEventView, VisitBrief } from "@re-cinq/floor-contracts";
@@ -38,6 +39,21 @@ export function fakeFloor(overrides: Partial<FakeCalls> = {}): FakeFloor {
       agentDefinitions: { recipes: calls.recipes },
       clusters: { register: calls.register },
     } as unknown as FloorClient,
+  };
+}
+
+/** A launcher that starts nothing and lists the visit ids it was asked to launch and to abort. */
+export function recordingLauncher(name: string): AgentLauncher & { launched: string[]; aborted: string[] } {
+  const launched: string[] = [];
+  const aborted: string[] = [];
+
+  return {
+    name,
+    launched,
+    aborted,
+    launch: (visitId) => Promise.resolve(void launched.push(visitId)),
+    abort: (visitId) => Promise.resolve(void aborted.push(visitId)),
+    ended: () => Promise.resolve([]),
   };
 }
 

@@ -152,8 +152,8 @@ export async function reportOpenVisit(floor: FloorAddress, run: string): Promise
 export const AGENT_LINE_BODY: LineBody = { entry: "work", exit: "done", args: {}, nodes: [{ id: "work", station: "worker" }, { id: "done" }], edges: [{ from: "work", to: "done", on: "success" }] };
 export const AGENT_STATION_BODY: StationBody = { kind: "agent", agentDefinition: "reviewer", outcomes: ["success"], needs: [], produces: [] };
 
-export async function startAgentRun(floor: FloorAddress, token: string = SERVICE_TOKEN, station: StationBody = AGENT_STATION_BODY): Promise<string> {
-  await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { model: "claude-sonnet-4-6", prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } }, token);
+export async function startAgentRun(floor: FloorAddress, token: string = SERVICE_TOKEN, station: StationBody = AGENT_STATION_BODY, model = "claude-sonnet-4-6"): Promise<string> {
+  await postJson(floor, "/agent-definitions", { id: "reviewer", settings: { model, prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } }, token);
   await postJson(floor, "/stations", { id: "worker", ...station }, token);
   await postJson(floor, "/assembly-lines", { id: "agent-line", ...AGENT_LINE_BODY }, token);
   const started = await postJson<{ run: { id: string } }>(floor, "/assembly-lines/agent-line/start", { startItems: {} }, token);

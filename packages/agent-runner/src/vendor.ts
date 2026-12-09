@@ -1,4 +1,6 @@
-export type Vendor = "claude" | "codex" | "exec" | "gemini" | "opencode";
+export const vendors = ["claude", "codex", "exec", "gemini", "opencode"] as const;
+
+export type Vendor = (typeof vendors)[number];
 
 interface VendorRule {
   vendor: Vendor;

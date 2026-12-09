@@ -1,3 +1,4 @@
+import { LOCAL_CLI_LAUNCHER_NAME } from "@floor/agent-runner";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,6 +70,7 @@ export function contextOver(dir: string, runEnv: StudioContext["runEnv"]): Recor
     readRun: async (run) => transcripts.get(run),
     writeRun: async (run, { lines, ended }) => void transcripts.set(run, { lines: [...lines], ...(ended && { ended }) }),
     hostKeys: [],
+    launcherNameFor: () => LOCAL_CLI_LAUNCHER_NAME,
     picks: new Map(),
     floorRuns: new Map(),
     warn: () => undefined,

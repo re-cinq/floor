@@ -4,6 +4,7 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { basename, join } from "node:path";
 import type { Duplex } from "node:stream";
+import { LOCAL_CLI_LAUNCHER_NAME } from "@floor/agent-runner";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { hostKeysIn, readAgentFile } from "@re-cinq/floor-pipeline";
 import { WebSocket, WebSocketServer } from "ws";
@@ -35,6 +36,8 @@ export interface StudioOptions {
   origins?: readonly string[];
   /** Environment laid over the studio's own for each process a run starts. */
   runEnv?: Record<string, string>;
+  /** The name of the launcher that runs an agent station's model; the local CLI's name when none is given. */
+  launcherNameFor?: (model: string | undefined) => string;
   /** Opens a run folder; the desktop opens it when none is given. */
   openFolder?: (path: string) => void;
   /** How long the folder stays quiet before the collection is pushed again; the watcher's own default when none is given. */
@@ -50,7 +53,7 @@ export interface Studio {
   /** The sockets that passed the token and origin check and are still open. */
   pageCount(): number;
   /** Tells the pages where the embedded floor listens, once it does, and follows the runs the studio remembers. */
-  serveFloor(connection: { url: string; token: string; onWarning: (message: string) => void }): Promise<void>;
+  serveFloor(connection: { url: string; token: string; onWarning?: (message: string) => void }): Promise<void>;
   /** What the embedded agents pick up for the floor's run; none for a run the studio did not start. */
   picksOfRun(runId: string): RunPicks | undefined;
   close(): Promise<void>;
@@ -85,7 +88,7 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
   };
 }
 
-function contextOf({ dir, hostKeys, runEnv, openFolder }: StudioOptions, sockets: WebSocketServer): StudioContext {
+function contextOf({ dir, hostKeys, runEnv, openFolder, launcherNameFor = () => LOCAL_CLI_LAUNCHER_NAME }: StudioOptions, sockets: WebSocketServer): StudioContext {
   return {
     readCollection: () => readCollectionView(dir, hostKeys),
     writeAgent: (file, edit) => writeAgentFile({ dir, hostKeys, file, edit }),
@@ -93,6 +96,7 @@ function contextOf({ dir, hostKeys, runEnv, openFolder }: StudioOptions, sockets
     ...fixtureFilesIn(dir),
     ...runFilesIn(dir),
     hostKeys,
+    launcherNameFor,
     warn: () => undefined,
     picks: new Map(),
     floorRuns: new Map(),
@@ -116,7 +120,7 @@ function floorSideOf(context: StudioContext): Pick<Studio, "serveFloor" | "picks
   return {
     serveFloor: async ({ onWarning, ...connection }) => {
       context.floorConnection = connection;
-      context.warn = onWarning;
+      context.warn = onWarning ?? context.warn;
       await followRememberedRuns(context, connection);
     },
     picksOfRun: (runId) => context.picks.get(runId),

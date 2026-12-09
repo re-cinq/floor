@@ -44,7 +44,7 @@ export function rowAnswerText(answeredBy: Row["answeredBy"]): string {
   if (answeredBy.kind === "worker") return `your worker ${answeredBy.tag}`;
   const model = answeredBy.model === undefined ? "its default model" : `model ${answeredBy.model}`;
 
-  return `${answeredBy.vendor}, ${model}, on this machine`;
+  return `${answeredBy.vendor}, ${model}, ${answeredBy.launcher}`;
 }
 
 export function secondsSinceClaim(tag: string, now: number, workers: WorkerClaims): number | undefined {

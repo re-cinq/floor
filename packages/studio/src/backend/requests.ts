@@ -58,6 +58,8 @@ export interface StudioContext {
   runEnv?: Record<string, string>;
   /** Where the embedded floor is serving; absent while it is not. */
   floorConnection?: { url: string; token: string; timeoutMs?: number };
+  /** The name of the launcher that runs an agent station's model. */
+  launcherNameFor: (model: string | undefined) => string;
   /** Reports a problem that does not refuse a request; the embedded floor's is standard error. */
   warn: (message: string) => void;
   /** Sends a frame to every open socket. */

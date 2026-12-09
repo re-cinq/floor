@@ -8,7 +8,7 @@ interface AgentSetting {
 }
 
 type AnsweredBy =
-  | { kind: "agent"; vendor: string; model?: string }
+  | { kind: "agent"; vendor: string; model?: string; launcher: string }
   | { kind: "worker"; tag: string }
   | { kind: "person" };
 
@@ -18,7 +18,9 @@ export interface WhoAnswersRow {
   answeredBy: AnsweredBy;
 }
 
-export function whoAnswersOf(line: TestLine, agentSettings: ReadonlyMap<string, AgentSetting>): WhoAnswersRow[] {
+type LauncherNameFor = (model: string | undefined) => string;
+
+export function whoAnswersOf(line: TestLine, agentSettings: ReadonlyMap<string, AgentSetting>, launcherNameFor: LauncherNameFor): WhoAnswersRow[] {
   const { nodes } = line.body;
 
   return nodes.flatMap((node) => {
@@ -26,19 +28,17 @@ export function whoAnswersOf(line: TestLine, agentSettings: ReadonlyMap<string, 
     const station = stationId === undefined ? undefined : line.stations.get(stationId);
     if (stationId === undefined || station === undefined) return [];
 
-    return [{ nodeId: node.id, stationId, answeredBy: answeredByOf(stationId, station, agentSettings) }];
+    return [{ nodeId: node.id, stationId, answeredBy: answeredByOf(stationId, station, agentSettings, launcherNameFor) }];
   });
 }
 
-function answeredByOf(stationId: string, station: StationBody, agentSettings: ReadonlyMap<string, AgentSetting>): AnsweredBy {
+function answeredByOf(stationId: string, station: StationBody, agentSettings: ReadonlyMap<string, AgentSetting>, launcherNameFor: LauncherNameFor): AnsweredBy {
   if (station.kind === "service") return { kind: "worker", tag: `station:${stationId}` };
   if (station.kind === "human") return { kind: "person" };
 
-  return agentAnswerOf(agentSettings.get(station.agentDefinition ?? "")?.model);
+  return agentAnswerOf(agentSettings.get(station.agentDefinition ?? "")?.model, launcherNameFor);
 }
 
-function agentAnswerOf(model: string | undefined): AnsweredBy {
-  const vendor = vendorOf(model ?? "");
-
-  return model === undefined ? { kind: "agent", vendor } : { kind: "agent", vendor, model };
+function agentAnswerOf(model: string | undefined, launcherNameFor: LauncherNameFor): AnsweredBy {
+  return { kind: "agent", vendor: vendorOf(model ?? ""), ...(model === undefined ? {} : { model }), launcher: launcherNameFor(model) };
 }

@@ -39,6 +39,8 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 - `abort` stops the CLI and posts nothing more for that visit.
 - `stop` does that for every CLI still running and resolves once each has exited. Nothing is left in `ended()`. It is the local launcher's own, not part of `AgentLauncher`.
 
+`launchers-by-vendor.ts` is an `AgentLauncher` that registers one launcher per vendor (`byVendor`) and a `fallback` for every other model. A visit is launched, and later aborted, on its model's launcher. Each launcher carries its own `name`, such as "on this machine" or "in a Kubernetes pod", which `nameFor(model)` gives.
+
 `runLocalAgents` runs the claim loop with this launcher: it registers as the cluster in its settings (`local` by default), claims `kind:agent` and `cluster:<id>`, holds no recipes, fails a visit that ended with no report using that visit's token, and logs as `[local-agents]`. When the loop ends, or fails, it calls the launcher's `stop`, so its promise resolves only when no agent CLI is left running. `localAgentsSettingsFrom` reads its settings from the environment and refuses a missing floor address or token, an unknown permission, a `FLOOR_LOCAL_AGENTS_GIT_AND_GH` other than `1` or `0`, and a malformed checkout pair. `dist/local-agents-main.js` is the process built from the two, which `FLOOR_AGENTS=local npm start` runs (`docs/dev_loop.md`).
 
 ## The idle backoff and the liveness log

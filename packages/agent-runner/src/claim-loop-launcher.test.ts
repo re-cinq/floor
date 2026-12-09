@@ -7,7 +7,7 @@ import type { EndedVisits } from "./claim-loop.js";
 import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, runLauncherLoop } from "./testing.js";
 
 function launcherThat(launch: AgentLauncher["launch"]): AgentLauncher {
-  return { launch, abort: () => Promise.resolve(), ended: () => Promise.resolve([]) };
+  return { name: "scripted", launch, abort: () => Promise.resolve(), ended: () => Promise.resolve([]) };
 }
 
 describe("claim loop with a launcher", () => {

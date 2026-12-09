@@ -5,7 +5,7 @@ import { runClaimLoop } from "./claim-loop.js";
 import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, runLauncherLoop } from "./testing.js";
 
 function idleLauncher(overrides: Partial<AgentLauncher> = {}): AgentLauncher {
-  return { launch: vi.fn(() => Promise.resolve()), abort: vi.fn(() => Promise.resolve()), ended: () => Promise.resolve([]), ...overrides };
+  return { name: "idle", launch: vi.fn(() => Promise.resolve()), abort: vi.fn(() => Promise.resolve()), ended: () => Promise.resolve([]), ...overrides };
 }
 
 describe("claim loop surviving a floor that fails", () => {

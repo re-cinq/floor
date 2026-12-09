@@ -16,7 +16,7 @@ afterEach(async () => {
 describe("test.preview", () => {
   const definitions = ["review-loop/agents/draft-writer.md", "review-loop/assembly-line.yaml"];
   const topicAsked = [{ name: "topic", kind: "value" }];
-  const writeAnswer = { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", model: "claude-sonnet-5-5" } };
+  const writeAnswer = { nodeId: "write", stationId: "draft-writer", answeredBy: { kind: "agent", vendor: "claude", model: "claude-sonnet-5-5", launcher: "on this machine" } };
   const reviewAnswer = { nodeId: "review", stationId: "reviewer", answeredBy: { kind: "person" } };
 
   it.each([

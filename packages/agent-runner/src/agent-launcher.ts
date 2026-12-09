@@ -12,6 +12,8 @@ export interface EndedAgent {
 }
 
 export interface AgentLauncher {
+  /** How a person reads which launcher runs a visit. */
+  readonly name: string;
   /** Starts the visit's agent from its brief; rejects when it cannot. */
   launch(visitId: string, brief: VisitBrief): Promise<void>;
   /** Stops the visit's agent and forgets its tokens; a visit it never launched is no error. */
