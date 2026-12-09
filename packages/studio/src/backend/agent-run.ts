@@ -29,7 +29,7 @@ export async function startAgentRun(context: StudioContext, { preview, station, 
 
   context.runs.set(run, record);
   await context.writeRun(run, record);
-  const running = runProcess({ command: preview.command, folder, env: { ...preview.env, ...context.runEnv } }, (outputLine) => {
+  const running = runProcess({ command: preview.command, folder, input: preview.prompt, env: { ...preview.env, ...context.runEnv } }, (outputLine) => {
     appendLine(record, outputLine);
     context.broadcast({ type: "run.output", run, line: outputLine });
   });

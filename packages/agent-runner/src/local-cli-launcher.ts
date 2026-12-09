@@ -74,13 +74,19 @@ function jsonBytesOf(body: object): number {
   return Buffer.byteLength(JSON.stringify(body));
 }
 
-function commandFor(brief: VisitBrief, settings: AgentSettings, options: RunPicks, folder: string): { prompt: string; command: string[] } {
+/** What one CLI run is given: its argv, and the prompt it reads on stdin. */
+interface Invocation {
+  command: string[];
+  prompt: string;
+}
+
+function invocationFor(brief: VisitBrief, settings: AgentSettings, options: RunPicks, folder: string): Invocation {
   const parameters = { ...runParameters(brief), ...promptParameters(brief.needs, brief.produces, folder) };
   const prompt = renderPrompt(settings.prompt, parameters);
 
   const writableFolders = checkoutsOfGitNeeds(brief.needs, options.checkoutOf);
 
-  return { prompt, command: agentCommand({ vendor: vendorOf(settings.model ?? ""), settings, prompt, permission: options.permission, gitAndGh: options.gitAndGh, writableFolders }) };
+  return { prompt, command: agentCommand({ vendor: vendorOf(settings.model ?? ""), settings, permission: options.permission, gitAndGh: options.gitAndGh, writableFolders }) };
 }
 
 function checkoutsOfGitNeeds(needs: NeedSpec[], checkoutOf: LocalCliLauncherOptions["checkoutOf"]): string[] {
@@ -205,7 +211,7 @@ export class LocalCliLauncher implements AgentLauncher {
     const { settings } = brief;
     if (!settings) throw new Error(`visit ${visitId} has no agent settings`);
     const folder = join(picks.root, visitId);
-    const { prompt, command } = commandFor(brief, settings, picks, folder);
+    const invocation = invocationFor(brief, settings, picks, folder);
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));
@@ -215,13 +221,13 @@ export class LocalCliLauncher implements AgentLauncher {
       return post(initFailedEvent(initFailure));
     }
 
-    void post(promptEventOf(prompt));
-    this.start(command, { visitId, brief, visit, post, folder });
+    void post(promptEventOf(invocation.prompt));
+    this.start(invocation, { visitId, brief, visit, post, folder });
   }
 
-  private start(command: string[], ended: EndedVisit): void {
+  private start({ command, prompt }: Invocation, ended: EndedVisit): void {
     const { visitId, post, folder } = ended;
-    const cli = runProcess({ command, folder }, ({ stream, text }) => {
+    const cli = runProcess({ command, folder, input: prompt }, ({ stream, text }) => {
       const event = stream === "stdout" ? parseJson(text) : undefined;
       if (event) void post(event);
     });

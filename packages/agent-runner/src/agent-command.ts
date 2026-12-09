@@ -10,7 +10,6 @@ export interface AgentCommandSettings {
 export interface AgentCommandInput {
   vendor: Vendor;
   settings: AgentCommandSettings;
-  prompt: string;
   permission: "acceptEdits" | "bypass";
   writableFolders?: string[];
   /** Under bypass this adds nothing: bypass already allows everything, and codex refuses a sandbox flag beside its bypass flag. */
@@ -26,11 +25,11 @@ const permissionFlags: PermissionFlags = {
 
 /** `--setting-sources project`: the person's own settings and hooks stay out of the run, as in the pod, while their login still works (`--bare` would drop it). */
 function claudeCommand(input: AgentCommandInput): string[] {
-  const { settings, prompt, permission, writableFolders } = input;
+  const { settings, permission, writableFolders } = input;
   const disallowedTools = settings.disallowedTools ?? [];
   const maxTurns = settings.maxTurns && settings.maxTurns > 0 ? String(settings.maxTurns) : undefined;
 
-  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...permissionFlags[permission], ...claudeGitAndGhFlags(input), ...addDirFlags(writableFolders), ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns), "--", prompt];
+  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...permissionFlags[permission], ...claudeGitAndGhFlags(input), ...addDirFlags(writableFolders), ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns)];
 }
 
 function claudeGitAndGhFlags(input: AgentCommandInput): string[] {
@@ -52,9 +51,9 @@ const codexPermissionFlags: PermissionFlags = {
 
 // Codex governs tools through its sandbox, as agentcore's codex/agent.d does, so it has no max-turns or disallowed-tools flags; `--skip-git-repo-check` is always passed because codex refuses to run outside a git repository and a visit's folder is not one
 function codexCommand(input: AgentCommandInput): string[] {
-  const { settings, prompt, permission, writableFolders } = input;
+  const { settings, permission, writableFolders } = input;
 
-  return ["codex", "exec", "--json", "--skip-git-repo-check", ...optionalFlag("--model", settings.model), ...codexPermissionFlags[permission], ...codexGitAndGhFlags(input), ...addDirFlags(writableFolders), "--", prompt];
+  return ["codex", "exec", "--json", "--skip-git-repo-check", ...optionalFlag("--model", settings.model), ...codexPermissionFlags[permission], ...codexGitAndGhFlags(input), ...addDirFlags(writableFolders), "-"];
 }
 
 function codexGitAndGhFlags(input: AgentCommandInput): string[] {

@@ -31,11 +31,7 @@ describe("LocalCliLauncher with picks of a run", () => {
     return seen?.body as Seen | undefined;
   };
 
-  const flagsOf = (visitId: string): string[] | undefined => {
-    const argv = seenBy(visitId)?.argv;
-
-    return argv?.slice(0, argv.indexOf("--"));
-  };
+  const flagsOf = (visitId: string): string[] | undefined => seenBy(visitId)?.argv;
 
   const linkOf = (file: string): Promise<string | undefined> => readlink(file).catch(() => undefined);
 

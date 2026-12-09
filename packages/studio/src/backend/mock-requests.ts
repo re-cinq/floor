@@ -77,7 +77,7 @@ async function replyOf(context: StudioContext, harness: Harness, prompt: string)
   try {
     const replyFile = join(folder, "reply.txt");
     const lines: RunLine[] = [];
-    const running = runProcess({ command: mockCommandOf(harness, prompt, replyFile), folder, env: context.runEnv }, (line) => lines.push(line));
+    const running = runProcess({ command: mockCommandOf(harness, replyFile), input: prompt, folder, env: context.runEnv }, (line) => lines.push(line));
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
