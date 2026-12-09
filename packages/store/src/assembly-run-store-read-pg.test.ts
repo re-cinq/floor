@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { runIdsByPage, setupStoreFixture, startReviewRunOn } from "./assembly-run-store.fixtures.js";
+import { describeOnPostgres } from "./pg-test-pool.js";
 
 const { pool, store, seedReviewLine, openEntryVisit } = setupStoreFixture();
 
-describe("AssemblyRunStore.list order and cursor", () => {
+describeOnPostgres("AssemblyRunStore.list order and cursor", () => {
   it("keeps runs created within one millisecond in order across a page boundary", async () => {
     await seedReviewLine();
     const runIds: string[] = [];
@@ -23,7 +24,7 @@ describe("AssemblyRunStore.list order and cursor", () => {
   });
 });
 
-describe("AssemblyRunStore.currentNode", () => {
+describeOnPostgres("AssemblyRunStore.currentNode", () => {
   it("is the most recently opened of two open visits", async () => {
     const { runId } = await openEntryVisit();
 

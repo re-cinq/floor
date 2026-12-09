@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { setupStoreFixture, FIXED_NOW } from "./assembly-run-store.fixtures.js";
 import { createPool } from "./pg.js";
-import { connectionString } from "./pg-test-pool.js";
+import { connectionString, describeOnPostgres } from "./pg-test-pool.js";
 import { RecordsStore } from "./records.js";
 import { LISTENER_NAME, PgRunNotifier } from "./run-notifier.js";
 
@@ -51,7 +51,7 @@ function within<Told>(told: Promise<Told>): Promise<Told | string> {
   return Promise.race([told, new Promise<string>((resolve) => setTimeout(() => resolve("nothing"), PATIENCE_MS))]);
 }
 
-describe("the run notifier", () => {
+describeOnPostgres("the run notifier",() => {
   it("tells a subscriber of a record written through another pool", async () => {
     const { runId, visitId } = await openEntryVisit();
     const heard = await listeningTo(runId);
@@ -74,7 +74,7 @@ describe("the run notifier", () => {
 
 });
 
-describe("the run notifier, floor-wide", () => {
+describeOnPostgres("the run notifier, floor-wide", () => {
   it("tells a floor listener to resync once its lost connection is back", async () => {
     const resynced = awaiting<string>();
 

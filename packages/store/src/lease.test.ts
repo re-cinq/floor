@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { createPool, type PgPool } from "./pg.js";
 import { acquireLease } from "./lease.js";
-import { connectionString, ensureTestDatabase } from "./pg-test-pool.js";
+import { connectionString, describeOnPostgres, ensureTestDatabase } from "./pg-test-pool.js";
 
 ensureTestDatabase();
 
@@ -26,7 +26,7 @@ function leaseKey(): bigint {
   return nextKey;
 }
 
-describe("acquireLease", () => {
+describeOnPostgres("acquireLease", () => {
   it("acquires an unheld key", async () => {
     const lease = await acquireLease(poolA, leaseKey());
 

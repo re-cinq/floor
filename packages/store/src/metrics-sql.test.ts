@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { doublingBounds, foldHistogramRows, histogram } from "./metrics-sql.js";
 import type { PgPool } from "./pg.js";
+import { describeOnPostgres } from "./pg-test-pool.js";
 import { openTestPool } from "./test-database.js";
 
 describe("foldHistogramRows", () => {
@@ -24,7 +25,7 @@ describe("doublingBounds", () => {
   });
 });
 
-describe("histogram", () => {
+describeOnPostgres("histogram",() => {
   let pool: PgPool;
 
   beforeAll(async () => {

@@ -90,18 +90,21 @@ See [the map](../../README.md) for what sits either side of it.
 
 ## Testing
 
-The tests use real Postgres, not a fake. `FOR UPDATE SKIP LOCKED` has no meaningful in-memory stand-in, and a queue's correctness lives in the SQL. One command stands up a dedicated container, separate from any other Postgres you run locally.
+`npm test -w @floor/store` needs no Docker: the shared suites run on the in-memory store and the Postgres-only files are skipped. With `FLOOR_TEST_PG=1` they all run on Postgres too, as CI does on every pull request. The queue's correctness lives in the SQL (`FOR UPDATE SKIP LOCKED` has no in-memory stand-in), so run that before pushing a store change. One command stands up a dedicated container, separate from any other Postgres you run locally.
 
 ```
-npm run db:up      # from the repo root; floor-postgres on :5433
-npm test -w @floor/store
+npm test -w @floor/store                    # memory only, no Docker
+npm run db:up                               # from the repo root; floor-postgres on :5433
+FLOOR_TEST_PG=1 npm test -w @floor/store    # memory and Postgres
 ```
+
+`testsOnPostgres` (`src/test-database.ts`) reads the flag; `describeOnPostgres` (`src/pg-test-pool.ts`) gates a Postgres-only describe, and the global setup contacts no database without it.
 
 The suites run in databases of their own, one per vitest worker, named `floor_test_<suite>_h<host>_r<pid of the vitest run>_w<worker>` (`<host>`: 8 hex of the host name's sha256) and created on first use, so test files run in parallel and two runs at once never share one. Every suite truncates its tables between tests, which on the database a floor is running against would delete its runs from under it. The global setup (`testDatabasesSetup` in `src/test-database.ts`) drops the run's databases when it ends and, at its start, those of this host's runs whose process is gone (another host's are never touched), so a crashed run leaves them only until the next one. A database it cannot drop is named in a warning, and the rest are still dropped. A suite name other than lowercase letters is refused, since its databases would never match the sweep. A run killed outright leaves its databases until then. `FLOOR_TEST_DATABASE_URL` overrides the server and the base name, by default `postgres://postgres:floor@localhost:5433/floor_test`; outside vitest the suites' URL is that one unchanged.
 
 ### Shared suites
 
-`store-harness.fixtures.ts` lists the store implementations (Postgres and memory) and `describeOnEachStore` runs a suite body once per entry that provides every store the suite `needs`, titled "<suite> on <name>". The memory entry is `createMemoryStores()` (`memory-stores.ts`), the same wiring a floor on in-memory stores uses.
+`store-harness.fixtures.ts` lists the store implementations (memory, and Postgres with `FLOOR_TEST_PG=1`) and `describeOnEachStore` runs a suite body once per entry that provides every store the suite `needs`, titled "<suite> on <name>". The memory entry is `createMemoryStores()` (`memory-stores.ts`), the same wiring a floor on in-memory stores uses.
 
 ### Snapshot of the in-memory stores
 

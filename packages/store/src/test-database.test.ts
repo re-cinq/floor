@@ -1,5 +1,6 @@
 import postgres from "pg";
 import { describe, expect, it, vi } from "vitest";
+import { describeOnPostgres } from "./pg-test-pool.js";
 import { openTestPool, staleTestDatabases, testDatabaseUrl, testDatabasesSetup } from "./test-database.js";
 import {
   CHECKPOINT_UNDER_LOAD_TIMEOUT_MS,
@@ -82,7 +83,7 @@ describe("staleTestDatabases", () => {
 
 const ignoreForcedDisconnect = (): void => undefined;
 
-describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LOAD_TIMEOUT_MS }, () => {
+describeOnPostgres("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LOAD_TIMEOUT_MS }, () => {
   const { admin, existing, workerName } = useScratchServer("floor_test_dbwsetup");
   const dead = deadPid();
   const deadName = workerName("api", ownHost, dead);
@@ -165,7 +166,7 @@ describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LO
 
 const BACKEND_EXIT_TIMEOUT_MS = 2_000;
 
-describe("a failing step on a real Postgres", { timeout: CHECKPOINT_UNDER_LOAD_TIMEOUT_MS }, () => {
+describeOnPostgres("a failing step on a real Postgres", { timeout: CHECKPOINT_UNDER_LOAD_TIMEOUT_MS }, () => {
   const { admin, existing, workerName } = useScratchServer("floor_test_dbwfail");
   const dead = deadPid();
   const stuckStale = workerName("api", ownHost, dead);

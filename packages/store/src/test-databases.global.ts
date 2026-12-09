@@ -1,3 +1,3 @@
-import { testDatabasesSetup } from "./test-database.js";
+import { testDatabasesSetup, testsOnPostgres } from "./test-database.js";
 
-export default () => testDatabasesSetup("store");
+export default async () => (testsOnPostgres() ? testDatabasesSetup("store") : undefined);

@@ -59,6 +59,7 @@ The CLIs use your own login, so no secret is set up. `packages/agent-runner/READ
 | command | what it does |
 |---|---|
 | `npm run db:up` | Postgres in a container, on :5433 |
+| `npm test -w @floor/store` | the store suites on the in-memory store, no Docker; `FLOOR_TEST_PG=1` runs them on Postgres too (after `npm run db:up`), as CI does |
 | `npm run minikube-setup` | installs the ai-agent-subsystem into minikube, in the floor's own namespace `floor-agents`, beside any other install, then runs the next command |
 | `npm run minikube-claude-auth` | gives the agents a Claude credential, either an API key or your own subscription through `claude setup-token`. Run again when a token expires |
 | `npm run minikube-gemini-auth` | gives the agents a Gemini API key, beside their Claude credential |

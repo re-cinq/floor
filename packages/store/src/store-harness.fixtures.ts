@@ -17,7 +17,7 @@ import { SchedulesStore } from "./schedules.js";
 import { PgVisitHistory } from "./visit-history.js";
 import type { PgPool } from "./pg.js";
 import { RecordsStore, type RecordTrail } from "./records.js";
-import { openTestPool } from "./test-database.js";
+import { openTestPool, testsOnPostgres } from "./test-database.js";
 import { PgWorkerClaims, type WorkerClaims } from "./worker-claims.js";
 
 export const FIXED_NOW = new Date("2026-01-01T00:00:00Z");
@@ -128,7 +128,13 @@ function createMemoryHarness(): StoreHarness {
   };
 }
 
-export const storeHarnesses: StoreHarness[] = [createPostgresHarness(), createMemoryHarness()];
+export function storeHarnessNamesFor(env: Record<string, string | undefined>): string[] {
+  return testsOnPostgres(env) ?["postgres", "memory"] : ["memory"];
+}
+
+const harnessFactories: Record<string, () => StoreHarness> = { postgres: createPostgresHarness, memory: createMemoryHarness };
+
+export const storeHarnesses: StoreHarness[] = storeHarnessNamesFor(process.env).map((name) => harnessFactories[name]());
 
 /** Runs `body` once per store implementation that provides every store in `needs` (none: only events), titled "<title> on <harness name>", with that harness opened, reset before each test and closed after. */
 export function describeOnEachStore<Needs extends StoreName = never>(
