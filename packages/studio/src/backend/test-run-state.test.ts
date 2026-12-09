@@ -2,12 +2,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { standInActionsOf } from "../test-run/stand-in-actions.js";
 import { reviewLoopLine } from "../test-run/test-run.fixtures.js";
+import { WRITES_DRAFT } from "./fake-agents.fixtures.js";
 import {
   settleReviewLoopApproved,
   RUN_FOLDER,
   startReviewLoopOnTides,
   withTestRunSetup,
-  WRITES_DRAFT,
 } from "./test-run-session.fixtures.js";
 
 describe("state", () => {

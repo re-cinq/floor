@@ -8,7 +8,8 @@ import { contextOver } from "./agent-run.fixtures.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { TIMELINE_FILE } from "./test-run-timeline.js";
 import { SERVICE_LINE_COLLECTION } from "./test-run.fixtures.js";
-import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup, withTestRunSetup, WRITES_DRAFT } from "./test-run-session.fixtures.js";
+import { WRITES_DRAFT } from "./fake-agents.fixtures.js";
+import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup, withTestRunSetup } from "./test-run-session.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
 

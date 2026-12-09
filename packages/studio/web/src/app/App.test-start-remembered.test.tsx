@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
 import { findSelectedWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 

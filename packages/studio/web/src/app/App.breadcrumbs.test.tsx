@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { openPage } from "./app-page.fixtures";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { findWaitingReview, openStartScreen, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 

@@ -3,17 +3,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { startTestRun } from "./test-run-session.js";
 import { PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
+import { EXITS_WITH_3, WRITES_DRAFT, WRITES_ITS_PROMPT } from "./fake-agents.fixtures.js";
 import {
   endOf,
-  EXITS_WITH_3,
   refusalOf,
   RUN_FOLDER,
   settleReviewLoopApproved,
   STARTED_AT,
   startReviewLoopOnTides,
   withTestRunSetup,
-  WRITES_DRAFT,
-  WRITES_ITS_PROMPT,
 } from "./test-run-session.fixtures.js";
 
 describe("startTestRun", () => {

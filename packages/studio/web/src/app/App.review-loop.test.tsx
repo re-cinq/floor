@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
-import { WRITES_ITS_PROMPT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_ITS_PROMPT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios, floorOf, openPage, type OpenedPage } from "./app-page.fixtures";
 import { addressKey, answerInInspector, bagFileOf, findWaitingReview, openVisitInspector, startReviewLoop } from "./test-run-page.fixtures";
 

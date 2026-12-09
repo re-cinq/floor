@@ -2,7 +2,8 @@ import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SERVICE_EVENT_COLLECTION, SERVICE_LINE_COLLECTION } from "./test-run.fixtures.js";
-import { idleServiceLine, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup, WRITES_DRAFT } from "./test-run-session.fixtures.js";
+import { WRITES_DRAFT } from "./fake-agents.fixtures.js";
+import { idleServiceLine, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup } from "./test-run-session.fixtures.js";
 
 const answerServiceVisit = async (session: Awaited<ReturnType<typeof idleServiceLine>>) => {
   await session.report("001-build-1", { outcome: "success", produced: {} });

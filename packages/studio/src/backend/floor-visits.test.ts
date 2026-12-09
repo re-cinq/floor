@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { floorVisitsOf } from "./floor-visits.js";
 import type { FloorVisits } from "./floor-brief-route.js";
 import { SERVICE_LINE_COLLECTION } from "./test-run.fixtures.js";
-import { idleServiceLine, withTestRunSetup, WRITES_DRAFT, type TestRunSetup } from "./test-run-session.fixtures.js";
+import { WRITES_DRAFT } from "./fake-agents.fixtures.js";
+import { idleServiceLine, withTestRunSetup, type TestRunSetup } from "./test-run-session.fixtures.js";
 import type { TestRunSession } from "./test-run-session.js";
 
 const withServiceRuns = (runCount: number, body: (floor: FloorVisits, runs: TestRunSession[]) => Promise<void>) =>

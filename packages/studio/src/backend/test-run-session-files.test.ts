@@ -2,7 +2,8 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ANNOTATING_REVIEWER_COLLECTION, ESCAPING_REVIEWER_COLLECTION, PATHLESS_ANNOTATING_COLLECTION, REQUIRED_ANNOTATION_COLLECTION } from "./test-run.fixtures.js";
-import { endOf, refusalOf, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup, WRITES_DRAFT } from "./test-run-session.fixtures.js";
+import { WRITES_DRAFT } from "./fake-agents.fixtures.js";
+import { endOf, refusalOf, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup } from "./test-run-session.fixtures.js";
 
 describe("report", () => {
   it.each([

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { endOf, jsonLinesIn, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup, WRITES_DRAFT, type TestRunSetup } from "./test-run-session.fixtures.js";
+import { WRITES_DRAFT } from "./fake-agents.fixtures.js";
+import { endOf, jsonLinesIn, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup, type TestRunSetup } from "./test-run-session.fixtures.js";
 import { EVENT_REVIEW_COLLECTION } from "./test-run.fixtures.js";
 
 async function startIdleAtReview(setup: TestRunSetup) {

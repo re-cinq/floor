@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { bagRowsOf, findWaitingReview, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 

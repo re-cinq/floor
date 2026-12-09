@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/fake-agents.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";

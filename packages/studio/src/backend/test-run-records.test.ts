@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { approveAfter90Seconds, jsonLinesIn, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup, WRITES_DRAFT } from "./test-run-session.fixtures.js";
+import { WRITES_DRAFT } from "./fake-agents.fixtures.js";
+import { approveAfter90Seconds, jsonLinesIn, RUN_FOLDER, startReviewLoopOnTides, withTestRunSetup } from "./test-run-session.fixtures.js";
 
 describe("timeline", () => {
   it("lists run_started, both visits opened and reported, and run_settled finished 90 seconds later, for review-loop approved at 14:14:00", async () => {

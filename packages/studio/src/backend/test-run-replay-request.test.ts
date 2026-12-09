@@ -8,7 +8,8 @@ import { answerFrame } from "./requests.js";
 import { SNAPSHOT_FOLDER } from "./test-run-snapshot.js";
 import { readRunSummary } from "./test-run-timeline.js";
 import { readVisitRecord, visitFolderOf } from "./test-run-visit-files.js";
-import { allRunsIdle, replayAnswerAndNewFolders, replayedReviewLoop, settleRunOnDisk, SLEEPS_THEN_WRITES, startedFolderOf, startedRunOf, startReviewLoop, startReviewLoopOnTides, untilAgentSpeaks, withRegisteredReviewLoop, withRememberedSetup, withTestRunSetup, WRITES_ITS_PROMPT } from "./test-run-session.fixtures.js";
+import { SLEEPS_THEN_WRITES, WRITES_ITS_PROMPT } from "./fake-agents.fixtures.js";
+import { allRunsIdle, replayAnswerAndNewFolders, replayedReviewLoop, settleRunOnDisk, startedFolderOf, startedRunOf, startReviewLoop, startReviewLoopOnTides, untilAgentSpeaks, withRegisteredReviewLoop, withRememberedSetup, withTestRunSetup } from "./test-run-session.fixtures.js";
 
 const replaySource = z.object({ replayOf: z.object({ run: z.string(), visit: z.string() }) });
 

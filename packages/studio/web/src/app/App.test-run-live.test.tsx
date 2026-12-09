@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { cellsOf, findWaitingReview, secondClientOf, pageCatchesUp, startReviewLoop, untilFrame, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 

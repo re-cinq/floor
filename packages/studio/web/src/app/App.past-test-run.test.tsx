@@ -5,7 +5,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudio, closeStudios, openPage } from "./app-page.fixtures";
 import { answerInInspector, bagRowsOf, chosenOptionOf, findRunHeader, findWaitingReview, openStartScreen, startReviewLoop } from "./test-run-page.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";

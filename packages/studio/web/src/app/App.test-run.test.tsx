@@ -4,7 +4,7 @@ import { screen, waitFor, waitForElementToBeRemoved } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { EVENT_REVIEW_COLLECTION, REQUIRED_ANNOTATION_COLLECTION, REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { SLEEPS_THEN_WRITES, WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/test-run-session.fixtures";
+import { SLEEPS_THEN_WRITES, WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/fake-agents.fixtures";
 import { addressKey, answerInInspector, bagFileOf, chooseAnswerInInspector, cellsOf, findWaitingReview, marksOfCard, openedFolders, openStartScreen, secondClientOf, startReviewLoop, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);

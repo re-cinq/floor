@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { chooseAnswerInInspector, findRunHeader, findSelectedWaitingReview, findWaitingReview, addressKey, inspectorTab, finishReviewLoop, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
