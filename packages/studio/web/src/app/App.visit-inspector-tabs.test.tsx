@@ -17,11 +17,11 @@ async function openStarted(workspace: string, visitId: string, title: string): P
 }
 
 describe("App test run visit Inspector, What went in and What came out tabs", () => {
-  it("shows no Given, Prompt or Transcript tabs in 002-review-1's What went in, a person visit with only Given", async () => {
+  it("shows no Prompt or Transcript section in 002-review-1's What went in, a person visit with only Given", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const wentIn = await inspectorTab(await openStarted(workspace, "002-review-1", "Visit 2, review"), "What went in");
 
-      expect({ tabs: within(wentIn).queryAllByRole("tab"), given: within(wentIn).getByText("A draft about tides.").textContent }).toEqual({ tabs: [], given: "A draft about tides.\n" });
+      expect({ headings: within(wentIn).queryAllByRole("heading"), given: within(wentIn).getByText("A draft about tides.").textContent }).toEqual({ headings: [], given: "A draft about tides.\n" });
     });
   }, 20_000);
 
@@ -40,9 +40,11 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openStarted(workspace, "001-write-1", "Visit 1, write");
 
+      const cameOut = within(inspector).getByRole("tabpanel", { name: "What came out" });
+
       expect({
         selected: within(inspector).getByRole("tab", { name: "What came out" }).getAttribute("aria-selected"),
-        outcome: within(within(inspector).getByRole("tabpanel", { name: "What came out" })).queryByText(/^success/)?.textContent,
+        outcome: cameOut.querySelector("[data-outcome]")?.textContent,
       }).toEqual({ selected: "true", outcome: "success \u00b7 The draft is written to draft.md." });
     });
   }, 20_000);

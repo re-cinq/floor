@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 
 import ExternalLink from "./ExternalLink";
 import styles from "./markdown-value.module.css";
+import withoutHtmlComments from "./without-html-comments";
 
 const VIEWS = ["Rendered", "Raw"] as const;
 type View = (typeof VIEWS)[number];
@@ -30,7 +31,7 @@ export default function MarkdownValue({ value }: { value: string }) {
           </label>
         ))}
       </div>
-      {view === "Raw" ? <pre className={styles.raw}>{value}</pre> : <div className={styles.prose}><Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{value}</Markdown></div>}
+      {view === "Raw" ? <pre className={styles.raw}>{value}</pre> : <div className={styles.prose}><Markdown remarkPlugins={[remarkGfm, withoutHtmlComments]} components={markdownComponents}>{value}</Markdown></div>}
     </div>
   );
 }

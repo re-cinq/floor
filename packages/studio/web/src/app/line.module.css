@@ -208,6 +208,37 @@
   min-width: 0;
 }
 
+.inspector header > div > p {
+  margin: 0;
+}
+
+.inspector header [data-meta] {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.inspector header [data-role] {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.inspector header [data-description] {
+  max-width: 72ch;
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+}
+
+.inspector header [data-floor-visit] {
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  opacity: 0.8;
+}
+
 .inspector header button[aria-pressed="true"] {
   color: var(--text);
   background: var(--bg);
@@ -548,7 +579,7 @@
 /* The Run tab: prompt, command and transcript read as text boxes. */
 .inspector [role="tabpanel"] section[aria-label="Rendered prompt"],
 .inspector [role="tabpanel"] section[aria-label="Command"],
-.inspector [role="tabpanel"] section[aria-label="Transcript"] {
+.inspector [role="tabpanel"] [data-transcript] {
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -561,18 +592,19 @@
 }
 
 /* The transcript: the agent's words in the body font, tool calls and the run's sum as quiet mono lines, refusals in red; Raw shows the lines as printed. */
-.inspector [role="tabpanel"] section[aria-label="Transcript"] {
+.inspector [role="tabpanel"] [data-transcript] {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   white-space: normal;
 }
 
-.inspector [role="tabpanel"] section[aria-label="Transcript"] > button {
+.inspector [role="tabpanel"] [data-transcript] > button {
   align-self: flex-end;
+  margin: 0;
 }
 
-.inspector [role="tabpanel"] section[aria-label="Transcript"] ol {
+.inspector [role="tabpanel"] [data-transcript] ol {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -583,6 +615,18 @@
 
 .inspector [data-transcript] li {
   white-space: pre-wrap;
+  color: var(--text);
+}
+
+.inspector [data-transcript] [data-tool] {
+  color: var(--accent);
+}
+
+.inspector [data-transcript] li[data-error] [data-tool] {
+  color: inherit;
+}
+
+.inspector [data-transcript] [data-preview] {
   color: var(--text-muted);
 }
 
@@ -592,11 +636,10 @@
   color: var(--text);
 }
 
-.inspector [data-transcript] li[data-kind="tool"]::before {
+.inspector [data-transcript] li[data-kind="tool"]:not(:has(details))::before {
   content: "› ";
 }
 
-.inspector [data-transcript] li[data-kind="tool"],
 .inspector [data-transcript] li[data-kind="pointer"] {
   color: var(--accent);
 }
@@ -610,6 +653,7 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
   color: var(--text-muted);
+  font-size: var(--fs-2xs);
 }
 
 .inspector [data-transcript] li[data-kind="error"],
@@ -619,7 +663,7 @@
 
 .inspector [data-transcript] details pre {
   max-height: 24rem;
-  margin: var(--space-1) 0 0 var(--space-4);
+  margin: var(--space-2) 0 0 var(--space-5);
   overflow: auto;
   font: inherit;
   white-space: pre-wrap;
@@ -688,12 +732,18 @@
 }
 
 .inspectorNode {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-medium);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-sm);
   overflow-wrap: anywhere;
 }
 
 .givenText {
+  max-width: 72ch;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -733,15 +783,54 @@
   text-decoration: underline;
 }
 
-.inspector .visitTabs [role="tabpanel"] section[aria-label="Transcript"] {
+.inspector .visitTabs [role="tabpanel"] [data-transcript] {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
+  line-height: var(--lh-base);
+}
+
+/* An eyebrow label over each part of What went in, a hairline between the parts. */
+.visitTabs section[aria-labelledby] {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+/* The transcript's Raw switch rides the section's eyebrow line instead of taking a row of its own. */
+.visitTabs section[aria-labelledby]:has(> [data-transcript]) {
+  position: relative;
+}
+
+.inspector .visitTabs [role="tabpanel"] [data-transcript] > button {
+  position: absolute;
+  top: calc(var(--space-4) - var(--space-2));
+  right: 0;
+}
+
+.visitTabs section[aria-labelledby]:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.visitTabs section[aria-labelledby] > h3 {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .visitTabs p {
+  color: var(--text);
   font-size: var(--fs-sm);
+}
+
+.visitTabs p[data-outcome] b {
+  font-weight: var(--fw-semibold);
 }
 
 .visitTabs p[data-error] {
@@ -750,7 +839,7 @@
 
 .visitTabs dl {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-3) var(--space-5);
   align-items: baseline;
   margin: 0;
@@ -761,21 +850,17 @@
 }
 
 .visitTabs dt {
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
 }
 
 .visitTabs dd {
   margin: 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
   overflow-wrap: anywhere;
-}
-
-.visitTabs .givenText {
-  max-width: 72ch;
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--border);
-  line-height: 1.6;
 }
 
 .nextVisit {

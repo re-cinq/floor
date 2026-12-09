@@ -99,4 +99,18 @@ describe("ValueText", () => {
       raw: container.querySelector("pre")?.textContent,
     }).toEqual({ options: { radios: 2, labels: "RenderedRaw" }, heading: null, raw: value });
   });
+
+  it("hides the html comment in Rendered and shows it in Raw, for a markdown value holding a comment", async () => {
+    const value = "# Notes\n\n<!-- Fill in the owner -->\n\nOwner: unconfirmed";
+
+    const { container } = render(<ValueText value={value} />);
+    const rendered = container.textContent;
+    await userEvent.click(screen.getByRole("radio", { name: "Raw" }));
+
+    expect({
+      showsOwner: rendered.includes("Owner: unconfirmed"),
+      showsComment: rendered.includes("Fill in the owner"),
+      raw: container.querySelector("pre")?.textContent,
+    }).toEqual({ showsOwner: true, showsComment: false, raw: value });
+  });
 });

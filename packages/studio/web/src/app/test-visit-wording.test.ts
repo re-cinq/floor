@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWording, dispatchWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitLabelOf, visitMetaOf } from "./test-visit-wording";
+import { costWording, dispatchWording, givenMarkOf, isCurrentVisit, latestVisitOf, nextVisitOf, outcomeLineOf, outcomeWording, runRelative, totalOf, visitFactsOf, visitLabelOf } from "./test-visit-wording";
 
 const loop = [
   { id: "001-write-1", nodeId: "write" },
@@ -107,21 +107,16 @@ describe("outcomeLineOf", () => {
   });
 });
 
-describe("visitMetaOf", () => {
-  it("leaves the description out of 1's meta line when the station has none", () => {
-    expect(visitMetaOf({ id: "001-review-1" }, { kind: "human", station: "review", description: undefined })).toEqual("Visit 1 · you stand in for review");
-  });
+describe("visitFactsOf", () => {
+  const floorVisit = { id: "3e5f9a10-0000-4000-8000-000000000002", label: "002-review-1", iteration: 2 };
 
-  it("names an agent station and its description in visit 2's meta line", () => {
-    expect(visitMetaOf({ id: "002-write-1" }, { kind: "agent", station: "write", description: "Drafts the post." })).toEqual("Visit 2 · agent write · Drafts the post.");
-  });
-
-  it("names a service station's worker in 1's meta line", () => {
-    expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: undefined })).toEqual("Visit 1 · worker of hello");
-  });
-
-  it("names a service station's worker and its description in 1's meta line", () => {
-    expect(visitMetaOf({ id: "001-hello-1" }, { kind: "service", station: "hello", description: "Greets by name." })).toEqual("Visit 1 · worker of hello · Greets by name.");
+  it.each([
+    { name: "a human station without description as stand-in in round 1", visit: { id: "001-review-1", iteration: 1 }, station: { kind: "human", station: "review", description: undefined }, expected: { role: "stand-in", station: "review", round: "round 1", description: undefined, floorVisit: undefined } },
+    { name: "an agent station with its description in round 2", visit: { id: "002-write-1", iteration: 2 }, station: { kind: "agent", station: "write", description: "Drafts the post." }, expected: { role: "agent", station: "write", round: "round 2", description: "Drafts the post.", floorVisit: undefined } },
+    { name: "a service station as worker with its description", visit: { id: "001-hello-1", iteration: 1 }, station: { kind: "service", station: "hello", description: "Greets by name." }, expected: { role: "worker", station: "hello", round: "round 1", description: "Greets by name.", floorVisit: undefined } },
+    { name: "a floor visit's own id when the id differs from its label", visit: floorVisit, station: { kind: "agent", station: "reviewer", description: undefined }, expected: { role: "agent", station: "reviewer", round: "round 2", description: undefined, floorVisit: "3e5f9a10-0000-4000-8000-000000000002" } },
+  ] as const)("names $name", ({ visit, station, expected }) => {
+    expect(visitFactsOf(visit, station)).toEqual(expected);
   });
 });
 
@@ -130,16 +125,6 @@ describe("visit numbers of a floor run's visits", () => {
 
   it("heads the second visit Visit 2, review although its id starts with 3", () => {
     expect(visitLabelOf(secondVisit)).toEqual("Visit 2, review");
-  });
-
-  it("leaves the floor visit out of 2's meta line when the id is the label", () => {
-    expect(visitMetaOf({ id: "002-review-1" }, { kind: "agent", station: "reviewer", description: undefined })).toEqual("Visit 2 · agent reviewer");
-  });
-
-  it("starts the second visit's meta line with Visit 2 although its id starts with 3, and ends it with its floor visit id", () => {
-    expect(visitMetaOf(secondVisit, { kind: "agent", station: "reviewer", description: undefined })).toEqual(
-      "Visit 2 · agent reviewer · floor visit 3e5f9a10-0000-4000-8000-000000000002",
-    );
   });
 });
 

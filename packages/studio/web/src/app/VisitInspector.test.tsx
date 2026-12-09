@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import VisitInspector, { type Answering } from "./VisitInspector";
 import type { TestRunControls } from "./use-test-run";
 import type { TestReadResult } from "@/socket/studio-connection";
@@ -87,14 +87,16 @@ describe("VisitInspector run again", () => {
 describe("VisitInspector cut notices", () => {
   const cutDetail = { given: [], answerActions: [], prompt: "Write the", promptCut: true as const, transcript: [{ stream: "stdout" as const, text: '{"type":"assistant"}' }], transcriptCut: true as const };
 
-  async function noticeOf(visit: VisitRow, tab: string, notice: RegExp): Promise<string | null> {
+  async function noticeOf(visit: VisitRow, section: string, notice: RegExp): Promise<string | null> {
     const readVisit: TestRunControls["readVisit"] = (...[, row]) => Promise.resolve({ visit: row, ...cutDetail });
 
     renderInspector(visit, { ...controls, readVisit });
     fireEvent.click(await screen.findByRole("tab", { name: "What went in" }));
-    fireEvent.click(await screen.findByRole("tab", { name: tab }));
+    const heading = await screen.findByRole("heading", { name: section });
+    const sectionBody = heading.closest("section");
+    if (!sectionBody) throw new Error(`no section for ${section}`);
 
-    return (await screen.findByText(notice)).textContent;
+    return (await within(sectionBody).findByText(notice)).textContent;
   }
 
   const floorVisit: VisitRow = { ...waitingHuman, floorVisitId: "0001-approve-1" };
@@ -106,6 +108,23 @@ describe("VisitInspector cut notices", () => {
     { tab: "Prompt", on: "a floor visit", visit: floorVisit, pattern: /^Cut at 64 KiB/, expected: "Cut at 64 KiB; the floor keeps only the first 64 KiB of the prompt." },
   ])("shows the $tab notice '$expected' on $on", async ({ tab, visit, pattern, expected }) => {
     expect(await noticeOf(visit, tab, pattern)).toEqual(expected);
+  });
+});
+
+describe("VisitInspector What went in", () => {
+  it("stacks Given, Prompt and Transcript headings under the one tablist of the Inspector for an agent visit", async () => {
+    const agentDetail = { given: [{ name: "ticket", kind: "value" as const, ref: "Fix tides.", text: "Fix tides." }], answerActions: [], prompt: "Work on the ticket.", transcript: [{ stream: "stdout" as const, text: '{"type":"assistant"}' }] };
+    const readVisit: TestRunControls["readVisit"] = (...[, row]) => Promise.resolve({ visit: row, ...agentDetail });
+
+    renderInspector(waitingHuman, { ...controls, readVisit });
+    fireEvent.click(await screen.findByRole("tab", { name: "What went in" }));
+    const wentIn = await screen.findByRole("tabpanel", { name: "What went in" });
+    await within(wentIn).findByText("ticket", { selector: "dt" });
+
+    expect({
+      tablists: screen.getAllByRole("tablist").length,
+      headings: within(wentIn).getAllByRole("heading").map((heading) => heading.textContent),
+    }).toEqual({ tablists: 1, headings: ["Given", "Prompt", "Transcript"] });
   });
 });
 

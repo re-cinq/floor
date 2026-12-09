@@ -12,6 +12,8 @@ interface ToolAnswers {
   results: Map<string, string>;
   callIds: Set<string>;
   errorIds: Set<string>;
+  /** The agent's folder, from the init event; its prefix is dropped from tool summaries. */
+  cwd: string | undefined;
 }
 
 const MS_PER_SECOND = 1000;
@@ -42,7 +44,13 @@ function toolAnswersOf(lines: readonly RunOutput[]): ToolAnswers {
 
   const errorIds = new Set(blocks.filter((block) => block.type === "tool_result" && block.is_error === true).map((block) => String(block.tool_use_id)));
 
-  return { results, callIds, errorIds };
+  return { results, callIds, errorIds, cwd: agentFolderOf(lines) };
+}
+
+function agentFolderOf(lines: readonly RunOutput[]): string | undefined {
+  const initEvent = lines.map((line) => parsedEvent(line.text)).find((event) => event?.type === "system" && event.subtype === "init");
+
+  return typeof initEvent?.cwd === "string" ? initEvent.cwd : undefined;
 }
 
 function blocksOf(text: string): Fields[] {
@@ -73,7 +81,7 @@ function entriesOfEvent(event: Fields, answers: ToolAnswers): TranscriptEntry[] 
 
 function entryOfBlock(block: Fields, answers: ToolAnswers): TranscriptEntry[] {
   if (block.type === "text") return [{ kind: "said", text: String(block.text) }];
-  if (block.type === "thinking") return [{ kind: "thinking", text: String(block.thinking) }];
+  if (block.type === "thinking") return String(block.thinking).trim() === "" ? [] : [{ kind: "thinking", text: String(block.thinking) }];
   if (block.type === "tool_use") return [toolEntry(block, answers)];
 
   return isUnmatchedRefusal(block, answers) ? [{ kind: "error", text: resultText(block.content) }] : [];
@@ -84,11 +92,11 @@ function isUnmatchedRefusal(block: Fields, answers: ToolAnswers): boolean {
 }
 
 function toolEntry(call: Fields, answers: ToolAnswers): TranscriptEntry {
-  const summary = toolSummary(String(call.name), asFields(call.input));
+  const summary = toolSummary(String(call.name), asFields(call.input), answers.cwd);
   const result = answers.results.get(String(call.id));
   if (result === undefined) return { kind: "tool", summary };
 
-  const preview = clipped(result.replace(/\n[\s\S]*/, "…"), PREVIEW_MAX);
+  const preview = clipped(withoutFolder(result, answers.cwd).replace(/\n[\s\S]*/, "…"), PREVIEW_MAX);
 
   const errorFlag = answers.errorIds.has(String(call.id)) ? { isError: true as const } : {};
 
@@ -100,10 +108,15 @@ function clipped(text: string, max: number): string {
 }
 
 /** The tool's name and the one argument that says what it touched. */
-function toolSummary(name: string, input: Fields): string {
+function toolSummary(name: string, input: Fields, cwd: string | undefined): string {
   const key = SUMMARY_KEYS.find((candidate) => typeof input[candidate] === "string");
+  if (!key) return `→ ${name}`;
 
-  return key ? `→ ${name}: ${clipped(String(input[key]), SUMMARY_MAX)}` : `→ ${name}`;
+  return `→ ${name}: ${clipped(withoutFolder(String(input[key]), cwd), SUMMARY_MAX)}`;
+}
+
+function withoutFolder(text: string, cwd: string | undefined): string {
+  return cwd ? text.split(`${cwd}/`).join("") : text;
 }
 
 function resultSummary(event: Fields): string {

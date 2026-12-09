@@ -14,7 +14,7 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   color: var(--text-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-2xs);
   cursor: pointer;
 }
 
@@ -39,9 +39,22 @@
 }
 
 .prose :is(h1, h2, h3, h4, h5, h6) {
-  margin: var(--space-3) 0 var(--space-2);
+  margin: var(--space-4) 0 var(--space-2);
   font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-semibold);
+}
+
+.prose h1 {
+  font-size: var(--fs-base);
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose :is(p, li) {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lg);
 }
 
 .prose p,

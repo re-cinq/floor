@@ -29,6 +29,37 @@ describe("transcriptEntries", () => {
     expect(transcriptEntries([thought])).toEqual([{ kind: "thinking", text: "Check the tide table first" }]);
   });
 
+  it.each([
+    { label: "empty", thinking: "" },
+    { label: "whitespace-only", thinking: " \n\t " },
+  ])("yields no entry for a $label thinking block", ({ thinking }) => {
+    const silent = out({ type: "assistant", message: { content: [{ type: "thinking", thinking, signature: "sig-1" }] } });
+
+    expect(transcriptEntries([silent])).toEqual([]);
+  });
+
+  describe("with the agent's folder /home/me/runs/r1/v1 from the init event", () => {
+    const init = out({ type: "system", subtype: "init", cwd: "/home/me/runs/r1/v1" });
+
+    it.each([
+      { name: "Write", input: { file_path: "/home/me/runs/r1/v1/prd-assessment.md" }, summary: "→ Write: prd-assessment.md" },
+      { name: "Bash", input: { command: "cat /home/me/runs/r1/v1/prd.md && ls" }, summary: "→ Bash: cat prd.md && ls" },
+      { name: "Read", input: { file_path: "/etc/hosts" }, summary: "→ Read: /etc/hosts" },
+    ])("shows the $name call with $input as $summary", ({ name, input, summary }) => {
+      expect(transcriptEntries([init, used(name, input)])).toEqual([{ kind: "tool", summary }]);
+    });
+
+    it("previews File created successfully at: prd-assessment.json for a Write answer naming the full path, keeping the result exact", () => {
+      const call = out({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Write", input: { file_path: "/home/me/runs/r1/v1/prd-assessment.json" } }] } });
+      const result = "File created successfully at: /home/me/runs/r1/v1/prd-assessment.json";
+      const answer = out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: result }] } });
+
+      expect(transcriptEntries([init, call, answer])).toEqual([
+        { kind: "tool", summary: "→ Write: prd-assessment.json", preview: "File created successfully at: prd-assessment.json", result },
+      ]);
+    });
+  });
+
   it("shows the reason of a refusal with no matching call as an error, and leaves an unmatched ordinary answer out", () => {
     expect(transcriptEntries([refused("Claude requested permissions to read from /workspace/tests.json"), answered("12| const limit = 2;")])).toEqual([
       { kind: "error", text: "Claude requested permissions to read from /workspace/tests.json" },
