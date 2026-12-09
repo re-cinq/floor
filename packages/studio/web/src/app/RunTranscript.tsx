@@ -26,42 +26,76 @@ export default function RunTranscript({ lines, standalone = true }: { lines: Run
 }
 
 function TranscriptRow({ entry }: { entry: TranscriptEntry }) {
-  if (entry.kind === "thinking") {
-    return (
-      <li data-kind={entry.kind}>
-        <details>
-          <summary>thinking…</summary>
-          <pre>{entry.text}</pre>
-        </details>
-      </li>
-    );
-  }
-
+  if (entry.kind === "thinking") return <FoldedRow kind={entry.kind} title="thinking…" body={entry.text} />;
+  if (entry.kind === "system" || entry.kind === "event") return <FoldedRow kind={entry.kind} title={entry.text} body={entry.json} />;
   if (entry.kind !== "tool") return <li data-kind={entry.kind}>{entry.text}</li>;
 
+  return <ToolRow entry={entry} />;
+}
+
+function ToolRow({ entry }: { entry: Extract<TranscriptEntry, { kind: "tool" }> }) {
   return (
     <li data-kind={entry.kind} data-error={entry.isError ? "" : undefined}>
-      {entry.result === undefined ? (
-        <>
-          <ToolLabel summary={entry.summary} />
-          {" …"}
-        </>
-      ) : (
-        <ToolResult summary={entry.summary} preview={entry.preview ?? entry.result} result={entry.result} />
-      )}
+      <ToolCall summary={entry.summary} input={entry.input} result={entry.result} preview={entry.preview ?? entry.result} />
     </li>
   );
 }
 
-function ToolResult({ summary, preview, result }: { summary: string; preview: string; result: string }) {
+interface ToolCallProps {
+  summary: string;
+  input: string | undefined;
+  result: string | undefined;
+  preview: string | undefined;
+}
+
+function FoldedRow({ kind, title, body }: { kind: string; title: string; body: string }) {
+  return (
+    <li data-kind={kind}>
+      <details>
+        <summary>{title}</summary>
+        <pre>{body}</pre>
+      </details>
+    </li>
+  );
+}
+
+function ToolCall({ summary, input: rawInput, result, preview }: ToolCallProps) {
+  const input = extraInput(summary, rawInput);
+
+  if (input === undefined && result === undefined) {
+    return (
+      <>
+        <ToolLabel summary={summary} />
+        {" …"}
+      </>
+    );
+  }
+
   return (
     <details>
       <summary>
         <ToolLabel summary={summary} />
-        <span data-preview>{` ← ${preview}`}</span>
+        {preview === undefined ? " …" : <span data-preview>{` ← ${preview}`}</span>}
       </summary>
-      <pre>{result}</pre>
+      <ToolPart part="input" body={input} />
+      <ToolPart part="result" body={result} />
     </details>
+  );
+}
+
+/** An input the summary already says in full (a short command) or that is empty adds nothing to open. */
+function extraInput(summary: string, input: string | undefined): string | undefined {
+  return input === undefined || input === "{}" || summary.endsWith(`: ${input}`) ? undefined : input;
+}
+
+function ToolPart({ part, body }: { part: "input" | "result"; body: string | undefined }) {
+  if (body === undefined) return null;
+
+  return (
+    <>
+      <p data-part={part}>{part}</p>
+      <pre>{body}</pre>
+    </>
   );
 }
 

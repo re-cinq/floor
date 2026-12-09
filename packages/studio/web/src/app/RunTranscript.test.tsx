@@ -12,10 +12,10 @@ const LINES = [
 ];
 
 describe("RunTranscript", () => {
-  it("lists → Read: /tmp/run-1/tests.json ← 12 lines and The tests add host keys., and no system event, for a run that read and spoke", () => {
+  it("lists → Read: /tmp/run-1/tests.json ← 12 lines and The tests add host keys. after the session row, for a run that read and spoke", () => {
     render(<RunTranscript lines={LINES} />);
 
-    expect(within(screen.getByRole("region", { name: "Transcript" })).getAllByRole("listitem").map((entry) => entry.querySelector("summary")?.textContent ?? entry.textContent)).toEqual(["→ Read: /tmp/run-1/tests.json ← 12 lines", "The tests add host keys."]);
+    expect(within(screen.getByRole("region", { name: "Transcript" })).getAllByRole("listitem").map((entry) => entry.querySelector("summary")?.textContent ?? entry.textContent)).toEqual(["session", "→ Read: /tmp/run-1/tests.json ← 12 lines", "The tests add host keys."]);
   });
 
   it("marks the Bash call on rm tides.db as an error row when its answer, permission denied, is_error", () => {
@@ -145,6 +145,61 @@ describe("RunTranscript", () => {
   it("is no region of its own when it sits inside a section that is not standalone", () => {
     const { container } = render(<RunTranscript lines={LINES} standalone={false} />);
 
-    expect({ regions: screen.queryAllByRole("region").length, rows: container.querySelectorAll("[data-transcript] li").length }).toEqual({ regions: 0, rows: 2 });
+    expect({ regions: screen.queryAllByRole("region").length, rows: container.querySelectorAll("[data-transcript] li").length }).toEqual({ regions: 0, rows: 3 });
+  });
+
+  it("opens the Write call on notes.md to its input, path and content, before its result", async () => {
+    const lines = [
+      { stream: "stdout" as const, text: JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: "w1", name: "Write", input: { file_path: "notes.md", content: "High at 06:12." } }] } }) },
+      { stream: "stdout" as const, text: JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "w1", content: "File created successfully at: notes.md" }] } }) },
+    ];
+    const { container } = render(<RunTranscript lines={lines} />);
+
+    await userEvent.click(container.querySelector("summary") as HTMLElement);
+
+    expect({
+      labels: Array.from(container.querySelectorAll("details [data-part]")).map((part) => part.getAttribute("data-part")),
+      bodies: Array.from(container.querySelectorAll("details pre")).map((body) => body.textContent),
+    }).toEqual({ labels: ["input", "result"], bodies: ["notes.md\n\nHigh at 06:12.", "File created successfully at: notes.md"] });
+  });
+
+  it("folds the Write call on notes.md still waiting for its answer into a closed details summarised → Write: notes.md …, opening to its input only", async () => {
+    const lines = [
+      { stream: "stdout" as const, text: JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: "w1", name: "Write", input: { file_path: "notes.md", content: "High at 06:12." } }] } }) },
+    ];
+    const { container } = render(<RunTranscript lines={lines} />);
+
+    const folds = Array.from(container.querySelectorAll("details"));
+    const closed = folds.map((fold) => ({ open: fold.open, summary: fold.querySelector("summary")?.textContent }));
+    await userEvent.click(container.querySelector("summary") as HTMLElement);
+
+    expect({
+      closed,
+      labels: Array.from(container.querySelectorAll("details [data-part]")).map((part) => part.getAttribute("data-part")),
+      bodies: Array.from(container.querySelectorAll("details pre")).map((body) => body.textContent),
+    }).toEqual({
+      closed: [{ open: false, summary: "→ Write: notes.md …" }],
+      labels: ["input"],
+      bodies: ["notes.md\n\nHigh at 06:12."],
+    });
+  });
+
+  it.each([
+    { kind: "system", text: "session", event: { type: "system", subtype: "init" } },
+    { kind: "event", text: "rate_limit_event", event: { type: "rate_limit_event" } },
+  ])("shows the $kind row as $text and opens to its JSON", async ({ kind, text, event }) => {
+    const { container } = render(<RunTranscript lines={[{ stream: "stdout", text: JSON.stringify(event) }]} />);
+
+    const row = container.querySelector(`li[data-kind="${kind}"]`) as HTMLElement;
+    await userEvent.click(row.querySelector("summary") as HTMLElement);
+
+    expect({ summary: row.querySelector("summary")?.textContent, json: row.querySelector("pre")?.textContent }).toEqual({ summary: text, json: JSON.stringify(event, null, 2) });
+  });
+
+  it("marks the user row saying Check the tide table as the user's", () => {
+    const lines = [{ stream: "stdout" as const, text: JSON.stringify({ type: "user", message: { content: [{ type: "text", text: "Check the tide table" }] } }) }];
+    const { container } = render(<RunTranscript lines={lines} />);
+
+    expect(Array.from(container.querySelectorAll('li[data-kind="user"]')).map((row) => row.textContent)).toEqual(["Check the tide table"]);
   });
 });
