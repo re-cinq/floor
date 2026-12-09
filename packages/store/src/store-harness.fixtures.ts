@@ -8,7 +8,8 @@ import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
 import { DispatchBriefs, type BriefSource } from "./dispatch-brief.js";
 import { EventStore, type EventQueue } from "./events.js";
 import { createMemoryStores } from "./memory-stores.js";
-import { PgJournalFeed } from "./journal-feed.js";
+import { PgJournalFeed, type JournalFeed } from "./journal-feed.js";
+import { MemoryJournalFeed } from "./memory-journal-feed.js";
 import { OutsideEvents } from "./outside-events.js";
 import { RunJournal } from "./run-journal.js";
 import { PgRunNotifier, type RunNotifier } from "./run-notifier.js";
@@ -32,6 +33,7 @@ interface OptionalStores {
   records: () => RecordTrail;
   briefs: () => BriefSource;
   journal: () => RunJournal;
+  journalFeed: () => JournalFeed;
   outside: () => OutsideEvents;
   schedules: () => SchedulesStore;
   costs: () => CostLedger;
@@ -74,6 +76,7 @@ function createPostgresHarness(): StoreHarness {
     records: () => new RecordsStore({ pool }),
     briefs: () => new DispatchBriefs({ runs: runs(), definitions: definitions(), history: new PgVisitHistory(pool) }),
     journal: () => new RunJournal({ runs: runs(), feed: new PgJournalFeed(pool) }),
+    journalFeed: () => new PgJournalFeed(pool),
     outside: () => new OutsideEvents({ runs: runs(), definitions: definitions(), events: events() }),
     schedules: () => new SchedulesStore({ definitions: definitions(), events: events(), now: () => FIXED_NOW }),
     costs: () => new CostsStore({ connection: pool }),
@@ -119,6 +122,7 @@ function createMemoryHarness(): StoreHarness {
     records: () => stores.records(),
     briefs: () => stores.briefs(),
     journal: () => stores.journal(),
+    journalFeed: () => new MemoryJournalFeed({ journal: stores.state.journal, records: stores.state.records }),
     outside: () => stores.outside(),
     schedules: () => stores.schedules(),
     costs: () => stores.costs(),

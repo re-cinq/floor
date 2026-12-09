@@ -72,6 +72,16 @@ describe("watchFloorRun dispatch of a service visit", () => {
     await vi.waitFor(() => expect(builderVisitOf(watch)).toMatchObject({ dispatch: { tag: "station:builder", claimedBy: expect.any(String), claimedAt: expect.stringMatching(TIMESTAMP) } }));
   });
 
+  it("shows claimedBy on the followed builder visit when a worker claims station:builder with no other run change", async () => {
+    const run = await startBuilderRun();
+    const watch = watchBuilder(run);
+    await vi.waitFor(() => enforce(builderVisitOf(watch)?.dispatch, "the builder visit has no dispatch yet"));
+
+    await claimBuilderEvent(run.client);
+
+    await vi.waitFor(() => expect(builderVisitOf(watch)).toMatchObject({ dispatch: { tag: "station:builder", claimedBy: expect.any(String) } }));
+  });
+
   it("gives the open builder visit gaveUp with the error once the floor dead-letters station:builder", async () => {
     const run = await startBuilderRun();
     const claimed = await claimBuilderEvent(run.client);

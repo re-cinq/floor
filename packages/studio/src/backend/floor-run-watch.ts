@@ -23,7 +23,7 @@ interface Heard {
 
 type Watch = ReturnType<FloorClient["runs"]["watch"]>;
 
-const FRAMES_THAT_MATTER = new Set<LiveFrame["type"]>(["visit_opened", "visit_reported", "run_settled", "run_reopened", "caught_up"]);
+const FRAMES_THAT_MATTER = new Set<LiveFrame["type"]>(["visit_opened", "visit_claimed", "visit_gave_up", "visit_reported", "run_settled", "run_reopened", "caught_up"]);
 
 export function watchFloorRun(floor: { url: string; token: string }, watched: Watched, heard: Heard): { stop: () => void; ended: Promise<void> } {
   const client = floorClientOf(floor);

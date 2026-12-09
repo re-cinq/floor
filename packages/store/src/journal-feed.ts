@@ -7,7 +7,7 @@ import type { RecordKind } from "./records.js";
 /* eslint-disable @typescript-eslint/naming-convention */
 export interface FeedRow {
   seq: string;
-  kind: "record" | "visit_opened" | "visit_reported" | "run_settled" | "run_reopened";
+  kind: "record" | "visit_opened" | "visit_claimed" | "visit_gave_up" | "visit_reported" | "run_settled" | "run_reopened";
   visit_id: string | null;
   record_kind: RecordKind | null;
   record_seq: number | null;

@@ -14,7 +14,7 @@ export type JournalEntry = Entered &
   (
     | { kind: "record"; visit: Visit; record: StationRunRecord }
     | { kind: "visit_opened"; visit: Visit }
-    | { kind: "visit_reported"; visit: Visit }
+    | { kind: "visit_claimed" | "visit_gave_up" | "visit_reported"; visit: Visit }
     | { kind: "run_settled" | "run_reopened"; run: Run }
   );
 
@@ -74,6 +74,8 @@ function aboutVisit(row: FeedRow, about: { entered: Entered; visit: Visit }): Jo
   if (row.kind === "record") return { ...entered, kind: "record", visit, record: recordOf(row, visit.id) };
   // A visit is read as it is now; as it was opened, it had no report and nobody had claimed it.
   if (row.kind === "visit_opened") return { ...entered, kind: "visit_opened", visit: { ...visit, report: null, worker: null } };
+
+  if (row.kind === "visit_claimed" || row.kind === "visit_gave_up") return { ...entered, kind: row.kind, visit };
 
   return { ...entered, kind: "visit_reported", visit };
 }

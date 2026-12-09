@@ -3,7 +3,7 @@ import type { JournalEntry, Run, RunJournal, RunNotifier, StationRunRecord, Visi
 
 export type Frame =
   | { type: "record"; seq: number; visitId: string; nodeId: string; iteration: number; record: StationRunRecord }
-  | { type: "visit_opened" | "visit_reported"; seq: number; visit: Visit }
+  | { type: "visit_opened" | "visit_claimed" | "visit_gave_up" | "visit_reported"; seq: number; visit: Visit }
   | { type: "run_settled" | "run_reopened"; seq: number; run: Run }
   | { type: "caught_up"; seq: number }
   | { type: "unsupported" };

@@ -137,6 +137,8 @@ The floor replays the run's journal from `after`, which is 0 or absent for the r
 ```
 floor sends    { type: "record",         seq, visitId, nodeId, iteration, record }   // a log, turn, llm_call or produced
                { type: "visit_opened",   seq, visit }                                // as GET /station-runs/:id, no report yet
+               { type: "visit_claimed",  seq, visit }                                // a worker claimed its dispatch
+               { type: "visit_gave_up",  seq, visit }                                // its dispatch was dead-lettered: nobody will work it
                { type: "visit_reported", seq, visit }                                // the same visit, with its report
                { type: "run_settled",    seq, run }                                  // the last, then 1000
                { type: "run_reopened",   seq, run }                                  // a start by hand reopened it: what follows a settling
