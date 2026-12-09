@@ -22,6 +22,7 @@ const controlsOver = (earlierAnswers: TestRunControls["earlierAnswers"]): TestRu
   replay: never,
   earlierAnswers,
   follow: () => () => undefined,
+  turns: () => () => undefined,
   floorConnection: never,
   postToFloor: never,
   storeBlob: never,

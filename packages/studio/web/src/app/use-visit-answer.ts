@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
+import { withTurn } from "./with-turn";
 
 type VisitOutcome = { detail: VisitDetail } | { refusal: string };
 export type VisitAnswer = { visit: string } & VisitOutcome;
@@ -20,6 +21,8 @@ export function useVisitAnswer(controls: TestRunControls | undefined, run: strin
       isCurrent = false;
     };
   }, [controls, run, visit, reportKey]);
+
+  useEffect(() => controls?.turns((turn) => setAnswer((held) => withTurn(held, run, turn))), [controls, run]);
 
   return answer?.visit === visit ? answer : undefined;
 }

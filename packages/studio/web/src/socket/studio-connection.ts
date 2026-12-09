@@ -1,5 +1,6 @@
 // The page's one link to the backend: a WebSocket opened with the launch token, every frame checked against the protocol's schema, requests matched to their answers by id, and a reconnect with backoff that reads the collection again. Pushes are not replayed, so a connection that drops and returns reads the collection again and tells `onOpened` listeners, which read again whatever else they follow. A read that fails, whether the page asked or the backend re-read on its own and pushed an unasked `refused`, replaces the collection with its reason.
 import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ResultOf, type ServerFrame } from "@protocol";
+import { ListenerSet } from "./listener-set";
 import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
@@ -68,6 +69,8 @@ export type VisitDetail = ResultFor<"test.visit">;
 export type FolderListing = ResultFor<"folder.list">;
 export type TestChangedFrame = Extract<ServerFrame, { type: "test.changed" }>;
 export type TestChangedListener = (frame: TestChangedFrame) => void;
+export type TestTurnFrame = Omit<Extract<ServerFrame, { type: "test.turn" }>, "type">;
+export type TestTurnListener = (frame: TestTurnFrame) => void;
 
 const backoff = (attempt: number): number => Math.min(FIRST_RETRY_MS * 2 ** attempt, LONGEST_RETRY_MS);
 
@@ -78,11 +81,12 @@ interface Waiting {
 
 export class StudioConnection {
   private current: StudioSnapshot = { connection: { status: "connecting" }, collection: null, readError: null };
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new ListenerSet();
   private readonly waiting = new Map<string, Waiting>();
-  private readonly runListeners = new Set<RunFrameListener>();
-  private readonly testListeners = new Set<TestChangedListener>();
-  private readonly openedListeners = new Set<() => void>();
+  private readonly runListeners = new ListenerSet<RunFrame>();
+  private readonly testListeners = new ListenerSet<TestChangedFrame>();
+  private readonly turnListeners = new ListenerSet<TestTurnFrame>();
+  private readonly openedListeners = new ListenerSet();
   private socket: WebSocket | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private attempt = 0;
@@ -97,9 +101,7 @@ export class StudioConnection {
   }
 
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   }
 
   start(): void {
@@ -265,29 +267,20 @@ export class StudioConnection {
   }
 
   /** Hands every test run change to the listener until the returned function is called. */
-  onTestChanged(listener: TestChangedListener): () => void {
-    this.testListeners.add(listener);
+  onTestChanged(listener: TestChangedListener): () => void { return this.testListeners.subscribe(listener); }
 
-    return () => this.testListeners.delete(listener);
-  }
+  /** Hands every turn a test run's agent takes to the listener until the returned function is called. */
+  onTestTurn(listener: TestTurnListener): () => void { return this.turnListeners.subscribe(listener); }
 
   /** Calls the listener each time the studio's greeting is accepted, a reconnect included, until the returned function is called. */
-  onOpened(listener: () => void): () => void {
-    this.openedListeners.add(listener);
-
-    return () => this.openedListeners.delete(listener);
-  }
+  onOpened(listener: () => void): () => void { return this.openedListeners.subscribe(listener); }
 
   /** Hands every run frame that arrives to the listener until the returned function is called. */
-  onRunFrame(listener: RunFrameListener): () => void {
-    this.runListeners.add(listener);
-
-    return () => this.runListeners.delete(listener);
-  }
+  onRunFrame(listener: RunFrameListener): () => void { return this.runListeners.subscribe(listener); }
 
   private change(part: Partial<StudioSnapshot>): void {
     this.current = { ...this.current, ...part };
-    this.listeners.forEach((listener) => listener());
+    this.listeners.emit();
   }
 
   private open(): void {
@@ -343,13 +336,14 @@ export class StudioConnection {
 
     this.attempt = 0;
     this.change({ connection: { status: "open" } });
-    this.openedListeners.forEach((listener) => listener());
+    this.openedListeners.emit();
     void this.readCollection();
   }
 
   private answer(frame: Exclude<ServerFrame, { type: "hello" | "collection" }>): void {
-    if (frame.type === "test.changed") return this.testListeners.forEach((listener) => listener(frame));
-    if (isRunFrame(frame)) return this.runListeners.forEach((listener) => listener(frame));
+    if (frame.type === "test.changed") return this.testListeners.emit(frame);
+    if (isRunFrame(frame)) return this.runListeners.emit(frame);
+    if (frame.type === "test.turn") return this.turnListeners.emit(frame);
     this.reply(frame);
   }
 

@@ -106,7 +106,7 @@ export interface GivenNeed {
   unreadable?: string;
 }
 
-export type VisitDetail = { visit: string; given: GivenNeed[]; answerActions: ReportAction[]; next?: string; prompt?: string; promptCut?: true; transcript?: RunLine[]; transcriptCut?: true };
+export type VisitDetail = { visit: string; given: GivenNeed[]; answerActions: ReportAction[]; next?: string; prompt?: string; promptCut?: true; transcript?: RunLine[]; transcriptCut?: true; lastTurnSeq?: number };
 
 export type ResultOf<Asked extends Request> = Asked extends { type: "collection.read" } ? CollectionView : Asked extends { type: "agent.write" | "extra.write" } ? { written: string } : Asked extends { type: "fixture.write" } ? { written: string } : Asked extends { type: "fixture.read" } ? { needs: Record<string, string> } : Asked extends { type: "run.preview" } ? RunPreview : Asked extends { type: "run.start" } ? { run: string } : Asked extends { type: "run.cancel" } ? { cancelled: string } : Asked extends { type: "run.read" } ? { lines: RunLine[]; ended?: RunEnding } : Asked extends { type: "test.start" } ? { run: string; folder: string } : Asked extends { type: "test.replay" } ? { run: string; folder: string } : Asked extends { type: "test.report" } ? { reported: string } : Asked extends { type: "test.cancel" } ? { cancelled: string } : Asked extends { type: "test.read" } ? TestRunState : Asked extends { type: "test.visit" } ? VisitDetail : Asked extends { type: "test.preview" } ? TestPreview & { whoAnswers: WhoAnswersRow[] } : Asked extends { type: "folder.open" } ? { opened: string } : Asked extends { type: "folder.list" } ? FolderListing : Asked extends { type: "test.event" } ? { answered: string[] } : Asked extends { type: "test.last" } ? { workspace: string; entered: Record<string, string> } | null : Asked extends { type: "test.list" } ? TestRunListing[] : Asked extends { type: "test.answers" } ? EarlierAnswer[] : Asked extends { type: "mock.harness" } ? { harness: "claude" | "codex" | null } : Asked extends { type: "test.mock" } ? { outcome: string; produced: Record<string, string>; files: Record<string, string> } : Asked extends { type: "github.status" } ? GithubStatus : Asked extends { type: "floor.connection" } ? { url: string; token: string; envPath: string } : Asked extends { type: "floor.post" } ? { status: number; body: string } : Asked extends { type: "floor.blob" } ? { hash: string } : Asked extends { type: "floor.workers" } ? WorkerClaimView[] : never;
 
@@ -199,6 +199,8 @@ const testRunStateSchema: z.ZodType<TestRunState> = z.strictObject({
 
 export const testChangedFrame = z.strictObject({ type: z.literal("test.changed"), run: z.string(), state: testRunStateSchema });
 
-export const serverFrameSchema = z.discriminatedUnion("type", [helloFrame, resultFrame, refusedFrame, collectionFrame, runOutputFrame, runEndedFrame, testChangedFrame]);
+export const testTurnFrame = z.strictObject({ type: z.literal("test.turn"), run: z.string(), visit: z.string(), seq: z.number().int(), line: z.string() });
+
+export const serverFrameSchema = z.discriminatedUnion("type", [helloFrame, resultFrame, refusedFrame, collectionFrame, runOutputFrame, runEndedFrame, testChangedFrame, testTurnFrame]);
 
 export type ServerFrame = z.infer<typeof serverFrameSchema>;

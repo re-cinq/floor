@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAskOnReopen } from "./use-ask-on-reopen";
-import type { BlobSource, FloorAnswer, StoredBlob, FloorConnection, VisitDetail, TestChangedListener, TestReadResult, TestEventFields, TestReportFields, TestReplayFields, TestReplayResult, EarlierAnswers, MockHarness, MockedAnswer } from "@/socket/studio-connection";
+import type { BlobSource, FloorAnswer, StoredBlob, FloorConnection, VisitDetail, TestChangedListener, TestTurnListener, TestReadResult, TestEventFields, TestReportFields, TestReplayFields, TestReplayResult, EarlierAnswers, MockHarness, MockedAnswer } from "@/socket/studio-connection";
 import type { ListFolder } from "./PathPicker";
 import type { Permission } from "./PermissionChoice";
 import type { ReplayChange, ReportVisit, SendEvent } from "./stand-in-report";
@@ -19,6 +19,7 @@ export interface TestRunControls {
   mockHarness: () => Promise<MockHarness>;
   mockAnswer: (run: string, visit: string, outcome: string) => Promise<MockedAnswer>;
   follow: (listener: TestChangedListener) => () => void;
+  turns: (listener: TestTurnListener) => () => void;
   floorConnection: () => Promise<FloorConnection>;
   postToFloor: (text: string) => Promise<FloorAnswer>;
   storeBlob: (source: BlobSource) => Promise<StoredBlob>;

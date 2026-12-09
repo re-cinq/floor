@@ -190,11 +190,11 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("shows the result entry 1 turn, 8.4 s, $0.0421 when the Transcript tab of Visit 1, write is selected", async () => {
+  it("shows the result entry ✓ finished — 8.4 s · $0.0421 · 1 turn when the Transcript tab of Visit 1, write is selected", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const panel = await openWriteTab("Transcript", workspace);
 
-      expect(within(panel).getByText(/8\.4 s/).textContent).toEqual("1 turn, 8.4 s, $0.0421");
+      expect(within(panel).getByText(/8\.4 s/).textContent).toEqual("✓ finished — 8.4 s · $0.0421 · 1 turn");
     });
   }, 20_000);
 

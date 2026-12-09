@@ -25,6 +25,7 @@ const controls: TestRunControls = {
   mockHarness: () => Promise.resolve({ harness: null }),
   mockAnswer: () => Promise.reject(new Error("no mock")),
   follow: () => () => undefined,
+  turns: () => () => undefined,
   floorConnection: () => Promise.resolve({ url: "http://127.0.0.1:4100", token: "secret", envPath: "/w/.floor-studio/floor.env" }),
   postToFloor: () => Promise.resolve({ status: 200, body: "" }),
   storeBlob: () => Promise.resolve({ hash: "sha256-0" }),

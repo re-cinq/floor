@@ -17,9 +17,9 @@ export async function readFloorVisitDetail(floor: { url: string; token: string }
   const visit = await client.stationRuns.get(asked.visitId);
 
   enforce(visit && visit.runId === asked.runId, noVisitMessage(asked.visitId));
-  const [given, transcript, prompt] = await Promise.all([readGiven(client, visit, asked.line), readTranscript(client, visit.id), readPrompt(client, visit.id)]);
+  const [given, { transcript, lastTurnSeq }, prompt] = await Promise.all([readGiven(client, visit, asked.line), readTranscript(client, visit.id), readPrompt(client, visit.id)]);
 
-  return visitDetailOf({ visit: visit.id, given, answerActions: answerActionsOf(asked.line, visit.nodeId), next: nextOf(visit, asked.line), prompt, transcript });
+  return { ...visitDetailOf({ visit: visit.id, given, answerActions: answerActionsOf(asked.line, visit.nodeId), next: nextOf(visit, asked.line), prompt, transcript }), ...(stationAt(asked.line, visit.nodeId).station.kind === "agent" && { lastTurnSeq }) };
 }
 
 async function readGiven(client: FloorClient, visit: VisitView, line: TestLine): Promise<GivenNeed[]> {
@@ -51,24 +51,28 @@ function nextOf({ report, nodeId }: VisitView, line: TestLine): string | undefin
   return report ? selectEdge(walkGraphOfLine(line), nodeId, report.outcome)?.to : undefined;
 }
 
-async function readTranscript(client: FloorClient, visitId: string): Promise<Transcript | undefined> {
-  const [turns, resultLine] = await Promise.all([readTurns(client, visitId), readResultLine(client, visitId)]);
+async function readTranscript(client: FloorClient, visitId: string): Promise<{ transcript: Transcript | undefined; lastTurnSeq: number }> {
+  const [{ turns, lastTurnSeq }, resultLine] = await Promise.all([readTurns(client, visitId), readResultLine(client, visitId)]);
   const lines = resultLine === undefined ? turns : [...turns, resultLine];
 
-  return lines.length === 0 ? undefined : transcriptOf(lines.join("\n"));
+  return { transcript: lines.length === 0 ? undefined : transcriptOf(lines.join("\n")), lastTurnSeq };
 }
 
-async function readTurns(client: FloorClient, visitId: string): Promise<string[]> {
+async function readTurns(client: FloorClient, visitId: string): Promise<{ turns: string[]; lastTurnSeq: number }> {
   const turns: string[] = [];
+  let lastTurnSeq = 0;
 
   for (let since: number | null = 0; since !== null && joinedBytesOf(turns) <= TRANSCRIPT_LIMIT; ) {
     const page = await client.stationRuns.records(visitId, { kind: "turn", since });
 
-    turns.push(...page.items.map(({ body }) => JSON.stringify(body)));
+    const { items: records } = page;
+
+    turns.push(...records.map(({ body }) => JSON.stringify(body)));
+    lastTurnSeq = records.at(-1)?.seq ?? lastTurnSeq;
     since = page.nextCursor;
   }
 
-  return turns;
+  return { turns, lastTurnSeq };
 }
 
 async function readPrompt(client: FloorClient, visitId: string): Promise<FileHead | undefined> {

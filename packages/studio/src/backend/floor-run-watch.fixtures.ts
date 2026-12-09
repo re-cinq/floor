@@ -6,6 +6,8 @@ import type { TestLine } from "../test-run/test-line.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
 import { AGENT_LINE_BODY, AGENT_STATION_BODY, call, postJson, SERVICE_TOKEN, startAgentRun, startFloorIn, visitsOf } from "./embedded-floor.fixtures.js";
+import { floorClientOf } from "./floor-client.js";
+import { readFloorVisitDetail } from "./floor-visit-detail.js";
 import { watchFloorRun } from "./floor-run-watch.js";
 
 export const RUN_FOLDER = "/runs/agent-line-20261205-100000";
@@ -24,6 +26,7 @@ const watches: Array<{ stop: () => void }> = [];
 export interface Watching {
   states: TestRunState[];
   problems: string[];
+  turns: ToldTurn[];
   stop: () => void;
   ended: Promise<void>;
 }
@@ -56,9 +59,16 @@ interface WatchingOptions {
   onProblem?: (message: string) => void;
 }
 
+export interface ToldTurn {
+  visitId: string;
+  line: string;
+  seq: number;
+}
+
 export function watching(floor: { url: string }, runId: string, options: WatchingOptions = {}): Watching {
   const states: TestRunState[] = [];
   const problems: string[] = [];
+  const turns: ToldTurn[] = [];
   const watch = watchFloorRun(
     { url: floor.url, token: options.token ?? SERVICE_TOKEN },
     { runId, line: options.line ?? agentLine, folder: RUN_FOLDER },
@@ -71,11 +81,12 @@ export function watching(floor: { url: string }, runId: string, options: Watchin
         problems.push(message);
         options.onProblem?.(message);
       },
+      onTurn: (turn: ToldTurn) => turns.push(turn),
     },
   );
   watches.push(watch);
 
-  return { states, problems, ...watch };
+  return { states, problems, turns, ...watch };
 }
 
 const visitsShown = (state?: TestRunState): number => state?.visits.length ?? 0;
@@ -163,8 +174,48 @@ export function cancelRun({ floor, runId }: Pick<WatchedRun, "floor" | "runId">)
 
 export async function reportAfterRecords({ floor, runId }: Pick<WatchedRun, "floor" | "runId">, count: number): Promise<unknown> {
   const visitId = await openVisitId(floor, runId);
-  const records = [...Array(count).keys()].map((index) => ({ kind: "log", body: { line: `line ${index}` }, occurredAt: "2026-12-05T10:00:00.000Z" }));
-  await call(floor, `/station-runs/${visitId}/records`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ records }) }, SERVICE_TOKEN);
+  const records = [...Array(count).keys()].map((index) => ({ kind: "log", body: { line: `line ${index}` }, occurredAt: RECORD_TIME }));
+  await postRecords(floor, visitId, records);
 
   return reportVisit(floor, runId, visitId);
+}
+
+const RECORD_TIME = "2026-12-05T10:00:00.000Z";
+
+function postRecords(floor: EmbeddedFloor, visitId: string, records: unknown[]): Promise<unknown> {
+  return call(floor, `/station-runs/${visitId}/records`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ records }) }, SERVICE_TOKEN);
+}
+
+export async function transcriptLinesOf({ floor, runId }: Pick<WatchedRun, "floor" | "runId">, visitId: string): Promise<string[]> {
+  const detail = await readFloorVisitDetail({ url: floor.url, token: SERVICE_TOKEN }, { runId, visitId, line: agentLine });
+
+  return (detail.transcript ?? []).map(({ text }) => text);
+}
+
+export async function turnSeqsOf({ floor }: Pick<WatchedRun, "floor">, visitId: string): Promise<number[]> {
+  const page = await floorClientOf({ url: floor.url, token: SERVICE_TOKEN }).stationRuns.records(visitId, { kind: "turn", since: 0 });
+
+  return page.items.map(({ seq }) => seq);
+}
+
+export async function turnLinesOf({ floor }: Pick<WatchedRun, "floor">, visitId: string): Promise<string[]> {
+  const page = await floorClientOf({ url: floor.url, token: SERVICE_TOKEN }).stationRuns.records(visitId, { kind: "turn", since: 0 });
+
+  return page.items.map(({ body }) => JSON.stringify(body));
+}
+
+export async function postLog({ floor, runId }: Pick<WatchedRun, "floor" | "runId">, body: unknown): Promise<void> {
+  const visitId = await openVisitId(floor, runId);
+  await postRecords(floor, visitId, [{ kind: "log", body, occurredAt: RECORD_TIME }]);
+}
+
+export async function postTurn({ floor, runId }: Pick<WatchedRun, "floor" | "runId">, body: unknown): Promise<string> {
+  const visitId = await openVisitId(floor, runId);
+  await postTurnOn(floor, visitId, body);
+
+  return visitId;
+}
+
+export function postTurnOn(floor: EmbeddedFloor, visitId: string, body: unknown): Promise<unknown> {
+  return postRecords(floor, visitId, [{ kind: "turn", body, occurredAt: RECORD_TIME }]);
 }

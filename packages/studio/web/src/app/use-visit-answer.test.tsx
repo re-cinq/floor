@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer } from "./use-visit-answer";
@@ -19,6 +19,7 @@ const controlsReading = (readVisit: TestRunControls["readVisit"]): TestRunContro
   replay: never,
   earlierAnswers: never,
   follow: () => () => undefined,
+  turns: () => () => undefined,
   floorConnection: never,
   postToFloor: never,
   storeBlob: never,
@@ -37,5 +38,36 @@ describe("useVisitAnswer", () => {
     renderHook(() => useVisitAnswer(controls, "r1", undefined));
 
     expect(reads).toEqual([]);
+  });
+
+  it("appends a pushed turn with a higher seq and skips a replayed one", async () => {
+    const first = { stream: "stdout" as const, text: "first turn" };
+    const second = { stream: "stdout" as const, text: "second turn" };
+    let push: (frame: { run: string; visit: string; seq: number; line: string }) => void = () => undefined;
+    const controls = {
+      ...controlsReading(() => Promise.resolve({ visit: "v1", given: [], answerActions: [], transcript: [first], lastTurnSeq: 1 })),
+      turns: (listener: typeof push) => {
+        push = listener;
+
+        return () => undefined;
+      },
+    };
+
+    const { result } = renderHook(() => useVisitAnswer(controls, "r1", { id: "v1", report: undefined }));
+    await waitFor(() => {
+      if (!result.current) throw new Error("the visit is not read yet");
+    });
+
+    const transcriptNow = () => {
+      const answer = result.current;
+
+      return answer && "detail" in answer ? answer.detail.transcript : undefined;
+    };
+
+    act(() => push({ run: "r1", visit: "v1", seq: 1, line: JSON.stringify(first) }));
+    const afterReplay = transcriptNow();
+    act(() => push({ run: "r1", visit: "v1", seq: 2, line: JSON.stringify(second) }));
+
+    expect({ afterReplay, afterNewTurn: transcriptNow() }).toEqual({ afterReplay: [first], afterNewTurn: [first, second] });
   });
 });

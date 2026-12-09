@@ -596,8 +596,34 @@
   content: "› ";
 }
 
-.inspector [data-transcript] li[data-kind="error"] {
+.inspector [data-transcript] li[data-kind="tool"],
+.inspector [data-transcript] li[data-kind="pointer"] {
+  color: var(--accent);
+}
+
+.inspector [data-transcript] li[data-kind="thinking"] {
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.inspector [data-transcript] li[data-kind="result"] {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.inspector [data-transcript] li[data-kind="error"],
+.inspector [data-transcript] li[data-error] {
   color: var(--danger);
+}
+
+.inspector [data-transcript] details pre {
+  max-height: 24rem;
+  margin: var(--space-1) 0 0 var(--space-4);
+  overflow: auto;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* The agent's answer: each JSON field's name small above its value, list items as numbered blocks. */
