@@ -1,27 +1,54 @@
 // A run's output, read for a person: what the agent said, each tool it called, what was refused, and the sum of the run. Claude's stream-json events are read; any other line is kept as it is.
 import type { RunOutput } from "./use-run";
 
-export interface TranscriptEntry {
-  kind: "said" | "tool" | "error" | "result" | "raw";
-  text: string;
-}
+export type TranscriptEntry =
+  | { kind: "said" | "error" | "result" | "raw" | "thinking" | "pointer"; text: string }
+  | { kind: "tool"; summary: string; preview?: string; result?: string; isError?: true };
 
 type Fields = Record<string, unknown>;
 
-const MS_PER_SECOND = 1000;
-const COST_DIGITS = 4;
-const SUMMARY_KEYS = ["file_path", "command", "pattern", "path", "url"];
+/** The tool answers by the id of the call they answer, which may arrive in a later event. */
+interface ToolAnswers {
+  results: Map<string, string>;
+  callIds: Set<string>;
+  errorIds: Set<string>;
+}
 
-const FINAL_ANSWER_POINTER: TranscriptEntry = { kind: "tool", text: "Final answer, shown under Answer" };
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const COST_DIGITS = 4;
+const SUMMARY_MAX = 100;
+const PREVIEW_MAX = 120;
+const SUMMARY_KEYS = ["command", "file_path", "pattern", "path", "description", "url"];
+
+const FINAL_ANSWER_POINTER: TranscriptEntry = { kind: "pointer", text: "Final answer, shown under Answer" };
 
 /** The final answer the result event repeats is shown once, under Answer: the agent's last message, when it is that answer, becomes a pointer to it. */
 export function transcriptEntries(lines: readonly RunOutput[]): TranscriptEntry[] {
   const finals = new Set(lines.flatMap((line) => finalTextOf(line.text)));
-  const entries = lines.flatMap(entriesOfLine);
+  const answers = toolAnswersOf(lines);
+  const entries = lines.flatMap((line) => entriesOfLine(line, answers));
   const lastSaid = entries.findLastIndex((entry) => entry.kind === "said");
-  const isFinal = lastSaid >= 0 && finals.has(entries[lastSaid].text);
+  const last = entries.at(lastSaid);
+  const isFinal = last?.kind === "said" && finals.has(last.text);
 
   return entries.map((entry, index) => (isFinal && index === lastSaid ? FINAL_ANSWER_POINTER : entry));
+}
+
+function toolAnswersOf(lines: readonly RunOutput[]): ToolAnswers {
+  const blocks = lines.flatMap((line) => blocksOf(line.text));
+  const results = new Map(blocks.filter((block) => block.type === "tool_result" && typeof block.tool_use_id === "string").map((block) => [String(block.tool_use_id), resultText(block.content)]));
+  const callIds = new Set(blocks.filter((block) => block.type === "tool_use" && typeof block.id === "string").map((block) => String(block.id)));
+
+  const errorIds = new Set(blocks.filter((block) => block.type === "tool_result" && block.is_error === true).map((block) => String(block.tool_use_id)));
+
+  return { results, callIds, errorIds };
+}
+
+function blocksOf(text: string): Fields[] {
+  const event = parsedEvent(text);
+
+  return event?.type === "assistant" || event?.type === "user" ? contentOf(event) : [];
 }
 
 function finalTextOf(text: string): string[] {
@@ -30,41 +57,73 @@ function finalTextOf(text: string): string[] {
   return event?.type === "result" && typeof event.result === "string" ? [event.result] : [];
 }
 
-function entriesOfLine(line: RunOutput): TranscriptEntry[] {
+function entriesOfLine(line: RunOutput, answers: ToolAnswers): TranscriptEntry[] {
   if (line.stream === "stderr") return [{ kind: "error", text: line.text }];
   const event = parsedEvent(line.text);
 
-  return event ? entriesOfEvent(event) : [{ kind: "raw", text: line.text }];
+  return event ? entriesOfEvent(event, answers) : [{ kind: "raw", text: line.text }];
 }
 
-function entriesOfEvent(event: Fields): TranscriptEntry[] {
+function entriesOfEvent(event: Fields, answers: ToolAnswers): TranscriptEntry[] {
   if (event.type === "result") return [{ kind: "result", text: resultSummary(event) }];
-  if (event.type === "assistant" || event.type === "user") return contentOf(event).flatMap(entryOfBlock);
+  if (event.type === "assistant" || event.type === "user") return contentOf(event).flatMap((block) => entryOfBlock(block, answers));
 
   return [];
 }
 
-function entryOfBlock(block: Fields): TranscriptEntry[] {
+function entryOfBlock(block: Fields, answers: ToolAnswers): TranscriptEntry[] {
   if (block.type === "text") return [{ kind: "said", text: String(block.text) }];
-  if (block.type === "tool_use") return [{ kind: "tool", text: toolLine(String(block.name), asFields(block.input)) }];
+  if (block.type === "thinking") return [{ kind: "thinking", text: String(block.thinking) }];
+  if (block.type === "tool_use") return [toolEntry(block, answers)];
 
-  return block.type === "tool_result" && block.is_error === true ? [{ kind: "error", text: resultText(block.content) }] : [];
+  return isUnmatchedRefusal(block, answers) ? [{ kind: "error", text: resultText(block.content) }] : [];
+}
+
+function isUnmatchedRefusal(block: Fields, answers: ToolAnswers): boolean {
+  return block.type === "tool_result" && block.is_error === true && !answers.callIds.has(String(block.tool_use_id));
+}
+
+function toolEntry(call: Fields, answers: ToolAnswers): TranscriptEntry {
+  const summary = toolSummary(String(call.name), asFields(call.input));
+  const result = answers.results.get(String(call.id));
+  if (result === undefined) return { kind: "tool", summary };
+
+  const preview = clipped(result.replace(/\n[\s\S]*/, "…"), PREVIEW_MAX);
+
+  const errorFlag = answers.errorIds.has(String(call.id)) ? { isError: true as const } : {};
+
+  return preview === result ? { kind: "tool", summary, result, ...errorFlag } : { kind: "tool", summary, preview, result, ...errorFlag };
+}
+
+function clipped(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
 /** The tool's name and the one argument that says what it touched. */
-function toolLine(name: string, input: Fields): string {
+function toolSummary(name: string, input: Fields): string {
   const key = SUMMARY_KEYS.find((candidate) => typeof input[candidate] === "string");
 
-  return key ? `${name} ${String(input[key])}` : name;
+  return key ? `→ ${name}: ${clipped(String(input[key]), SUMMARY_MAX)}` : `→ ${name}`;
 }
 
 function resultSummary(event: Fields): string {
-  const seconds = (Number(event.duration_ms) / MS_PER_SECOND).toFixed(1);
-
   const turns = Number(event.num_turns);
   const turnLabel = turns === 1 ? "turn" : "turns";
+  const cost = Number(event.total_cost_usd).toFixed(COST_DIGITS);
 
-  return `${String(turns)} ${turnLabel}, ${seconds} s, $${Number(event.total_cost_usd).toFixed(COST_DIGITS)}`;
+  return `${resultVerdict(event)} — ${durationLabel(Number(event.duration_ms))} · $${cost} · ${String(turns)} ${turnLabel}`;
+}
+
+function resultVerdict(event: Fields): string {
+  const isFailed = event.is_error === true || String(event.subtype ?? "").startsWith("error");
+
+  return isFailed ? "✗ failed" : "✓ finished";
+}
+
+function durationLabel(milliseconds: number): string {
+  const seconds = milliseconds / MS_PER_SECOND;
+
+  return seconds < SECONDS_PER_MINUTE ? `${seconds.toFixed(1)} s` : `${String(Math.floor(seconds / SECONDS_PER_MINUTE))}m ${String(Math.round(seconds % SECONDS_PER_MINUTE))}s`;
 }
 
 function resultText(content: unknown): string {

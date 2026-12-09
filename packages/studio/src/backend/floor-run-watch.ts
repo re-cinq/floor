@@ -19,6 +19,7 @@ interface Watched {
 interface Heard {
   onState: (state: TestRunState) => void;
   onProblem: (message: string) => void;
+  onTurn?: (turn: { visitId: string; line: string; seq: number }) => void;
 }
 
 type Watch = ReturnType<FloorClient["runs"]["watch"]>;
@@ -44,6 +45,7 @@ function silenceable(heard: Heard): { listener: Heard; silence: () => void } {
   const listener = {
     onState: (state: TestRunState) => silenced || heard.onState(state),
     onProblem: (message: string) => silenced || heard.onProblem(message),
+    onTurn: (turn: { visitId: string; line: string; seq: number }) => silenced || heard.onTurn?.(turn),
   };
 
   return { listener, silence: () => (silenced = true) };
@@ -51,6 +53,7 @@ function silenceable(heard: Heard): { listener: Heard; silence: () => void } {
 
 async function follow(client: FloorClient, watch: Watch, watched: Watched, listener: Heard): Promise<void> {
   for await (const frame of watch) {
+    if (frame.type === "record" && frame.record.kind === "turn") listener.onTurn?.({ visitId: frame.visitId, line: JSON.stringify(frame.record.body), seq: frame.record.seq });
     if (FRAMES_THAT_MATTER.has(frame.type)) await readAndTell(client, watched, listener);
   }
 

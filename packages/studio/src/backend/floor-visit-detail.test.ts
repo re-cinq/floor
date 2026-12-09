@@ -5,7 +5,8 @@ import type { TestLine } from "../test-run/test-line.js";
 import { GIVEN_TEXT_LIMIT, TRANSCRIPT_LIMIT } from "../test-run/visit-detail.js";
 import { useAgentsRig } from "./embedded-agents.fixtures.js";
 import { readFloorVisitDetail } from "./floor-visit-detail.js";
-import { accessOf, AGENT_TEST_LINE, MISSING_REF, NOTE, READING_STATION, READING_TEST_LINE, reportSuccess, startCountingRelay, startReadingRun, startReadingRunWith, startStreamedAgentVisit, stdoutLinesOf } from "./floor-visit-detail.fixtures.js";
+import { turnSeqsOf } from "./floor-run-watch.fixtures.js";
+import { accessOf,AGENT_TEST_LINE, MISSING_REF, NOTE, READING_STATION, READING_TEST_LINE, reportSuccess, startCountingRelay, startReadingRun, startReadingRunWith, startStreamedAgentVisit, stdoutLinesOf } from "./floor-visit-detail.fixtures.js";
 
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
 const SMALL_DOC = "the spec";
@@ -148,6 +149,18 @@ describe("readFloorVisitDetail", () => {
     const { transcript, transcriptCut } = await readFloorVisitDetail({ ...accessOf(rig.floor), url: relay.url }, { runId: visit.runId, visitId: visit.id, line: AGENT_TEST_LINE }).finally(relay.stop);
 
     expect({ turnPageReads: relay.turnPageReads(), kept: transcript?.length, transcriptCut }).toEqual({ turnPageReads: 7, kept: 346, transcriptCut: true });
+  });
+
+  it.each([
+    { turns: 3, caseName: "the seq of the newest turn record when the agent visit streamed 3 turns" },
+    { turns: 0, caseName: "0 when the agent visit streamed no turns" },
+  ])("gives lastTurnSeq $caseName", async ({ turns }) => {
+    const visit = await startStreamedAgentVisit(rig.floor, [...Array(turns).keys()].map((turn) => ({ type: "assistant", turn })));
+    const turnSeqs = await turnSeqsOf(rig, visit.id);
+
+    const { lastTurnSeq } = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(lastTurnSeq).toBe(turnSeqs.at(-1) ?? 0);
   });
 
   it("cuts the transcript and marks it cut when the stream passes the transcript limit", async () => {

@@ -194,7 +194,7 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
   };
 
   const onProblem = (message: string): void => show({ ...followed.state, problem: message });
-  const { stop } = watchFloorRun(floor, { runId, line, folder, copied: replaying?.copied }, { onState: (state) => show(afterCopied(state)), onProblem });
+  const { stop } = watchFloorRun(floor, { runId, line, folder, copied: replaying?.copied }, { onState: (state) => show(afterCopied(state)), onProblem, onTurn: ({ visitId, line: turnLine, seq }) => context.broadcast({ type: "test.turn", run: runId, visit: visitId, seq, line: turnLine }) });
   const followed: FollowedFloorRun = { floor, stop, startedAt, state: afterCopied(startingFloorRunState({ line, folder })) };
 
   context.floorRuns.set(runId, followed);
