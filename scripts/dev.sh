@@ -16,6 +16,8 @@ set -euo pipefail
 
 # shellcheck source=lib/minikube.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/minikube.sh"
+# shellcheck source=lib/watch.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/watch.sh"
 
 cd "${ROOT}"
 load_env_file
@@ -27,17 +29,6 @@ AGENTS="${FLOOR_AGENTS:-1}"
 
 # Everything started below, stopped together, however this script ends.
 trap 'trap - INT TERM EXIT; kill 0 2>/dev/null' INT TERM EXIT
-
-# Runs a command with each line of its output named, so six processes in one terminal stay readable.
-named() {
-  local name="$1"
-  shift
-  "$@" 2>&1 | sed -u "s/^/[${name}] /" &
-}
-
-watch_build() {
-  named "$1" npx --no-install tsc --watch --preserveWatchOutput -p "$2/tsconfig.build.json"
-}
 
 # Restarts when its own build changes, or the build of a package it is made of.
 watch_run() {

@@ -3,7 +3,7 @@ import { parseStudioArguments } from "./arguments.js";
 
 describe("parseStudioArguments", () => {
   it("runs on the current directory with a free port, no host key and the browser opened, for no arguments", () => {
-    expect(parseStudioArguments([])).toEqual({ kind: "run", dir: ".", port: 0, floorPort: 0, hostKeys: [], open: true });
+    expect(parseStudioArguments([])).toEqual({ kind: "run", dir: ".", port: 0, floorPort: 0, hostKeys: [], origins: [], open: true });
   });
 
   it("reads the directory, the port, every host key and --no-open", () => {
@@ -13,6 +13,7 @@ describe("parseStudioArguments", () => {
       floorPort: 0,
       port: 4000,
       hostKeys: ["review_required", "execution_mode"],
+      origins: [],
       open: false,
     });
   });
@@ -37,11 +38,22 @@ describe("parseStudioArguments", () => {
     expect(parseStudioArguments([`${name}=${value}`])).toEqual({ kind: "bad", reason: `${name} needs a whole number from 0 to 65535` });
   });
 
+  it.each(["localhost:5173", "ftp://localhost:5173", "http://localhost:5173/app"])("refuses --origin %s, which is not an http origin", (value) => {
+    expect(parseStudioArguments(["--origin", value])).toEqual({ kind: "bad", reason: `--origin ${value} is not an http origin such as http://localhost:5173` });
+  });
+
+  it.each([
+    [[], []],
+    [["--origin", "http://localhost:5173", "--origin", "https://dev.example:8443/"], ["http://localhost:5173", "https://dev.example:8443"]],
+  ])("reads the origins of %j as %j, in order and without a trailing slash", (argv, origins) => {
+    expect(parseStudioArguments(argv)).toMatchObject({ kind: "run", origins });
+  });
+
   it("parses --embedded-floor into a run with embeddedFloor true", () => {
-    expect(parseStudioArguments(["--embedded-floor"])).toEqual({ kind: "run", dir: ".", port: 0, floorPort: 0, hostKeys: [], open: true, embeddedFloor: true });
+    expect(parseStudioArguments(["--embedded-floor"])).toEqual({ kind: "run", dir: ".", port: 0, floorPort: 0, hostKeys: [], origins: [], open: true, embeddedFloor: true });
   });
 
   it("parses --floor-port 4000 into a run with floorPort 4000", () => {
-    expect(parseStudioArguments(["--floor-port", "4000"])).toEqual({ kind: "run", dir: ".", port: 0, hostKeys: [], open: true, floorPort: 4000 });
+    expect(parseStudioArguments(["--floor-port", "4000"])).toEqual({ kind: "run", dir: ".", port: 0, hostKeys: [], origins: [], open: true, floorPort: 4000 });
   });
 });
