@@ -1,4 +1,4 @@
-// The summary of a local test run, as run.json keeps it.
+// The summary of a past run, from before the embedded floor, as run.json keeps it.
 import type { Item } from "@re-cinq/floor-contracts";
 import type { RunTotals } from "./totals.js";
 import type { TestRunState } from "./test-run-state.js";

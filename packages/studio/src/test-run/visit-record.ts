@@ -1,4 +1,4 @@
-// The record of a reported visit of a local test run, as visits/<id>/visit.json keeps it.
+// The record of a reported visit of a past run, from before the embedded floor, as visits/<id>/visit.json keeps it.
 import type { VisitMode } from "./timeline.js";
 
 export interface VisitRecord {
@@ -17,8 +17,4 @@ export interface VisitRecord {
   produced?: Record<string, string>;
   error?: string;
   next?: string;
-}
-
-export function wallTimeOf(openedAt: string, reportedAt: string): number {
-  return Date.parse(reportedAt) - Date.parse(openedAt);
 }
