@@ -1,11 +1,12 @@
 // Starts a run of a collection's line on a real floor, refusing in Studio's own words before anything reaches it, and storing the files before the collection is applied.
 import { readFile } from "node:fs/promises";
-import { applyCollection, collectionSettingsIn, readCollectionDirectory } from "@re-cinq/floor-pipeline";
+import { applyCollection, collectionSettingsIn, readCollectionDirectory, type CollectionOverlay } from "@re-cinq/floor-pipeline";
 import type { FloorClient } from "@re-cinq/floor-client";
 import type { Item, RunView } from "@re-cinq/floor-contracts";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { TestLine } from "../test-run/test-line.js";
 import { enforceStartable } from "../test-run/start-blockers.js";
+import { isBlobHash } from "../test-run/blob-hash.js";
 import { startItemsOf } from "../test-run/start-items.js";
 import { AS_WRITTEN } from "./collection-view.js";
 import { enteredCheckoutsOf, firstRepoOf, foldersByUrl, gitItemsOf, type EnteredCheckout } from "./entered-checkouts.js";
@@ -45,9 +46,7 @@ interface ReadyStart {
 
 export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): Promise<FloorRunStarted> {
   const { line, asked, checkouts } = await enforceStartableLocally(start);
-  const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: AS_WRITTEN });
-
-  enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
+  const collection = await collectionStartableFor(start);
   const client = floorClientOf(floor);
   const startItems = await withFilesStored(client, asked);
   await applyCollection(floor, collection);
@@ -55,6 +54,15 @@ export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): P
   const { run, joined } = await client.lines.start(start.lineId, { startItems, ...(repo === undefined ? {} : { repo }) });
 
   return { run, checkouts: foldersByUrl(checkouts), joined, subject: subjectOf(line, startItems) };
+}
+
+/** The collection as on disk now, to apply before a run of the line starts; refuses when a file of the line's folders is refused. */
+export async function collectionStartableFor(start: Pick<FloorRunStart, "collectionDir" | "lineId" | "hostKeys">): Promise<CollectionOverlay> {
+  const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: AS_WRITTEN });
+
+  enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
+
+  return collection;
 }
 
 async function enforceStartableLocally({ collectionDir, lineId, entered }: FloorRunStart): Promise<ReadyStart> {
@@ -87,7 +95,7 @@ function enforceLineNotRefused(lineFolders: readonly string[], refused: readonly
   enforce(blocking.length === 0, blocking.map(refusalText).join("\n"));
 }
 
-async function lineFoldersIn({ collectionDir, lineId }: FloorRunStart): Promise<string[]> {
+async function lineFoldersIn({ collectionDir, lineId }: Pick<FloorRunStart, "collectionDir" | "lineId">): Promise<string[]> {
   const { groups } = await collectionSettingsIn(collectionDir);
 
   return [lineId, ...groups.map((group) => `${group}/${lineId}`)].map((folder) => `${folder}/`);
@@ -110,6 +118,8 @@ export async function withFilesStored(client: FloorClient, asked: Record<string,
 }
 
 async function fileStored(client: FloorClient, file: Item): Promise<Item> {
+  if (isBlobHash(file.ref)) return file;
+
   const { hash } = await client.blobs.put(await readFile(file.ref));
 
   return { ...file, ref: hash };

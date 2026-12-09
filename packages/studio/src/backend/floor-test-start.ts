@@ -1,6 +1,7 @@
 // Starts a test run on the embedded floor: its run folder and picks, and the watch that pushes the run's state to the pages.
 import { dirname } from "node:path";
 import { bagOf, enforce } from "@re-cinq/floor-assembly-lines";
+import { applyCollection } from "@re-cinq/floor-pipeline";
 import { floorClientOf } from "./floor-client.js";
 import { runFolderName } from "../test-run/folder-names.js";
 import type { Permission } from "../protocol.js";
@@ -12,7 +13,7 @@ import type { Item } from "@re-cinq/floor-contracts";
 import { fileNeedsOf } from "../test-run/replay-needs.js";
 import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { checkedReportOf, postFloorReport } from "./floor-report.js";
-import { enforceNotJoined, startFloorRun, subjectOf, withFilesStored } from "./floor-run-start.js";
+import { collectionStartableFor, enforceNotJoined, startFloorRun, subjectOf, withFilesStored } from "./floor-run-start.js";
 import { watchFloorRun } from "./floor-run-watch.js";
 import { rememberRun } from "./followed-run-memory.js";
 import { readTestLine } from "./read-test-line.js";
@@ -54,16 +55,17 @@ export interface FloorTestReplay {
 
 /** Starts a new run at the chosen visit's node, its bag the source run's start items and what the visits before it produced, each given need replacing the item of its name. */
 export async function replayFloorTestRun(context: StudioContext, floor: FloorConnection, { run: sourceRun, from, visitIndex, permission, needs, answer }: FloorTestReplay): Promise<{ run: string; folder: string }> {
-  const testLine = await readTestLine(context.collectionDir, from.lineId);
   const client = floorClientOf(floor);
   const source = await client.runs.get(sourceRun);
 
   enforce(source, `the floor has no run ${sourceRun}`);
   const { visits } = from;
   const { nodeId } = visits[visitIndex];
-  const fileNeeds = fileNeedsOf(testLine, nodeId, needs);
-  const needItems = Object.fromEntries(Object.entries(needs).map(([name, ref]): [string, Item] => [name, { kind: name in fileNeeds ? "file" : "value", ref, by: "start" }]));
-  const startItems = { ...bagBeforeVisit(source.run.startItems, testLine, visits.slice(0, visitIndex)), ...(await withFilesStored(client, needItems)) };
+  const testLine = await readTestLine(context.collectionDir, from.lineId);
+  const collection = await collectionStartableFor({ collectionDir: context.collectionDir, lineId: from.lineId, hostKeys: context.hostKeys });
+  const startItems = await replayStartItemsOf(client, { line: testLine, sourceItems: source.run.startItems, before: visits.slice(0, visitIndex), nodeId, needs });
+
+  await applyCollection(floor, collection);
   const folder = await createRunFolder(dirname(from.folder), runFolderName(from.lineId, new Date()));
   const starting = startReplayNotJoined(client, from.lineId, replayStartOf(source.run.repo, startItems, nodeId), subjectOf(testLine, startItems));
   const { run } = await starting.catch(removingFolder(folder));
@@ -72,6 +74,21 @@ export async function replayFloorTestRun(context: StudioContext, floor: FloorCon
   enforce(sourcePicks, `the studio has no picks for run ${sourceRun}`);
 
   return followedStart(context, floor, { runId: run.id, startedAt: run.createdAt, line: testLine, folder, permission, gitAndGh: sourcePicks.gitAndGh, checkouts: sourcePicks.checkouts, answering: answer && { nodeId, answer }, replaying: replayingOf(sourceRun, visits, visitIndex) });
+}
+
+interface ReplayItems {
+  line: TestLine;
+  sourceItems: Parameters<typeof bagOf>[0];
+  before: TestRunState["visits"];
+  nodeId: string;
+  needs: Readonly<Record<string, string>>;
+}
+
+async function replayStartItemsOf(client: FloorClient, { line, sourceItems, before, nodeId, needs }: ReplayItems): Promise<Record<string, Item>> {
+  const fileNeeds = fileNeedsOf(line, nodeId, needs);
+  const needItems = Object.fromEntries(Object.entries(needs).map(([name, ref]): [string, Item] => [name, { kind: name in fileNeeds ? "file" : "value", ref, by: "start" }]));
+
+  return { ...bagBeforeVisit(sourceItems, line, before), ...(await withFilesStored(client, needItems)) };
 }
 
 async function startReplayNotJoined(client: FloorClient, lineId: string, body: ReturnType<typeof replayStartOf>, subject: string) {
@@ -89,7 +106,11 @@ function replayStartOf(repo: string | null, startItems: Record<string, Item>, en
 function replayingOf(sourceRun: string, visits: TestRunState["visits"], visitIndex: number): Replaying {
   const copied = visits.slice(0, visitIndex).map((visit) => ({ ...visit, copiedFrom: visit.copiedFrom ?? sourceRun }));
 
-  return { replayOf: { run: sourceRun, visit: visits[visitIndex].id }, copied };
+  const { id, label } = visits[visitIndex];
+
+  enforce(label, "every floor visit has a label");
+
+  return { replayOf: { run: sourceRun, visit: id, label }, copied };
 }
 
 function bagBeforeVisit(startItems: Parameters<typeof bagOf>[0], line: TestLine, earlier: TestRunState["visits"]): ReturnType<typeof bagOf> {
@@ -134,7 +155,7 @@ async function followedStart(context: StudioContext, floor: FloorConnection, sta
 export function followStartedRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, permission, gitAndGh, checkouts, answering, replaying }: FollowedStart): Promise<void> {
   context.picks.set(runId, { root: folder, permission, gitAndGh, checkouts, checkoutOf: (url) => checkouts[url] });
 
-  return followFloorRun(context, floor, { runId, startedAt, line, folder, answering, replaying });
+  return followFloorRun(context, floor, { runId, startedAt, line, folder, permission, answering, replaying });
 }
 
 function removingFolder(folder: string): (cause: Error) => Promise<never> {
@@ -144,10 +165,10 @@ function removingFolder(folder: string): (cause: Error) => Promise<never> {
   };
 }
 
-function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, answering, replaying }: { runId: string; startedAt: string; line: TestLine; folder: string; answering?: Answering; replaying?: Replaying }): Promise<void> {
+function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, permission, answering, replaying }: { runId: string; startedAt: string; line: TestLine; folder: string; permission: Permission; answering?: Answering; replaying?: Replaying }): Promise<void> {
   let pending = answering;
 
-  const afterCopied = (state: TestRunState): TestRunState => (replaying ? { ...state, replayOf: replaying.replayOf, visits: [...replaying.copied, ...state.visits] } : state);
+  const afterCopied = (state: TestRunState): TestRunState => ({ ...state, permission, ...(replaying ? { replayOf: replaying.replayOf, visits: [...replaying.copied, ...state.visits] } : {}) });
 
   const reportAnswerOnFirstOpenVisit = (state: TestRunState): void => {
     const open = pending && state.visits.find(({ nodeId, report }) => nodeId === pending?.nodeId && report === null);
@@ -173,7 +194,7 @@ function followFloorRun(context: StudioContext, floor: FloorConnection, { runId,
   };
 
   const onProblem = (message: string): void => show({ ...followed.state, problem: message });
-  const { stop } = watchFloorRun(floor, { runId, line, folder }, { onState: (state) => show(afterCopied(state)), onProblem });
+  const { stop } = watchFloorRun(floor, { runId, line, folder, copied: replaying?.copied }, { onState: (state) => show(afterCopied(state)), onProblem });
   const followed: FollowedFloorRun = { floor, stop, startedAt, state: afterCopied(startingFloorRunState({ line, folder })) };
 
   context.floorRuns.set(runId, followed);

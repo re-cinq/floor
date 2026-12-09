@@ -75,6 +75,8 @@ export type {
   RunView,
   StationRunRecordFields,
   StationRunRecordView,
+  TokenCounts,
+  VisitCost,
   VisitFields,
   VisitView,
   WorkerClaimFields,

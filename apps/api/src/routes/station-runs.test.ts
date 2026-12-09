@@ -123,6 +123,41 @@ describe("GET /station-runs", () => {
     expect(visitIds).toEqual([]);
   });
 
+  describe("cost", () => {
+    const COUNTED = { costUsd: 0.42, durationMs: 9000 };
+
+    async function listedCosts(runId: string): Promise<unknown[]> {
+      const response = await injectJson<{ items: { cost: unknown }[] }>(server(), { method: "GET", url: `/station-runs?run=${runId}`, headers: authHeaders() });
+      const { items: visits } = response.result;
+
+      return visits.map((visit) => visit.cost);
+    }
+
+    async function singleCost(visitId: string): Promise<unknown> {
+      const response = await injectJson<{ cost: unknown }>(server(), { method: "GET", url: `/station-runs/${visitId}`, headers: authHeaders() });
+
+      return response.result.cost;
+    }
+
+    it("says null on a listed visit no agent counted anything for", async () => {
+      const visit = await deps().runs.visit(await openVisit());
+
+      const costs = await listedCosts(visit!.runId);
+
+      expect(costs).toEqual([null]);
+    });
+
+    it("says on a listed visit what the single read says for it", async () => {
+      const visitId = await openVisit();
+      const visit = await deps().runs.visit(visitId);
+
+      await postRecords(visitId, [{ kind: "llm_call", body: { text: "said", failed: false, ...COUNTED } }]);
+      const costs = await listedCosts(visit!.runId);
+
+      expect(costs).toEqual([await singleCost(visitId)]);
+    });
+  });
+
   it("combines station, since and open", async () => {
     const visitIds = await visitIdsOf((runId) => `run=${runId}&station=work&since=2020-01-01&open=true`);
 

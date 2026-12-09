@@ -41,6 +41,7 @@ export interface RecordsStoreDeps {
 export interface RecordTrail {
   append(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]>;
   latest(visitId: string, kind: RecordKind): Promise<StationRunRecord | null>;
+  latestForVisits(visitIds: string[], kind: RecordKind): Promise<Map<string, StationRunRecord>>;
   list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage>;
   pricedCallExists(visitId: string): Promise<boolean>;
 }
@@ -76,6 +77,16 @@ export class RecordsStore implements RecordTrail {
     );
 
     return rows[0] ? toRecord(rows[0]) : null;
+  }
+
+  /** The newest record of a kind for each of the visits, in one query; a visit with none is absent. */
+  async latestForVisits(visitIds: string[], kind: RecordKind): Promise<Map<string, StationRunRecord>> {
+    const { rows } = await this.connection.query(
+      `select distinct on (station_run_id) * from station_run_records where station_run_id = any($1) and kind = $2 order by station_run_id, seq desc`,
+      [visitIds, kind],
+    );
+
+    return new Map(rows.map((row: RecordRow) => [row.station_run_id, toRecord(row)]));
   }
 
   async list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage> {

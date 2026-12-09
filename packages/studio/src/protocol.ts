@@ -17,6 +17,8 @@ import type { DispatchedVisit } from "./test-run/test-run-state.js";
 export type RunLine = { stream: "stdout" | "stderr"; text: string };
 export type { AgentUse, AgentView, CollectionView, LineView, NodeAgent, NodeNeed, NodeView, RefusedFile, ViewProblem } from "./view.js";
 
+export { isBlobHash } from "./test-run/blob-hash.js";
+
 /** Sent in the first frame of a socket, so a client built for another protocol can say so. */
 export const PROTOCOL_VERSION = 1;
 
@@ -187,12 +189,12 @@ const testRunStateSchema: z.ZodType<TestRunState> = z.strictObject({
   lineId: z.string(),
   status: z.enum(["running", "waiting", "settled"]),
   ending: z.strictObject({ outcome: z.enum(["finished", "iteration_max", "error", "failed", "cancelled"]), reason: z.string().optional() }).optional(),
-  replayOf: z.strictObject({ run: z.string(), visit: z.string() }).optional(),
+  replayOf: z.strictObject({ run: z.string(), visit: z.string(), label: z.string().optional() }).optional(),
   permission: permissionSchema.optional(),
   problem: z.string().optional(),
   visits: z.array(presentObject<DispatchedVisit>()),
   actions: z.record(z.string(), z.array(presentObject<StandInAction>())),
-  bag: z.optional(z.array(z.strictObject({ name: z.string(), kind: z.enum(["value", "file", "git"]), ref: z.string(), by: z.string() }))),
+  bag: z.optional(z.array(z.strictObject({ name: z.string(), kind: z.enum(["value", "file", "git"]), ref: z.string(), by: z.string(), size: z.number().optional() }))),
 });
 
 export const testChangedFrame = z.strictObject({ type: z.literal("test.changed"), run: z.string(), state: testRunStateSchema });

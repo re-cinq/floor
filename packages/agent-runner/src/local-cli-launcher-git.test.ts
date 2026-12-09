@@ -6,7 +6,7 @@ import { initFailure, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli
 
 describe("LocalCliLauncher with git needs", () => {
   const harness = useLauncherHarness();
-  const { bodies, installFakeClaude, briefWith, endPosted, launch } = harness;
+  const { cliBodies: bodies, installFakeClaude, briefWith, endPosted, launch } = harness;
 
   const checkoutWith = (files: Record<string, string> = {}): string => {
     const checkout = harness.tempDir("launcher-checkout-");

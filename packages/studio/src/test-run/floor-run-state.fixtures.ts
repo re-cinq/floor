@@ -1,4 +1,5 @@
-import type { RunView, VisitView } from "@re-cinq/floor-contracts";
+import type { RunView } from "@re-cinq/floor-contracts";
+import type { CostedVisit } from "@re-cinq/floor-client";
 
 export const FOLDER = "/runs/review-loop-20261205-100000";
 
@@ -16,7 +17,7 @@ export const runView = (overrides: Partial<RunView> = {}): RunView => ({
   ...overrides,
 });
 
-export const visitView = (overrides: Partial<VisitView> = {}): VisitView => ({
+export const visitView = (overrides: Partial<CostedVisit> = {}): CostedVisit => ({
   id: "visit-1",
   runId: "run-1",
   nodeId: "write",
@@ -33,5 +34,6 @@ export const visitView = (overrides: Partial<VisitView> = {}): VisitView => ({
   finishedAt: null,
   resumedFrom: null,
   agentSettings: null,
+  cost: null,
   ...overrides,
 });

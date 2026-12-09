@@ -15,7 +15,7 @@ import { bagEntriesOf } from "../test-run/run-bag.js";
 import { waitingActionsOf } from "../test-run/stand-in-actions.js";
 import { nodeAt } from "../test-run/test-line.js";
 import { modeOf, type TimelineEntry } from "../test-run/timeline.js";
-import { enforceVisitIn, type ReplaySource, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
+import { enforceNotReported, enforceVisitIn, type ReplaySource, type TestRunEnding, type TestRunState } from "../test-run/test-run-state.js";
 import type { TestRun, VisitState } from "../test-run/test-visit.js";
 import { visitRecordOf } from "../test-run/visit-record.js";
 import { visitKindOf, waitsForAnswer } from "../test-run/visit-kind.js";
@@ -235,7 +235,7 @@ function acceptReport(work: RunWork, visitId: string, answer: StandInAnswer): Ac
   const visit = enforceVisitIn(state, visitId);
 
   enforce(waitsForAnswer(visit.kind), `visit ${visitId} was run by an agent, and a person cannot answer for it`);
-  enforce(visit.report === null, `visit ${visitId} has already reported ${visit.report?.outcome}`);
+  enforceNotReported(visit);
   enforceTakesAnswers(state);
   enforcePickedFilesOnDisk(answer.files ?? {});
 
@@ -359,9 +359,11 @@ export function openNextVisit(work: RunWork): VisitState {
 
 function openVisit({ run, state, clock }: RunWork, { nodeId, iteration }: Extract<Transition, { kind: "launch" }>, edited?: Record<string, string>): VisitState {
   const { line } = run;
+  const id = visitFolderName(state.visits.length + 1, nodeId, iteration);
 
   return {
-    id: visitFolderName(state.visits.length + 1, nodeId, iteration),
+    id,
+    folder: join(state.folder, "visits", id),
     nodeId,
     iteration,
     station: nodeAt(line, nodeId).station ?? null,

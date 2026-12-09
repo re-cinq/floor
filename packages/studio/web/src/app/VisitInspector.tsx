@@ -19,8 +19,8 @@ import screensStyles from "./screens.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
-import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf, givenMarkOf, type Mark } from "./test-visit-wording";
-import type { LineView } from "@protocol";
+import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf, givenMarkOf, fileWording, type Mark } from "./test-visit-wording";
+import { isBlobHash, type LineView } from "@protocol";
 
 type VisitRow = TestReadResult["visits"][number];
 
@@ -47,7 +47,7 @@ interface VisitInspectorProps {
 }
 
 export default function VisitInspector({ line, run, folder, visit, station, controls, visits, onSelectVisit, onClose, onRunAgain, answering }: VisitInspectorProps) {
-  const answer = useVisitAnswer(controls, run, visit?.id ?? "");
+  const answer = useVisitAnswer(controls, run, visit);
   const tabChoice = useTabChoice(visit, answering);
   if (!visit || !station || !answer) return null;
 
@@ -95,7 +95,7 @@ interface InspectorBodyProps {
 function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering, onRunAgain }: InspectorBodyProps) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
-  const wentIn = <WentIn detail={answer.detail} replayInputs={replayInputsOf(visit, onRunAgain, controls)} />;
+  const wentIn = <WentIn detail={answer.detail} replayInputs={replayInputsOf(visit, onRunAgain, controls)} onFloor={visit.floorVisitId !== undefined} />;
   const cameOut = <OutcomePane line={line} run={run} controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
 
   return (
@@ -105,12 +105,12 @@ function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeL
   );
 }
 
-function WentIn({ detail, replayInputs }: { detail: VisitDetail; replayInputs: ReplayInputs | undefined }) {
+function WentIn({ detail, replayInputs, onFloor }: { detail: VisitDetail; replayInputs: ReplayInputs | undefined; onFloor: boolean }) {
   const given = <GivenPanel given={detail.given} replayInputs={replayInputs} />;
   const tabs = tabsOf(detail);
   if (tabs.length === 1) return given;
 
-  return <InspectorTabs tabs={tabs} panels={{ Given: given, Prompt: <VisitPrompt text={detail.prompt} cut={detail.promptCut} />, Transcript: detail.transcript && <VisitTranscript lines={detail.transcript} cut={detail.transcriptCut} /> }} />;
+  return <InspectorTabs tabs={tabs} panels={{ Given: given, Prompt: <VisitPrompt text={detail.prompt} cut={detail.promptCut} onFloor={onFloor} />, Transcript: detail.transcript && <VisitTranscript lines={detail.transcript} cut={detail.transcriptCut} onFloor={onFloor} /> }} />;
 }
 
 function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): Replaying | undefined {
@@ -190,26 +190,26 @@ function AnswerPage({ line, run, controls, visit, answering }: AnswerPageProps) 
   );
 }
 
-function VisitTranscript({ lines, cut }: { lines: NonNullable<VisitDetail["transcript"]>; cut: VisitDetail["transcriptCut"] }) {
+function VisitTranscript({ lines, cut, onFloor }: { lines: NonNullable<VisitDetail["transcript"]>; cut: VisitDetail["transcriptCut"]; onFloor: boolean }) {
   return (
     <>
       <RunTranscript lines={lines} />
-      {cut && <CutNotice limit="1 MiB" what="transcript" file="transcript.jsonl" />}
+      {cut && <CutNotice limit="1 MiB" remainder={`the whole transcript is in ${onFloor ? "the visit's records on the floor" : "transcript.jsonl in the visit's folder"}`} />}
     </>
   );
 }
 
-function VisitPrompt({ text, cut }: { text: VisitDetail["prompt"]; cut: VisitDetail["promptCut"] }) {
+function VisitPrompt({ text, cut, onFloor }: { text: VisitDetail["prompt"]; cut: VisitDetail["promptCut"]; onFloor: boolean }) {
   return (
     <>
       <p className={styles.givenText}>{text}</p>
-      {cut && <CutNotice limit="64 KiB" what="prompt" file="prompt.md" />}
+      {cut && <CutNotice limit="64 KiB" remainder={onFloor ? "the floor keeps only the first 64 KiB of the prompt" : "the whole prompt is in prompt.md in the visit's folder"} />}
     </>
   );
 }
 
-function CutNotice({ limit, what, file }: { limit: string; what: string; file: string }) {
-  return <p>{`Cut at ${limit}; the whole ${what} is in ${file} in the visit's folder.`}</p>;
+function CutNotice({ limit, remainder }: { limit: string; remainder: string }) {
+  return <p>{`Cut at ${limit}; ${remainder}.`}</p>;
 }
 
 function tabsOf(detail: VisitDetail): InspectorTab[] {
@@ -219,7 +219,7 @@ function tabsOf(detail: VisitDetail): InspectorTab[] {
 }
 
 function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSelectVisit }: { action: ReactNode; outcomeLine: string | undefined; error: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
-  const values = Object.entries(produced).map(([name, value]) => ({ name, value: runRelative(folder, value) }));
+  const values = Object.entries(produced).map(([name, value]) => ({ name, value: isBlobHash(value) ? fileWording() : runRelative(folder, value) }));
 
   const isUnanswered = allEmpty([outcomeLine, error, values.length, nextVisit, action]);
 
@@ -267,7 +267,9 @@ function GivenList({ given }: { given: VisitDetail["given"] }) {
 }
 
 function givenValueOf(text: string | undefined, ref: string, unreadable: string | undefined): string {
-  return unreadable === undefined ? (text ?? ref) : `unreadable: ${unreadable}`;
+  if (unreadable !== undefined) return `unreadable: ${unreadable}`;
+
+  return text ?? (isBlobHash(ref) ? fileWording() : ref);
 }
 
 function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean; mark?: Mark }> }) {

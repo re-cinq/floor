@@ -8,7 +8,7 @@ import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { addressKey, answerInInspector, cellsOf, finishReviewLoop, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, answerInInspector, cellsOf, finishReviewLoop, findRunHeader, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -123,7 +123,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await startReviewLoop(workspace);
       await findWaitingReview();
       await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-      await screen.findByText("cancelled");
+      await within(await findRunHeader()).findByText("cancelled");
       await openVisitInspector("002-review-1", "Visit 2, review");
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
 

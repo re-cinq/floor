@@ -8,7 +8,7 @@ import type { TestReadResult } from "@/socket/studio-connection";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
-import { ValueText } from "./ExternalLink";
+import { RunBag } from "./RunBag";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import VisitInspector from "./VisitInspector";
 import { answeringOf, type AnsweringTools } from "./answering";
@@ -18,7 +18,8 @@ import VisitTable from "./VisitTable";
 import { statusTone } from "./run-status-tone";
 import { isInProgress } from "./in-progress-counts";
 import { overlayOf, waitingOf } from "./run-overlay";
-import { folderNameOf, latestVisitOf, visitOf } from "./test-visit-wording";
+import { latestVisitOf, visitOf } from "./test-visit-wording";
+import ReplayOrigin from "./ReplayOrigin";
 import { graphOf } from "@/graph/graph-of";
 import { RunGraphView } from "@re-cinq/floor-graph";
 
@@ -161,53 +162,14 @@ function RunTitleAction({ status, cancel, permission }: { status: TestReadResult
   return <PermissionChoice value={permission.chosen} onChange={permission.onChange} />;
 }
 
-function ReplayOrigin({ replayOf, onOpenRun }: { replayOf: { run: string; visit: string } | undefined; onOpenRun: (run: string) => void }) {
-  if (!replayOf) return null;
-
-  return (
-    <p>
-      Replayed from {replayOf.visit} of{" "}
-      <button type="button" onClick={() => onOpenRun(replayOf.run)}>{folderNameOf(replayOf.run)}</button>
-    </p>
-  );
-}
-
 function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; visible: boolean; onOpen: () => void }) {
   if (!slot || !visible) return null;
 
   return createPortal(<button className={styles.openRunFolder} onClick={onOpen}><FolderIcon />Open run folder</button>, slot);
 }
 
-function RunVisits({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
-  return <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
-}
-
-function RunBag({ state }: { state: TestReadResult | undefined }) {
-  const bag = state?.bag;
-  if (!bag) return null;
-
-  return (
-    <table aria-label="Bag" className={styles.bag}>
-      <thead>
-        <tr>
-          <th>name</th>
-          <th>kind</th>
-          <th>value</th>
-          <th>by</th>
-        </tr>
-      </thead>
-      <tbody>
-        {bag.map(({ name, kind, ref, by }) => (
-          <tr key={name}>
-            <td>{name}</td>
-            <td>{kind}</td>
-            <td><ValueText value={ref} /></td>
-            <td>{by}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+function RunVisits({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (folder: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
+  return <VisitTable visits={state?.visits ?? []} runStatus={state?.status} ending={state?.ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
 }
 
 function runStatus(state: TestReadResult | undefined): string | undefined {

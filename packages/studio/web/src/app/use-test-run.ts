@@ -42,7 +42,7 @@ export function useTestRun(controls: TestRunControls | undefined, run: string) {
   const cancel = () => showRefusal(controls?.cancel(run));
   const replay = (visit: string, onReplayed: (replayed: string) => void, permission: Permission, change?: ReplayChange) => showRefusal(controls?.replay({ run, visit, permission, ...change }).then((started) => onReplayed(started.run)));
   const openRunFolder = () => state && showRefusal(controls?.openFolder(state.folder));
-  const openVisitFolder = (visitId: string) => state && showRefusal(controls?.openFolder(`${state.folder}/visits/${visitId}`));
+  const openVisitFolder = (folder: string) => showRefusal(controls?.openFolder(folder));
 
   return { state, refusal, report, sendEvent, cancel, replay, openRunFolder, openVisitFolder };
 }

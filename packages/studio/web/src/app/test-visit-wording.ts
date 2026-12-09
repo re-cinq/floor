@@ -2,11 +2,16 @@ import type { LineView } from "@protocol";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { isInProgress } from "./in-progress-counts";
 
-export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"]): string {
+export function outcomeWording(visit: { report: { outcome: string } | null; kind: string }, runStatus?: TestReadResult["status"], ending?: { outcome: string }): string {
   if (visit.report) return visit.report.outcome;
   if (runStatus === "stopped") return "stopped";
+  if (isCancelled(runStatus, ending)) return "cancelled";
 
   return visit.kind === "agent" ? "running" : "waiting";
+}
+
+function isCancelled(runStatus: TestReadResult["status"] | undefined, ending: { outcome: string } | undefined): boolean {
+  return runStatus === "settled" && ending?.outcome === "cancelled";
 }
 
 export function isCurrentVisit(visit: { report: unknown }, runStatus: TestReadResult["status"] | undefined): boolean {
@@ -58,18 +63,20 @@ export function visitTitleOf(visit: Pick<Visit, "nodeId" | "iteration">): string
   return `${visit.nodeId}, round ${visit.iteration}`;
 }
 
-export function visitNumberOf(visit: Pick<Visit, "id">): number {
-  return Number.parseInt(visit.id, 10);
+export function visitNumberOf(visit: Pick<Visit, "id"> & { label?: string }): number {
+  return Number.parseInt(visit.label ?? visit.id, 10);
 }
 
-export function visitLabelOf(visit: Pick<Visit, "id" | "nodeId">): string {
+export function visitLabelOf(visit: Pick<Visit, "id" | "nodeId"> & { label?: string }): string {
   return `Visit ${visitNumberOf(visit)}, ${visit.nodeId}`;
 }
 
-export function visitMetaOf(visit: Pick<Visit, "id">, station: Pick<LineView["nodes"][number], "station" | "description" | "kind">): string {
+export function visitMetaOf(visit: Pick<Visit, "id"> & { label?: string }, station: Pick<LineView["nodes"][number], "station" | "description" | "kind">): string {
   const role = (station.kind && ROLE_WORDING[station.kind]) ?? "you stand in for";
 
-  return [`Visit ${visitNumberOf(visit)}`, `${role} ${station.station}`, station.description].filter(Boolean).join(" · ");
+  const floorVisit = visit.label ?`floor visit ${visit.id}` : "";
+
+  return [`Visit ${visitNumberOf(visit)}`, `${role} ${station.station}`, station.description, floorVisit].filter(Boolean).join(" · ");
 }
 
 const ROLE_WORDING: Record<string, string> = { agent: "agent", service: "worker of" };
@@ -116,6 +123,10 @@ export function givenMarkOf({ missing, binary, cut, size = 0 }: { missing?: true
   return cut ? { text: `cut at 64 KiB of ${sizeWording(size)}` } : undefined;
 }
 
-function sizeWording(bytes: number): string {
+export function fileWording(size?: number): string {
+  return size === undefined ? "file" : `file · ${sizeWording(size)}`;
+}
+
+export function sizeWording(bytes: number): string {
   return bytes < BYTES_PER_KIB ? `${bytes} B` : `${Math.round(bytes / BYTES_PER_KIB)} KiB`;
 }

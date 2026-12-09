@@ -21,6 +21,7 @@ export interface TestRunState {
 export interface ReplaySource {
   run: string;
   visit: string;
+  label?: string;
 }
 
 export type DispatchedVisit = VisitState & { dispatch?: DispatchStatus };
@@ -30,6 +31,7 @@ export interface BagEntry {
   kind: Item["kind"];
   ref: string;
   by: string;
+  size?: number;
 }
 
 export interface TestRunListing {
@@ -52,6 +54,10 @@ export function enforceVisitIn({ visits }: Pick<TestRunState, "visits">, visitId
   enforce(visit, noVisitMessage(visitId));
 
   return visit;
+}
+
+export function enforceNotReported(visit: VisitState): void {
+  enforce(visit.report === null, `visit ${visit.label ?? visit.id} has already reported ${visit.report?.outcome}`);
 }
 
 export function noVisitMessage(visitId: string): string {

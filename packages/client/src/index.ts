@@ -24,7 +24,7 @@ export type { DefinitionApi } from "./definitions.js";
 export type { EnqueueEvent, EventsApi, EventsPage } from "./events.js";
 export type { CostsFilter, CostsGroupBy, EventFilter, OneOf, RunFilter } from "./filters.js";
 export type { CostsRowsApi, RunPage, RunsApi, StartRun, StartedRun } from "./runs.js";
-export type { BriefOutcome, RecordsPage, StationRunsApi } from "./station-runs.js";
+export type { BriefOutcome, CostedVisit, RecordsPage, StationRunsApi } from "./station-runs.js";
 export type { FloorWatch, FloorWatchOptions } from "./floor-live.js";
 export type { LiveSocket, RefusalCode, RunWatch, SocketFn, WatchEnd, WatchOptions } from "./live.js";
 

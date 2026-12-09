@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import VisitInspector, { type Answering } from "./VisitInspector";
 import type { TestRunControls } from "./use-test-run";
 import type { TestReadResult } from "@/socket/studio-connection";
@@ -37,9 +37,57 @@ const answering: Answering = { stationId: "approve-release", actions: [approve],
 
 const waitingHuman: VisitRow = { id: "0001-approve-1", nodeId: "approve", iteration: 1, station: "approve-release", kind: "stand-in", needs: {}, report: null, openedAt: "2026-12-05T10:00:01.000Z" };
 
-function renderInspector(visit: VisitRow) {
-  render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={controls} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
+function renderInspector(visit: VisitRow, inspectorControls: TestRunControls = controls) {
+  render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={inspectorControls}visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
 }
+
+const RECEIPT_HASH = "sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+
+const valueOfName = async (name: string): Promise<string | null | undefined> => (await screen.findByText(name, { selector: "dt" })).nextElementSibling?.textContent;
+
+describe("VisitInspector floor file", () => {
+  it("shows the produced file receipt as file, not its sha256 hash, under What came out", async () => {
+    const visit: VisitRow = { ...waitingHuman, report: { outcome: "approved", produced: { receipt: RECEIPT_HASH } } };
+
+    render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={controls} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} />);
+
+    expect(await valueOfName("receipt")).toEqual("file");
+  });
+
+  it("shows the binary given file receipt as file, not its sha256 hash, under What went in", async () => {
+    const readVisit: TestRunControls["readVisit"] = (...[, visit]) => Promise.resolve({ visit, given: [{ name: "receipt", kind: "file", ref: RECEIPT_HASH, size: 4, binary: true }], answerActions: [] });
+    const visit: VisitRow = { ...waitingHuman, needs: { receipt: RECEIPT_HASH } };
+
+    render(<VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={{ ...controls, readVisit }} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} />);
+
+    expect(await valueOfName("receipt")).toEqual("file binary, 4 B");
+  });
+});
+
+describe("VisitInspector cut notices", () => {
+  const cutDetail = { given: [], answerActions: [], prompt: "Write the", promptCut: true as const, transcript: [{ stream: "stdout" as const, text: '{"type":"assistant"}' }], transcriptCut: true as const };
+
+  async function noticeOf(visit: VisitRow, tab: string, notice: RegExp): Promise<string | null> {
+    const readVisit: TestRunControls["readVisit"] = (...[, row]) => Promise.resolve({ visit: row, ...cutDetail });
+
+    renderInspector(visit, { ...controls, readVisit });
+    fireEvent.click(await screen.findByRole("tab", { name: "What went in" }));
+    fireEvent.click(await screen.findByRole("tab", { name: tab }));
+
+    return (await screen.findByText(notice)).textContent;
+  }
+
+  const floorVisit: VisitRow = { ...waitingHuman, floorVisitId: "0001-approve-1" };
+
+  it.each([
+    { tab: "Transcript", on: "an old visit", visit: waitingHuman, pattern: /^Cut at 1 MiB/, expected: "Cut at 1 MiB; the whole transcript is in transcript.jsonl in the visit's folder." },
+    { tab: "Prompt", on: "an old visit", visit: waitingHuman, pattern: /^Cut at 64 KiB/, expected: "Cut at 64 KiB; the whole prompt is in prompt.md in the visit's folder." },
+    { tab: "Transcript", on: "a floor visit", visit: floorVisit, pattern: /^Cut at 1 MiB/, expected: "Cut at 1 MiB; the whole transcript is in the visit's records on the floor." },
+    { tab: "Prompt", on: "a floor visit", visit: floorVisit, pattern: /^Cut at 64 KiB/, expected: "Cut at 64 KiB; the floor keeps only the first 64 KiB of the prompt." },
+  ])("shows the $tab notice '$expected' on $on", async ({ tab, visit, pattern, expected }) => {
+    expect(await noticeOf(visit, tab, pattern)).toEqual(expected);
+  });
+});
 
 describe("VisitInspector waiting human visit", () => {
   it("shows no As the worker sends it section without a floorVisitId", async () => {
@@ -61,5 +109,27 @@ describe("VisitInspector waiting human visit", () => {
       editor: (await screen.findByRole("textbox", { name: "Event JSON" })).tagName,
       copy: (await screen.findByRole("button", { name: "Copy as curl" })).tagName,
     }).toEqual({ heading: "As the worker sends it", editor: "TEXTAREA", copy: "BUTTON" });
+  });
+});
+
+describe("VisitInspector without a chosen visit", () => {
+  it("renders nothing when no visit is chosen", () => {
+    const { container } = render(<VisitInspector line="release" run="run-1" folder={undefined} visit={undefined} station={approveStation} controls={controls} visits={[]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />);
+
+    expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("VisitInspector visit detail", () => {
+  it("reads the visit detail twice when the visit's report arrives after the Inspector opened", async () => {
+    const readVisit = vi.fn(controls.readVisit);
+    const watching = { ...controls, readVisit };
+    const inspectorOf = (visit: VisitRow) => <VisitInspector line="release" run="run-1" folder={undefined} visit={visit} station={approveStation} controls={watching} visits={[visit]} onSelectVisit={() => undefined} onClose={() => undefined} answering={answering} />;
+    const { rerender } = render(inspectorOf(waitingHuman));
+    await screen.findByRole("button", { name: /approved/ });
+
+    rerender(inspectorOf({ ...waitingHuman, report: { outcome: "approved" } }));
+
+    await vi.waitFor(() => expect(readVisit).toHaveBeenCalledTimes(2));
   });
 });
