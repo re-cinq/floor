@@ -63,7 +63,7 @@ async function withRefusedReplayRun(body: (waitingRun: WaitingRun) => Promise<vo
         try {
           const finished = await connection.readTest(run);
           const changeRunState: ChangeRunState = (target, changes) => relay.toPage({ type: "test.changed", run: target, state: { ...finished, ...changes } });
-          await within(await findRunHeader()).findByText(new RegExp(REPLAY_REFUSAL));
+          await within(await findRunHeader()).findByText(REPLAY_REFUSAL);
 
           await body({ run, changeRunState });
         } finally {
@@ -92,7 +92,7 @@ describe("App test run header of a run with a replay refusal and a problem", () 
       changeRunState(run, { problem: PROBLEM });
       await within(await findRunHeader()).findByText(PROBLEM);
 
-      expect(alertTextsOf(await findRunHeader())).toEqual([expect.stringContaining(REPLAY_REFUSAL), PROBLEM]);
+      expect(alertTextsOf(await findRunHeader())).toEqual([expect.stringMatching(REPLAY_REFUSAL), PROBLEM]);
     });
   }, 20_000);
 

@@ -5,7 +5,7 @@ import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { startSocketRelay, untilRelayed } from "./socket-relay.fixtures";
-import { cellsOf, findWaitingReview, secondClientOf, startReviewLoop, untilFrame, withScratchWorkspace } from "./test-run-page.fixtures";
+import { cellsOf, findWaitingReview, secondClientOf, startReviewLoop, untilFrame, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -26,15 +26,16 @@ describe("App test locally, run screen after the socket drops", () => {
           const { connection, frames } = await secondClientOf(studio);
 
           try {
+            const visit = await visitIdOf(connection, run, "002-review-1");
             relay.cut();
-            await connection.reportTest({ run, visit: "002-review-1", outcome: "approved", produced: {} });
+            await connection.reportTest({ run, visit, outcome: "approved", produced: {} });
             await untilFrame(frames, run, "settled");
             relay.mend();
             await untilRelayed(relay, SECOND_PAGE_SOCKET);
 
             const row = await screen.findByRole("row", { name: /002-review-1.*approved/ });
 
-            expect(cellsOf(row)).toEqual(["002-review-1", "review", "approved", "", "not stated", "Open"]);
+            expect(cellsOf(row)).toEqual(["002-review-1", "review", "approved", "", "not stated", ""]);
           } finally {
             connection.close();
           }

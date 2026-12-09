@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
-import { cellsOf, findWaitingReview, secondClientOf, pageCatchesUp, startReviewLoop, untilFrame, withScratchWorkspace } from "./test-run-page.fixtures";
+import { cellsOf, findWaitingReview, secondClientOf, pageCatchesUp, startReviewLoop, untilFrame, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -19,13 +19,13 @@ describe("App test locally, run screen of one run", () => {
       try {
         const workspaceB = join(dirname(workspace), "workspace-b");
         mkdirSync(workspaceB);
-        const { run } = await connection.startTest({ line: "review-loop", workspace: workspaceB, entered: { topic: "tides" }, permission: "acceptEdits" });
+        const { run } = await connection.startTest({ line: "review-loop", workspace: workspaceB, entered: { topic: "storms" }, permission: "acceptEdits" });
         await untilFrame(frames, run, "waiting");
-        await connection.reportTest({ run, visit: "002-review-1", outcome: "approved", produced: {} });
+        await connection.reportTest({ run, visit: await visitIdOf(connection, run, "002-review-1"), outcome: "approved", produced: {} });
         await untilFrame(frames, run, "settled");
         await pageCatchesUp();
 
-        expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", "Open"]);
+        expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", ""]);
       } finally {
         connection.close();
       }

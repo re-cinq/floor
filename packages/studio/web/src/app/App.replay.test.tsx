@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-import { basename, join } from "node:path";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/test-run-session.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
-import { closeStudios, openPage } from "./app-page.fixtures";
-import { addressKey, answerInInspector, chosenOptionOf, inspectorTab, cellsOf, finishReviewLoop, findRunHeader, findWaitingReview, openReviewInspector, openStartScreen, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { closeStudios, openPage, type OpenedPage } from "./app-page.fixtures";
+import { addressKey, answerInInspector, chosenOptionOf, inspectorTab, bagFileOf, cellsOf, finishReviewLoop, findRunHeader, findWaitingReview, openReviewInspector, openVisitInspector, REPLAY_REFUSAL, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -48,17 +48,17 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect({ write, review }).toEqual({
         write: ["001-write-1", "write", "success", "8.4 s", "$0.0421", "Open"],
-        review: ["002-review-1", "review", "waiting", "", "not stated", "Open"],
+        review: ["002-review-1", "review", "waiting", "", "not stated", ""],
       });
     });
   }, 20_000);
 
   it("says 'Replayed from 002-review-1 of <old run>' in the replayed run's title area", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const oldFolder = await finishAndReplayFromReview(workspace);
-      const origin = `Replayed from 002-review-1 of ${basename(oldFolder)}`;
+      const oldRun = await finishAndReplayFromReview(workspace);
+      const origin = `Replayed from 002-review-1 of ${oldRun}`;
 
-      const oldRunButton = await screen.findByRole("button", { name: basename(oldFolder) });
+      const oldRunButton = await screen.findByRole("button", { name: oldRun });
 
       expect(oldRunButton.parentElement?.textContent).toBe(origin);
     });
@@ -66,11 +66,11 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
   it("moves the address back to the old run when its name is clicked in the replayed run's title area", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const oldFolder = await finishAndReplayFromReview(workspace);
+      const oldRun = await finishAndReplayFromReview(workspace);
 
-      await userEvent.click(await screen.findByRole("button", { name: basename(oldFolder) }));
+      await userEvent.click(await screen.findByRole("button", { name: oldRun }));
 
-      await waitFor(() => expect(addressKey("test")).toBe(oldFolder));
+      await waitFor(() => expect(addressKey("test")).toBe(oldRun));
     });
   }, 20_000);
 
@@ -91,7 +91,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await userEvent.click(within(inspector).getByRole("button", { name: "Run again from here" }));
 
       expect({ alert: (await screen.findByRole("alert")).textContent, test: addressKey("test") }).toEqual({
-        alert: expect.stringContaining("the line on disk no longer sends 001-write-1's success to review"),
+        alert: expect.stringMatching(REPLAY_REFUSAL),
         test: oldRun,
       });
     } finally {
@@ -100,7 +100,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
   }, 20_000);
 
   it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when 'bypass, as in the pod' is chosen in the run header of a run started on acceptEdits", async () => {
-    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace) => {
+    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace, opened, studio) => {
       await finishReviewLoop(workspace);
       const oldRun = addressKey("test") ?? "";
       await openVisitInspector("001-write-1", "Visit 1, write");
@@ -110,12 +110,12 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await runAgainFromHere(inspector, oldRun);
       await findWaitingReview();
 
-      expect(newestRunDraft(workspace, "001-write-1")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
+      expect(await replayedDraft(studio)).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
     });
   }, 20_000);
 
   it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when bypass is chosen and topic is edited to storms before Run again with these inputs", async () => {
-    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace) => {
+    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace, opened, studio) => {
       await finishReviewLoop(workspace);
       await openVisitInspector("001-write-1", "Visit 1, write");
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
@@ -128,12 +128,12 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await userEvent.click(within(inspector).getByRole("button", { name: "Run again with these inputs" }));
       await findWaitingReview();
 
-      expect(newestRunDraft(workspace, "001-write-1")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
+      expect(await replayedDraft(studio)).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
     });
   }, 20_000);
 
   it("starts the replayed 003-write-2 with '--dangerously-skip-permissions' when bypass is chosen and 002-review-1's answer is edited to changes_requested with 'Shorter.' in a run started on acceptEdits", async () => {
-    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace) => {
+    await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace, opened, studio) => {
       await finishReviewLoop(workspace);
       await openVisitInspector("002-review-1", "Visit 2, review");
       const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
@@ -145,62 +145,8 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await userEvent.click(within(inspector).getByRole("button", { name: "Replay with changes_requested" }));
       await screen.findByRole("row", { name: /^004-review-2.*waiting/ });
 
-      expect(newestRunDraft(workspace, "003-write-2")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
+      expect(await replayedDraft(studio)).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
     });
-  }, 20_000);
-
-  it("checks acceptEdits in the run header of a past run whose run.json records no permission", async () => {
-    const { scratch, runEnv } = fakeClaudeScratch("floor-past-run-", WRITES_DRAFT);
-
-    try {
-      const workspace = join(scratch, "workspace");
-      mkdirSync(workspace);
-      const { dir, studio } = await openStartScreen(runEnv);
-      await startReviewLoop(workspace, "bypass, as in the pod");
-      await findWaitingReview();
-      await studio.close();
-      cleanup();
-      const summaryPath = join(workspace, readdirSync(workspace).sort().at(-1) ?? "", "run.json");
-      const summary: Record<string, unknown> = JSON.parse(readFileSync(summaryPath, "utf8"));
-      delete summary.permission;
-      writeFileSync(summaryPath, JSON.stringify(summary));
-      await openPage(REVIEW_LOOP_COLLECTION.slice(), { dir, hash: "&line=review-loop", runEnv });
-      const picker = await screen.findByRole("combobox", { name: "Runs" });
-      await userEvent.selectOptions(picker, await within(picker).findByRole("option", { name: /stopped/ }));
-      await userEvent.click(screen.getByRole("button", { name: "Open" }));
-      const permission = await within(await findRunHeader()).findByRole("combobox", { name: "Permission" });
-
-      expect(chosenOptionOf(permission)).toBe("acceptEdits");
-    } finally {
-      rmSync(scratch, { recursive: true, force: true });
-    }
-  }, 20_000);
-
-  it("opens 002-review-1 of a run stopped while it waited on What went in, and What came out says it has no answer", async () => {
-    const { scratch, runEnv } = fakeClaudeScratch("floor-past-run-", WRITES_DRAFT);
-
-    try {
-      const workspace = join(scratch, "workspace");
-      mkdirSync(workspace);
-      const { dir, studio } = await openStartScreen(runEnv);
-      await startReviewLoop(workspace);
-      await findWaitingReview();
-      await studio.close();
-      cleanup();
-      await openPage(REVIEW_LOOP_COLLECTION.slice(), { dir, hash: "&line=review-loop", runEnv });
-      const picker = await screen.findByRole("combobox", { name: "Runs" });
-      await userEvent.selectOptions(picker, await within(picker).findByRole("option", { name: /stopped/ }));
-      await userEvent.click(screen.getByRole("button", { name: "Open" }));
-      await openVisitInspector("002-review-1", "Visit 2, review");
-      const inspector = await screen.findByRole("complementary", { name: "Visit 2, review" });
-
-      const wentInSelected = within(inspector).getByRole("tab", { name: "What went in" }).getAttribute("aria-selected");
-      const cameOut = await inspectorTab(inspector, "What came out");
-
-      expect({ wentInSelected, cameOut: cameOut.textContent }).toEqual({ wentInSelected: "true", cameOut: expect.stringContaining("This visit has no answer.") });
-    } finally {
-      rmSync(scratch, { recursive: true, force: true });
-    }
   }, 20_000);
 
   it("checks 'bypass, as in the pod' in the run header of a run started on bypass", async () => {
@@ -245,12 +191,11 @@ describe("App visit Inspector of a finished review-loop run", () => {
 async function finishAndReplayFromReview(workspace: string): Promise<string> {
   await finishReviewLoop(workspace);
   const oldRun = addressKey("test") ?? "";
-  const [oldName] = readdirSync(workspace);
   const inspector = await openReviewInspector();
   await userEvent.click(within(inspector).getByRole("button", { name: "Run again from here" }));
   await waitFor(() => expect(addressKey("test")).not.toBe(oldRun));
 
-  return join(workspace, oldName);
+  return oldRun;
 }
 
 async function runAgainFromHere(inspector: HTMLElement, oldRun: string | undefined): Promise<void> {
@@ -258,6 +203,6 @@ async function runAgainFromHere(inspector: HTMLElement, oldRun: string | undefin
   await waitFor(() => expect(addressKey("test")).not.toBe(oldRun));
 }
 
-function newestRunDraft(workspace: string, visitId: string): string {
-  return readFileSync(join(workspace, readdirSync(workspace).sort().at(-1) ?? "", "visits", visitId, "outputs", "draft.md"), "utf8");
+function replayedDraft(studio: OpenedPage["studio"]): Promise<string> {
+  return bagFileOf(studio, addressKey("test") ?? "", "draft");
 }

@@ -1,27 +1,41 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
+import type { ClaimedEvent } from "@re-cinq/floor-contracts";
+import { createFloorClient, serviceToken as asServiceToken, type FloorClient } from "@re-cinq/floor-client";
 import { WORKER_COLLECTION } from "../../../src/backend/collection-view.fixtures";
 import { isExecutable } from "../../../src/backend/host-cli";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { startStudio, type Studio } from "../../../src/backend/start-studio";
-import { startTestFloor } from "../../../src/backend/test-floor-server";
-import { createBlobStore } from "../../../src/test-floor/blob-store";
-import { createVisitTokens } from "../../../src/test-floor/visit-tokens";
+import { startEmbeddedAgents } from "../../../src/backend/embedded-agents";
+import { startEmbeddedFloor } from "../../../src/backend/embedded-floor";
+import { vacantPort } from "../../../src/backend/embedded-floor.fixtures";
+import { STORE_FOLDER } from "../../../src/backend/store-folder";
 import App from "./App";
 
 export const running: Studio[] = [];
 const TOKEN_BYTES = 16;
-const floorClosers: (() => Promise<void>)[] = [];
+const floorClosers = new Map<Studio, () => Promise<void>>();
+const HOST_PATH = process.env.PATH;
 
 export async function closeStudios(): Promise<void> {
-  await Promise.all([...running.splice(0).map((studio) => studio.close()), ...floorClosers.splice(0).map((close) => close())]);
+  await Promise.all(running.splice(0).map(closeStudio));
+  process.env.PATH = HOST_PATH;
   window.location.hash = "";
 }
+
+/** One studio closed with the embedded floor and agents beside it, as the studio command closes them; its state folder keeps the run for a studio opened on it again. */
+export async function closeStudio(studio: Studio): Promise<void> {
+  const closeFloor = floorClosers.get(studio);
+
+  floorClosers.delete(studio);
+  await Promise.all([studio.close(), closeFloor?.()]);
+}
+
+/** The address of the studio's own old test floor, which nothing listens on: for a page whose test must not have the embedded floor write into the collection folder, or that drives the old queue. */
+export const OLD_TEST_FLOOR = { url: "http://127.0.0.1:4100", token: "tok-abc" };
 
 export interface OpenedPage {
   dir: string;
@@ -36,18 +50,17 @@ interface PageOptions {
   openFolder?: (path: string) => void;
   socketOf?: (studio: Studio) => string;
   watchDebounceMs?: number;
-  floor?: { url: string; token: string };
-  /** Serves the studio's own test floor on a free port, so a worker's post reaches a floor that answers. */
-  realFloor?: boolean;
+  /** The floor the studio serves instead of the embedded one; null serves none. */
+  floor?: { url: string; token: string } | null;
 }
 
 export async function openPage(files: CollectionFile[], options: PageOptions = {}): Promise<OpenedPage> {
   const dir = options.dir ?? collectionOnDisk(files);
-  const studio = await startStudio({ dir, port: 0, hostKeys: [], origins: [], runEnv: options.runEnv ?? { PATH: pathWithoutGh() }, openFolder: options.openFolder, watchDebounceMs: options.watchDebounceMs });
+  const runEnv = options.runEnv ?? { PATH: pathWithoutGh() };
+  const studio = await startStudio({ dir, port: 0, hostKeys: [], origins: [], runEnv, openFolder: options.openFolder, watchDebounceMs: options.watchDebounceMs });
 
   running.push(studio);
-  if (options.floor) await studio.serveFloor({ ...options.floor, onWarning: () => undefined });
-  if (options.realFloor) await serveRealFloor(studio);
+  await serveFloorOf(studio, dir, options.floor, runEnv.PATH);
   window.location.hash = hashOf(studio, options);
   render(<App />);
 
@@ -59,16 +72,54 @@ function pathWithoutGh(): string {
   return (process.env.PATH ?? "").split(delimiter).filter((directory) => !isExecutable(join(directory, "gh"))).join(delimiter);
 }
 
-async function serveRealFloor(studio: Studio): Promise<void> {
-  const token = "tok-real";
-  const blobsDir = mkdtempSync(join(tmpdir(), "floor-page-blobs-"));
-  const floor = await startTestFloor({ port: 0, token, queue: studio.testFloor, visits: studio.floorVisits, tokens: createVisitTokens(() => randomBytes(TOKEN_BYTES).toString("hex")), blobs: createBlobStore(blobsDir), dispatchChanged: studio.dispatchChanged, reportFromWorker: studio.reportFromWorker, startFromVisit: studio.startFromVisit });
+async function serveFloorOf(studio: Studio, dir: string, given: PageOptions["floor"], agentPath: string | undefined): Promise<void> {
+  if (given === null) return;
+  if (given) return studio.serveFloor({ ...given, onWarning: () => undefined });
 
-  await studio.serveFloor({ url: floor.url, token, onWarning: () => undefined });
-  floorClosers.push(async () => {
-    await floor.close();
-    rmSync(blobsDir, { recursive: true, force: true });
+  return serveEmbeddedFloor(studio, dir, agentPath ?? pathWithoutGh());
+}
+
+/** The real embedded floor and its local agents, as the studio command starts them. */
+async function serveEmbeddedFloor(studio: Studio, dir: string, agentPath: string): Promise<void> {
+  process.env.PATH = agentPath;
+  const stateFolder = join(dir, STORE_FOLDER);
+  const serviceToken = "tok-embedded";
+  const onWarning = (): void => undefined;
+  const floor = await startEmbeddedFloor({ stateFolder, port: await vacantPort(), serviceToken, visitTokenSecret: randomBytes(TOKEN_BYTES).toString("hex"), onWarning });
+  const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, picksOfRun: studio.picksOfRun, onWarning });
+
+  await studio.serveFloor({ url: floor.url, token: serviceToken, embedded: true, onWarning });
+  floorsOf.set(studio, createFloorClient({ url: floor.url, token: asServiceToken(serviceToken) }));
+  floorAddresses.set(studio, { url: floor.url, token: serviceToken });
+  floorClosers.set(studio, async () => {
+    await agents.stop();
+    await floor.stop();
   });
+}
+
+const floorsOf = new WeakMap<Studio, FloorClient>();
+const CLAIM_TIMEOUT_MS = 5000;
+const floorAddresses =new WeakMap<Studio, { url: string; token: string }>();
+
+export async function claimOnFloor(studio: Studio, tag: string, workerId: string): Promise<ClaimedEvent[]> {
+  const address = floorAddresses.get(studio);
+  if (!address) throw new Error("this page serves no embedded floor");
+  const response = await fetch(`${address.url}/events/claim`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${address.token}`, "content-type": "application/json", "x-worker-id": workerId },
+    body: JSON.stringify({ tags: [tag], limit: 10 }),
+    signal: AbortSignal.timeout(CLAIM_TIMEOUT_MS),
+  });
+
+  return (await response.json()) as ClaimedEvent[];
+}
+
+/** The client of the embedded floor a page's studio serves, to read what the page's actions left on it. */
+export function floorOf(studio: Studio): FloorClient {
+  const floor = floorsOf.get(studio);
+  if (!floor) throw new Error("this page serves no embedded floor");
+
+  return floor;
 }
 
 function hashOf(studio: Studio, options: PageOptions): string {

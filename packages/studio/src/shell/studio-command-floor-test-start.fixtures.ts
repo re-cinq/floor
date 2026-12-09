@@ -7,7 +7,7 @@ import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { call } from "../backend/embedded-floor.fixtures.js";
 import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
-import { DIGEST_SERVICE_COLLECTION, GREET_COLLECTION, NOTES_SERVICE_COLLECTION, SERVICE_LINE_COLLECTION } from "../backend/test-run.fixtures.js";
+import { DIGEST_SERVICE_COLLECTION, GREET_COLLECTION, NOTES_SERVICE_COLLECTION, SERVICE_LINE_COLLECTION, withTicketArg } from "../backend/test-run.fixtures.js";
 import { recordingClient } from "./studio-command.fixtures.js";
 import { printedFloor, startedEmbedded } from "./studio-command-embedded-floor.fixtures.js";
 
@@ -18,7 +18,6 @@ export const emptyWorkspace = (): string => mkdtempSync(join(tmpdir(), "floor-st
 
 export const foldersIn = (workspace: string): string[] => readdirSync(workspace);
 
-const withTicketArg = (text: string): string => text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n");
 const withDigestEnum = (text: string): string =>
   text.replace("      - name: digest\n        kind: value\n  publisher:", "      - name: digest\n        kind: value\n        enum: [abc, def]\n  publisher:");
 

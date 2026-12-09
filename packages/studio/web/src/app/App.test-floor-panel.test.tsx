@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { REVIEW_LOOP_COLLECTION, SERVICE_LINE_COLLECTION } from "../../../src/backend/test-run.fixtures";
-import { closeStudios, openPage } from "./app-page.fixtures";
+import { closeStudios, OLD_TEST_FLOOR, openPage } from "./app-page.fixtures";
 import { startSocketRelay, untilRelayed } from "./socket-relay.fixtures";
 
 afterEach(closeStudios);
@@ -74,18 +74,18 @@ ${serviceStation("A worker of yours announces the build.")}`;
 const SHARED_STATION_COLLECTION: readonly CollectionFile[] = [{ path: "shared-line/assembly-line.yaml", text: SHARED_STATION_LINE }];
 
 describe("App test locally start screen of a line with a service station", () => {
-  it("shows the exports of FLOOR_API_URL http://127.0.0.1:4100 and FLOOR_SERVICE_TOKEN tok-abc once the floor answers", async () => {
-    await openPage([...SERVICE_LINE_COLLECTION], { hash: "&line=service-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+  it("shows the exports of the embedded floor's FLOOR_API_URL and FLOOR_SERVICE_TOKEN tok-embedded once the floor answers", async () => {
+    await openPage([...SERVICE_LINE_COLLECTION], { hash: "&line=service-line&test=new" });
 
     const lines = await Promise.all([screen.findByText(/export FLOOR_API_URL=/), screen.findByText(/export FLOOR_SERVICE_TOKEN=/)]);
 
-    expect(lines.map((line) => line.textContent)).toEqual(["export FLOOR_API_URL=http://127.0.0.1:4100", "export FLOOR_SERVICE_TOKEN=tok-abc"]);
+    expect(lines.map((line) => line.textContent)).toEqual([expect.stringMatching(/^export FLOOR_API_URL=http:\/\/127\.0\.0\.1:\d+$/), "export FLOOR_SERVICE_TOKEN=tok-embedded"]);
   });
 });
 
 describe("App test locally start screen of a line with two nodes on builder, an approver and a notifier", () => {
   it("lists station:builder and station:notifier once each as the tags to claim", async () => {
-    await openPage([...SHARED_STATION_COLLECTION], { hash: "&line=shared-line&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+    await openPage([...SHARED_STATION_COLLECTION], { hash: "&line=shared-line&test=new" });
     const panel = await screen.findByRole("region", { name: "Test floor" });
     await within(panel).findByText(/export FLOOR_API_URL=/);
 
@@ -95,7 +95,7 @@ describe("App test locally start screen of a line with two nodes on builder, an 
 
 describe("App test locally start screen of a line with a service station and no floor served", () => {
   it("shows the reason the test floor is not running in the Test floor panel", async () => {
-    await openPage([...SERVICE_LINE_COLLECTION], { hash: "&line=service-line&test=new" });
+    await openPage([...SERVICE_LINE_COLLECTION], { hash: "&line=service-line&test=new", floor: null });
     const panel = await screen.findByRole("region", { name: "Test floor" });
 
     expect((await within(panel).findByRole("alert")).textContent).toBe("the test floor is not running");
@@ -107,11 +107,11 @@ describe("App test locally start screen of a line with a service station, floor 
     const relay = await startSocketRelay();
 
     try {
-      const { studio } = await openPage([...SERVICE_LINE_COLLECTION], { hash: "&line=service-line&test=new", socketOf: relay.through });
+      const { studio } = await openPage([...SERVICE_LINE_COLLECTION], { hash: "&line=service-line&test=new", floor: null, socketOf: relay.through });
       const panel = await screen.findByRole("region", { name: "Test floor" });
       await within(panel).findByText("the test floor is not running");
 
-      await studio.serveFloor({ url: "http://127.0.0.1:4100", token: "tok-abc", onWarning: () => undefined });
+      await studio.serveFloor({ ...OLD_TEST_FLOOR, onWarning: () => undefined });
       relay.cut();
       relay.mend();
       await untilRelayed(relay, 2);
@@ -130,7 +130,7 @@ describe("App test locally start screen of a line with a service station, floor 
 
 describe("App test locally start screen of a line without a service station", () => {
   it("shows no Test floor panel for review-loop although the floor is served", async () => {
-    await openPage([...REVIEW_LOOP_COLLECTION], { hash: "&line=review-loop&test=new", floor: { url: "http://127.0.0.1:4100", token: "tok-abc" } });
+    await openPage([...REVIEW_LOOP_COLLECTION], { hash: "&line=review-loop&test=new" });
     await screen.findByRole("table", { name: "Bag at start" });
 
     expect(screen.queryByRole("heading", { name: "Test floor" })).toBeNull();

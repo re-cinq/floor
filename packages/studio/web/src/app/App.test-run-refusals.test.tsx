@@ -14,7 +14,8 @@ async function refuseGoneVisitFolder(workspace: string): Promise<{ runFolder: st
   await startReviewLoop(workspace);
   await findWaitingReview();
   const [runName] = readdirSync(workspace);
-  const visitFolder = join(workspace, runName, "visits", "001-write-1");
+  const [visitName] = readdirSync(join(workspace, runName)).filter((name) => /^[0-9a-f-]{36}$/.test(name));
+  const visitFolder = join(workspace, runName, visitName);
   rmSync(visitFolder, { recursive: true });
   await userEvent.click(await screen.findByRole("button", { name: "Open visit folder 001-write-1" }));
   await screen.findByRole("alert");
