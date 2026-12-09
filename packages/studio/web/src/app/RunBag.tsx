@@ -1,5 +1,5 @@
 import styles from "./screens.module.css";
-import { ValueText } from "./ExternalLink";
+import ValueText from "./ValueText";
 import type { TestReadResult } from "@/socket/studio-connection";
 import { isBlobHash } from "@protocol";
 import { fileWording } from "./test-visit-wording";

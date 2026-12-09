@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
-import { ValueText } from "./ExternalLink";
+import ValueText from "./ValueText";
 import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTabs";
 import ReplayInputsForm from "./ReplayInputsForm";
 import AnswerForm from "./AnswerForm";
