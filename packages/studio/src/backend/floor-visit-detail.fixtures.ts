@@ -95,14 +95,14 @@ async function streamToSink(floor: EmbeddedFloor, visitId: string, lines: object
 
 export interface CountingRelay {
   url: string;
-  recordsReads: () => number;
+  turnPageReads: () => number;
   stop: () => Promise<void>;
 }
 
 export async function startCountingRelay(floorUrl: string): Promise<CountingRelay> {
-  let recordsReads = 0;
+  let turnPageReads = 0;
   const relay = createServer((request, response) => {
-    if (request.method === "GET" && /^\/station-runs\/[^/]+\/records/.test(request.url ?? "")) recordsReads += 1;
+    if (request.method === "GET" && /^\/station-runs\/[^/]+\/records\?.*kind=turn/.test(request.url ?? "")) turnPageReads += 1;
     void forwardGet(floorUrl, request, response);
   });
 
@@ -110,7 +110,7 @@ export async function startCountingRelay(floorUrl: string): Promise<CountingRela
 
   return {
     url: `http://127.0.0.1:${(relay.address() as AddressInfo).port}`,
-    recordsReads: () => recordsReads,
+    turnPageReads: () => turnPageReads,
     stop: () => new Promise<void>((closed) => relay.close(() => closed())),
   };
 }

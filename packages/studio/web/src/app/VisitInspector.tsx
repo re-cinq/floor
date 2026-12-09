@@ -19,8 +19,8 @@ import screensStyles from "./screens.module.css";
 import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
-import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf, givenMarkOf, type Mark } from "./test-visit-wording";
-import type { LineView } from "@protocol";
+import { runRelative, visitLabelOf, nextVisitOf, visitMetaOf, visitTitleOf, outcomeLineOf, givenMarkOf, fileWording, type Mark } from "./test-visit-wording";
+import { isBlobHash, type LineView } from "@protocol";
 
 type VisitRow = TestReadResult["visits"][number];
 
@@ -47,7 +47,7 @@ interface VisitInspectorProps {
 }
 
 export default function VisitInspector({ line, run, folder, visit, station, controls, visits, onSelectVisit, onClose, onRunAgain, answering }: VisitInspectorProps) {
-  const answer = useVisitAnswer(controls, run, visit?.id ?? "");
+  const answer = useVisitAnswer(controls, run, visit);
   const tabChoice = useTabChoice(visit, answering);
   if (!visit || !station || !answer) return null;
 
@@ -219,7 +219,7 @@ function tabsOf(detail: VisitDetail): InspectorTab[] {
 }
 
 function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSelectVisit }: { action: ReactNode; outcomeLine: string | undefined; error: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
-  const values = Object.entries(produced).map(([name, value]) => ({ name, value: runRelative(folder, value) }));
+  const values = Object.entries(produced).map(([name, value]) => ({ name, value: isBlobHash(value) ? fileWording() : runRelative(folder, value) }));
 
   const isUnanswered = allEmpty([outcomeLine, error, values.length, nextVisit, action]);
 
@@ -267,7 +267,9 @@ function GivenList({ given }: { given: VisitDetail["given"] }) {
 }
 
 function givenValueOf(text: string | undefined, ref: string, unreadable: string | undefined): string {
-  return unreadable === undefined ? (text ?? ref) : `unreadable: ${unreadable}`;
+  if (unreadable !== undefined) return `unreadable: ${unreadable}`;
+
+  return text ?? (isBlobHash(ref) ? fileWording() : ref);
 }
 
 function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean; mark?: Mark }> }) {

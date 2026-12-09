@@ -41,13 +41,13 @@ function endEvent(ending: ProcessEnding): LifecycleEvent {
   return { kind: "lifecycle", phase: "agent", status, exitCode: ending.exitCode };
 }
 
-function commandFor(brief: VisitBrief, settings: AgentSettings, options: RunPicks, folder: string): string[] {
+function commandFor(brief: VisitBrief, settings: AgentSettings, options: RunPicks, folder: string): { prompt: string; command: string[] } {
   const parameters = { ...runParameters(brief), ...promptParameters(brief.needs, brief.produces, folder) };
   const prompt = renderPrompt(settings.prompt, parameters);
 
   const writableFolders = checkoutsOfGitNeeds(brief.needs, options.checkoutOf);
 
-  return agentCommand({ vendor: vendorOf(settings.model ?? ""), settings, prompt, permission: options.permission, gitAndGh: options.gitAndGh, writableFolders });
+  return { prompt, command: agentCommand({ vendor: vendorOf(settings.model ?? ""), settings, prompt, permission: options.permission, gitAndGh: options.gitAndGh, writableFolders }) };
 }
 
 function checkoutsOfGitNeeds(needs: NeedSpec[], checkoutOf: LocalCliLauncherOptions["checkoutOf"]): string[] {
@@ -171,7 +171,7 @@ export class LocalCliLauncher implements AgentLauncher {
     if (!settings) throw new Error(`visit ${visitId} has no agent settings`);
     const picks = this.options.picksOfRun?.(brief.runId) ?? this.options;
     const folder = join(picks.root, visitId);
-    const command = commandFor(brief, settings, picks, folder);
+    const { prompt, command } = commandFor(brief, settings, picks, folder);
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));
@@ -181,11 +181,17 @@ export class LocalCliLauncher implements AgentLauncher {
       return post(initFailedEvent(initFailure));
     }
 
+    void post({ kind: "prompt", text: prompt });
+    this.start(command, { visitId, brief, visit, post, folder });
+  }
+
+  private start(command: string[], ended: EndedVisit): void {
+    const { visitId, post, folder } = ended;
     const cli = runProcess({ command, folder }, ({ stream, text }) => {
       const event = stream === "stdout" ? parseJson(text) : undefined;
       if (event) void post(event);
     });
-    const finished = cli.done.then((ending) => this.reportEnd({ visitId, brief, visit, post, folder }, ending));
+    const finished = cli.done.then((ending) => this.reportEnd(ended, ending));
     this.running.set(visitId, { cli, finished });
   }
 

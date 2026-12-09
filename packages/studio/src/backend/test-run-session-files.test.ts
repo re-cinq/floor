@@ -62,6 +62,31 @@ describe("report", () => {
     );
   }, 10_000);
 
+  it.each([{ picked: "sha256-xyz" }, { picked: `sha256-${"A".repeat(64)}` }, { picked: `sha256-${"a".repeat(63)}` }])(
+    "refuses annotated picked as $picked, which is not a blob hash, and leaves 002-review-1 open",
+    async ({ picked }) => {
+      await withTestRunSetup(
+        WRITES_DRAFT,
+        async (setup) => {
+          const session = await startReviewLoopOnTides(setup);
+
+          await session.idle();
+
+          expect(await refusalOf(session, "002-review-1", { outcome: "approved", produced: {}, files: { annotated: { picked } } })).toEqual({
+            visits: [
+              ["001-write-1", "success"],
+              ["002-review-1", null],
+            ],
+            status: "waiting",
+            refusal: `annotated: the picked file must be an absolute path, and ${JSON.stringify(picked)} is not`,
+          });
+        },
+        ANNOTATING_REVIEWER_COLLECTION,
+      );
+    },
+    10_000,
+  );
+
   it.each([{ name: "notes" }, { name: "review_feedback" }])(
     "refuses pasted contents for $name, which is not a file output of reviewer, and leaves 002-review-1 open",
     async ({ name }) => {

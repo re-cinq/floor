@@ -52,6 +52,7 @@ const DEFAULT_ANSWER = 202;
 
 export interface LauncherHarness {
   posts: FloorPost[];
+  sequence: unknown[];
   uploads: string[];
   servedBlobs: Map<string, string>;
   checkouts: Map<string, string>;
@@ -68,7 +69,10 @@ export interface LauncherHarness {
   tempDir: (prefix: string) => string;
   installFakeClaude: (cli?: FakeCli) => void;
   briefWith: (overrides?: Partial<VisitBrief>) => VisitBrief;
+  /** Everything posted, the leading prompt included. */
   bodies: () => unknown[];
+  /** What the CLI and its end posted: the posts after the leading prompt. */
+  cliBodies: () => unknown[];
   endPosted: (count?: number) => Promise<void>;
   endedAgents: () => Promise<EndedAgent[]>;
   useLauncher: (permission: LocalCliLauncherOptions["permission"]) => void;
@@ -116,7 +120,8 @@ function newRig(tempDirs: string[]): Rig {
     tempDir,
     installFakeClaude: (cli = {}) => installFakeCli(tempDir("launcher-bin-"), cli),
     briefWith: (overrides = {}) => briefFor(rig.floorUrl, overrides),
-    bodies: () => rig.posts.map((post) => post.body),
+    bodies: () => rig.sequence,
+    cliBodies: () => rig.posts.map((post) => post.body),
     endPosted: (count = 1) => waitForEndPost(rig, count),
     endedAgents: () => waitForEndedAgent(rig),
     useLauncher: (permission) => {
@@ -135,6 +140,7 @@ function newRig(tempDirs: string[]): Rig {
 function freshFloorState() {
   return {
     posts: [],
+    sequence: [],
     uploads: [],
     servedBlobs: new Map<string, string>(),
     checkouts: new Map<string, string>(),
@@ -161,6 +167,7 @@ function tempDirMaker(tempDirs: string[]): (prefix: string) => string {
 
 function resetRig(rig: Rig): void {
   rig.posts.length = 0;
+  rig.sequence.length = 0;
   rig.uploads.length = 0;
   rig.servedBlobs.clear();
   rig.checkouts.clear();
@@ -195,6 +202,8 @@ function recordSinkPost(rig: Rig, request: IncomingMessage, body: Buffer): { sta
   const visitId = /^\/station-runs\/([^/]+)\/sink$/.exec(request.url ?? "")?.[1] ?? "";
   const postsBefore = rig.posts.length;
   const posted: unknown = JSON.parse(body.toString("utf8"));
+  rig.sequence.push(posted);
+  if ((posted as { kind?: string }).kind === "prompt") return { status: DEFAULT_ANSWER, delayMs: 0 };
   rig.posts.push({ visitId, authorization: request.headers.authorization, body: posted });
 
   return isRefusedEvent(rig, posted) ? { status: 500, delayMs: 0 } : answerToPost(rig, postsBefore);

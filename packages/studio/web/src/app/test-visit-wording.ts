@@ -118,6 +118,10 @@ export function givenMarkOf({ missing, binary, cut, size = 0 }: { missing?: true
   return cut ? { text: `cut at 64 KiB of ${sizeWording(size)}` } : undefined;
 }
 
-function sizeWording(bytes: number): string {
+export function fileWording(size?: number): string {
+  return size === undefined ? "file" : `file · ${sizeWording(size)}`;
+}
+
+export function sizeWording(bytes: number): string {
   return bytes < BYTES_PER_KIB ? `${bytes} B` : `${Math.round(bytes / BYTES_PER_KIB)} KiB`;
 }

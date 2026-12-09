@@ -6,6 +6,7 @@ import type { StationBody } from "@re-cinq/floor-contracts";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { enforceAbsolute } from "./test-run-folder.js";
 import { leavesFolder } from "../run/run-preview.js";
+import { isBlobHash } from "../test-run/blob-hash.js";
 import type { SuppliedFile } from "../test-run/stand-in-report.js";
 
 export function enforcePickedFilesOnDisk(files: Readonly<Record<string, SuppliedFile>>): void {
@@ -13,6 +14,8 @@ export function enforcePickedFilesOnDisk(files: Readonly<Record<string, Supplied
     if (!("picked" in file)) continue;
 
     const { picked } = file;
+
+    if (isBlobHash(picked)) continue;
 
     enforceAbsolute(picked, `${name}: the picked file`);
     const stats = statSync(picked, { throwIfNoEntry: false });
@@ -24,6 +27,8 @@ export function enforcePickedFilesOnDisk(files: Readonly<Record<string, Supplied
 
 export function enforceNeedFilesOnDisk(files: Readonly<Record<string, string>>): void {
   for (const [name, path] of Object.entries(files)) {
+    if (isBlobHash(path)) continue;
+
     enforce(statSync(path, { throwIfNoEntry: false })?.isFile(), `${name}: the file ${path} is not on disk`);
   }
 }

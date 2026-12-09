@@ -10,7 +10,7 @@ import { callsOf, dispatchOf, fakeFloor, type FakeFloor } from "./testing.js";
 
 describe("runLocalAgents", () => {
   const harness = useLauncherHarness();
-  const { bodies, briefWith, endPosted, installFakeClaude, pidOf } = harness;
+  const { cliBodies: bodies, briefWith, endPosted, installFakeClaude, pidOf } = harness;
 
   const settingsWith = (overrides: Partial<LocalAgentsSettings> = {}): LocalAgentsSettings => ({
     floorUrl: harness.floorUrl,

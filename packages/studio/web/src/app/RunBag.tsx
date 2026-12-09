@@ -1,6 +1,8 @@
 import styles from "./screens.module.css";
 import { ValueText } from "./ExternalLink";
 import type { TestReadResult } from "@/socket/studio-connection";
+import { isBlobHash } from "@protocol";
+import { fileWording } from "./test-visit-wording";
 
 export function RunBag({ state }: { state: TestReadResult | undefined }) {
   const bag = state?.bag;
@@ -19,11 +21,11 @@ export function RunBag({ state }: { state: TestReadResult | undefined }) {
         </tr>
       </thead>
       <tbody>
-        {bag.map(({ name, kind, ref, by }) => (
+        {bag.map(({ name, kind, ref, by, size }) => (
           <tr key={name}>
             <td>{name}</td>
             <td>{kind}</td>
-            <td><ValueText value={ref} /></td>
+            <td>{isBlobHash(ref) ? fileWording(size) : <ValueText value={ref} />}</td>
             <td>{visitName(by)}</td>
           </tr>
         ))}
