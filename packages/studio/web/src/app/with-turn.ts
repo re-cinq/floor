@@ -13,5 +13,5 @@ const isNewer = (turn: TestTurnFrame, answer: DetailAnswer): boolean => turn.seq
 export function withTurn(answer: VisitAnswer | undefined, run: string, turn: TestTurnFrame): VisitAnswer | undefined {
   if (!isDetail(answer) || !isTurnOfVisit(turn, run, answer) || !isNewer(turn, answer)) return answer;
 
-  return { ...answer, detail: { ...answer.detail, transcript: [...(answer.detail.transcript ?? []), JSON.parse(turn.line)], lastTurnSeq: turn.seq } };
+  return { ...answer, detail: { ...answer.detail, transcript: [...(answer.detail.transcript ?? []), { stream: "stdout", text: turn.line }], lastTurnSeq: turn.seq } };
 }

@@ -41,8 +41,9 @@ describe("useVisitAnswer", () => {
   });
 
   it("appends a pushed turn with a higher seq and skips a replayed one", async () => {
-    const first = { stream: "stdout" as const, text: "first turn" };
-    const second = { stream: "stdout" as const, text: "second turn" };
+    const eventOf = (text: string) => JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text }] } });
+    const first = { stream: "stdout" as const, text: eventOf("first turn") };
+    const second = { stream: "stdout" as const, text: eventOf("second turn") };
     let push: (frame: { run: string; visit: string; seq: number; line: string }) => void = () => undefined;
     const controls = {
       ...controlsReading(() => Promise.resolve({ visit: "v1", given: [], answerActions: [], transcript: [first], lastTurnSeq: 1 })),
@@ -64,9 +65,9 @@ describe("useVisitAnswer", () => {
       return answer && "detail" in answer ? answer.detail.transcript : undefined;
     };
 
-    act(() => push({ run: "r1", visit: "v1", seq: 1, line: JSON.stringify(first) }));
+    act(() => push({ run: "r1", visit: "v1", seq: 1, line: first.text }));
     const afterReplay = transcriptNow();
-    act(() => push({ run: "r1", visit: "v1", seq: 2, line: JSON.stringify(second) }));
+    act(() => push({ run: "r1", visit: "v1", seq: 2, line: second.text }));
 
     expect({ afterReplay, afterNewTurn: transcriptNow() }).toEqual({ afterReplay: [first], afterNewTurn: [first, second] });
   });
