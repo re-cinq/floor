@@ -11,5 +11,5 @@ export default defineConfig({
     },
   },
   // Each page test starts a backend and fake agent processes of its own, and each worker uses more than one core, so half the cores keeps the machine from being oversubscribed.
-  test: { setupFiles: ["./web/vitest.setup.ts"], environment: "node", testTimeout: 20000, maxWorkers: "50%", include: ["src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}"] },
+  test: { setupFiles: ["./web/vitest.setup.ts"], environment: "node", testTimeout: 20000, globalSetup: ["../../scripts/test-tmpdir.mjs"], maxWorkers: "50%", include: ["src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}"] },
 });
