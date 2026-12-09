@@ -12,6 +12,7 @@ import { pageUrl } from "./page-url.js";
 import { startPageServer } from "./static-files.js";
 
 const TOKEN_BYTES = 32;
+const MINIMUM_TOKEN_LENGTH = 32;
 
 export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--origin <url>]... [--no-open]
 
@@ -67,9 +68,14 @@ function refused(shell: Shell, exitCode: number, ...lines: string[]): Outcome {
 
 async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   const dir = resolve(given.dir);
+
+  const token = process.env.FLOOR_STUDIO_TOKEN;
+
+  if (token !== undefined && token.length < MINIMUM_TOKEN_LENGTH) throw new Error(`FLOOR_STUDIO_TOKEN must be at least ${MINIMUM_TOKEN_LENGTH} characters`);
+
   const page = await startPageServer(shell.pageDir);
   // Only the page's own origin may use the socket, whether the browser shows it as 127.0.0.1 or localhost.
-  const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost"), ...given.origins] }).catch(closing(page));
+  const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, token, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost"), ...given.origins] }).catch(closing(page));
   const floorEnv = await floorEnvFor(dir, { port: given.floorPort || undefined, freePort: freeLoopbackPort }).catch(closing(page, studio));
   const floor = await startedEmbeddedFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
 
