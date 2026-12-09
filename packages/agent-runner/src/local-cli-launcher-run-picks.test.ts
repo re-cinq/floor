@@ -138,4 +138,40 @@ describe("LocalCliLauncher with picks of a run", () => {
 
     expect({ runA: await linkOf(join(rootA, "a1", "repo")), runB: await linkOf(join(rootB, "b1", "repo")) }).toEqual({ runA: checkoutA, runB: checkoutB });
   });
+
+  const answeredHereWrite1 = (): { pickedRoot: string; launcher: LocalCliLauncher } => {
+    installFakeClaude({ printsWhatItSaw: true });
+    const pickedRoot = tempDir("picked-root-");
+    const picksOfRun = knowing({ "run-a": picksWith({ root: pickedRoot, answeredHere: { nodeId: "write", iteration: 1 } }) });
+    const launcher = launcherWith({ picksOfRun });
+
+    return { pickedRoot, launcher };
+  };
+
+  it("starts no agent and makes no visit folder for write iteration 1 when its run picks answeredHere write iteration 1", async () => {
+    const { pickedRoot, launcher } = answeredHereWrite1();
+
+    await launcher.launch("a1", briefWith({ visitId: "a1", runId: "run-a", nodeId: "write", iteration: 1 }));
+    await pause(300);
+
+    expect({ pickedRootEntries: readdirSync(pickedRoot), posts: harness.bodies() }).toEqual({ pickedRootEntries: [], posts: [] });
+  });
+
+  it("launches write iteration 2 when its run picks answeredHere write iteration 1", async () => {
+    const { pickedRoot, launcher } = answeredHereWrite1();
+
+    await launcher.launch("a2", briefWith({ visitId: "a2", runId: "run-a", nodeId: "write", iteration: 2 }));
+    await endPosted();
+
+    expect(readdirSync(pickedRoot)).toEqual(["a2"]);
+  });
+
+  it("launches read when its run picks answeredHere write iteration 1", async () => {
+    const { pickedRoot, launcher } = answeredHereWrite1();
+
+    await launcher.launch("a1", briefWith({ visitId: "a1", runId: "run-a", nodeId: "read", iteration: 1 }));
+    await endPosted();
+
+    expect(readdirSync(pickedRoot)).toEqual(["a1"]);
+  });
 });

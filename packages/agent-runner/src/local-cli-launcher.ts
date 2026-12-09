@@ -16,6 +16,12 @@ export interface RunPicks {
   gitAndGh: boolean;
   /** The local checkout of a repository; the launcher links it and never clones. */
   checkoutOf: (repoUrl: string) => string | undefined;
+  /** The one visit of the run its owner answers itself, so no agent runs for it. */
+  answeredHere?: { nodeId: string; iteration: number };
+}
+
+function isAnsweredHere({ answeredHere }: RunPicks, brief: VisitBrief): boolean {
+  return answeredHere?.nodeId === brief.nodeId && answeredHere.iteration === brief.iteration;
 }
 
 export interface LocalCliLauncherOptions extends RunPicks {
@@ -194,9 +200,10 @@ export class LocalCliLauncher implements AgentLauncher {
   constructor(private readonly options: LocalCliLauncherOptions) {}
 
   async launch(visitId: string, brief: VisitBrief): Promise<void> {
+    const picks = this.options.picksOfRun?.(brief.runId) ?? this.options;
+    if (isAnsweredHere(picks, brief)) return;
     const { settings } = brief;
     if (!settings) throw new Error(`visit ${visitId} has no agent settings`);
-    const picks = this.options.picksOfRun?.(brief.runId) ?? this.options;
     const folder = join(picks.root, visitId);
     const { prompt, command } = commandFor(brief, settings, picks, folder);
     await mkdir(folder, { recursive: true });

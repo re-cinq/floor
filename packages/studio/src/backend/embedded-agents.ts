@@ -10,6 +10,8 @@ export interface RunPicks {
   checkoutOf: (repoUrl: string) => string | undefined;
   /** The folders checkoutOf answers from, by repo url. */
   checkouts: Record<string, string>;
+  /** The one visit of the run its owner answers itself, so no agent runs for it. */
+  answeredHere?: { nodeId: string; iteration: number };
 }
 
 export interface EmbeddedAgentsOptions {
