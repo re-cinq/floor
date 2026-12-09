@@ -155,7 +155,7 @@ async function followedStart(context: StudioContext, floor: FloorConnection, sta
 export function followStartedRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, permission, gitAndGh, checkouts, answering, replaying }: FollowedStart): Promise<void> {
   context.picks.set(runId, { root: folder, permission, gitAndGh, checkouts, checkoutOf: (url) => checkouts[url] });
 
-  return followFloorRun(context, floor, { runId, startedAt, line, folder, answering, replaying });
+  return followFloorRun(context, floor, { runId, startedAt, line, folder, permission, answering, replaying });
 }
 
 function removingFolder(folder: string): (cause: Error) => Promise<never> {
@@ -165,10 +165,10 @@ function removingFolder(folder: string): (cause: Error) => Promise<never> {
   };
 }
 
-function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, answering, replaying }: { runId: string; startedAt: string; line: TestLine; folder: string; answering?: Answering; replaying?: Replaying }): Promise<void> {
+function followFloorRun(context: StudioContext, floor: FloorConnection, { runId, startedAt, line, folder, permission, answering, replaying }: { runId: string; startedAt: string; line: TestLine; folder: string; permission: Permission; answering?: Answering; replaying?: Replaying }): Promise<void> {
   let pending = answering;
 
-  const afterCopied = (state: TestRunState): TestRunState => (replaying ? { ...state, replayOf: replaying.replayOf, visits: [...replaying.copied, ...state.visits] } : state);
+  const afterCopied = (state: TestRunState): TestRunState => ({ ...state, permission, ...(replaying ? { replayOf: replaying.replayOf, visits: [...replaying.copied, ...state.visits] } : {}) });
 
   const reportAnswerOnFirstOpenVisit = (state: TestRunState): void => {
     const open = pending && state.visits.find(({ nodeId, report }) => nodeId === pending?.nodeId && report === null);

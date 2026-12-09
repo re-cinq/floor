@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { floorRunStateOf } from "./floor-run-state.js";
 import { FOLDER, runView, visitView } from "./floor-run-state.fixtures.js";
@@ -166,6 +167,12 @@ describe("floorRunStateOf", () => {
     expect(costFields).toStrictEqual([{ costUsd: 0.0421, agentDurationMs: 8400 }, {}]);
   });
 
+  it("gives the agent visit at write the folder of its id inside the run folder", () => {
+    const visits = [visitView({ id: "9c1e4f0a-0000-4000-8000-000000000001" })];
+
+    expect(floorRunStateOf({ ...givenOf, visits }).visits).toMatchObject([{ folder: join(FOLDER, "9c1e4f0a-0000-4000-8000-000000000001") }]);
+  });
+
   it("runs with no visits and no actions when nothing is open yet", () => {
     expect(floorRunStateOf(givenOf)).toEqual({
       folder: FOLDER,
@@ -226,7 +233,7 @@ describe("floorRunStateOf", () => {
       status: "settled",
       ending: { outcome: "finished" },
       visits: [
-        { id: "0001-write-1", floorVisitId: "0001-write-1", label: "001-write-1", nodeId: "write", iteration: 1, station: "draft-writer", kind: "agent", needs: {}, report: writeReported.report, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
+        { id: "0001-write-1", floorVisitId: "0001-write-1", label: "001-write-1", nodeId: "write", iteration: 1, station: "draft-writer", kind: "agent", folder: join(FOLDER, "0001-write-1"), needs: {}, report: writeReported.report, openedAt: "2026-12-05T10:00:01.000Z", reportedAt: writeFinishedAt },
         { id: "0002-review-1", floorVisitId: "0002-review-1", label: "002-review-1", nodeId: "review", iteration: 1, station: "reviewer", kind: "stand-in", needs: {}, report: { outcome: "approved" }, openedAt: "2026-12-05T10:00:10.000Z", reportedAt: "2026-12-05T10:00:20.000Z" },
       ],
       actions: {},
