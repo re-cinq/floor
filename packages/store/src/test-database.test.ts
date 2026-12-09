@@ -147,6 +147,12 @@ describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LO
     await teardown();
     expect(afterStart).toEqual([unsignalledName]);
   });
+
+  it("start refuses the suite e2e, whose databases its teardown would never match", async () => {
+    await expect(testDatabasesSetup("e2e")).rejects.toThrow(
+      new Error('the test suite "e2e" is not lowercase letters only, so its databases could never be dropped'),
+    );
+  });
 });
 
 const BACKEND_EXIT_TIMEOUT_MS = 2_000;

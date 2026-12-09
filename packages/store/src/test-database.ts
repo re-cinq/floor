@@ -1,10 +1,12 @@
 // The database the test suites run against: never the one a floor is running on, since every suite truncates its tables between tests.
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import postgres from "pg";
 import { createPool, migrate } from "./pg.js";
 
 const HOST_HASH_LENGTH = 8;
+const SUITE_PATTERN = "[a-z]+";
 const DEFAULT_TEST_DATABASE_URL = "postgres://postgres:floor@localhost:5433/floor_test";
 
 export function testDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
@@ -29,6 +31,7 @@ export function staleTestDatabases(names: string[], base: string, host: string, 
 
 /** Vitest globalSetup body: names this run, sweeps the databases of crashed runs on this host, and returns the teardown that drops this run's. */
 export async function testDatabasesSetup(suite: string): Promise<() => Promise<void>> {
+  enforce(new RegExp(`^${SUITE_PATTERN}$`).test(suite), `the test suite "${suite}" is not lowercase letters only, so its databases could never be dropped`);
   const host = thisHostHash();
 
   process.env.FLOOR_TEST_SUITE = suite;
@@ -109,7 +112,7 @@ function baseDatabaseUrl(env: NodeJS.ProcessEnv): URL {
 }
 
 function runPid(name: string, base: string, host: string): number | undefined {
-  const match = new RegExp(`^${base}_[a-z]+_h${host}_r(\\d+)_w\\d+$`).exec(name);
+  const match = new RegExp(`^${base}_${SUITE_PATTERN}_h${host}_r(\\d+)_w\\d+$`).exec(name);
 
   return match ? Number(match[1]) : undefined;
 }
