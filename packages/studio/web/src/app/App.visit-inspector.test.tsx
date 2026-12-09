@@ -124,14 +124,24 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("shows the produced draft as file under What came out when Visit 1, write is open", async () => {
+  it("shows the produced draft text A draft about tides. under What came out when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
       const cameOut = await inspectorTab(inspector, "What came out");
       expect({
         name: within(cameOut).getByRole("term").textContent,
-        value: within(cameOut).getByRole("definition").textContent,
-      }).toEqual({ name: "draft", value: "file" });
+        value: (await within(cameOut).findByText("A draft about tides.")).textContent,
+      }).toEqual({ name: "draft", value: expect.stringMatching(/^A draft about tides\.\n\s*Open file$/) });
+    });
+  }, 20_000);
+
+  it("opens the file <run folder>/.../draft.md when Open file is clicked on the draft under What came out of Visit 1, write", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace, opened) => {
+      const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
+      const cameOut = await inspectorTab(inspector, "What came out");
+      await userEvent.click(await within(cameOut).findByRole("button", { name: "Open file" }));
+
+      expect(await openedFolders(opened)).toEqual([expect.stringMatching(new RegExp(`^${workspace}/review-loop-\\d{8}-\\d{6}/.*/draft\\.md$`))]);
     });
   }, 20_000);
 

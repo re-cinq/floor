@@ -1,5 +1,5 @@
 // The requests that start, answer for, cancel and read a local test run of a whole line; its `test.changed` frames come from the session.
-import { readdir, realpath } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
@@ -39,6 +39,7 @@ export type TestReadRequest = Extract<Request, { type: "test.read" }>;
 export type TestVisitRequest = Extract<Request, { type: "test.visit" }>;
 export type TestPreviewRequest = Extract<Request, { type: "test.preview" }>;
 export type FolderOpenRequest = Extract<Request, { type: "folder.open" }>;
+export type FileOpenRequest = Extract<Request, { type: "file.open" }>;
 export type FolderListRequest = Extract<Request, { type: "folder.list" }>;
 export type TestEventRequest = Extract<Request, { type: "test.event" }>;
 
@@ -164,7 +165,7 @@ export const testVisitHandler: Handler<TestVisitRequest> = {
 
 // The embedded floor holds the visit; the line is the collection's, which is what that floor was started from.
 async function floorVisitDetail({ collectionDir }: StudioContext, { floor }: FollowedFloorRun, state: TestRunState, { run, visit }: { run: string; visit: string }): Promise<VisitDetail> {
-  return readFloorVisitDetail(floor, { runId: run, visitId: visit, line: await readTestLine(collectionDir, state.lineId) });
+  return readFloorVisitDetail(floor, { runId: run, visitId: visit, line: await readTestLine(collectionDir, state.lineId), runFolder: state.folder });
 }
 
 async function pastVisitDetail(state: TestRunState, visit: string, nodeId: string): Promise<VisitDetail> {
@@ -233,12 +234,29 @@ export const folderOpenHandler: Handler<FolderOpenRequest> = {
     const runFolder = await runFolderOf(context, path);
 
     enforce(runFolder, `${path} is not inside a test run's folder`);
-    await enforceRealFolderInside(runFolder, path);
+    await enforceRealInside(runFolder, path, isFolder, "a folder");
     context.openFolder(path);
 
     return { opened: path };
   },
 };
+
+export const fileOpenHandler: Handler<FileOpenRequest> = {
+  type: "file.open",
+  handle: async (context, { path }) => {
+    const runFolder = await runFolderOf(context, path);
+
+    enforce(runFolder, `${path} is not inside a test run's folder`);
+    await enforceRealInside(runFolder, path, isFile, "a file");
+    context.openFolder(path);
+
+    return { opened: path };
+  },
+};
+
+async function isFile(path: string): Promise<boolean> {
+  return (await stat(path)).isFile();
+}
 
 async function runFolderOf({ floorRuns, collectionDir }: StudioContext, path: string): Promise<string | undefined> {
   const followedFolders = [...floorRuns.values()].map(({ state }) => state.folder);
@@ -247,12 +265,12 @@ async function runFolderOf({ floorRuns, collectionDir }: StudioContext, path: st
   return [...followedFolders, ...pastFolders].find((folder) => isInside(folder, path));
 }
 
-async function enforceRealFolderInside(runFolder: string, path: string): Promise<void> {
+async function enforceRealInside(runFolder: string, path: string, isKind: (path: string) => Promise<boolean>, kindName: string): Promise<void> {
   const realPath = await realpath(path).catch(() => undefined);
 
-  enforce(realPath, `${path} is not a folder`);
+  enforce(realPath, `${path} is not ${kindName}`);
   enforce(isInside(await realpath(runFolder), realPath), `${path} is not inside a test run's folder`);
-  enforce(await isFolder(realPath), `${path} is not a folder`);
+  enforce(await isKind(realPath), `${path} is not ${kindName}`);
 }
 
 function isInside(folder: string, path: string): boolean {

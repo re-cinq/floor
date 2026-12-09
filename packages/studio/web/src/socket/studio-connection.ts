@@ -226,6 +226,11 @@ export class StudioConnection {
     return this.request("folder.open", { path });
   }
 
+  /** Asks the backend to open a file inside a test run's folder. */
+  openFile(path: string): Promise<unknown> {
+    return this.request("file.open", { path });
+  }
+
   /** Asks the backend to start a run of one station. */
   startRun(fields: StartFields): Promise<RunStartResult> {
     return this.ask("run.start", fields);

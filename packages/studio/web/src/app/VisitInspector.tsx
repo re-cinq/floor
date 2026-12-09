@@ -21,7 +21,7 @@ import type { TestReadResult, VisitDetail } from "@/socket/studio-connection";
 import type { TestRunControls } from "./use-test-run";
 import { useVisitAnswer, type VisitAnswer } from "./use-visit-answer";
 import { runRelative, visitLabelOf, nextVisitOf, visitFactsOf, visitTitleOf, outcomeLineOf, givenMarkOf, fileWording, type Mark, type VisitFacts } from "./test-visit-wording";
-import { isBlobHash, type LineView } from "@protocol";
+import { isBlobHash, type LineView, type ProducedFile } from "@protocol";
 
 type VisitRow = TestReadResult["visits"][number];
 
@@ -109,7 +109,7 @@ function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeL
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
   const wentIn = <WentIn detail={answer.detail} replayInputs={replayInputsOf(visit, onRunAgain, controls)} onFloor={visit.floorVisitId !== undefined} />;
-  const cameOut = <OutcomePane line={line} run={run} controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
+  const cameOut = <OutcomePane line={line} run={run} controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} openFile={controls?.openFile} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} storedFiles={answer.detail.produced ?? []} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
 
   return (
     <div className={styles.visitTabs}>
@@ -241,8 +241,23 @@ function CutNotice({ limit, remainder }: { limit: string; remainder: string }) {
   return <p>{`Cut at ${limit}; ${remainder}.`}</p>;
 }
 
-function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSelectVisit }: { action: ReactNode; outcomeLine: string | undefined; error: string | undefined; produced: Readonly<Record<string, string>>; folder: string | undefined; nextVisit: VisitRow | undefined; onSelectVisit: (visit: string) => void }) {
-  const values = Object.entries(produced).map(([name, value]) => ({ name, value: isBlobHash(value) ? fileWording() : runRelative(folder, value) }));
+interface ProducedSource {
+  produced: Readonly<Record<string, string>>;
+  storedFiles: readonly ProducedFile[];
+  folder: string | undefined;
+  openFile: TestRunControls["openFile"] | undefined;
+}
+
+interface CameOutProps extends ProducedSource {
+  action: ReactNode;
+  outcomeLine: string | undefined;
+  error: string | undefined;
+  nextVisit: VisitRow | undefined;
+  onSelectVisit: (visit: string) => void;
+}
+
+function CameOut({ action, outcomeLine, error, nextVisit, onSelectVisit, ...source }: CameOutProps) {
+  const values = producedRowsOf(source);
 
   const isUnanswered = allEmpty([outcomeLine, error, values.length, nextVisit, action]);
 
@@ -256,6 +271,21 @@ function CameOut({ action, outcomeLine, error, produced, folder, nextVisit, onSe
       {isUnanswered && <p>This visit has no answer.</p>}
     </>
   );
+}
+
+function producedRowsOf({ produced, storedFiles, folder, openFile }: ProducedSource) {
+  return Object.entries(produced).map(([name, value]) => {
+    const stored = isBlobHash(value) ? storedFiles.find((file) => file.name === name) : undefined;
+
+    return stored ? storedRowOf(stored, openFile) : { name, value: isBlobHash(value) ? fileWording() : runRelative(folder, value) };
+  });
+}
+
+function storedRowOf(stored: ProducedFile, openFile: TestRunControls["openFile"] | undefined) {
+  const { path } = stored;
+  const open = stored.found && path !== undefined && openFile ? () => openFile(path) : undefined;
+
+  return { ...fileRowOf({ ...stored, kind: "file", ...(!stored.found && { missing: true as const }) }), open };
 }
 
 function OutcomeLine({ line }: { line: string }) {
@@ -292,7 +322,11 @@ function GivenPanel({ given, replayInputs }: { given: VisitDetail["given"]; repl
 }
 
 function GivenList({ given }: { given: VisitDetail["given"] }) {
-  return <NamedValues values={given.map((need) => ({ name: need.name, value: givenValueOf(need.text, need.ref, need.unreadable), isExcerpt: need.kind === "file" && need.text !== undefined, mark: givenMarkOf(need) }))} />;
+  return <NamedValues values={given.map((need) => fileRowOf(need))} />;
+}
+
+function fileRowOf(need: { name: string; kind: string; ref: string; text?: string; unreadable?: string; missing?: true; binary?: true; cut?: true; size?: number }) {
+  return { name: need.name, value: givenValueOf(need.text, need.ref, need.unreadable), isExcerpt: need.kind === "file" && need.text !== undefined, mark: givenMarkOf(need) };
 }
 
 function givenValueOf(text: string | undefined, ref: string, unreadable: string | undefined): string {
@@ -301,13 +335,13 @@ function givenValueOf(text: string | undefined, ref: string, unreadable: string 
   return text ?? (isBlobHash(ref) ? fileWording() : ref);
 }
 
-function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean; mark?: Mark }> }) {
+function NamedValues({ values }: { values: ReadonlyArray<{ name: string; value: string; isExcerpt?: boolean; mark?: Mark; open?: () => unknown }> }) {
   return (
     <dl>
-      {values.map(({ name, value, isExcerpt, mark }) => (
+      {values.map(({ name, value, isExcerpt, mark, open }) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd className={isExcerpt ? styles.givenText : undefined}><ValueText value={value} />{mark && <> <span className={screensStyles.statusPill} data-tone={mark.tone}>{mark.text}</span></>}</dd>
+          <dd className={isExcerpt ? styles.givenText : undefined}><ValueText value={value} />{mark && <> <span className={screensStyles.statusPill} data-tone={mark.tone}>{mark.text}</span></>}{open && <> <button type="button" data-quiet onClick={open}>Open file</button></>}</dd>
         </div>
       ))}
     </dl>

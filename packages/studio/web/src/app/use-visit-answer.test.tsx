@@ -14,6 +14,7 @@ const controlsReading = (readVisit: TestRunControls["readVisit"]): TestRunContro
   mockHarness: never,
   mockAnswer: never,
   openFolder: never,
+  openFile: never,
   listFolder: never,
   cancel: never,
   replay: never,

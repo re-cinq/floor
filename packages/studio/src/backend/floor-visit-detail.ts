@@ -1,10 +1,12 @@
 // The detail the visit inspector shows of one visit of a run on the real floor.
-import { posix } from "node:path";
-import { selectEdge, enforce } from "@re-cinq/floor-assembly-lines";
+import { stat } from "node:fs/promises";
+import { join, posix, sep } from "node:path";
+import { selectEdge, enforce, needPathOf } from "@re-cinq/floor-assembly-lines";
 import type { NeedSpec } from "@re-cinq/floor-contracts";
 import type { FloorClient, VisitView } from "@re-cinq/floor-client";
 import { floorClientOf } from "./floor-client.js";
-import type { GivenNeed, RunLine, VisitDetail } from "../protocol.js";
+import { isBlobHash } from "../test-run/blob-hash.js";
+import type { GivenNeed, ProducedFile, RunLine, VisitDetail } from "../protocol.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import { stationAt, walkGraphOfLine, type TestLine } from "../test-run/test-line.js";
 import { noVisitMessage } from "../test-run/test-run-state.js";
@@ -12,14 +14,38 @@ import { fileHeadOf, givenOf, transcriptOf, TRANSCRIPT_LIMIT, visitDetailOf, typ
 
 type Transcript = { lines: RunLine[]; cut: boolean };
 
-export async function readFloorVisitDetail(floor: { url: string; token: string }, asked: { runId: string; visitId: string; line: TestLine }): Promise<VisitDetail> {
+export async function readFloorVisitDetail(floor: { url: string; token: string }, asked: { runId: string; visitId: string; line: TestLine; runFolder?: string }): Promise<VisitDetail> {
   const client = floorClientOf(floor);
   const visit = await client.stationRuns.get(asked.visitId);
 
   enforce(visit && visit.runId === asked.runId, noVisitMessage(asked.visitId));
-  const [given, { transcript, lastTurnSeq }, prompt] = await Promise.all([readGiven(client, visit, asked.line), readTranscript(client, visit.id), readPrompt(client, visit.id)]);
+  const [given, { transcript, lastTurnSeq }, prompt, produced] = await Promise.all([readGiven(client, visit, asked.line), readTranscript(client, visit.id), readPrompt(client, visit.id), readProduced(client, visit, asked.line, asked.runFolder)]);
 
-  return { ...visitDetailOf({ visit: visit.id, given, answerActions: answerActionsOf(asked.line, visit.nodeId), next: nextOf(visit, asked.line), prompt, transcript }), ...(stationAt(asked.line, visit.nodeId).station.kind === "agent" && { lastTurnSeq }) };
+  return { ...visitDetailOf({ visit: visit.id, given, answerActions: answerActionsOf(asked.line, visit.nodeId), next: nextOf(visit, asked.line), prompt, transcript }), ...(stationAt(asked.line, visit.nodeId).station.kind === "agent" && { lastTurnSeq }), ...(produced.length > 0 && { produced }) };
+}
+
+async function readProduced(client: FloorClient, visit: VisitView, line: TestLine, runFolder?: string): Promise<ProducedFile[]> {
+  const hashes = Object.entries(visit.report?.produced ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === "string" && isBlobHash(entry[1]));
+  const heads = await Promise.all(hashes.map(([name, hash]) => readHead(client, name, hash)));
+  const shown = givenOf(Object.fromEntries(hashes), hashes.map(([name]) => ({ name, kind: "file" as const })), Object.fromEntries(heads.flat()));
+  const { produces } = stationAt(line, visit.nodeId).station;
+  const visitFolder = runFolder && join(runFolder, visit.id);
+
+  return Promise.all(shown.map(async ({ name, ref, text, size, cut, binary, unreadable, missing }) => {
+    const path = await onDiskPathOf(visitFolder, produces.find((declared) => declared.name === name));
+
+    return { name, ref, text, size, cut, binary, unreadable, found: !missing, path };
+  }));
+}
+
+async function onDiskPathOf(visitFolder: string | undefined, declared: NeedSpec | undefined): Promise<string | undefined> {
+  const path = visitFolder && declared && join(visitFolder, needPathOf(declared));
+
+  return path?.startsWith(visitFolder + sep) && await isFile(path) ? path : undefined;
+}
+
+async function isFile(path: string): Promise<boolean> {
+  return (await stat(path).catch(() => undefined))?.isFile() === true;
 }
 
 async function readGiven(client: FloorClient, visit: VisitView, line: TestLine): Promise<GivenNeed[]> {
