@@ -3,6 +3,7 @@ import { enforceVendorKeys, LOCAL_CLI_LAUNCHER_NAME, launcherNameFor } from "@fl
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { freeLoopbackPort } from "../shell/loopback-server.js";
+import type { Launchers } from "./agent-launcher-types.js";
 import { startEmbeddedAgents, type EmbeddedAgentsOptions } from "./embedded-agents.js";
 import { startEmbeddedFloor } from "./embedded-floor.js";
 import { floorEnvFor, saveFloorEnv, type FloorEnv } from "./floor-env.js";
@@ -15,7 +16,7 @@ export interface RunStudioOptions extends StudioOptions {
   /** The port of the embedded floor; 0 or none keeps the one in floor.env, a free one the first time. */
   floorPort?: number;
   /** The launchers of the local agents by model family, such as `gemini`, beside the built-in `claude` and `codex`. */
-  launchers?: EmbeddedAgentsOptions["launchers"];
+  launchers?: Launchers;
   /** How often the local agents poll the floor for work; none keeps the agent runner's own. */
   agentTimings?: EmbeddedAgentsOptions["timings"];
   /** Told what the floor or the agents could not do, such as a floor they cannot reach. */
@@ -58,7 +59,7 @@ export async function runStudio(options: RunStudioOptions): Promise<RunningStudi
 }
 
 /** The names shown are the ones the agents' registry routes to: a vendor's own launcher, else the local CLI. */
-function launcherNamesOf(byVendor: NonNullable<RunStudioOptions["launchers"]>): (model: string | undefined) => string {
+function launcherNamesOf(byVendor: Launchers): (model: string | undefined) => string {
   return (model) => launcherNameFor(byVendor, model ?? "", LOCAL_CLI_LAUNCHER_NAME);
 }
 
@@ -71,7 +72,7 @@ interface FloorStart {
   dir: string;
   floorEnv: FloorEnv;
   studio: Studio;
-  launchers: EmbeddedAgentsOptions["launchers"];
+  launchers: Launchers;
   agentTimings: EmbeddedAgentsOptions["timings"];
   onWarning: RunStudioOptions["onWarning"];
 }
