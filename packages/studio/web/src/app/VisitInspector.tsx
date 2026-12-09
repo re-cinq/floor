@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import InspectorSheet from "./InspectorSheet";
 import ValueText from "./ValueText";
 import InspectorTabs, { type InspectorTab, type TabChoice } from "./InspectorTabs";
@@ -108,38 +108,34 @@ interface InspectorBodyProps {
 function InspectorBody({ line, run, tabChoice, controls, answer, visit, outcomeLine, visits, folder, onSelectVisit, answering, onRunAgain }: InspectorBodyProps) {
   if ("refusal" in answer) return <p role="alert">{answer.refusal}</p>;
 
-  const wentIn = <WentIn detail={answer.detail} replayInputs={replayInputsOf(visit, onRunAgain, controls)} onFloor={visit.floorVisitId !== undefined} />;
+  const { detail } = answer;
+  const onFloor = visit.floorVisitId !== undefined;
+  const tabs = visitTabsOf(detail, visit);
+  const wentIn = <GivenPanel given={detail.given} replayInputs={replayInputsOf(visit, onRunAgain, controls)} />;
+  const prompt = detail.prompt !== undefined && <VisitPrompt text={detail.prompt} cut={detail.promptCut} onFloor={onFloor} />;
+  const transcript = <TranscriptPanel lines={detail.transcript} cut={detail.transcriptCut} onFloor={onFloor} />;
   const cameOut = <OutcomePane line={line} run={run} controls={controls} visit={visit} answering={answering} replaying={replayingOf(visit, answer.detail.answerActions, onRunAgain, controls)} cameOut={(action) => <CameOut action={action} openFile={controls?.openFile} outcomeLine={outcomeLine} error={visit.report?.error} produced={visit.report?.produced ?? {}} storedFiles={answer.detail.produced ?? []} folder={folder} nextVisit={nextVisitOf(visits, visit, answer.detail.next)} onSelectVisit={onSelectVisit} />} />;
 
   return (
     <div className={styles.visitTabs}>
-      <InspectorTabs keepMounted tabs={["What went in", "What came out"]} tabChoice={tabChoice} panels={{ "What went in": wentIn, "What came out": cameOut }} />
+      <InspectorTabs keepMounted tabs={tabs} tabChoice={tabChoice} panels={{ "What went in": wentIn, Prompt: prompt, Transcript: transcript, "What came out": cameOut }} />
     </div>
   );
 }
 
-function WentIn({ detail, replayInputs, onFloor }: { detail: VisitDetail; replayInputs: ReplayInputs | undefined; onFloor: boolean }) {
-  const given = <GivenPanel given={detail.given} replayInputs={replayInputs} />;
-  if (detail.prompt === undefined && detail.transcript === undefined) return given;
+function visitTabsOf(detail: VisitDetail, visit: VisitRow): InspectorTab[] {
+  const tabs: InspectorTab[] = ["What went in"];
+  if (detail.prompt !== undefined) tabs.push("Prompt");
+  if (detail.transcript !== undefined || visit.kind === "agent") tabs.push("Transcript");
+  tabs.push("What came out");
 
-  return (
-    <>
-      <WentInSection title="Given">{given}</WentInSection>
-      {detail.prompt !== undefined && <WentInSection title="Prompt"><VisitPrompt text={detail.prompt} cut={detail.promptCut} onFloor={onFloor} /></WentInSection>}
-      {detail.transcript !== undefined && <WentInSection title="Transcript"><VisitTranscript lines={detail.transcript} cut={detail.transcriptCut} onFloor={onFloor} /></WentInSection>}
-    </>
-  );
+  return tabs;
 }
 
-function WentInSection({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId();
+function TranscriptPanel({ lines, cut, onFloor }: { lines: VisitDetail["transcript"]; cut: VisitDetail["transcriptCut"]; onFloor: boolean }) {
+  if (lines === undefined) return <p>No turns yet.</p>;
 
-  return (
-    <section aria-labelledby={headingId}>
-      <h3 id={headingId}>{title}</h3>
-      {children}
-    </section>
-  );
+  return <VisitTranscript lines={lines} cut={cut} onFloor={onFloor} />;
 }
 
 function replayingOf(visit: VisitRow, actions: ReportAction[], onRunAgain: ReplayFrom | undefined, controls: TestRunControls | undefined): Replaying | undefined {

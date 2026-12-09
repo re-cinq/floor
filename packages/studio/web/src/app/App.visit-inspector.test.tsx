@@ -49,13 +49,8 @@ const LONG_PROMPT_COLLECTION = REVIEW_LOOP_COLLECTION.map((file) => (file.path.e
 
 const STREAMS_OVER_1_MIB = WRITES_DRAFT.replace("> draft.md\n", `> draft.md\ni=0\nwhile [ $i -lt 420 ]; do printf '{"type":"assistant","message":"%s"}\\n' "$(head -c 3000 /dev/zero | tr '\\0' x)"; i=$((i+1)); done\n`);
 
-async function openWriteSection(title: "Given" | "Prompt" | "Transcript", workspace: string): Promise<HTMLElement> {
-  const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-  const wentIn = await inspectorTab(inspector, "What went in");
-  const section = (await within(wentIn).findByRole("heading", { name: title })).closest("section");
-  if (!section) throw new Error(`no ${title} section`);
-
-  return section;
+async function openWriteTab(name: "Prompt" | "Transcript", workspace: string): Promise<HTMLElement> {
+  return inspectorTab(await openVisit(workspace, "001-write-1", "Visit 1, write"), name);
 }
 
 describe("App test run visit selection", () => {
@@ -155,20 +150,19 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
-  it("stacks the sections Given, Prompt, Transcript under What went in when Visit 1, write is open", async () => {
+  it("lists the tabs What went in, Prompt, Transcript, What came out when Visit 1, write is open", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       const inspector = await openVisit(workspace, "001-write-1", "Visit 1, write");
-      const wentIn = await inspectorTab(inspector, "What went in");
 
-      expect(within(wentIn).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Given", "Prompt", "Transcript"]);
+      expect(within(within(inspector).getByRole("tablist")).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["What went in", "Prompt", "Transcript", "What came out"]);
     });
   }, 20_000);
 
-  it("shows the prompt text the agent of Visit 1, write was given in the Prompt section", async () => {
+  it("shows the prompt text the agent of Visit 1, write was given in the Prompt tab", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const panel = await openWriteSection("Prompt", workspace);
+      const panel = await openWriteTab("Prompt", workspace);
 
-      expect(panel.textContent).toMatch(/^PromptWrite a short draft about tides into the file \S*draft\.md\.\n\nIf there is feedback, address it: /);
+      expect(panel.textContent).toMatch(/^Write a short draft about tides into the file \S*draft\.md\.\n\nIf there is feedback, address it: /);
     });
   }, 20_000);
 
@@ -176,7 +170,7 @@ describe("App test run visit selection", () => {
     await withScratchWorkspace(
       WRITES_DRAFT,
       async (workspace) => {
-        const panel = await openWriteSection("Prompt", workspace);
+        const panel = await openWriteTab("Prompt", workspace);
 
         expect(within(panel).queryByText(/^Cut at 64 KiB/)?.textContent).toEqual("Cut at 64 KiB; the floor keeps only the first 64 KiB of the prompt.");
       },
@@ -186,15 +180,15 @@ describe("App test run visit selection", () => {
 
   it("says Cut at 1 MiB; the whole transcript is in the visit's records on the floor. when the transcript of Visit 1, write is over 1 MiB", async () => {
     await withScratchWorkspace(STREAMS_OVER_1_MIB, async (workspace) => {
-      const panel = await openWriteSection("Transcript", workspace);
+      const panel = await openWriteTab("Transcript", workspace);
 
       expect(within(panel).queryByText(/^Cut at 1 MiB/)?.textContent).toEqual("Cut at 1 MiB; the whole transcript is in the visit's records on the floor.");
     });
   }, 20_000);
 
-  it("shows the result entry ✓ finished — 8.4 s · $0.0421 · 1 turn in the Transcript section of Visit 1, write", async () => {
+  it("shows the result entry ✓ finished — 8.4 s · $0.0421 · 1 turn in the Transcript tab of Visit 1, write", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
-      const panel = await openWriteSection("Transcript", workspace);
+      const panel = await openWriteTab("Transcript", workspace);
 
       expect(within(panel).getByText(/8\.4 s/).textContent).toEqual("✓ finished — 8.4 s · $0.0421 · 1 turn");
     });

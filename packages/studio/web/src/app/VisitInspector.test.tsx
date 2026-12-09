@@ -145,16 +145,13 @@ describe("VisitInspector run again", () => {
 describe("VisitInspector cut notices", () => {
   const cutDetail = { given: [], answerActions: [], prompt: "Write the", promptCut: true as const, transcript: [{ stream: "stdout" as const, text: '{"type":"assistant"}' }], transcriptCut: true as const };
 
-  async function noticeOf(visit: VisitRow, section: string, notice: RegExp): Promise<string | null> {
+  async function noticeOf(visit: VisitRow, tab: string, notice: RegExp): Promise<string | null> {
     const readVisit: TestRunControls["readVisit"] = (...[, row]) => Promise.resolve({ visit: row, ...cutDetail });
 
     renderInspector(visit, { ...controls, readVisit });
-    fireEvent.click(await screen.findByRole("tab", { name: "What went in" }));
-    const heading = await screen.findByRole("heading", { name: section });
-    const sectionBody = heading.closest("section");
-    if (!sectionBody) throw new Error(`no section for ${section}`);
+    fireEvent.click(await screen.findByRole("tab", { name: tab }));
 
-    return (await within(sectionBody).findByText(notice)).textContent;
+    return (await within(await screen.findByRole("tabpanel", { name: tab })).findByText(notice)).textContent;
   }
 
   const floorVisit: VisitRow = { ...waitingHuman, floorVisitId: "0001-approve-1" };
@@ -170,7 +167,7 @@ describe("VisitInspector cut notices", () => {
 });
 
 describe("VisitInspector What went in", () => {
-  it("stacks Given, Prompt and Transcript headings under the one tablist of the Inspector for an agent visit", async () => {
+  it("lists What went in, Prompt, Transcript and What came out in one tablist, with only the given list under What went in, for an agent visit", async () => {
     const agentDetail = { given: [{ name: "ticket", kind: "value" as const, ref: "Fix tides.", text: "Fix tides." }], answerActions: [], prompt: "Work on the ticket.", transcript: [{ stream: "stdout" as const, text: '{"type":"assistant"}' }] };
     const readVisit: TestRunControls["readVisit"] = (...[, row]) => Promise.resolve({ visit: row, ...agentDetail });
 
@@ -179,10 +176,44 @@ describe("VisitInspector What went in", () => {
     const wentIn = await screen.findByRole("tabpanel", { name: "What went in" });
     await within(wentIn).findByText("ticket", { selector: "dt" });
 
+    const tablists = screen.getAllByRole("tablist");
+
     expect({
-      tablists: screen.getAllByRole("tablist").length,
-      headings: within(wentIn).getAllByRole("heading").map((heading) => heading.textContent),
-    }).toEqual({ tablists: 1, headings: ["Given", "Prompt", "Transcript"] });
+      tabs: tablists.map((tablist) => within(tablist).getAllByRole("tab").map((tab) => tab.textContent)),
+      headings: within(wentIn).queryAllByRole("heading").map((heading) => heading.textContent),
+    }).toEqual({ tabs: [["What went in", "Prompt", "Transcript", "What came out"]], headings: [] });
+  });
+});
+
+describe("VisitInspector Transcript tab before any turn", () => {
+  const withoutTranscript: TestRunControls = {
+    ...controls,
+    readVisit: (...[, row]) => Promise.resolve({ visit: row, given: [], answerActions: [], prompt: "Work on the ticket." }),
+  };
+
+  const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+
+  it("lists What went in, Prompt, Transcript and What came out, with Transcript reading No turns yet., for an agent visit without a transcript", async () => {
+    const agentVisit: VisitRow = { ...waitingHuman, kind: "agent" };
+
+    renderInspector(agentVisit, withoutTranscript);
+    await screen.findByRole("tab", { name: "Prompt" });
+    const tabs = tabNames();
+    fireEvent.click(await screen.findByRole("tab", { name: "Transcript" }));
+
+    expect({ tabs, panel: (await screen.findByRole("tabpanel", { name: "Transcript" })).textContent }).toEqual({
+      tabs: ["What went in", "Prompt", "Transcript", "What came out"],
+      panel: "No turns yet.",
+    });
+  });
+
+  it("lists What went in, Prompt and What came out, with no Transcript tab, for a service visit without a transcript", async () => {
+    const serviceVisit: VisitRow = { ...waitingHuman, kind: "service" };
+
+    renderInspector(serviceVisit, withoutTranscript);
+    await screen.findByRole("tab", { name: "Prompt" });
+
+    expect(tabNames()).toEqual(["What went in", "Prompt", "What came out"]);
   });
 });
 

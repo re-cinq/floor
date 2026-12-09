@@ -38,7 +38,7 @@ export async function findSelectedWaitingReview(): Promise<HTMLElement> {
 }
 
 /** The panel of the Inspector's top-level tab, selecting the tab first when it is not selected. */
-export async function inspectorTab(inspector: HTMLElement, name: "What went in" | "What came out"): Promise<HTMLElement> {
+export async function inspectorTab(inspector: HTMLElement, name: "What went in" | "Prompt" | "Transcript" | "What came out"):Promise<HTMLElement> {
   const tab = within(inspector).getByRole("tab", { name });
   if (tab.getAttribute("aria-selected") !== "true") await userEvent.click(tab);
 

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { waitsForRelease } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios } from "./app-page.fixtures";
-import { inspectorTab, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -22,9 +22,10 @@ describe("App live transcript", () => {
         const row = await screen.findByRole("row", { name: /^001-write-1/ });
         await userEvent.click(within(row).getByText("001-write-1"));
         const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
-        const wentIn = await inspectorTab(inspector, "What went in");
+        await userEvent.click(await within(inspector).findByRole("tab", { name: "Transcript" }, { timeout: 5_000 }));
+        const transcript = within(inspector).getByRole("tabpanel", { name: "Transcript" });
 
-        expect(await within(wentIn).findByText("Reading the brief", undefined, { timeout: 5_000 })).toBeTruthy();
+        expect(await within(transcript).findByText("Reading the brief", undefined, { timeout: 5_000 })).toBeTruthy();
       });
     } finally {
       writeFileSync(releasePath, "");
