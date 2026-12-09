@@ -17,7 +17,7 @@ export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host
 
   dir               the collection: one folder a line, with its assembly-line.yaml and agents/. Default: the current directory
   --port <n>        the port of the backend's socket on 127.0.0.1. Default: a free one
-  --floor-port <n>  the port of the test floor custom-station workers connect to, on 127.0.0.1. Default: the port kept in .floor-studio/floor.env, a free one the first time
+  --floor-port <n>  the port of the floor your own stations' workers connect to, on 127.0.0.1. Default: the port kept in .floor-studio/floor.env, a free one the first time
   --host-key <name> a frontmatter key the host owns, accepted in an agent file; as often as needed
   --no-open         print the url and do not open a browser. Without it a browser opens after 3 seconds, unless a page
                     (such as a tab left open from before a restart) has connected by then

@@ -59,7 +59,7 @@ describe("App waiting visit answer with its Event JSON", () => {
     });
   }, 20_000);
 
-  it("lists the worker's brief, blob and event steps with the test floor's URL for 001-build-1", async () => {
+  it("lists the worker's brief, blob and event steps with the floor's URL for 001-build-1", async () => {
     await withServiceWorkspace(async (workspace) => {
       await startServiceLine(workspace);
       const text = await openEventJson();

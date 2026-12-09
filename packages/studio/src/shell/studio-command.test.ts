@@ -46,7 +46,7 @@ describe("studioCommand", () => {
 
     await studioCommand(["--help"], shell);
 
-    expect(out.join("\n").split("\n").filter((line) => line.startsWith("  --floor-port"))).toEqual(["  --floor-port <n>  the port of the test floor custom-station workers connect to, on 127.0.0.1. Default: the port kept in .floor-studio/floor.env, a free one the first time"]);
+    expect(out.join("\n").split("\n").filter((line) => line.startsWith("  --floor-port"))).toEqual(["  --floor-port <n>  the port of the floor your own stations' workers connect to, on 127.0.0.1. Default: the port kept in .floor-studio/floor.env, a free one the first time"]);
   });
 
   it("prints the reason and the usage to stderr and exits 2 for a bad argument", async () => {

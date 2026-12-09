@@ -53,18 +53,18 @@ describe("floor.blob", () => {
     expect(await blobAnswer({ text: "{}", path: join(scratch, "evidence.json") })).toEqual({ id: "b1", type: "refused", reason: "✖ give exactly one of text or path\n  → at source" });
   });
 
-  it("refuses with the test floor is not running when text is given and there is no floor connection", async () => {
+  it("refuses with the floor is not running when text is given and there is no floor connection", async () => {
     const answer = await answerFrame(JSON.stringify({ id: "b1", type: "floor.blob", source: { text: "{}" } }), IDLE_CONTEXT);
 
-    expect(answer).toEqual({ id: "b1", type: "refused", reason: "the test floor is not running" });
+    expect(answer).toEqual({ id: "b1", type: "refused", reason: "the floor is not running" });
   });
 
-  it("refuses with the test floor refused the blob when the token is not-the-service-token", async () => {
-    expect(await blobAnswer({ text: "{}" }, "not-the-service-token")).toMatchObject({ id: "b1", type: "refused", reason: expect.stringMatching(/^the test floor refused the blob: 4\d\d /) });
+  it("refuses with the floor refused the blob when the token is not-the-service-token", async () => {
+    expect(await blobAnswer({ text: "{}" }, "not-the-service-token")).toMatchObject({ id: "b1", type: "refused", reason: expect.stringMatching(/^the floor refused the blob: 4\d\d /) });
   });
 
-  it("refuses with cannot reach the test floor when nothing listens at the floor url", async () => {
-    expect(await blobAnswer({ text: "{}" }, SERVICE_TOKEN, "http://127.0.0.1:1")).toMatchObject({ id: "b1", type: "refused", reason: expect.stringMatching(/^cannot reach the test floor at http:\/\/127\.0\.0\.1:1: /) });
+  it("refuses with cannot reach the floor when nothing listens at the floor url", async () => {
+    expect(await blobAnswer({ text: "{}" }, SERVICE_TOKEN, "http://127.0.0.1:1")).toMatchObject({ id: "b1", type: "refused", reason: expect.stringMatching(/^cannot reach the floor at http:\/\/127\.0\.0\.1:1: /) });
   });
 
   it("answers the sha256 hash of the text and the floor serves that text back when text is given", async () => {

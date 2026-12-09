@@ -1,4 +1,4 @@
-// The floor.env of a collection: the URL and service token of its test floor, kept in the studio folder so a worker's settings survive a restart. Deciding them writes nothing; saveFloorEnv writes them once the floor is up.
+// The floor.env of a collection: the URL and service token of its embedded floor, kept in the studio folder so a worker's settings survive a restart. Deciding them writes nothing; saveFloorEnv writes them once the floor is up.
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";

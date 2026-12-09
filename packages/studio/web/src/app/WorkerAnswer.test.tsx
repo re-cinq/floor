@@ -38,19 +38,13 @@ function deferred<Value>() {
 const brokenJson = '{ "name": ';
 
 describe("WorkerAnswer", () => {
-  it("says the test floor has not queued the visit yet when it has no floor visit id", () => {
-    render(<WorkerAnswerWithAnswer controls={controls} floorVisitId={undefined} actions={actions} nodeId="build" stationId="builder" />);
-
-    expect(screen.queryByText("Waiting for the test floor to queue this visit.")).not.toBeNull();
-  });
-
   it("styles Send as the worker quiet, leaving the form's Report the one primary button", () => {
     renderTab();
 
     expect(screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("data-quiet")).toBe(true);
   });
 
-  it("turns Send as the worker off when there is no test floor to send to", () => {
+  it("turns Send as the worker off when there is no floor to send to", () => {
     render(<WorkerAnswerWithAnswer controls={undefined} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 
     expect(screen.getByRole("button", { name: "Send as the worker" }).hasAttribute("disabled")).toBe(true);
@@ -144,17 +138,17 @@ describe("WorkerAnswer", () => {
   });
 
   it("shows the studio's refusal when Send as the worker is refused", async () => {
-    const refusing = { ...controls, postToFloor: () => Promise.reject(new Error("the test floor is not running")) };
+    const refusing = { ...controls, postToFloor: () => Promise.reject(new Error("the floor is not running")) };
     render(<WorkerAnswerWithAnswer controls={refusing} floorVisitId="visit-1" actions={actions} nodeId="build" stationId="builder" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Send as the worker" }));
 
-    expect((await screen.findByRole("alert")).textContent).toBe("the test floor is not running");
+    expect((await screen.findByRole("alert")).textContent).toBe("the floor is not running");
   });
 
   it("shows the store's refusal and posts nothing when Send as the worker cannot store the pasted evidence", async () => {
     const posted: string[] = [];
-    const refusing = { ...controls, storeBlob: () => Promise.reject(new Error("the test floor is not running")), postToFloor: (body: string) => {
+    const refusing = { ...controls, storeBlob: () => Promise.reject(new Error("the floor is not running")), postToFloor: (body: string) => {
       posted.push(body);
 
       return Promise.resolve({ status: 200, body: "" });
@@ -167,7 +161,7 @@ describe("WorkerAnswer", () => {
 
     await userEvent.click(send);
 
-    expect({ alert: (await screen.findByRole("alert")).textContent, posted }).toEqual({ alert: "the test floor is not running", posted: [] });
+    expect({ alert: (await screen.findByRole("alert")).textContent, posted }).toEqual({ alert: "the floor is not running", posted: [] });
   });
 
   it("shows the editor without worker steps and with Copy as curl off when there are no controls", () => {

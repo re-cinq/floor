@@ -29,11 +29,11 @@ describe("floor.workers", () => {
     });
   });
 
-  it("refuses with the test floor is not running when no test floor is serving", async () => {
+  it("refuses with the floor is not running when no floor is serving", async () => {
     expect(await answerFrame(JSON.stringify({ id: "w1", type: "floor.workers" }), IDLE_CONTEXT)).toEqual({
       id: "w1",
       type: "refused",
-      reason: "the test floor is not running",
+      reason: "the floor is not running",
     });
   });
 });
