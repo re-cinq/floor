@@ -18,14 +18,12 @@ import { rememberLastTest } from "./last-tests.js";
 import { enforceAbsolute, isFolder } from "./test-run-folder.js";
 import { readTestLine } from "./read-test-line.js";
 import { readFloorVisitDetail } from "./floor-visit-detail.js";
-import { readRunSummary } from "./test-run-timeline.js";
 import { SNAPSHOT_FOLDER, snapshotPathsIn } from "./test-run-snapshot.js";
 import { visitDetailOf } from "../test-run/visit-detail.js";
 import { answerActionsOf, type ReportAction } from "../test-run/stand-in-actions.js";
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import type { TestLine } from "../test-run/test-line.js";
 import { replayFloorTestRun, startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
-import { replayTestRun } from "./test-run-replay.js";
 import { type TestRunSession } from "./test-run-session.js";
 import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
 import { cancelFloorRun, floorClientOf } from "./floor-client.js";
@@ -71,9 +69,9 @@ export const testReplayHandler: Handler<TestReplayRequest> = {
     const checked = await checkedReplay(context, request);
     const { floorConnection } = context;
 
-    if (context.floorRuns.has(request.run) && floorConnection) return replayFloorTestRun(context, floorConnection, { run: request.run, from: checked.from, visitIndex: checked.index, permission: request.permission, needs: request.needs ?? {}, answer: request.answer });
+    enforce(context.floorRuns.has(request.run) && floorConnection, `run ${request.run} predates the embedded floor: start line ${checked.from.lineId} again`);
 
-    return replayedLocally(context, request, checked);
+    return replayFloorTestRun(context, floorConnection, { run: request.run, from: checked.from, visitIndex: checked.index, permission: request.permission, needs: request.needs ?? {}, answer: request.answer });
   },
 };
 
@@ -104,17 +102,6 @@ async function checkedReplay(context: StudioContext, { run, visit, answer, needs
   enforceNeedFilesOnDisk(fileNeedsOf(line, nodeId, needs));
 
   return { from, line, index };
-}
-
-async function replayedLocally(context: StudioContext, { visit, permission, answer, needs = {} }: TestReplayRequest, { from, index }: CheckedReplay): Promise<{ run: string; folder: string }> {
-  const { visits, folder, lineId } = from;
-
-  const { startItems } = await readRunSummary(folder);
-  const session = await replayTestRun(context, { collectionDir: context.collectionDir, lineId, workspace: dirname(folder), permission, startItems, from: folder, visit, copied: visits.slice(0, index), answer, needs });
-
-  context.testRuns.set(session.id, session);
-
-  return { run: session.id, folder: session.state().folder };
 }
 
 export const testReportHandler: Handler<TestReportRequest> = {
