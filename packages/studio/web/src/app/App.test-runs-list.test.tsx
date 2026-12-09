@@ -9,7 +9,7 @@ import { WORKER_COLLECTION } from "../../../src/backend/collection-view.fixtures
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
-import { findSelectedWaitingReview, pageCatchesUp, secondClientOf, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { findSelectedWaitingReview, pageCatchesUp, secondClientOf, startReviewLoop, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 
 const configHome = mkdtempSync(join(tmpdir(), "floor-config-home-"));
 
@@ -59,7 +59,7 @@ describe("App line screen, runs picker", () => {
       const { connection } = await secondClientOf(studio);
 
       try {
-        await connection.reportTest({ run, visit: "002-review-1", outcome: "approved", produced: {} });
+        await connection.reportTest({ run, visit: await visitIdOf(connection, run, "002-review-1"), outcome: "approved", produced: {} });
 
         await waitFor(() => expect(pastRunsOf(picker)).toEqual([expect.stringMatching(/^\S.* · finished · review-loop-\d{8}-\d{6}$/)]));
       } finally {

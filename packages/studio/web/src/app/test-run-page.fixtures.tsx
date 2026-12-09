@@ -8,7 +8,7 @@ import { StudioConnection, type TestChangedFrame } from "../socket/studio-connec
 import userEvent from "@testing-library/user-event";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
-import { openPage, type OpenedPage } from "./app-page.fixtures";
+import { floorOf, openPage, type OpenedPage } from "./app-page.fixtures";
 
 export async function openStartScreen(
   runEnv?: Record<string, string>,
@@ -126,6 +126,15 @@ export async function secondClientOf(studio: OpenedPage["studio"]): Promise<{ co
   return { connection, frames };
 }
 
+/** The floor's id of the visit a run shows under a label such as 002-review-1, which a second client must name to report on it. */
+export async function visitIdOf(connection: StudioConnection, run: string, label: string): Promise<string> {
+  const { visits } = await connection.readTest(run);
+  const visit = visits.find((entry) => entry.label === label);
+  if (!visit) throw new Error(`run ${run} has no visit labelled ${label}`);
+
+  return visit.id;
+}
+
 export async function untilFrame(frames: TestChangedFrame[], run: string, status: string): Promise<void> {
   await waitFor(() => expect(frames.some((frame) => frame.run === run && frame.state.status === status)).toBe(true), { timeout: 10_000 });
 }
@@ -156,7 +165,18 @@ export async function withScratchWorkspace(
   }
 }
 
-export const REPLAY_REFUSAL = "the line on disk no longer sends 001-write-1's success to review";
+// The refusal names the floor's visit id, not its label.
+export const REPLAY_REFUSAL = /the line on disk no longer sends \S+'s success to review/;
+
+/** The text of a file in a run's bag, read back from the embedded floor's blobs. */
+export async function bagFileOf(studio: OpenedPage["studio"], runId: string, name: string): Promise<string> {
+  const floor = floorOf(studio);
+  const found = await floor.runs.get(runId);
+  const file = found?.bag[name];
+  const stored = await floor.blobs.get(file?.ref ?? "");
+
+  return new TextDecoder().decode(stored?.bytes);
+}
 
 export async function withRefusedReplay(
   script: string,

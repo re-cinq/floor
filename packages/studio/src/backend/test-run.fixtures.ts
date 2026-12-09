@@ -177,6 +177,9 @@ stations:
     produces: []
 `;
 
+/** The line text with a value arg ticket, its subject, which a floor needs to refuse a second run for the same thing. */
+export const withTicketArg = (text: string): string => text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n");
+
 /** A collection whose line service-line opens with the service station builder, reporting success or failed. */
 export const SERVICE_LINE_COLLECTION: readonly CollectionFile[] = [{ path: "service-line/assembly-line.yaml", text: SERVICE_LINE }];
 

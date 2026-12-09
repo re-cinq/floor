@@ -8,7 +8,7 @@ import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
-import { addressKey, answerInInspector, cellsOf, finishReviewLoop, findRunHeader, findWaitingReview, openReviewInspector, openVisitInspector, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, answerInInspector, cellsOf, finishReviewLoop, findRunHeader, findWaitingReview, openReviewInspector, openVisitInspector, REPLAY_REFUSAL, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -29,11 +29,11 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect({
         review: cellsOf(await screen.findByRole("row", { name: /^002-review-1.*changes_requested/ })).slice(0, 3),
-        write: cellsOf(await screen.findByRole("row", { name: /^003-write-2/ })).slice(0, 2),
+        write: cellsOf(await screen.findByRole("row", { name: /^003-write-\d/ })).slice(0, 2),
         nextReview: cellsOf(await screen.findByRole("row", { name: /^004-review-2.*waiting/ })).slice(0, 3),
       }).toEqual({
         review: ["002-review-1", "review", "changes_requested"],
-        write: ["003-write-2", "write"],
+        write: [expect.stringMatching(/^003-write-\d$/), "write"],
         nextReview: ["004-review-2", "review", "waiting"],
       });
     });
@@ -151,7 +151,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
       await userEvent.click(within(inspector).getByRole("button", { name: "Replay with approved" }));
 
       expect({ alert: (await screen.findByRole("alert")).textContent, test: addressKey("test") }).toEqual({
-        alert: expect.stringContaining("the line on disk no longer sends 001-write-1's success to review"),
+        alert: expect.stringMatching(REPLAY_REFUSAL),
         test: oldRun,
       });
     } finally {
@@ -159,13 +159,13 @@ describe("App visit Inspector of a finished review-loop run", () => {
     }
   }, 20_000);
 
-  it("prefills the draft file field with the old run's draft path when Edit the answer is clicked on 001-write-1", async () => {
+  it("prefills the draft file field with the old run's stored draft hash when Edit the answer is clicked on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);
       const inspector = await openEditForm("001-write-1", "Visit 1, write");
 
       expect(within(inspector).getByRole("textbox", { name: "draft path" })).toMatchObject({
-        value: expect.stringMatching(/visits\/001-write-1\/outputs\/draft\.md$/),
+        value: expect.stringMatching(/^sha256-[0-9a-f]{64}$/),
       });
     });
   }, 20_000);

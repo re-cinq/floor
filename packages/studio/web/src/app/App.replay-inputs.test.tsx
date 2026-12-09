@@ -35,13 +35,13 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
     });
   }, 20_000);
 
-  it("shows the draft textbox holding 001-write-1's draft output path when Edit inputs is clicked on 002-review-1", async () => {
+  it("shows the draft textbox holding 001-write-1's stored draft hash when Edit inputs is clicked on 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);
       const inspector = await openEditForm();
 
       expect(within(inspector).getByRole("textbox", { name: "draft" })).toMatchObject({
-        value: expect.stringMatching(new RegExp(`^${workspace}/review-loop-.*/visits/001-write-1/outputs/draft\\.md$`)),
+        value: expect.stringMatching(/^sha256-[0-9a-f]{64}$/),
       });
     });
   }, 20_000);

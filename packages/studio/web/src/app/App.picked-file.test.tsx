@@ -2,13 +2,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REQUIRED_ANNOTATION_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
 import { closeStudios } from "./app-page.fixtures";
-import { answerInInspector, cellsOf, chooseAnswerInInspector, findWaitingReview, startReviewLoop, withScratchFolder, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, answerInInspector, bagFileOf, cellsOf, chooseAnswerInInspector, findWaitingReview, startReviewLoop, withScratchFolder, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 afterEach(() => vi.unstubAllEnvs());
@@ -46,29 +46,27 @@ describe("App test locally with a picked file", () => {
 
         expect({ alert: (await screen.findByRole("alert")).textContent, row: cellsOf(await findWaitingReview()) }).toEqual({
           alert: `annotated: the picked file ${absentPath} is not on disk`,
-          row: ["002-review-1", "review", "waiting", "", "not stated", "Open"],
+          row: ["002-review-1", "review", "waiting", "", "not stated", ""],
         });
       },
       REQUIRED_ANNOTATION_COLLECTION,
     );
   });
 
-  it("saves 'Marked up on disk.' to visits/002-review-1/outputs/annotated.md when annotated is picked from a file on disk", async () => {
+  it("stores 'Marked up on disk.' as the run's annotated blob when annotated is picked from a file on disk", async () => {
     const pickedFolder = mkdtempSync(join(tmpdir(), "picked-"));
 
     try {
       await withScratchWorkspace(
         WRITES_DRAFT,
-        async (workspace) => {
+        async (workspace, opened, studio) => {
           mkdirSync(join(pickedFolder, "notes"));
           const pickedPath = join(pickedFolder, "notes", "annotated.md");
           writeFileSync(pickedPath, "Marked up on disk.");
           await requestChangesPickingFile(workspace, pickedPath);
 
           const review = cellsOf(await screen.findByRole("row", { name: /002-review-1.*changes_requested/ }));
-          const [runFolder] = readdirSync(workspace);
-          const savedPath = join(workspace, runFolder, "visits", "002-review-1", "outputs", "annotated.md");
-          expect({ review: review.slice(0, 2), annotated: readFileSync(savedPath, "utf8") }).toEqual({
+          expect({ review: review.slice(0, 2), annotated: await bagFileOf(studio, addressKey("test") ?? "", "annotated") }).toEqual({
             review: ["002-review-1", "review"],
             annotated: "Marked up on disk.",
           });

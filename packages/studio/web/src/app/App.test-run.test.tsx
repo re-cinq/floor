@@ -2,12 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor, waitForElementToBeRemoved } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { EVENT_REVIEW_COLLECTION, REQUIRED_ANNOTATION_COLLECTION, REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
 import { SLEEPS_THEN_WRITES, WRITES_DRAFT, WRITES_ITS_PROMPT } from "../../../src/backend/test-run-session.fixtures";
-import { answerInInspector, chooseAnswerInInspector, cellsOf, findWaitingReview, marksOfCard, openedFolders, openStartScreen, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
+import { addressKey, answerInInspector, bagFileOf, chooseAnswerInInspector, cellsOf, findWaitingReview, marksOfCard, openedFolders, openStartScreen, secondClientOf, startReviewLoop, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -126,7 +124,7 @@ describe("App test locally", () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
 
-      expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", "Open"]);
+      expect(cellsOf(await findWaitingReview())).toEqual(["002-review-1", "review", "waiting", "", "not stated", ""]);
     });
   });
 
@@ -153,17 +151,29 @@ describe("App test locally", () => {
     });
   });
 
-  it("shows 'visit 002-review-1 has already reported approved' and settles finished when approved is double-clicked", async () => {
+  it("settles finished and shows no alert when approved is double-clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
       await findWaitingReview();
 
       await userEvent.dblClick(await chooseAnswerInInspector("approved"));
 
-      expect({ alert: (await screen.findByRole("alert")).textContent, status: (await screen.findByText("finished")).textContent }).toEqual({
-        alert: "visit 002-review-1 has already reported approved",
-        status: "finished",
-      });
+      expect({ status: (await screen.findByText("finished")).textContent, alert: screen.queryByRole("alert") }).toEqual({ status: "finished", alert: null });
+    });
+  });
+
+  it("refuses with 'visit 002-review-1 has already reported approved' and settles finished when approved is reported a second time", async () => {
+    await withScratchWorkspace(WRITES_DRAFT, async (workspace, opened, studio) => {
+      await startReviewLoop(workspace);
+      await findWaitingReview();
+      const { connection } = await secondClientOf(studio);
+      const run = addressKey("test") ?? "";
+      const report = { run, visit: await visitIdOf(connection, run, "002-review-1"), outcome: "approved", produced: {} };
+      await connection.reportTest(report);
+      await screen.findByText("finished");
+
+      await expect(connection.reportTest(report)).rejects.toThrow(new Error("visit 002-review-1 has already reported approved"));
+      connection.close();
     });
   });
 
@@ -198,19 +208,17 @@ describe("App test locally", () => {
     });
   });
 
-  it("saves annotated pasted as 'Marked up.' to visits/002-review-1/outputs/annotated.md when changes_requested is sent", async () => {
+  it("stores annotated pasted as 'Marked up.' as the run's annotated blob when changes_requested is sent", async () => {
     await withScratchWorkspace(
       WRITES_DRAFT,
-      async (workspace) => {
+      async (workspace, opened, studio) => {
         await startReviewLoop(workspace);
         await findWaitingReview();
 
         await answerInInspector("changes_requested", { review_feedback: "Shorter.", "paste:annotated": "Marked up." });
 
         const revision = cellsOf(await screen.findByRole("row", { name: /003-write-2/ }))[0];
-        const [runFolder] = readdirSync(workspace);
-        const annotatedPath = join(workspace, runFolder, "visits", "002-review-1", "outputs", "annotated.md");
-        expect({ revision, annotated: readFileSync(annotatedPath, "utf8") }).toEqual({ revision: "003-write-2", annotated: "Marked up." });
+        expect({ revision, annotated: await bagFileOf(studio, addressKey("test") ?? "", "annotated") }).toEqual({ revision: "003-write-2", annotated: "Marked up." });
       },
       REQUIRED_ANNOTATION_COLLECTION,
     );
@@ -229,7 +237,7 @@ describe("App test locally", () => {
     });
   });
 
-  it("opens the visit folder <run folder>/visits/001-write-1 when Open visit folder 001-write-1 is clicked", async () => {
+  it("opens the visit folder <run folder>/<visit id> when Open visit folder 001-write-1 is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace, opened) => {
       await startReviewLoop(workspace);
       await findWaitingReview();
@@ -237,7 +245,7 @@ describe("App test locally", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Open visit folder 001-write-1" }));
 
       expect(await openedFolders(opened)).toEqual([
-        expect.stringMatching(new RegExp(`^${workspace}/review-loop-\\d{8}-\\d{6}/visits/001-write-1$`)),
+        expect.stringMatching(new RegExp(`^${workspace}/review-loop-\\d{8}-\\d{6}/[0-9a-f-]{36}$`)),
       ]);
     });
   });
@@ -263,7 +271,7 @@ describe("App test locally", () => {
     }).toEqual({ alert: "there is no test run nope", cancel: null, openRun: null });
   });
 
-  it("settles review-loop as cancelled with 001-write-1 failed when Cancel is clicked while write runs", async () => {
+  it("settles review-loop as cancelled with 001-write-1 cancelled and offers no Cancel when Cancel is clicked while write runs", async () => {
     await withScratchWorkspace(SLEEPS_THEN_WRITES, async (workspace) => {
       await startReviewLoop(workspace);
       await screen.findByRole("row", { name: /001-write-1.*running/ });
@@ -271,9 +279,10 @@ describe("App test locally", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
       expect({
-        status: (await screen.findByText("cancelled")).textContent,
-        write: cellsOf(await screen.findByRole("row", { name: /001-write-1.*failed/ })),
-      }).toMatchObject({ status: "cancelled", write: expect.arrayContaining(["001-write-1", "failed"]) });
+        status: (await screen.findByText("cancelled", { selector: "[role=status]" })).textContent,
+        write: cellsOf(await screen.findByRole("row", { name: /001-write-1.*cancelled/ })).slice(0, 3),
+        cancel: screen.queryByRole("button", { name: "Cancel" }),
+      }).toEqual({ status: "cancelled", write: ["001-write-1", "write", "cancelled"], cancel: null });
     });
   }, 10_000);
 
@@ -328,13 +337,11 @@ describe("App test locally", () => {
   it(
     "starts the first agent with '--dangerously-skip-permissions' when 'bypass, as in the pod' is chosen on the start screen",
     async () => {
-      await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace) => {
+      await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace, opened, studio) => {
         await startReviewLoop(workspace, "bypass, as in the pod");
         await findWaitingReview();
 
-        const [runFolder] = readdirSync(workspace);
-
-        expect(readFileSync(join(workspace, runFolder, "visits", "001-write-1", "outputs", "draft.md"), "utf8")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
+        expect(await bagFileOf(studio, addressKey("test") ?? "", "draft")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
       });
     },
     20_000,
