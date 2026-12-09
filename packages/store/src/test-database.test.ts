@@ -148,6 +148,14 @@ describe("testDatabasesSetup on a real Postgres", { timeout: CHECKPOINT_UNDER_LO
     expect(afterStart).toEqual([unsignalledName]);
   });
 
+  it("start names the suite, host and run, so worker 2 gets its own database", async () => {
+    const teardown = await testDatabasesSetup("store");
+    const workerUrl = testDatabaseUrl({ ...process.env, VITEST_POOL_ID: "2" });
+
+    await teardown();
+    expect(new URL(workerUrl).pathname).toEqual(`/${workerName("store", ownHost, process.pid, 2)}`);
+  });
+
   it("start refuses the suite e2e, whose databases its teardown would never match", async () => {
     await expect(testDatabasesSetup("e2e")).rejects.toThrow(
       new Error('the test suite "e2e" is not lowercase letters only, so its databases could never be dropped'),
