@@ -90,6 +90,16 @@ describe("studioCommand", () => {
     expect(await client.next()).toMatchObject({ type: "hello" });
   });
 
+  it("lets the --origin page open the socket and refuses another origin", async () => {
+    const { fragment } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--origin", "http://localhost:5173"], collected().shell);
+    const options = { token: fragment.get("token") ?? "" };
+    const socket = fragment.get("socket") ?? "";
+    const opened = await openClient(socket, { ...options, origin: "http://localhost:5173" }).then(async (client) => (await client.next()).type, (cause: Error) => cause.message);
+    const refused = await openClient(socket, { ...options, origin: "http://localhost:9999" }).then(() => "opened", (cause: Error) => cause.message);
+
+    expect({ opened, refused: refused.startsWith("refused") }).toEqual({ opened: "hello", refused: true });
+  });
+
   it("lets a page shown at localhost on the page port open the socket", async () => {
     const { fragment, origin } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open"], collected().shell);
     const client = await openClient(fragment.get("socket") ?? "", { token: fragment.get("token") ?? "", origin: `http://localhost:${new URL(origin).port}` });

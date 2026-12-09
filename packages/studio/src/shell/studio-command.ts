@@ -13,13 +13,14 @@ import { startPageServer } from "./static-files.js";
 
 const TOKEN_BYTES = 32;
 
-export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--no-open]
+export const USAGE = `floor-studio [dir] [--port <n>] [--floor-port <n>] [--host-key <name>]... [--origin <url>]... [--no-open]
 
   dir               the collection: one folder a line, with its assembly-line.yaml and agents/. Default: the current directory
   --port <n>        the port of the backend's socket on 127.0.0.1. Default: a free one
   --floor-port <n>  the port of the floor your own stations' workers connect to, on 127.0.0.1. Default: the port kept in .floor-studio/floor.env, a free one the first time
   --host-key <name> a frontmatter key the host owns, accepted in an agent file; as often as needed
-  --no-open         print the url and do not open a browser. Without it a browser opens after 3 seconds, unless a page
+  --origin <url>    another page origin allowed to open the socket, such as the Vite dev server's http://localhost:5173; as often as needed
+  --no-open        print the url and do not open a browser. Without it a browser opens after 3 seconds, unless a page
                     (such as a tab left open from before a restart) has connected by then
   --help            this text`;
 
@@ -68,7 +69,7 @@ async function started(given: RunArguments, shell: Shell): Promise<Outcome> {
   const dir = resolve(given.dir);
   const page = await startPageServer(shell.pageDir);
   // Only the page's own origin may use the socket, whether the browser shows it as 127.0.0.1 or localhost.
-  const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost")] }).catch(closing(page));
+  const studio = await startStudio({ dir, port: given.port, hostKeys: given.hostKeys, origins: [page.origin, page.origin.replace("127.0.0.1", "localhost"), ...given.origins] }).catch(closing(page));
   const floorEnv = await floorEnvFor(dir, { port: given.floorPort || undefined, freePort: freeLoopbackPort }).catch(closing(page, studio));
   const floor = await startedEmbeddedFloor({ dir, floorEnv, studio, shell }).catch(closing(page, studio));
 
