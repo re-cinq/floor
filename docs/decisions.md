@@ -315,6 +315,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **Studio remembers the runs it started, beside the floor's snapshot.** The floor's run records hold no run folder, permission or checkouts, so Studio writes them to `studio-run.json` in the run folder and indexes the run in `.floor-studio/runs.json`. On start it follows every remembered run the floor still has. A broken entry is warned about and skipped; a failed write warns and never refuses the start.
 
+**Studio's own engine is gone; runs from before stay readable, not replayable.** Every run goes through the embedded floor, and a Studio that serves no floor refuses a start. A run the old engine wrote (`run.json`, `timeline.jsonl`, `visits/`) is still listed and read, but a replay needs the floor's own run, so Run again from here on one is refused and names the line to start again. Converting old runs into floor runs was not worth it for a local test tool.
+
 **A worker's curl posts with the service token.** The plan asked for a visit token from the brief for a human visit's curl; the service token already reports any visit, so Event JSON and curl use it for every visit.
 
 ## Known and accepted, for now

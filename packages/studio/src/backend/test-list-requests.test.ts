@@ -1,22 +1,14 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answerFrame, type StudioContext } from "./requests.js";
-import { contextOver } from "./agent-run.fixtures.js";
-import { settleRunOnDisk, startedFolderOf, startReviewLoop, withRememberedSetup } from "./test-run-session.fixtures.js";
+import { answerFrame } from "./requests.js";
+import { PAST_STARTED_AT, settledReviewLoopRun, siblingWorkspace, stoppedReviewLoopRun, withPastRunSetup, type PastRunSetup } from "./past-run.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
 const listRequest = { id: "t4", type: "test.list" };
 
-const runOf = (started: unknown): string => (started as { result: { run: string } }).result.run;
-
-function freshWorkspaceBeside(workspace: string): string {
-  const otherWorkspace = join(dirname(workspace), "other-workspace");
-  mkdirSync(otherWorkspace);
-
-  return otherWorkspace;
-}
+const ONE_MINUTE_LATER = "2026-11-27T14:13:30.000Z";
 
 function rememberLineSharing(configFolder: string, collectionDir: string, line: string, workspace: string): void {
   const file = join(configFolder, "floor-studio", "last-tests.json");
@@ -25,116 +17,63 @@ function rememberLineSharing(configFolder: string, collectionDir: string, line: 
   writeFileSync(file, JSON.stringify({ ...remembered, [collectionDir]: { ...remembered[collectionDir], [line]: { workspace, entered: {}, workspaces: [workspace] } } }));
 }
 
-function listAfterRestart(collectionDir: string, { runEnv }: StudioContext) {
-  return answerFrame(JSON.stringify(listRequest), contextOver(collectionDir, runEnv).context);
-}
+const listed = ({ context }: Pick<PastRunSetup, "context">) => answerFrame(JSON.stringify(listRequest), context);
 
-async function expectNothingListedAfterRestart(spoil: (placed: { folder: string; workspace: string }) => void): Promise<void> {
-  await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
-    spoil({ folder: startedFolderOf(await startReviewLoop(workspace, context)), workspace });
-    const { context: restarted } = contextOver(collectionDir, context.runEnv);
+async function expectNothingListed(spoil: (placed: { folder: string; workspace: string }) => void): Promise<void> {
+  await withPastRunSetup(async (setup) => {
+    spoil({ folder: await stoppedReviewLoopRun(setup), workspace: setup.workspace });
 
-    expect(await answerFrame(JSON.stringify(listRequest), restarted)).toEqual({ id: "t4", type: "result", result: [] });
+    expect(await listed(setup)).toEqual({ id: "t4", type: "result", result: [] });
   });
 }
 
-describe("test.list", () => {
-  it("answers review-loop's run waiting after one start", async () => {
-    await withRememberedSetup(async ({ context, workspace }) => {
-      const started = await startReviewLoop(workspace, context);
-      const { run, folder } = (started as { result: { run: string; folder: string } }).result;
+describe("test.list of past runs", () => {
+  it("lists the runs of both workspaces review-loop was started in, newest first", async () => {
+    await withPastRunSetup(async (setup) => {
+      const first = await stoppedReviewLoopRun(setup);
+      const second = await stoppedReviewLoopRun({ ...setup, workspace: siblingWorkspace(setup.workspace) }, { startedAt: ONE_MINUTE_LATER });
 
-      expect(await answerFrame(JSON.stringify({ id: "t2", type: "test.list" }), context)).toEqual({
-        id: "t2",
-        type: "result",
-        result: [{ run, line: "review-loop", folder, status: "waiting", startedAt: expect.any(String) }],
-      });
-    });
-  });
-
-  it("answers the second run before the first when two runs start one after the other", async () => {
-    await withRememberedSetup(async ({ context, workspace }) => {
-      const first = await startReviewLoop(workspace, context);
-      const second = await startReviewLoop(freshWorkspaceBeside(workspace), context);
-
-      const listings = await answerFrame(JSON.stringify({ id: "t3", type: "test.list" }), context);
-
-      expect((listings as { result: { run: string }[] }).result.map((listing) => listing.run)).toEqual([runOf(second), runOf(first)]);
-    });
-  });
-
-  it("lists the runs of both workspaces review-loop was started in after a restart", async () => {
-    await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
-      const first = startedFolderOf(await startReviewLoop(workspace, context));
-      const second = startedFolderOf(await startReviewLoop(freshWorkspaceBeside(workspace), context));
-
-      expect(await listAfterRestart(collectionDir, context)).toEqual({
+      expect(await listed(setup)).toEqual({
         id: "t4",
         type: "result",
         result: [
-          { run: second, line: "review-loop", folder: second, status: "stopped", startedAt: expect.any(String) },
-          { run: first, line: "review-loop", folder: first, status: "stopped", startedAt: expect.any(String) },
+          { run: second, line: "review-loop", folder: second, status: "stopped", startedAt: ONE_MINUTE_LATER },
+          { run: first, line: "review-loop", folder: first, status: "stopped", startedAt: PAST_STARTED_AT },
         ],
       });
     });
   });
 
-  it("lists review-loop's run once after a restart when line review shares its workspace", async () => {
-    await withRememberedSetup(async ({ context, collectionDir, workspace, configFolder }) => {
-      const folder = startedFolderOf(await startReviewLoop(workspace, context));
-      rememberLineSharing(configFolder, collectionDir, "review", workspace);
+  it("lists review-loop's run once when line review shares its workspace", async () => {
+    await withPastRunSetup(async (setup) => {
+      const folder = await stoppedReviewLoopRun(setup);
+      rememberLineSharing(setup.configFolder, setup.collectionDir, "review", setup.workspace);
 
-      expect(await listAfterRestart(collectionDir, context)).toEqual({
+      expect(await listed(setup)).toEqual({
         id: "t4",
         type: "result",
-        result: [{ run: folder, line: "review-loop", folder, status: "stopped", startedAt: expect.any(String) }],
+        result: [{ run: folder, line: "review-loop", folder, status: "stopped", startedAt: PAST_STARTED_AT }],
       });
     });
   });
 
-  it("answers review-loop's waiting run stopped in a fresh context after a restart", async () => {
-    await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
-      const folder = startedFolderOf(await startReviewLoop(workspace, context));
-      const { context: restarted } = contextOver(collectionDir, context.runEnv);
+  it("lists review-loop's settled run as settled with its finished ending", async () => {
+    await withPastRunSetup(async (setup) => {
+      const folder = await settledReviewLoopRun(setup);
 
-      expect(await answerFrame(JSON.stringify({ id: "t3", type: "test.list" }), restarted)).toEqual({
-        id: "t3",
-        type: "result",
-        result: [{ run: folder, line: "review-loop", folder, status: "stopped", startedAt: expect.any(String) }],
-      });
-    });
-  });
-
-  it("lists review-loop's settled run as settled with its finished ending after a restart", async () => {
-    await withRememberedSetup(async ({ context, collectionDir, workspace }) => {
-      const folder = startedFolderOf(await startReviewLoop(workspace, context));
-      settleRunOnDisk(folder);
-
-      expect(await listAfterRestart(collectionDir, context)).toEqual({
+      expect(await listed(setup)).toEqual({
         id: "t4",
         type: "result",
-        result: [{ run: folder, line: "review-loop", folder, status: "settled", startedAt: expect.any(String), ending: { outcome: "finished" } }],
+        result: [{ run: folder, line: "review-loop", folder, status: "settled", startedAt: PAST_STARTED_AT, ending: { outcome: "finished" } }],
       });
     });
   });
 
-  it("answers one listing for a run both live and on disk", async () => {
-    await withRememberedSetup(async ({ context, workspace }) => {
-      const started = await startReviewLoop(workspace, context);
-
-      expect(await answerFrame(JSON.stringify(listRequest), context)).toEqual({
-        id: "t4",
-        type: "result",
-        result: [{ run: runOf(started), line: "review-loop", folder: startedFolderOf(started), status: "waiting", startedAt: expect.any(String) }],
-      });
-    });
+  it("answers [] when the remembered workspace was deleted", async () => {
+    await expectNothingListed(({ workspace }) => rmSync(workspace, { recursive: true, force: true }));
   });
 
-  it("answers [] in a fresh context when the remembered workspace was deleted", async () => {
-    await expectNothingListedAfterRestart(({ workspace }) => rmSync(workspace, { recursive: true, force: true }));
-  });
-
-  it("answers [] in a fresh context when run.json is not json", async () => {
-    await expectNothingListedAfterRestart(({ folder }) => writeFileSync(join(folder, "run.json"), "{not json"));
+  it("answers [] when run.json is not json", async () => {
+    await expectNothingListed(({ folder }) => writeFileSync(join(folder, "run.json"), "{not json"));
   });
 });

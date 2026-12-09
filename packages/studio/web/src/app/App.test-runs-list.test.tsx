@@ -7,7 +7,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { WORKER_COLLECTION } from "../../../src/backend/collection-view.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios, reloadPage } from "./app-page.fixtures";
 import { findSelectedWaitingReview, pageCatchesUp, secondClientOf, startReviewLoop, visitIdOf, withScratchWorkspace } from "./test-run-page.fixtures";
 

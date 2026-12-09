@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REQUIRED_ANNOTATION_COLLECTION } from "../../../src/backend/test-run.fixtures";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { addressKey, answerInInspector, bagFileOf, cellsOf, chooseAnswerInInspector, findWaitingReview, startReviewLoop, withScratchFolder, withScratchWorkspace } from "./test-run-page.fixtures";
 

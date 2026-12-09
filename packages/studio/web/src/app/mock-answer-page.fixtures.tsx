@@ -4,7 +4,7 @@ import { delimiter, join } from "node:path";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { installHarness, type HarnessName, type Reply } from "../../../src/backend/mock-harness.fixtures";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { MOCKABLE_REVIEW_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { reloadPage } from "./app-page.fixtures";
 import { findWaitingReview, inspectorTab, openStartScreen, startReviewLoop } from "./test-run-page.fixtures";

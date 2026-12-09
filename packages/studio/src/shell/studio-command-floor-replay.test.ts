@@ -16,6 +16,8 @@ type Client = ReturnType<typeof recordingClient>;
 
 const PUBLISHING_SERVICE_COLLECTION: readonly CollectionFile[] = KEYED_ENUM_DIGEST_COLLECTION.map((file) => ({ ...file, text: file.text.replace("    kind: human\n", "    kind: service\n") }));
 
+const RECEIPTING_COLLECTION: readonly CollectionFile[] = PUBLISHING_SERVICE_COLLECTION.map((file) => ({ ...file, text: file.text.replace(/ {4}produces: \[\]\n$/, "    produces:\n      - name: receipt\n        kind: file\n") }));
+
 const REJECTABLE_EDITS: readonly (readonly [string, string])[] = [
   ["    outcomes:\n      - approved\n", "    outcomes:\n      - approved\n      - rejected\n"],
   ["      to: done\n      on: approved\n", "      to: done\n      on: approved\n    - from: publish\n      to: stopped\n      on: rejected\n"],
@@ -119,6 +121,50 @@ describe("test.replay of a run on the embedded floor", () => {
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: evidence: the file ${missing} is not on disk`, runs: runsBefore });
   }, TEST_TIMEOUT_MS);
 
+  it("refuses with the line on disk no longer sends the build visit's success to publish and starts no run when the line was edited after the source run", async () => {
+    const { client, floor, dir } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+    const linePath = join(dir, "service-line", "assembly-line.yaml");
+    const runsBefore = await runIdsOn(floor);
+
+    writeFileSync(linePath, readFileSync(linePath, "utf8").replace("to: publish\n      on: success", "to: stopped\n      on: success"));
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits" });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: "refused: the line on disk no longer sends 001-build-1's success to publish", runs: runsBefore });
+  }, TEST_TIMEOUT_MS);
+
+  it("carries the permission bypass into the new run's state when the replay is sent with permission bypass", async () => {
+    const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "bypass" });
+    const replay = (await answerOf(client, "p1")) as { run: string };
+
+    expect(await runStateOf(client, "waiting", replay.run)).toMatchObject({ permission: "bypass" });
+  }, TEST_TIMEOUT_MS);
+
+  it("refuses with the need's path is not on disk and starts no run when a file need is an existing folder", async () => {
+    const { client, floor } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
+    const { run, publishVisit } = await settledEvidenceRun(client);
+    const folder = emptyWorkspace();
+    const runsBefore = await runIdsOn(floor);
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: folder } });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: evidence: the file ${folder} is not on disk`, runs: runsBefore });
+  }, TEST_TIMEOUT_MS);
+
+  it("refuses with the picked file is not on disk and starts no run when the answer picks a receipt path that is missing", async () => {
+    const { client, floor } = await embeddedPage(RECEIPTING_COLLECTION);
+    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+    const missing = join(emptyWorkspace(), "gone.txt");
+    const runsBefore = await runIdsOn(floor);
+
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", answer: { outcome: "approved", produced: {}, files: { receipt: { picked: missing } } } });
+
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: receipt: the picked file ${missing} is not on disk`, runs: runsBefore });
+  }, TEST_TIMEOUT_MS);
+
   it("refuses with the file's reason and starts no run when an agent file added to the line's folder after the source run has no image", async () => {
     const { client, floor, dir } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
     const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
@@ -196,8 +242,9 @@ describe("test.replay of a run on the embedded floor", () => {
   }, TEST_TIMEOUT_MS);
 
   it.each([
-    { name: "the answer's outcome rejected is not one of the station's outcomes", edit: { answer: { outcome: "rejected", produced: {} } }, refusal: "publish cannot report rejected: its station publisher has the outcomes approved" },
-    { name: "both an answer and needs come", edit: { answer: { outcome: "approved", produced: {} }, needs: { digest: "def" } }, refusal: "a replay takes an answer or needs, not both" },
+    { name: "the answer's outcome rejected is not one of the station's outcomes", edit: { answer: { outcome: "rejected", produced: {} } }, refusal: "refused: publish cannot report rejected: its station publisher has the outcomes approved" },
+    { name: "both an answer and needs come", edit: { answer: { outcome: "approved", produced: {} }, needs: { digest: "def" } }, refusal: "refused: a replay takes an answer or needs, not both" },
+    { name: "the replay is sent without a permission", edit: { permission: undefined }, refusal: expect.stringContaining("at permission") },
   ])("refuses with $refusal and starts no run when $name", async ({ edit, refusal }) => {
     const { client, floor } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
     const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
@@ -205,7 +252,7 @@ describe("test.replay of a run on the embedded floor", () => {
 
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", ...edit });
 
-    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: ${refusal}`, runs: runsBefore });
+    expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: refusal, runs: runsBefore });
   }, TEST_TIMEOUT_MS);
 
   it("settles the new floor run with the publish visit reporting rejected with note too late when the replay answers rejected with note too late", async () => {
@@ -220,8 +267,7 @@ describe("test.replay of a run on the embedded floor", () => {
   }, TEST_TIMEOUT_MS);
 
   it("leaves the replayed visit unreported and shows the read failure as the run's problem when the answer's picked file cannot be read", async () => {
-    const receipting = PUBLISHING_SERVICE_COLLECTION.map((file) => ({ ...file, text: file.text.replace(/ {4}produces: \[\]\n$/, "    produces:\n      - name: receipt\n        kind: file\n") }));
-    const { client } = await embeddedPage(receipting);
+    const { client } = await embeddedPage(RECEIPTING_COLLECTION);
     const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
     const receipt = join(emptyWorkspace(), "receipt.txt");
 
@@ -240,8 +286,7 @@ describe("test.replay of a run on the embedded floor", () => {
   }, TEST_TIMEOUT_MS);
 
   it("settles the new floor run with the publish visit's report carrying the source's receipt hash when the answer keeps that hash as its picked file", async () => {
-    const receipting = PUBLISHING_SERVICE_COLLECTION.map((file) => ({ ...file, text: file.text.replace(/ {4}produces: \[\]\n$/, "    produces:\n      - name: receipt\n        kind: file\n") }));
-    const { client } = await embeddedPage(receipting);
+    const { client } = await embeddedPage(RECEIPTING_COLLECTION);
     const { run, visit: buildVisit } = await waitingRun(client);
 
     await reported(client, "r1", { run, visit: buildVisit, outcome: "success", produced: { digest: "abc" } });

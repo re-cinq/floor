@@ -112,12 +112,6 @@ export const REQUIRED_ANNOTATION_COLLECTION: readonly CollectionFile[] = ANNOTAT
   text: file.text.replace(ANNOTATED_NEED_ANCHOR, `${ANNOTATED_NEED_ANCHOR}      - name: annotated\n        kind: file\n        optional: true\n        fresh: true\n`),
 }));
 
-/** The annotating review-loop collection with annotated declared at ../../escape.md. */
-export const ESCAPING_REVIEWER_COLLECTION: readonly CollectionFile[] = ANNOTATING_REVIEWER_COLLECTION.map((file) => ({ ...file, text: file.text.replace("path: annotated.md", "path: ../../escape.md") }));
-
-/** The annotating review-loop collection whose annotated declares no path. */
-export const PATHLESS_ANNOTATING_COLLECTION: readonly CollectionFile[] = ANNOTATING_REVIEWER_COLLECTION.map((file) => ({ ...file, text: file.text.replace("        path: annotated.md\n", "") }));
-
 /** The review-loop collection whose reviewer also produces the value review_mode (links_only or whole_diff) and the file evidence at evidence.json, both optional needs of draft-writer. */
 export const MOCKABLE_REVIEW_COLLECTION: readonly CollectionFile[] = REVIEW_LOOP_COLLECTION.map((file) => ({ ...file, text: withModeAndEvidence(file.text) }));
 
@@ -140,14 +134,6 @@ export const EVENT_REVIEW_COLLECTION: readonly CollectionFile[] = [
   { path: "review-loop/assembly-line.yaml", text: REVIEW_LOOP_LINE.replace(REVIEW_NODE, `${REVIEW_NODE}      reports:\n        - on: review.answered\n          when:\n            decision: approved\n          outcome: approved\n`) },
   { path: "review-loop/agents/draft-writer.md", text: DRAFT_WRITER_AGENT },
 ];
-
-const reviewLoopDraftingAt = (draftPath: string): readonly CollectionFile[] => REVIEW_LOOP_COLLECTION.map((file) => ({ ...file, text: file.text.replace("path: draft.md", `path: ${draftPath}`) }));
-
-/** The review-loop collection whose draft-writer produces draft at ../../escape.md. */
-export const ESCAPING_WRITER_COLLECTION: readonly CollectionFile[] = reviewLoopDraftingAt("../../escape.md");
-
-/** The review-loop collection whose draft-writer produces draft at notes/draft.md. */
-export const NOTES_WRITER_COLLECTION: readonly CollectionFile[] = reviewLoopDraftingAt("notes/draft.md");
 
 const SERVICE_LINE = `line:
   id: service-line

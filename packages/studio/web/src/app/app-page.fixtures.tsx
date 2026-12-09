@@ -34,9 +34,6 @@ export async function closeStudio(studio: Studio): Promise<void> {
   await Promise.all([studio.close(), closeFloor?.()]);
 }
 
-/** The address of the studio's own old test floor, which nothing listens on: for a page whose test must not have the embedded floor write into the collection folder, or that drives the old queue. */
-export const OLD_TEST_FLOOR = { url: "http://127.0.0.1:4100", token: "tok-abc" };
-
 export interface OpenedPage {
   dir: string;
   studio: Studio;
@@ -88,7 +85,7 @@ async function serveEmbeddedFloor(studio: Studio, dir: string, agentPath: string
   const floor = await startEmbeddedFloor({ stateFolder, port: await vacantPort(), serviceToken, visitTokenSecret: randomBytes(TOKEN_BYTES).toString("hex"), onWarning });
   const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, picksOfRun: studio.picksOfRun, onWarning });
 
-  await studio.serveFloor({ url: floor.url, token: serviceToken, embedded: true, onWarning });
+  await studio.serveFloor({ url: floor.url, token: serviceToken, onWarning });
   floorsOf.set(studio, createFloorClient({ url: floor.url, token: asServiceToken(serviceToken) }));
   floorAddresses.set(studio, { url: floor.url, token: serviceToken });
   floorClosers.set(studio, async () => {

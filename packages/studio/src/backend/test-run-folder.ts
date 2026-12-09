@@ -27,11 +27,6 @@ export function removeRunFolder(folder: string): Promise<void> {
   return rm(folder, { recursive: true, force: true }).catch(() => undefined);
 }
 
-/** The text of a JSON file in a run folder: indented, one trailing newline. */
-export function jsonFileText(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
-}
-
 export function enforceAbsolute(path: string, folderName: string): void {
   enforce(isAbsolute(path), `${folderName} must be an absolute path, and ${JSON.stringify(path)} is not`);
 }

@@ -4,7 +4,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { alertGone, findWaitingReview, openedFolders, startReviewLoop, withScratchWorkspace } from "./test-run-page.fixtures";
 

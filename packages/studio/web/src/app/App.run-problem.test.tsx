@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { waitFor, within } from "@testing-library/react";
-import { WRITES_DRAFT } from "../../../src/backend/test-run-session.fixtures";
+import { WRITES_DRAFT } from "../../../src/backend/fake-agents.fixtures";
 import { REVIEW_LOOP_COLLECTION } from "../../../src/backend/test-run.fixtures";
 import { closeStudios } from "./app-page.fixtures";
 import { startSocketRelay } from "./socket-relay.fixtures";

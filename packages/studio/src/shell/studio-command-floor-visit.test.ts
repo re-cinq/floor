@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, symlinkSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readTestLine } from "../backend/read-test-line.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
@@ -44,6 +44,31 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "o1", type: "folder.open", path: outside });
 
     expect(await answerOf(client, "o1")).toEqual(`refused: ${outside} is not inside a test run's folder`);
+  }, TEST_TIMEOUT_MS);
+
+  it.each([
+    { label: "a path climbing out of the run folder", path: (folder: string) => `${folder}/visits/../../outside`, reason: (path: string) => `${path} is not inside a test run's folder` },
+    { label: "a sibling whose name starts with the run folder's", path: (folder: string) => `${folder}-evil`, reason: (path: string) => `${path} is not inside a test run's folder` },
+    {
+      label: "a file inside the run folder",
+      path: (folder: string) => {
+        const file = join(folder, "draft.md");
+
+        writeFileSync(file, "A draft.");
+
+        return file;
+      },
+      reason: (path: string) => `${path} is not a folder`,
+    },
+  ])("refuses folder.open of $label and opens nothing", async ({ path: pathIn, reason }) => {
+    const { client } = await embeddedPage();
+    const { folder } = await waitingRun(client);
+    const path = pathIn(folder);
+
+    stubEmptyPath();
+    client.send({ id: "o1", type: "folder.open", path });
+
+    expect(await answerOf(client, "o1")).toEqual(`refused: ${reason(path)}`);
   }, TEST_TIMEOUT_MS);
 
   it("answers test.visit with the floor's detail of the waiting builder visit when the ticket T-1 was entered", async () => {
