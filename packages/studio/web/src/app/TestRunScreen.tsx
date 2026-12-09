@@ -8,7 +8,7 @@ import type { TestReadResult } from "@/socket/studio-connection";
 import { useTestRun, type TestRunControls } from "./use-test-run";
 import TestFloorPanel from "./TestFloorPanel";
 import { FolderIcon } from "./icons";
-import { ValueText } from "./ExternalLink";
+import { RunBag } from "./RunBag";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import VisitInspector from "./VisitInspector";
 import { answeringOf, type AnsweringTools } from "./answering";
@@ -170,34 +170,6 @@ function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; vi
 
 function RunVisits({ state, openVisitFolder, selectedVisit, onSelectVisit }: { state: TestReadResult | undefined; openVisitFolder: (visit: string) => void; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
   return <VisitTable visits={state?.visits ?? []} runStatus={state?.status} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
-}
-
-function RunBag({ state }: { state: TestReadResult | undefined }) {
-  const bag = state?.bag;
-  if (!bag) return null;
-
-  return (
-    <table aria-label="Bag" className={styles.bag}>
-      <thead>
-        <tr>
-          <th>name</th>
-          <th>kind</th>
-          <th>value</th>
-          <th>by</th>
-        </tr>
-      </thead>
-      <tbody>
-        {bag.map(({ name, kind, ref, by }) => (
-          <tr key={name}>
-            <td>{name}</td>
-            <td>{kind}</td>
-            <td><ValueText value={ref} /></td>
-            <td>{by}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
 }
 
 function runStatus(state: TestReadResult | undefined): string | undefined {
