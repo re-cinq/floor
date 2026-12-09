@@ -73,10 +73,10 @@ async function readTurns(client: FloorClient, visitId: string): Promise<string[]
 
 async function readPrompt(client: FloorClient, visitId: string): Promise<FileHead | undefined> {
   const logs = await readAllBodies(client, visitId, "log");
-  const prompts = logs.filter((body): body is { kind: "prompt"; text: string } => (body as { kind?: unknown } | null)?.kind === "prompt");
+  const prompts = logs.filter((body): body is { kind: "prompt"; text: string; cut?: boolean } => (body as { kind?: unknown } | null)?.kind === "prompt");
   const newest = prompts.at(-1);
 
-  return newest && fileHeadOf(Buffer.from(newest.text));
+  return newest && { ...fileHeadOf(Buffer.from(newest.text)), cut: newest.cut };
 }
 
 interface ResultNote {

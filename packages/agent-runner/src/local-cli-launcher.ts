@@ -41,6 +41,33 @@ function endEvent(ending: ProcessEnding): LifecycleEvent {
   return { kind: "lifecycle", phase: "agent", status, exitCode: ending.exitCode };
 }
 
+// The floor refuses a record body above this size: MAX_RECORD_BODY_BYTES in @floor/store (not a dependency of this package).
+const FLOOR_RECORD_CAP_BYTES = 65_536;
+
+function promptEventOf(prompt: string): { kind: "prompt"; text: string; cut?: true } {
+  const whole = { kind: "prompt" as const, text: prompt };
+  if (jsonBytesOf(whole) <= FLOOR_RECORD_CAP_BYTES) return whole;
+
+  const chars = Array.from(prompt);
+  const prefixOf = (length: number): string => chars.slice(0, length).join("");
+  let low = 0;
+  let high = chars.length;
+
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    const fits = jsonBytesOf({ ...whole, text: prefixOf(middle), cut: true }) <= FLOOR_RECORD_CAP_BYTES;
+
+    low = fits ? middle : low;
+    high = fits ? high : middle - 1;
+  }
+
+  return { ...whole, text: prefixOf(low), cut: true };
+}
+
+function jsonBytesOf(body: object): number {
+  return Buffer.byteLength(JSON.stringify(body));
+}
+
 function commandFor(brief: VisitBrief, settings: AgentSettings, options: RunPicks, folder: string): { prompt: string; command: string[] } {
   const parameters = { ...runParameters(brief), ...promptParameters(brief.needs, brief.produces, folder) };
   const prompt = renderPrompt(settings.prompt, parameters);
@@ -181,7 +208,7 @@ export class LocalCliLauncher implements AgentLauncher {
       return post(initFailedEvent(initFailure));
     }
 
-    void post({ kind: "prompt", text: prompt });
+    void post(promptEventOf(prompt));
     this.start(command, { visitId, brief, visit, post, folder });
   }
 
