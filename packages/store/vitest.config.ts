@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     testTimeout: 20000,
-    globalSetup: ["./src/test-databases.global.ts"],
+    globalSetup: ["./src/test-databases.global.ts", "../../scripts/test-tmpdir.mjs"],
     maxWorkers: 4,
   },
 });

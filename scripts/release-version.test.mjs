@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 
 const REPOSITORY = join(dirname(fileURLToPath(import.meta.url)), "..");
 const isDirectoryOrManifest = (source) => !source.includes("node_modules") && (!basename(source).includes(".") || basename(source) === "package.json");
 
+const copies = [];
+
 function copyOfManifests() {
   const root = mkdtempSync(join(tmpdir(), "release-version-"));
+  copies.push(root);
   mkdirSync(join(root, "scripts"));
   cpSync(join(REPOSITORY, "scripts", "release-version.sh"), join(root, "scripts", "release-version.sh"));
   cpSync(join(REPOSITORY, "package.json"), join(root, "package.json"));
@@ -29,6 +32,10 @@ function releaseVersion(root, ...args) {
 const manifestOf = (root, path) => JSON.parse(readFileSync(join(root, path, "package.json"), "utf8"));
 
 describe("release-version.sh", () => {
+  after(() => {
+    for (const copy of copies) rmSync(copy, { recursive: true, force: true });
+  });
+
   it("stamps 1.2.3 into packages/graph and prints it for the tag v1.2.3", () => {
     const root = copyOfManifests();
 
