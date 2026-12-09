@@ -8,7 +8,7 @@ import { bagRowsOf, findWaitingReview, startReviewLoop, withScratchWorkspace } f
 afterEach(closeStudios);
 
 describe("App test locally, run screen's Bag", () => {
-  it("lists topic from start and draft from 001-write-1 in the Bag table while 002-review-1 waits", async () => {
+  it("lists topic from start and draft as file · 21 B in the Bag table while 002-review-1 waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await startReviewLoop(workspace);
       await findWaitingReview();
@@ -18,7 +18,7 @@ describe("App test locally, run screen's Bag", () => {
 
       expect(bag).toEqual([
         { name: "topic", kind: "value", value: "tides", by: "start" },
-        { name: "draft", kind: "file", value: expect.stringMatching(/visits\/001-write-1\/outputs\/draft\.md$/), by: "001-write-1" },
+        { name: "draft", kind: "file", value: "file · 21 B", by: "001-write-1" },
       ]);
     });
   }, 20_000);

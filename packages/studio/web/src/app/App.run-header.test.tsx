@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { basename, join } from "node:path";
-import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,7 +21,7 @@ describe("App test run header of a finished review-loop run", () => {
         help: screen.queryByRole("dialog", { name: "Permission" }),
         inspector: screen.queryByRole("complementary", { name: "Visit 1, write" })?.getAttribute("aria-label"),
         visit: addressKey("visit"),
-      }).toEqual({ help: null, inspector: "Visit 1, write", visit: "001-write-1" });
+      }).toEqual({ help: null, inspector: "Visit 1, write", visit: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     });
   }, 20_000);
 
@@ -31,7 +29,6 @@ describe("App test run header of a finished review-loop run", () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
       await finishReviewLoop(workspace);
       const oldRun = addressKey("test") ?? "";
-      const oldFolder = join(workspace, readdirSync(workspace)[0]);
       await openVisitInspector("001-write-1", "Visit 1, write");
       const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
       await userEvent.selectOptions(within(await findRunHeader()).getByRole("combobox", { name: "Permission" }), "bypass, as in the pod");
@@ -40,9 +37,9 @@ describe("App test run header of a finished review-loop run", () => {
         if (addressKey("test") === oldRun) throw new Error("still on the old run");
       });
 
-      await userEvent.click(await screen.findByRole("button", { name: basename(oldFolder) }));
+      await userEvent.click(await screen.findByRole("button", { name: oldRun }));
       await waitFor(() => {
-        if (addressKey("test") !== oldFolder) throw new Error("not back on the old run");
+        if (addressKey("test") !== oldRun) throw new Error("not back on the old run");
       });
       await screen.findByText("finished");
 
@@ -52,7 +49,7 @@ describe("App test run header of a finished review-loop run", () => {
 
   it("shows the replay refusal in an alert inside the run header when the line on disk no longer sends 001-write-1's success to review", async () => {
     await withRefusedReplay(WRITES_DRAFT, async () => {
-      expect((await within(await findRunHeader()).findByRole("alert")).textContent).toEqual(expect.stringContaining(REPLAY_REFUSAL));
+      expect((await within(await findRunHeader()).findByRole("alert")).textContent).toMatch(REPLAY_REFUSAL);
     });
   }, 20_000);
 });

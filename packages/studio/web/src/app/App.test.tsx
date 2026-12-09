@@ -9,7 +9,7 @@ import { LOOPING_COLLECTION, TYPO_COLLECTION, UNATTENDED_COLLECTION, WORKER_COLL
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { startStudio } from "../../../src/backend/start-studio";
 import App from "./App";
-import { closeStudios, openPage, running } from "./app-page.fixtures";
+import { closeStudios, OLD_TEST_FLOOR, openPage, running } from "./app-page.fixtures";
 
 afterEach(closeStudios);
 
@@ -111,7 +111,7 @@ describe("App against the real backend", () => {
   });
 
   it("replaces the lines with 'The studio could not be read' and ENOENT when the folder is deleted after loading", async () => {
-    const { dir } = await openPage(WORKER_COLLECTION);
+    const { dir } = await openPage(WORKER_COLLECTION, { floor: OLD_TEST_FLOOR });
 
     await screen.findByRole("link", { name: /flow/ });
     rmSync(dir, { recursive: true });
