@@ -6,7 +6,7 @@ sidebar:
   order: 4
 ---
 
-`floor-studio` opens a page for a collection folder. It draws every assembly line, explains each station (events, needs, prompt placeholders), lets you edit prompts and agent settings, and runs one agent station with your own `claude` or `codex`. No floor or cluster is involved.
+`floor-studio` opens a page for a collection folder. It draws every assembly line, explains each station (events, needs, prompt placeholders), lets you edit prompts and agent settings, and runs one agent station with your own `claude`, `codex` or `gemini`. No floor or cluster is involved.
 
 A line folder may sit in a [group folder](/floor/specs/collection/#1-layout). The page follows `groups` in `floor-collection.yaml`, draws what it reads and lists each refused file with its reason.
 

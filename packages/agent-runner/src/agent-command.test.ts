@@ -91,6 +91,41 @@ describe("agentCommand", () => {
       argv: ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "/srv/app", "-"],
     },
     {
+      name: "gemini with model gemini-4-hydrogen and acceptEdits",
+      input: { vendor: "gemini", settings: { model: "gemini-4-hydrogen" }, permission: "acceptEdits" },
+      argv: ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", "--model", "gemini-4-hydrogen", "--approval-mode", "auto_edit"],
+    },
+    {
+      name: "gemini with model gemini-4-argon bypassing approvals",
+      input: { vendor: "gemini", settings: { model: "gemini-4-argon" }, permission: "bypass" },
+      argv: ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", "--model", "gemini-4-argon", "--yolo"],
+    },
+    {
+      name: "gemini without a model",
+      input: { vendor: "gemini", settings: {}, permission: "acceptEdits" },
+      argv: ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", "--approval-mode", "auto_edit"],
+    },
+    {
+      name: "gemini with writable folders /work/a and /work/b",
+      input: { vendor: "gemini", settings: {}, permission: "acceptEdits", writableFolders: ["/work/a", "/work/b"] },
+      argv: ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", "--approval-mode", "auto_edit", "--include-directories", "/work/a", "--include-directories", "/work/b"],
+    },
+    {
+      name: "gemini acceptEdits with gitAndGh",
+      input: { vendor: "gemini", settings: {}, permission: "acceptEdits", gitAndGh: true },
+      argv: ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", "--approval-mode", "auto_edit", "--allowed-tools", "run_shell_command(git)", "--allowed-tools", "run_shell_command(gh)"],
+    },
+    {
+      name: "gemini bypassing approvals with gitAndGh",
+      input: { vendor: "gemini", settings: {}, permission: "bypass", gitAndGh: true },
+      argv: ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", "--yolo"],
+    },
+    {
+      name: "gemini ignoring max turns 5 and disallowed tool WebFetch",
+      input: { vendor: "gemini", settings: { maxTurns: 5, disallowedTools: ["WebFetch"] }, permission: "acceptEdits" },
+      argv: ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", "--approval-mode", "auto_edit"],
+    },
+    {
       name: "claude acceptEdits with gitAndGh, writable folder /srv/app, disallowed tool WebFetch and max turns 30",
       input: { vendor: "claude", settings: { disallowedTools: ["WebFetch"], maxTurns: 30 }, permission: "acceptEdits", gitAndGh: true, writableFolders: ["/srv/app"] },
       argv: ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", "--permission-mode", "acceptEdits", "--allowedTools", "Bash(git:*)", "--allowedTools", "Bash(gh:*)", "--add-dir", "/srv/app", "--disallowedTools", "WebFetch", "--max-turns", "30"],
@@ -99,9 +134,9 @@ describe("agentCommand", () => {
     expect(agentCommand(input)).toEqual(argv);
   });
 
-  it("throws No agent command for vendor gemini when gemini has no builder", () => {
-    expect(() => agentCommand({ vendor: "gemini", settings: {}, permission: "acceptEdits" })).toThrow(
-      new Error("No agent command for vendor gemini"),
+  it("throws No agent command for vendor opencode when opencode has no builder", () => {
+    expect(() => agentCommand({ vendor: "opencode", settings: {}, permission: "acceptEdits" })).toThrow(
+      new Error("No agent command for vendor opencode"),
     );
   });
 });

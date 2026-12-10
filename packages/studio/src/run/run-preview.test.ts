@@ -112,17 +112,24 @@ describe("runPreview", () => {
     ).toEqual([]);
   });
 
-  it("blocks with an empty command when gemini-2.5-pro is a vendor the studio cannot run", () => {
-    expect(runPreview(previewInput({ settings: { model: "gemini-2.5-pro" }, fixture: { ticket: "ENG-1" } }))).toMatchObject({
+  it("blocks with an empty command when opencode/qwen3 is a vendor the studio cannot run", () => {
+    expect(runPreview(previewInput({ settings: { model: "opencode/qwen3" }, fixture: { ticket: "ENG-1" } }))).toMatchObject({
       command: [],
-      blockers: ["the studio runs claude and codex agents; gemini-2.5-pro is a gemini model"],
+      blockers: ["the studio runs claude, codex and gemini agents; opencode/qwen3 is an opencode model"],
     });
   });
 
-  it("blocks with 'gemini-2.5-pro runs through gemini on a test box; use Test locally to run it' when that launcher is registered", () => {
-    expect(runPreview(previewInput({ settings: { model: "gemini-2.5-pro" }, fixture: { ticket: "ENG-1" }, launcherName: "gemini on a test box" }))).toMatchObject({
+  it("builds a gemini command without blockers for gemini-4-hydrogen", () => {
+    expect(runPreview(previewInput({ settings: { model: "gemini-4-hydrogen" }, fixture: { ticket: "ENG-1" } }))).toMatchObject({
+      command: expect.arrayContaining(["gemini", "gemini-4-hydrogen"]),
+      blockers: [],
+    });
+  });
+
+  it("blocks with 'opencode/qwen3 runs through opencode on a test box; use Test locally to run it' when that launcher is registered", () => {
+    expect(runPreview(previewInput({ settings: { model: "opencode/qwen3" }, fixture: { ticket: "ENG-1" }, launcherName: "opencode on a test box" }))).toMatchObject({
       command: [],
-      blockers: ["gemini-2.5-pro runs through gemini on a test box; use Test locally to run it"],
+      blockers: ["opencode/qwen3 runs through opencode on a test box; use Test locally to run it"],
     });
   });
 });

@@ -73,7 +73,11 @@ function relativeFolderBlockers(folder: string): string[] {
 function unrunnableBlocker(model: string, vendor: string, launcherName?: string): string {
   if (launcherName) return `${model} runs through ${launcherName}; use Test locally to run it`;
 
-  return `the studio runs ${runnableVendors.join(" and ")} agents; ${model} is a ${vendor} model`;
+  return `the studio runs ${listInEnglish(runnableVendors)} agents; ${model} is an ${vendor} model`;
+}
+
+function listInEnglish(names: readonly string[]): string {
+  return `${names.slice(0, -1).join(", ")} and ${names.slice(-1)}`;
 }
 
 function commandSettingsOf({ model, config }: StationSettings): AgentCommandSettings {

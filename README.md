@@ -106,7 +106,7 @@ The bag is the only channel between nodes, and it is write-forward only. A node 
 | [`packages/client`](packages/client/README.md) | The floor over HTTP and its live socket, typed. What anything outside a floor reaches it through. |
 | [`packages/station`](packages/station/README.md) | The SDK a service station is written with. It is one function and the claim loop around it. |
 | [`packages/pipeline`](packages/pipeline/README.md) | A whole pipeline as one file, exported from or imported into a floor over HTTP. |
-| [`packages/studio`](packages/studio/README.md) | A local page for a collection folder. It draws each assembly line, explains each station, edits prompts and settings, and runs one agent station with your own `claude` or `codex`. Published as `@re-cinq/floor-studio`. |
+| [`packages/studio`](packages/studio/README.md) | A local page for a collection folder. It draws each assembly line, explains each station, edits prompts and settings, and runs one agent station with your own `claude`, `codex` or `gemini`. Published as `@re-cinq/floor-studio`. |
 | [`packages/lore-converter`](packages/lore-converter/README.md) | Reads a lore checkout and writes the definitions this floor runs in its place. |
 | [`plugins/floor`](plugins/floor) | The Claude Code plugin. Its three skills write and check a collection's assembly lines and agent prompts. Listed by the marketplace in [`.claude-plugin`](.claude-plugin/marketplace.json). |
 | [`deploy/chart`](deploy/chart/README.md) | One Helm chart, one image, both apps, toggled. |

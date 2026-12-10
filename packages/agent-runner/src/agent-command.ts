@@ -29,15 +29,15 @@ function claudeCommand(input: AgentCommandInput): string[] {
   const disallowedTools = settings.disallowedTools ?? [];
   const maxTurns = settings.maxTurns && settings.maxTurns > 0 ? String(settings.maxTurns) : undefined;
 
-  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...permissionFlags[permission], ...claudeGitAndGhFlags(input), ...addDirFlags(writableFolders), ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns)];
+  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...permissionFlags[permission], ...claudeGitAndGhFlags(input), ...folderFlags("--add-dir", writableFolders), ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns)];
 }
 
 function claudeGitAndGhFlags(input: AgentCommandInput): string[] {
   return grantsGitAndGh(input) ? ["--allowedTools", "Bash(git:*)", "--allowedTools", "Bash(gh:*)"] : [];
 }
 
-function addDirFlags(folders: string[] = []): string[] {
-  return folders.flatMap((folder) => ["--add-dir", folder]);
+function folderFlags(flag: string, folders: string[] = []): string[] {
+  return folders.flatMap((folder) => [flag, folder]);
 }
 
 function optionalFlag(flag: string, value: string | undefined): string[] {
@@ -53,11 +53,27 @@ const codexPermissionFlags: PermissionFlags = {
 function codexCommand(input: AgentCommandInput): string[] {
   const { settings, permission, writableFolders } = input;
 
-  return ["codex", "exec", "--json", "--skip-git-repo-check", ...optionalFlag("--model", settings.model), ...codexPermissionFlags[permission], ...codexGitAndGhFlags(input), ...addDirFlags(writableFolders), "-"];
+  return ["codex", "exec", "--json", "--skip-git-repo-check", ...optionalFlag("--model", settings.model), ...codexPermissionFlags[permission], ...codexGitAndGhFlags(input), ...folderFlags("--add-dir", writableFolders), "-"];
 }
 
 function codexGitAndGhFlags(input: AgentCommandInput): string[] {
   return grantsGitAndGh(input) ? ["--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"] : [];
+}
+
+const geminiPermissionFlags: PermissionFlags = {
+  acceptEdits: ["--approval-mode", "auto_edit"],
+  bypass: ["--yolo"],
+};
+
+// The prompt comes on stdin and gemini appends it to the empty `--prompt`; `--skip-trust` because a visit folder is an untrusted workspace and headless gemini refuses one
+function geminiCommand(input: AgentCommandInput): string[] {
+  const { settings, permission, writableFolders } = input;
+
+  return ["gemini", "--prompt", "", "--output-format", "stream-json", "--skip-trust", ...optionalFlag("--model", settings.model), ...geminiPermissionFlags[permission], ...geminiGitAndGhFlags(input), ...folderFlags("--include-directories", writableFolders)];
+}
+
+function geminiGitAndGhFlags(input: AgentCommandInput): string[] {
+  return grantsGitAndGh(input) ? ["--allowed-tools", "run_shell_command(git)", "--allowed-tools", "run_shell_command(gh)"] : [];
 }
 
 function grantsGitAndGh({ permission, gitAndGh }: AgentCommandInput): boolean {
@@ -67,6 +83,7 @@ function grantsGitAndGh({ permission, gitAndGh }: AgentCommandInput): boolean {
 const commandBuilders: Partial<Record<Vendor, (input: AgentCommandInput) => string[]>> = {
   claude: claudeCommand,
   codex: codexCommand,
+  gemini: geminiCommand,
 };
 
 export const runnableVendors = Object.keys(commandBuilders);

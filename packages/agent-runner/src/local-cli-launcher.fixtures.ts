@@ -29,6 +29,7 @@ export interface FakeCli {
 }
 
 export const GEMINI_SETTINGS = { model: "gemini-2.5-pro", prompt: "hi", image: "unused" };
+export const OPENCODE_SETTINGS = { model: "opencode/qwen3", prompt: "hi", image: "unused" };
 export const LIFECYCLE_SUCCEEDED = { kind: "lifecycle", phase: "agent", status: "succeeded", exitCode: 0 };
 export const lifecycleFailed = (exitCode: number): object => ({ kind: "lifecycle", phase: "agent", status: "failed", exitCode });
 

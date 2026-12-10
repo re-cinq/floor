@@ -59,21 +59,21 @@ describe("previewOf agent without a file", () => {
 });
 
 describe("runPreviewHandler", () => {
-  it("blocks with 'gemini-2.5-pro runs through gemini on a test box; use Test locally to run it' when the context registers that launcher for a gemini-2.5-pro node", async () => {
-    const geminiView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: gemini-2.5-pro\n") } : file)), []);
-    const context = { ...IDLE_CONTEXT, readCollection: async () => geminiView, launcherNameFor: () => "gemini on a test box" };
+  it("blocks with 'opencode/qwen3 runs through opencode on a test box; use Test locally to run it' when the context registers that launcher for an opencode/qwen3 node", async () => {
+    const opencodeView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: opencode/qwen3\n") } : file)), []);
+    const context = { ...IDLE_CONTEXT, readCollection: async () => opencodeView, launcherNameFor: () => "opencode on a test box" };
 
     await expect(runPreviewHandler.handle(context, { id: "1", type: "run.preview", line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({
-      blockers: ["gemini-2.5-pro runs through gemini on a test box; use Test locally to run it"],
+      blockers: ["opencode/qwen3 runs through opencode on a test box; use Test locally to run it"],
     });
   });
 
-  it("blocks with 'the studio runs claude and codex agents; gemini-2.5-pro is a gemini model' when the context names the local CLI launcher for a gemini-2.5-pro node", async () => {
-    const geminiView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: gemini-2.5-pro\n") } : file)), []);
-    const context = { ...IDLE_CONTEXT, readCollection: async () => geminiView, launcherNameFor: () => LOCAL_CLI_LAUNCHER_NAME };
+  it("blocks with 'the studio runs claude, codex and gemini agents; opencode/qwen3 is an opencode model' when the context names the local CLI launcher for an opencode/qwen3 node", async () => {
+    const opencodeView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: opencode/qwen3\n") } : file)), []);
+    const context = { ...IDLE_CONTEXT, readCollection: async () => opencodeView, launcherNameFor: () => LOCAL_CLI_LAUNCHER_NAME };
 
     await expect(runPreviewHandler.handle(context, { id: "1", type: "run.preview", line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({
-      blockers: ["the studio runs claude and codex agents; gemini-2.5-pro is a gemini model"],
+      blockers: ["the studio runs claude, codex and gemini agents; opencode/qwen3 is an opencode model"],
     });
   });
 });

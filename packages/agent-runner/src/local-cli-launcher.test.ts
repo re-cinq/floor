@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { GEMINI_SETTINGS, LIFECYCLE_SUCCEEDED, lifecycleFailed, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
+import { LIFECYCLE_SUCCEEDED, lifecycleFailed, OPENCODE_SETTINGS, pause, REPO_URL, repoNeed, useLauncherHarness } from "./local-cli-launcher.fixtures.js";
 
 describe("LocalCliLauncher", () => {
   const harness = useLauncherHarness();
@@ -21,25 +21,25 @@ describe("LocalCliLauncher", () => {
     expect(posts).toEqual([]);
   });
 
-  it("rejects with no agent command for vendor gemini when the model is gemini-2.5-pro", async () => {
+  it("rejects with no agent command for vendor opencode when the model is opencode/qwen3", async () => {
     installFakeClaude();
 
-    await expect(launch("v1", briefWith({ settings: GEMINI_SETTINGS }))).rejects.toThrow(new Error("No agent command for vendor gemini"));
+    await expect(launch("v1", briefWith({ settings: OPENCODE_SETTINGS }))).rejects.toThrow(new Error("No agent command for vendor opencode"));
   });
 
-  it("posts nothing when the model is gemini-2.5-pro", async () => {
+  it("posts nothing when the model is opencode/qwen3", async () => {
     installFakeClaude();
-    await launch("v1", briefWith({ settings: GEMINI_SETTINGS })).catch(() => undefined);
+    await launch("v1", briefWith({ settings: OPENCODE_SETTINGS })).catch(() => undefined);
     await pause(200);
 
     expect(posts).toEqual([]);
   });
 
-  it("links no git need checkout when the model is gemini-2.5-pro", async () => {
+  it("links no git need checkout when the model is opencode/qwen3", async () => {
     installFakeClaude();
     harness.checkouts.set(REPO_URL, tempDir("launcher-checkout-"));
 
-    await launch("v1", briefWith({ settings: GEMINI_SETTINGS, needs: repoNeed() })).catch(() => undefined);
+    await launch("v1", briefWith({ settings: OPENCODE_SETTINGS, needs: repoNeed() })).catch(() => undefined);
 
     expect(existsSync(join(harness.root, "v1", "repo"))).toBe(false);
   });
@@ -313,6 +313,20 @@ describe("LocalCliLauncher", () => {
     await endPosted();
 
     expect(cliBodies()[0]).toEqual({ type: "codex-ran" });
+  });
+
+  it("runs gemini for model gemini-4-hydrogen and posts its stream lines then the succeeded lifecycle", async () => {
+    const streamLines = [
+      { type: "init", timestamp: "2026-10-16T09:01:15.013Z", session_id: "s1", model: "gemini-4-hydrogen" },
+      { type: "message", timestamp: "2026-10-16T09:01:16.990Z", role: "assistant", content: "ok", delta: true },
+      { type: "result", timestamp: "2026-10-16T09:01:17.051Z", status: "success", stats: { total_tokens: 10, input_tokens: 9, output_tokens: 1, cached: 0, input: 9, duration_ms: 20, tool_calls: 0 } },
+    ];
+    installFakeClaude({ executable: "gemini", lines: streamLines.map((line) => JSON.stringify(line)) });
+
+    await launch("v1", briefWith({ settings: { model: "gemini-4-hydrogen", prompt: "Look around", image: "unused" } }));
+    await endPosted();
+
+    expect(cliBodies()).toEqual([...streamLines, LIFECYCLE_SUCCEEDED]);
   });
 
   it("runs the CLI in an existing folder named for the visit under the root", async () => {
