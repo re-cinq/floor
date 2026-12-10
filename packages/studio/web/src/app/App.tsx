@@ -100,7 +100,7 @@ function placeOf({ connection, selection, select, resolved, nodeRuns, test, test
     testing: selection.test,
     selectedVisit: selection.visit,
     onSelectVisit: (visit) => select({ line, test: selection.test, visit }),
-    onSelectLine: (key) => select({ line, edge: key }),
+    onSelectLine: (key) => select(key ? { line, edge: key } : { line }),
     selectedLineKey: resolved.edge && edgeKeyOf(resolved.edge),
     onSelectNode: (node) => select(node ? { line, node, tab: selection.tab } : { line }),
   };
@@ -257,7 +257,7 @@ interface Place {
   inspector: InspectorActions;
   resolved: ResolvedSelection;
   onSelectNode: (nodeId: string | undefined) => void;
-  onSelectLine: (key: string) => void;
+  onSelectLine: (key: string | undefined) => void;
   onTestLocally: () => void;
   testRuns: TestRunListings;
   barActions: HTMLElement | null;

@@ -87,7 +87,7 @@ Two things make that work. The backend refuses a browser page whose origin it wa
 
 The page keeps the selected assembly line and node in the fragment (`&line=<id>&node=<id>&tab=<tab>`), so a reload keeps the place.
 
-- Clicking an edge or its label selects that edge and drops the node (`&edge=<from>|<to>|<event>`). A Line inspector shows its stations, its event, whether it is on the main path and its iteration limit.
+- Clicking an edge or its label selects that edge and drops the node (`&edge=<from>|<to>|<event>`). A Line inspector, a sheet only as tall as its text, says what happens when the station reports that event, the station's own description of it (muted), whether the edge is on the main path and its iteration and unattended limits. Close drops the edge.
 - Choosing another node keeps the tab, or falls back to the first tab when that node lacks it. Escape clears the node and the tab.
 - A `collection` push redraws the page in place and keeps the selection while the assembly line and node still exist.
 

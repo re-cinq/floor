@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
-import { LOOPING_COLLECTION, TYPO_COLLECTION, UNATTENDED_COLLECTION, WORKER_COLLECTION, lineYaml } from "../../../src/backend/collection-view.fixtures";
+import { FAILED_DESCRIBED_COLLECTION, LOOPING_COLLECTION, ONCE_COLLECTION, SUCCESS_DESCRIBED_COLLECTION, TYPO_COLLECTION, UNATTENDED_COLLECTION, WORKER_COLLECTION, lineYaml } from "../../../src/backend/collection-view.fixtures";
 import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { startStudio } from "../../../src/backend/start-studio";
 import App from "./App";
@@ -180,6 +180,18 @@ describe("App line view", () => {
     }).toEqual({ address: { socket: studio.url, token: studio.token, line: "flow", node: "work" }, lineInspector: null });
   });
 
+  it("drops the edge from the address and closes the line inspector when Close is clicked on edge=work|done|success", async () => {
+    const { studio } = await openPage(WORKER_COLLECTION, { hash: "&line=flow&edge=work|done|success" });
+
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
+    await userEvent.click(within(inspector).getByRole("button", { name: "Close" }));
+
+    expect({
+      address: Object.fromEntries(new URLSearchParams(window.location.hash.slice(1))),
+      lineInspector: screen.queryByRole("complementary", { name: "Line inspector" }),
+    }).toEqual({ address: { socket: studio.url, token: studio.token, line: "flow" }, lineInspector: null });
+  });
+
   it("puts edge=work|done|success and no node in the address when that line's hit path is clicked", async () => {
     const { studio } = await openPage(WORKER_COLLECTION, { hash: "&line=flow&node=work" });
 
@@ -189,53 +201,100 @@ describe("App line view", () => {
     expect(Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)))).toEqual({ socket: studio.url, token: studio.token, line: "flow", edge: "work|done|success" });
   });
 
-  it("names the event success and the stations work and done in the line inspector when the address names edge=work|done|success", async () => {
+  it("says the run goes on to done when work reports success, for edge=work|done|success", async () => {
     await openPage(WORKER_COLLECTION, { hash: "&line=flow&edge=work|done|success" });
 
     const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
 
-    expect(inspector.textContent).toMatch(/work.*success.*done/);
+    expect(await within(inspector).findByText("When work reports success, the run goes on to done.")).toBeTruthy();
   });
 
-  it("says Main path yes in the line inspector when the line is work|done|success", async () => {
+  it("says work runs again when work reports failed, for the self-edge work|work|failed", async () => {
+    await openPage(LOOPING_COLLECTION, { hash: "&line=flow&edge=work|work|failed" });
+
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
+
+    expect({
+      sentence: await within(inspector).findByText("When work reports failed, work runs again."),
+      mentionsGoesOn: inspector.textContent.includes("goes on to"),
+    }).toEqual({ sentence: expect.anything(), mentionsGoesOn: false });
+  });
+
+  it("says the line is on the main path from work to done when it is work|done|success", async () => {
     await openPage(WORKER_COLLECTION, { hash: "&line=flow&edge=work|done|success" });
 
-    const rows = await inspectorRows();
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
 
-    expect(rows).toContainEqual(["Main path", "yes"]);
+    expect(await within(inspector).findByText("On the main path, from work to done.")).toBeTruthy();
   });
 
-  it("says Main path no in the line inspector when the line is work|work|failed", async () => {
+  it("says the line is off the main path when it is work|work|failed", async () => {
     await openPage(LOOPING_COLLECTION, { hash: "&line=flow&edge=work|work|failed" });
 
-    const rows = await inspectorRows();
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
 
-    expect(rows).toContainEqual(["Main path", "no"]);
+    expect(await within(inspector).findByText("Off the main path: a loop back or a side exit.")).toBeTruthy();
   });
 
-  it("shows Iteration limit 3 in the line inspector when the line work|work|failed has iteration_max 3", async () => {
+  it("says the line is taken at most 3 times when work|work|failed has iteration_max 3", async () => {
     await openPage(LOOPING_COLLECTION, { hash: "&line=flow&edge=work|work|failed" });
 
-    const rows = await inspectorRows();
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
 
-    expect(rows).toContainEqual(["Iteration limit", "3"]);
+    expect(await within(inspector).findByText("Taken at most 3 times in one run; one more ends the run as iteration_max.", { selector: "p" })).toBeTruthy();
   });
 
-  it("shows Unattended limit 2 in the line inspector when the line work|work|failed has unattended_max 2", async () => {
+  it("says the line is taken at most once when work|work|failed has iteration_max 1", async () => {
+    await openPage(ONCE_COLLECTION, { hash: "&line=flow&edge=work|work|failed" });
+
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
+
+    expect(await within(inspector).findByText("Taken at most once in one run; one more ends the run as iteration_max.", { selector: "p" })).toBeTruthy();
+  });
+
+  it("says the line is taken at most 2 times in a row when work|work|failed has unattended_max 2", async () => {
     await openPage(UNATTENDED_COLLECTION, { hash: "&line=flow&edge=work|work|failed" });
 
-    const rows = await inspectorRows();
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
 
-    expect(rows).toContainEqual(["Unattended limit", "2"]);
+    expect(await within(inspector).findByText("Taken at most 2 times in a row without a person answering; one more ends the run as iteration_max.", { selector: "p" })).toBeTruthy();
   });
 
-  it("shows no Iteration limit in the line inspector when the line work|done|success has none", async () => {
+  it("says only the opening and main-path sentences when work|done|success has no limit", async () => {
     await openPage(WORKER_COLLECTION, { hash: "&line=flow&edge=work|done|success" });
 
     const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
-    const terms = Array.from(inspector.querySelectorAll("dt"), (term) => term.textContent);
+    await within(inspector).findByText("On the main path, from work to done.");
 
-    expect(terms).not.toContain("Iteration limit");
+    expect(Array.from(inspector.querySelectorAll("p"), (sentence) => sentence.textContent)).toEqual([
+      "When work reports success, the run goes on to done.",
+      "On the main path, from work to done.",
+    ]);
+  });
+
+  it("says the station's description of success right after the opening sentence when work|done|success", async () => {
+    await openPage(SUCCESS_DESCRIBED_COLLECTION, { hash: "&line=flow&edge=work|done|success" });
+
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
+    await within(inspector).findByText("On the main path, from work to done.");
+
+    expect(Array.from(inspector.querySelectorAll("p"), (sentence) => sentence.textContent)).toEqual([
+      "When work reports success, the run goes on to done.",
+      "The ticket was worked and closed.",
+      "On the main path, from work to done.",
+    ]);
+  });
+
+  it("shows no description when work only describes failed and the edge is work|done|success", async () => {
+    await openPage(FAILED_DESCRIBED_COLLECTION, { hash: "&line=flow&edge=work|done|success" });
+
+    const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
+    await within(inspector).findByText("On the main path, from work to done.");
+
+    expect(Array.from(inspector.querySelectorAll("p"), (sentence) => sentence.textContent)).toEqual([
+      "When work reports success, the run goes on to done.",
+      "On the main path, from work to done.",
+    ]);
   });
 
   it("shows no line inspector when the address names an edge the line does not have", async () => {
@@ -349,9 +408,3 @@ describe("App theme switch", () => {
     expect([document.documentElement.getAttribute("data-color-scheme"), (screen.getByRole("radio", { name: "dark" }) as HTMLInputElement).checked]).toEqual(["dark", true]);
   });
 });
-
-async function inspectorRows() {
-  const inspector = await screen.findByRole("complementary", { name: "Line inspector" });
-
-  return Array.from(inspector.querySelectorAll("dt"), (term) => [term.textContent, term.nextElementSibling?.textContent]);
-}
