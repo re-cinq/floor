@@ -3,6 +3,7 @@ import { isAbsolute } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { z } from "zod";
 import type { Request } from "../protocol.js";
+import { homeExpanded } from "./expand-home.js";
 import { postToEmbeddedFloor } from "./post-to-embedded-floor.js";
 import type { Handler } from "./requests.js";
 
@@ -13,7 +14,7 @@ export type FloorBlobRequest = Extract<Request, { type: "floor.blob" }>;
 async function bytesOf({ source }: FloorBlobRequest): Promise<Buffer> {
   if ("text" in source) return Buffer.from(source.text);
 
-  const { path } = source;
+  const path = homeExpanded(source.path);
   const isFile = isAbsolute(path) && (await stat(path).then((found) => found.isFile(), () => false));
   enforce(isFile, `no file at ${path}`);
 

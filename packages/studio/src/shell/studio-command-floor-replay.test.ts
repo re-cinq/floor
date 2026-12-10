@@ -1,5 +1,5 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { blobHashOf } from "@re-cinq/floor-assembly-lines";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
@@ -48,6 +48,19 @@ async function settledRunOf(client: Client, built: { produced: Record<string, st
   await stateWithStatusOf(client, "settled", run);
 
   return { run, publishVisit: visits[1].id };
+}
+
+async function replayPickingReceipt(pickedOf: (path: string) => string, { unreadable = false } = {}) {
+  const { client } = await embeddedPage(RECEIPTING_COLLECTION);
+  const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+  const receipt = join(emptyWorkspace(), "receipt.txt");
+
+  writeFileSync(receipt, "paid");
+  if (unreadable) chmodSync(receipt, 0o000);
+  vi.stubEnv("HOME", dirname(receipt));
+  client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", answer: { outcome: "approved", produced: {}, files: { receipt: { picked: pickedOf(receipt) } } } });
+
+  return { client, run, receipt, replay: (await answerOf(client, "p1")) as { run: string } };
 }
 
 async function replayedFromPublish(client: Client): Promise<{ source: { run: string; publishVisit: string }; replay: { run: string; folder: string } }> {
@@ -228,17 +241,28 @@ describe("test.replay of a run on the embedded floor", () => {
     expect({ replay, bag: replayed.bag }).toMatchObject({ replay: { run: expect.any(String), folder: expect.any(String) }, bag: expect.arrayContaining([expect.objectContaining({ name: "evidence", kind: "file", ref: evidenceHash })]) });
   }, TEST_TIMEOUT_MS);
 
-  it("starts the new floor run with the file need evidence stored as a blob of its content when evidence is a file path", async () => {
+  it.each([
+    { entered: "a file path", needOf: (path: string) => path },
+    { entered: "a ~ path and HOME is its folder", needOf: (path: string) => `~/${basename(path)}` },
+  ])("starts the new floor run with the file need evidence stored as a blob of its content when evidence is $entered", async ({ needOf }) => {
     const { client } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
     const { run, publishVisit } = await settledEvidenceRun(client);
     const path = join(emptyWorkspace(), "evidence.json");
 
     writeFileSync(path, '{"edited":true}');
-    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: path } });
+    vi.stubEnv("HOME", dirname(path));
+    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: needOf(path) } });
     const replay = (await answerOf(client, "p1")) as { run: string };
     const replayed = await stateWithStatusOf(client, "waiting", replay.run);
 
     expect(replayed).toMatchObject({ bag: expect.arrayContaining([expect.objectContaining({ name: "evidence", kind: "file", ref: blobHashOf(Buffer.from('{"edited":true}')) })]) });
+  }, TEST_TIMEOUT_MS);
+
+  it("settles the new floor run with the publish visit's report carrying the hash of the receipt's content when the answer picks ~/receipt.txt and HOME is its folder", async () => {
+    const { client, run, replay } = await replayPickingReceipt((path) => `~/${basename(path)}`);
+    const settled = await runStateOf(client, "settled", replay.run);
+
+    expect(settled).toMatchObject({ visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: { outcome: "approved", produced: { receipt: blobHashOf(Buffer.from("paid")) } } }] });
   }, TEST_TIMEOUT_MS);
 
   it.each([
@@ -267,14 +291,7 @@ describe("test.replay of a run on the embedded floor", () => {
   }, TEST_TIMEOUT_MS);
 
   it("leaves the replayed visit unreported and shows the read failure as the run's problem when the answer's picked file cannot be read", async () => {
-    const { client } = await embeddedPage(RECEIPTING_COLLECTION);
-    const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
-    const receipt = join(emptyWorkspace(), "receipt.txt");
-
-    writeFileSync(receipt, "paid");
-    chmodSync(receipt, 0o000);
-    client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", answer: { outcome: "approved", produced: {}, files: { receipt: { picked: receipt } } } });
-    const replay = (await answerOf(client, "p1")) as { run: string };
+    const { client, run, receipt, replay } = await replayPickingReceipt((path) => path, { unreadable: true });
 
     const problemOf = async (): Promise<TestRunState> => {
       const seen = client.frames.find((frame) => frame.type === "test.changed" && frame.run === replay.run && (frame.state as TestRunState).problem !== undefined);

@@ -11,6 +11,7 @@ import { replayRefusalOf } from "../test-run/replay-walk.js";
 import { enforceNeedsDeclared, fileNeedsOf } from "../test-run/replay-needs.js";
 import { testPreviewOf } from "../test-run/test-preview.js";
 import { whoAnswersOf } from "../test-run/who-answers.js";
+import { homeExpanded } from "./expand-home.js";
 import { readCollectionView } from "./read-collection-view.js";
 import { pastTestRuns } from "./past-test-runs.js";
 import { readPastRun } from "./past-test-run-state.js";
@@ -24,7 +25,7 @@ import { answerActionsOf, type ReportAction } from "../test-run/stand-in-actions
 import { readVisitGiven, readVisitNext, readVisitPrompt, readVisitTranscript } from "./test-run-visit-files.js";
 import type { TestLine } from "../test-run/test-line.js";
 import { replayFloorTestRun, startFloorTestRun, type FloorTestStart } from "./floor-test-start.js";
-import { enforceNeedFilesOnDisk } from "./test-run-supplied-files.js";
+import { enforceNeedFilesOnDisk, homeExpandedFiles } from "./test-run-supplied-files.js";
 import { cancelFloorRun, floorClientOf } from "./floor-client.js";
 import { answeredVisitsOf, type SentEvent } from "../test-run/event-answer.js";
 import type { VisitState } from "../test-run/test-visit.js";
@@ -65,13 +66,14 @@ async function startedRun(context: StudioContext, start: FloorTestStart): Promis
 
 export const testReplayHandler: Handler<TestReplayRequest> = {
   type: "test.replay",
-  handle: async (context, request) => {
+  handle: async (context, entered) => {
+    const request = { ...entered, answer: entered.answer && homeExpandedAnswer(entered.answer) };
     const checked = await checkedReplay(context, request);
     const { floorConnection } = context;
 
     enforce(context.floorRuns.has(request.run) && floorConnection, `run ${request.run} predates the embedded floor: start line ${checked.from.lineId} again`);
 
-    return replayFloorTestRun(context, floorConnection, { run: request.run, from: checked.from, visitIndex: checked.index, permission: request.permission, needs: request.needs ?? {}, answer: request.answer });
+    return replayFloorTestRun(context, floorConnection, { run: request.run, from: checked.from, visitIndex: checked.index, permission: request.permission, needs: checked.needs, answer: request.answer });
   },
 };
 
@@ -79,6 +81,11 @@ interface CheckedReplay {
   from: TestRunState;
   line: TestLine;
   index: number;
+  needs: Record<string, string>;
+}
+
+function homeExpandedAnswer(answer: NonNullable<TestReplayRequest["answer"]>): NonNullable<TestReplayRequest["answer"]> {
+  return answer.files ? { ...answer, files: homeExpandedFiles(answer.files) } : answer;
 }
 
 async function checkedReplay(context: StudioContext, { run, visit, answer, needs = {} }: TestReplayRequest): Promise<CheckedReplay> {
@@ -99,14 +106,18 @@ async function checkedReplay(context: StudioContext, { run, visit, answer, needs
   enforce(refusal === undefined, refusal ?? "");
   if (answer) checkedReportOf(line, nodeId, answer);
   enforceNeedsDeclared(line, nodeId, needs);
-  enforceNeedFilesOnDisk(fileNeedsOf(line, nodeId, needs));
 
-  return { from, line, index };
+  const fileNeeds = Object.fromEntries(Object.entries(fileNeedsOf(line, nodeId, needs)).map(([name, path]) => [name, homeExpanded(path)]));
+
+  enforceNeedFilesOnDisk(fileNeeds);
+
+  return { from, line, index, needs: { ...needs, ...fileNeeds } };
 }
 
 export const testReportHandler: Handler<TestReportRequest> = {
   type: "test.report",
-  handle: async (context, { run, visit, outcome, produced, files }) => {
+  handle: async (context, { run, visit, outcome, produced, files: entered }) => {
+    const files = entered && homeExpandedFiles(entered);
     const followed = followedRunOf(context, run);
     const line = await readTestLine(context.collectionDir, followed.state.lineId);
 
@@ -281,7 +292,9 @@ function isInside(folder: string, path: string): boolean {
 
 export const folderListHandler: Handler<FolderListRequest> = {
   type: "folder.list",
-  handle: async (context, { path = homedir() }) => {
+  handle: async (context, { path: asked = homedir() }) => {
+    const path = homeExpanded(asked);
+
     enforceAbsolute(path, "the folder to list");
     enforce(await isFolder(path), `${path} is not a folder on disk`);
 

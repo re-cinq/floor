@@ -1,12 +1,15 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { basename, dirname, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ServerFrame } from "../protocol.js";
 import { lineYaml, WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { type Client, cancelledAfterFirstOutput, closeStartedStudios, collectionOnDisk, connectedTo, connectedToWorkerCollection, EXTRA_TEXT, fakeClaudeScratch, framesUntilRunEnded, openClient, readAnswerAfterRestart, runIdOf, sendWorkRunStart, startedStudio, startWorkRun, withFakeClaude } from "./studio.fixtures.js";
 
-afterEach(closeStartedStudios);
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await closeStartedStudios();
+});
 
 const TWO_LINE_CLAUDE = `#!/bin/sh\necho '{"type":"system"}'\necho '{"type":"result","result":"done"}'\n`;
 const READ_RESULT = {
@@ -85,6 +88,16 @@ describe("startStudio run requests", () => {
         { type: "run.output", run, line: { stream: "stdout", text: '{"type":"result","result":"done"}' } },
         { type: "run.ended", run, exitCode: 0 },
       ]);
+    });
+  });
+
+  it("creates the run folder under home and ends with exit code 0 when run.start is sent with folder ~/folder and HOME is the scratch folder", async () => {
+    await withFakeClaude(TWO_LINE_CLAUDE, async (client, folder) => {
+      vi.stubEnv("HOME", dirname(folder));
+      client.send({ id: "s1", type: "run.start", line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: `~/${basename(folder)}`, permission: "acceptEdits" });
+      const frames = await framesUntilRunEnded(client);
+
+      expect({ ended: frames.at(-1), folderCreated: existsSync(folder) }).toMatchObject({ ended: { type: "run.ended", exitCode: 0 }, folderCreated: true });
     });
   });
 

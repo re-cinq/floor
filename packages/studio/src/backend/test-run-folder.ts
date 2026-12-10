@@ -2,12 +2,14 @@
 import { mkdir, rm, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
+import { homeExpanded } from "./expand-home.js";
 
 export async function createRunFolder(workspace: string, name: string): Promise<string> {
-  enforceAbsolute(workspace, "the workspace folder");
-  enforce(await isFolder(workspace), `the workspace folder ${workspace} is not a folder on disk`);
+  const expanded = homeExpanded(workspace);
+  enforceAbsolute(expanded, "the workspace folder");
+  enforce(await isFolder(expanded), `the workspace folder ${expanded} is not a folder on disk`);
 
-  return makeFirstFreeFolder(join(workspace, name), 1);
+  return makeFirstFreeFolder(join(expanded, name), 1);
 }
 
 function makeFirstFreeFolder(wanted: string, attempt: number): Promise<string> {

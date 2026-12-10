@@ -6,6 +6,7 @@ import type { Request } from "../protocol.js";
 import type { StationBody } from "@re-cinq/floor-contracts";
 import type { CollectionView, LineView, NodeView } from "../view.js";
 import { runPreview, type RunPreview, type StationSettings } from "../run/run-preview.js";
+import { homeExpanded } from "./expand-home.js";
 import { nodeOf } from "./fixture-requests.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { absentSourceBlockers } from "./sources-on-disk.js";
@@ -34,7 +35,7 @@ export async function previewOf(collection: CollectionView, { line, node, fixtur
   const { kind, outcomes, needs, produces, agentDefinition, resultRequired, agent } = found;
   const station = { kind, outcomes, needs, produces, agentDefinition, resultRequired };
   const settings = (agent?.settings ?? {}) as StationSettings;
-  const preview = runPreview({ station, prompt: promptOf(found).trimEnd(), settings, fixture, folder, permission, launcherName: registeredLauncherName(launcherNameFor, settings.model) });
+  const preview = runPreview({ station, prompt: promptOf(found).trimEnd(), settings, fixture, folder: folder && homeExpanded(folder), permission, launcherName: registeredLauncherName(launcherNameFor, settings.model) });
   const absent = await absentSourceBlockers([...preview.copies, ...preview.links]);
 
   return { preview: { ...preview, blockers: [...preview.blockers, ...absent] }, station, line: collection.lines.find(({ id }) => id === line) as LineView };

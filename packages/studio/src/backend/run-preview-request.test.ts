@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { LOCAL_CLI_LAUNCHER_NAME } from "@floor/agent-runner";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentMarkdown, lineYaml, WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { collectionView } from "./collection-view.js";
 import { readCollectionView } from "./read-collection-view.js";
@@ -10,6 +10,8 @@ import { previewOf, runPreviewHandler } from "./run-preview-request.js";
 import { collectionOnDisk } from "./studio.fixtures.js";
 
 describe("previewOf", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("refuses to preview flow/ghost with 'line flow has no node ghost' when the handed collection has only work", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
 
@@ -17,6 +19,19 @@ describe("previewOf", () => {
       const view = await readCollectionView(dir, []);
 
       await expect(previewOf(view, { line: "flow", node: "ghost", fixture: {}, folder: "/tmp/run-1", permission: "acceptEdits" })).rejects.toThrow(new Refusal("line flow has no node ghost"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("has no blockers for the folder ~/run-1 when home is /home/ada", async () => {
+    const dir = collectionOnDisk(WORKER_COLLECTION);
+
+    try {
+      vi.stubEnv("HOME", "/home/ada");
+      const view = await readCollectionView(dir, []);
+
+      await expect(previewOf(view, { line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "~/run-1", permission: "acceptEdits" })).resolves.toMatchObject({ preview: { blockers: [] } });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
