@@ -21,6 +21,14 @@
   gap: var(--space-5);
 }
 
+.dialog[open] > * {
+  flex-shrink: 0;
+}
+
+.dialog[open] > .step:has(.stationScroll) {
+  flex-shrink: 1;
+}
+
 .dialog h2,
 .dialog h3,
 .dialog p {
