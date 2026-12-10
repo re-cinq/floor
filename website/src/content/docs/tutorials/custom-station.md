@@ -105,11 +105,11 @@ Report `{"outcome":"failed","error":"cannot shout this"}` and the run takes the 
 
 ## 7. Test it with Studio
 
-Studio runs the line on your machine and stands in for the floor, so the worker needs no floor at all. Put the YAML in a collection folder and open it:
+Studio runs the line on your machine on a floor of its own, so the worker needs no deployed floor. Put the YAML in a collection folder and open it:
 
 ```
 $ mkdir -p shouts/shout-line && cp shout.yaml shouts/shout-line/assembly-line.yaml
 $ npx @re-cinq/floor-studio shouts
 ```
 
-Studio prints the path of `shouts/.floor-studio/floor.env`, which holds the two variables the worker reads. Start the worker with it, for example `node --env-file=shouts/.floor-studio/floor.env worker.js`; the sidebar's floor server button gives the same command and, under "For other languages or curl", the values as `export` lines. Press Test locally, enter `text` and Start. The shout visit shows that a worker claimed it, and the run settles with `HELLO FLOOR`. Its buttons stay, so you can answer in the worker's place. See [The floor-studio command](/floor/reference/studio/).
+Studio prints the path of `shouts/.floor-studio/floor.env`, which holds the two variables the worker reads. Start the worker with it, for example `node --env-file=shouts/.floor-studio/floor.env worker.js`; the sidebar's floor server button gives the same command and, under "For other languages or curl", the values as `export` lines. Press Test locally, enter `text` and Start. The shout visit shows that a worker claimed it, and the run settles with `HELLO FLOOR`. Its buttons stay, so you can answer in the worker's place. [Test a line with Studio](/floor/tutorials/test-a-line-with-studio/) does the same on a real line, with screenshots.
