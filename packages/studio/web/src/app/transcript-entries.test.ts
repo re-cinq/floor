@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { transcriptEntries } from "./transcript-entries";
+import { out } from "./transcript-fixtures";
 
-const out = (event: unknown) => ({ stream: "stdout" as const, text: JSON.stringify(event) });
 
 const said = (text: string) => out({ type: "assistant", message: { content: [{ type: "text", text }] } });
 const used = (name: string, input: Record<string, unknown>) => out({ type: "assistant", message: { content: [{ type: "tool_use", name, input }] } });
@@ -213,5 +213,28 @@ describe("transcriptEntries", () => {
       { kind: "result", text: "✓ finished — 1.0 s · $0.0100 · 2 turns" },
     ]);
   });
-});
 
+  it("shows a stdout line that is a JSON array, [1,2], as raw", () => {
+    expect(transcriptEntries([{ stream: "stdout", text: "[1,2]" }])).toEqual([{ kind: "raw", text: "[1,2]" }]);
+  });
+
+  it("reads a part with no text in a tool answer as empty, keeping the text of the part before it", () => {
+    const call = out({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Read", input: { file_path: "/w/shot.png" } }] } });
+    const answer = out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "caption" }, { type: "image" }] }] } });
+
+    expect(transcriptEntries([call, answer])).toEqual([
+      { kind: "tool", summary: "→ Read: /w/shot.png", input: '{\n  "file_path": "/w/shot.png"\n}', preview: "caption…", result: "caption\n" },
+    ]);
+  });
+
+  it("sums a result line with only a duration of 25300 ms up as ✓ finished — 25.3 s, leaving out the missing cost and turns", () => {
+    expect(transcriptEntries([out({ type: "result", result: "All done.", is_error: false, duration_ms: 25300 })])).toEqual([{ kind: "result", text: "✓ finished — 25.3 s" }]);
+  });
+
+  it.each([
+    { label: "a cost of 0.0123 and 2 turns but no duration", event: { total_cost_usd: 0.0123, num_turns: 2 }, text: "✓ finished — $0.0123 · 2 turns" },
+    { label: "is_error true and none of duration, cost and turns", event: { is_error: true }, text: "✗ failed" },
+  ])("sums a result line with $label up as $text", ({ event, text }) => {
+    expect(transcriptEntries([out({ type: "result", ...event })])).toEqual([{ kind: "result", text }]);
+  });
+});
