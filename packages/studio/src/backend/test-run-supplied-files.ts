@@ -1,9 +1,16 @@
 // The files a person supplies for a stand-in visit: picked ones must exist on disk before the report is accepted.
 import { statSync } from "node:fs";
 import { enforce } from "@re-cinq/floor-assembly-lines";
+import { homeExpanded } from "./expand-home.js";
 import { enforceAbsolute } from "./test-run-folder.js";
 import { isBlobHash } from "../test-run/blob-hash.js";
 import type { SuppliedFile } from "../test-run/stand-in-report.js";
+
+export function homeExpandedFiles(files: Readonly<Record<string, SuppliedFile>>): Record<string, SuppliedFile> {
+  const expanded = Object.entries(files).map(([name, file]): [string, SuppliedFile] => [name, "picked" in file ? { picked: homeExpanded(file.picked) } : file]);
+
+  return Object.fromEntries(expanded);
+}
 
 export function enforcePickedFilesOnDisk(files: Readonly<Record<string, SuppliedFile>>): void {
   for (const [name, file] of Object.entries(files)) {

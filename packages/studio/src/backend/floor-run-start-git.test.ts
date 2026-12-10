@@ -1,6 +1,6 @@
 import { realpathSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 import { visitsOf } from "./embedded-floor.fixtures.js";
 import { gitLineCollection, NOTHING_HELD, useFloorRig } from "./floor-run-start.fixtures.js";
@@ -8,6 +8,8 @@ import { startFloorRun } from "./floor-run-start.js";
 
 describe("startFloorRun with git arguments", () => {
   const rig = useFloorRig();
+
+  afterEach(() => vi.unstubAllEnvs());
 
   const startFlow = (argNames: readonly string[], entered: Record<string, string>) =>
     startFloorRun(rig.access, { collectionDir: rig.collectionOf(gitLineCollection(argNames)), lineId: "flow", entered, hostKeys: [] });
@@ -67,6 +69,17 @@ describe("startFloorRun with git arguments", () => {
     const app = rig.checkoutNamed("app");
 
     expect(await startedHolding(["app"], { app })).toEqual({
+      repo: "local/checkout/app",
+      startItems: { app: { kind: "git", ref: "local/checkout/app", by: "start" } },
+      checkouts: { "https://local/checkout/app": app },
+    });
+  });
+
+  it("starts the run for local/checkout/app when the checkout of app is entered as ~/app and home is its parent folder", async () => {
+    const app = rig.checkoutNamed("app");
+    vi.stubEnv("HOME", dirname(app));
+
+    expect(await startedHolding(["app"], { app: "~/app" })).toEqual({
       repo: "local/checkout/app",
       startItems: { app: { kind: "git", ref: "local/checkout/app", by: "start" } },
       checkouts: { "https://local/checkout/app": app },

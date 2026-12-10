@@ -9,6 +9,7 @@ import { enforceStartable } from "../test-run/start-blockers.js";
 import { isBlobHash } from "../test-run/blob-hash.js";
 import { startItemsOf } from "../test-run/start-items.js";
 import { AS_WRITTEN } from "./collection-view.js";
+import { homeExpanded } from "./expand-home.js";
 import { enteredCheckoutsOf, firstRepoOf, foldersByUrl, gitItemsOf, type EnteredCheckout } from "./entered-checkouts.js";
 import { floorClientOf } from "./floor-client.js";
 import { readTestLine } from "./read-test-line.js";
@@ -74,7 +75,8 @@ function overlayNarrowedTo(lineId: string, overlay: CollectionOverlay): Pick<Col
 
 async function enforceStartableLocally({ collectionDir, lineId, entered }: FloorRunStart): Promise<ReadyStart> {
   const line = await readTestLine(collectionDir, lineId);
-  const { items: enteredItems, missing } = startItemsOf(line, entered);
+  const { items: typedItems, missing } = startItemsOf(line, entered);
+  const enteredItems = homeExpandedItems(typedItems);
 
   enforceStartable(lineId, line, missing);
   enforceNeedFilesOnDisk(filePathsOf(enteredItems));
@@ -110,6 +112,13 @@ async function lineFoldersIn({ collectionDir, lineId }: Pick<FloorRunStart, "col
 
 function refusalText({ path, reason }: Refused): string {
   return `${path}: ${reason}`;
+}
+
+/** The items with each file's and checkout's `~` path made the home folder's, where the entered value comes in. */
+function homeExpandedItems(asked: Record<string, Item>): Record<string, Item> {
+  const expanded = Object.entries(asked).map(([name, entry]): [string, Item] => [name, entry.kind === "file" || entry.kind === "git" ? { ...entry, ref: homeExpanded(entry.ref) } : entry]);
+
+  return Object.fromEntries(expanded);
 }
 
 function filePathsOf(asked: Record<string, Item>): Record<string, string> {

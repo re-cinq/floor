@@ -1,3 +1,4 @@
+import { basename, dirname } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
 import { agentMarkdown, WORKER_COLLECTION } from "./collection-view.fixtures.js";
@@ -190,8 +191,14 @@ describe("startFloorRun", () => {
     expect(await readJson(rig.floor, "/agent-definitions/draft-writer")).toMatchObject({ body: { settings: { image: "${AGENT_IMAGE}" } } });
   });
 
-  it("stores the brief's bytes as a blob and starts the run with its hash when brief is a file on disk", async () => {
-    const run = await startBrief(rig.fileWith("Review the tides.\n"));
+  it.each([
+    { entered: "a file on disk", briefOf: (path: string) => path },
+    { entered: "a ~ path and HOME is its folder", briefOf: (path: string) => `~/${basename(path)}` },
+  ])("stores the brief's bytes as a blob and starts the run with its hash when brief is $entered", async ({ briefOf }) => {
+    const path = rig.fileWith("Review the tides.\n");
+
+    vi.stubEnv("HOME", dirname(path));
+    const run = await startBrief(briefOf(path));
     const { kind, ref, by } = run.startItems.brief;
     const stored = await call(rig.floor, `/blobs/${ref}`, {}, SERVICE_TOKEN);
 

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { call, SERVICE_TOKEN, startFloorIn } from "./embedded-floor.fixtures.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
 import { answerFrame } from "./requests.js";
@@ -11,6 +11,8 @@ import { IDLE_CONTEXT } from "./requests.fixtures.js";
 const hashOf = (text: string): string => `sha256-${createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex")}`;
 
 describe("floor.blob", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   let scratch = "";
   let floor: EmbeddedFloor;
 
@@ -28,6 +30,12 @@ describe("floor.blob", () => {
 
   const blobAnswer = (request: Record<string, unknown>, token: string = SERVICE_TOKEN, url: string = floor.url) =>
     answerFrame(JSON.stringify({ id: "b1", type: "floor.blob", source: request }), { ...IDLE_CONTEXT, floorConnection: { url, token } });
+
+  it("stores the bytes of evidence.json under home as the blob of {\"passed\": 3} when the path is ~/evidence.json", async () => {
+    vi.stubEnv("HOME", scratch);
+
+    expect(await blobAnswer({ path: "~/evidence.json" })).toEqual({ id: "b1", type: "result", result: { hash: hashOf('{"passed": 3}') } });
+  });
 
   it("refuses with no file at the path when the path does not exist", async () => {
     const missing = join(scratch, "missing.json");

@@ -47,25 +47,29 @@ describe("folder.list", () => {
       ["mango", "zebra", "alpha"].forEach((folder) => mkdirSync(join(scratchFolder, folder)));
       ["notes.md", "plan.md", ".hidden"].forEach((file) => writeFileSync(join(scratchFolder, file), "tides"));
 
-      expect(await answerFrame(JSON.stringify({ id: "l1", type: "folder.list", path: scratchFolder }), IDLE_CONTEXT)).toEqual({
-        id: "l1",
-        type: "result",
-        result: { path: scratchFolder, parent: dirname(scratchFolder), folders: ["alpha", "mango", "zebra"], files: [".hidden", "notes.md", "plan.md"] },
-      });
+      expect(await listed(scratchFolder)).toEqual(listing({ path: scratchFolder, parent: dirname(scratchFolder), folders: ["alpha", "mango", "zebra"], files: [".hidden", "notes.md", "plan.md"] }));
     });
   });
 
-  it("lists the home folder holding folder sub and file notes.md when no path is given", async () => {
+  it.each([{ asked: "no path" }, { asked: "~", path: "~" }])("lists folder sub and file notes.md of the home folder when $asked is given", async ({ path }) => {
     await withScratchFolder(async (homeFolder) => {
       mkdirSync(join(homeFolder, "sub"));
       writeFileSync(join(homeFolder, "notes.md"), "tides");
       vi.stubEnv("HOME", homeFolder);
 
-      expect(await answerFrame(JSON.stringify({ id: "l1", type: "folder.list" }), IDLE_CONTEXT)).toEqual({
-        id: "l1",
-        type: "result",
-        result: { path: homeFolder, parent: dirname(homeFolder), folders: ["sub"], files: ["notes.md"] },
-      });
+      expect(await listed(path)).toEqual(listing({ path: homeFolder, parent: dirname(homeFolder), folders: ["sub"], files: ["notes.md"] }));
+    });
+  });
+
+  it("lists file plan.md of the folder reports under home for ~/reports", async () => {
+    await withScratchFolder(async (homeFolder) => {
+      const reportsFolder = join(homeFolder, "reports");
+
+      mkdirSync(reportsFolder);
+      writeFileSync(join(reportsFolder, "plan.md"), "tides");
+      vi.stubEnv("HOME", homeFolder);
+
+      expect(await listed("~/reports")).toEqual(listing({ path: reportsFolder, parent: homeFolder, folders: [], files: ["plan.md"] }));
     });
   });
 
@@ -77,6 +81,14 @@ describe("folder.list", () => {
     });
   });
 });
+
+function listed(path?: string) {
+  return answerFrame(JSON.stringify({ id: "l1", type: "folder.list", path }), IDLE_CONTEXT);
+}
+
+function listing(result: { path: string; parent: string; folders: string[]; files: string[] }) {
+  return { id: "l1", type: "result", result };
+}
 
 async function withScratchFolder(body: (scratchFolder: string) => Promise<void>) {
   const scratchFolder = mkdtempSync(join(tmpdir(), "folder-list-"));

@@ -325,6 +325,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **Studio's start puts only the started line and its agents.** The collection reader leaves `${VAR}` as written, so one other line's agent (an `mcp_servers` url still `${LORE_MCP_URL}`) is refused by the floor and would block every start. A start applies the started line's pipeline and the agents its stations name, and nothing else.
 
+**Studio expands `~` on the backend, where a path enters.** Decided 2026-12-10 over expanding in the page: the backend knows the home folder of the user it runs as, and expanding once where the path comes in means every check and later read sees the same path.
+
 ## Known and accepted, for now
 
 - An event that starts a line with no subject starts it twice if its ack is lost after the start. A run has no dedupe key.

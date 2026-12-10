@@ -1,8 +1,8 @@
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createRunFolder } from "./test-run-folder.js";
 
 const RUN_NAME = "review-loop-20261127-141230";
@@ -18,6 +18,10 @@ describe("createRunFolder", () => {
 
   beforeAll(() => {
     scratch = mkdtempSync(join(tmpdir(), "floor-test-run-folder-"));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   afterAll(() => {
@@ -80,6 +84,15 @@ describe("createRunFolder", () => {
       chmodSync(workspace, 0o755);
     }
   }, 5_000);
+
+  it("creates the run folder inside the real folder when the workspace is ~/<folder> and HOME is its parent", async () => {
+    const workspace = mkdtempSync(join(scratch, "home-relative-"));
+    vi.stubEnv("HOME", dirname(workspace));
+
+    const path = await createRunFolder(`~/${basename(workspace)}`, RUN_NAME);
+
+    expect(dirname(path)).toBe(workspace);
+  });
 
   it("creates review-loop-20261127-141230 inside the workspace and answers its path", async () => {
     const workspace = mkdtempSync(join(scratch, "empty-"));

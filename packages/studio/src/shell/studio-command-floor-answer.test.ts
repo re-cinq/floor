@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
 import { call } from "../backend/embedded-floor.fixtures.js";
@@ -132,13 +132,17 @@ describe("test.report on the embedded floor", () => {
     TEST_TIMEOUT_MS,
   );
 
-  it("reports notes as a blob the floor holds with the picked file's bytes when notes is picked from disk", async () => {
+  it.each([
+    { picked: "picked from disk", pickedOf: (path: string) => path },
+    { picked: "picked as a ~ path and HOME is the file's folder", pickedOf: (path: string) => `~/${basename(path)}` },
+  ])("reports notes as a blob the floor holds with the picked file's bytes when notes is $picked", async ({ pickedOf }) => {
     const page = await embeddedPage(KEYED_NOTES_COLLECTION);
     const { run, visit } = await waitingRun(page.client);
     const notesPath = join(mkdtempSync(join(tmpdir(), "floor-studio-notes-")), "notes.md");
 
     writeFileSync(notesPath, NOTES_TEXT);
-    page.client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {}, files: { notes: { picked: notesPath } } });
+    vi.stubEnv("HOME", dirname(notesPath));
+    page.client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {}, files: { notes: { picked: pickedOf(notesPath) } } });
 
     expect(await answerAndNotesBlob(page, visit)).toEqual({ answer: { reported: visit }, ...REPORTED_NOTES });
   }, TEST_TIMEOUT_MS);
