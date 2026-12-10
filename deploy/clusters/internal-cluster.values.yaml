@@ -33,3 +33,17 @@ clusterAgent:
 
 subsystem:
   enabled: false
+# Gemini runs call Vertex AI as the run pods' own Workload Identity
+# (re-cinq/infrastructure, projects/internal/lore.tf; re-cinq/ai-agent-subsystem,
+# runPods.gkeMetadataServer). The token comes from GKE's metadata server, which
+# answers with the pod's identity only, never the node's.
+agentNetworkPolicy:
+  extraEgress:
+    - to:
+        - ipBlock: { cidr: 169.254.169.254/32 }
+      ports:
+        - { protocol: TCP, port: 80 }
+    - to:
+        - ipBlock: { cidr: 169.254.169.252/32 }
+      ports:
+        - { protocol: TCP, port: 988 }
