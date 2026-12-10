@@ -252,7 +252,7 @@ GET    /agent-definitions                // filter on name
 GET    /agent-definitions/:id            // latest version
 GET    /agent-definitions/:id/versions
 GET    /agent-definitions/:id/versions/:hash
-POST   /agent-definitions
+POST   /agent-definitions                // a refused body is 400, `detail` `invalid agent_definition "<id>" body`, every error listed
 PUT    /agent-definitions/:id            // new version
 DELETE /agent-definitions/:id            // archives; 409 while a station's latest version references it
 ```

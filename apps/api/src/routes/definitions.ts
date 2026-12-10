@@ -85,12 +85,13 @@ function createHandler<Body>(deps: Deps, routes: KindRoutes<Body>, idSchema: Zod
 
   return async (request: Request, toolkit: ResponseToolkit) => {
     const parsed = parseBody(idSchema, request.payload);
+    const detail = invalidBodyDetail(kind, stringIdOf(request.payload));
 
-    if (!parsed.success) return badRequest(toolkit, `invalid ${kind} body`, parsed.errors);
+    if (!parsed.success) return badRequest(toolkit, detail, parsed.errors);
     const { id, ...body } = parsed.value;
     const problems = await routes.semanticValidate?.(deps, body as Body);
 
-    if (problems && problems.length > 0) return badRequest(toolkit, `invalid ${kind} body`, problems);
+    if (problems && problems.length > 0) return badRequest(toolkit, detail, problems);
 
     return toolkit.response(await putOf(deps, routes, id, body as Body)).code(HTTP_CREATED);
   };
@@ -101,14 +102,25 @@ function putVersionHandler<Body>(deps: Deps, routes: KindRoutes<Body>) {
 
   return async (request: Request, toolkit: ResponseToolkit) => {
     const parsed = parseBody(bodySchema, request.payload);
+    const detail = invalidBodyDetail(kind, request.params.id as string);
 
-    if (!parsed.success) return badRequest(toolkit, `invalid ${kind} body`, parsed.errors);
+    if (!parsed.success) return badRequest(toolkit, detail, parsed.errors);
     const problems = await routes.semanticValidate?.(deps, parsed.value);
 
-    if (problems && problems.length > 0) return badRequest(toolkit, `invalid ${kind} body`, problems);
+    if (problems && problems.length > 0) return badRequest(toolkit, detail, problems);
 
     return putOf(deps, routes, request.params.id as string, parsed.value);
   };
+}
+
+function invalidBodyDetail(kind: string, id?: string): string {
+  return id === undefined ? `invalid ${kind} body` : `invalid ${kind} "${id}" body`;
+}
+
+function stringIdOf(payload: unknown): string | undefined {
+  const id = z.object({ id: z.string() }).safeParse(payload);
+
+  return id.success ? id.data.id : undefined;
 }
 
 // An agent definition is put through the clusters, which queue its new version to every cluster in the same transaction.

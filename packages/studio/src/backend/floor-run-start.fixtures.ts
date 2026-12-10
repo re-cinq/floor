@@ -6,7 +6,7 @@ import { afterEach, beforeEach } from "vitest";
 import { checkoutIn } from "./checkout.fixtures.js";
 import { startEmbeddedFloor, type EmbeddedFloor } from "./embedded-floor.js";
 import { readJson, SERVICE_TOKEN, vacantPort, VISIT_TOKEN_SECRET } from "./embedded-floor.fixtures.js";
-import { agentMarkdown } from "./collection-view.fixtures.js";
+import { agentMarkdown, lineYaml } from "./collection-view.fixtures.js";
 import { collectionOnDisk } from "./studio.fixtures.js";
 import { GREET_COLLECTION } from "./test-run.fixtures.js";
 
@@ -96,6 +96,19 @@ ${argNames.map((name) => `      - name: ${name}\n        kind: git\n        path
 ];
 
 export const UNUSED_AGENT_WITHOUT_IMAGE: CollectionFile = { path: "flow/agents/spare.md", text: "---\ntimeout_minutes: 10\n---\nHelp out.\n" };
+
+export const OTHER_LINE_WITH_UNSET_MCP_URL: readonly CollectionFile[] = [
+  { path: "other-line/assembly-line.yaml", text: lineYaml("other-line", "auditor").replaceAll(/\bwork\b/g, "audit") },
+  {
+    path: "other-line/agents/auditor.md",
+    text: agentMarkdown("Audit {ticket}.", "config:\n  mcp_servers:\n    - name: lore\n      transport: http\n      url: ${LORE_MCP_URL}\n"),
+  },
+];
+
+export const OTHER_LINE_WITH_STATION_NAMED_WORK: readonly CollectionFile[] = [
+  { path: "other-line/assembly-line.yaml", text: lineYaml("other-line", "auditor") },
+  { path: "other-line/agents/auditor.md", text: agentMarkdown("Audit {ticket}.") },
+];
 
 const TEAM_GROUP: CollectionFile = { path: "floor-collection.yaml", text: "groups: [team]\n" };
 
