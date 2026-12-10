@@ -323,6 +323,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **A custom agent launcher is registered per vendor, in code.** Decided 2026-12-09 over a launcher module named in `floor-collection.yaml` (code run from the collection folder on start) and over exporting the floor and agents to compose by hand: `runStudio({ dir, launchers: { gemini: myLauncher } })` starts what `npx floor-studio` starts, and `LaunchersByVendor` sends each agent visit to the launcher of its model's vendor, else to the local CLI. Every `AgentLauncher` has a `name`, which Studio shows as who answers a station; a key that is not a vendor is refused before anything starts.
 
+**Studio's start puts only the started line and its agents.** The collection reader leaves `${VAR}` as written, so one other line's agent (an `mcp_servers` url still `${LORE_MCP_URL}`) is refused by the floor and would block every start. A start applies the started line's pipeline and the agents its stations name, and nothing else.
+
 ## Known and accepted, for now
 
 - An event that starts a line with no subject starts it twice if its ack is lost after the start. A run has no dedupe key.

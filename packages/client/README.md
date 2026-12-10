@@ -52,7 +52,7 @@ Before this package, a station read both as `null` and could not tell them apart
 
 A visit client's `failEnded(reason)` is the same kind of answer. A worker that saw a visit's agent end with no report fails the visit through its sink, with the visit's own token. It answers `"failed"` when the floor took it, `"settled"` for a 409 or a 404 (a visit that reported after all, or is gone), and `"refused"` for a 401 or a 403 (a token past the visit's deadline). The worker asks again about none of them.
 
-Everything else a floor refuses throws a `FloorProblem` carrying the RFC 9457 body: `status`, `title`, `detail`, and the per-field `errors` a 400 lists.
+Everything else a floor refuses throws a `FloorProblem` carrying the RFC 9457 body: `status`, `title`, `detail`, and the per-field `errors` a 400 lists. Its message ends with the detail and then those errors joined by `; `, so a refusal reads whole in a log.
 
 ### A filter the floor would 400 on does not compile
 

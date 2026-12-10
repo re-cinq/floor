@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
-import { WORKER_COLLECTION } from "./collection-view.fixtures.js";
+import { agentMarkdown, WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { call, LOCAL_HOST, readJson, SERVICE_TOKEN, vacantPort, visitsOf } from "./embedded-floor.fixtures.js";
-import { BRIEF_COLLECTION, inTeamGroup, KEYED_GREET_COLLECTION, NOTHING_HELD, UNKEYED_GREET_COLLECTION, UNUSED_AGENT_WITHOUT_IMAGE, useFloorRig } from "./floor-run-start.fixtures.js";
+import { BRIEF_COLLECTION, inTeamGroup, KEYED_GREET_COLLECTION, NOTHING_HELD, OTHER_LINE_WITH_STATION_NAMED_WORK, OTHER_LINE_WITH_UNSET_MCP_URL, UNKEYED_GREET_COLLECTION, UNUSED_AGENT_WITHOUT_IMAGE, useFloorRig } from "./floor-run-start.fixtures.js";
 import { startFloorRun } from "./floor-run-start.js";
 import { REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
 
@@ -158,6 +158,29 @@ describe("startFloorRun", () => {
     const run = await startWorker(rig.access, [...WORKER_COLLECTION, ...UNKEYED_GREET_COLLECTION]);
 
     expect(await rig.holding()).toEqual({ lines: ["flow"], stations: ["work"], agentDefinitions: ["worker"], runs: [run.id] });
+  });
+
+  it("starts flow and holds none of other-line's line, stations or agents when other-line's agent has an mcp_servers url left as ${LORE_MCP_URL}", async () => {
+    const run = await startWorker(rig.access, [...WORKER_COLLECTION, ...OTHER_LINE_WITH_UNSET_MCP_URL]);
+
+    expect(await rig.holding()).toEqual({ lines: ["flow"], stations: ["work"], agentDefinitions: ["worker"], runs: [run.id] });
+  });
+
+  it("starts flow and holds only flow's station and agent when other-line has a station of the same id work with the agent auditor", async () => {
+    const run = await startWorker(rig.access, [...WORKER_COLLECTION, ...OTHER_LINE_WITH_STATION_NAMED_WORK]);
+
+    expect(await rig.holding()).toEqual({ lines: ["flow"], stations: ["work"], agentDefinitions: ["worker"], runs: [run.id] });
+  });
+
+  it("refuses with the floor's 400 naming agent worker and holds nothing when worker's mcp_servers url is left as ${LORE_MCP_URL}", async () => {
+    const [line] = WORKER_COLLECTION;
+    const unsetUrl = "config:\n  mcp_servers:\n    - name: lore\n      transport: http\n      url: ${LORE_MCP_URL}\n";
+    const refused = rig.refusedWith(startWorker(rig.access, [line, { path: "flow/agents/worker.md", text: agentMarkdown("Work {ticket}.", unsetUrl) }]));
+
+    expect(await refused).toEqual({
+      refusal: 'the floor refused POST /agent-definitions with 400: invalid agent_definition "worker" body: settings.config.mcp_servers.0.url: Invalid URL',
+      held: NOTHING_HELD,
+    });
   });
 
   it("keeps the image text ${AGENT_IMAGE} on the agent definition when the variable is unset", async () => {

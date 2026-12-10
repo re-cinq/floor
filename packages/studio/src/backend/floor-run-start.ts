@@ -1,4 +1,4 @@
-// Starts a run of a collection's line on a real floor, refusing in Studio's own words before anything reaches it, and storing the files before the collection is applied.
+// Starts a run of a collection's line on a real floor, refusing in Studio's own words before anything reaches it, and storing the files before the collection is applied, and applying only the started line and the agents its stations name.
 import { readFile } from "node:fs/promises";
 import { applyCollection, collectionSettingsIn, readCollectionDirectory, type CollectionOverlay } from "@re-cinq/floor-pipeline";
 import type { FloorClient } from "@re-cinq/floor-client";
@@ -49,7 +49,7 @@ export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): P
   const collection = await collectionStartableFor(start);
   const client = floorClientOf(floor);
   const startItems = await withFilesStored(client, asked);
-  await applyCollection(floor, collection);
+  await applyCollection(floor, overlayNarrowedTo(start.lineId, collection));
   const repo = firstRepoOf(checkouts);
   const { run, joined } = await client.lines.start(start.lineId, { startItems, ...(repo === undefined ? {} : { repo }) });
 
@@ -63,6 +63,13 @@ export async function collectionStartableFor(start: Pick<FloorRunStart, "collect
   enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
 
   return collection;
+}
+
+function overlayNarrowedTo(lineId: string, overlay: CollectionOverlay): Pick<CollectionOverlay, "agents" | "pipelines"> {
+  const pipelines = overlay.pipelines.filter((pipeline) => pipeline.line?.id === lineId);
+  const agentIds = new Set(pipelines.flatMap((pipeline) => pipeline.stations.map(({ body }) => body.agentDefinition)));
+
+  return { agents: new Map([...overlay.agents].filter(([name]) => agentIds.has(name))), pipelines };
 }
 
 async function enforceStartableLocally({ collectionDir, lineId, entered }: FloorRunStart): Promise<ReadyStart> {

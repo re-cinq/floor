@@ -14,7 +14,8 @@ export class FloorProblem extends Error implements Problem {
   readonly path: string;
 
   constructor(problem: Problem, asked: { method: string; path: string }) {
-    super(`the floor refused ${asked.method} ${asked.path} with ${problem.status}: ${problem.detail ?? problem.title}`);
+    const listed = problem.errors?.length ? `: ${problem.errors.join("; ")}` : "";
+    super(`the floor refused ${asked.method} ${asked.path} with ${problem.status}: ${problem.detail ?? problem.title}${listed}`);
     this.name = "FloorProblem";
     this.type = problem.type;
     this.title = problem.title;
