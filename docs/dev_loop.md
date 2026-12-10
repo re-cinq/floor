@@ -33,7 +33,7 @@ A change in a package restarts every app made of it. A restart gives the lease u
 |---|---|
 | `PORT` | the API's port, `8180` when unset. `8080` is lore's floor, and the two run side by side |
 | `FLOOR_AGENTS=0` | no cluster agent and no minikube, for work that never reaches an agent |
-| `FLOOR_AGENTS=local` | no minikube: agent visits run `claude` or `codex` on this machine, see below |
+| `FLOOR_AGENTS=local` | no minikube: agent visits run `claude`, `codex` or `gemini` on this machine, see below |
 | `FLOOR_SETUP=1` | runs the minikube setup again |
 
 The floor's token is `floor-dev-token` unless `.env.local` sets `FLOOR_SERVICE_TOKEN`.
