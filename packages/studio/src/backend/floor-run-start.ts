@@ -8,7 +8,7 @@ import type { TestLine } from "../test-run/test-line.js";
 import { enforceStartable } from "../test-run/start-blockers.js";
 import { isBlobHash } from "../test-run/blob-hash.js";
 import { startItemsOf } from "../test-run/start-items.js";
-import { AS_WRITTEN } from "./collection-view.js";
+import { filledFrom } from "./collection-view.js";
 import { homeExpanded } from "./expand-home.js";
 import { enteredCheckoutsOf, firstRepoOf, foldersByUrl, gitItemsOf, type EnteredCheckout } from "./entered-checkouts.js";
 import { floorClientOf } from "./floor-client.js";
@@ -20,6 +20,7 @@ export interface FloorRunStart {
   lineId: string;
   entered: Record<string, string>;
   hostKeys: readonly string[];
+  env?: Readonly<Record<string, string | undefined>>;
 }
 
 interface FloorAccess {
@@ -47,23 +48,23 @@ interface ReadyStart {
 
 export async function startFloorRun(floor: FloorAccess, start: FloorRunStart): Promise<FloorRunStarted> {
   const { line, asked, checkouts } = await enforceStartableLocally(start);
-  const collection = await collectionStartableFor(start);
+  const overlay = await startableOverlayFor(start);
   const client = floorClientOf(floor);
   const startItems = await withFilesStored(client, asked);
-  await applyCollection(floor, overlayNarrowedTo(start.lineId, collection));
+  await applyCollection(floor, overlay);
   const repo = firstRepoOf(checkouts);
   const { run, joined } = await client.lines.start(start.lineId, { startItems, ...(repo === undefined ? {} : { repo }) });
 
   return { run, checkouts: foldersByUrl(checkouts), joined, subject: subjectOf(line, startItems) };
 }
 
-/** The collection as on disk now, to apply before a run of the line starts; refuses when a file of the line's folders is refused. */
-export async function collectionStartableFor(start: Pick<FloorRunStart, "collectionDir" | "lineId" | "hostKeys">): Promise<CollectionOverlay> {
-  const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: AS_WRITTEN });
+/** The collection as on disk now, narrowed to the line and its stations' agents, to apply before a run of the line starts; refuses when a file of the line's folders is refused. */
+export async function startableOverlayFor(start: Pick<FloorRunStart, "collectionDir" | "lineId" | "hostKeys" | "env">): Promise<Pick<CollectionOverlay, "agents" | "pipelines">> {
+  const collection = await readCollectionDirectory(start.collectionDir, { hostKeys: start.hostKeys, env: filledFrom(start.env ?? {}) });
 
   enforceLineNotRefused(await lineFoldersIn(start), collection.refused);
 
-  return collection;
+  return overlayNarrowedTo(start.lineId, collection);
 }
 
 function overlayNarrowedTo(lineId: string, overlay: CollectionOverlay): Pick<CollectionOverlay, "agents" | "pipelines"> {

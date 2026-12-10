@@ -4,8 +4,10 @@ import { join } from "node:path";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { SERVICE_TOKEN, postJson, relayedFloor, reportOpenVisit, startFloorIn, type UpgradeHandling } from "./embedded-floor.fixtures.js";
+import type { ServerFrame } from "../protocol.js";
+import { SERVICE_TOKEN, postJson, readJson, relayedFloor, reportOpenVisit, startFloorIn, type UpgradeHandling } from "./embedded-floor.fixtures.js";
 import { closeStartedStudios, collectionOnDisk, openClient, startedStudio, type Client } from "./studio.fixtures.js";
+import { workerWithMcpUrlSetting } from "./floor-run-start.fixtures.js";
 import { changedFrame, emptyWorkspace, KEYED_SERVICE_COLLECTION, TWO_STEP_COLLECTION } from "../shell/studio-command-floor-test-start.fixtures.js";
 
 const cleanups: Array<() => Promise<unknown>> = [];
@@ -16,22 +18,30 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
-async function studioOnRelayedFloor(prefix: string, { files = KEYED_SERVICE_COLLECTION, ...relaying }: UpgradeHandling & { files?: readonly CollectionFile[] } = {}) {
+async function studioOnRelayedFloor(prefix: string, { lineId = "service-line", files = KEYED_SERVICE_COLLECTION, runEnv, ...relaying }: UpgradeHandling & { lineId?: string; files?: readonly CollectionFile[]; runEnv?: Record<string, string> } = {}) {
   const stateFolder = mkdtempSync(join(tmpdir(), prefix));
   const floor = await startFloorIn(stateFolder);
   const relay = await relayedFloor(floor, relaying);
 
   cleanups.push(relay.close, () => floor.stop(), async () => rmSync(stateFolder, { recursive: true, force: true }));
-  const studio = await startedStudio({ dir: collectionOnDisk(files), origins: [] });
+  const studio = await startedStudio({ dir: collectionOnDisk(files), origins: [], runEnv });
 
   await studio.serveFloor({ url: relay.url, token: SERVICE_TOKEN, onWarning: () => undefined });
   const client = await openClient(studio.url, { token: studio.token });
 
-  client.send({ id: "t1", type: "test.start", line: "service-line", workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "acceptEdits" });
-  const { result } = await client.nextOfType("result");
+  client.send({ id: "t1", type: "test.start", line: lineId, workspace: emptyWorkspace(), entered: { ticket: "T-1" }, permission: "acceptEdits" });
+  const { result } = await startAnswer(client);
   const { run, folder } = result as { run: string; folder: string };
 
   return { studio, client, relay, floor, run, folder };
+}
+
+async function startAnswer(client: Client): Promise<Extract<ServerFrame, { type: "result" }>> {
+  const frame = await client.next();
+
+  enforce(frame.type !== "refused", `the start was refused: ${frame.type === "refused" ? frame.reason : ""}`);
+
+  return frame.type === "result" ? frame : startAnswer(client);
 }
 
 async function readRun(client: Client, run: string): Promise<unknown> {
@@ -104,6 +114,16 @@ describe("a problem while following a run", () => {
     const read = await readRun(client, run);
 
     expect({ settled, read, problemKept: "problem" in settled }).toEqual({ settled: expect.objectContaining({ status: "settled" }), read: settled, problemKept: false });
+  }, 15000);
+});
+
+describe("starting a line whose agent holds a ${NAME} setting", () => {
+  it("starts the line with its agent's mcp_servers url filled from LORE_MCP_URL in the studio's runEnv", async () => {
+    const { floor } = await studioOnRelayedFloor("floor-start-env-", { lineId: "flow", files: workerWithMcpUrlSetting(), runEnv: { LORE_MCP_URL: "http://127.0.0.1:7/mcp" } });
+
+    expect(await readJson(floor, "/agent-definitions/worker")).toMatchObject({
+      body: { settings: { config: { mcp_servers: [{ name: "lore", url: "http://127.0.0.1:7/mcp" }] } } },
+    });
   }, 15000);
 });
 
