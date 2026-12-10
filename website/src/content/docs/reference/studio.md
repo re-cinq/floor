@@ -41,7 +41,7 @@ Runs and typed needs live in the collection's `.floor-studio/`, which git ignore
 
 ## Testing a whole line
 
-Start, on New run under Runs, tests the line as saved: the bag with your last values, a workspace folder and the permission. It copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`.
+Start, on New run under Runs, tests the line as saved: the bag with your last values, a workspace folder and the permission. It copies the definitions into `<workspace>/<line>-<UTC time>/` and runs agents with your `claude`, `codex` or `gemini`. `${NAME}` placeholders are filled from Studio's environment. See [Test a line with Studio](/floor/tutorials/test-a-line-with-studio/).
 
 A station Studio cannot run waits for you in the Inspector: pick an outcome, fill its fields, press Report (Send for answering events). A field's [description](/floor/concepts/station/#describing-what-a-person-fills-in) is help text, an `enum` is a dropdown, a file is pasted or picked, and outcomes show their descriptions:
 
@@ -61,8 +61,10 @@ reviewer:
       enum: [links_only, whole_diff]
 ```
 
-Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the bag, web addresses as links. A row or node opens the Inspector's tabs: what went in (needs, prompt, transcript) and what came out (outcome, produces, next), following to the next waiting visit. Cancel stops it. Runs lists past runs; the sidebar counts live ones.
+![A finished test run](../../../assets/studio/settled.png)
+
+Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the bag. A row or node opens the Inspector's tabs: what went in (needs, prompt, transcript) and what came out (outcome, produces, next), following to the next waiting visit. Cancel stops it. Runs lists past runs; the sidebar counts live ones.
 
 An ended run's header sets the replays' permission; its Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved. Edit the answer or Edit inputs replays with your changes.
 
-Studio runs the real floor, embedded. The sidebar's floor server button opens a dialog: the start command, the `export` lines, then your service stations. Under the form, "As the worker sends it" is the body your worker posts, checked as you type, to send or copy.
+Studio runs the real floor, embedded; the sidebar's floor server button shows how to connect your stations. Under the form, "As the worker sends it" is the body a worker posts, to send or copy.
