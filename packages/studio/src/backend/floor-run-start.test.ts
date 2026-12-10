@@ -1,9 +1,9 @@
 import { basename, dirname } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BLOB_BYTES } from "@re-cinq/floor-assembly-lines";
-import { agentMarkdown, WORKER_COLLECTION } from "./collection-view.fixtures.js";
+import { WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { call, LOCAL_HOST, readJson, SERVICE_TOKEN, vacantPort, visitsOf } from "./embedded-floor.fixtures.js";
-import { BRIEF_COLLECTION, inTeamGroup, KEYED_GREET_COLLECTION, NOTHING_HELD, OTHER_LINE_WITH_STATION_NAMED_WORK, OTHER_LINE_WITH_UNSET_MCP_URL, UNKEYED_GREET_COLLECTION, UNUSED_AGENT_WITHOUT_IMAGE, useFloorRig } from "./floor-run-start.fixtures.js";
+import { BRIEF_COLLECTION, inTeamGroup, KEYED_GREET_COLLECTION, NOTHING_HELD, OTHER_LINE_WITH_STATION_NAMED_WORK, OTHER_LINE_WITH_UNSET_MCP_URL, UNKEYED_GREET_COLLECTION, UNUSED_AGENT_WITHOUT_IMAGE, useFloorRig, workerWithMcpUrlSetting } from "./floor-run-start.fixtures.js";
 import { startFloorRun } from "./floor-run-start.js";
 import { REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
 
@@ -174,13 +174,21 @@ describe("startFloorRun", () => {
   });
 
   it("refuses with the floor's 400 naming agent worker and holds nothing when worker's mcp_servers url is left as ${LORE_MCP_URL}", async () => {
-    const [line] = WORKER_COLLECTION;
-    const unsetUrl = "config:\n  mcp_servers:\n    - name: lore\n      transport: http\n      url: ${LORE_MCP_URL}\n";
-    const refused = rig.refusedWith(startWorker(rig.access, [line, { path: "flow/agents/worker.md", text: agentMarkdown("Work {ticket}.", unsetUrl) }]));
+    const refused = rig.refusedWith(startWorker(rig.access, workerWithMcpUrlSetting()));
 
     expect(await refused).toEqual({
       refusal: 'the floor refused POST /agent-definitions with 400: invalid agent_definition "worker" body: settings.config.mcp_servers.0.url: Invalid URL',
       held: NOTHING_HELD,
+    });
+  });
+
+  it("starts flow and holds agent worker with its mcp_servers url filled from LORE_MCP_URL in the environment", async () => {
+    const collectionDir = rig.collectionOf(workerWithMcpUrlSetting());
+
+    await startFloorRun(rig.access, { collectionDir, lineId: "flow", entered: { ticket: "T-1" }, hostKeys: [], env: { LORE_MCP_URL: "http://127.0.0.1:7/mcp" } });
+
+    expect(await readJson(rig.floor, "/agent-definitions/worker")).toMatchObject({
+      body: { settings: { config: { mcp_servers: [{ name: "lore", url: "http://127.0.0.1:7/mcp" }] } } },
     });
   });
 

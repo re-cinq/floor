@@ -6,7 +6,7 @@ import { afterEach, beforeEach } from "vitest";
 import { checkoutIn } from "./checkout.fixtures.js";
 import { startEmbeddedFloor, type EmbeddedFloor } from "./embedded-floor.js";
 import { readJson, SERVICE_TOKEN, vacantPort, VISIT_TOKEN_SECRET } from "./embedded-floor.fixtures.js";
-import { agentMarkdown, lineYaml } from "./collection-view.fixtures.js";
+import { agentMarkdown, lineYaml, WORKER_COLLECTION } from "./collection-view.fixtures.js";
 import { collectionOnDisk } from "./studio.fixtures.js";
 import { GREET_COLLECTION } from "./test-run.fixtures.js";
 
@@ -177,3 +177,8 @@ async function idsOn(floor: EmbeddedFloor, route: string): Promise<string[]> {
 
   return rows.map(({ id }) => id).sort();
 }
+
+export const workerWithMcpUrlSetting = (): typeof WORKER_COLLECTION => [
+  WORKER_COLLECTION[0],
+  { path: "flow/agents/worker.md", text: agentMarkdown("Work {ticket}.", "config:\n  mcp_servers:\n    - name: lore\n      transport: http\n      url: ${LORE_MCP_URL}\n") },
+];

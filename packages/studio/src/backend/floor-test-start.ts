@@ -13,7 +13,7 @@ import type { Item } from "@re-cinq/floor-contracts";
 import { fileNeedsOf } from "../test-run/replay-needs.js";
 import type { StandInAnswer } from "../test-run/stand-in-report.js";
 import { checkedReportOf, postFloorReport } from "./floor-report.js";
-import { collectionStartableFor, enforceNotJoined, startFloorRun, subjectOf, withFilesStored } from "./floor-run-start.js";
+import { enforceNotJoined, startableOverlayFor, startFloorRun, subjectOf, withFilesStored } from "./floor-run-start.js";
 import { watchFloorRun } from "./floor-run-watch.js";
 import { rememberRun } from "./followed-run-memory.js";
 import { readTestLine } from "./read-test-line.js";
@@ -33,7 +33,7 @@ export interface FloorTestStart {
 export async function startFloorTestRun(context: StudioContext, floor: FloorConnection, { line, workspace, entered, permission, gitAndGh = false }: FloorTestStart): Promise<{ run: string; folder: string }> {
   const testLine = await readTestLine(context.collectionDir, line);
   const folder = await createRunFolder(workspace, runFolderName(line, new Date()));
-  const { run, checkouts } = await startFloorRun(floor, { collectionDir: context.collectionDir, lineId: line, entered, hostKeys: context.hostKeys })
+  const { run, checkouts } = await startFloorRun(floor, { collectionDir: context.collectionDir, lineId: line, entered, hostKeys: context.hostKeys, env: studioEnvOf(context) })
     .then((started) => {
       enforceNotJoined(line, started, started.subject);
 
@@ -42,6 +42,10 @@ export async function startFloorTestRun(context: StudioContext, floor: FloorConn
     .catch(removingFolder(folder));
 
   return followedStart(context, floor, { runId: run.id, startedAt: run.createdAt, line: testLine, folder, permission, gitAndGh, checkouts });
+}
+
+function studioEnvOf(context: StudioContext): NodeJS.ProcessEnv {
+  return { ...process.env, ...context.runEnv };
 }
 
 export interface FloorTestReplay {
@@ -62,10 +66,10 @@ export async function replayFloorTestRun(context: StudioContext, floor: FloorCon
   const { visits } = from;
   const { nodeId } = visits[visitIndex];
   const testLine = await readTestLine(context.collectionDir, from.lineId);
-  const collection = await collectionStartableFor({ collectionDir: context.collectionDir, lineId: from.lineId, hostKeys: context.hostKeys });
+  const overlay = await startableOverlayFor({ collectionDir: context.collectionDir, lineId: from.lineId, hostKeys: context.hostKeys, env: studioEnvOf(context) });
   const startItems = await replayStartItemsOf(client, { line: testLine, sourceItems: source.run.startItems, before: visits.slice(0, visitIndex), nodeId, needs });
 
-  await applyCollection(floor, collection);
+  await applyCollection(floor, overlay);
   const folder = await createRunFolder(dirname(from.folder), runFolderName(from.lineId, new Date()));
   const starting = startReplayNotJoined(client, from.lineId, replayStartOf(source.run.repo, startItems, nodeId), subjectOf(testLine, startItems));
   const { run } = await starting.catch(removingFolder(folder));

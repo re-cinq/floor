@@ -323,7 +323,9 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **A custom agent launcher is registered per vendor, in code.** Decided 2026-12-09 over a launcher module named in `floor-collection.yaml` (code run from the collection folder on start) and over exporting the floor and agents to compose by hand: `runStudio({ dir, launchers: { gemini: myLauncher } })` starts what `npx floor-studio` starts, and `LaunchersByVendor` sends each agent visit to the launcher of its model's vendor, else to the local CLI. Every `AgentLauncher` has a `name`, which Studio shows as who answers a station; a key that is not a vendor is refused before anything starts.
 
-**Studio's start puts only the started line and its agents.** The collection reader leaves `${VAR}` as written, so one other line's agent (an `mcp_servers` url still `${LORE_MCP_URL}`) is refused by the floor and would block every start. A start applies the started line's pipeline and the agents its stations name, and nothing else.
+**Studio's start puts only the started line and its agents.** The collection reader leaves `${VAR}` as written, so one other line's agent (an `mcp_servers` url still `${LORE_MCP_URL}`) is refused by the floor and would block every start. A start applies the started line's pipeline and the agents its stations name, and nothing else. A replay does the same.
+
+**Studio's start fills `${NAME}` from its own environment.** A pack such as lore's names `skills_source: ${LORE_SKILLS_URL}`, and the floor refuses a url left as written, so no line with such an agent could run in Studio. A start and a replay fill each name from `process.env`, the way `floor-pipeline apply` does; a name left unset stays as written, so the floor's refusal names the field. The page still shows settings as the files write them.
 
 **Studio expands `~` on the backend, where a path enters.** Decided 2026-12-10 over expanding in the page: the backend knows the home folder of the user it runs as, and expanding once where the path comes in means every check and later read sees the same path.
 

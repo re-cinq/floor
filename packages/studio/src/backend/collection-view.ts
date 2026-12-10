@@ -11,6 +11,11 @@ import { readLine, type ReadLine } from "./read-line.js";
 /** `${NAME}` answers itself, so a setting is shown as the file wrote it. */
 export const AS_WRITTEN: Environment = new Proxy({}, { get: (...given) => `\${${String(given[1])}}` });
 
+/** `${NAME}` answers from the given values, and as the file wrote it where a name is unset. */
+export function filledFrom(values: Readonly<Record<string, string | undefined>>): Environment {
+  return new Proxy({}, { get: (...given) => values[String(given[1])] ?? AS_WRITTEN[String(given[1])] });
+}
+
 /** Nothing is shipped: the studio shows the collection on its own. */
 const NOTHING_SHIPPED: ShippedCatalog = { pipelines: [], agents: new Map() };
 

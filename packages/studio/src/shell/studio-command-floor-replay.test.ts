@@ -4,6 +4,7 @@ import { blobHashOf } from "@re-cinq/floor-assembly-lines";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { floorClientOf } from "../backend/floor-client.js";
+import { OTHER_LINE_WITH_UNSET_MCP_URL, workerWithMcpUrlSetting } from "../backend/floor-run-start.fixtures.js";
 import { EVIDENCE_SERVICE_COLLECTION } from "../backend/test-run.fixtures.js";
 import type { TestRunState } from "../test-run/test-run-state.js";
 import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
@@ -28,6 +29,22 @@ const REJECTABLE_PUBLISHING_COLLECTION: readonly CollectionFile[] = PUBLISHING_S
   ...file,
   text: REJECTABLE_EDITS.reduce((text, [from, to]) => text.replace(from, to), file.text),
 }));
+
+const withAuditAfterRejection = (text: string): string =>
+  text
+    .replace("    - id: done\n", "    - id: audit\n      station: work\n    - id: done\n")
+    .replace("      on: approved\n", "      on: approved\n    - from: publish\n      to: audit\n      on: rejected\n    - from: audit\n      to: done\n      on: success\n")
+    .replace("    outcomes:\n      - approved\n", "    outcomes:\n      - approved\n      - rejected\n")
+    .concat("  work:\n    description: Works the ticket.\n    kind: agent\n    agent_definition: worker\n    outcomes:\n      - success\n    needs:\n      - name: ticket\n        kind: value\n    produces: []\n");
+
+async function replayedPublishOf(collection: readonly CollectionFile[]): Promise<unknown> {
+  const { client } = await embeddedPage(collection);
+  const { run, publishVisit } = await settledRunOf(client, { produced: { digest: "abc" } });
+
+  client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits" });
+
+  return answerOf(client, "p1");
+}
 
 afterEach(async () => {
   await closeStarted([]);
@@ -121,6 +138,17 @@ describe("test.replay of a run on the embedded floor", () => {
     const { source, replayed } = await waitingReplayFromPublish(client);
 
     expect(replayed).toMatchObject({ visits: [{ nodeId: "build", copiedFrom: source.run }, { nodeId: "publish", floorVisitId: expect.any(String) }], bag: [{ name: "digest", ref: "abc" }, { name: "ticket", ref: "T-1" }] });
+  }, TEST_TIMEOUT_MS);
+
+  it("replays service-line when other-line's agent has an mcp_servers url left as ${LORE_MCP_URL}", async () => {
+    expect(await replayedPublishOf([...PUBLISHING_SERVICE_COLLECTION, ...OTHER_LINE_WITH_UNSET_MCP_URL])).toEqual({ run: expect.any(String), folder: expect.any(String) });
+  }, TEST_TIMEOUT_MS);
+
+  it("replays the line with its agent's mcp_servers url filled from LORE_MCP_URL in the studio's environment", async () => {
+    vi.stubEnv("LORE_MCP_URL", "http://127.0.0.1:7/mcp");
+    const [, mcpAgent] = workerWithMcpUrlSetting();
+    const line = PUBLISHING_SERVICE_COLLECTION.map((file) => ({ ...file, text: withAuditAfterRejection(file.text) }));
+    expect(await replayedPublishOf([...line, { ...mcpAgent, path: "service-line/agents/worker.md" }])).toEqual({ run: expect.any(String), folder: expect.any(String) });
   }, TEST_TIMEOUT_MS);
 
   it("refuses with the file is not on disk and starts no run when a need's file path does not exist", async () => {
