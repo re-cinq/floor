@@ -163,6 +163,12 @@
   border-radius: 0;
 }
 
+/* A fitted sheet is only as tall as its content, so the graph stays visible; maximized it still fills. */
+.inspector[data-fit]:not([data-maximized]) {
+  height: auto;
+  max-height: var(--sheet-height);
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
@@ -874,4 +880,22 @@
 .nextVisit:hover {
   background: none;
   color: var(--text);
+}
+
+/* The line inspector's sentences read as body text, like a tab panel's; the station's own words are muted. */
+.lineBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  overflow-y: auto;
+  font-size: var(--fs-sm);
+}
+
+.lineBody p {
+  margin: 0;
+}
+
+.lineBody .stationWords {
+  color: var(--text-muted);
 }

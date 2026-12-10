@@ -42,6 +42,8 @@ export const WORKER_COLLECTION: CollectionFile[] = [
 
 export const LOOPING_COLLECTION: CollectionFile[] = retryingCollection("iteration_max: 3");
 
+export const ONCE_COLLECTION: CollectionFile[] = retryingCollection("iteration_max: 1");
+
 export const UNATTENDED_COLLECTION: CollectionFile[] = retryingCollection("unattended_max: 2");
 
 /** The worker collection with a work -> work retry edge on failed, carrying the given limit line. */
@@ -189,3 +191,19 @@ stations:
   },
   WORKER_COLLECTION[1],
 ];
+
+/** The worker collection whose station work describes the given outcome in the given words. */
+function describingCollection(outcome: string, words: string): CollectionFile[] {
+  return [
+    {
+      path: "flow/assembly-line.yaml",
+      text: lineYaml("flow", "worker")
+        .replace("      - success\n", `      - success\n      - failed\n    outcome_descriptions:\n      ${outcome}: ${words}\n`),
+    },
+    WORKER_COLLECTION[1],
+  ];
+}
+
+export const SUCCESS_DESCRIBED_COLLECTION: CollectionFile[] = describingCollection("success", "The ticket was worked and closed.");
+
+export const FAILED_DESCRIBED_COLLECTION: CollectionFile[] = describingCollection("failed", "The ticket could not be worked.");
