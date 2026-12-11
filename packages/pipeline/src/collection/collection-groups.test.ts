@@ -47,6 +47,21 @@ describe("collectionOverlay with group folders", () => {
     });
   });
 
+  it("refuses stock/code-review/agents/reviewer.md below stock, which holds a line, and keeps the shipped reviewer", () => {
+    const overlay = overlayOf({
+      "stock/assembly-line.yaml": pipelineYaml("stock", "reviewer"),
+      "stock/code-review/agents/reviewer.md": TRIAGE_AGENT,
+    });
+
+    expect({ replaced: agentNamed(overlay, "reviewer"), refused: overlay.refused }).toEqual({
+      replaced: undefined,
+      refused: [{
+        path: "stock/code-review/agents/reviewer.md",
+        reason: "the folder stock holds a line, so it is not a group: move code-review out of it",
+      }],
+    });
+  });
+
   it("lists alpha before zeta when ours/zeta and stock/alpha are read, ordering by line name not path", () => {
     expect(linesAndRefusalsOf({
       "ours/zeta/assembly-line.yaml": pipelineYaml("zeta", "reviewer"),
