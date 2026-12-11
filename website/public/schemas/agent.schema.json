@@ -7,6 +7,10 @@
       "type": "string",
       "description": "The model the agent runs on."
     },
+    "model_fallback": {
+      "type": "string",
+      "description": "The model a visit's run restarts on, once, when the agent CLI fails on `model`. Any vendor; its credential must be in the cluster's agent-secrets."
+    },
     "image": {
       "type": "string",
       "description": "The container image the agent runs in. Required in a file that defines an agent."

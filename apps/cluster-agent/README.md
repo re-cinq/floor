@@ -96,7 +96,7 @@ A recipe pushed before any visit has no visit's key to name. Its asking server n
 
 A pod is told what is true of every pod of its kind (`domain/pod-environment.ts`), so no agent definition has to say it. A visit with write access to a repository commits as `Floor Agent`, through git's own `GIT_AUTHOR_*` and `GIT_COMMITTER_*` variables. A Gemini pod trusts its workspace through `GEMINI_CLI_TRUST_WORKSPACE`, without which Gemini's CLI stops with nobody to ask. What the agent definition's `env` sets wins.
 
-An agent definition's `pod_resources` reaches this agent in the brief's settings as `podResources` and becomes the `resources` of the pod's `agent` container. When unset, the container carries none and the subsystem's default applies. A definition with no `model` gets no model secret, since the family is read from the model's name.
+An agent definition's `pod_resources` reaches this agent in the brief's settings as `podResources` and becomes the `resources` of the pod's `agent` container. When unset, the container carries none and the subsystem's default applies. A definition with no `model` gets no model secret, since the family is read from the model's name. A `model_fallback` adds its own family's key beside the model's, and is part of the recipe.
 
 ## Not ported
 

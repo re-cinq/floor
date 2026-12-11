@@ -3,10 +3,11 @@ import { enumValueRefusalOf, readAgentVerdict, requiredVerdict, type AgentVerdic
 import { enforce, type DefinitionRow, type RecordKind, type Report, type StationBody, type Visit } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { pricedBy } from "./pricing.js";
-import { peel, readSinkEvent, spokenIn, type SinkEvent } from "./sink-event.js";
+import { peel, readSinkEvent, spokenIn, startsFallback, type SinkEvent } from "./sink-event.js";
 
 const MAX_ERROR_CHARS = 300;
 const MAX_NOTES = 200;
+const MS_PER_MINUTE = 60_000;
 
 type SinkDeps = Pick<Deps, "runs" | "records" | "blobs" | "events" | "definitions" | "now">;
 type Ended = Extract<SinkEvent, { kind: "ended" }>;
@@ -27,16 +28,34 @@ export class Sink {
     const event = readSinkEvent(body);
 
     await this.note(visit, event, peel(body));
-    if (event.kind === "ended") await this.postReport(visit, event);
+    if (event.kind === "ended") await this.endOrFallBack(visit, event);
 
     return event;
   }
 
+  // The subsystem restarts the agent once on its fallback model; the second run gets a fresh deadline in kube, so the visit's moves too.
+  private async endOrFallBack(visit: Visit, ended: Ended): Promise<void> {
+    const settings = visit.agentSettings;
+    const waits = startsFallback(settings, ended) && !(await this.deps.records.latest(visit.id, "fallback"));
+
+    if (!waits || !settings) return this.postReport(visit, ended);
+    await this.append(visit.id, "fallback", { model: settings.model, fallback: settings.modelFallback, exitCode: ended.exitCode });
+    await this.deps.runs.extendDeadline(visit.id, new Date(this.deps.now().getTime() + settings.timeoutMinutes * MS_PER_MINUTE));
+  }
+
   private async note(visit: Visit, event: SinkEvent, payload: unknown): Promise<void> {
-    await this.append(visit.id, recordKindOf(event), noteOf(visit, event, payload));
+    await this.append(visit.id, recordKindOf(event), noteOf(await this.ranWith(visit, event), event, payload));
     if (event.kind !== "file" || !event.ref) return;
 
     if (await this.deps.blobs.get(event.ref)) await this.append(visit.id, "produced", { name: event.name, ref: event.ref });
+  }
+
+  // A result after the fallback record came from the fallback run, so a count that names no model is the fallback model's.
+  private async ranWith(visit: Visit, event: SinkEvent): Promise<Visit["agentSettings"]> {
+    const settings = visit.agentSettings;
+    const fellBack = event.kind === "result" && settings?.modelFallback && (await this.deps.records.latest(visit.id, "fallback"));
+
+    return fellBack ? { ...settings, model: settings.modelFallback } : settings;
   }
 
   private async append(visitId: string, kind: RecordKind, body: unknown): Promise<void> {
@@ -136,8 +155,8 @@ function recordKindOf(event: SinkEvent): RecordKind {
 }
 
 // The result line is kept whole for the record and summarised for the report that will be read from it. Its cost is what the agent said, or what its counts come to at the prices the visit's agent definition stated.
-function noteOf(visit: Visit, event: SinkEvent, payload: unknown): unknown {
-  return event.kind === "result" ? { text: event.text, failed: event.failed, ...event.cost, ...pricedBy(visit.agentSettings, event.cost) } : payload;
+function noteOf(settings: Visit["agentSettings"], event: SinkEvent, payload: unknown): unknown {
+  return event.kind === "result" ? { text: event.text, failed: event.failed, ...event.cost, ...pricedBy(settings, event.cost) } : payload;
 }
 
 function declaredValues(station: StationBody, said: Record<string, string>): Record<string, string> {

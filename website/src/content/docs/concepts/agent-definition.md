@@ -1,7 +1,7 @@
 ---
 title: Agent definition
 description: The model, prompt, image and limits that an agent station runs.
-wordBudget: 300
+wordBudget: 500
 sidebar:
   order: 4
 ---
@@ -13,6 +13,7 @@ An **agent definition** is what an `agent` [station](/floor/concepts/station/) r
 | Setting | Meaning |
 | --- | --- |
 | `model` | The model the agent runs on |
+| `model_fallback` | A second model the run restarts on, once, when the agent CLI fails |
 | `prompt` | What the agent is told, with `{name}` filled when a visit opens |
 | `image` | The container image of the pod |
 | `timeout_minutes` | How long a visit may run |
@@ -44,3 +45,29 @@ LORE_NODE_RESULT: success
 ```
 
 The file name is the agent's id. See [Agent file](/floor/specs/agent-file/).
+
+## A fallback model
+
+`model_fallback` names a second model, of any vendor. When the agent's CLI fails on `model`, for example because the vendor is down or the account is out of credit, the run starts again on the fallback model, once, from the start in a new pod. The visit reports how that second run ends, and keeps a `fallback` record saying it happened.
+
+To give an agent one, add the line under `model` in its file:
+
+```markdown
+---
+model: claude-sonnet-5-5
+model_fallback: gemini-3.1-pro-preview
+image: ${AGENT_IMAGE}
+timeout_minutes: 10
+prices:
+  gemini-3.1-pro-preview: { input_per_million: 2, output_per_million: 12 }
+---
+```
+
+Before you do, check:
+
+- The cluster runs the ai-agent-subsystem v0.21.7 or later. An older one drops the field.
+- The cluster's `agent-secrets` holds the fallback vendor's key, such as `GEMINI_API_KEY`. The pod gets both keys.
+- The image can run the fallback vendor's CLI.
+- A fallback model that reports tokens and no cost has an entry in `prices`. Without one, the second run's cost is left out.
+
+A timeout, a killed pod or a failed setup ends the visit as before. A variant can set `model_fallback` for one repository only.

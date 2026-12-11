@@ -20,6 +20,9 @@ BASE="http://localhost:${PORT}"
 TOKEN="walk-agent-service-token"
 NAME="walk-agent-$(date +%s)"
 MODEL="${FLOOR_WALK_MODEL:-claude-sonnet-4-6}"
+# A model the run restarts on, once, when the agent CLI fails on MODEL. Name a MODEL that does not exist to watch it happen.
+FALLBACK="${FLOOR_WALK_FALLBACK:-}"
+FALLBACK_SETTING="$([ -n "${FALLBACK}" ] && printf '"modelFallback": "%s", ' "${FALLBACK}" || true)"
 WAIT_SECONDS="${FLOOR_WALK_WAIT_SECONDS:-600}"
 # More for the definition's config, as JSON: a skill registry, MCP servers. See https://re-cinq.github.io/floor/specs/agent-file/, "2.2 Config".
 CONFIG="$(jq -c '{max_turns: 10} + .' <<<"${FLOOR_WALK_CONFIG:-{\}}")"
@@ -62,19 +65,19 @@ done
 curl -sf "${BASE}/readyz" || { what_went_wrong; fail "the floor did not become ready"; }
 
 say "starting the cluster agent"
-FLOOR_API_URL="${BASE}" FLOOR_CLUSTER_AGENT_TOKEN="${TOKEN}" FLOOR_HEALTH_PORT="$((PORT - 1))" \
+FLOOR_API_URL="${BASE}" FLOOR_CLUSTER_AGENT_TOKEN="${TOKEN}" FLOOR_CLUSTER_ID="${FLOOR_CLUSTER_ID:-minikube}" FLOOR_HEALTH_PORT="$((PORT - 1))" \
   node apps/cluster-agent/dist/index.js >"${LOGS}/cluster-agent.log" 2>&1 &
 PIDS+=($!)
 
 say "putting an agent definition, a station and a line: write -> done"
 api -X POST "${BASE}/agent-definitions" -d @- >/dev/null <<JSON
 {"id": "${NAME}", "settings": {
-  "model": "${MODEL}", "image": "node:22-bookworm", "timeoutMinutes": 8, "config": ${CONFIG}, "prices": ${PRICES},
+  "model": "${MODEL}", ${FALLBACK_SETTING}"image": "node:22-bookworm", "timeoutMinutes": 8, "config": ${CONFIG}, "prices": ${PRICES},
   "prompt": "Write exactly one short sentence about {topic} into the file {note_path}. Do nothing else. When the file is written, end your reply with this line on its own: LORE_NODE_RESULT: success"
 }}
 JSON
 api -X POST "${BASE}/stations" -d @- >/dev/null <<JSON
-{"id": "${NAME}", "kind": "agent", "agentDefinition": "${NAME}", "outcomes": ["success", "failed"],
+{"id": "${NAME}", "kind": "agent", "agentDefinition": "${NAME}", "outcomes": ["success"],
  "needs": [{"name": "topic", "kind": "value"}],
  "produces": [{"name": "note", "kind": "file", "path": "note.md"}]}
 JSON
@@ -110,6 +113,11 @@ api "${BASE}/assembly-runs/${RUN}" | jq '{outcome: .run.outcome, reason: .run.re
 VISIT="$(api "${BASE}/station-runs?run=${RUN}" | jq -r '.items[0].id')"
 say "the visit's report"
 api "${BASE}/station-runs/${VISIT}" | jq '{report, worker}'
+
+if [ -n "${FALLBACK}" ]; then
+  say "the fallback the sink waited for"
+  api "${BASE}/station-runs/${VISIT}/records?kind=fallback" | jq -c '.items[].body'
+fi
 
 say "what the agent cost"
 api "${BASE}/station-runs/${VISIT}/records?kind=llm_call" | jq -c '.items[].body | {costUsd, unpriced, turns, durationMs, models}'

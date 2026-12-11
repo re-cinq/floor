@@ -158,3 +158,11 @@ describe("stationBodySchema", () => {
     expect(result).toMatchObject({ success: false, error: { issues: [{ path: ["produces", 0, "description"] }] } });
   });
 });
+
+describe("agentDefinitionBodySchema", () => {
+  it("keeps settings.modelFallback gemini-3.1-flash-lite", () => {
+    const body = { settings: { model: "claude-sonnet-5", modelFallback: "gemini-3.1-flash-lite", prompt: "p", image: "img:1", timeoutMinutes: 5 } };
+
+    expect(definitionSchemas(z.object).agentDefinitionBodySchema.parse(body)).toEqual(body);
+  });
+});

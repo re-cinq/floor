@@ -10,6 +10,10 @@ describe("environmentOf", () => {
     expect(environmentOf({ needs: [TOPIC], model: "gemini-3.1-pro-preview" })).toEqual({ GEMINI_CLI_TRUST_WORKSPACE: "true" });
   });
 
+  it("tells a claude-sonnet-5 pod with a gemini-3.1-flash-lite fallback to trust its workspace", () => {
+    expect(environmentOf({ needs: [], model: "claude-sonnet-5", fallback: "gemini-3.1-flash-lite" })).toEqual({ GEMINI_CLI_TRUST_WORKSPACE: "true" });
+  });
+
   it("tells a claude-sonnet-4-6 pod nothing of Gemini", () => {
     expect(environmentOf({ needs: [TOPIC], model: "claude-sonnet-4-6" })).toBeUndefined();
   });

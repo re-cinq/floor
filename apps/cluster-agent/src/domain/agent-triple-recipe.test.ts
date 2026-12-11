@@ -45,6 +45,12 @@ describe("buildAgentTriple: one recipe per settings", () => {
     expect(recipeOf(changed)).not.toBe(recipeOf(first));
   });
 
+  it("gives briefs whose modelFallback is gemini-3.1-flash-lite and claude-haiku-4-5 other recipe names", () => {
+    const withFallback = (modelFallback: string) => buildAgentTriple(brief({ settings: { ...brief().settings, modelFallback } }));
+
+    expect(recipeOf(withFallback("claude-haiku-4-5"))).not.toBe(recipeOf(withFallback("gemini-3.1-flash-lite")));
+  });
+
   it("gives a visit whose image changed another recipe name, the Station being part of it", () => {
     const first = buildAgentTriple(brief());
     const changed = buildAgentTriple(brief({ settings: { ...brief().settings, image: "ghcr.io/re-cinq/floor-station:2.0" } }));

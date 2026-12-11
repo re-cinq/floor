@@ -24,11 +24,11 @@ done
 say "helm template: subsystem enabled"
 subsystem_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true)"
 
-say "the subsystem defaults to v0.21.5, controller and agent image alike"
-grep -qF 'image: ghcr.io/re-cinq/ai-agent-controller:v0.21.5' <<<"${subsystem_render}" \
-  || fail "the controller image is not ai-agent-controller:v0.21.5"
-grep -qF 'value: ghcr.io/re-cinq/ai-agent:v0.21.5' <<<"${subsystem_render}" \
-  || fail "AGENT_IMAGE is not ai-agent:v0.21.5"
+say "the subsystem defaults to v0.21.8, controller and agent image alike"
+grep -qF 'image: ghcr.io/re-cinq/ai-agent-controller:v0.21.8' <<<"${subsystem_render}" \
+  || fail "the controller image is not ai-agent-controller:v0.21.8"
+grep -qF 'value: ghcr.io/re-cinq/ai-agent:v0.21.8' <<<"${subsystem_render}" \
+  || fail "AGENT_IMAGE is not ai-agent:v0.21.8"
 
 say "the api asks the provider it was given for git credentials"
 helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" \

@@ -8,12 +8,14 @@ const TRUSTING = { GEMINI_CLI_TRUST_WORKSPACE: "true" };
 export interface Visiting {
   needs: readonly BriefNeed[];
   model?: string;
+  /** The model the pod falls back to, whose CLI may be the one that runs. */
+  fallback?: string;
   /** The agent definition's own environment, which wins over what is told here. */
   defined?: Record<string, string>;
 }
 
 export function environmentOf(visiting: Visiting): Record<string, string> | undefined {
-  const trusting = visiting.model?.startsWith("gemini") ? TRUSTING : {};
+  const trusting = [visiting.model, visiting.fallback].some((model) => model?.startsWith("gemini")) ? TRUSTING : {};
   const told = { ...identityFor(visiting.needs), ...trusting, ...visiting.defined };
 
   return Object.keys(told).length > 0 ? told : undefined;

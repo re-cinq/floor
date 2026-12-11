@@ -55,6 +55,7 @@ export class KubeLauncher implements AgentLauncher {
       gatewayTokenKeys: gatewayTokens.keyOf,
       skillsTokenServer,
       modelSecretKey: brief.modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys),
+      fallbackSecretKey: modelSecretKeyFor(settings.modelFallback, modelSecretKeys),
       secretName,
       settings,
     });

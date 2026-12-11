@@ -32,6 +32,8 @@ export interface RunStore {
   hasOpenRunOfRepoLine(lineId: string, repo: string): Promise<boolean>;
   currentNode(runId: string): Promise<string | null>;
   overdueVisits(now: Date): Promise<Visit[]>;
+  /** Moves the deadline of a visit still open; a reported visit keeps its own. */
+  extendDeadline(visitId: string, deadline: Date): Promise<void>;
   metrics(now: Date): Promise<RunMetrics>;
   visit(visitId: string): Promise<Visit | null>;
   /** The visits with these ids, in no particular order; an id that names no visit is left out. */

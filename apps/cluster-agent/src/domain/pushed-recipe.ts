@@ -13,7 +13,7 @@ export const VARIANT_ANNOTATION = "floor.re-cinq.com/variant";
 export const BODY_ANNOTATION = "floor.re-cinq.com/body";
 
 /** The fields a person edits on a recipe in kube and the floor takes back: the prompt and the pod's values. */
-const HELD_FIELDS = ["model", "prompt", "image", "timeoutMinutes"] as const;
+const HELD_FIELDS = ["model", "modelFallback", "prompt", "image", "timeoutMinutes"] as const;
 
 type HeldField = (typeof HELD_FIELDS)[number];
 
@@ -27,7 +27,7 @@ export interface HeldRecipe {
 
 export function pushedRecipes(recipes: AgentRecipes<AgentDefinitionBody>, modelSecretKeys: KeyByFamily | undefined, skillsTokenServer?: string): Recipe[] {
   return recipes.recipes.map(({ variant, settings, modelSecretKey }) => {
-    const recipe = buildRecipe({ settings, floorBaseUrl: recipes.floorBaseUrl, modelSecretKey: modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys), skillsTokenServer });
+    const recipe = buildRecipe({ settings, floorBaseUrl: recipes.floorBaseUrl, modelSecretKey: modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys), fallbackSecretKey: modelSecretKeyFor(settings.modelFallback, modelSecretKeys), skillsTokenServer });
     const marked = marking(recipes, variant);
 
     return {

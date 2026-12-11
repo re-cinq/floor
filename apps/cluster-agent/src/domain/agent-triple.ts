@@ -36,6 +36,8 @@ export type DispatchBrief = Pick<
   visitToken: string;
   /** The `agent-secrets` key holding the API key for this visit's model family; omitted when the model needs none. */
   modelSecretKey?: string;
+  /** The `agent-secrets` key holding the API key for the fallback model's family; omitted when there is no fallback or it needs none. */
+  fallbackSecretKey?: string;
   /** The `secretName` key holding this visit's gateway token for each MCP server that asks for one, by the server's name; already written by the caller. */
   gatewayTokenKeys?: Record<string, string>;
   /** The MCP server whose gateway token the pod also sends the skills source, as the cluster is configured; none when left out. */
@@ -70,7 +72,7 @@ export function visitIdOf(agentName: string): string {
 }
 
 /** What a recipe is made of: the settings alone, never the visit, so a recipe pushed before any visit is the one a visit of the same settings names. */
-export type RecipeInput = Pick<DispatchBrief, "settings" | "floorBaseUrl" | "modelSecretKey" | "gatewayTokenKeys" | "skillsTokenServer"> & { deadlineMinutes?: number };
+export type RecipeInput = Pick<DispatchBrief, "settings" | "floorBaseUrl" | "modelSecretKey" | "fallbackSecretKey" | "gatewayTokenKeys" | "skillsTokenServer"> & { deadlineMinutes?: number };
 
 export interface Recipe {
   name: string;
@@ -112,6 +114,7 @@ function recipeMetadata(name: string): { name: string; labels: Record<string, st
 function recipeSpec(input: RecipeInput): AgentDefinition["spec"] {
   return {
     model: input.settings.model,
+    modelFallback: input.settings.modelFallback,
     prompt: input.settings.prompt,
     disallowed_tools: input.settings.disallowedTools,
     permission_mode: input.settings.permissionMode ?? "bypass",
@@ -123,7 +126,7 @@ function recipeSpec(input: RecipeInput): AgentDefinition["spec"] {
 
 function recipeResources(input: RecipeInput): AgentResources {
   return {
-    env: envList(environmentOf({ needs: [], model: input.settings.model, defined: input.settings.env })),
+    env: envList(environmentOf({ needs: [], model: input.settings.model, fallback: input.settings.modelFallback, defined: input.settings.env })),
     secrets: modelSecret(input),
     skills: input.settings.skills,
     // Always set, skills or none: the subsystem fetches the agent's settings.json from here, and starts Claude pointing at it.
@@ -165,9 +168,9 @@ function envList(env: Record<string, string> | undefined): { name: string; value
 }
 
 function modelSecret(input: RecipeInput): { name: string; ref: string }[] | undefined {
-  if (!input.modelSecretKey) return undefined;
+  const keys = [...new Set([input.modelSecretKey, input.fallbackSecretKey].filter((key): key is string => key !== undefined))];
 
-  return [{ name: input.modelSecretKey, ref: input.modelSecretKey }];
+  return keys.length > 0 ? keys.map((key) => ({ name: key, ref: key })) : undefined;
 }
 
 function buildStationSpec(agentDefRef: string, input: RecipeInput): Station["spec"] {
