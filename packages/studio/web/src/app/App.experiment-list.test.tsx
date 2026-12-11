@@ -21,6 +21,6 @@ describe("App sidebar, experiments", () => {
 
     const experiments = within(await screen.findByRole("navigation", { name: "Experiments" }));
 
-    expect((await experiments.findAllByRole("listitem")).map((item) => item.textContent)).toEqual(["alpha", "beta"]);
+    expect((await experiments.findAllByRole("listitem")).map((listing) => listing.textContent)).toEqual(["alpha", "beta"]);
   });
 });

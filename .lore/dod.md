@@ -56,6 +56,7 @@
 - [x] `experiment.list` request listing `experiments/<id>/` (id and line) in `packages/studio/src/backend/experiment-list-request.ts`.
 - [x] (create part) Add Studio backend storage & WebSocket protocol requests for listing, reading, creating (`New`), duplicating (`Duplicate`), saving, and planning experiments under `<pack>/experiments/<id>/`, refusing duplicate IDs without overwriting.
 - [ ] Backend requests still owed: experiment.read, duplicate (read then create), save, plan, validate.
+- [x] Studio sidebar lists the experiment folders of the open pack (`ExperimentList`, `useExperiments`).
 - [ ] Add Studio UI listing experiments in `<pack>/experiments/<id>/`, `New` / `Duplicate` flow (button matching `/^new( experiment)?$/i` or `/^duplicate$/i`, ID textbox matching `/id/i`, submit button matching `/^(create|save|duplicate)$/i`, refusal in `role="alert"`), `Line` and `Station` `<select>` comboboxes (human stations `disabled`), live editor validation, and `Plan` view showing cells, count, and estimate.
 - [ ] Update docs describing the change and remove the `**Not built yet.**` mark from the corresponding sections of `docs/experiments.md` (with 100% test coverage on new code).
 

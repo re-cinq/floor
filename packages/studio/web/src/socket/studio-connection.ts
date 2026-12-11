@@ -55,6 +55,7 @@ export type FloorAnswer = ResultFor<"floor.post">;
 export type StoredBlob = ResultFor<"floor.blob">;
 export type BlobSource = { text: string } | { path: string };
 export type TestRunListings = ResultFor<"test.list">;
+export type ExperimentListings = ResultFor<"experiment.list">;
 export type EarlierAnswers = ResultFor<"test.answers">;
 export type MockHarness = ResultFor<"mock.harness">;
 export type MockedAnswer = ResultFor<"test.mock">;
@@ -205,6 +206,9 @@ export class StudioConnection {
   listTests(): Promise<TestRunListings> {
     return this.ask("test.list");
   }
+
+  /** Asks for every experiment folder of the open pack, by id. */
+  listExperiments(): Promise<ExperimentListings> { return this.ask("experiment.list"); }
 
   /** Reports a waiting visit of a test run on a person's behalf. */
   reportTest(fields: TestReportFields): Promise<unknown> {
