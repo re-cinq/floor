@@ -73,7 +73,7 @@ The publisher is registered against the workflow's file name. Renaming or moving
 
 ## When a release fails half way
 
-Run `Publish` again by hand, from the Actions tab, on the tag and not on a branch. What reached a registry before the failure is left as it is. The image is pushed again under the same tags, and a package whose version is on npm already is skipped. A version that is staged but not yet approved is not on npm yet. Approve it, or reject it, before running again.
+Run `Publish` again by hand, from the Actions tab, on the tag and not on a branch. What reached a registry before the failure is left as it is. The image is pushed again under the same tags, and a package whose version is on npm already is skipped. So is a package whose version an earlier run staged and nobody approved yet: npm refuses to stage it twice, and the run goes on to the packages after it. A version that is staged but not yet approved is not on npm yet. Approve it, or reject it, before running again.
 
 ## What `latest` is
 
