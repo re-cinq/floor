@@ -110,10 +110,13 @@ describeOnEachStore("BriefSource.briefFor", (harness) => {
     expect(brief).toMatchObject({ runFinishedAt: null });
   });
 
-  it("carries no end time for a visit opened by hand on a cancelled run, which runs again", async () => {
+  it.each([
+    { ending: "cancelled", end: (runId: string) => store().cancel(runId, "no longer needed") },
+    { ending: "failed", end: (runId: string) => store().fail(runId, "the line is gone") },
+  ])("carries no end time for a visit opened by hand on a $ending run, which runs again", async ({ end }) => {
     const { runId } = await openEntryVisit();
 
-    await store().cancel(runId, "no longer needed");
+    await end(runId);
     const { visit } = await store().openVisitByHand(runId, "review", "ana");
 
     expect(await briefs().briefFor(visit.id, BASE_URL)).toMatchObject({ runFinishedAt: null });

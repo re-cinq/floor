@@ -28,4 +28,13 @@ describe("stationRuns.brief", () => {
 
     await expect(stationRunsApi(floor).brief("v1")).rejects.toThrow(new FloorProblem(problem, { method: "GET", path: "/station-runs/v1/brief" }));
   });
+
+  it("rejects for a brief the floor could not be reached for, never reading it as run nothing", async () => {
+    const fetchFn = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    const floor = reach("http://floor.test", serviceToken("service-token"), { fetchFn });
+
+    await expect(stationRunsApi(floor).brief("v1")).rejects.toThrow(new TypeError("fetch failed"));
+  });
 });
