@@ -37,9 +37,9 @@ The claim loop in `@floor/agent-runner` never touches Kubernetes. It calls an `A
 
 ### The idle backoff and the liveness log
 
-The loop rests 5 seconds after finding nothing, growing to a minute while nothing keeps coming. `FLOOR_CLAIM_IDLE_MS` and `FLOOR_CLAIM_MAX_IDLE_MS` change both. On a laptop a lower ceiling makes clean-up after a visit prompt.
+The loop rests 5 seconds after finding nothing, however long nothing keeps coming, so an agent station on an idle cluster is claimed within 5 seconds of being queued. `FLOOR_CLAIM_IDLE_MS` changes the rest. `FLOOR_CLAIM_MAX_IDLE_MS` gives it a ceiling to double up to while nothing comes, for an install that would sooner ask the floor less often than start promptly. The chart sets them from `clusterAgent.claimIdleMs` and `clusterAgent.claimMaxIdleMs`.
 
-Otherwise this agent logs only on error, on stop, and on a fatal crash, which after hours of quiet traffic reads the same as wedged. So every tick, `[cluster-agent] alive, ...` says what that tick last claimed, or that it found nothing. The line is rate-limited to once a minute (`liveness.ts` in `@floor/agent-runner`), so the idle backoff, much faster than a minute, never floods the log.
+Otherwise this agent logs only on error, on stop, and on a fatal crash, which after hours of quiet traffic reads the same as wedged. So every tick, `[cluster-agent] alive, ...` says what that tick last claimed, or that it found nothing. The line is rate-limited to once a minute (`liveness.ts` in `@floor/agent-runner`), so the idle rest, much shorter than a minute, never floods the log.
 
 ### Stopping
 

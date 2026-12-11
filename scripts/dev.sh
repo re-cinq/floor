@@ -38,9 +38,9 @@ watch_run() {
     "${app}/dist/${entry}"
 }
 
-# What both agent entries read the same way: where the floor is, the token that claims, and how long an idle loop waits at most.
+# What both agent entries read the same way: where the floor is, and the token that claims.
 watch_agent() {
-  FLOOR_API_URL="http://localhost:${PORT}" FLOOR_CLUSTER_AGENT_TOKEN="${FLOOR_SERVICE_TOKEN}" FLOOR_CLAIM_MAX_IDLE_MS="${FLOOR_CLAIM_MAX_IDLE_MS:-5000}" \
+  FLOOR_API_URL="http://localhost:${PORT}" FLOOR_CLUSTER_AGENT_TOKEN="${FLOOR_SERVICE_TOKEN}" \
     watch_run "$@"
 }
 

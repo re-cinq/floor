@@ -62,7 +62,7 @@ done
 curl -sf "${BASE}/readyz" || { what_went_wrong; fail "the floor did not become ready"; }
 
 say "starting the cluster agent"
-FLOOR_API_URL="${BASE}" FLOOR_CLUSTER_AGENT_TOKEN="${TOKEN}" FLOOR_HEALTH_PORT="$((PORT - 1))" FLOOR_CLAIM_MAX_IDLE_MS=5000 \
+FLOOR_API_URL="${BASE}" FLOOR_CLUSTER_AGENT_TOKEN="${TOKEN}" FLOOR_HEALTH_PORT="$((PORT - 1))" \
   node apps/cluster-agent/dist/index.js >"${LOGS}/cluster-agent.log" 2>&1 &
 PIDS+=($!)
 
