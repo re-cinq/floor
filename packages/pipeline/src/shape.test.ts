@@ -33,6 +33,7 @@ agent_definitions:
     settings:
       model: gemini-3.1-pro-preview
       image: node:22-bookworm
+      model_fallback: gemini-3.1-flash-lite
       timeout_minutes: 25
       prompt: |
         Review {pr_url}.
@@ -109,6 +110,10 @@ describe("pipelineOf", () => {
       timeoutMinutes: 25,
       prices: { "gemini-3.1-pro-preview": { inputPerMillion: 2, outputPerMillion: 12, cacheReadPerMillion: 0.2 } },
     });
+  });
+
+  it("spells model_fallback as modelFallback for the floor", () => {
+    expect(reviewerOf().settings).toMatchObject({ modelFallback: "gemini-3.1-flash-lite" });
   });
 
   it("leaves the names a person chose as they are: a key of config, and of env", () => {
@@ -202,7 +207,7 @@ describe("fileOf", () => {
     const written = fileOf(codeReview());
     const { reviewer } = written.agent_definitions!;
 
-    expect(Object.keys(reviewer!.settings as object)).toEqual(["model", "image", "timeout_minutes", "prices", "config", "prompt"]);
+    expect(Object.keys(reviewer!.settings as object)).toEqual(["model", "model_fallback", "image", "timeout_minutes", "prices", "config", "prompt"]);
   });
 
   it("leaves out what a pipeline does not have", () => {

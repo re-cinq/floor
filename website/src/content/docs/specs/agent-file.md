@@ -25,6 +25,7 @@ A JSON Schema of the frontmatter is at [`/floor/schemas/agent.schema.json`](/flo
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `model` | string | no | The model the agent runs on. |
+| `model_fallback` | string | no | The model a visit's run restarts on, once, when the agent CLI fails on `model`. Any vendor; its credential must be in the cluster's agent-secrets. |
 | `image` | string | no | The container image the agent runs in. Required in a file that defines an agent. |
 | `timeout_minutes` | integer above 0 | no | How long a visit may run, in minutes. Required in a file that defines an agent. |
 | `tags` | list of string | no | Which cluster agents may run it. A cluster agent claims a visit only when it offers every tag. |

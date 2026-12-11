@@ -137,6 +137,8 @@ export interface ModelPrice {
 
 export interface AgentSettings {
   model?: string;
+  /** The model a run restarts on, once, when the agent CLI fails on `model`. */
+  modelFallback?: string;
   prompt: string;
   image: string;
   timeoutMinutes: number;

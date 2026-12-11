@@ -112,4 +112,10 @@ describe("floorSettingsOf", () => {
 
     expect(floorSettingsOf(readAgentFile("general", text, ["execution_mode"]))).toEqual({ timeout_minutes: 15, prompt: "Do it.\n" });
   });
+
+  it("keeps model_fallback gemini-3.1-flash-lite in the settings", () => {
+    const text = ["---", "model: claude-sonnet-5", "model_fallback: gemini-3.1-flash-lite", "---", "Do it.", ""].join("\n");
+
+    expect(floorSettingsOf(readAgentFile("review", text))).toEqual({ model: "claude-sonnet-5", model_fallback: "gemini-3.1-flash-lite", prompt: "Do it.\n" });
+  });
 });

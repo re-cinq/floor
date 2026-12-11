@@ -165,6 +165,7 @@ function agentDefinitionBodyOf(object: ObjectOf) {
 function agentSettingsOf(object: ObjectOf) {
   return object({
     model: z.string().describe("The model the agent runs on.").optional(),
+    modelFallback: z.string().describe("The model a visit's run restarts on, once, when the agent CLI fails on `model`. Any vendor; its credential must be in the cluster's agent-secrets.").optional(),
     prompt: z.string().describe("What the agent is told. `{name}` placeholders are filled when a visit opens."),
     image: z.string().describe("The container image the agent runs in."),
     timeoutMinutes: z.number().int().positive().describe("How long a visit may run, in minutes. A visit past its deadline has `failed`."),
