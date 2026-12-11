@@ -16,6 +16,8 @@ The claim loop that runs agent stations, with nothing of where they run. It clai
 
 A launcher that rejects fails the event with its message.
 
+A refused brief means "let go of this visit", whenever the loop hears it: the loop calls `abort` for the visit, acks the dispatch and counts it as settled. It asks twice: before `launch`, and once more after it, because the run may stop while the visit is being launched, and the stop's own `station_run.abort` may already have been handled by another loop serving the same tags, before there was anything to delete. A second ask that fails, or an abort that rejects, fails the dispatch. Its retry is refused on the first ask and lets go of whatever the first delivery left. Both launchers take an abort of a visit they never started as nothing to do.
+
 The optional `recipes` is a `RecipeHolder` (`recipe-holder.ts`):
 
 - `hold(recipes)` resolves to the body the cluster holds. The loop posts that body as `agent_definition.reported`, and posts nothing for none.

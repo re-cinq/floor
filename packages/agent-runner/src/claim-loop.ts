@@ -2,7 +2,7 @@
 
 import type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 import type { RecipeHolder } from "./recipe-holder.js";
-import type { EndedOutcome, FloorClient } from "@re-cinq/floor-client";
+import type { BriefOutcome, EndedOutcome, FloorClient } from "@re-cinq/floor-client";
 import type { AgentDefinitionBody, ClaimedEvent, ClusterRegistration, ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { backoffDelay, runPollLoop, type PollLoopDeps } from "./poll-loop.js";
 import { describeClaimTick, dueForLivenessLog, type ClaimTickOutcome } from "./liveness.js";
@@ -288,11 +288,26 @@ async function dispatch(
   const { stationRuns } = deps.floor;
   const outcome = await stationRuns.brief(visitId);
 
-  if (outcome.kind !== "brief") return { kind: "settled", visitId, why: outcome.kind };
+  if (outcome.kind !== "brief") return letGo(deps, visitId, outcome.kind);
 
   await deps.launcher.launch(visitId, outcome.brief);
 
-  return { kind: "dispatched", visitId };
+  // Asked again on purpose: a stop that committed during the launch may have had its abort handled by another loop before the Agent existed (issue #356).
+  const briefAfterLaunch = await stationRuns.brief(visitId);
+
+  if (briefAfterLaunch.kind === "brief") return { kind: "dispatched", visitId };
+
+  return letGo(deps, visitId, briefAfterLaunch.kind);
+}
+
+async function letGo(
+  deps: ClaimLoopDeps,
+  visitId: string,
+  why: Exclude<BriefOutcome, { kind: "brief" }>["kind"],
+): Promise<ClaimTickOutcome> {
+  await deps.launcher.abort(visitId);
+
+  return { kind: "settled", visitId, why };
 }
 
 async function abort(

@@ -11,7 +11,7 @@ describe("runClaimLoop: a dispatch that arrives after its run ended", () => {
     { order: "a tick after v1's abort", ticks: [[abort], [dispatch]] },
     { order: "in the same tick as v1's abort", ticks: [[abort, dispatch]] },
     { order: "a tick before v1's abort", ticks: [[dispatch], [abort]] },
-  ])("creates no Agent and writes no key for a dispatch of v1 claimed $order, and acks it", async ({ ticks }) => {
+  ])("creates no Agent and writes no key for a dispatch of v1 claimed $order, and acks it, deleting v1 once for the abort and once for the dispatch", async ({ ticks }) => {
     const claim = vi.fn<() => Promise<FloorEventView[]>>().mockResolvedValue([]);
     ticks.forEach((events) => claim.mockResolvedValueOnce(events));
     const floor = fakeFloor({ claim, brief: vi.fn(() => Promise.resolve({ kind: "reported" as const })) });
@@ -40,7 +40,7 @@ describe("runClaimLoop: a dispatch that arrives after its run ended", () => {
     }).toEqual({
       applied: [],
       keysWritten: [],
-      deleted: [["floor-v1"]],
+      deleted: [["floor-v1"], ["floor-v1"]],
       acked: ["abort-1", "e1"],
       failed: [],
     });
