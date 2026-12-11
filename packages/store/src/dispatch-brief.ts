@@ -22,6 +22,8 @@ export interface DispatchBrief {
   needs: DispatchNeed[];
   produces: ProduceSpec[];
   conversation: DispatchConversation;
+  /** When the visit's run ended; null while it runs. A visit left open by a cancel or a fail still has one. */
+  runFinishedAt: Date | null;
 }
 
 export interface NeedSources {
@@ -102,7 +104,7 @@ export class DispatchBriefs implements BriefSource {
     const [bind, bag, conversation] = await Promise.all([this.bindOf(visit, run), this.deps.runs.bagOf(run), this.conversationOf(visit, station.body)]);
     const needs = dispatchNeeds({ station: station.body, bind, bag, frozen: visit.brief.needs, baseUrl });
 
-    return { visit, lineId: run.lineId, repo: run.repo, station: station.body, settings: visit.agentSettings, needs, produces: station.body.produces, conversation };
+    return { visit, lineId: run.lineId, repo: run.repo, station: station.body, settings: visit.agentSettings, needs, produces: station.body.produces, conversation, runFinishedAt: run.finishedAt };
   }
 
   private async bindOf(visit: Visit, run: Run): Promise<Record<string, string> | undefined> {

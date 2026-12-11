@@ -9,7 +9,7 @@ const HTTP_CONFLICT = 409;
 /** A brief is asked for once a dispatch is claimed, and the answer decides what the worker does next. */
 export type BriefOutcome =
   | { kind: "brief"; brief: VisitBrief }
-  /** The visit already reported: ack the dispatch and run nothing. */
+  /** The visit already reported, or its run has ended: ack the dispatch and run nothing. */
   | { kind: "reported" }
   /** No such visit: dead-letter the dispatch, since trying again will never find it. */
   | { kind: "absent" };

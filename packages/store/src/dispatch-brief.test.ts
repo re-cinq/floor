@@ -90,6 +90,38 @@ describeOnEachStore("BriefSource.briefFor", (harness) => {
     });
   });
 
+  it.each([
+    { ending: "was cancelled", end: (runId: string) => store().cancel(runId, "no longer needed") },
+    { ending: "failed", end: (runId: string) => store().fail(runId, "the line is gone") },
+  ])("carries the time its run $ending, for a visit left open", async ({ end }) => {
+    const { runId, visitId } = await openEntryVisit();
+    const run = await end(runId);
+
+    const brief = await briefs().briefFor(visitId, BASE_URL);
+
+    expect({ ended: run.finishedAt, carried: brief?.runFinishedAt }).toEqual({ ended: expect.any(Date), carried: run.finishedAt });
+  });
+
+  it("carries no end time for a visit whose run is still running", async () => {
+    const { visitId } = await openEntryVisit();
+
+    const brief = await briefs().briefFor(visitId, BASE_URL);
+
+    expect(brief).toMatchObject({ runFinishedAt: null });
+  });
+
+  it.each([
+    { ending: "cancelled", end: (runId: string) => store().cancel(runId, "no longer needed") },
+    { ending: "failed", end: (runId: string) => store().fail(runId, "the line is gone") },
+  ])("carries no end time for a visit opened by hand on a $ending run, which runs again", async ({ end }) => {
+    const { runId } = await openEntryVisit();
+
+    await end(runId);
+    const { visit } = await store().openVisitByHand(runId, "review", "ana");
+
+    expect(await briefs().briefFor(visit.id, BASE_URL)).toMatchObject({ runFinishedAt: null });
+  });
+
   it("returns null for a visit that does not exist", async () => {
     expect(await briefs().briefFor("0b0e7d3c-6f1a-4a52-9d3e-2f6f1c1e9a01", BASE_URL)).toBeNull();
   });

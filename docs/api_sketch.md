@@ -198,7 +198,7 @@ GET    /station-runs/:id                 // the visit + outcome + worker + deadl
                                          // what that cost, model by model; null for a visit nothing was counted for
 GET    /station-runs/:id/brief           // for the executor: the visit's `runId`, `lineId` and `nodeId`, each need with its kind, path
                                          // and access, the resolved settings, a freshly minted visit token, and `serverTokens` for the MCP servers
-                                         // that ask for a gateway token. 409 once the visit is done
+                                         // that ask for a gateway token. 409 once the visit is done, or once its run has ended
 POST   /station-runs/:id/git-credential  // { repo: "owner/name" }, visit token -> { username, password } for a repository
                                          // the visit has a git need for, read or write as the need declares. 403 for
                                          // any other repository, 501 on a floor with no provider, 502 when it refuses.
