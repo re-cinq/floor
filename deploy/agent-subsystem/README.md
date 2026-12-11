@@ -1,6 +1,6 @@
 # The ai-agent-subsystem, vendored
 
-This is what runs an agent station's visit: the controller that turns an `Agent` resource into a pod, and the three CRDs it reads. It is vendored from [re-cinq/ai-agent-subsystem](https://github.com/re-cinq/ai-agent-subsystem) `deploy/` at v0.21.8, the release `@re-cinq/agent-contracts` in `apps/cluster-agent` is pinned to. The two move together.
+This is what runs an agent station's visit: the controller that turns an `Agent` resource into a pod, and the five CRDs it reads: `Agent`, `AgentDefinition`, `AgentSpawner`, `ModelCatalog` and `Station`. It is vendored from [re-cinq/ai-agent-subsystem](https://github.com/re-cinq/ai-agent-subsystem) `deploy/` at v0.21.8, the release `@re-cinq/agent-contracts` in `apps/cluster-agent` is pinned to. The two move together.
 
 This copy is for minikube (`npm run minikube-setup`) and for a cluster that runs nothing else, through the chart's `subsystem.*` values. re:cinq's internal cluster does not install it from here. There the operator is deployed from the upstream repository by Argo CD into its own namespace, `ai-agents`, and floor only names that namespace with `clusterAgent.agentsNamespace: ai-agents` (see [the chart's README](../chart/README.md#the-ai-agents-namespace)).
 
