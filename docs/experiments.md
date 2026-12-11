@@ -8,7 +8,7 @@ Screen previews, with sample data: https://claude.ai/artifact/RVHzve7z7tzHaovZNz
 
 ## Terms
 
-- **Experiment**: one folder, `experiments/<id>/` in the pack, holding `experiment.json` and the results. A station can have any number of them, and none is ever overwritten.
+- **Experiment**: one folder, `experiments/<id>/` in the pack, holding `experiment.json` and the results. A station can have any number of them, and none is ever overwritten ([validated by leaves the experiment.json of an id already used untouched](../packages/studio/src/backend/experiment-create-request.test.ts#L43)).
 - **Task**: fixed inputs for the station. A task has a `start_sha`, the need values, and an optional `reference_sha`, `acceptance` test files and `expected_outcome`. Whatever an earlier station would produce is given as a fixture, so only this station runs.
 - **Arm**: one model, with an optional effort.
 - **Cell**: one task × one arm × one replicate, which is one single-station run ([validated by expands the file into one cell for each task, arm and replicate](../packages/pipeline/src/experiment.test.ts#L26)).
