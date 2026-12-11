@@ -14,20 +14,20 @@ Note on red-bar execution in this pod: `agent-command.acceptance.test.ts`, `prot
 - [x] **protocol model and effort validation** — `runPreviewRequest` and `runStartRequest` accept optional `model` and `effort` (`"low" | "medium" | "high"`) and reject `effort: "max"` on the `effort` field
   `packages/studio/src/protocol.acceptance.test.ts`
 
-- [ ] **RunPanel Model and Effort fields** — `RunPanel` renders an empty `Model` textbox (placeholder set to the agent file's model) and an `Effort` select (`Default`, `low`, `medium`, `high`), omitting unset defaults and forwarding filled values on `run.preview` and `run.start`
+- [x] **RunPanel Model and Effort fields** — `RunPanel` renders an empty `Model` textbox (placeholder set to the agent file's model) and an `Effort` select (`Default`, `low`, `medium`, `high`), omitting unset defaults and forwarding filled values on `run.preview` and `run.start`
   `packages/studio/web/src/app/RunPanel.acceptance.test.tsx`
 
-- [ ] **single-station run override end-to-end** — `run.preview` and `run.start` override model and vendor, enforce the gemini-with-effort and unsupported-vendor blockers, fall back on empty `model: ""`, record `model` and optional `effort` in `.floor-studio/runs/<run>.json`, and leave the agent file bytes unchanged
+- [x] **single-station run override end-to-end** — `run.preview` and `run.start` override model and vendor, enforce the gemini-with-effort and unsupported-vendor blockers, fall back on empty `model: ""`, record `model` and optional `effort` in `.floor-studio/runs/<run>.json`, and leave the agent file bytes unchanged
   `packages/studio/src/backend/run-requests.acceptance.test.ts`
 
 ## Facets
 
 - [x] Add `effort?: "low" | "medium" | "high"` to `AgentCommandSettings` and emit `--effort <level>` (claude) or `-c model_reasoning_effort=<level>` (codex) right after `--model <model>`
 - [x] Add `model: z.string().optional()` and `effort: z.enum(["low", "medium", "high"]).optional()` to `runPreviewRequest` and `runStartRequest` in `packages/studio/src/protocol.ts`
-- [ ] Resolve the effective model (non-empty request `model` over `settings.model`) and `effort` in `previewOf` / `runPreview`, adding the blocker `gemini takes no effort; clear Effort to run <model>` when vendor is `gemini` and `effort` is set
-- [ ] Extend `RunTranscript` and `writeRun` / `startAgentRun` to persist `model` and optional `effort` in `.floor-studio/runs/<run>.json` without mutating the agent file
-- [ ] Add the `Model` textbox (placeholder = agent file model) and `Effort` select (`Default`, `low`, `medium`, `high`) to `RunPanel.tsx` and wire them into `RunFields`
-- [ ] Update `packages/studio/README.md`, `website/src/content/docs/reference/studio.md`, and step 3 of "Running on this machine" in `docs/experiments.md`
+- [x] Resolve the effective model (non-empty request `model` over `settings.model`) and `effort` in `previewOf` / `runPreview`, adding the blocker `gemini takes no effort; clear Effort to run <model>` when vendor is `gemini` and `effort` is set
+- [x] Extend `RunTranscript` and `writeRun` / `startAgentRun` to persist `model` and optional `effort` in `.floor-studio/runs/<run>.json` without mutating the agent file
+- [x] Add the `Model` textbox (placeholder = agent file model) and `Effort` select (`Default`, `low`, `medium`, `high`) to `RunPanel.tsx` and wire them into `RunFields`
+- [x] Update `packages/studio/README.md`, `website/src/content/docs/reference/studio.md`, and step 3 of "Running on this machine" in `docs/experiments.md`
 
 ## Out of scope
 

@@ -132,4 +132,10 @@ describe("runPreview", () => {
       blockers: ["opencode/qwen3 runs through opencode on a test box; use Test locally to run it"],
     });
   });
+
+  it("adds the gemini effort blocker when effort is set for gemini-2.5-pro", () => {
+    expect(runPreview(previewInput({ settings: { model: "gemini-2.5-pro" }, effort: "medium", fixture: { ticket: "ENG-1" } })).blockers).toEqual([
+      "gemini takes no effort; clear Effort to run gemini-2.5-pro",
+    ]);
+  });
 });

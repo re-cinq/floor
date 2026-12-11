@@ -2,7 +2,7 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { LOCAL_CLI_LAUNCHER_NAME } from "@floor/agent-runner";
 import { extendedPrompt } from "@re-cinq/floor-pipeline";
-import type { Request } from "../protocol.js";
+import type { Effort, Request } from "../protocol.js";
 import type { StationBody } from "@re-cinq/floor-contracts";
 import type { CollectionView, LineView, NodeView } from "../view.js";
 import { runPreview, type RunPreview, type StationSettings } from "../run/run-preview.js";
@@ -22,23 +22,31 @@ export interface PreviewedNode {
   preview: RunPreview;
   station: StationBody;
   line: LineView;
+  model: string;
+  effort?: Effort;
 }
 
 export async function previewFor(context: StudioContext, request: Omit<RunPreviewRequest, "id" | "type">): Promise<PreviewedNode> {
   return previewOf(await context.readCollection(), request, context.launcherNameFor);
 }
 
-export async function previewOf(collection: CollectionView, { line, node, fixture, folder, permission }: Omit<RunPreviewRequest, "id" | "type">, launcherNameFor?: StudioContext["launcherNameFor"]): Promise<PreviewedNode> {
+export async function previewOf(collection: CollectionView, { line, node, fixture, folder, permission, model, effort }: Omit<RunPreviewRequest, "id" | "type">, launcherNameFor?: StudioContext["launcherNameFor"]): Promise<PreviewedNode> {
   const found = nodeOf(collection, line, node);
 
   enforce(found?.kind, `line ${line} has no node ${node}`);
   const { kind, outcomes, needs, produces, agentDefinition, resultRequired, agent } = found;
   const station = { kind, outcomes, needs, produces, agentDefinition, resultRequired };
-  const settings = (agent?.settings ?? {}) as StationSettings;
-  const preview = runPreview({ station, prompt: promptOf(found).trimEnd(), settings, fixture, folder: folder && homeExpanded(folder), permission, launcherName: registeredLauncherName(launcherNameFor, settings.model) });
+  const settings = resolvedSettings(agent, model);
+  const preview = runPreview({ station, prompt: promptOf(found).trimEnd(), settings, fixture, folder: folder && homeExpanded(folder), permission, effort, launcherName: registeredLauncherName(launcherNameFor, settings.model) });
   const absent = await absentSourceBlockers([...preview.copies, ...preview.links]);
 
-  return { preview: { ...preview, blockers: [...preview.blockers, ...absent] }, station, line: collection.lines.find(({ id }) => id === line) as LineView };
+  return { preview: { ...preview, blockers: [...preview.blockers, ...absent] }, station, line: collection.lines.find(({ id }) => id === line) as LineView, model: settings.model ?? "", effort };
+}
+
+function resolvedSettings(agent: NodeView["agent"], override: string | undefined): StationSettings {
+  const base = (agent?.settings ?? {}) as StationSettings;
+
+  return { ...base, model: override || base.model };
 }
 
 function registeredLauncherName(launcherNameFor: StudioContext["launcherNameFor"] | undefined, model: string | undefined): string | undefined {
