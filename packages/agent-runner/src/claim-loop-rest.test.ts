@@ -119,6 +119,12 @@ describe("claim loop rest with a ceiling given", () => {
     expect(rests).toEqual([5_000, 10_000, 20_000, 20_000, 20_000]);
   });
 
+  it("rests 1000, 2000, 4000, 4000, 4000 ms after 5 empty claims when idleMs is 1000 and maxIdleMs is 4000", async () => {
+    const rests = await restsAfterClaims(fakeFloor(), 5, { idleMs: 1_000, maxIdleMs: 4_000 });
+
+    expect(rests).toEqual([1_000, 2_000, 4_000, 4_000, 4_000]);
+  });
+
   it("rests 5000, 10000, 0, 5000, 10000 ms when the 3rd of 5 claims finds a dispatch and maxIdleMs is 20000", async () => {
     const claimAnswers = [[], [], [dispatchOf("e1", "v1")], [], []];
     let claimCalls = 0;
