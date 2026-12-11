@@ -154,3 +154,15 @@ resources exist.
 {{- define "floor.hooks.serviceAccountName" -}}
 {{ include "floor.fullname" . }}-hooks
 {{- end -}}
+
+{{/*
+A value's text. Helm reads a number in a values file as a float and prints 1000000 as 1e+06, so a
+whole float is written out in full.
+*/}}
+{{- define "floor.text" -}}
+{{- if and (kindIs "float64" .) (eq . (floor .)) -}}
+{{- printf "%.0f" . -}}
+{{- else -}}
+{{- toString . -}}
+{{- end -}}
+{{- end -}}

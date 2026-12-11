@@ -26,6 +26,18 @@ lint/template/install/upgrade regardless of which components are enabled.
 {{ fail "api.existingSecret is required when api.enabled or clusterAgent.enabled is true" }}
 {{- end -}}
 
+{{/* Node's timer treats a delay over 2147483647 ms as 1 ms. The digit count comes first because int64 reads a string it cannot hold as 0. */}}
+{{- range $key := list "claimIdleMs" "claimMaxIdleMs" -}}
+{{- $milliseconds := include "floor.text" (index $.Values.clusterAgent $key) -}}
+{{- if and $.Values.clusterAgent.enabled $milliseconds -}}
+{{- if not (regexMatch "^[1-9][0-9]*$" $milliseconds) -}}
+{{ fail (printf "clusterAgent.%s is a positive whole number of milliseconds" $key) }}
+{{- else if or (gt (len $milliseconds) 10) (gt (int64 $milliseconds) 2147483647) -}}
+{{ fail (printf "clusterAgent.%s is at most 2147483647 milliseconds" $key) }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- if .Values.subsystem.enabled -}}
 {{- if not (has .Values.subsystem.version .Values.subsystem.supportedVersions) -}}
 {{ fail (printf "subsystem.version %q is not supported; supported versions: %s" .Values.subsystem.version (join ", " .Values.subsystem.supportedVersions)) }}

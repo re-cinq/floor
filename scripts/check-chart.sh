@@ -107,6 +107,98 @@ assert_refusal "api.enabled without api.existingSecret" \
   --set version=t --set postgres.existingSecret=s --set postgres.secretKey=k \
   --set api.enabled=true --set api.baseUrl=http://floor --set clusterAgent.enabled=false
 
+for claim_rest in claimIdleMs claimMaxIdleMs; do
+  for not_milliseconds in 0 -5 abc 2.5; do
+    assert_refusal "clusterAgent.${claim_rest} of ${not_milliseconds}" \
+      "clusterAgent.${claim_rest} is a positive whole number of milliseconds" \
+      -f "${CHART}/ci/values-both.yaml" --set "clusterAgent.${claim_rest}=${not_milliseconds}"
+  done
+  for too_long in 2147483648 99999999999999999999; do
+    assert_refusal "clusterAgent.${claim_rest} of ${too_long}" \
+      "clusterAgent.${claim_rest} is at most 2147483647 milliseconds" \
+      -f "${CHART}/ci/values-both.yaml" --set "clusterAgent.${claim_rest}=${too_long}"
+  done
+done
+
+say "the cluster agent keeps its own rest unless told one, and only it is told"
+if helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" | grep -qF FLOOR_CLAIM_; then
+  fail "a FLOOR_CLAIM_ variable is set though no rest was given"
+fi
+idle_only_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set clusterAgent.claimIdleMs=2000)"
+claim_variables="$(grep -cF FLOOR_CLAIM_ <<<"${idle_only_render}" || true)"
+[ "${claim_variables}" -eq 1 ] \
+  || fail "expected exactly 1 FLOOR_CLAIM_ variable with only claimIdleMs set, found ${claim_variables}"
+
+say "the cluster agent rests as long as it was told, and no longer than it was allowed"
+for key_variable_value in claimIdleMs:FLOOR_CLAIM_IDLE_MS:2000 claimMaxIdleMs:FLOOR_CLAIM_MAX_IDLE_MS:2147483647; do
+  IFS=: read -r claim_key claim_variable claim_value <<<"${key_variable_value}"
+  claim_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" \
+    -s templates/cluster-agent-deployment.yaml --set "clusterAgent.${claim_key}=${claim_value}")" \
+    || fail "helm refused clusterAgent.${claim_key}=${claim_value}"
+  grep -A1 "name: ${claim_variable}\$" <<<"${claim_render}" | grep -qF "value: \"${claim_value}\"" \
+    || fail "clusterAgent.${claim_key}=${claim_value} did not reach the cluster agent as ${claim_variable} \"${claim_value}\""
+done
+
+say "a ceiling under the rest is the install's call, and both reach the cluster agent"
+ceiling_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" \
+  --set clusterAgent.claimIdleMs=5000 --set clusterAgent.claimMaxIdleMs=2000)" \
+  || fail "helm refused clusterAgent.claimMaxIdleMs=2000 under clusterAgent.claimIdleMs=5000"
+ceiling_variables="$(grep -cF FLOOR_CLAIM_ <<<"${ceiling_render}" || true)"
+[ "${ceiling_variables}" -eq 2 ] \
+  || fail "expected exactly 2 FLOOR_CLAIM_ variables with both rests set, found ${ceiling_variables}"
+grep -A1 "name: FLOOR_CLAIM_IDLE_MS\$" <<<"${ceiling_render}" | grep -qF 'value: "5000"' \
+  || fail "claimIdleMs=5000 under a ceiling did not reach the cluster agent as FLOOR_CLAIM_IDLE_MS \"5000\""
+grep -A1 "name: FLOOR_CLAIM_MAX_IDLE_MS\$" <<<"${ceiling_render}" | grep -qF 'value: "2000"' \
+  || fail "claimMaxIdleMs=2000 under a rest of 5000 did not reach the cluster agent as FLOOR_CLAIM_MAX_IDLE_MS \"2000\""
+
+say "a rest written as a number in a values file arrives in full"
+rest_values="$(mktemp)"
+printf 'clusterAgent:\n  claimIdleMs: 2000\n  claimMaxIdleMs: 1000000\n' >"${rest_values}"
+rest_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" -f "${rest_values}" \
+  -s templates/cluster-agent-deployment.yaml)" \
+  || { rm -f "${rest_values}"; fail "helm refused a values file with claimIdleMs: 2000 and claimMaxIdleMs: 1000000"; }
+rm -f "${rest_values}"
+grep -A1 "name: FLOOR_CLAIM_IDLE_MS\$" <<<"${rest_render}" | grep -qF 'value: "2000"' \
+  || fail "claimIdleMs: 2000 in a values file did not reach the cluster agent as FLOOR_CLAIM_IDLE_MS \"2000\""
+grep -A1 "name: FLOOR_CLAIM_MAX_IDLE_MS\$" <<<"${rest_render}" | grep -qF 'value: "1000000"' \
+  || fail "claimMaxIdleMs: 1000000 in a values file did not reach the cluster agent as FLOOR_CLAIM_MAX_IDLE_MS \"1000000\""
+
+whole_number_refusal="is a positive whole number of milliseconds"
+for rest_case in \
+  "claimIdleMs:0:${whole_number_refusal}" \
+  "claimIdleMs:-5:${whole_number_refusal}" \
+  "claimIdleMs:2.5:${whole_number_refusal}" \
+  "claimMaxIdleMs:3000000000:is at most 2147483647 milliseconds"; do
+  rest_key="${rest_case%%:*}"
+  rest_tail="${rest_case#*:}"
+  rest_number="${rest_tail%%:*}"
+  rest_message="${rest_tail#*:}"
+  rest_values="$(mktemp)"
+  printf 'clusterAgent:\n  %s: %s\n' "${rest_key}" "${rest_number}" >"${rest_values}"
+  assert_refusal "clusterAgent.${rest_key} of ${rest_number} in a values file" \
+    "clusterAgent.${rest_key} ${rest_message}" \
+    -f "${CHART}/ci/values-both.yaml" -f "${rest_values}"
+  rm -f "${rest_values}"
+done
+
+say "a release with no cluster agent ignores the rests it was given"
+unused_rest_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-api-only.yaml" \
+  --set clusterAgent.claimIdleMs=abc --set clusterAgent.claimMaxIdleMs=0)" \
+  || fail "a release with no cluster agent was refused over a rest it does not use"
+if grep -qF "FLOOR_CLAIM_" <<<"${unused_rest_render}"; then
+  fail "a release with no cluster agent named a FLOOR_CLAIM_ variable"
+fi
+
+say "a release with only the cluster agent is told its rests too"
+agent_only_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-cluster-agent-only.yaml" \
+  -s templates/cluster-agent-deployment.yaml --set clusterAgent.claimMaxIdleMs=2000)" \
+  || fail "helm refused clusterAgent.claimMaxIdleMs=2000 on a release with only the cluster agent"
+grep -A1 "name: FLOOR_CLAIM_MAX_IDLE_MS\$" <<<"${agent_only_render}" | grep -qF 'value: "2000"' \
+  || fail "claimMaxIdleMs=2000 on a release with only the cluster agent did not reach it as FLOOR_CLAIM_MAX_IDLE_MS \"2000\""
+assert_refusal "clusterAgent.claimIdleMs of 0 on a release with only the cluster agent" \
+  "clusterAgent.claimIdleMs is a positive whole number of milliseconds" \
+  -f "${CHART}/ci/values-cluster-agent-only.yaml" --set clusterAgent.claimIdleMs=0
+
 say "a published chart runs the image of its own app version"
 packaged="$(mktemp -d)"
 helm package "${CHART}" --version 9.9.9 --app-version 9.9.9 --destination "${packaged}" >/dev/null

@@ -43,6 +43,10 @@ export function fakeFloor(overrides: Partial<FakeCalls> = {}): FakeFloor {
 }
 
 /** A launcher that starts nothing and lists the visit ids it was asked to launch and to abort. */
+export function idleLauncher(overrides: Partial<AgentLauncher> = {}): AgentLauncher {
+  return { name: "idle", launch: vi.fn(() => Promise.resolve()), abort: vi.fn(() => Promise.resolve()), ended: () => Promise.resolve([]), ...overrides };
+}
+
 export function recordingLauncher(name: string): AgentLauncher & { launched: string[]; aborted: string[] } {
   const launched: string[] = [];
   const aborted: string[] = [];

@@ -24,8 +24,9 @@ export interface ClaimLoopDeps {
   /** The model catalog this cluster publishes, sent on every register; null when unknown. */
   readModels?: () => Promise<ModelCatalogStatus | null>;
   claimLimit?: number;
-  /** How long to rest after finding nothing, and the most that rest may grow to while nothing keeps coming. */
+  /** How long to rest after finding nothing. */
   idleMs?: number;
+  /** The most that rest doubles up to while nothing keeps coming. Left out, the rest stays at idleMs. */
   maxIdleMs?: number;
   /** What failing a visit whose Agent ended with no report needs: the floor as that visit reaches it. Left out, no such visit is failed. */
   endedVisits?: EndedVisits;
@@ -48,7 +49,6 @@ export interface EndedVisits {
 }
 
 const DEFAULT_IDLE_MS = 5_000;
-const DEFAULT_MAX_IDLE_MS = 60_000;
 const DEFAULT_CLAIM_LIMIT = 10;
 const DEFAULT_LOG_NAME = "cluster-agent";
 const SWEEP_EVERY_MS = 600_000;
@@ -62,6 +62,7 @@ export const AGENT_DEFINITION_REPORTED = "agent_definition.reported";
 
 export async function runClaimLoop(deps: ClaimLoopDeps): Promise<void> {
   const claimLimit = deps.claimLimit ?? DEFAULT_CLAIM_LIMIT;
+  const idleMs = deps.idleMs ?? DEFAULT_IDLE_MS;
   const now = deps.now ?? Date.now;
   let lastLoggedAt: number | null = null;
   let lastSweptAt: number | null = null;
@@ -84,7 +85,7 @@ export async function runClaimLoop(deps: ClaimLoopDeps): Promise<void> {
       lastLoggedAt = logLivenessIfDue(logNameOf(deps), outcomes, lastLoggedAt, now());
     },
     delayFor: (outcomes, idleTicks) =>
-      outcomes.length === 0 ? backoffDelay(deps.idleMs ?? DEFAULT_IDLE_MS, idleTicks, deps.maxIdleMs ?? DEFAULT_MAX_IDLE_MS) : 0,
+      outcomes.length === 0 ? backoffDelay(idleMs, idleTicks, deps.maxIdleMs ?? idleMs) : 0,
     isIdle: (outcomes) => outcomes.length === 0,
     sleep: deps.sleep,
     running: deps.running,
