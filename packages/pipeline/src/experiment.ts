@@ -1,5 +1,7 @@
 // An experiment as `experiments/<id>/experiment.json` spells it, and the cells it expands to: one task, one arm and one replicate each.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 
@@ -121,4 +123,23 @@ function needProblemsOf(task: Experiment["tasks"][number], stationId: string, st
     ...undeclared.map((name) => `task ${task.id} gives need ${name}, which station ${stationId} does not declare`),
     ...missing.map((need) => `task ${task.id} does not give need ${need.name}, which station ${stationId} requires`),
   ];
+}
+
+/** The tasks whose `start_sha` is not a commit of the subject repository. */
+export function shaProblemsOf(experiment: Experiment): string[] {
+  const { tasks, subject } = experiment;
+  const repo = subject.repo.replace(/^~(?=\/|$)/, homedir());
+  const unknown = tasks.filter((task) => !commitExists(repo, task.start_sha));
+
+  return unknown.map((task) => `task ${task.id} start_sha ${task.start_sha} is not in ${subject.repo}`);
+}
+
+function commitExists(repo: string, sha: string): boolean {
+  try {
+    execFileSync("git", ["-C", repo, "cat-file", "-e", `${sha}^{commit}`], { stdio: "ignore" });
+
+    return true;
+  } catch {
+    return false;
+  }
 }

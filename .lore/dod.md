@@ -52,7 +52,7 @@
 - [x] `planOf`: cells, count and estimate (waves, budget cap) in `packages/pipeline/src/experiment.ts`.
 - [x] `.gitignore` (`transcript.jsonl`, `diff.patch`) writer and `plan.json` file writing.
 - [x] `validateExperiment` in `packages/pipeline/src/experiment.ts`: missing line/station, human station, declared/required needs, `replicates >= 1`, unique task IDs.
-- [ ] Validate `start_sha` exists in the `subject.repo` git repository.
+- [x] Validate `start_sha` exists in the `subject.repo` git repository.
 - [ ] Add Studio backend storage & WebSocket protocol requests for listing, reading, creating (`New`), duplicating (`Duplicate`), saving, and planning experiments under `<pack>/experiments/<id>/`, refusing duplicate IDs without overwriting.
 - [ ] Add Studio UI listing experiments in `<pack>/experiments/<id>/`, `New` / `Duplicate` flow (button matching `/^new( experiment)?$/i` or `/^duplicate$/i`, ID textbox matching `/id/i`, submit button matching `/^(create|save|duplicate)$/i`, refusal in `role="alert"`), `Line` and `Station` `<select>` comboboxes (human stations `disabled`), live editor validation, and `Plan` view showing cells, count, and estimate.
 - [ ] Update docs describing the change and remove the `**Not built yet.**` mark from the corresponding sections of `docs/experiments.md` (with 100% test coverage on new code).

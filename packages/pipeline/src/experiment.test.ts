@@ -1,8 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cellsOf, experimentSchema, planOf, validateExperiment, writePlan } from "./experiment.js";
+import { cellsOf, experimentSchema, planOf, shaProblemsOf, validateExperiment, writePlan } from "./experiment.js";
 
 const SHA = "a".repeat(40);
 
@@ -106,5 +107,27 @@ describe("validateExperiment", () => {
       undeclared: ["task t-1 gives need extra, which station draft does not declare"],
       required: ["task t-1 does not give need repo, which station draft requires"],
     });
+  });
+});
+
+describe("shaProblemsOf", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#experiment-file
+  it("names a start_sha that is not a commit of the subject repository", () => {
+    const repo = mkdtempSync(join(tmpdir(), "subject-"));
+    const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
+
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "start");
+    const real = git("rev-parse", "HEAD");
+    const experiment = (...shas: string[]) =>
+      experimentSchema.parse({ ...FILE, subject: { repo }, tasks: shas.map((sha, index) => ({ id: `t-${index}`, start_sha: sha, needs: {} })) });
+
+    expect({ real: shaProblemsOf(experiment(real)), unknown: shaProblemsOf(experiment(real, SHA)), noRepo: shaProblemsOf({ ...experiment(real), subject: { repo: "~/no/such/repo", checks: [] } }) }).toEqual({
+      real: [],
+      unknown: [`task t-1 start_sha ${SHA} is not in ${repo}`],
+      noRepo: [`task t-0 start_sha ${real} is not in ~/no/such/repo`],
+    });
+    rmSync(repo, { recursive: true });
   });
 });
