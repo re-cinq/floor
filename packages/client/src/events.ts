@@ -41,13 +41,27 @@ export function eventsApi(floor: Reachable): EventsApi {
     feed: async (filter, page) => (await asked<EventsPage>(floor, { method: "GET", path: "/events", query: { ...filterQueryOf(filter), ...page } }))!,
     get: (eventId) => asked<FloorEventView>(floor, { method: "GET", path: `/events/${eventId}` }, [HTTP_NOT_FOUND]),
     post: async (event) => (await asked<FloorEventView>(floor, { method: "POST", path: "/events", body: { ...event, availableAt: event.availableAt?.toISOString() } }))!,
-    claim: async (claiming) => (await asked<ClaimedEvent[]>(floor, { method: "POST", path: "/events/claim", body: claiming })) ?? [],
+    claim: async (claiming) => listOfEvents(await asked<unknown>(floor, { method: "POST", path: "/events/claim", body: claiming })),
     ack: async (eventId) => {
       await done(floor, { method: "POST", path: `/events/${eventId}/ack` });
     },
     fail: (eventId, error) => refused(eventId, { error, permanent: false }),
     deadLetter: (eventId, error) => refused(eventId, { error, permanent: true }),
   };
+}
+
+function listOfEvents(answer: unknown): ClaimedEvent[] {
+  if (answer === null) return [];
+  if (!Array.isArray(answer) || !answer.every(isEvent)) throw new Error("the floor answered POST /events/claim with something that is not a list of events");
+
+  return answer;
+}
+
+function isEvent(entry: unknown): entry is ClaimedEvent {
+  if (typeof entry !== "object" || entry === null) return false;
+  const { id, name } = entry as Record<string, unknown>;
+
+  return typeof id === "string" && typeof name === "string";
 }
 
 function filterQueryOf({ stationRun, ...rest }: EventFilter): Record<string, string | boolean | undefined> {

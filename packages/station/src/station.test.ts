@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineStation } from "./index.js";
 import { Floor } from "./floor.js";
@@ -48,5 +50,31 @@ describe("defineStation", () => {
     //#endregion shout-station
 
     expect(report).toHaveBeenCalledWith("visit", { outcome: "success", produced: { shouted: "HELLO" } }, "station:shout");
+  });
+});
+
+describe("defineStation against a floor answering a claim with {}", () => {
+  it("reports the not-a-list error, acks nothing and claims again", async () => {
+    const paths: string[] = [];
+    const errors: unknown[] = [];
+    let askedAgain: () => void = () => undefined;
+    const secondClaim = new Promise<void>((resolve) => { askedAgain = resolve; });
+    const floor = createServer((request, response) => {
+      if (paths.push(request.url ?? "") === 2) askedAgain();
+      response.setHeader("content-type", "application/json").end("{}");
+    });
+    await new Promise<void>((resolve) => floor.listen(0, resolve));
+    const station = defineStation("close-issue", succeed, {
+      floorUrl: `http://127.0.0.1:${(floor.address() as AddressInfo).port}`, token: "t", idleMs: 5, onError: (error) => errors.push(error),
+    });
+
+    await secondClaim;
+    await station.stop();
+    floor.close();
+
+    expect({ paths: [...new Set(paths)], errors: errors.slice(0, 2) }).toEqual({
+      paths: ["/events/claim"],
+      errors: Array(2).fill(new Error("the floor answered POST /events/claim with something that is not a list of events")),
+    });
   });
 });
