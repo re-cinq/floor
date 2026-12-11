@@ -78,6 +78,16 @@ describe("POST /station-runs/:id/sink, from a visit whose agent names a model fa
     expect(result.items.map((record) => record.body)).toEqual([{ model: "claude-sonnet-5", fallback: "gemini-3.1-flash-lite", exitCode: 1 }]);
   });
 
+  it("prices the gpt-5.5-codex run's 1,000,000 tokens in at its $2 when the result names no model, not at claude-sonnet-5's $3", async () => {
+    const prices = { "claude-sonnet-5": { inputPerMillion: 3, outputPerMillion: 15 }, "gpt-5.5-codex": { inputPerMillion: 2, outputPerMillion: 8 } };
+    const agent = { settings: { ...WITH_FALLBACK.settings, modelFallback: "gpt-5.5-codex", prices } };
+    const codexResult = { type: "turn.completed", usage: { input_tokens: 1_000_000, cached_input_tokens: 0, output_tokens: 0 } };
+    const { visitId } = await judgedAfter(agent, [agentFailed(1), { kind: "lifecycle", phase: "init", status: "started" }, codexResult]);
+    const call = await deps().records.latest(visitId, "llm_call");
+
+    expect(call?.body).toMatchObject({ costUsd: 2, models: { "gpt-5.5-codex": { cost_usd: 2 } } });
+  });
+
   it("moves the deadline to 20 minutes after the failed first run's event", async () => {
     const { judged } = await judgedAfter(WITH_FALLBACK, [agentFailed(1)]);
 
