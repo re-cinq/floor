@@ -8,7 +8,7 @@ Note on red-bar execution in this pod: `agent-command.acceptance.test.ts`, `prot
 
 ## Done when these pass
 
-- [ ] **claude and codex effort flags** — `agentCommand` emits `--effort <level>` right after `--model <model>` for claude, `-c model_reasoning_effort=<level>` right after `--model <model>` for codex, and omits them when unset
+- [x] **claude and codex effort flags** — `agentCommand` emits `--effort <level>` right after `--model <model>` for claude, `-c model_reasoning_effort=<level>` right after `--model <model>` for codex, and omits them when unset
   `packages/agent-runner/src/agent-command.acceptance.test.ts`
 
 - [ ] **protocol model and effort validation** — `runPreviewRequest` and `runStartRequest` accept optional `model` and `effort` (`"low" | "medium" | "high"`) and reject `effort: "max"` on the `effort` field
@@ -22,7 +22,7 @@ Note on red-bar execution in this pod: `agent-command.acceptance.test.ts`, `prot
 
 ## Facets
 
-- [ ] Add `effort?: "low" | "medium" | "high"` to `AgentCommandSettings` and emit `--effort <level>` (claude) or `-c model_reasoning_effort=<level>` (codex) right after `--model <model>`
+- [x] Add `effort?: "low" | "medium" | "high"` to `AgentCommandSettings` and emit `--effort <level>` (claude) or `-c model_reasoning_effort=<level>` (codex) right after `--model <model>`
 - [ ] Add `model: z.string().optional()` and `effort: z.enum(["low", "medium", "high"]).optional()` to `runPreviewRequest` and `runStartRequest` in `packages/studio/src/protocol.ts`
 - [ ] Resolve the effective model (non-empty request `model` over `settings.model`) and `effort` in `previewOf` / `runPreview`, adding the blocker `gemini takes no effort; clear Effort to run <model>` when vendor is `gemini` and `effort` is set
 - [ ] Extend `RunTranscript` and `writeRun` / `startAgentRun` to persist `model` and optional `effort` in `.floor-studio/runs/<run>.json` without mutating the agent file

@@ -140,3 +140,12 @@ describe("agentCommand", () => {
     );
   });
 });
+
+describe("agentCommand effort without a model", () => {
+  it("still passes the effort flag for claude and codex", () => {
+    const claude = agentCommand({ vendor: "claude", settings: { effort: "medium" }, permission: "acceptEdits" });
+    const codex = agentCommand({ vendor: "codex", settings: { effort: "medium" }, permission: "acceptEdits" });
+
+    expect({ claude: claude.join(" ").includes("--effort medium"), codex: codex.join(" ").includes("-c model_reasoning_effort=medium") }).toEqual({ claude: true, codex: true });
+  });
+});
