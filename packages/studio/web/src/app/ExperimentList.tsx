@@ -1,11 +1,12 @@
 import type { CollectionView } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
+import NewExperiment from "./NewExperiment";
 import { useExperiments } from "./use-experiments";
 import styles from "./shell.module.css";
 
 /** The experiments stored under `<pack>/experiments/<id>/`, by id. */
 export default function ExperimentList({ studio, collection }: { studio: StudioConnection; collection: CollectionView }) {
-  const experiments = useExperiments(studio, collection);
+  const { experiments, reload } = useExperiments(studio, collection);
 
   return (
     <nav aria-label="Experiments" className={styles.section}>
@@ -15,6 +16,7 @@ export default function ExperimentList({ studio, collection }: { studio: StudioC
           <li key={experiment.id}>{experiment.id}</li>
         ))}
       </ul>
+      <NewExperiment studio={studio} collection={collection} onCreated={reload} />
     </nav>
   );
 }

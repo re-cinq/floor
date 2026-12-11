@@ -58,6 +58,7 @@
 - [x] Backend `experiment.read` request.
 - [ ] Backend requests still owed: save, plan, validate (duplicate = read then create, client side).
 - [x] Studio sidebar lists the experiment folders of the open pack (`ExperimentList`, `useExperiments`).
+- [x] Sidebar `New experiment` button: id textbox, `Create`, refusal in `role="alert"` (`NewExperiment.tsx`).
 - [ ] Add Studio UI listing experiments in `<pack>/experiments/<id>/`, `New` / `Duplicate` flow (button matching `/^new( experiment)?$/i` or `/^duplicate$/i`, ID textbox matching `/id/i`, submit button matching `/^(create|save|duplicate)$/i`, refusal in `role="alert"`), `Line` and `Station` `<select>` comboboxes (human stations `disabled`), live editor validation, and `Plan` view showing cells, count, and estimate.
 - [ ] Update docs describing the change and remove the `**Not built yet.**` mark from the corresponding sections of `docs/experiments.md` (with 100% test coverage on new code).
 
@@ -65,3 +66,4 @@
 
 - Running experiment cells locally or on a cluster (`#371` / later epic tickets).
 - Model catalog probing / disabling unreachable models, scoring checks/acceptance/diff/judge, ranking, charts, PDF export, and the station header `Experiments · n` link.
+
