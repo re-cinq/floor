@@ -53,6 +53,8 @@ spec:
               value: "1"
             - name: FLOOR_MODEL_SECRET_KEYS
               value: {{ .Values.clusterAgent.modelSecretKeys | quote }}
+            - name: FLOOR_SKILLS_TOKEN_SERVER
+              value: {{ .Values.clusterAgent.skillsTokenServer | quote }}
             - name: FLOOR_HEALTH_PORT
               value: "8080"
           # Liveness only: no readiness probe, so an apiserver blip does not take the agent out

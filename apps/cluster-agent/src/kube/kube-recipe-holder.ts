@@ -8,6 +8,8 @@ export interface KubeRecipeHolderDeps {
   resources: AgentResourcesApi;
   /** The model secrets this cluster holds, by model family, where they differ from the usual API keys. */
   modelSecretKeys?: KeyByFamily;
+  /** The MCP server whose gateway token a pod also sends the skills source; none when left out. */
+  skillsTokenServer?: string;
 }
 
 /** Holds recipes as kube resources. */
@@ -15,9 +17,9 @@ export class KubeRecipeHolder implements RecipeHolder {
   constructor(private readonly deps: KubeRecipeHolderDeps) {}
 
   async hold(recipes: AgentRecipes<AgentDefinitionBody>): Promise<AgentDefinitionBody | null> {
-    const { resources, modelSecretKeys } = this.deps;
+    const { resources, modelSecretKeys, skillsTokenServer } = this.deps;
 
-    for (const recipe of pushedRecipes(recipes, modelSecretKeys)) {
+    for (const recipe of pushedRecipes(recipes, modelSecretKeys, skillsTokenServer)) {
       await resources.applyRecipe(recipe);
     }
 

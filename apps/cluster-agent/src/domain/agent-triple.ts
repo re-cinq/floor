@@ -38,6 +38,8 @@ export type DispatchBrief = Pick<
   modelSecretKey?: string;
   /** The `secretName` key holding this visit's gateway token for each MCP server that asks for one, by the server's name; already written by the caller. */
   gatewayTokenKeys?: Record<string, string>;
+  /** The MCP server whose gateway token the pod also sends the skills source, as the cluster is configured; none when left out. */
+  skillsTokenServer?: string;
   secretName: string;
   settings: DispatchSettings;
 };
@@ -68,7 +70,7 @@ export function visitIdOf(agentName: string): string {
 }
 
 /** What a recipe is made of: the settings alone, never the visit, so a recipe pushed before any visit is the one a visit of the same settings names. */
-export type RecipeInput = Pick<DispatchBrief, "settings" | "floorBaseUrl" | "modelSecretKey" | "gatewayTokenKeys"> & { deadlineMinutes?: number };
+export type RecipeInput = Pick<DispatchBrief, "settings" | "floorBaseUrl" | "modelSecretKey" | "gatewayTokenKeys" | "skillsTokenServer"> & { deadlineMinutes?: number };
 
 export interface Recipe {
   name: string;
@@ -126,6 +128,7 @@ function recipeResources(input: RecipeInput): AgentResources {
     skills: input.settings.skills,
     // Always set, skills or none: the subsystem fetches the agent's settings.json from here, and starts Claude pointing at it.
     skills_source: input.settings.skillsSource ?? `${input.floorBaseUrl}/skills`,
+    skills_source_authorization_secret: skillsTokenKey(input),
     mcp_servers: mcpServersOf(input),
   };
 }
@@ -138,6 +141,14 @@ function mcpServersOf(input: RecipeInput): AgentResources["mcp_servers"] {
     ...server,
     headers_secret: visitToken ? (input.gatewayTokenKeys?.[server.name] ?? unissuedGatewayTokenKey(server.name)) : headersSecret,
   }));
+}
+
+// The skills source learns whose pod is downloading from the gateway token of the server the cluster names for it, and only for an agent that asks that server for one; any other agent downloads its skills with no credential.
+function skillsTokenKey(input: RecipeInput): string | undefined {
+  const servers = input.settings.mcpServers ?? [];
+  const server = servers.find((candidate) => candidate.visitToken && candidate.name === input.skillsTokenServer);
+
+  return server && (input.gatewayTokenKeys?.[server.name] ?? unissuedGatewayTokenKey(server.name));
 }
 
 // A visit's pod is never made to call a server that expects a token with none: the recipe pushed before any visit names a key nothing writes, and a visit must bring the key of each.

@@ -25,9 +25,9 @@ export interface HeldRecipe {
   spec: Partial<Pick<AgentSettings, HeldField>>;
 }
 
-export function pushedRecipes(recipes: AgentRecipes<AgentDefinitionBody>, modelSecretKeys: KeyByFamily | undefined): Recipe[] {
+export function pushedRecipes(recipes: AgentRecipes<AgentDefinitionBody>, modelSecretKeys: KeyByFamily | undefined, skillsTokenServer?: string): Recipe[] {
   return recipes.recipes.map(({ variant, settings, modelSecretKey }) => {
-    const recipe = buildRecipe({ settings, floorBaseUrl: recipes.floorBaseUrl, modelSecretKey: modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys) });
+    const recipe = buildRecipe({ settings, floorBaseUrl: recipes.floorBaseUrl, modelSecretKey: modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys), skillsTokenServer });
     const marked = marking(recipes, variant);
 
     return {

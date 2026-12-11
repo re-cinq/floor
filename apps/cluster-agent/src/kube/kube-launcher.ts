@@ -38,7 +38,7 @@ export class KubeLauncher implements AgentLauncher {
   constructor(private readonly deps: KubeLauncherDeps) {}
 
   async launch(visitId: string, brief: VisitBrief): Promise<void> {
-    const { resources, secrets, secretName, modelSecretKeys } = this.deps;
+    const { resources, secrets, secretName, modelSecretKeys, skillsTokenServer } = this.deps;
 
     if (!brief.settings) throw new Error(`station run "${visitId}" dispatched an agent with no settings, so there is no image to run`);
     const settings = brief.settings;
@@ -53,6 +53,7 @@ export class KubeLauncher implements AgentLauncher {
       tokenSecretKey: tokenSecretKey(visitId),
       visitToken: brief.token,
       gatewayTokenKeys: gatewayTokens.keyOf,
+      skillsTokenServer,
       modelSecretKey: brief.modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys),
       secretName,
       settings,
