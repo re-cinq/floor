@@ -90,4 +90,21 @@ describe("agentsOverlay with a nested line folder", () => {
       ],
     });
   });
+
+  it("refuses stock/code-review/agents/reviewer.md when stock holds its line in the former pipeline.yaml", () => {
+    const { agents, refused } = overlayWith([
+      { path: "stock/pipeline.yaml", text: STOCK_LINE },
+      { path: "stock/code-review/agents/reviewer.md", text: REVIEWER_AGENT },
+    ]);
+
+    expect({ hasReviewer: agents.has("reviewer"), refused }).toEqual({
+      hasReviewer: false,
+      refused: [
+        {
+          path: "stock/code-review/agents/reviewer.md",
+          reason: "the folder stock holds a line, so it is not a group: move code-review out of it",
+        },
+      ],
+    });
+  });
 });
