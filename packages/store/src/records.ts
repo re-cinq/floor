@@ -4,8 +4,8 @@ import type { Pool, PoolClient } from "pg";
 import { enforceBodySize, groupByKind } from "./record-caps.js";
 import { withTransaction, type Queryable } from "./rows.js";
 
-/** `produced` and `session` are the sink's own notes on a visit still running: what it has uploaded so far, and where its conversation was saved. */
-export type RecordKind = "log" | "turn" | "llm_call" | "produced" | "session";
+/** `produced`, `session` and `fallback` are the sink's own notes on a visit still running: what it has uploaded so far, where its conversation was saved, and that the agent CLI failed and the run restarted on its fallback model (its presence means the next end is final). */
+export type RecordKind = "log" | "turn" | "llm_call" | "produced" | "session" | "fallback";
 
 export interface RecordInput {
   kind: RecordKind;

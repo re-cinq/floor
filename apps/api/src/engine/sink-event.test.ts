@@ -131,19 +131,19 @@ describe("readSinkEvent", () => {
   it("reads the agent phase failing, with its exit code", () => {
     const ended = readSinkEvent(enveloped({ kind: "lifecycle", phase: "agent", status: "failed", exitCode: 1 }));
 
-    expect(ended).toEqual({ kind: "ended", failed: true, error: "agent failed: exit code 1" });
+    expect(ended).toEqual({ kind: "ended", failed: true, error: "agent failed: exit code 1", phase: "agent", exitCode: 1 });
   });
 
   it("reads exit code 124 as a timeout", () => {
     const ended = readSinkEvent(enveloped({ kind: "lifecycle", phase: "agent", status: "failed", exitCode: 124 }));
 
-    expect(ended).toEqual({ kind: "ended", failed: true, error: "timeout: the agent ran past its deadline" });
+    expect(ended).toEqual({ kind: "ended", failed: true, error: "timeout: the agent ran past its deadline", phase: "agent", exitCode: 124 });
   });
 
   it("reads the init phase failing as the visit's end, naming the tool", () => {
     const ended = readSinkEvent(enveloped({ kind: "lifecycle", phase: "init", status: "failed", tool: "files", exitCode: 1 }));
 
-    expect(ended).toEqual({ kind: "ended", failed: true, error: "init failed: tool files, exit code 1" });
+    expect(ended).toEqual({ kind: "ended", failed: true, error: "init failed: tool files, exit code 1", phase: "init", exitCode: 1 });
   });
 
   it("reads the init phase finishing as a log line, the agent being still to run", () => {

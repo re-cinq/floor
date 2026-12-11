@@ -301,6 +301,12 @@ export class MemoryRunStore implements RunStore {
     return this.deps.state.visits.filter((visit) => isOverdue(visit, now)).map(visitOf);
   }
 
+  async extendDeadline(visitId: string, deadline: Date): Promise<void> {
+    const stored = this.deps.state.visits.find((candidate) => candidate.id === visitId);
+
+    if (stored?.report === null) stored.deadline = deadline;
+  }
+
   async metrics(now: Date): Promise<RunMetrics> {
     const { state, definitions } = this.deps;
     const stationKinds = await stationKindsOfVisits(definitions, state.visits);

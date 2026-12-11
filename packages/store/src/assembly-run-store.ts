@@ -30,6 +30,7 @@ import {
   openRunBySubject,
   openVisitRows,
   overdueVisitRows,
+  extendVisitDeadline,
   runStartOf,
   settleRun,
   writeReport,
@@ -264,6 +265,10 @@ export class AssemblyRunStore implements RunStore {
   /** Every open visit whose deadline has passed, for a sweep to fail as a timeout. A human visit never has a deadline, so it never sweeps. */
   async overdueVisits(now: Date): Promise<Visit[]> {
     return overdueVisitRows(this.deps.pool, now);
+  }
+
+  async extendDeadline(visitId: string, deadline: Date): Promise<void> {
+    await extendVisitDeadline(this.deps.pool, visitId, deadline);
   }
 
   async metrics(now: Date): Promise<RunMetrics> {

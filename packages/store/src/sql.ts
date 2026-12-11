@@ -223,6 +223,10 @@ export async function overdueVisitRows(client: Queryable, now: Date): Promise<Vi
   return rows.map(toVisit);
 }
 
+export async function extendVisitDeadline(client: Queryable, visitId: string, deadline: Date): Promise<void> {
+  await client.query(`update station_runs set deadline = $2 where station_run_id = $1 and report is null`, [visitId, deadline]);
+}
+
 export interface NodeVisitCount {
   openVisit: Visit | null;
   highestIteration: number;

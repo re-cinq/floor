@@ -319,7 +319,7 @@ The floor names a model, and the cluster agent owns the secret for it, in its ow
 - A line of the agent's own stream becomes a `turn` record.
 - Its result line becomes an `llm_call` record with the cost.
 - A file event for an uploaded file becomes a produced item, if the station declares it and the blob is really in the store.
-- The lifecycle event that ends the visit becomes `station_run.reported`, once however often it is posted. That event is the agent phase ending either way, or the init phase failing.
+- The lifecycle event that ends the visit becomes `station_run.reported`, once however often it is posted. That event is the agent phase ending either way, or the init phase failing. One exception: when the agent definition names a `modelFallback` and the agent phase fails with an exit code from 1 to 127 other than 124, the subsystem restarts the agent once on that model, so the sink keeps a `fallback` record, moves the visit's deadline to now plus `timeoutMinutes`, and reports at the second run's end instead.
 
 The outcome is parsed from the result's text. `LORE_NODE_RESULT:` is read first, then `REVIEW_RESULT:`, then the outcome is `success`. A marker that is there and cannot be read is `failed`. The marker starts its line of output, and one wrapped in backticks, as an agent copies it from a prompt, is read the same. A station with `result_required: true` takes no `success` from silence, so an agent that printed neither marker nor `REVIEW_RESULT:` verdict is `failed`, with the error `the agent ended without a LORE_NODE_RESULT or REVIEW_RESULT line, and its station requires one`. Only outcomes and produces the station declares are taken.
 

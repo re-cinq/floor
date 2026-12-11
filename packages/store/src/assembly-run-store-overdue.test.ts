@@ -12,6 +12,7 @@ const HUMAN_LINE: LineBody = {
   edges: [{ from: "plan", to: "done", on: "success" }],
 };
 const ONE_MS = 1;
+const ONE_MINUTE = 60_000;
 const FAR_FUTURE = new Date("2999-01-01T00:00:00Z");
 
 describeOnEachStore("RunStore.overdueVisits", (harness) => {
@@ -56,5 +57,23 @@ describeOnEachStore("RunStore.overdueVisits", (harness) => {
     const { visit, deadline } = await openEntryVisitWithDeadline();
 
     expect(await store().overdueVisits(new Date(deadline.getTime() + ONE_MS))).toEqual([visit]);
+  });
+
+  it("moves an open visit's deadline, so it is overdue only after the new one", async () => {
+    const { visitId, visit, deadline } = await openEntryVisitWithDeadline();
+    const moved = new Date(deadline.getTime() + ONE_MINUTE);
+
+    await store().extendDeadline(visitId, moved);
+
+    expect({ atOldDeadline: await store().overdueVisits(new Date(deadline.getTime() + ONE_MS)), afterNew: await store().overdueVisits(new Date(moved.getTime() + ONE_MS)) }).toEqual({ atOldDeadline: [], afterNew: [{ ...visit, deadline: moved }] });
+  });
+
+  it("leaves a reported visit's deadline as it was", async () => {
+    const { visitId, deadline } = await openEntryVisitWithDeadline();
+    await store().report(visitId, { outcome: "success" });
+
+    await store().extendDeadline(visitId, FAR_FUTURE);
+
+    expect((await store().visit(visitId))?.deadline).toEqual(deadline);
   });
 }, { needs: ["runs", "definitions"] });
