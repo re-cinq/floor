@@ -474,7 +474,7 @@ A record's `seq` counts within one visit and one kind. A run had no single order
 
 | entry | written when |
 |---|---|
-| `record` | a `log`, `turn`, `llm_call` or `produced` record is appended to a visit of the run |
+| `record` | a `log`, `turn`, `llm_call`, `produced` or `fallback` record is appended to a visit of the run |
 | `visit_opened` | a visit is opened |
 | `visit_claimed` | a worker claims the visit's `station_run.dispatch` |
 | `visit_gave_up` | that dispatch is dead-lettered: nobody will work the visit |
@@ -563,7 +563,7 @@ create table blobs (
 
 create table station_run_records (
   station_run_id uuid not null,
-  kind           text not null,                     -- log | turn | llm_call
+  kind           text not null,                     -- log | turn | llm_call | produced | session | fallback
   seq            int  not null,
   body           jsonb not null,
   at             timestamptz not null,
