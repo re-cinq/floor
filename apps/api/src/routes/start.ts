@@ -1,6 +1,6 @@
 // POST /assembly-lines/:id/start (docs/api_sketch.md): joins an already-open run on the same subject instead of starting a second one.
 import type { ResponseToolkit, Server } from "@hapi/hapi";
-import { InvalidStart, type StartRunInput } from "@floor/store";
+import { InvalidStart, withLineScope, type StartRunInput } from "@floor/store";
 import { VISITS_TOO, type Credentials } from "../auth.js";
 import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_OK } from "../http-status.js";
@@ -37,8 +37,9 @@ export function registerStartRoute(server: Server, deps: Deps): void {
 async function started(deps: Deps, input: StartRunInput, toolkit: ResponseToolkit) {
   try {
     const result = await deps.runs.start(input);
+    const [run] = await withLineScope(deps.definitions, [result.run]);
 
-    return toolkit.response(result).code(result.joined ? HTTP_OK : HTTP_CREATED);
+    return toolkit.response({ ...result, run }).code(result.joined ? HTTP_OK : HTTP_CREATED);
   } catch (error) {
     if (error instanceof InvalidStart) return badRequest(toolkit, "invalid start request", error.problems);
 

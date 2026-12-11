@@ -54,6 +54,13 @@ describeOnEachStore("BlobStorage.reapUnreferenced", (harness) => {
     expect(await harness.blobs().reapUnreferenced(LATER)).not.toContain(hash);
   });
 
+  it("keeps a blob a repository's version of a line names as a file", async () => {
+    const { hash } = await harness.blobs().put(Buffer.from("plan text"));
+    await definitions().put("repo_line", "digest@github.com/acme/widgets", { ...LINE_WITH_TEMPLATE, files: { plan: hash } });
+
+    expect(await harness.blobs().reapUnreferenced(LATER)).not.toContain(hash);
+  });
+
   it("reaps a blob nothing references", async () => {
     const { hash } = await harness.blobs().put(Buffer.from("orphan"));
 

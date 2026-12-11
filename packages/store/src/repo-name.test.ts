@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalItems, canonicalRepo, forRepo, gitRefOf } from "./repo-name.js";
+import { canonicalItems, canonicalRepo, forRepo, gitRefOf, repoLineId } from "./repo-name.js";
 
 describe("canonicalRepo", () => {
   it("spells github.com/re-cinq/Otto as github.com/re-cinq/otto", () => {
@@ -46,5 +46,11 @@ describe("forRepo", () => {
 
   it("finds nothing in a definition that names no repository", () => {
     expect(forRepo(undefined, "github.com/re-cinq/otto")).toBeUndefined();
+  });
+});
+
+describe("repoLineId", () => {
+  it("names code-review for github.com/Acme/Widgets as code-review@github.com/acme/widgets", () => {
+    expect(repoLineId("code-review", "github.com/Acme/Widgets")).toBe("code-review@github.com/acme/widgets");
   });
 });

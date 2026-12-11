@@ -6,6 +6,8 @@ export interface RunFields<Time> {
   lineId: string;
   lineHash: string;
   repo: string | null;
+  /** The repository whose own version of the line this run is on; absent for a run on the floor-wide version. */
+  lineScope?: string;
   subjectKey: string | null;
   startItems: Record<string, Item>;
   outcome: string | null;

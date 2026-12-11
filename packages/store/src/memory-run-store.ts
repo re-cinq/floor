@@ -1,6 +1,7 @@
 // The runs in memory, for runs with no database: its behaviour mirrors the SQL in sql.ts and assembly-run-store.ts and changes with them.
 
 import { enforce, nodeStartedBy, type Transition } from "@re-cinq/floor-assembly-lines";
+import { canonicalRepo, repoLineId } from "./repo-name.js";
 import { lineOfRun } from "./line-of-run.js";
 import { pageOfRuns } from "./memory-run-list.js";
 import { newRun } from "./memory-new-run.js";
@@ -284,6 +285,12 @@ export class MemoryRunStore implements RunStore {
 
   async hasOpenRun(lineId: string): Promise<boolean> {
     return this.deps.state.runs.some(({ run }) => run.lineId === lineId && run.finishedAt === null);
+  }
+
+  async hasOpenRunOfRepoLine(lineId: string, repo: string): Promise<boolean> {
+    const own = new Set((await this.deps.definitions.versions("repo_line", repoLineId(lineId, repo))).map(({ hash }) => hash));
+
+    return this.deps.state.runs.some(({ run }) => run.lineId === lineId && run.repo === canonicalRepo(repo) && run.finishedAt === null && own.has(run.lineHash));
   }
 
   async currentNode(runId: string): Promise<string | null> {

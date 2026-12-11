@@ -1,7 +1,7 @@
 // Assembly runs (docs/api_sketch.md, "Assembly runs"): read-only plus cancel; a run is otherwise only created by start.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { z } from "zod";
-import { Refusal, type RunFilter } from "@floor/store";
+import { Refusal, withLineScope, type RunFilter } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { parseBody } from "../parse.js";
 import { badRequest, notFound } from "../problem.js";
@@ -27,7 +27,9 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (!hasFilter(filter)) return badRequest(toolkit, "at least one filter is required: line, repo, withoutRepo, subject, open, or since");
 
   try {
-    return await deps.runs.list(filter, { limit: limitOf(query.limit), cursor: query.cursor });
+    const page = await deps.runs.list(filter, { limit: limitOf(query.limit), cursor: query.cursor });
+
+    return { ...page, items: await withLineScope(deps.definitions, page.items) };
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
 
@@ -36,10 +38,10 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const run = await deps.runs.get(request.params.id as string);
+  const stored = await deps.runs.get(request.params.id as string);
 
-  if (!run) return notFound(toolkit, `no run "${request.params.id}"`);
-  const [bag, currentNode, cost] = await Promise.all([deps.runs.bagOf(run), deps.runs.currentNode(run.id), deps.costs.ofRun(run.id)]);
+  if (!stored) return notFound(toolkit, `no run "${request.params.id}"`);
+  const [[run], bag, currentNode, cost] = await Promise.all([withLineScope(deps.definitions, [stored]), deps.runs.bagOf(stored), deps.runs.currentNode(stored.id), deps.costs.ofRun(stored.id)]);
 
   return { run, bag, currentNode, cost };
 }
@@ -50,7 +52,9 @@ async function cancel(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (!parsed.success) return badRequest(toolkit, "invalid cancel request", parsed.errors);
 
   try {
-    return await deps.runs.cancel(request.params.id as string, parsed.value.reason);
+    const [run] = await withLineScope(deps.definitions, [await deps.runs.cancel(request.params.id as string, parsed.value.reason)]);
+
+    return run;
   } catch (error) {
     return badRequest(toolkit, error instanceof Error ? error.message : "could not cancel the run");
   }

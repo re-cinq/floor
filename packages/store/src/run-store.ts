@@ -28,6 +28,8 @@ export interface RunStore {
   report(visitId: string, report: Report, worker?: string): Promise<Visit>;
   visits(runId: string, filter?: VisitFilter): Promise<Visit[]>;
   hasOpenRun(lineId: string): Promise<boolean>;
+  /** Whether this repository has a run still open on its own version of the line. */
+  hasOpenRunOfRepoLine(lineId: string, repo: string): Promise<boolean>;
   currentNode(runId: string): Promise<string | null>;
   overdueVisits(now: Date): Promise<Visit[]>;
   metrics(now: Date): Promise<RunMetrics>;

@@ -24,7 +24,12 @@ export interface FloorAccess {
 export interface LinesApi extends DefinitionApi<LineBody> {
   /** Answers the run already open on this subject, joined, rather than opening a second one. */
   start(lineId: string, starting: StartRun): Promise<StartedRun>;
+  /** The versions one repository holds of lines. A start for that repository runs its version when it has one, the floor-wide one otherwise. */
+  forRepo(repo: string): RepoLinesApi;
 }
+
+/** A repository's own versions of lines; the line must already have a floor-wide version. A row it answers carries the id `<line>@<repository>`. */
+export type RepoLinesApi = Pick<DefinitionApi<LineBody>, "get" | "versions" | "put" | "archive">;
 
 export interface AgentDefinitionsApi extends DefinitionApi<AgentDefinitionBody> {
   /** Every agent definition's presence on the clusters, by id. */
@@ -89,7 +94,7 @@ export function createFloorClient(access: FloorAccess): FloorClient {
 
   return {
     health: healthApi(floor),
-    lines: { ...definitionApi<LineBody>(floor, "assembly-lines"), start: (lineId, starting) => startRun(floor, lineId, starting) },
+    lines: { ...definitionApi<LineBody>(floor, "assembly-lines"), start: (lineId, starting) => startRun(floor, lineId, starting), forRepo: (repo) => repoLinesApi(floor, repo) },
     stations: definitionApi<StationBody>(floor, "stations"),
     agentDefinitions: agentDefinitionsApi(floor),
     clusters: {
@@ -106,6 +111,19 @@ export function createFloorClient(access: FloorAccess): FloorClient {
     conversations: conversationApi(floor),
     costs: costsApi(floor),
     workers: { list: async () => (await asked<WorkerClaimView[]>(floor, { method: "GET", path: "/workers" }))! },
+  };
+}
+
+function repoLinesApi(floor: Reachable, repo: string): RepoLinesApi {
+  const pathOf = (lineId: string): string => `/assembly-lines/${lineId}/repos/${encodeURIComponent(repo)}`;
+
+  return {
+    get: (lineId) => asked<DefinitionRowView<LineBody>>(floor, { method: "GET", path: pathOf(lineId) }, [HTTP_NOT_FOUND]),
+    versions: async (lineId) => (await asked<{ items: DefinitionRowView<LineBody>[] }>(floor, { method: "GET", path: `${pathOf(lineId)}/versions` }))?.items ?? [],
+    put: async (lineId, body) => (await asked<PutResult>(floor, { method: "PUT", path: pathOf(lineId), body }))!,
+    archive: async (lineId) => {
+      await done(floor, { method: "DELETE", path: pathOf(lineId) });
+    },
   };
 }
 

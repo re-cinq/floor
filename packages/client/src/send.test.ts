@@ -197,3 +197,40 @@ describe("failing a visit whose agent ended with no report", () => {
     await expect(visit.failEnded("gone")).rejects.toMatchObject({ status: 503 });
   });
 });
+
+const REPO = "github.com/acme/widgets";
+const REPO_LINE_BODY = { entry: "work", exit: "end", args: {}, nodes: [{ id: "work" }, { id: "end" }], edges: [{ from: "work", to: "end", on: "success" as const }] };
+
+describe("lines.forRepo", () => {
+  it("puts acme/widgets' version of code-review at one URL-encoded repository segment", async () => {
+    const { asked, client } = floorAnswering([{ status: 200, body: { hash: "h1", created: true } }]);
+
+    const own = client.lines.forRepo(REPO);
+    const put = await own.put("code-review", REPO_LINE_BODY);
+
+    expect({ put, call: [asked[0]?.method, asked[0]?.url] }).toEqual({ put: { hash: "h1", created: true }, call: ["PUT", "http://floor.test/assembly-lines/code-review/repos/github.com%2Facme%2Fwidgets"] });
+  });
+
+  it("gets, lists the versions of, and archives the repository's version at the same segment", async () => {
+    const { asked, client } = floorAnswering([{ status: 200, body: { id: "x", hash: "h1" } }, { status: 200, body: { items: [] } }, { status: 204 }]);
+    const own = client.lines.forRepo(REPO);
+
+    await own.get("code-review");
+    await own.versions("code-review");
+    await own.archive("code-review");
+
+    expect(asked.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      "GET http://floor.test/assembly-lines/code-review/repos/github.com%2Facme%2Fwidgets",
+      "GET http://floor.test/assembly-lines/code-review/repos/github.com%2Facme%2Fwidgets/versions",
+      "DELETE http://floor.test/assembly-lines/code-review/repos/github.com%2Facme%2Fwidgets",
+    ]);
+  });
+
+  it("answers null for a repository with no version of its own", async () => {
+    const { client } = floorAnswering([{ status: 404, body: { type: "about:blank", title: "not found", status: 404 }, contentType: "application/problem+json" }]);
+
+    const own = client.lines.forRepo(REPO);
+
+    expect(await own.get("code-review")).toBeNull();
+  });
+});

@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import type { Item, LineBody, LineNode } from "./types.js";
 import type { DefinitionRow, DefinitionCatalog } from "./definitions.js";
 import { enforce, isTerminalNode, requireNode } from "@re-cinq/floor-assembly-lines";
+import { repoLineId } from "./repo-name.js";
 import { deriveSubjectKey, foldLineFiles } from "./resolve.js";
 import type { StartRunInput } from "./run-shapes.js";
 import { enforceStartArgs } from "./start-args.js";
@@ -37,22 +38,34 @@ export interface LineWanted {
   lineId: string;
   /** Absent: the latest version, which is what almost every start wants. */
   lineHash?: string;
+  /** The repository the run is for: its own version of the line is the latest when it has one. */
+  repo?: string | null;
 }
 
 export async function lineToStart(definitions: DefinitionCatalog, wanted: LineWanted): Promise<DefinitionRow<LineBody>> {
-  if (wanted.lineHash === undefined) {
-    const latest = await definitions.latest<LineBody>("line", wanted.lineId);
+  const scopedId = wanted.repo ? repoLineId(wanted.lineId, wanted.repo) : null;
 
-    enforce(latest, `no line named "${wanted.lineId}"`);
+  return wanted.lineHash === undefined ? latestLineToStart(definitions, wanted.lineId, scopedId) : pinnedLineToStart(definitions, wanted.lineId, scopedId, wanted.lineHash);
+}
 
-    return latest;
-  }
+async function latestLineToStart(definitions: DefinitionCatalog, lineId: string, scopedId: string | null): Promise<DefinitionRow<LineBody>> {
+  const floorWide = await definitions.latest<LineBody>("line", lineId);
 
-  const pinned = await definitions.byHash<LineBody>("line", wanted.lineId, wanted.lineHash);
+  // A repository's version replaces a line that exists: with the floor-wide line archived there is nothing to replace.
+  enforce(floorWide, `no line named "${lineId}"`);
+  const own = scopedId === null ? null : await definitions.latest<LineBody>("repo_line", scopedId);
 
-  enforce(pinned, `"${wanted.lineHash}" is not a version of line "${wanted.lineId}"`);
+  return own ?? floorWide;
+}
+
+async function pinnedLineToStart(definitions: DefinitionCatalog, lineId: string, scopedId: string | null, lineHash: string): Promise<DefinitionRow<LineBody>> {
+  const own = scopedId === null ? null : await definitions.byHash<LineBody>("repo_line", scopedId, lineHash);
+  const found = [await definitions.byHash<LineBody>("line", lineId, lineHash), own].filter((version) => version !== null);
+  const pinned = found.find((version) => !version.archivedAt) ?? found[0];
+
+  enforce(pinned, `"${lineHash}" is not a version of line "${lineId}"`);
   // Archiving retires a line, and naming a version by hand must not walk around that.
-  enforce(!pinned.archivedAt, `line "${wanted.lineId}" is archived`);
+  enforce(!pinned.archivedAt, `line "${lineId}" is archived`);
 
   return pinned;
 }

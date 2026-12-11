@@ -1,6 +1,6 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
-import { enforce, scheduleOfTick, type LineBody, type StationBody, type Visit } from "@floor/store";
+import { enforce, scheduleOfTick, versionOfRun, type StationBody, type Visit } from "@floor/store";
 import { WORKER_EVENT_NAMES, reportRefusalOf } from "@re-cinq/floor-assembly-lines";
 import type { Report } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
@@ -92,7 +92,7 @@ async function reportReasonOf(deps: Deps, visit: Visit, report: Report): Promise
   const [station, run] = await Promise.all([stationOfVisit(deps, visit), deps.runs.get(visit.runId)]);
 
   enforce(run, `run "${visit.runId}" is gone`);
-  const line = await deps.definitions.byHash<LineBody>("line", run.lineId, run.lineHash);
+  const line = await versionOfRun(deps.definitions, run);
 
   enforce(line, `line "${run.lineId}" is gone`);
 

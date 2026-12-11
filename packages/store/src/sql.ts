@@ -1,6 +1,6 @@
 // The mutations and list query behind the store; the report, settle and reopen writes lock their row, decide in run-settling.ts / visit-report.ts, then save.
 
-import { canonicalItems, canonicalRepoOrNull } from "./repo-name.js";
+import { canonicalItems, canonicalRepo, canonicalRepoOrNull, repoLineId } from "./repo-name.js";
 import type { PoolClient } from "pg";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { decodeRunCursor, type RunPosition } from "./run-cursor.js";
@@ -101,6 +101,19 @@ function toOpenVisitRow(row: { station_run_id: string; input: { dispatchTags?: s
 /** Whether any run of the line is still open. */
 export async function lineHasOpenRun(connection: Queryable, lineId: string): Promise<boolean> {
   const { rows } = await connection.query(`select 1 from assembly_runs where line_id = $1 and finished_at is null limit 1`, [lineId]);
+
+  return rows.length > 0;
+}
+
+/** Whether the repository has a run of the line still open on one of its own versions of it. */
+export async function repoLineHasOpenRun(connection: Queryable, lineId: string, repo: string): Promise<boolean> {
+  const { rows } = await connection.query(
+    `select 1 from assembly_runs run
+     where run.line_id = $1 and run.repo = $2 and run.finished_at is null
+       and exists (select 1 from definitions where kind = 'repo_line' and id = $3 and hash = run.line_hash)
+     limit 1`,
+    [lineId, canonicalRepo(repo), repoLineId(lineId, repo)],
+  );
 
   return rows.length > 0;
 }

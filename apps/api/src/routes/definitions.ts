@@ -2,7 +2,7 @@
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { z, type ZodType } from "zod";
 import type { DefinitionKind, LineBody, PutResult, StationBody } from "@floor/store";
-import { validateLine } from "@floor/store";
+import { repoLineId, validateLine } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
@@ -35,6 +35,7 @@ export function registerDefinitionRoutes(server: Server, deps: Deps): void {
     guardArchive: guardStationsNaming,
     put: (routeDeps, id, body) => routeDeps.clusters.putAgentDefinition(id, body),
   });
+  registerRepoLineRoutes(server, deps);
   registerStartRoute(server, deps);
 }
 
@@ -49,6 +50,46 @@ function registerKindRoutes<Body>(server: Server, deps: Deps, routes: KindRoutes
   server.route({ method: "POST", path: `/${base}`, handler: createHandler(deps, routes, idSchema) });
   server.route({ method: "PUT", path: `/${base}/{id}`, handler: putVersionHandler(deps, routes) });
   server.route({ method: "DELETE", path: `/${base}/{id}`, handler: archiveHandler(deps, kind, routes.guardArchive) });
+}
+
+// A repository's own version of a line (docs/api_sketch.md): the repository is one URL-encoded path segment, since its name holds slashes.
+function registerRepoLineRoutes(server: Server, deps: Deps): void {
+  const base = "/assembly-lines/{id}/repos/{repo}";
+
+  server.route({ method: "PUT", path: base, handler: (request, toolkit) => putRepoLine(deps, request, toolkit) });
+  server.route({ method: "GET", path: base, handler: async (request, toolkit) => (await deps.definitions.latest("repo_line", repoLineIdOf(request))) ?? notFound(toolkit, `no version of line "${request.params.id}" for "${request.params.repo}"`) });
+  server.route({ method: "GET", path: `${base}/versions`, handler: async (request) => ({ items: await deps.definitions.versions("repo_line", repoLineIdOf(request)) }) });
+  server.route({ method: "DELETE", path: base, handler: (request, toolkit) => archiveRepoLine(deps, request, toolkit) });
+}
+
+function repoLineIdOf(request: Request): string {
+  return repoLineId(request.params.id as string, request.params.repo as string);
+}
+
+async function putRepoLine(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const { id, repo } = request.params as { id: string; repo: string };
+  const detail = invalidBodyDetail("line", id);
+  const parsed = parseBody(lineBodySchema, request.payload);
+
+  if (repo.includes("@")) return badRequest(toolkit, `"${repo}" is not a repository name: it holds an @`);
+  if (!parsed.success) return badRequest(toolkit, detail, parsed.errors);
+  const problems = await validateLineBody(deps, parsed.value);
+
+  if (problems.length > 0) return badRequest(toolkit, detail, problems);
+  const floorWide = await deps.definitions.latest("line", id);
+
+  if (!floorWide) return conflict(toolkit, `line "${id}" has no floor-wide version, so it cannot have one for "${repo}"`);
+
+  return deps.definitions.put("repo_line", repoLineIdOf(request), parsed.value);
+}
+
+async function archiveRepoLine(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const { id, repo } = request.params as { id: string; repo: string };
+
+  if (await deps.runs.hasOpenRunOfRepoLine(id, repo)) return conflict(toolkit, `line "${id}" has open runs for "${repo}"`);
+  await deps.definitions.archive("repo_line", repoLineIdOf(request));
+
+  return toolkit.response().code(HTTP_NO_CONTENT);
 }
 
 async function validateLineBody(deps: Deps, body: LineBody): Promise<string[]> {

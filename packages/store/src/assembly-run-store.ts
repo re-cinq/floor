@@ -24,6 +24,7 @@ import {
   insertVisit,
   listQuery,
   lineHasOpenRun,
+  repoLineHasOpenRun,
   lockRun,
   nodeVisitCount,
   openRunBySubject,
@@ -250,6 +251,10 @@ export class AssemblyRunStore implements RunStore {
 
   async hasOpenRun(lineId: string): Promise<boolean> {
     return lineHasOpenRun(this.deps.pool, lineId);
+  }
+
+  async hasOpenRunOfRepoLine(lineId: string, repo: string): Promise<boolean> {
+    return repoLineHasOpenRun(this.deps.pool, lineId, repo);
   }
 
   async currentNode(runId: string): Promise<string | null> {
