@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cellsOf, experimentSchema, planOf } from "./experiment.js";
+import { cellsOf, experimentSchema, planOf, writePlan } from "./experiment.js";
 
 const SHA = "a".repeat(40);
 
@@ -46,5 +49,25 @@ describe("planOf", () => {
       cells: 8,
       estimate: { waves: 3, maxCostUsd: 12 },
     });
+  });
+});
+
+describe("writePlan", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#stored
+  it("writes plan.json and a .gitignore that keeps transcripts and diffs out of git, without touching experiment.json", () => {
+    const pack = mkdtempSync(join(tmpdir(), "experiment-plan-"));
+    const folder = join(pack, "experiments", "alpha");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "experiment.json"), "kept");
+
+    writePlan(pack, experimentSchema.parse(FILE));
+
+    expect({
+      plan: JSON.parse(readFileSync(join(folder, "plan.json"), "utf8")).count,
+      ignore: readFileSync(join(folder, ".gitignore"), "utf8"),
+      experiment: readFileSync(join(folder, "experiment.json"), "utf8"),
+    }).toEqual({ plan: 8, ignore: "transcript.jsonl\ndiff.patch\n", experiment: "kept" });
+    rmSync(pack, { recursive: true });
   });
 });

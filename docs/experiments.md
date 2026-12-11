@@ -51,6 +51,8 @@ experiments/<id>/
     transcript.jsonl  diff.patch          (ignored by git)
 ```
 
+Plan writes `plan.json` and a `.gitignore` that keeps `transcript.jsonl` and `diff.patch` out of git ([validated by writes plan.json and a .gitignore that keeps transcripts and diffs out of git, without touching experiment.json](../packages/pipeline/src/experiment.test.ts#L58)).
+
 `cell.json` holds the fingerprint (station version, prompt sha256, model, CLI version, start sha), the outcome, the produces found, the cost, the tokens, `wall_ms` and the turns. A cell that died from a login or a rate limit is `error` with a reason. It is never counted as failed, and it is rerun only when asked. The collection reader and `floor lint` skip `experiments/`.
 
 ## Running on this machine

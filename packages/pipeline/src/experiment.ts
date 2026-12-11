@@ -1,4 +1,6 @@
 // An experiment as `experiments/<id>/experiment.json` spells it, and the cells it expands to: one task, one arm and one replicate each.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
 
 export const experimentSchema = z.strictObject({
@@ -45,6 +47,9 @@ export function cellsOf(experiment: Experiment): Cell[] {
   return experiment.tasks.flatMap((task) => arms.flatMap((arm) => replicates.map((replicate) => ({ task: task.id, arm, replicate }))));
 }
 
+/** What git must not keep from an experiment folder: the bulky files each cell leaves behind. */
+export const EXPERIMENT_GITIGNORE = "transcript.jsonl\ndiff.patch\n";
+
 export interface Plan {
   id: string;
   count: number;
@@ -62,4 +67,13 @@ export function planOf(experiment: Experiment): Plan {
     cells,
     estimate: { waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)), maxCostUsd: experiment.budget_usd },
   };
+}
+
+/** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, and leaves the rest of the folder alone. */
+export function writePlan(pack: string, experiment: Experiment): void {
+  const folder = join(pack, "experiments", experiment.id);
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(planOf(experiment), null, 2)}\n`);
+  writeFileSync(join(folder, ".gitignore"), EXPERIMENT_GITIGNORE);
 }
