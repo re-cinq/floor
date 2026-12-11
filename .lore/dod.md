@@ -22,7 +22,7 @@
 - [x] Expose the agent file's line folder name alongside its group folder in `packages/pipeline/src/collection/paths.ts`
 - [x] In `packages/pipeline/src/collection/agents.ts`, collect line folder paths from `input.files` and refuse any agent file whose group folder holds a line with `the folder ${group} holds a line, so it is not a group: move ${folder} out of it` before checking `setBy`
 - [x] Add coverage in `packages/pipeline/src/collection/collection-groups.test.ts` for `collectionOverlay` refusing the nested agent file without replacing a shipped agent
-- [ ] Add coverage in `packages/studio/src/backend/collection-view.test.ts` verifying Studio surfaces the refused agent file in `refused` and omits it from `agents`
+- [x] Add coverage in `packages/studio/src/backend/collection-view.test.ts` verifying Studio surfaces the refused agent file in `refused` and omits it from `agents`
 
 ## Out of scope
 
