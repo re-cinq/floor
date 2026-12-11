@@ -30,6 +30,9 @@ pipelines:
 # ai-agents); the agent creates Agents there and the chart's own controller stays off.
 clusterAgent:
   agentsNamespace: ai-agents
+  # A pod sends its lore gateway token on each skill download, so Lore's skills
+  # registry serves the run's repository its own skills.
+  skillsTokenServer: lore
 
 subsystem:
   enabled: false
