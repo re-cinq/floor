@@ -44,6 +44,9 @@ Assembly lines, stations and agent definitions share one set of routes. Replace 
 | `POST /{kind}` | Creates a definition | service |
 | `PUT /{kind}/{id}` | Puts a version. The same content twice changes nothing | service |
 | `DELETE /{kind}/{id}` | Archives it. `409` while an open run or a station still uses it | service |
+| `GET /assembly-lines/{id}/repos/{repo}`, `GET /assembly-lines/{id}/repos/{repo}/versions` | Reads one repository's own version of a line, or its versions. `{repo}` is the repository's name as one URL-encoded segment, such as `github.com%2Facme%2Fwidgets`, and its case does not matter | service |
+| `PUT /assembly-lines/{id}/repos/{repo}` | Puts that repository's version of the line. `409` when the line has no floor-wide version. A start for the repository then runs this version, and a start for any other repository runs the floor-wide one; what starts the line is read from the floor-wide line alone | service |
+| `DELETE /assembly-lines/{id}/repos/{repo}` | Archives the repository's version, so the next start runs the floor-wide one. `409` while that repository has an open run on it | service |
 | `GET /migrations`, `GET /migrations/{name}`, `PUT /migrations/{name}` | Reads and records the files `floor-pipeline migrate` ran | service |
 
 ## Runs

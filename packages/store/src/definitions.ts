@@ -3,8 +3,8 @@
 import type { Pool, PoolClient } from "pg";
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
 
-/** A `migration` is a pipeline file that ran: its name, and the sha256 of what it held when it did. */
-export type DefinitionKind = "line" | "station" | "agent_definition" | "schedule" | "migration";
+/** A `repo_line` is a line's version for one repository (`repoLineId`). A `migration` is a pipeline file that ran: its name, and the sha256 of what it held when it did. */
+export type DefinitionKind = "line" | "repo_line" | "station" | "agent_definition" | "schedule" | "migration";
 
 export interface DefinitionRow<Body> {
   kind: DefinitionKind;

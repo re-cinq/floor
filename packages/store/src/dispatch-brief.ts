@@ -3,9 +3,10 @@ import { gitRefOf } from "./repo-name.js";
 import type { VisitHistory } from "./visit-history.js";
 import type { RunStore } from "./assembly-run-store.js";
 import type { DefinitionCatalog } from "./definitions.js";
+import { versionOfRun } from "./line-of-run.js";
 import { enforce, needPathOf } from "@re-cinq/floor-assembly-lines";
 import type { BriefNeed } from "@re-cinq/floor-contracts";
-import type { AgentSettings, Item, LineBody, NeedSpec, ProduceSpec, Run, StationBody, Visit } from "./types.js";
+import type { AgentSettings, Item, NeedSpec, ProduceSpec, Run, StationBody, Visit } from "./types.js";
 
 export type DispatchNeed = BriefNeed;
 
@@ -106,7 +107,7 @@ export class DispatchBriefs implements BriefSource {
   }
 
   private async bindOf(visit: Visit, run: Run): Promise<Record<string, string> | undefined> {
-    const line = await this.deps.definitions.byHash<LineBody>("line", run.lineId, run.lineHash);
+    const line = await versionOfRun(this.deps.definitions, run);
     const nodes = line?.body.nodes ?? [];
 
     return nodes.find((node) => node.id === visit.nodeId)?.bind;

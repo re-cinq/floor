@@ -217,7 +217,7 @@ export interface PutResult {
   created: boolean;
 }
 
-export type DefinitionKind = "line" | "station" | "agent_definition" | "schedule" | "migration";
+export type DefinitionKind = "line" | "repo_line" | "station" | "agent_definition" | "schedule" | "migration";
 
 /** A migration is named by its file and known by what that file said, so the same name with different content is refused. */
 export interface MigrationBody {

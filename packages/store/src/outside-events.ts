@@ -6,6 +6,7 @@ import type { DefinitionRow, DefinitionCatalog } from "./definitions.js";
 import { repoFrom, startItemsFrom } from "./event-match.js";
 import { Refusal, answersOf, enforce, startsOn, type Payload } from "@re-cinq/floor-assembly-lines";
 import { scheduleOfTick } from "./schedules.js";
+import { versionOfRun } from "./line-of-run.js";
 import type { LineBody, Run, Visit } from "./types.js";
 
 export type RunRef = { runId: string } | { subjectKey: string; repo: string | null };
@@ -66,7 +67,7 @@ export class OutsideEvents {
 
   /** Writes the report on each waiting node this event answers for, in this run. */
   async answer(run: Run, event: OutsideEvent): Promise<Visit[]> {
-    const line = await this.deps.definitions.byHash<LineBody>("line", run.lineId, run.lineHash);
+    const line = await versionOfRun(this.deps.definitions, run);
 
     enforce(line, `line "${run.lineId}"@${run.lineHash} is gone`);
     const answers = answersOf(line.body, event.name, event.payload);

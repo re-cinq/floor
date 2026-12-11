@@ -499,7 +499,7 @@ Postgres. Nine tables. Seven are below. `clusters` and `cluster_agent_definition
 ```sql
 -- every definition. Content-hashed; a row never changes.
 create table definitions (
-  kind        text not null,                       -- line | station | agent_definition | schedule
+  kind        text not null,                       -- line | repo_line | station | agent_definition | schedule | migration
   id          text not null,
   hash        text not null,                       -- sha256 of body
   body        jsonb not null,
@@ -509,6 +509,11 @@ create table definitions (
   primary key (kind, id, hash)
 );
 create index definitions_latest on definitions (kind, id, created_at desc);
+
+-- A repository's own version of a line is a `repo_line` definition whose id is the line id, an `@` and the repository's
+-- canonical name (`code-review@github.com/acme/widgets`; `repoLineId` in the store builds it, and a repository's name holds no `@`).
+-- Its versions, archiving and hashes work as any definition's. No other table knows of it: a run keeps `line_hash`, and is on its
+-- repository's version when that hash is a version of `repo_line` `<line_id>@<repo>`. The API names that on the run as `lineScope`.
 
 create table assembly_runs (
   id           uuid primary key,

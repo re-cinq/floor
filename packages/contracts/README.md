@@ -28,6 +28,7 @@ Never name a wire type `Run` or `Visit`. The `*View` suffix is the distinction, 
 ## What is here
 
 - `definitions.ts` has the bodies a floor is given: `LineBody`, `StationBody`, `AgentDefinitionBody`, `ScheduleBody`, and what they are made of (`Item`, `Report`, `NeedSpec`, `ProduceSpec`, `AgentSettings`, `ModelPrice`).
+- `RunFields` (`views.ts`) has an optional `lineScope`: the repository whose own version of the line a run is on, absent for a run on the floor-wide version. `DefinitionKind` has `repo_line` for those versions.
 - `wire.ts` has what exists only on the wire: `Problem` (RFC 9457), `VisitBrief` and its `BriefNeed`, `BriefSettings` and `BriefConversation`, `ClaimedEvent`, `BlobRef`, `PutResult`, `GitCredential`, `MigrationBody`.
 - `views.ts` has the row shapes and their views, and `LiveFrame`.
 

@@ -33,6 +33,11 @@ function canonicalRef(ref: string): string {
   return branch === undefined ? repo : `${repo}@${branch}`;
 }
 
+/** A repository's version of a line is a definition of its own kind, `repo_line`, under this id. A repository's name holds no `@`, so the id reads back unambiguously. */
+export function repoLineId(lineId: string, repo: string): string {
+  return `${lineId}@${canonicalRepo(repo)}`;
+}
+
 /** What a definition says of one repository, however the definition spells it. */
 export function forRepo<Said>(byRepo: Record<string, Said> | undefined, repo: string | null): Said | undefined {
   if (repo === null) return undefined;

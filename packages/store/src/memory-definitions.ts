@@ -16,7 +16,7 @@ export function createMemoryDefinitionState(): MemoryDefinitionState {
 
 /** The hashes the files of every line version name. */
 export function blobsNamedByLines(state: MemoryDefinitionState): string[] {
-  return [...state.histories.values()].flat().filter(({ kind }) => kind === "line").flatMap(({ body }) => Object.values((body as { files?: Record<string, string> }).files ?? {}));
+  return [...state.histories.values()].flat().filter(({ kind }) => kind === "line" || kind === "repo_line").flatMap(({ body }) => Object.values((body as { files?: Record<string, string> }).files ?? {}));
 }
 
 export interface MemoryDefinitionCatalogDeps {

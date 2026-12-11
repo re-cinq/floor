@@ -17,6 +17,8 @@ for await (const frame of floor.runs.watch(run.id)) {
 }
 ```
 
+`floor.lines.forRepo("github.com/acme/widgets")` has `put`, `get`, `versions` and `archive` for that repository's own version of a line. A start for the repository runs that version when it has one and the floor-wide one otherwise. A run on a repository's version carries `lineScope`, the repository's name.
+
 `repo` is left out for an assembly line with no `git` argument. The run then has none, and `run.repo` is `null`. `floor.runs.list({ withoutRepo: true })` lists those runs.
 
 ## Where this fits

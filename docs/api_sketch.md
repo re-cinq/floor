@@ -90,6 +90,13 @@ POST   /assembly-lines                   // create a line (first version); 400 w
 PUT    /assembly-lines/:id               // does NOT mutate; creates a new version, returns its hash
 DELETE /assembly-lines/:id               // archives; 409 while runs are open on it
 
+PUT    /assembly-lines/:id/repos/:repo   // a repository's own version of the line; :repo is the repository's name as ONE URL-encoded segment
+                                         // (github.com%2Facme%2Fwidgets), read with the case folded. 400 for a body that is not a valid line or a
+                                         // name holding an @; 409 when the line has no floor-wide, non-archived version
+GET    /assembly-lines/:id/repos/:repo   // the repository's latest version, 404 when it has none; its row's id is `<line>@<repository>`
+GET    /assembly-lines/:id/repos/:repo/versions // the repository's versions, newest first
+DELETE /assembly-lines/:id/repos/:repo   // archives the repository's versions; 409 while that repository has open runs on one. The floor-wide line is untouched
+
 POST   /assembly-lines/:id/start         // body: startItems, optional repo, optional entry (the line's own entry, or any node that does not end a run), optional lineHash (a version of the
                                          // line; absent means the latest). 201, or, if an open run already holds the
                                          // subject, that run (200, joined: true). `repo` may be left out for a line with
@@ -97,7 +104,9 @@ POST   /assembly-lines/:id/start         // body: startItems, optional repo, opt
                                          // `git` argument is refused without it, 400, as is an empty `repo`. 400 naming every arg the line declares
                                          // that startItems lacks or holds as another kind, or a lineHash that is not a
                                          // version of the line, or names a version of an archived line; a start item
-                                         // the line does not declare is kept.
+                                         // the line does not declare is kept. A start with no lineHash runs the repository's own version
+                                         // of the line when `repo` has one that is not archived, and the floor-wide version otherwise; a lineHash
+                                         // names a version of either, and one that was archived is refused like an archived line.
                                          // The service token, or the token of an open visit of a service station: the
                                          // run is then remembered as started the way that visit's run was (by the same
                                          // schedule, or by a service). Nothing in the body says who starts the run.
