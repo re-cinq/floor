@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { answerFrame } from "./requests.js";
+import { IDLE_CONTEXT } from "./requests.fixtures.js";
+
+const experiment = (changes: Record<string, unknown>) => ({
+  id: "alpha",
+  line: "flow",
+  station: "work",
+  runs_on: "local",
+  subject: { repo: "/nonexistent-repo", checks: [] },
+  tasks: [],
+  arms: [],
+  replicates: 1,
+  parallel: 1,
+  budget_usd: 0,
+  judge: { model: "m" },
+  ...changes,
+});
+
+const validate = async (body: Record<string, unknown>) => {
+  const frame = await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: body }), IDLE_CONTEXT);
+
+  return frame as { type: string; result?: { problems: string[] } };
+};
+
+describe("experiment.validate", () => {
+  // lore:validates specs/experiments#validation
+  it("answers the problems of an experiment against the open collection", async () => {
+    expect((await validate(experiment({ replicates: 0 }))).result?.problems).toContain("replicates must be at least 1");
+  });
+
+  it("answers no problems for an experiment that agrees with the collection", async () => {
+    expect((await validate(experiment({}))).result).toEqual({ problems: [] });
+  });
+
+  it("answers a problem for a file that is not an experiment", async () => {
+    expect((await validate({ id: "alpha" })).result?.problems.length).toBeGreaterThan(0);
+  });
+});
