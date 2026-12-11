@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cellsOf, experimentSchema, planOf, writePlan } from "./experiment.js";
+import { cellsOf, experimentSchema, planOf, validateExperiment, writePlan } from "./experiment.js";
 
 const SHA = "a".repeat(40);
 
@@ -69,5 +69,42 @@ describe("writePlan", () => {
       experiment: readFileSync(join(folder, "experiment.json"), "utf8"),
     }).toEqual({ plan: 8, ignore: "transcript.jsonl\ndiff.patch\n", experiment: "kept" });
     rmSync(pack, { recursive: true });
+  });
+});
+
+describe("validateExperiment", () => {
+  const collection = {
+    "review-loop": {
+      draft: { kind: "agent" as const, needs: [{ name: "ticket" }, { name: "repo" }, { name: "notes", optional: true }] },
+      review: { kind: "human" as const, needs: [] },
+    },
+  };
+  const needs = { ticket: { file: "t.md" }, repo: { git: "subject" } };
+  const valid = { ...FILE, tasks: [{ ...FILE.tasks[0], needs }] };
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#experiment-file
+  it("names each way the file disagrees with the open collection, and passes a file that agrees", () => {
+    const problems = (changes: object) => validateExperiment(experimentSchema.parse({ ...valid, ...changes }), collection);
+
+    expect({
+      valid: problems({}),
+      missingLine: problems({ line: "gone" }),
+      missingStation: problems({ station: "nope" }),
+      human: problems({ station: "review" }),
+      replicates: problems({ replicates: 0 }),
+      duplicate: problems({ tasks: [valid.tasks[0], valid.tasks[0]] }),
+      undeclared: problems({ tasks: [{ ...valid.tasks[0], needs: { ...needs, extra: { file: "x" } } }] }),
+      required: problems({ tasks: [{ ...valid.tasks[0], needs: { ticket: { file: "t.md" } } }] }),
+    }).toEqual({
+      valid: [],
+      missingLine: ["line gone is not in the collection"],
+      missingStation: ["station nope is not on line review-loop"],
+      human: ["station review is a human station"],
+      replicates: ["replicates must be at least 1"],
+      duplicate: ["task id t-1 is used twice"],
+      undeclared: ["task t-1 gives need extra, which station draft does not declare"],
+      required: ["task t-1 does not give need repo, which station draft requires"],
+    });
   });
 });

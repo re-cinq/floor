@@ -77,3 +77,48 @@ export function writePlan(pack: string, experiment: Experiment): void {
   writeFileSync(join(folder, "plan.json"), `${JSON.stringify(planOf(experiment), null, 2)}\n`);
   writeFileSync(join(folder, ".gitignore"), EXPERIMENT_GITIGNORE);
 }
+
+export interface StationShape {
+  kind: "agent" | "service" | "human";
+  needs: { name: string; optional?: boolean }[];
+}
+
+/** Each line of the open collection, with the stations of its nodes by id. */
+export type CollectionShape = Record<string, Record<string, StationShape | undefined> | undefined>;
+
+/** The ways an experiment disagrees with the open collection. An empty list means it can be planned. */
+export function validateExperiment(experiment: Experiment, collection: CollectionShape): string[] {
+  const station = collection[experiment.line]?.[experiment.station];
+  const needProblems = station && station.kind !== "human" ? experiment.tasks.flatMap((task) => needProblemsOf(task, experiment.station, station)) : [];
+  const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
+  const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
+
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...needProblems];
+}
+
+function duplicateIdsOf(tasks: { id: string }[]): string[] {
+  const ids = tasks.map((task) => task.id);
+
+  return ids.filter((id, index) => ids.indexOf(id) !== index);
+}
+
+function stationProblemsOf(experiment: Experiment, collection: CollectionShape): string[] {
+  const line = collection[experiment.line];
+  const station = line?.[experiment.station];
+
+  if (!line) return [`line ${experiment.line} is not in the collection`];
+  if (!station) return [`station ${experiment.station} is not on line ${experiment.line}`];
+
+  return station.kind === "human" ? [`station ${experiment.station} is a human station`] : [];
+}
+
+function needProblemsOf(task: Experiment["tasks"][number], stationId: string, station: StationShape): string[] {
+  const declared = station.needs.map((need) => need.name);
+  const undeclared = Object.keys(task.needs).filter((name) => !declared.includes(name));
+  const missing = station.needs.filter((need) => !need.optional && !(need.name in task.needs));
+
+  return [
+    ...undeclared.map((name) => `task ${task.id} gives need ${name}, which station ${stationId} does not declare`),
+    ...missing.map((need) => `task ${task.id} does not give need ${need.name}, which station ${stationId} requires`),
+  ];
+}
