@@ -23,6 +23,10 @@ if (command === "view") {
 if (command === "stage" && target === "publish") {
   const call = { cwd: process.cwd(), token: process.env.NODE_AUTH_TOKEN ?? null, args: process.argv.slice(4) };
   appendFileSync(process.env.FAKE_NPM_PUBLISH_LOG, JSON.stringify(call) + "\\n");
+  if (scenario.stageError) {
+    console.error(scenario.stageError);
+    process.exit(1);
+  }
   process.exit(0);
 }
 process.exit(2);
@@ -85,5 +89,21 @@ describe("publish-packages.sh", () => {
 
     assert.equal(run.status, 0);
     assert.deepEqual(run.publishes, [{ cwd: run.packageDirectory, token: "secret-token", args: PUBLISH_FLAGS }]);
+  });
+
+  it("goes on past @re-cinq/floor-graph when npm answers that 1.2.3 was staged by an earlier run", () => {
+    const stageError = `npm error code E409\nnpm error 409 Conflict - POST https://registry.npmjs.org/-/stage/package/@re-cinq%2ffloor-graph - Cannot stage previously published version "1.2.3".`;
+    const run = publishWith({ scenario: { versions: [], packages: [NAME], stageError }, token: "" });
+
+    assert.equal(run.status, 0);
+    assert.match(run.stdout, /@re-cinq\/floor-graph@1\.2\.3 is staged already and waits for its approval/);
+  });
+
+  it("exits 1 when staging @re-cinq/floor-graph fails on the transparency log", () => {
+    const stageError = "npm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (500) unexpected result from transparency log";
+    const run = publishWith({ scenario: { versions: [], packages: [NAME], stageError }, token: "" });
+
+    assert.equal(run.status, 1);
+    assert.match(run.stdout, /TLOG_CREATE_ENTRY_ERROR/);
   });
 });
