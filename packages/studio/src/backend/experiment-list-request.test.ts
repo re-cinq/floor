@@ -19,10 +19,10 @@ function packWith(folders: Record<string, string | undefined>): string {
 const listed = (collectionDir: string) => answerFrame(JSON.stringify({ id: "e1", type: "experiment.list" }), { ...IDLE_CONTEXT, collectionDir });
 
 describe("experiment.list", () => {
-  it("lists each experiments/<id>/ folder with its line, sorted by id", async () => {
+  it("lists each experiments/<id>/ folder with its line when it has one, sorted by id", async () => {
     const pack = packWith({ beta: JSON.stringify({ id: "beta", line: "flow" }), alpha: JSON.stringify({ id: "alpha", line: "review-loop" }), empty: undefined });
 
-    expect(await listed(pack)).toEqual({ id: "e1", type: "result", result: [{ id: "alpha", line: "review-loop" }, { id: "beta", line: "flow" }] });
+    expect(await listed(pack)).toEqual({ id: "e1", type: "result", result: [{ id: "alpha", line: "review-loop" }, { id: "beta", line: "flow" }, { id: "empty" }] });
   });
 
   it("lists a folder whose experiment.json is not json with no line", async () => {
