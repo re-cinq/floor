@@ -6,7 +6,7 @@
 
 ## Done when these pass
 
-- [ ] **skips experiments/ when linting and reading a collection, including markdown, YAML, and assembly-line.yaml inside it** — verifies `lintCollectionDirectory` and `readCollectionDirectory` ignore `experiments/` and do not treat files under it as lines, agents, or refused unread paths.
+- [x] **skips experiments/ when linting and reading a collection, including markdown, YAML, and assembly-line.yaml inside it** — verifies `lintCollectionDirectory` and `readCollectionDirectory` ignore `experiments/` and do not treat files under it as lines, agents, or refused unread paths.
   `packages/pipeline/src/collection/lint-directory.acceptance.test.ts`
 
 - [ ] **lists all experiments stored under `<pack>/experiments/<id>/`** — verifies Studio lists every experiment folder under `<pack>/experiments/<id>/`.
@@ -47,7 +47,7 @@
 
 ## Facets
 
-- [ ] Skip `experiments/` in `packages/pipeline/src/collection/paths.ts` (`isCollectionFile`, `pipelineFolderOf`, `agentFileOf`, `isReadPath`) and `packages/studio/src/backend/watcher.ts` if watched, then rebuild `@re-cinq/floor-pipeline` in CI.
+- [x] Skip `experiments/` in `packages/pipeline/src/collection/paths.ts` (`isCollectionFile`, `pipelineFolderOf`, `agentFileOf`, `isReadPath`) and `packages/studio/src/backend/watcher.ts` if watched, then rebuild `@re-cinq/floor-pipeline` in CI.
 - [ ] Define the `experiment.json` and `plan.json` schemas, cell expansion (`task x arm x replicate`), cost/time estimate, and `.gitignore` (`transcript.jsonl`, `diff.patch`) writer.
 - [ ] Add experiment validation against the open collection and `subject.repo` (missing line, human station, SHA in git repo, station declared/required needs, `replicates >= 1`, unique task IDs).
 - [ ] Add Studio backend storage & WebSocket protocol requests for listing, reading, creating (`New`), duplicating (`Duplicate`), saving, and planning experiments under `<pack>/experiments/<id>/`, refusing duplicate IDs without overwriting.
