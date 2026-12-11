@@ -144,7 +144,7 @@ GET    /assembly-runs/:id/live?after=<seq>   // upgrade. The service token, as `
 The floor replays the run's journal from `after`, which is 0 or absent for the run's start. It says `caught_up`, and then sends what happens as it happens. `seq` numbers everything in one run 1, 2, 3, with no gap. A viewer that lost its connection comes back with the last `seq` it saw and misses nothing.
 
 ```
-floor sends    { type: "record",         seq, visitId, nodeId, iteration, record }   // a log, turn, llm_call or produced
+floor sends    { type: "record",         seq, visitId, nodeId, iteration, record }   // a log, turn, llm_call, produced or fallback
                { type: "visit_opened",   seq, visit }                                // as GET /station-runs/:id, no report yet
                { type: "visit_claimed",  seq, visit }                                // a worker claimed its dispatch
                { type: "visit_gave_up",  seq, visit }                                // its dispatch was dead-lettered: nobody will work it
@@ -218,7 +218,7 @@ The data plane, written with the visit token, never through the queue:
 
 ```
 POST   /station-runs/:id/records         // batch of records, each with a kind (log | turn | llm_call) and a body
-GET    /station-runs/:id/records         // filter required: kind; optional since (cursor), to follow a visit live
+GET    /station-runs/:id/records         // filter required: kind (log | turn | llm_call | fallback); optional since (cursor), to follow a visit live
 POST   /station-runs/:id/sink            // one event of the ai-agent-subsystem's supervisor per request, in its
                                          // `{source, event}` envelope. Turns and cost become records; file events
                                          // become produced items; the event ending the visit is enqueued as

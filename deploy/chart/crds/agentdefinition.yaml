@@ -41,6 +41,9 @@ spec:
                 model:
                   type: string
                   description: "Model id (e.g. claude-sonnet-4-6). If omitted, the runtime default is used."
+                modelFallback:
+                  type: string
+                  description: "Model id the run restarts on, once, when the agent CLI fails on model."
                 prompt:
                   type: string
                   description: "Task template; {placeholder} tokens are filled from an Agent's parameters."
@@ -203,6 +206,9 @@ spec:
                         type: string
                     skills_source:
                       type: string
+                    skills_source_authorization_secret:
+                      type: string
+                      description: "Secret key whose value is sent as the Authorization header of each skill download."
                     conversation:
                       type: object
                       properties:
@@ -355,6 +361,9 @@ spec:
                 model:
                   type: string
                   description: "Model id (e.g. claude-sonnet-4-6). If omitted, the runtime default is used."
+                modelFallback:
+                  type: string
+                  description: "Model id the run restarts on, once, when the agent CLI fails on model."
                 prompt:
                   type: string
                   description: "Task template; {placeholder} tokens are filled from an Agent's parameters."
@@ -517,6 +526,9 @@ spec:
                         type: string
                     skills_source:
                       type: string
+                    skills_source_authorization_secret:
+                      type: string
+                      description: "Secret key whose value is sent as the Authorization header of each skill download."
                     conversation:
                       type: object
                       properties:

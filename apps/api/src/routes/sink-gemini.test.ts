@@ -1,27 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { LineBody, StationBody } from "@floor/store";
-import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
+import { setupTestServer } from "../test-server.js";
+import { JUDGE_LINE, judgeStation, visitAfterSink } from "./sink-fixtures.js";
 
-const { server, deps, loop } = setupTestServer();
+const floor = setupTestServer();
+const { deps } = floor;
 
-const JUDGE_LINE: LineBody = {
-  entry: "judge",
-  exit: "done",
-  args: {},
-  nodes: [{ id: "judge", station: "judge" }, { id: "done" }],
-  edges: [
-    { from: "judge", to: "done", on: "success" },
-    { from: "judge", to: "done", on: "changes_requested" },
-  ],
-};
-
-const JUDGE: StationBody = {
-  kind: "agent",
-  agentDefinition: "gemini-judge",
-  outcomes: ["success", "changes_requested"],
-  needs: [],
-  produces: [{ name: "judge_output", kind: "file", from: "output" }],
-};
+const JUDGE = judgeStation("gemini-judge", [{ name: "judge_output", kind: "file", from: "output" }]);
 
 const PRICES = { "gemini-3.1-pro-preview": { inputPerMillion: 2, outputPerMillion: 12, cacheReadPerMillion: 0.2 } };
 const GEMINI = { settings: { model: "gemini-3.1-pro-preview", prompt: "Judge it.", image: "img:1", timeoutMinutes: 20, prices: PRICES } };
@@ -47,18 +31,9 @@ const SPOKEN = [
 ];
 
 async function geminiJudged() {
-  const { definitions, runs } = deps();
+  const { runId, visitId, visit } = await visitAfterSink(floor, { line: { id: "judge", body: JUDGE_LINE }, station: JUDGE, agentName: "gemini-judge", agent: GEMINI, events: SPOKEN });
 
-  await Promise.all([definitions.put("line", "judge", JUDGE_LINE), definitions.put("station", "judge", JUDGE), definitions.put("agent_definition", "gemini-judge", GEMINI)]);
-  const { run } = await runs.start({ lineId: "judge", repo: "r", startItems: {} });
-
-  await loop().pass();
-  const [visit] = await runs.visits(run.id);
-
-  for (const event of SPOKEN) await injectJson(server(), { method: "POST", url: `/station-runs/${visit!.id}/sink`, headers: authHeaders(), payload: { source: { agent: "a" }, event } });
-  await loop().pass();
-
-  return { judged: await runs.visit(visit!.id), bag: await runs.bag(run.id), visitId: visit!.id };
+  return { judged: visit, bag: await deps().runs.bag(runId), visitId };
 }
 
 describe("POST /station-runs/:id/sink, from a Gemini agent", () => {

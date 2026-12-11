@@ -59,7 +59,40 @@ describe("pushedRecipes", () => {
   });
 });
 
+describe("pushedRecipes with a model fallback", () => {
+  const settings = { ...BODY.settings, model: "claude-sonnet-5", modelFallback: "gemini-3.1-flash-lite" };
+  const withFallback: AgentRecipes<AgentDefinitionBody> = { ...RECIPES, recipes: [{ variant: null, settings }] };
+
+  function secretsOf(overrides: Record<string, string>): unknown {
+    const [{ agentDefinition }] = pushedRecipes(withFallback, overrides) as [Recipe];
+    const resources = agentDefinition.spec?.resources;
+
+    return resources?.secrets;
+  }
+
+  it("names ANTHROPIC_API_KEY and GEMINI_API_KEY for claude-sonnet-5 falling back to gemini-3.1-flash-lite", () => {
+    expect(secretsOf({})).toEqual([
+      { name: "ANTHROPIC_API_KEY", ref: "ANTHROPIC_API_KEY" },
+      { name: "GEMINI_API_KEY", ref: "GEMINI_API_KEY" },
+    ]);
+  });
+
+  it("names GOOGLE_API_KEY for the gemini fallback when the cluster overrides the gemini family", () => {
+    expect(secretsOf({ gemini: "GOOGLE_API_KEY" })).toEqual([
+      { name: "ANTHROPIC_API_KEY", ref: "ANTHROPIC_API_KEY" },
+      { name: "GOOGLE_API_KEY", ref: "GOOGLE_API_KEY" },
+    ]);
+  });
+});
+
 describe("heldBody", () => {
+  it("puts a fallback model edited in kube into settings", () => {
+    const pushed = { ...BODY.settings, modelFallback: "gemini-3.1-flash-lite" };
+    const recipe = { ...held(null, { modelFallback: "claude-haiku-4-5" }), body: { settings: pushed } };
+
+    expect(heldBody([recipe])?.settings.modelFallback).toBe("claude-haiku-4-5");
+  });
+
   it("answers the pushed body unchanged when kube holds what was pushed", () => {
     expect(heldBody([held(null), held("github.com/re-cinq/otto")])).toEqual(BODY);
   });

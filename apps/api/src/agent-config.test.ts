@@ -27,4 +27,10 @@ describe("dispatchSettings", () => {
 
     expect(() => dispatchSettings({ ...SETTINGS, config: { mcp_servers: [search] } })).toThrow(/mcp_servers\.0\.headers\.0\.ref/);
   });
+
+  it("carries modelFallback gemini-3.1-flash-lite beside the model", () => {
+    const settings = dispatchSettings({ ...SETTINGS, model: "claude-sonnet-5", modelFallback: "gemini-3.1-flash-lite" });
+
+    expect(settings.modelFallback).toBe("gemini-3.1-flash-lite");
+  });
 });

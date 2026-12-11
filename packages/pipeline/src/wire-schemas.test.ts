@@ -5,6 +5,7 @@ import {
   createRecordsSchema,
   enqueueEventSchema,
   failEventSchema,
+  readableRecordKindSchema,
   recordKindSchema,
   reportedPayloadSchema,
   startRunSchema,
@@ -82,6 +83,16 @@ describe("recordKindSchema", () => {
 
   it("accepts the kind llm_call", () => {
     expect(recordKindSchema.parse("llm_call")).toBe("llm_call");
+  });
+});
+
+describe("readableRecordKindSchema", () => {
+  it("accepts the kind fallback, which only the sink writes", () => {
+    expect(readableRecordKindSchema.parse("fallback")).toBe("fallback");
+  });
+
+  it("refuses the kind fallback for a worker to write", () => {
+    expect(isAccepted(recordKindSchema, "fallback")).toBe(false);
   });
 });
 

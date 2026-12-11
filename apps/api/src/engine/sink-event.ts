@@ -1,12 +1,13 @@
 // Pure: what one event from the ai-agent-subsystem's supervisor means to a visit. The wire shapes are the subsystem's (website/.../reference/notification-api.md): an envelope around a line of the agent's own stream, Claude's, Gemini's or Codex's, a lifecycle event, or a file event.
 import { z } from "zod";
+import type { AgentSettings } from "@floor/store";
 
 export type SinkEvent =
   | { kind: "turn" }
   | { kind: "log" }
   | { kind: "result"; text: string; failed: boolean; cost: ResultCost }
   | { kind: "file"; name: string; ref: string | null }
-  | { kind: "ended"; failed: boolean; error?: string };
+  | { kind: "ended"; failed: boolean; error?: string; phase?: string; exitCode?: number };
 
 export interface ResultCost {
   costUsd?: number;
@@ -193,8 +194,20 @@ function readLifecycle(payload: unknown): SinkEvent | null {
   if (!parsed.success) return null;
   if (!endsVisit(parsed.data)) return { kind: "log" };
   const failed = parsed.data.status === "failed";
+  const { phase, exitCode } = parsed.data;
 
-  return failed ? { kind: "ended", failed, error: failureOf(parsed.data) } : { kind: "ended", failed };
+  return failed ? { kind: "ended", failed, error: failureOf(parsed.data), phase, exitCode } : { kind: "ended", failed };
+}
+
+const LAST_CLI_EXIT_CODE = 127;
+
+/** Whether this end is the agent CLI failing on a definition that names a model to restart on: exit 1 to 127, but not the deadline's 124. */
+export function startsFallback(settings: AgentSettings | null, ended: Extract<SinkEvent, { kind: "ended" }>): boolean {
+  return Boolean(settings?.modelFallback) && ended.phase === "agent" && isCliExit(ended.exitCode);
+}
+
+function isCliExit(exitCode = 0): boolean {
+  return exitCode >= 1 && exitCode <= LAST_CLI_EXIT_CODE && exitCode !== TIMEOUT_EXIT_CODE;
 }
 
 // The agent phase ends either way; the init phase ends the visit only by failing, since the agent never starts.

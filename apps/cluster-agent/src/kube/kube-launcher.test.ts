@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { dispatchBrief } from "@floor/agent-runner/testing";
 import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
+import type { AgentTriple } from "../domain/agent-triple.js";
 import type { ListedAgent } from "../domain/recipe-sweep.js";
 import { authorizationHeader, KubeLauncher, tokenSecretKey } from "./kube-launcher.js";
 
@@ -27,6 +28,24 @@ describe("KubeLauncher.launch", () => {
       setKeys: [],
       applied: [],
     });
+  });
+});
+
+describe("KubeLauncher.launch with a model fallback", () => {
+  it("applies an AgentDefinition that mounts ANTHROPIC_API_KEY and GEMINI_API_KEY for claude-sonnet-5 falling back to gemini-3.1-flash-lite", async () => {
+    const apply = vi.fn<(triple: AgentTriple) => Promise<{ name: string; created: boolean }>>(() => Promise.resolve({ name: "recipe", created: true }));
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets(), secretName: "agent-secrets" });
+    const settings = { ...dispatchBrief.settings!, model: "claude-sonnet-5", modelFallback: "gemini-3.1-flash-lite" };
+
+    await launcher.launch(VISIT, { ...dispatchBrief, settings });
+
+    const [[{ agentDefinition }]] = apply.mock.calls as [[AgentTriple]];
+    const resources = agentDefinition.spec?.resources;
+
+    expect(resources?.secrets).toEqual([
+      { name: "ANTHROPIC_API_KEY", ref: "ANTHROPIC_API_KEY" },
+      { name: "GEMINI_API_KEY", ref: "GEMINI_API_KEY" },
+    ]);
   });
 });
 

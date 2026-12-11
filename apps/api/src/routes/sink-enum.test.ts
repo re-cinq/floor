@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { StationBody } from "@floor/store";
 import { REVIEW_MODE_LINE, REVIEW_MODE_STATION } from "./review-mode-fixtures.js";
-import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
+import { setupTestServer } from "../test-server.js";
+import { visitAfterSink } from "./sink-fixtures.js";
 
-const { server, deps, loop } = setupTestServer();
+const floor = setupTestServer();
 
 const REVIEW_AND_SUMMARY_STATION: StationBody = {
   ...REVIEW_MODE_STATION,
@@ -13,22 +14,13 @@ const REVIEW_AND_SUMMARY_STATION: StationBody = {
 const REVIEWER = { settings: { model: "claude-sonnet-5", prompt: "Review it.", image: "img:1", timeoutMinutes: 20 } };
 
 async function agentEndedSaying(resultText: string, station: StationBody = REVIEW_MODE_STATION) {
-  const { definitions, runs } = deps();
-
-  await Promise.all([definitions.put("line", "review", REVIEW_MODE_LINE), definitions.put("station", "review", station), definitions.put("agent_definition", "reviewer", REVIEWER)]);
-  const { run } = await runs.start({ lineId: "review", repo: "r", startItems: {} });
-
-  await loop().pass();
-  const [visit] = await runs.visits(run.id);
   const events = [
     { type: "result", result: resultText, is_error: false, total_cost_usd: 0.1, num_turns: 1 },
     { kind: "lifecycle", phase: "agent", status: "succeeded", exitCode: 0 },
   ];
+  const { visit } = await visitAfterSink(floor, { line: { id: "review", body: REVIEW_MODE_LINE }, station, agentName: "reviewer", agent: REVIEWER, events });
 
-  for (const event of events) await injectJson(server(), { method: "POST", url: `/station-runs/${visit!.id}/sink`, headers: authHeaders(), payload: { source: { agent: "a" }, event } });
-  await loop().pass();
-
-  return runs.visit(visit!.id);
+  return visit;
 }
 
 describe("POST /station-runs/:id/sink, a value outside the produce's enum", () => {

@@ -172,6 +172,7 @@ interface ListedObject {
     stationRef?: string;
     agentDefRef?: string;
     model?: string;
+    modelFallback?: string;
     prompt?: string;
     deadlineMinutes?: number;
     template?: { spec?: { containers?: { name?: string; image?: string }[] } };
@@ -197,7 +198,7 @@ function annotated(annotations: Record<string, string>): Pick<HeldRecipe, "hash"
 }
 
 function definitionFields(spec: ListedObject["spec"] = {}): HeldRecipe["spec"] {
-  return { model: spec.model, prompt: spec.prompt };
+  return { model: spec.model, modelFallback: spec.modelFallback, prompt: spec.prompt };
 }
 
 function stationFields(spec: ListedObject["spec"] = {}): HeldRecipe["spec"] {

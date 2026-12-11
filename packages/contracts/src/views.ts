@@ -58,8 +58,8 @@ export interface FloorEventFields<Time> {
   droppedAt: Time | null;
 }
 
-/** `produced` and `session` are the sink's own notes on a visit still running; only the first three may be posted. */
-export type RecordKind = "log" | "turn" | "llm_call" | "produced" | "session";
+/** `produced`, `session` and `fallback` are the sink's own notes on a visit still running (`fallback`: the agent CLI failed and the run restarted on its fallback model; its presence means the next end is final); only the first three may be posted. */
+export type RecordKind = "log" | "turn" | "llm_call" | "produced" | "session" | "fallback";
 
 export interface StationRunRecordFields<Time> {
   visitId: string;
