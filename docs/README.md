@@ -20,6 +20,7 @@ The entity pages that were here are retired. What a station, an agent definition
 - [API sketch](api_sketch.md): every endpoint, the conventions, the lore compatibility table and the converter
 - [Assembly run storage](assembly_run_storage.md): the model, routing, dispatch, events, costs, tables, and the mapping from lore's columns
 - [Development loop](dev_loop.md): minikube, hot reload, one command
+- [Experiments](experiments.md): Studio runs one station many times, with different models, against a pinned commit, and ranks them by result, cost and time. Not built yet
 - [Releasing](releasing.md): a tag publishes the image, the chart and the seven npm packages. The [chart's README](../deploy/chart/README.md#how-recinq-deploys-it) is how Argo CD deploys a merge
 
 ## What is built
