@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellsOf, experimentSchema } from "./experiment.js";
+import { cellsOf, experimentSchema, planOf } from "./experiment.js";
 
 const SHA = "a".repeat(40);
 
@@ -30,6 +30,21 @@ describe("cellsOf", () => {
       count: 8,
       first: { task: "t-1", arm: "claude-sonnet-5-5", replicate: 1 },
       last: { task: "t-2", arm: "gpt-6-high", replicate: 2 },
+    });
+  });
+});
+
+describe("planOf", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#cell
+  it("lists the cells with their count and an estimate of the waves and the most it can cost", () => {
+    const plan = planOf(experimentSchema.parse({ ...FILE, parallel: 3, budget_usd: 12 }));
+
+    expect({ id: plan.id, count: plan.count, cells: plan.cells.length, estimate: plan.estimate }).toEqual({
+      id: "alpha",
+      count: 8,
+      cells: 8,
+      estimate: { waves: 3, maxCostUsd: 12 },
     });
   });
 });

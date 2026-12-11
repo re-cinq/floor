@@ -44,3 +44,22 @@ export function cellsOf(experiment: Experiment): Cell[] {
 
   return experiment.tasks.flatMap((task) => arms.flatMap((arm) => replicates.map((replicate) => ({ task: task.id, arm, replicate }))));
 }
+
+export interface Plan {
+  id: string;
+  count: number;
+  cells: Cell[];
+  /** `waves` is how many rounds of `parallel` cells it takes; `maxCostUsd` is the budget cap. */
+  estimate: { waves: number; maxCostUsd: number };
+}
+
+export function planOf(experiment: Experiment): Plan {
+  const cells = cellsOf(experiment);
+
+  return {
+    id: experiment.id,
+    count: cells.length,
+    cells,
+    estimate: { waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)), maxCostUsd: experiment.budget_usd },
+  };
+}

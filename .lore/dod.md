@@ -49,7 +49,8 @@
 
 - [x] Skip `experiments/` in `packages/pipeline/src/collection/paths.ts` (`isCollectionFile`, `pipelineFolderOf`, `agentFileOf`, `isReadPath`) and `packages/studio/src/backend/watcher.ts` if watched, then rebuild `@re-cinq/floor-pipeline` in CI.
 - [x] `experiment.json` schema and cell expansion (`task x arm x replicate`) in `packages/pipeline/src/experiment.ts`.
-- [ ] `plan.json` schema, cost/time estimate, and `.gitignore` (`transcript.jsonl`, `diff.patch`) writer.
+- [x] `planOf`: cells, count and estimate (waves, budget cap) in `packages/pipeline/src/experiment.ts`.
+- [ ] `.gitignore` (`transcript.jsonl`, `diff.patch`) writer and `plan.json` file writing.
 - [ ] Add experiment validation against the open collection and `subject.repo` (missing line, human station, SHA in git repo, station declared/required needs, `replicates >= 1`, unique task IDs).
 - [ ] Add Studio backend storage & WebSocket protocol requests for listing, reading, creating (`New`), duplicating (`Duplicate`), saving, and planning experiments under `<pack>/experiments/<id>/`, refusing duplicate IDs without overwriting.
 - [ ] Add Studio UI listing experiments in `<pack>/experiments/<id>/`, `New` / `Duplicate` flow (button matching `/^new( experiment)?$/i` or `/^duplicate$/i`, ID textbox matching `/id/i`, submit button matching `/^(create|save|duplicate)$/i`, refusal in `role="alert"`), `Line` and `Station` `<select>` comboboxes (human stations `disabled`), live editor validation, and `Plan` view showing cells, count, and estimate.
