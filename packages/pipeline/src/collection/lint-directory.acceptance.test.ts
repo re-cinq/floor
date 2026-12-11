@@ -26,7 +26,7 @@ diff.patch`,
       lintRefused: linted.refused,
       lintCounts: linted.counts,
       readRefused: read.refused,
-      readLines: read.pipelines.map((entry) => entry.line.id),
+      readLines: read.pipelines.map((entry) => entry.line?.id),
     }).toEqual({
       lintRefused: [],
       lintCounts: { agents: 1, pipelines: 1, extensions: 0 },
