@@ -56,12 +56,14 @@ function kubeSide(reporting: Parameters<typeof postHeldBody>[0]) {
   const resources = new KubeAgentResourcesApi();
   const modelSecretKeys = parseKeyByFamily(process.env.FLOOR_MODEL_SECRET_KEYS);
   const secretReader = new KubeSecretKeyReader();
-  const recipes = new KubeRecipeHolder({ resources, modelSecretKeys });
+  const skillsTokenServer = process.env.FLOOR_SKILLS_TOKEN_SERVER || undefined;
+  const recipes = new KubeRecipeHolder({ resources, modelSecretKeys, skillsTokenServer });
   const launcher = new KubeLauncher({
     resources,
     secrets: new KubeSecretKeyWriter(),
     secretName: process.env.FLOOR_AGENT_SECRETS_NAME ?? DEFAULT_SECRET_NAME,
     modelSecretKeys,
+    skillsTokenServer,
     readKeys: (secretName) => secretReader.readKeys(secretName),
   });
 

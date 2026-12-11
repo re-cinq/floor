@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildAgentTriple } from "./agent-triple.js";
+import { buildAgentTriple, buildRecipe } from "./agent-triple.js";
 import { brief } from "./agent-triple.fixture.js";
 
 describe("buildAgentTriple", () => {
@@ -228,6 +228,32 @@ describe("buildAgentTriple", () => {
     const input = brief({ settings: { prompt: "p", image: "i", mcpServers: [asking] }, gatewayTokenKeys });
 
     expect(() => buildAgentTriple(input)).toThrow('MCP server "search" asks for a gateway token, and station run "abc-123" has no secret key holding one');
+  });
+
+  it("sends the skills source the gateway token of search when the cluster names search for it, by the key holding this visit's", () => {
+    const { agentDefinition } = buildAgentTriple(brief({ settings: { prompt: "p", image: "i", mcpServers: [asking] }, gatewayTokenKeys: { search: "visit-abc-123-gateway-token.search" }, skillsTokenServer: "search" }));
+    const resources = agentDefinition.spec?.resources;
+
+    expect(resources?.skills_source_authorization_secret).toBe("visit-abc-123-gateway-token.search");
+  });
+
+  it.each([
+    ["the cluster names no server for it", { mcpServers: [asking] }, undefined],
+    ["the cluster names lore and the agent has only search", { mcpServers: [asking] }, "lore"],
+    ["the agent's search server carries its own headers secret and asks for no token", { mcpServers: [{ name: "search", transport: "http" as const, url: "http://search.test/mcp", headersSecret: "search-auth" }] }, "search"],
+    ["the agent has no MCP server", {}, "search"],
+  ])("sends the skills source no credential when %s", (described, servers, skillsTokenServer) => {
+    const { agentDefinition } = buildAgentTriple(brief({ settings: { prompt: "p", image: "i", ...servers }, gatewayTokenKeys: { search: "visit-abc-123-gateway-token.search" }, skillsTokenServer }));
+    const resources = agentDefinition.spec?.resources;
+
+    expect(resources?.skills_source_authorization_secret).toBeUndefined();
+  });
+
+  it("names a key nothing writes as the skills source's credential in a recipe built before any visit, so its pod never downloads a skill with no token", () => {
+    const { agentDefinition } = buildRecipe({ settings: { prompt: "p", image: "i", mcpServers: [asking] }, floorBaseUrl: "http://floor.test", skillsTokenServer: "search" });
+    const resources = agentDefinition.spec?.resources;
+
+    expect(resources?.skills_source_authorization_secret).toBe("no-visit-gateway-token.search");
   });
 
   it("lets the agent use its tools unasked, a pod having nobody to ask", () => {

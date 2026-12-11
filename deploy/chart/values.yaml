@@ -100,6 +100,10 @@ clusterAgent:
   # "claude=CLAUDE_CODE_OAUTH_TOKEN,gemini=GEMINI_API_KEY" — overrides which secret key in
   # agent-secrets holds each model family's credential. Optional; the agent has its own defaults.
   modelSecretKeys: ""
+  # The name of an MCP server whose gateway token a pod also sends as the Authorization header of
+  # each skill download, so the skills source can tell whose run is asking. Only agents whose
+  # settings ask that server for a gateway token send it. Empty: skill downloads carry no credential.
+  skillsTokenServer: ""
 
 # What an agent's pod may reach: the cluster's DNS, the public internet on 443, and this release's
 # api. Nothing reaches the pod. Rendered when clusterAgent.enabled, in the release's namespace,
