@@ -1,0 +1,46 @@
+// An experiment as `experiments/<id>/experiment.json` spells it, and the cells it expands to: one task, one arm and one replicate each.
+import { z } from "zod";
+
+export const experimentSchema = z.strictObject({
+  id: z.string().min(1),
+  line: z.string().min(1),
+  station: z.string().min(1),
+  runs_on: z.string().min(1),
+  subject: z.strictObject({
+    repo: z.string().min(1),
+    setup: z.string().optional(),
+    checks: z.array(z.strictObject({ name: z.string(), command: z.string(), timeout_minutes: z.number().optional() })).default([]),
+  }),
+  tasks: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      start_sha: z.string().min(1),
+      needs: z.record(z.string(), z.record(z.string(), z.string())),
+      reference_sha: z.string().optional(),
+      acceptance: z.array(z.string()).optional(),
+      expected_outcome: z.string().optional(),
+    }),
+  ),
+  arms: z.array(z.strictObject({ model: z.string().min(1), effort: z.string().optional() })),
+  replicates: z.number(),
+  parallel: z.number(),
+  budget_usd: z.number(),
+  judge: z.strictObject({ model: z.string().min(1) }),
+  ranking: z.looseObject({}).optional(),
+});
+
+export type Experiment = z.infer<typeof experimentSchema>;
+
+export interface Cell {
+  task: string;
+  /** The arm's model, followed by `-<effort>` when it has one. */
+  arm: string;
+  replicate: number;
+}
+
+export function cellsOf(experiment: Experiment): Cell[] {
+  const arms = experiment.arms.map((arm) => (arm.effort ? `${arm.model}-${arm.effort}` : arm.model));
+  const replicates = Array.from(new Array(Math.max(0, experiment.replicates)).keys(), (index) => index + 1);
+
+  return experiment.tasks.flatMap((task) => arms.flatMap((arm) => replicates.map((replicate) => ({ task: task.id, arm, replicate }))));
+}
