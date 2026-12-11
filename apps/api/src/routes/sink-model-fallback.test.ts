@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupTestServer } from "../test-server.js";
+import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
 import { JUDGE_LINE, judgeStation, visitAfterSink } from "./sink-fixtures.js";
 
 const floor = setupTestServer();
@@ -69,6 +69,13 @@ describe("POST /station-runs/:id/sink, from a visit whose agent names a model fa
     const record = await deps().records.latest(visitId, "fallback");
 
     expect(record?.body).toEqual({ model: "claude-sonnet-5", fallback: "gemini-3.1-flash-lite", exitCode: 1 });
+  });
+
+  it("serves the fallback record of claude-sonnet-5 to gemini-3.1-flash-lite at GET records?kind=fallback", async () => {
+    const { visitId } = await judgedAfter(WITH_FALLBACK, [agentFailed(1)]);
+    const { result } = await injectJson<{ items: { body: unknown }[] }>(floor.server(), { method: "GET", url: `/station-runs/${visitId}/records?kind=fallback`, headers: authHeaders() });
+
+    expect(result.items.map((record) => record.body)).toEqual([{ model: "claude-sonnet-5", fallback: "gemini-3.1-flash-lite", exitCode: 1 }]);
   });
 
   it("moves the deadline to 20 minutes after the failed first run's event", async () => {

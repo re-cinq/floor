@@ -27,6 +27,9 @@ export const failEventSchema = z.object({ error: z.string(), permanent: z.boolea
 
 export const recordKindSchema = z.enum(["log", "turn", "llm_call"]);
 
+/** What a reader may list: what a worker writes, and `fallback`, the sink's own note that the agent restarted on its fallback model. */
+export const readableRecordKindSchema = z.enum([...recordKindSchema.options, "fallback"]);
+
 export const createRecordsSchema = z.object({
   records: z.array(z.object({ kind: recordKindSchema, body: z.unknown(), occurredAt: coercedDate })).min(1),
 });
