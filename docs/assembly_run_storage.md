@@ -172,7 +172,7 @@ Lore's `getNextTransition` stays the sole routing definition and enforces `itera
 | a finished run, reopened by a start by hand | `internal.run.reopened` |
 | a cancel, or a fail | `station_run.abort` for each open visit, and `internal.run.settled` |
 
-`station_run.abort` means "let go of this visit". A worker deletes what it holds for it, a pod and its secret keys. It is posted when a visit ends for any reason, not only when it is cut short, because nothing else tells a cluster agent that a pod's visit is over. A dispatch nobody claimed gets none, since nothing exists to let go of. A cancel also drops the run's queued events that no worker has claimed.
+`station_run.abort` means "let go of this visit". A worker deletes what it holds for it, a pod and its secret keys. It is posted when a visit ends for any reason, not only when it is cut short, because nothing else tells a cluster agent that a pod's visit is over. After a report, a dispatch nobody claimed gets none, since nothing exists to let go of. A cancel also drops the run's queued events that no worker has claimed. A dispatch a worker holds at that moment is not dropped, and may be failed back to the queue and claimed again. The brief of a visit whose run has ended is refused, so such a dispatch is acked and starts nothing, whichever of it and the abort arrives first.
 
 `internal.run.settled` is what everything after a run hangs on, such as a failure notice, a check run, or settling a task in lore. Each is an assembly line that declares it as its start event. The floor has no hooks.
 

@@ -91,6 +91,12 @@ clusterAgent:
   # to each registered cluster, and reports which clusters hold it. Unique per cluster.
   clusterId: "default"
   tags: "kind:agent"
+  # FLOOR_CLAIM_IDLE_MS — optional: how long the agent rests after an ask to the floor that found
+  # nothing, in milliseconds. Empty keeps the agent's own default of 5000.
+  claimIdleMs: ""
+  # FLOOR_CLAIM_MAX_IDLE_MS — optional: the most that rest doubles up to while nothing keeps coming,
+  # in milliseconds. Empty keeps the rest flat at the idle rest.
+  claimMaxIdleMs: ""
   # "claude=CLAUDE_CODE_OAUTH_TOKEN,gemini=GEMINI_API_KEY" — overrides which secret key in
   # agent-secrets holds each model family's credential. Optional; the agent has its own defaults.
   modelSecretKeys: ""

@@ -18,6 +18,22 @@ describe("loopTimingsFrom", () => {
     });
   });
 
+  it.each(["Infinity", "NaN", "   ", "5000abc"])(
+    'gives undefined for a field set to "%s", which is no finite number',
+    (given) => {
+      const timings = loopTimingsFrom({
+        FLOOR_CLAIM_MAX_IDLE_MS: given,
+      });
+
+      expect(timings).toEqual({
+        idleMs: undefined,
+        maxIdleMs: undefined,
+        endedGraceMs: undefined,
+        endedCheckMs: undefined,
+      });
+    },
+  );
+
   it("gives undefined for every field when nothing is set", () => {
     expect(loopTimingsFrom({})).toEqual({
       idleMs: undefined,

@@ -28,7 +28,10 @@ async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {
   const found = isUuid(visitId) ? await deps.briefs.briefFor(visitId, deps.config.baseUrl) : null;
 
   if (!found) return notFound(toolkit, `no station run "${visitId}" to dispatch`);
-  if (found.visit.report) return conflict(toolkit, `station run "${visitId}" is already done`);
+
+  const refusal = refusalOf(found);
+
+  if (refusal) return conflict(toolkit, refusal);
 
   try {
     return briefResponse(deps, found);
@@ -37,6 +40,13 @@ async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {
 
     return conflict(toolkit, error.message);
   }
+}
+
+function refusalOf(found: DispatchBrief): string | null {
+  if (found.visit.report) return `station run "${found.visit.id}" is already done`;
+  if (found.runFinishedAt) return `run "${found.visit.runId}" has ended, so station run "${found.visit.id}" is not dispatched`;
+
+  return null;
 }
 
 function briefResponse(deps: Deps, found: DispatchBrief): VisitBrief {

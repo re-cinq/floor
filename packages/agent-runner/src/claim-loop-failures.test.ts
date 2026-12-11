@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BriefOutcome } from "@re-cinq/floor-client";
-import type { AgentLauncher } from "./agent-launcher.js";
 import { runClaimLoop } from "./claim-loop.js";
-import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, runLauncherLoop } from "./testing.js";
-
-function idleLauncher(overrides: Partial<AgentLauncher> = {}): AgentLauncher {
-  return { name: "idle", launch: vi.fn(() => Promise.resolve()), abort: vi.fn(() => Promise.resolve()), ended: () => Promise.resolve([]), ...overrides };
-}
+import { callsOf, claiming, dispatchBrief, dispatchOf, fakeFloor, idleLauncher, runLauncherLoop } from "./testing.js";
 
 describe("claim loop surviving a floor that fails", () => {
   it("calls onError with the register's error and registers again on the next tick when register rejects", async () => {

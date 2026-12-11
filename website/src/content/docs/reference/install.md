@@ -83,6 +83,8 @@ Two api pods serve, and one holds the lease that runs the event loop. `runsLoop`
 | `clusterAgent.floorUrl` | The floor the agent claims from. Required when `api.enabled` is `false` | the in-cluster api |
 | `clusterAgent.clusterId` | The name this cluster registers under. Unique per cluster | `default` |
 | `clusterAgent.tags` | The tags this cluster offers. The agent adds `cluster:<clusterId>` | `kind:agent` |
+| `clusterAgent.claimIdleMs` | How long the agent rests after asking the floor and finding nothing, in milliseconds. An agent station on an idle cluster starts at most this much late | `""`, the agent rests 5000 |
+| `clusterAgent.claimMaxIdleMs` | A ceiling that rest doubles up to while nothing keeps coming, in milliseconds. With none, the rest stays flat | `""` |
 | `clusterAgent.modelSecretKeys` | Which key of `agent-secrets` holds each model family's credential, such as `claude=CLAUDE_CODE_OAUTH_TOKEN` | `""` |
 | `clusterAgent.skillsTokenServer` | The name of an MCP server whose gateway token a pod also sends with each skill download, so the skills source knows whose run is asking. Needs ai-agent-subsystem v0.21.8 | `""` |
 | `clusterAgent.agentsNamespace` | Where the agent creates agents | the release namespace |

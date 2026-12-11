@@ -55,6 +55,14 @@ spec:
               value: {{ .Values.clusterAgent.modelSecretKeys | quote }}
             - name: FLOOR_SKILLS_TOKEN_SERVER
               value: {{ .Values.clusterAgent.skillsTokenServer | quote }}
+            {{- if .Values.clusterAgent.claimIdleMs }}
+            - name: FLOOR_CLAIM_IDLE_MS
+              value: {{ include "floor.text" .Values.clusterAgent.claimIdleMs | quote }}
+            {{- end }}
+            {{- if .Values.clusterAgent.claimMaxIdleMs }}
+            - name: FLOOR_CLAIM_MAX_IDLE_MS
+              value: {{ include "floor.text" .Values.clusterAgent.claimMaxIdleMs | quote }}
+            {{- end }}
             - name: FLOOR_HEALTH_PORT
               value: "8080"
           # Liveness only: no readiness probe, so an apiserver blip does not take the agent out
