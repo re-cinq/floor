@@ -3,16 +3,21 @@ import type { CollectionView } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import LabelledTextField from "./LabelledTextField";
 
-/** A button that asks for an id and creates `experiments/<id>/`; a refusal shows beside it and nothing is overwritten. */
-export default function NewExperiment({ studio, collection, onCreated }: { studio: StudioConnection; collection: CollectionView; onCreated: () => void }) {
+/** Asks for an id and creates `experiments/<id>/`, starting from `copyOf` when given; a refusal never overwrites a folder. */
+export default function NewExperiment({ studio, collection, onCreated, copyOf }: { studio: StudioConnection; collection: CollectionView; onCreated: () => void; copyOf?: string }) {
   const [asking, setAsking] = useState(false);
   const [id, setId] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  if (!asking) return <button type="button" onClick={() => setAsking(true)}>New experiment</button>;
+  const verb = copyOf ? "Duplicate" : "Create";
+
+  if (!asking) return <button type="button" onClick={() => setAsking(true)}>{copyOf ? "Duplicate" : "New experiment"}</button>;
+
+  const startingPoint = (): Promise<Record<string, unknown>> =>
+    copyOf ? studio.request("experiment.read", { experiment_id: copyOf }).then((read) => (read as { experiment: Record<string, unknown> }).experiment) : Promise.resolve(skeletonOf(collection));
 
   const create = () => {
-    studio.request("experiment.create", { experiment_id: id, experiment: skeletonOf(collection) }).then(
+    startingPoint().then((experiment) => studio.request("experiment.create", { experiment_id: id, experiment })).then(
       () => {
         setAsking(false);
         setId("");
@@ -26,7 +31,7 @@ export default function NewExperiment({ studio, collection, onCreated }: { studi
   return (
     <div>
       <LabelledTextField label="Experiment id" value={id} onChange={setId} />
-      <button type="button" onClick={create}>Create</button>
+      <button type="button" onClick={create}>{verb}</button>
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );

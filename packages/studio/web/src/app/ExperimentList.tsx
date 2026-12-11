@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CollectionView } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import NewExperiment from "./NewExperiment";
@@ -7,15 +8,19 @@ import styles from "./shell.module.css";
 /** The experiments stored under `<pack>/experiments/<id>/`, by id. */
 export default function ExperimentList({ studio, collection }: { studio: StudioConnection; collection: CollectionView }) {
   const { experiments, reload } = useExperiments(studio, collection);
+  const [opened, setOpened] = useState<string | null>(null);
 
   return (
     <nav aria-label="Experiments" className={styles.section}>
       <h2 className={styles.sectionTitle}>experiments</h2>
       <ul className={styles.list}>
         {experiments.map((experiment) => (
-          <li key={experiment.id}>{experiment.id}</li>
+          <li key={experiment.id}>
+            <button type="button" onClick={() => setOpened(experiment.id)}>{experiment.id}</button>
+          </li>
         ))}
       </ul>
+      {opened && <NewExperiment key={opened} studio={studio} collection={collection} onCreated={reload} copyOf={opened} />}
       <NewExperiment studio={studio} collection={collection} onCreated={reload} />
     </nav>
   );

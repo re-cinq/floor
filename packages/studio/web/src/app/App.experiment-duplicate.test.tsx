@@ -23,7 +23,6 @@ async function duplicateAlphaAs(dir: string, id: string): Promise<void> {
 }
 
 describe("App sidebar, duplicate experiment", () => {
-  // lore:validates docs/experiments.md#duplicate
   it("copies the opened experiment under a new id", async () => {
     const dir = collectionOnDisk(EXPERIMENTS_COLLECTION);
 
