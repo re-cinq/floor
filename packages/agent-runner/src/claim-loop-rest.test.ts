@@ -1,6 +1,7 @@
+import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 import { describe, expect, it, vi } from "vitest";
 import { runClaimLoop, type ClaimLoopDeps } from "./claim-loop.js";
-import { dispatchOf, fakeFloor, idleLauncher } from "./testing.js";
+import { callsOf, dispatchOf, fakeFloor, idleLauncher } from "./testing.js";
 
 async function restsAfterClaims(
   floor: ReturnType<typeof fakeFloor>,
@@ -133,5 +134,27 @@ describe("claim loop rest with a ceiling given", () => {
     const rests = await restsAfterClaims(floor, 5, { maxIdleMs: 20_000 });
 
     expect(rests).toEqual([5_000, 10_000, 0, 5_000, 10_000]);
+  });
+});
+
+describe("claim loop rest when the floor answers a claim with something that is not a list", () => {
+  it("rests 5000 ms after each of 3 claims answered 200 {} and reports each, launching and acking nothing", async () => {
+    const fetchFn = () => Promise.resolve(new Response("{}", { status: 200, headers: { "content-type": "application/json" } }));
+    const base = fakeFloor();
+    const { events } = createFloorClient({ url: "http://floor.test", token: serviceToken("t"), fetchFn });
+    const floor = { ...base.client, events: { ...base.client.events, claim: events.claim } };
+    const launcher = idleLauncher();
+    const clock = simulatedClock(1_000);
+    const errors: unknown[] = [];
+    let ticksLeft = 3;
+
+    await runClaimLoop({ floor, clusterId: "east", tags: [], launcher, now: clock.now, sleep: clock.sleep, onError: (error) => errors.push(error), running: () => ticksLeft-- > 0 });
+
+    expect({ rests: clock.rests, errors, launches: callsOf(launcher.launch), acks: callsOf(base.ack) }).toEqual({
+      rests: [5_000, 5_000, 5_000],
+      errors: Array<Error>(3).fill(new Error("the floor answered POST /events/claim with something that is not a list of events")),
+      launches: [],
+      acks: [],
+    });
   });
 });

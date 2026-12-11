@@ -3,6 +3,31 @@ import { eventsApi } from "./events.js";
 import { reach } from "./send.js";
 import { serviceToken } from "./tokens.js";
 
+const json = (body: string): Response => new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+
+function claimAnswered(response: Response): Promise<unknown> {
+  const fetchFn = (async () => response) as unknown as typeof fetch;
+
+  return eventsApi(reach("http://floor.test", serviceToken("service-token"), { fetchFn })).claim({ tags: ["agent"], limit: 4 });
+}
+
+describe("events.claim", () => {
+  it.each(["{}", '"text"', "5", "[{}]", "[5]", "[null]", '[{"id":"e1"}]', '[{"name":"station_run.dispatch"}]'])("rejects an answer of %s as not a list of events", async (body) => {
+    await expect(claimAnswered(json(body))).rejects.toThrow(new Error("the floor answered POST /events/claim with something that is not a list of events"));
+  });
+
+  const dispatch = { id: "e1", name: "station_run.dispatch", tags: ["agent"], attempts: 1, payload: { visitId: "v1" } };
+
+  it.each([
+    ["200 holding []", json("[]"), []],
+    ["200 with an empty body", new Response("", { status: 200 }), []],
+    ["204", new Response(null, { status: 204 }), []],
+    ["200 holding one dispatch", json(JSON.stringify([dispatch])), [dispatch]],
+  ])("gives the list for an answer of %s", async (label, response, expected) => {
+    expect(await claimAnswered(response)).toEqual(expected);
+  });
+});
+
 describe("events.feed", () => {
   it("asks the floor with query station-run=visit-1 for the station run filter", async () => {
     const asked: string[] = [];

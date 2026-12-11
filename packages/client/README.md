@@ -64,6 +64,8 @@ Everything else a floor refuses throws a `FloorProblem` carrying the RFC 9457 bo
 
 The client casts, in one place. The rule is to validate across a trust boundary you do not own and annotate across one you do. `apps/api` validates what a git credential provider answers, because that is somebody else's service. The floor's own handlers are annotated with these same types, so drift is a compile error on the server and never a throw in someone else's pod.
 
+One exception: `events.claim` throws unless the answer is a list of events, each with a string `id` and `name`. A proxy or gateway in front of the floor can answer a claim 200 with its own JSON page, and a worker's loop must count that as a failed claim rather than crash on it.
+
 ## The live socket
 
 `runs.watch(runId, options)` is an async iterable. It replays the run's journal from `after`, emits `caught_up`, then follows it live.
