@@ -37,7 +37,7 @@ The claim loop in `@floor/agent-runner` never touches Kubernetes. It calls an `A
 
 ### The idle backoff and the liveness log
 
-The loop rests 5 seconds after finding nothing, however long nothing keeps coming, so an agent station on an idle cluster is claimed within 5 seconds of being queued. `FLOOR_CLAIM_IDLE_MS` changes the rest. `FLOOR_CLAIM_MAX_IDLE_MS` gives it a ceiling to double up to while nothing comes, for an install that would sooner ask the floor less often than start promptly. The chart sets them from `clusterAgent.claimIdleMs` and `clusterAgent.claimMaxIdleMs`.
+The loop rests 5 seconds after finding nothing, however long nothing keeps coming, so an agent station on an idle cluster is claimed within 5 seconds of being queued. `FLOOR_CLAIM_IDLE_MS` changes the rest. `FLOOR_CLAIM_MAX_IDLE_MS` gives it a ceiling to double up to while nothing comes, for an install that would sooner ask the floor less often than start promptly. The chart sets them from `clusterAgent.claimIdleMs` and `clusterAgent.claimMaxIdleMs`. A value that is not a whole number of milliseconds from 1 to 2147483647 stops the agent at start with an error naming the variable; unset or empty keeps the default.
 
 Otherwise this agent logs only on error, on stop, and on a fatal crash, which after hours of quiet traffic reads the same as wedged. So every tick, `[cluster-agent] alive, ...` says what that tick last claimed, or that it found nothing. The line is rate-limited to once a minute (`liveness.ts` in `@floor/agent-runner`), so the idle rest, much shorter than a minute, never floods the log.
 
@@ -68,7 +68,7 @@ So once a minute, after a tick's dispatches, the loop lists the Agents (`AgentRe
 - **Finished since when:** the Agent's `status.completedAt` when the status carries one. Otherwise the time this process first saw the Agent finished, so the grace then starts at that sighting.
 - **Nothing new is trusted.** The floor gained no route and no credential gained a right: a visit token could always post its own visit's end. The failure then travels the usual way: the floor posts the visit's `station_run.abort`, and this agent deletes the Agent and its secret keys.
 
-`FLOOR_ENDED_AGENT_GRACE_MS` changes the grace and `FLOOR_ENDED_AGENT_CHECK_MS` how often the Agents are listed, both in milliseconds: 120000 and 60000 when unset. The grace is longer than the minute a supervisor may take to flush its last events at exit, so a report still on its way arrives first. With the check every minute, a lost report is settled within about three minutes of the Agent finishing. The check costs one `list` of Agents a minute, and one `get` of `agent-secrets` when a visit is due, both of which the Role already grants.
+`FLOOR_ENDED_AGENT_GRACE_MS` changes the grace and `FLOOR_ENDED_AGENT_CHECK_MS` how often the Agents are listed, both in milliseconds: 120000 and 60000 when unset, and refused at start like the rest. The grace is longer than the minute a supervisor may take to flush its last events at exit, so a report still on its way arrives first. With the check every minute, a lost report is settled within about three minutes of the Agent finishing. The check costs one `list` of Agents a minute, and one `get` of `agent-secrets` when a visit is due, both of which the Role already grants.
 
 ### Git credentials
 
@@ -117,6 +117,7 @@ The tests cover:
 - the two Kubernetes IO seams against a fake client (`kube/agent-resources.test.ts`, `kube/secret-writer.test.ts`)
 - the claim loop's dispatch/abort/backoff behaviour against a fake Floor client (`claim-loop.test.ts`, which also covers the liveness log's once-a-minute rate limit)
 - which finished Agents are due a failed report, that the loop posts each once under the visit's own token, and none for a visit it holds no token for (`claim-loop-ended.test.ts`, `kube/secret-reader.test.ts`)
+- that a bad loop timing stops the started agent with exit 1 and a fatal line naming the variable, before it touches the cluster (`index.test.ts`, run against the built `dist/index.js`)
 - which listed Agents `KubeLauncher.ended()` returns, and the token it reads (`kube/kube-launcher.test.ts`); the body `KubeRecipeHolder` holds (`kube/kube-recipe-holder.test.ts`)
 
 The loop's own rules, through a fake launcher, are tested in `@floor/agent-runner`, whose fakes these tests share (`@floor/agent-runner/testing`).
