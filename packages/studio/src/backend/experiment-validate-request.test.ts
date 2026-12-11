@@ -24,7 +24,6 @@ const validate = async (body: Record<string, unknown>) => {
 };
 
 describe("experiment.validate", () => {
-  // lore:validates specs/experiments#validation
   it("answers the problems of an experiment against the open collection", async () => {
     expect((await validate(experiment({ replicates: 0 }))).result?.problems).toContain("replicates must be at least 1");
   });
@@ -34,6 +33,8 @@ describe("experiment.validate", () => {
   });
 
   it("answers a problem for a file that is not an experiment", async () => {
-    expect((await validate({ id: "alpha" })).result?.problems.length).toBeGreaterThan(0);
+    const answered = await validate({ id: "alpha" });
+
+    expect(answered.result?.problems).not.toEqual([]);
   });
 });

@@ -26,4 +26,4 @@ export { placeholdersIn, withEnvironment, settingsWithEnvironment, type Environm
 export { PIPELINE_RULES, pipelineProblems, type PipelineProblem, type PipelineRule } from "./collection/lint-rules.js";
 export { agentFileOf, isCollectionFile, isReadPath, lineFolderPathOf, pipelineFolderOf } from "./collection/paths.js";
 export { extendedPrompt } from "./collection/agents.js";
-export { EXPERIMENT_GITIGNORE } from "./experiment.js";
+export { EXPERIMENT_GITIGNORE, experimentSchema, shaProblemsOf, validateExperiment, type CollectionShape } from "./experiment.js";

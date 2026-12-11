@@ -56,7 +56,8 @@
 - [x] `experiment.list` request listing `experiments/<id>/` (id and line) in `packages/studio/src/backend/experiment-list-request.ts`.
 - [x] (create part) Add Studio backend storage & WebSocket protocol requests for listing, reading, creating (`New`), duplicating (`Duplicate`), saving, and planning experiments under `<pack>/experiments/<id>/`, refusing duplicate IDs without overwriting.
 - [x] Backend `experiment.read` request.
-- [ ] Backend requests still owed: save, plan, validate (duplicate = read then create, client side).
+- [x] Backend `experiment.validate` request (problems of a posted experiment).
+- [ ] Backend requests still owed: save, plan (duplicate = read then create, client side).
 - [x] Studio sidebar lists the experiment folders of the open pack (`ExperimentList`, `useExperiments`).
 - [x] Sidebar `New experiment` button: id textbox, `Create`, refusal in `role="alert"` (`NewExperiment.tsx`).
 - [x] Duplicate: opening a listed experiment in the sidebar offers `Duplicate` (read then create, refusal in `role="alert"`).
