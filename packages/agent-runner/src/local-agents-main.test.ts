@@ -81,6 +81,23 @@ describe("local-agents-main", () => {
     TEST_TIMEOUT_MS,
   );
 
+  it(
+    'exits 1 naming FLOOR_CLAIM_IDLE_MS when it is "0"',
+    async () => {
+      const entry = startEntry({ ...requiredEnv, FLOOR_CLAIM_IDLE_MS: "0" });
+
+      const exitCode = await entry.exited;
+
+      expect({ exitCode, stderr: entry.output.stderr }).toMatchObject({
+        exitCode: 1,
+        stderr: expect.stringMatching(
+          /\[local-agents\] fatal:.*FLOOR_CLAIM_IDLE_MS is a whole number of milliseconds from 1 to 2147483647, not "0"/s,
+        ),
+      });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
   it.each(["SIGTERM", "SIGINT"] as const)(
     "exits 0 logging stopped when %s arrives while the floor is unreachable",
     async (signal) => {

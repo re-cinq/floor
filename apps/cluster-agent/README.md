@@ -115,6 +115,7 @@ The tests cover:
 - the two Kubernetes IO seams against a fake client (`kube/agent-resources.test.ts`, `kube/secret-writer.test.ts`)
 - the claim loop's dispatch/abort/backoff behaviour against a fake Floor client (`claim-loop.test.ts`, which also covers the liveness log's once-a-minute rate limit)
 - which finished Agents are due a failed report, that the loop posts each once under the visit's own token, and none for a visit it holds no token for (`claim-loop-ended.test.ts`, `kube/secret-reader.test.ts`)
+- that a bad loop timing stops the started agent with exit 1 and a fatal line naming the variable, before it touches the cluster (`index.test.ts`, run against the built `dist/index.js`)
 - which listed Agents `KubeLauncher.ended()` returns, and the token it reads (`kube/kube-launcher.test.ts`); the body `KubeRecipeHolder` holds (`kube/kube-recipe-holder.test.ts`)
 
 The loop's own rules, through a fake launcher, are tested in `@floor/agent-runner`, whose fakes these tests share (`@floor/agent-runner/testing`).

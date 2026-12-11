@@ -18,15 +18,16 @@ const HTTP_OK = 200;
 const MS_PER_SECOND = 1000;
 
 async function main(): Promise<void> {
-  const floor = createFloorClient({
-    url: env("FLOOR_API_URL"),
-    token: serviceToken(env("FLOOR_CLUSTER_AGENT_TOKEN")),
-  });
   const { running, sleep, stop } = createStoppable();
 
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
   const clusterId = env("FLOOR_CLUSTER_ID");
+  const timings = loopTimingsFrom(process.env);
+  const floor = createFloorClient({
+    url: env("FLOOR_API_URL"),
+    token: serviceToken(env("FLOOR_CLUSTER_AGENT_TOKEN")),
+  });
   const healthServer = startHealthServer(Number(process.env.FLOOR_HEALTH_PORT ?? "8080"));
   const { launcher, recipes, reportHeld } = kubeSide({ floor, clusterId });
 
@@ -39,7 +40,7 @@ async function main(): Promise<void> {
     tags: [...claimTags(), `cluster:${clusterId}`],
     ...registration(),
     endedVisits: endedVisits(),
-    ...loopTimingsFrom(process.env),
+    ...timings,
     running,
     sleep,
     onError,
