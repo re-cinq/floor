@@ -11,7 +11,7 @@ Note on red-bar execution in this pod: `agent-command.acceptance.test.ts`, `prot
 - [x] **claude and codex effort flags** — `agentCommand` emits `--effort <level>` right after `--model <model>` for claude, `-c model_reasoning_effort=<level>` right after `--model <model>` for codex, and omits them when unset
   `packages/agent-runner/src/agent-command.acceptance.test.ts`
 
-- [ ] **protocol model and effort validation** — `runPreviewRequest` and `runStartRequest` accept optional `model` and `effort` (`"low" | "medium" | "high"`) and reject `effort: "max"` on the `effort` field
+- [x] **protocol model and effort validation** — `runPreviewRequest` and `runStartRequest` accept optional `model` and `effort` (`"low" | "medium" | "high"`) and reject `effort: "max"` on the `effort` field
   `packages/studio/src/protocol.acceptance.test.ts`
 
 - [ ] **RunPanel Model and Effort fields** — `RunPanel` renders an empty `Model` textbox (placeholder set to the agent file's model) and an `Effort` select (`Default`, `low`, `medium`, `high`), omitting unset defaults and forwarding filled values on `run.preview` and `run.start`
@@ -23,7 +23,7 @@ Note on red-bar execution in this pod: `agent-command.acceptance.test.ts`, `prot
 ## Facets
 
 - [x] Add `effort?: "low" | "medium" | "high"` to `AgentCommandSettings` and emit `--effort <level>` (claude) or `-c model_reasoning_effort=<level>` (codex) right after `--model <model>`
-- [ ] Add `model: z.string().optional()` and `effort: z.enum(["low", "medium", "high"]).optional()` to `runPreviewRequest` and `runStartRequest` in `packages/studio/src/protocol.ts`
+- [x] Add `model: z.string().optional()` and `effort: z.enum(["low", "medium", "high"]).optional()` to `runPreviewRequest` and `runStartRequest` in `packages/studio/src/protocol.ts`
 - [ ] Resolve the effective model (non-empty request `model` over `settings.model`) and `effort` in `previewOf` / `runPreview`, adding the blocker `gemini takes no effort; clear Effort to run <model>` when vendor is `gemini` and `effort` is set
 - [ ] Extend `RunTranscript` and `writeRun` / `startAgentRun` to persist `model` and optional `effort` in `.floor-studio/runs/<run>.json` without mutating the agent file
 - [ ] Add the `Model` textbox (placeholder = agent file model) and `Effort` select (`Default`, `low`, `medium`, `high`) to `RunPanel.tsx` and wire them into `RunFields`
