@@ -182,3 +182,18 @@ describe("KubeAgentResourcesApi.agents", () => {
     ]);
   });
 });
+
+describe("KubeAgentResourcesApi.heldRecipes", () => {
+  it("reads the fallback model gemini-3.1-pro-preview from the listed AgentDefinition's spec.modelFallback", async () => {
+    const byKind = {
+      stations: [{ metadata: { name: "floor-cccccccccccc" }, spec: { agentDefRef: "floor-cccccccccccc" } }],
+      agentdefinitions: [
+        { metadata: { name: "floor-cccccccccccc" }, spec: { model: "claude-sonnet-5-5", modelFallback: "gemini-3.1-pro-preview", prompt: "Review." } },
+      ],
+    };
+
+    const [held] = await new KubeAgentResourcesApi(() => listingApi(byKind, []), "floor-agents").heldRecipes("reviewer");
+
+    expect(held.spec).toMatchObject({ model: "claude-sonnet-5-5", modelFallback: "gemini-3.1-pro-preview", prompt: "Review." });
+  });
+});
