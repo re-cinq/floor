@@ -50,3 +50,7 @@
 - [x] Instruction file (CLAUDE.md/AGENTS.md/GEMINI.md) above the cells folder refused (`instructionFileAboveOf`, wired into the handler).
 - [x] Non-git `subject.repo` refused in `preparedCheckoutOf` (not yet wired into the handler).
 - [ ] Still owed: wire checkout into handler; escaping file needs; already running; agent start; cell.json/transcript; Plan tab UI; docs.
+- [x] Need file that leaves the experiment folder refused with `task <id> need <name> leaves the experiment folder` (handler; unit test in experiment-run-cell-request.test.ts, not run here: packages are unbuilt in the pod).
+- [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.
+- [x] Need file that leaves the experiment folder refused (handler + unit test; not run here, packages are unbuilt in the pod).
+- [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.

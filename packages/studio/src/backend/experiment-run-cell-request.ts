@@ -1,15 +1,22 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { cellsOf } from "@re-cinq/floor-pipeline";
 import type { Request } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
-import { readStoredExperiment } from "./experiment-file.js";
+import { experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler } from "./requests.js";
+
+/** The first need of the task that names a file outside the experiment's folder, as a refusal text. */
+function escapingNeedOf(folder: string, task: { id: string; needs: Record<string, Partial<Record<string, string>>> }): string | undefined {
+  const escaping = Object.entries(task.needs).find(([, { file }]) => file !== undefined && relative(folder, resolve(folder, file)).startsWith(".."));
+
+  return escaping && `task ${task.id} need ${escaping[0]} leaves the experiment folder`;
+}
 
 export type ExperimentRunCellRequest = Extract<Request, { type: "experiment.run_cell" }>;
 
@@ -24,6 +31,12 @@ export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
     const name = `${task}/${arm}/rep-${replicate}`;
 
     enforce(cellsOf(experiment).some((cell) => cell.task === task && cell.arm === arm && cell.replicate === replicate), `${name} is not a cell of ${id}`);
+    const escaping = escapingNeedOf(join(experimentsDirOf(context.collectionDir), id), experiment.tasks.find((candidate) => candidate.id === task) ?? { id: task, needs: {} });
+
+    enforce(escaping === undefined, escaping ?? "");
+    const escaping = escapingNeedOf(join(experimentsDirOf(context.collectionDir), id), experiment.tasks.find((candidate) => candidate.id === task) ?? { id: task, needs: {} });
+
+    enforce(escaping === undefined, escaping ?? "");
     const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
 
     enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
