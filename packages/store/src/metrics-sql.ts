@@ -141,7 +141,7 @@ export const ESCALATION_LABELS = ["line_id", "node_id", "from_model", "to_model"
 const MODEL_ESCALATIONS = `select line_id, node_id, from_model, to_model, count(*)::text as count from (
     select ar.line_id, sr.node_id, r.body->>'model' as from_model, r.body->>'fallback' as to_model
     from station_run_records r
-    join station_runs sr on sr.id = r.station_run_id
+    join station_runs sr on sr.station_run_id = r.station_run_id
     join assembly_runs ar on ar.id = sr.assembly_run_id
     where r.kind = 'fallback'
   ) escalations
