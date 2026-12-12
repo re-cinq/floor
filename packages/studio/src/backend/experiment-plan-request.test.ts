@@ -1,0 +1,56 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { experimentPlanHandler } from "./experiment-plan-request.js";
+import { IDLE_CONTEXT } from "./requests.fixtures.js";
+
+function packWithExperiment(): string {
+  const pack = mkdtempSync(join(tmpdir(), "experiment-plan-"));
+  const { repo, sha } = subjectRepo();
+  const task = (id: string) => ({ id, start_sha: sha, needs: { repo: { git: "subject" } } });
+
+  mkdirSync(join(pack, "experiments", "alpha"), { recursive: true });
+  writeFileSync(
+    join(pack, "experiments", "alpha", "experiment.json"),
+    JSON.stringify({
+      id: "alpha",
+      line: "flow",
+      station: "work",
+      runs_on: "local",
+      subject: { repo, checks: [] },
+      tasks: [task("t-1"), task("t-2")],
+      arms: [{ model: "sonnet" }, { model: "opus", effort: "high" }],
+      replicates: 2,
+      parallel: 4,
+      budget_usd: 10,
+      judge: { model: "opus" },
+    }),
+  );
+
+  return pack;
+}
+
+function subjectRepo(): { repo: string; sha: string } {
+  const repo = mkdtempSync(join(tmpdir(), "experiment-plan-repo-"));
+
+  execFileSync("git", ["init"], { cwd: repo });
+  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-m", "init"], { cwd: repo });
+
+  return { repo, sha: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim() };
+}
+
+describe("experiment.plan", () => {
+  it("answers the 8 cells of a 2 task, 2 arm, 2 replicate experiment and writes them to plan.json", async () => {
+    const collectionDir = packWithExperiment();
+
+    const answer = await experimentPlanHandler.handle({ ...IDLE_CONTEXT, collectionDir }, { id: "r1", type: "experiment.plan", experiment_id: "alpha" });
+    const written = JSON.parse(readFileSync(join(collectionDir, "experiments", "alpha", "plan.json"), "utf8"));
+
+    expect({ answer, written }).toEqual({
+      answer: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10 } },
+      written: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10 } },
+    });
+  });
+});

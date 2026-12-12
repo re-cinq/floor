@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { Request } from "../protocol.js";
+import { experimentFileOf } from "./experiment-file.js";
 import type { Handler } from "./requests.js";
 
 export type ExperimentReadRequest = Extract<Request, { type: "experiment.read" }>;
@@ -12,7 +12,7 @@ const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const experimentReadHandler: Handler<ExperimentReadRequest> = {
   type: "experiment.read",
   handle: async ({ collectionDir }, { experiment_id: id }) => {
-    const file = join(collectionDir, "experiments", id, "experiment.json");
+    const file = experimentFileOf(collectionDir, id);
 
     enforce(SAFE_ID.test(id), `experiment id "${id}" must be letters, digits, dots, dashes and underscores`);
 
