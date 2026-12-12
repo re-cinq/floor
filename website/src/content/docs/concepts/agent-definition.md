@@ -65,7 +65,7 @@ prices:
 
 Before you do, check:
 
-- The cluster runs the ai-agent-subsystem v0.21.7 or later. An older one drops the field.
+- The cluster runs the ai-agent-subsystem v0.21.7 or later. An older one drops the field. An agent whose first model is a Gemini one needs v0.21.9, since an older one does not start the second run when the Gemini API refuses a call.
 - The cluster's `agent-secrets` holds the fallback vendor's key, such as `GEMINI_API_KEY`. The pod gets both keys.
 - The image can run the fallback vendor's CLI.
 - A fallback model that reports tokens and no cost has an entry in `prices`. Without one, the second run's cost is left out.
