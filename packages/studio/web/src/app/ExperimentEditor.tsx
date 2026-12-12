@@ -31,6 +31,8 @@ export default function ExperimentEditor({ studio, collection, experimentId }: P
     setStation(lineStations.find((node) => node.kind === "agent")?.id ?? "");
   }
 
+  if (!experiment) return null;
+
   return (
     <div>
       <SelectField label="Line" value={line} onChange={chooseLine}>
