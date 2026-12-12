@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -51,6 +51,19 @@ describe("experiment.plan", () => {
     expect({ answer, written }).toEqual({
       answer: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10 } },
       written: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10 } },
+    });
+  });
+
+  it("refuses the plan of experiment ghost, which has no folder, and creates none", async () => {
+    const collectionDir = packWithExperiment();
+
+    const refusal = await experimentPlanHandler
+      .handle({ ...IDLE_CONTEXT, collectionDir }, { id: "r1", type: "experiment.plan", experiment_id: "ghost" })
+      .then(() => "not refused", (error: Error) => error.message);
+
+    expect({ refusal, folderMade: existsSync(join(collectionDir, "experiments", "ghost")) }).toEqual({
+      refusal: 'experiment "ghost" does not exist',
+      folderMade: false,
     });
   });
 });
