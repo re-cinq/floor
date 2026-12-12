@@ -20,7 +20,7 @@
 ## Facets
 
 - [ ] Replace `experiment.cells` with `experiment.results` in `packages/studio/src/protocol.ts`, `packages/studio/src/backend/requests.ts`, `packages/studio/web/src/socket/studio-connection.ts`, and `packages/studio/web/src/app/use-experiment-cells.ts`
-- [ ] Implement `experiment.results` handler reading version folders under `cells/`, skipping unreadable `cell.json`, sorting versions newest first by `started_at`, computing `current` (or `""` when line/station left the pack) and `shown`, and refusing unknown versions
+- [x] (default case: current version's cells, versions newest first; added beside `experiment.cells`) Implement `experiment.results` handler reading version folders under `cells/`, skipping unreadable `cell.json`, sorting versions newest first by `started_at`, computing `current` (or `""` when line/station left the pack) and `shown`, and refusing unknown versions
 - [ ] Extend `experiment.list` with `station?: string` and `state?: "current" | "older"` (omitted when the experiment has no cells)
 - [ ] Add `version` to URL fragment selection in `packages/studio/web/src/socket/fragment.ts` and `Results` tab to `ExperimentTabs` with `Version` select, status line, empty state, and cells table
 - [ ] Update `packages/studio/README.md` and `docs/experiments.md` to move built parts out of "not built yet" and link each claim to the test that proves it
@@ -30,3 +30,6 @@
 - Running all cells or "Run on current version" action (#376)
 - Ranking, charts, and PDF export in the Results tab
 - Models from earlier cells in `models.list`
+
+- [ ] `experiment.results` with `version` given, an unknown version refused, current `""` after the line left the pack, a broken `cell.json` skipped: test each in `experiment-results-request.test.ts`
+- [ ] Remove `experiment.cells` once the browser reads `experiment.results`

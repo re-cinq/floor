@@ -12,7 +12,7 @@ Screen previews, with sample data: https://claude.ai/artifact/RVHzve7z7tzHaovZNz
 - **Task**: fixed inputs for the station. A task has a `start_sha`, the need values, and an optional `reference_sha`, `acceptance` test files and `expected_outcome`. Whatever an earlier station would produce is given as a fixture, so only this station runs.
 - **Arm**: one model, with an optional effort.
 - **Cell**: one task × one arm × one replicate ([validated by expands the file into one cell for each task, arm and replicate](../packages/pipeline/src/experiment.test.ts#L30)). Each cell will be one single-station run.
-- **Station version**: a short hash of the agent file, its `.extra.md` and the station's node in the line (its needs, produces and outcomes). Cells are stored under it, so two versions are never ranked together.
+- **Station version**: a short hash of the agent file, its `.extra.md` and the station's node in the line (its needs, produces and outcomes). Cells are stored under it, so two versions are never ranked together. `experiment.results` answers the version now, and the cells of the newest version that has some ([validated by shows the current version's cells, and lists its versions newest first](../packages/studio/src/backend/experiment-results-request.test.ts#L42)).
 
 ## The experiment file
 

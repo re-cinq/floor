@@ -23,7 +23,7 @@ export const experimentCellsHandler: Handler<ExperimentCellsRequest> = {
 };
 
 /** The cell result the file holds, or nothing when it is not one. */
-function storedCellOf(file: string): CellResult[] {
+export function storedCellOf(file: string): CellResult[] {
   try {
     const parsed = cellResultSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
 
