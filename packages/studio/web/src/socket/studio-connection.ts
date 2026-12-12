@@ -203,12 +203,13 @@ export class StudioConnection {
   }
 
   /** Asks for every test run the studio knows, newest first. */
-  listTests(): Promise<TestRunListings> {
-    return this.ask("test.list");
-  }
+  listTests(): Promise<TestRunListings> { return this.ask("test.list"); }
 
   /** Asks for every experiment folder of the open pack, by id. */
   listExperiments(): Promise<ExperimentListings> { return this.ask("experiment.list"); }
+
+  /** Asks for the `experiment.json` of one experiment folder. */
+  readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
 
   /** Reports a waiting visit of a test run on a person's behalf. */
   reportTest(fields: TestReportFields): Promise<unknown> {
