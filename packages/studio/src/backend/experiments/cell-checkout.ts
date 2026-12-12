@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+const SETUP_OUTPUT_TAIL = 2000;
 
 export interface PreparedCheckoutInput {
   root: string;
@@ -24,7 +25,10 @@ export async function preparedCheckoutOf({ root, experiment, task, startSha, rep
   await git("init", "-q");
   await git("fetch", "-q", repo, startSha);
   await git("checkout", "-q", "-b", `task/${task}`, "FETCH_HEAD");
-  if (setup) await run("sh", ["-c", setup], { cwd: folder, env });
+  if (setup) await run("sh", ["-c", setup], { cwd: folder, env }).catch((error: { stdout?: string; stderr?: string }) => {
+    rmSync(folder, { recursive: true, force: true });
+    throw new Error(`setup failed: ${`${error.stdout ?? ""}${error.stderr ?? ""}`.slice(-SETUP_OUTPUT_TAIL)}`);
+  });
 
   return folder;
 }
