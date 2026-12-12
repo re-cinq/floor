@@ -1,3 +1,5 @@
+import { cellsOf } from "@re-cinq/floor-pipeline";
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Request, RunLine } from "../protocol.js";
@@ -14,6 +16,7 @@ export const experimentTranscriptHandler: Handler<ExperimentTranscriptRequest> =
   type: "experiment.transcript",
   handle: async (context, { experiment_id: id, task, arm, replicate }) => {
     const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
+    enforce(cellsOf(experiment).some((cell) => cell.task === task && cell.arm === arm && cell.replicate === replicate), `${task}/${arm}/rep-${replicate} is not a cell of ${id}`);
     const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
     const file = join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "transcript.jsonl");
     const lines: RunLine[] = existsSync(file)

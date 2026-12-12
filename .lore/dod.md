@@ -73,3 +73,4 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [x] CI finding: CellTranscript rendered its region before lines loaded (test read only 'Raw'); now renders after load (no node_modules: nothing ran here).
 - [x] CI finding: fire-and-forget experiment.cells / experiment.transcript reads rejected on socket close at teardown (unhandled rejection); now caught (no node_modules: nothing ran, lint/typecheck findings were truncated in the brief).
 - [x] CI lint/typecheck findings: StudioConnection imports the request types it uses, failureReasonOf split, helper order in the run-cell handler, test param name (no node_modules: nothing ran here).
+- [x] Test gap: experiment.transcript refuses a task/arm that is not a cell (cellsOf membership), nothing run here (no node_modules).
