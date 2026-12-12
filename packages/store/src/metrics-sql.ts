@@ -138,13 +138,14 @@ const REVISITS = `select ar.line_id, sr.node_id, count(*)::text as count
 export const ESCALATION_LABELS = ["line_id", "node_id", "from_model", "to_model"];
 
 /** Visits retried on their fallback model: one `fallback` record each, naming the model that failed and the one tried next. */
-const MODEL_ESCALATIONS = `select ar.line_id, sr.node_id, r.body->>'model' as from_model, r.body->>'fallback' as to_model, count(*)::text as count
-  from station_run_records r
-  join station_runs sr on sr.id = r.station_run_id
-  join assembly_runs ar on ar.id = sr.assembly_run_id
-  where r.kind = 'fallback'
-  group by ar.line_id, sr.node_id, r.body->>'model', r.body->>'fallback'
-  order by ar.line_id collate "C", sr.node_id collate "C", (r.body->>'model') collate "C", (r.body->>'fallback') collate "C"`;
+const MODEL_ESCALATIONS = `select line_id, node_id, from_model, to_model, count(*)::text as count from (
+    select ar.line_id, sr.node_id, r.body->>'model' as from_model, r.body->>'fallback' as to_model
+    from station_run_records r
+    join station_runs sr on sr.id = r.station_run_id
+    join assembly_runs ar on ar.id = sr.assembly_run_id
+    where r.kind = 'fallback'
+  ) escalations
+  group by line_id, node_id, from_model, to_model order by ${byCodePoint(ESCALATION_LABELS)}`;
 
 const ACKED_EVENTS = `select extract(epoch from claimed_at - not_before)::float8 as seconds
   from events where acked_at is not null and claimed_at is not null`;
