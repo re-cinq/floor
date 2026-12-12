@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cellsOf, experimentSchema, planOf, shaProblemsOf, validateExperiment, writePlan } from "./experiment.js";
 
 const SHA = "a".repeat(40);
@@ -129,5 +129,46 @@ describe("shaProblemsOf", () => {
       noRepo: [`task t-0 start_sha ${real} is not in ~/no/such/repo`],
     });
     rmSync(repo, { recursive: true });
+  });
+
+  it("names only the unknown sha among 3 tasks, asking git once", () => {
+    const repo = mkdtempSync(join(tmpdir(), "subject-"));
+    const bin = mkdtempSync(join(tmpdir(), "git-counter-"));
+    const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    execFileSync(realGit, ["-C", repo, "init", "-q"]);
+    execFileSync(realGit, ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start"]);
+    const log = join(bin, "starts.log");
+    writeFileSync(join(bin, "git"), `#!/bin/sh\necho start >> ${log}\nexec ${realGit} "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
+    appendFileSync(log, "");
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+
+    const real = execFileSync(realGit, ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const unknown = "0".repeat(40);
+    const problems = shaProblemsOf(
+      experimentSchema.parse({ ...FILE, subject: { repo }, tasks: [real, real, unknown].map((sha, index) => ({ id: `t-${index}`, start_sha: sha, needs: {} })) }),
+    );
+    const starts = readFileSync(log, "utf8").trim().split("\n");
+    vi.unstubAllEnvs();
+    rmSync(repo, { recursive: true });
+    rmSync(bin, { recursive: true });
+
+    expect({ problems, gitStarts: starts.length }).toEqual({ problems: [`task t-2 start_sha ${unknown} is not in ${repo}`], gitStarts: 1 });
+  });
+
+  it("names a start_sha of two lines beside a real commit, and nothing for no tasks", () => {
+    const repo = mkdtempSync(join(tmpdir(), "subject-"));
+
+    execFileSync("git", ["-C", repo, "init", "-q"]);
+    execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start"]);
+    const head = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const twoLines = `${SHA}\n${SHA}`;
+    const checked = (shas: string[]) =>
+      shaProblemsOf(experimentSchema.parse({ ...FILE, subject: { repo }, tasks: shas.map((sha, index) => ({ id: `t-${index}`, start_sha: sha, needs: {} })) }));
+    const problems = { twoLines: checked([twoLines, head]), noTasks: checked([]) };
+
+    rmSync(repo, { recursive: true });
+
+    expect(problems).toEqual({ twoLines: [`task t-0 start_sha ${twoLines} is not in ${repo}`], noTasks: [] });
   });
 });

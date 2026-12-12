@@ -129,17 +129,29 @@ function needProblemsOf(task: Experiment["tasks"][number], stationId: string, st
 export function shaProblemsOf(experiment: Experiment): string[] {
   const { tasks, subject } = experiment;
   const repo = subject.repo.replace(/^~(?=\/|$)/, homedir());
-  const unknown = tasks.filter((task) => !commitExists(repo, task.start_sha));
+  const commits = commitsAmong(repo, new Set(tasks.map((task) => task.start_sha)));
+  const unknown = tasks.filter((task) => !commits.has(task.start_sha));
 
   return unknown.map((task) => `task ${task.id} start_sha ${task.start_sha} is not in ${subject.repo}`);
 }
 
-function commitExists(repo: string, sha: string): boolean {
-  try {
-    execFileSync("git", ["-C", repo, "cat-file", "-e", `${sha}^{commit}`], { stdio: "ignore" });
+function commitsAmong(repo: string, shas: Set<string>): Set<string> {
+  const asked = [...shas].filter((sha) => !/\s/.test(sha));
+  if (asked.length === 0) return new Set();
 
-    return true;
+  const answers = batchCheckOutput(repo, asked).split("\n");
+
+  return new Set(asked.filter((sha, index) => / commit \d+$/.test(answers[index])));
+}
+
+function batchCheckOutput(repo: string, shas: string[]): string {
+  try {
+    return execFileSync("git", ["-C", repo, "cat-file", "--batch-check"], {
+      input: shas.map((sha) => `${sha}^{commit}\n`).join(""),
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "ignore"],
+    });
   } catch {
-    return false;
+    return "";
   }
 }

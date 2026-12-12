@@ -8,7 +8,7 @@ Screen previews, with sample data: https://claude.ai/artifact/RVHzve7z7tzHaovZNz
 
 ## Terms
 
-- **Experiment**: one folder, `experiments/<id>/` in the pack, holding `experiment.json` ([validated by writes the experiment.json of a new experiment with its id](../packages/studio/src/backend/experiment-create-request.test.ts#L19)). An id already used is refused, and its `experiment.json` stays as it was ([validated by leaves the experiment.json of an id already used untouched](../packages/studio/src/backend/experiment-create-request.test.ts#L43)). The results will go in the same folder, and a station can have any number of experiments.
+- **Experiment**: one folder, `experiments/<id>/` in the pack, holding `experiment.json` ([validated by writes the experiment.json of a new experiment with its id](../packages/studio/src/backend/experiment-create-request.test.ts#L19)). An id already used is refused ([validated by refuses an id already used, naming it](../packages/studio/src/backend/experiment-create-request.test.ts#L35)), and its `experiment.json` stays as it was ([validated by leaves the experiment.json of an id already used untouched](../packages/studio/src/backend/experiment-create-request.test.ts#L43)). The results will go in the same folder, and a station can have any number of experiments.
 - **Task**: fixed inputs for the station. A task has a `start_sha`, the need values, and an optional `reference_sha`, `acceptance` test files and `expected_outcome`. Whatever an earlier station would produce is given as a fixture, so only this station runs.
 - **Arm**: one model, with an optional effort.
 - **Cell**: one task × one arm × one replicate ([validated by expands the file into one cell for each task, arm and replicate](../packages/pipeline/src/experiment.test.ts#L30)). Each cell will be one single-station run.
@@ -47,6 +47,8 @@ Not built yet: the model list will be built when the page opens, from four sourc
 
 ## What is stored
 
+Built so far: `experiment.json`, `plan.json` and `.gitignore`.
+
 ```
 experiments/<id>/
   experiment.json  plan.json  summary.json  .gitignore
@@ -57,9 +59,13 @@ experiments/<id>/
 
 Plan writes `plan.json` and a `.gitignore` that keeps `transcript.jsonl` and `diff.patch` out of git ([validated by writes plan.json and a .gitignore that keeps transcripts and diffs out of git, without touching experiment.json](../packages/pipeline/src/experiment.test.ts#L59)).
 
-`cell.json` holds the fingerprint (station version, prompt sha256, model, CLI version, start sha), the outcome, the produces found, the cost, the tokens, `wall_ms` and the turns. A cell that died from a login or a rate limit is `error` with a reason. It is never counted as failed, and it is rerun only when asked. The collection reader and `floor lint` skip `experiments/` ([validated by skips experiments/ when linting and reading a collection, including markdown, YAML, and assembly-line.yaml inside it](../packages/pipeline/src/collection/lint-directory.acceptance.test.ts#L9)).
+Not built yet: `cell.json` will hold the fingerprint (station version, prompt sha256, model, CLI version, start sha), the outcome, the produces found, the cost, the tokens, `wall_ms` and the turns. A cell that died from a login or a rate limit will be `error` with a reason. It will never count as failed, and it will be rerun only when asked.
+
+The collection reader and `floor lint` skip `experiments/` ([validated by skips experiments/ when linting and reading a collection, including markdown, YAML, and assembly-line.yaml inside it](../packages/pipeline/src/collection/lint-directory.acceptance.test.ts#L9)).
 
 ## Running on this machine
+
+**Not built yet**, except the model and effort override of step 3.
 
 1. Each cell gets its own local clone at `start_sha`, outside the pack. The clone keeps only the start commit and the task branch.
 2. The start is refused when a `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` sits above the cells folder.
@@ -77,6 +83,8 @@ After a cell ends, Studio scores it:
 
 ## Running on a cluster
 
+**Not built yet.**
+
 "Runs on" offers each cluster whose `cluster:<id>` tag claimed work on a known floor in the last 10 s. The floors are listed in `$XDG_CONFIG_HOME/floor-studio/floors.json`, as `{ name, url, token_env }`. With a cluster chosen, the model list follows that cluster's model catalog.
 
 The floor needs no change:
@@ -90,6 +98,8 @@ The floor needs no change:
 The repository must be a remote the cluster can clone. A normal remote also holds the reference commits, so the agent could find the answer there. An experiment remote that holds only the start commits avoids that.
 
 ## The report
+
+**Not built yet.**
 
 - **Ranking**: rank, success rate, judge mean, mean cost, mean time, and cost per working result (total cost divided by the cells that worked). A model with no price shows `unpriced`.
 - **Charts**: quality against cost, the score by part, the time spread across replicates, and the results per task. They are inline SVG, ported from loop-bench's `plot.js`.
