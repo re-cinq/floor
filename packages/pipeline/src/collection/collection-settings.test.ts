@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { collectionSettingsOf } from "./collection-settings.js";
+import { collectionOnDisk } from "./collection-directory.fixtures.js";
+import { collectionSettingsIn, collectionSettingsOf } from "./collection-settings.js";
 
 describe("collectionSettingsOf", () => {
   it("returns no host keys and no groups for empty text", () => {
@@ -15,5 +16,11 @@ describe("collectionSettingsOf", () => {
 
   it.each([["groups: stock\n"], ["groups: [stock, stock]\n"], ["groups: [stock, 7]\n"], ["groups: [stock/ours]\n"], ["groups: {}\n"], ["groups: [~]\n"]])("refuses the settings %j, since groups is not a list of distinct folder names", (text) => {
     expect(() => collectionSettingsOf(text)).toThrow(new Error("floor-collection.yaml: groups is a list of distinct folder names"));
+  });
+});
+
+describe("collectionSettingsIn", () => {
+  it("returns no host keys and no groups without a floor-collection.yaml", async () => {
+    await expect(collectionSettingsIn(collectionOnDisk({}))).resolves.toEqual({ hostKeys: [], groups: [] });
   });
 });

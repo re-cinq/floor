@@ -8,16 +8,16 @@
 
 ## Done when these pass
 
-- [ ] **refuses a floor-collection.yaml the process may not read, naming the file and the error** — `collectionSettingsIn(root)` rejects with an error naming `floor-collection.yaml` and `EACCES` instead of returning empty settings when the file is unreadable (`chmod 0o000`)
+- [x] **refuses a floor-collection.yaml the process may not read, naming the file and the error** — `collectionSettingsIn(root)` rejects with an error naming `floor-collection.yaml` and `EACCES` instead of returning empty settings when the file is unreadable (`chmod 0o000`)
   `packages/pipeline/src/collection/collection-settings.acceptance.test.ts`
 
-- [ ] **refuses a directory named floor-collection.yaml, naming the file and the error** — `collectionSettingsIn(root)` rejects with an error naming `floor-collection.yaml` and `EISDIR` instead of returning empty settings when `floor-collection.yaml` is a directory
+- [x] **refuses a directory named floor-collection.yaml, naming the file and the error** — `collectionSettingsIn(root)` rejects with an error naming `floor-collection.yaml` and `EISDIR` instead of returning empty settings when `floor-collection.yaml` is a directory
   `packages/pipeline/src/collection/collection-settings.acceptance.test.ts`
 
 ## Facets
 
-- [ ] Narrow the `readFile` `.catch(...)` in `collectionSettingsIn` to return `""` only when the error is `ENOENT`, and otherwise throw an `Error` (via `enforce`) naming `floor-collection.yaml` and the underlying error message
-- [ ] Add a unit test in `packages/pipeline/src/collection/collection-settings.test.ts` verifying that `collectionSettingsIn` still returns `{ hostKeys: [], groups: [] }` when `floor-collection.yaml` is missing (`ENOENT`)
+- [x] Narrow the `readFile` `.catch(...)` in `collectionSettingsIn` to return `""` only when the error is `ENOENT`, and otherwise throw an `Error` (via `enforce`) naming `floor-collection.yaml` and the underlying error message
+- [x] Add a unit test in `packages/pipeline/src/collection/collection-settings.test.ts` verifying that `collectionSettingsIn` still returns `{ hostKeys: [], groups: [] }` when `floor-collection.yaml` is missing (`ENOENT`)
 
 ## Out of scope
 
