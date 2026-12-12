@@ -2,154 +2,206 @@ import { execFile as execFileCallback } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { cellsOf } from "@re-cinq/floor-pipeline";
+import { armKeyOf, type Experiment } from "@re-cinq/floor-pipeline";
 import type { CellResult, Effort, Request, RunLine } from "../protocol.js";
-import { startAgentRun } from "./agent-run.js";
+import { startAgentRun, type AgentRun } from "./agent-run.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
-import { cellCheckoutOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
+import { cellCheckoutFolderOf, cellCheckoutOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { cellResultOf } from "./experiments/cell-result.js";
 import { stationVersionOf } from "./experiments/station-version.js";
-import type { Handler } from "./requests.js";
-import { previewOf } from "./run-preview-request.js";
+import type { Handler, StudioContext } from "./requests.js";
+import { previewOf, type PreviewedNode } from "./run-preview-request.js";
 
 const execFile = promisify(execFileCallback);
 
 const PACK_HASH_LENGTH = 12;
+const CLI_VERSION_TIMEOUT_MS = 10_000;
 
 const running = new Set<string>();
 
 export type ExperimentRunCellRequest = Extract<Request, { type: "experiment.run_cell" }>;
 
+type Task = Experiment["tasks"][number];
+type Need = Partial<Record<"file" | "value" | "git", string>>;
+
+/** One cell that may run: what the experiment says of it, and where its results and its checkout go. */
+interface PlannedCell {
+  name: string;
+  experiment: Experiment;
+  task: Task;
+  arm: Experiment["arms"][number];
+  replicate: number;
+  permission: CellResult["permission"];
+  version: string;
+  experimentFolder: string;
+  resultFolder: string;
+}
+
 /** Runs one cell: refuses one that cannot run, else starts the agent in its own checkout and answers with its run. */
 export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
   type: "experiment.run_cell",
   handle: async (context, request) => {
-    const { experiment_id: id, task, arm, replicate, permission } = request;
-    const { experiment, version, name } = await checkedCell(context, request);
-    const key = join(context.collectionDir, id, version, name);
+    const cell = await plannedCellOf(context, request);
 
-    enforce(!running.has(key), `${name} is already running`);
-    running.add(key);
+    enforce(!running.has(cell.resultFolder), `${cell.name} is already running`);
+    running.add(cell.resultFolder);
 
     try {
-      const checkout = await prepared(context, { id, task, arm, replicate, version, experiment });
-      const started = await startedCell(context, { experiment, id, task, arm, replicate, permission, version, checkout });
+      const { run, stored } = await startCell(context, cell);
 
-      void started.finished.finally(() => running.delete(key));
+      void stored
+        .catch((cause: Error) => context.warn(`the results of ${cell.name} were not written: ${cause.message}`))
+        .finally(() => running.delete(cell.resultFolder));
 
-      return { run: started.run };
+      return { run };
     } catch (error) {
-      running.delete(key);
+      running.delete(cell.resultFolder);
       throw error;
     }
   },
 };
 
-type Context = Parameters<Handler<ExperimentRunCellRequest>["handle"]>[0];
+async function plannedCellOf(context: StudioContext, request: ExperimentRunCellRequest): Promise<PlannedCell> {
+  const { experiment_id: id, replicate, permission } = request;
+  const experiment = await soundExperimentOf(context, id);
 
-/** Refuses a cell that cannot run, else answers with the stored experiment and the station version its result belongs to. */
-async function checkedCell(context: Context, request: ExperimentRunCellRequest): Promise<{ experiment: ReturnType<typeof parsedExperiment>; version: string; name: string }> {
-  const { experiment_id: id, task, arm, replicate } = request;
+  enforceCellSegment("task", request.task);
+  enforceCellSegment("arm", request.arm);
+  const name = `${request.task}/${request.arm}/rep-${replicate}`;
+  const task = experiment.tasks.find((candidate) => candidate.id === request.task);
+  const arm = experiment.arms.find((candidate) => armKeyOf(candidate) === request.arm);
+
+  enforce(task && arm && isReplicateOf(experiment, replicate), `${name} is not a cell of ${id}`);
+  const experimentFolder = join(experimentsDirOf(context.collectionDir), id);
+
+  enforceNeedsInside(experimentFolder, task);
+  const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
+  const resultFolder = cellFolderOf(context.collectionDir, id, version, { task: task.id, arm: request.arm, replicate });
+
+  enforce(!existsSync(join(resultFolder, "cell.json")), `${name} already has a result`);
+
+  return { name, experiment, task, arm, replicate, permission, version, experimentFolder, resultFolder };
+}
+
+async function soundExperimentOf(context: StudioContext, id: string): Promise<Experiment> {
   const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
   const problems = await problemsOf(context, experiment);
 
   enforce(problems.length === 0, problems.join("; "));
-  enforceCellSegment("task", task);
-  enforceCellSegment("arm", arm);
-  const name = `${task}/${arm}/rep-${replicate}`;
 
-  enforce(cellsOf(experiment).some((cell) => cell.task === task && cell.arm === arm && cell.replicate === replicate), `${name} is not a cell of ${id}`);
-  const escaping = escapingNeedOf(join(experimentsDirOf(context.collectionDir), id), findTask(experiment.tasks, task));
-
-  enforce(escaping === undefined, escaping ?? "");
-  const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
-
-  enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
-
-  return { experiment, version, name };
+  return experiment;
 }
 
-/** The first need of the task that names a file outside the experiment's folder, as a refusal text. */
-function escapingNeedOf(folder: string, task: { id: string; needs: Record<string, Partial<Record<string, string>>> }): string | undefined {
-  const escaping = Object.entries(task.needs).find(([, { file }]) => file !== undefined && relative(folder, resolve(folder, file)).startsWith(".."));
-
-  return escaping && `task ${task.id} need ${escaping[0]} leaves the experiment folder`;
+function isReplicateOf({ replicates }: Experiment, replicate: number): boolean {
+  return Number.isInteger(replicate) && replicate >= 1 && replicate <= replicates;
 }
 
-function findTask<T extends { id: string }>(tasks: T[], id: string): T {
-  return tasks.find((candidate) => candidate.id === id) ?? ({ id, needs: {}, start_sha: "" } as unknown as T);
+function enforceNeedsInside(folder: string, task: Task): void {
+  const escaping = needsOf(task).find(([, { file }]) => file !== undefined && leaves(folder, file));
+
+  enforce(!escaping, `task ${task.id} need ${escaping?.[0]} leaves the experiment folder`);
+}
+
+function needsOf({ needs }: Task): [string, Need][] {
+  return Object.entries(needs);
+}
+
+function leaves(folder: string, file: string): boolean {
+  const [first] = relative(folder, resolve(folder, file)).split(sep);
+
+  return first === "..";
+}
+
+/** The agent's run, and `stored`, which settles once the cell's results are on disk and sent to the pages. */
+async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ run: string; stored: Promise<void> }> {
+  const checkout = await checkoutOf(context, cell);
+  const folder = cellRunFolderOf(checkout);
+  const previewed = await previewOf(await context.readCollection(), {
+    line: cell.experiment.line,
+    node: cell.experiment.station,
+    fixture: fixtureOf(cell, checkout),
+    folder,
+    permission: cell.permission,
+    model: cell.arm.model,
+    effort: effortOf(cell.arm.effort),
+  }, context.launcherNameFor);
+  const cliVersion = await cliVersionOf(previewed.preview, envOf(context));
+  const startedAt = new Date();
+  const agent = await startAgentRun(context, previewed, { node: cell.experiment.station, folder });
+
+  return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt }) };
 }
 
 interface StartedCell {
-  run: string;
-  finished: Promise<void>;
+  cell: PlannedCell;
+  agent: AgentRun;
+  previewed: PreviewedNode;
+  cliVersion: string;
+  startedAt: Date;
 }
 
-interface CellInput {
-  experiment: ReturnType<typeof parsedExperiment>;
-  id: string;
-  task: string;
-  arm: string;
-  replicate: number;
-  permission: CellResult["permission"];
-  version: string;
-  checkout: { folder: string; startSha: string };
-}
-
-async function startedCell(context: Context, input: CellInput): Promise<StartedCell> {
-  const { experiment, id, task, arm, replicate, permission, version, checkout } = input;
-  const { needs } = findTask(experiment.tasks, task);
-  const armSpec = experiment.arms.find((candidate) => (candidate.effort ? `${candidate.model}-${candidate.effort}` : candidate.model) === arm);
-  const folder = `${checkout.folder}.run`;
-  const previewed = await previewOf(await context.readCollection(), {
-    line: experiment.line,
-    node: experiment.station,
-    fixture: fixtureOf(join(experimentsDirOf(context.collectionDir), id), needs, checkout.folder),
-    folder,
-    permission,
-    model: armSpec?.model,
-    effort: effortOf(armSpec?.effort),
-  }, context.launcherNameFor);
-  const { command, prompt } = previewed.preview;
-  const { runs } = context;
-  const env = { ...process.env, ...context.runEnv };
-  const startedAt = new Date();
-  const agent = await startAgentRun(context, previewed, { node: experiment.station, folder });
-  const cell = { task, arm, replicate, permission, fingerprint: { station_version: version, prompt_sha256: createHash("sha256").update(prompt).digest("hex"), model: previewed.model, ...(previewed.effort ? { effort: previewed.effort } : {}), cli_version: await cliVersionOf(command[0], env), start_sha: checkout.startSha } };
-  const finished = agent.ended.then(async (ending) => {
-    const lines = runs.get(agent.run)?.lines ?? [];
-    const result = cellResultOf({ cell, ending, lines, outcomes: previewed.station.outcomes, wallMs: Date.now() - startedAt.getTime(), startedAt: startedAt.toISOString() });
-
-    writeCell(cellFolderOf(context.collectionDir, id, version, cell), result, lines);
-    context.broadcast({ type: "experiment.cell", experiment_id: id, cell: result });
+async function storeCell(context: StudioContext, started: StartedCell): Promise<void> {
+  const { cell, agent, previewed, startedAt } = started;
+  const ending = await agent.ended;
+  const record = context.runs.get(agent.run);
+  const lines = record?.lines ?? [];
+  const { task, arm, replicate, permission } = cell;
+  const result = cellResultOf({
+    cell: { task: task.id, arm: armKeyOf(arm), replicate, permission, fingerprint: fingerprintOf(started) },
+    ending,
+    lines,
+    outcomes: previewed.station.outcomes,
+    wallMs: Date.now() - startedAt.getTime(),
+    startedAt: startedAt.toISOString(),
   });
 
-  return { run: agent.run, finished };
+  writeCell(cell.resultFolder, result, lines);
+  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
+}
+
+function fingerprintOf({ cell, previewed, cliVersion }: StartedCell): CellResult["fingerprint"] {
+  return {
+    station_version: cell.version,
+    prompt_sha256: createHash("sha256").update(previewed.preview.prompt).digest("hex"),
+    model: previewed.model,
+    ...(previewed.effort ? { effort: previewed.effort } : {}),
+    cli_version: cliVersion,
+    start_sha: cell.task.start_sha,
+  };
+}
+
+/** The environment the agent gets, so that git, the setup and the version asked for see the same tools. */
+function envOf(context: StudioContext): NodeJS.ProcessEnv {
+  return { ...process.env, ...context.runEnv };
 }
 
 function effortOf(effort: string | undefined): Effort | undefined {
   return effort === "low" || effort === "medium" || effort === "high" ? effort : undefined;
 }
 
-function fixtureOf(experimentFolder: string, needs: Record<string, Partial<Record<string, string>>>, checkout: string): Record<string, string> {
-  const entries = Object.entries(needs).map(([name, { file, value, git }]): [string, string] => [name, file === undefined ? (git === undefined ? (value ?? "") : checkout) : resolve(experimentFolder, file)]);
+function fixtureOf({ task, experimentFolder }: PlannedCell, checkout: string): Record<string, string> {
+  const filled = needsOf(task).map(([name, { file, value = "", git }]): [string, string] => {
+    if (file !== undefined) return [name, resolve(experimentFolder, file)];
 
-  return Object.fromEntries(entries);
+    return [name, git === undefined ? value : checkout];
+  });
+
+  return Object.fromEntries(filled);
 }
 
-async function cliVersionOf(command: string | undefined, env: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await execFile(command ?? "", ["--version"], { env }).catch(() => ({ stdout: "" }));
-
+async function cliVersionOf({ command: [program = ""] }: PreviewedNode["preview"], env: NodeJS.ProcessEnv): Promise<string> {
+  const { stdout } = await execFile(program, ["--version"], { env, timeout: CLI_VERSION_TIMEOUT_MS }).catch(() => ({ stdout: "" }));
   const [first = ""] = stdout.split("\n");
 
   return first.trim();
 }
 
+/** `cell.json` comes last and whole: a cell that has one is finished. */
 function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {
   const transcript = lines.filter(({ stream }) => stream === "stdout").map(({ text }) => `${text}\n`).join("");
 
@@ -159,28 +211,13 @@ function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {
   renameSync(join(folder, "cell.json.tmp"), join(folder, "cell.json"));
 }
 
-async function prepared(
-  context: Parameters<Handler<ExperimentRunCellRequest>["handle"]>[0],
-  { id, task, arm, replicate, version, experiment }: { id: string; task: string; arm: string; replicate: number; version: string; experiment: ReturnType<typeof parsedExperiment> },
-): Promise<{ folder: string; startSha: string }> {
-  const cellsRoot = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "floor-studio", "cells");
-  const above = instructionFileAboveOf(cellsRoot);
+function checkoutOf(context: StudioContext, { experiment, task, arm, replicate, version }: PlannedCell): Promise<string> {
+  const pack = createHash("sha256").update(realpathSync(context.collectionDir)).digest("hex").slice(0, PACK_HASH_LENGTH);
+  const root = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "floor-studio", "cells", pack);
+  const place = { root, experiment: experiment.id, version, task: task.id, arm: armKeyOf(arm), replicate };
+  const above = instructionFileAboveOf(cellCheckoutFolderOf(place));
 
   enforce(above === undefined, `${above} sits above the cells folder, and the agent would read it`);
-  const { start_sha: startSha } = findTask(experiment.tasks, task);
 
-  const folder = await cellCheckoutOf({
-    root: join(cellsRoot, createHash("sha256").update(realpathSync(context.collectionDir)).digest("hex").slice(0, PACK_HASH_LENGTH)),
-    experiment: id,
-    task,
-    startSha,
-    repo: experiment.subject.repo,
-    setup: experiment.subject.setup,
-    env: process.env,
-    version,
-    arm,
-    replicate,
-  });
-
-  return { folder, startSha };
+  return cellCheckoutOf({ ...place, startSha: task.start_sha, repo: experiment.subject.repo, setup: experiment.subject.setup, env: envOf(context) });
 }

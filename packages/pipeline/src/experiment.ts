@@ -37,13 +37,18 @@ export type Experiment = z.infer<typeof experimentSchema>;
 
 export interface Cell {
   task: string;
-  /** The arm's model, followed by `-<effort>` when it has one. */
+  /** The arm's `armKeyOf`. */
   arm: string;
   replicate: number;
 }
 
+/** The arm's model, followed by `-<effort>` when it has one. */
+export function armKeyOf({ model, effort }: Experiment["arms"][number]): string {
+  return effort ? `${model}-${effort}` : model;
+}
+
 export function cellsOf(experiment: Experiment): Cell[] {
-  const arms = experiment.arms.map((arm) => (arm.effort ? `${arm.model}-${arm.effort}` : arm.model));
+  const arms = experiment.arms.map(armKeyOf);
   const replicates = Array.from(new Array(Math.max(0, experiment.replicates)).keys(), (index) => index + 1);
 
   return experiment.tasks.flatMap((task) => arms.flatMap((arm) => replicates.map((replicate) => ({ task: task.id, arm, replicate }))));

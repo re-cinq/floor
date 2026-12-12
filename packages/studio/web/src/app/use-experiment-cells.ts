@@ -1,46 +1,59 @@
 import { useEffect, useState } from "react";
-import type { CellResult } from "@protocol";
+import type { CellResult, CollectionView } from "@protocol";
+import type { Permission } from "./PermissionChoice";
 import type { StudioConnection } from "@/socket/studio-connection";
 
 export type CellKey = { task: string; arm: string; replicate: number };
-export type Permission = CellResult["permission"];
+export type ExperimentCells = ReturnType<typeof useExperimentCells>;
+
+type Results = Partial<Record<string, CellResult>>;
 
 export const cellKeyOf = ({ task, arm, replicate }: CellKey) => `${task}/${arm}/rep-${replicate}`;
 
-/** The state a row shows: what the cell ended as, else running while its request is out, else not run. */
-export function stateOf(result: CellResult | undefined, status: "running" | "idle"): string {
-  if (result) return result.state === "done" ? `done: ${result.outcome ?? ""}` : `error: ${result.reason ?? ""}`;
-
-  return status === "running" ? "running" : "not run";
+interface ExperimentStamp {
+  collection: CollectionView;
+  saves: number;
 }
 
-/** The results of an experiment's cells, kept current by the cells that finish, and the means to start one. */
-export function useExperimentCells(studio: StudioConnection, experimentId: string) {
-  const [results, setResults] = useState<Partial<Record<string, CellResult>>>({});
+/** The results of an experiment's cells, kept current by the cells that finish, and the means to start one. A save or a change of the collection can change the station's version, so either asks for the results again. */
+export function useExperimentCells(studio: StudioConnection, experimentId: string, stamp: ExperimentStamp) {
+  const [results, setResults] = useState<Results>({});
   const [running, setRunning] = useState<string[]>([]);
   const [refusal, setRefusal] = useState<string>();
+  const stopped = (key: string) => setRunning((before) => before.filter((other) => other !== key));
 
-  useEffect(() => {
-    let current = true;
-    const keep = (cell: CellResult) => setResults((before) => ({ ...before, [cellKeyOf(cell)]: cell }));
-    const stop = studio.onExperimentCell((frame) => frame.experiment_id === experimentId && keep(frame.cell));
+  useEffect(
+    () =>
+      studio.onExperimentCell(({ experiment_id: id, cell }) => {
+        if (id !== experimentId) return;
+        setResults((before) => ({ ...before, [cellKeyOf(cell)]: cell }));
+        stopped(cellKeyOf(cell));
+      }),
+    [studio, experimentId],
+  );
 
-    void studio.experimentCells(experimentId).then((cells) => current && cells.forEach(keep), () => undefined);
-
-    return () => {
-      current = false;
-      stop();
-    };
-  }, [studio, experimentId]);
+  useStoredResults(studio, experimentId, stamp, setResults);
 
   const run = (cell: CellKey, permission: Permission) => {
     setRefusal(undefined);
     setRunning((before) => [...before, cellKeyOf(cell)]);
     studio.runExperimentCell({ experimentId, ...cell, permission }).catch((error: Error) => {
-      setRunning((before) => before.filter((key) => key !== cellKeyOf(cell)));
+      stopped(cellKeyOf(cell));
       setRefusal(error.message);
     });
   };
 
   return { results, running, refusal, run };
+}
+
+function useStoredResults(studio: StudioConnection, experimentId: string, { collection, saves }: ExperimentStamp, onRead: (results: Results) => void) {
+  useEffect(() => {
+    let current = true;
+
+    void studio.experimentCells(experimentId).then((cells) => current && onRead(Object.fromEntries(cells.map((cell) => [cellKeyOf(cell), cell]))), () => undefined);
+
+    return () => {
+      current = false;
+    };
+  }, [studio, experimentId, collection, saves, onRead]);
 }

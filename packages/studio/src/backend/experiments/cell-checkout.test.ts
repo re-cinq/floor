@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { cellCheckoutOf, instructionFileAboveOf, preparedCheckoutOf } from "./cell-checkout.js";
+import { cellCheckoutOf, instructionFileAboveOf, preparedCheckoutOf, type PreparedCheckoutInput } from "./cell-checkout.js";
 
 const scratches: string[] = [];
 
@@ -27,6 +27,15 @@ function createSubjectRepo(): { repo: string; startSha: string; laterSha: string
   const startSha = commit("seed.txt");
 
   return { repo, startSha, laterSha: commit("later.txt") };
+}
+
+function checkoutInput(): PreparedCheckoutInput {
+  const { repo, startSha } = createSubjectRepo();
+  const root = mkdtempSync(join(tmpdir(), "studio-prepared-"));
+
+  scratches.push(root);
+
+  return { root, experiment: "alpha", task: "t-1", startSha, repo, env: process.env };
 }
 
 afterEach(() => {
@@ -62,16 +71,30 @@ describe("preparedCheckoutOf", () => {
     expect({ message: failure, length: (failure as string).length, left: existsSync(join(root, "alpha", "prepared", `t-1-${startSha}`)) }).toEqual({ message: expect.stringMatching(/^setup failed: x*\nboom\n$/), length: "setup failed: ".length + 2000, left: false });
   });
 
-  it("runs setup once for a task and start commit however many cells ask for the checkout", async () => {
-    const { repo, startSha } = createSubjectRepo();
-    const root = mkdtempSync(join(tmpdir(), "studio-prepared-"));
-    const input = { root, experiment: "alpha", task: "t-1", startSha, repo, setup: "echo run >> .setup-count", env: process.env };
+  it.each([
+    { when: "one after the other", setup: "echo run >> .setup-count", ask: async (input: PreparedCheckoutInput) => [await preparedCheckoutOf(input), await preparedCheckoutOf(input)] },
+    { when: "together", setup: "sleep 0.2; echo run >> .setup-count", ask: (input: PreparedCheckoutInput) => Promise.all([preparedCheckoutOf(input), preparedCheckoutOf(input)]) },
+  ])("answers one folder and runs setup once for two cells that ask $when", async ({ setup, ask }) => {
+    const [first = "", second] = await ask({ ...checkoutInput(), setup });
 
-    scratches.push(root);
-    const first = await preparedCheckoutOf(input);
-    const second = await preparedCheckoutOf(input);
+    expect({ same: second === first, setups: readFileSync(join(first, ".setup-count"), "utf8") }).toEqual({ same: true, setups: "run\n" });
+  });
 
-    expect({ same: second === first, runs: readFileSync(join(first, ".setup-count"), "utf8").match(/run/g)?.length }).toEqual({ same: true, runs: 1 });
+  it("rejects a start commit the repo does not have and leaves nothing in the prepared folder", async () => {
+    const input = { ...checkoutInput(), startSha: "0".repeat(40) };
+    const outcome = await preparedCheckoutOf(input).catch(() => "rejected");
+
+    expect({ outcome, left: readdirSync(join(input.root, "alpha", "prepared")) }).toEqual({ outcome: "rejected", left: [] });
+  });
+
+  it("makes the checkout again when Studio was stopped while it made the first one", async () => {
+    const input = checkoutInput();
+    const draft = join(input.root, "alpha", "prepared", `t-1-${input.startSha}.draft`);
+
+    mkdirSync(draft, { recursive: true });
+    writeFileSync(join(draft, "half.txt"), "half");
+
+    expect(readdirSync(await preparedCheckoutOf(input)).toSorted()).toEqual([".git", "seed.txt"]);
   });
 });
 
@@ -102,6 +125,28 @@ describe("cellCheckoutOf", () => {
       setup: readFileSync(join(cell, ".setup-ok"), "utf8").trim(),
       prepared: existsSync(join(root, "alpha", "prepared", `t-1-${startSha}`, ".setup-ok")),
     }).toEqual({ folder: join(root, "alpha", "v1", "t-1", "haiku", "rep-2"), head: startSha, branch: "task/t-1", setup: "ok", prepared: true });
+  });
+});
+
+describe("cellCheckoutOf for a cell folder", () => {
+  it("leaves neither the file in the checkout nor the run folder of an interrupted run", async () => {
+    const input = checkoutInput();
+    const folder = join(input.root, "alpha", "v1", "t-1", "haiku", "rep-1");
+
+    for (const left of [folder, `${folder}.run`]) {
+      mkdirSync(left, { recursive: true });
+      writeFileSync(join(left, "stale.txt"), "stale");
+    }
+
+    await cellCheckoutOf({ ...input, version: "v1", arm: "haiku", replicate: 1 });
+
+    expect({ stale: existsSync(join(folder, "stale.txt")), runFolder: existsSync(`${folder}.run`) }).toEqual({ stale: false, runFolder: false });
+  });
+
+  it("keeps a relative link that setup made pointing inside the cell's own checkout", async () => {
+    const cell = await cellCheckoutOf({ ...checkoutInput(), setup: "ln -s seed.txt linked.txt", version: "v1", arm: "haiku", replicate: 1 });
+
+    expect(readlinkSync(join(cell, "linked.txt"))).toBe("seed.txt");
   });
 });
 

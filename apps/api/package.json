@@ -11,6 +11,10 @@
       "types": "./dist/embed.d.ts",
       "default": "./dist/embed.js"
     },
+    "./sink-event": {
+      "types": "./dist/engine/sink-event.d.ts",
+      "default": "./dist/engine/sink-event.js"
+    },
     "./schemas": {
       "types": "./dist/schemas.d.ts",
       "default": "./dist/schemas.js"

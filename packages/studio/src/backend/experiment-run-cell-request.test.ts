@@ -1,12 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CellResult } from "../protocol.js";
 import { experimentCellsHandler } from "./experiment-cells-request.js";
 import { experimentRunCellHandler } from "./experiment-run-cell-request.js";
 import { experimentTranscriptHandler } from "./experiment-transcript-request.js";
 import { collectionView } from "./collection-view.js";
-import { cellCollectionFiles, createSubjectRepo, experimentSpec, packHashOf, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
+import { cellCollectionFiles, createSubjectRepo, experimentSpec, isolatedCellEnv, NEWLINE, packHashOf, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
@@ -248,5 +249,84 @@ describe("experiment.run_cell refuses a cell that already has a result, whatever
       stored,
       cache: [],
     });
+  });
+});
+
+const OK_CLAUDE = ["#!/bin/sh", 'if [ "$1" = "--version" ]; then echo "2.1.0"; exit 0; fi', `printf '%s\\n' '{"type":"result","result":"Done.\\nLORE_NODE_RESULT: success"}'`, ""].join(NEWLINE);
+
+function startableCell() {
+  const scratches: string[] = [];
+  const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+  const { repo, startSha } = createSubjectRepo(scratches);
+  const env = isolatedCellEnv(scratches, OK_CLAUDE);
+
+  writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha));
+
+  return { collectionDir, repo, startSha, env, runner: runnerOf(collectionDir, env.runEnv) };
+}
+
+function runnerOf(collectionDir: string, runEnv: Record<string, string>) {
+  const cells: CellResult[] = [];
+  const warnings: string[] = [];
+
+  const broadcast = (message: { type: string; cell?: CellResult }) => {
+    if (message.type === "experiment.cell" && message.cell) cells.push(message.cell);
+  };
+
+  const context = { ...contextOf(collectionDir), runEnv, broadcast, warn: (text: string) => warnings.push(text) };
+  const start = () => experimentRunCellHandler.handle(context, REQUEST).then(
+    () => "started",
+    (error: Error) => error.message,
+  );
+
+  return { cells, warnings, start };
+}
+
+describe("experiment.run_cell starts a cell", () => {
+  it("starts a cell whose need file is named ..notes.md inside the experiment folder", async () => {
+    const { collectionDir, repo, startSha, runner } = startableCell();
+    const tasks = [{ id: "t-1", start_sha: startSha, needs: { ticket: { file: "..notes.md" }, repo: { git: "subject" }, note: { value: "hello" } } }];
+
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { tasks }));
+    writeFileSync(join(collectionDir, "experiments", "alpha", "..notes.md"), "notes");
+
+    const answer = await runner.start();
+
+    await vi.waitUntil(() => runner.cells.length === 1);
+
+    expect(answer).toBe("started");
+  });
+
+  it("runs setup with a tool that is only on the run environment PATH", async () => {
+    const { collectionDir, repo, startSha, env, runner } = startableCell();
+
+    writeFileSync(join(env.scratch, "bin", "subject-tool"), "#!/bin/sh\ntouch .tool-ran\n", { mode: 0o755 });
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { subject: { repo, setup: "subject-tool", checks: [] } }));
+    const answer = await runner.start();
+    const prepared = join(env.cacheDir, "floor-studio", "cells", packHashOf(collectionDir), "alpha", "prepared", `t-1-${startSha}`);
+
+    expect({ answer, toolRan: existsSync(join(prepared, ".tool-ran")) }).toEqual({ answer: "started", toolRan: true });
+  });
+});
+
+describe("experiment.run_cell when the cell's results cannot be written", () => {
+  it("warns naming the cell and the cause, raises no unhandled rejection, and starts again once the obstacle is gone", async () => {
+    const { collectionDir, runner } = startableCell();
+    const cellsFolder = join(collectionDir, "experiments", "alpha", "cells");
+    const unhandled: unknown[] = [];
+    const collect = (reason: unknown) => unhandled.push(reason);
+
+    process.on("unhandledRejection", collect);
+    writeFileSync(cellsFolder, "in the way");
+    await runner.start();
+    await vi.waitUntil(() => runner.warnings.length === 1, { timeout: 3000 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    process.off("unhandledRejection", collect);
+    rmSync(cellsFolder);
+    const again = await runner.start();
+
+    await vi.waitUntil(() => runner.cells.length === 1);
+
+    expect({ warnings: runner.warnings, unhandled, again }).toEqual({ warnings: [expect.stringMatching(/t-1\/claude-haiku-5-5\/rep-1.*(ENOTDIR|EEXIST)/)], unhandled: [], again: "started" });
   });
 });

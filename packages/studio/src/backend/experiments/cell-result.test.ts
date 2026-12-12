@@ -26,4 +26,26 @@ describe("cellResultOf", () => {
   ])("is an error whose reason is %s", (source, ending, lines, reason) => {
     expect(cellResultOf({ ...base, ending, lines })).toMatchObject({ state: "error", reason });
   });
+
+  it("counts what the cache read as input for a codex transcript and gives no cost", () => {
+    const lines = [
+      { type: "item.completed", item: { id: "item_2", type: "agent_message", text: "Done.\n\nLORE_NODE_RESULT: success" } },
+      { type: "turn.completed", usage: { input_tokens: 45407, cached_input_tokens: 29696, output_tokens: 64 } },
+    ].map((event) => stdout(JSON.stringify(event)));
+    const { state, outcome, tokens, ...rest } = cellResultOf({ ...base, ending: done, lines });
+
+    expect({ state, outcome, tokens, costed: "cost_usd" in rest }).toEqual({ state: "done", outcome: "success", tokens: { input: 45407, output: 64 }, costed: false });
+  });
+
+  it("adds the cache read and creation tokens to the input for a claude result", () => {
+    const usage = { input_tokens: 10, cache_read_input_tokens: 200, cache_creation_input_tokens: 30, output_tokens: 5 };
+
+    expect(cellResultOf({ ...base, ending: done, lines: [stated({ usage })] })).toMatchObject({ tokens: { input: 240, output: 5 } });
+  });
+
+  it("is an error with the start failure as reason when the agent could not start", () => {
+    const ending = { exitCode: null, error: "could not start claude: spawn claude ENOENT" };
+
+    expect(cellResultOf({ ...base, ending, lines: [] })).toMatchObject({ state: "error", reason: "could not start claude: spawn claude ENOENT" });
+  });
 });

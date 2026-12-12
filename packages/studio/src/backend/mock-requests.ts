@@ -11,7 +11,7 @@ import { harnessOn, type Harness } from "../run/harness.js";
 import { mockAnswerOf, type MockAnswer } from "../run/mock-answer.js";
 import { mockCommandOf } from "../run/mock-command.js";
 import { mockPromptOf } from "../run/mock-prompt.js";
-import { lastResultLine } from "../run/result-line.js";
+import { runEndOf } from "../run/run-end.js";
 import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import type { VisitState } from "../test-run/test-visit.js";
 import { enforceVisitIn, type TestRunState } from "../test-run/test-run-state.js";
@@ -101,12 +101,11 @@ function stderrOf(lines: RunLine[]): string {
 }
 
 function claudeReplyIn(lines: RunLine[]): string {
-  const resultLine = lastResultLine(lines);
+  const answer = runEndOf(lines)?.answer;
 
-  enforce(resultLine, "claude gave no reply");
-  enforce(resultLine.result !== undefined, "claude gave no reply");
+  enforce(answer !== undefined, "claude gave no reply");
 
-  return resultLine.result;
+  return answer;
 }
 
 async function codexReplyIn(replyFile: string): Promise<string> {
