@@ -27,6 +27,10 @@ async function openExperiment(id: string): Promise<void> {
   await userEvent.click(await screen.findByText(id));
 }
 
+async function problemsText(): Promise<string | null> {
+  return (await screen.findByRole("list", { name: "Problems" })).textContent;
+}
+
 function optionDisabled(combobox: HTMLElement, optionName: string): boolean {
   const option = within(combobox).getByRole("option", { name: optionName }) as HTMLOptionElement;
 
@@ -206,7 +210,7 @@ describe("App experiments file and plan", () => {
 
     await userEvent.selectOptions(await screen.findByRole("combobox", { name: /station/i }), "polish");
 
-    expect(await screen.findByText(/ticket|draft/i, { selector: "[role='alert'], [aria-invalid], .error, p" })).toBeTruthy();
+    expect(await problemsText()).toMatch(/which station polish (requires|does not declare)/);
   });
 
   it("validates a start_sha that is not in the subject git repository", async () => {
@@ -219,7 +223,7 @@ describe("App experiments file and plan", () => {
     });
     await openExperiment("bad-sha");
 
-    expect(await screen.findByText(/sha|commit/i)).toBeTruthy();
+    expect(await problemsText()).toMatch(/start_sha 0{40} is not in/);
   });
 
   it("validates undeclared needs and missing required needs", async () => {
@@ -232,7 +236,7 @@ describe("App experiments file and plan", () => {
     });
     await openExperiment("bad-needs");
 
-    expect(await screen.findByText(/undeclared|not declared|ghost|missing.*ticket|ticket.*missing/i)).toBeTruthy();
+    expect(await problemsText()).toMatch(/undeclared|not declared|ghost|missing.*ticket|ticket.*missing/i);
   });
 
   it("validates zero replicates", async () => {
@@ -241,7 +245,7 @@ describe("App experiments file and plan", () => {
     });
     await openExperiment("zero-reps");
 
-    expect(await screen.findByText(/replicate/i)).toBeTruthy();
+    expect(await problemsText()).toMatch(/replicate/i);
   });
 
   it("validates duplicate task ids", async () => {
@@ -257,6 +261,6 @@ describe("App experiments file and plan", () => {
     });
     await openExperiment("dup-tasks");
 
-    expect(await screen.findByText(/duplicate/i)).toBeTruthy();
+    expect(await problemsText()).toMatch(/task id t-1 is used twice/);
   });
 });

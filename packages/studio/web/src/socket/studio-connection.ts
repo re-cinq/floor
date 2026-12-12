@@ -211,6 +211,9 @@ export class StudioConnection {
   /** Asks for the `experiment.json` of one experiment folder. */
   readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
 
+  /** Asks what is wrong with an experiment as edited. */
+  validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
+
   /** Reports a waiting visit of a test run on a person's behalf. */
   reportTest(fields: TestReportFields): Promise<unknown> {
     return this.request("test.report", fields);

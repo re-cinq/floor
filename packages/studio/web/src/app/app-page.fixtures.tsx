@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,10 +23,12 @@ export const running: Studio[] = [];
 const TOKEN_BYTES = 16;
 const floorClosers = new Map<Studio, () => Promise<void>>();
 const HOST_PATH = process.env.PATH;
+const gitFolders: string[] = [];
 
 export async function closeStudios(): Promise<void> {
   await Promise.all(running.splice(0).map(closeStudio));
   process.env.PATH = HOST_PATH;
+  gitFolders.splice(0).forEach((folder) => rmSync(folder, { recursive: true, force: true }));
   vi.unstubAllEnvs();
   window.location.hash = "";
 }
@@ -69,9 +73,16 @@ export async function openPage(files: CollectionFile[], options: PageOptions = {
   return { dir, studio };
 }
 
-/** This process's PATH minus the folders holding a gh, so a page never shows the host's GitHub login. */
+/** This process's PATH minus the folders holding a gh, so a page never shows the host's GitHub login; the host's git stays, since gh and git often share a folder. */
 function pathWithoutGh(): string {
-  return (process.env.PATH ?? "").split(delimiter).filter((directory) => !isExecutable(join(directory, "gh"))).join(delimiter);
+  const directories = (process.env.PATH ?? "").split(delimiter);
+  const gitFolder = mkdtempSync(join(tmpdir(), "studio-page-git-"));
+  const hostGit = directories.map((directory) => join(directory, "git")).find(isExecutable);
+
+  gitFolders.push(gitFolder);
+  if (hostGit) symlinkSync(hostGit, join(gitFolder, "git"));
+
+  return [gitFolder, ...directories.filter((directory) => !isExecutable(join(directory, "gh")))].join(delimiter);
 }
 
 async function serveFloorOf(studio: Studio, dir: string, given: PageOptions["floor"], agentPath: string | undefined): Promise<void> {
