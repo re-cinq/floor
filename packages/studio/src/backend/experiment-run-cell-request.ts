@@ -14,6 +14,7 @@ import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./ex
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { cellResultOf } from "./experiments/cell-result.js";
+import { scoreCell } from "./experiments/score-cell.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
@@ -136,7 +137,7 @@ async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ r
   const startedAt = new Date();
   const agent = await startAgentRun(context, await withCodexHome(previewed, cellCodexHomeOf(checkout), envOf(context)), { node: cell.experiment.station, folder });
 
-  return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt }) };
+  return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt, checkout }) };
 }
 
 /** The station as previewed, with a codex home of its own when codex runs it. */
@@ -155,6 +156,7 @@ interface StartedCell {
   previewed: PreviewedNode;
   cliVersion: string;
   startedAt: Date;
+  checkout: string;
 }
 
 async function storeCell(context: StudioContext, started: StartedCell): Promise<void> {
@@ -171,6 +173,11 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
     wallMs: Date.now() - startedAt.getTime(),
     startedAt: startedAt.toISOString(),
   });
+
+  if (result.state === "done") {
+    mkdirSync(cell.resultFolder, { recursive: true });
+    await scoreCell({ checkout: started.checkout, startSha: task.start_sha, folder: cell.resultFolder, env: envOf(context) });
+  }
 
   writeCell(cell.resultFolder, result, lines);
   context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
