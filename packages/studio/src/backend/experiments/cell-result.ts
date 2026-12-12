@@ -38,9 +38,14 @@ function failureReasonOf({ ending, lines, outcomes }: CellResultInput, stated: S
   if (ending.exitCode === null) {
     return "cancelled";
   }
-  const spoke = readAgentVerdict(stated?.result, outcomes).spoke !== "nothing";
 
-  return ending.exitCode !== 0 || stated?.is_error === true || !spoke ? (resultTextOf(stated) ?? lastStderrOf(lines) ?? `exit code ${ending.exitCode}`) : undefined;
+  return failed(ending.exitCode, stated, outcomes) ? (resultTextOf(stated) ?? lastStderrOf(lines) ?? `exit code ${ending.exitCode}`) : undefined;
+}
+
+function failed(exitCode: number, stated: StatedResult, outcomes: readonly string[]): boolean {
+  const silent = readAgentVerdict(stated?.result, outcomes).spoke === "nothing";
+
+  return exitCode !== 0 || stated?.is_error === true || silent;
 }
 
 function resultTextOf(stated: StatedResult): string | undefined {

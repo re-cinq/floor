@@ -23,7 +23,7 @@ describe("cellResultOf", () => {
     ["the last stderr line", { exitCode: 1 }, [{ stream: "stderr" as const, text: "Please run /login" }], "Please run /login"],
     ["the exit code", { exitCode: 3 }, [], "exit code 3"],
     ["cancelled", { exitCode: null }, [], "cancelled"],
-  ])("is an error whose reason is %s", (_name, ending, lines, reason) => {
+  ])("is an error whose reason is %s", (source, ending, lines, reason) => {
     expect(cellResultOf({ ...base, ending, lines })).toMatchObject({ state: "error", reason });
   });
 });

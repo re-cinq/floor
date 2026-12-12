@@ -19,18 +19,7 @@ import { previewOf } from "./run-preview-request.js";
 
 const execFile = promisify(execFileCallback);
 
-/** The first need of the task that names a file outside the experiment's folder, as a refusal text. */
-function escapingNeedOf(folder: string, task: { id: string; needs: Record<string, Partial<Record<string, string>>> }): string | undefined {
-  const escaping = Object.entries(task.needs).find(([, { file }]) => file !== undefined && relative(folder, resolve(folder, file)).startsWith(".."));
-
-  return escaping && `task ${task.id} need ${escaping[0]} leaves the experiment folder`;
-}
-
 const PACK_HASH_LENGTH = 12;
-
-function findTask<T extends { id: string }>(tasks: T[], id: string): T {
-  return tasks.find((candidate) => candidate.id === id) ?? ({ id, needs: {}, start_sha: "" } as unknown as T);
-}
 
 const running = new Set<string>();
 
@@ -81,6 +70,17 @@ async function checkedCell(context: Context, request: ExperimentRunCellRequest):
   enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
 
   return { experiment, version, name };
+}
+
+/** The first need of the task that names a file outside the experiment's folder, as a refusal text. */
+function escapingNeedOf(folder: string, task: { id: string; needs: Record<string, Partial<Record<string, string>>> }): string | undefined {
+  const escaping = Object.entries(task.needs).find(([, { file }]) => file !== undefined && relative(folder, resolve(folder, file)).startsWith(".."));
+
+  return escaping && `task ${task.id} need ${escaping[0]} leaves the experiment folder`;
+}
+
+function findTask<T extends { id: string }>(tasks: T[], id: string): T {
+  return tasks.find((candidate) => candidate.id === id) ?? ({ id, needs: {}, start_sha: "" } as unknown as T);
 }
 
 interface StartedCell {
