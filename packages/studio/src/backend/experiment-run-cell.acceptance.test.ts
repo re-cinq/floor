@@ -73,6 +73,18 @@ async function testFolderAndRepoRefusals(context: RefusalContext) {
 }
 
 async function runGuardedAndSetupFailure(context: RefusalContext) {
+  return { ...(await testSetupFailure(context)), ...(await testGuardedFolder(context)) };
+}
+
+async function testSetupFailure(context: RefusalContext) {
+  writeExperimentSetup(context.dir, "bad-setup", experimentSpec(context.repo, context.startSha, { subject: { repo: context.repo, setup: "echo boom setup error && exit 1", checks: [] } }));
+  const setupFailureReply = await sendRequest(context.client, { id: "d5", ...runCellPayload("bad-setup") });
+  const preparedFolderLeft = existsSync(join(context.cacheDir, "floor-studio", "cells", packHashOf(context.dir), "bad-setup", "prepared", `t-1-${context.startSha}`));
+
+  return { setupFailureReply, preparedFolderLeft };
+}
+
+async function testGuardedFolder(context: RefusalContext) {
   const agentsAbove = join(context.cacheDir, "AGENTS.md");
 
   writeFileSync(agentsAbove, "do not read");
@@ -80,11 +92,9 @@ async function runGuardedAndSetupFailure(context: RefusalContext) {
   const guardedReply = await sendRequest(context.client, { id: "d6", ...runCellPayload("guarded") });
   const guardedCheckoutLeft = existsSync(join(context.cacheDir, "floor-studio", "cells", packHashOf(context.dir), "guarded"));
 
-  writeExperimentSetup(context.dir, "bad-setup", experimentSpec(context.repo, context.startSha, { subject: { repo: context.repo, setup: "echo boom setup error && exit 1", checks: [] } }));
-  const setupFailureReply = await sendRequest(context.client, { id: "d5", ...runCellPayload("bad-setup") });
-  const preparedFolderLeft = existsSync(join(context.cacheDir, "floor-studio", "cells", packHashOf(context.dir), "bad-setup", "prepared", `t-1-${context.startSha}`));
+  rmSync(agentsAbove, { force: true });
 
-  return { setupFailureReply, preparedFolderLeft, guardedReply, guardedCheckoutLeft, agentsAbove };
+  return { guardedReply, guardedCheckoutLeft, agentsAbove };
 }
 
 function runCellPayload(experimentId: string, replicate = 1) {
