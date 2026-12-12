@@ -1,6 +1,6 @@
 # Experiments
 
-**Not built yet.** This page is the spec. Whoever builds a part removes the mark from its section.
+This page is the spec, and most of it is not built yet. A statement linked to a test is built; the rest is the plan. Whoever builds a part links it.
 
 An experiment answers one question: which model makes this station work best for the money? Studio runs one agent station alone, many times, against a repository pinned to one commit, with a different model each time. It scores every run and keeps the results as JSON beside the lines, then shows charts and a report that exports to PDF.
 
@@ -8,10 +8,10 @@ Screen previews, with sample data: https://claude.ai/artifact/RVHzve7z7tzHaovZNz
 
 ## Terms
 
-- **Experiment**: one folder, `experiments/<id>/` in the pack, holding `experiment.json` and the results. A station can have any number of them, and none is ever overwritten ([validated by leaves the experiment.json of an id already used untouched](../packages/studio/src/backend/experiment-create-request.test.ts#L43)).
+- **Experiment**: one folder, `experiments/<id>/` in the pack, holding `experiment.json` ([validated by writes the experiment.json of a new experiment with its id](../packages/studio/src/backend/experiment-create-request.test.ts#L19)). An id already used is refused, and its `experiment.json` stays as it was ([validated by leaves the experiment.json of an id already used untouched](../packages/studio/src/backend/experiment-create-request.test.ts#L43)). The results will go in the same folder, and a station can have any number of experiments.
 - **Task**: fixed inputs for the station. A task has a `start_sha`, the need values, and an optional `reference_sha`, `acceptance` test files and `expected_outcome`. Whatever an earlier station would produce is given as a fixture, so only this station runs.
 - **Arm**: one model, with an optional effort.
-- **Cell**: one task × one arm × one replicate, which is one single-station run ([validated by expands the file into one cell for each task, arm and replicate](../packages/pipeline/src/experiment.test.ts#L26)).
+- **Cell**: one task × one arm × one replicate ([validated by expands the file into one cell for each task, arm and replicate](../packages/pipeline/src/experiment.test.ts#L30)). Each cell will be one single-station run.
 - **Station version**: a short hash of the agent file, its `.extra.md` and the station's node in the line (its needs, produces and outcomes). Cells are stored under it, so two versions are never ranked together.
 
 ## The experiment file
@@ -37,9 +37,13 @@ Screen previews, with sample data: https://claude.ai/artifact/RVHzve7z7tzHaovZNz
 }
 ```
 
-`setup` installs dependencies once per task checkout, and every arm reuses the result. A `git` need set to `"subject"` is the cell's own checkout. The editor lists every problem and Plan refuses while there is one: a line or station not in the open collection (a line that left the pack is reported missing and the file keeps it), a human station, a task that gives a need the station does not declare or leaves out one it requires, a `start_sha` that is not a commit in the subject repo, fewer than one replicate, or a task id used twice ([validated by names each way the file disagrees with the open collection, and passes a file that agrees](../packages/pipeline/src/experiment.test.ts#L87)). The ranking defaults are loop-bench's.
+Studio checks the file against the open collection: the line and the station exist, the station is not human, each task gives the needs the station requires and no others, there is at least one replicate, and no task id is used twice ([validated by names each way the file disagrees with the open collection, and passes a file that agrees](../packages/pipeline/src/experiment.test.ts#L88)). Each `start_sha` is a commit of the subject repo ([validated by names a start_sha that is not a commit of the subject repository](../packages/pipeline/src/experiment.test.ts#L116)). The editor reports a line that left the pack as missing, and the file keeps it ([validated by shows a line removed from the pack as missing and keeps the experiment file](../packages/studio/web/src/app/App.experiments.acceptance.test.tsx#L189)). Plan is refused while a problem remains ([validated by refuses the plan of alpha with 0 replicates, naming the problem, and writes no plan.json](../packages/studio/src/backend/experiment-plan-request.test.ts#L86)).
 
-The setup page fills Line and Station from the open collection. A human station is listed but disabled. The model list is built when the page opens, from four sources: the CLIs on the PATH, the pack's agent files and price lists, and earlier cells. A model no runner can reach is disabled.
+Not built yet: `setup` will install dependencies once per task checkout, and every arm will reuse the result. A `git` need set to `"subject"` will be the cell's own checkout. The ranking defaults will be loop-bench's.
+
+The setup page fills Line and Station from the open collection. A human station is listed but disabled ([validated by fills Line and Station dropdowns from the open collection and disables human stations](../packages/studio/web/src/app/App.experiments.acceptance.test.tsx#L58)).
+
+Not built yet: the model list will be built when the page opens, from four sources: the CLIs on the PATH, the pack's agent files and price lists, and earlier cells. A model no runner can reach will be disabled.
 
 ## What is stored
 
@@ -51,9 +55,9 @@ experiments/<id>/
     transcript.jsonl  diff.patch          (ignored by git)
 ```
 
-Plan writes `plan.json` and a `.gitignore` that keeps `transcript.jsonl` and `diff.patch` out of git ([validated by writes plan.json and a .gitignore that keeps transcripts and diffs out of git, without touching experiment.json](../packages/pipeline/src/experiment.test.ts#L58)).
+Plan writes `plan.json` and a `.gitignore` that keeps `transcript.jsonl` and `diff.patch` out of git ([validated by writes plan.json and a .gitignore that keeps transcripts and diffs out of git, without touching experiment.json](../packages/pipeline/src/experiment.test.ts#L59)).
 
-`cell.json` holds the fingerprint (station version, prompt sha256, model, CLI version, start sha), the outcome, the produces found, the cost, the tokens, `wall_ms` and the turns. A cell that died from a login or a rate limit is `error` with a reason. It is never counted as failed, and it is rerun only when asked. The collection reader and `floor lint` skip `experiments/`.
+`cell.json` holds the fingerprint (station version, prompt sha256, model, CLI version, start sha), the outcome, the produces found, the cost, the tokens, `wall_ms` and the turns. A cell that died from a login or a rate limit is `error` with a reason. It is never counted as failed, and it is rerun only when asked. The collection reader and `floor lint` skip `experiments/` ([validated by skips experiments/ when linting and reading a collection, including markdown, YAML, and assembly-line.yaml inside it](../packages/pipeline/src/collection/lint-directory.acceptance.test.ts#L9)).
 
 ## Running on this machine
 
