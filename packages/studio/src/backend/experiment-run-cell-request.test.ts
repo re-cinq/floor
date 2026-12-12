@@ -279,7 +279,7 @@ function runnerOf(collectionDir: string, runEnv: Record<string, string>) {
   };
 
   const context = { ...contextOf(collectionDir), runEnv, broadcast, warn: (text: string) => warnings.push(text) };
-  const start = () => experimentRunCellHandler.handle(context, REQUEST).then(
+  const start = (changed: { arm?: string } = {}) => experimentRunCellHandler.handle(context, { ...REQUEST, ...changed }).then(
     () => "started",
     (error: Error) => error.message,
   );
@@ -333,5 +333,32 @@ describe("experiment.run_cell when the cell's results cannot be written", () => 
     await vi.waitUntil(() => runner.cells.length === 1);
 
     expect({ warnings: runner.warnings, unhandled, again }).toEqual({ warnings: [expect.stringMatching(/t-1\/claude-haiku-5-5\/rep-1.*(ENOTDIR|EEXIST)/)], unhandled: [], again: "started" });
+  });
+});
+
+const CODEX_SAYING_ITS_HOME = [
+  "#!/bin/sh",
+  'if [ "$1" = "--version" ]; then echo "codex-cli 0.1"; exit 0; fi',
+  `printf '{"type":"item.completed","item":{"type":"agent_message","text":"%s %s\\\\nLORE_NODE_RESULT: success"}}\\n' "$(echo $(ls "$CODEX_HOME"))" "$(cat "$CODEX_HOME/auth.json")"`,
+  `printf '%s\\n' '{"type":"turn.completed"}'`,
+  "",
+].join(NEWLINE);
+
+describe("experiment.run_cell of a codex arm", () => {
+  it("gives codex a home with the person's login and none of their instructions", async () => {
+    const { collectionDir, repo, startSha, env, runner } = startableCell();
+    const home = join(env.scratch, "codex");
+
+    mkdirSync(home);
+    writeFileSync(join(home, "auth.json"), "login");
+    writeFileSync(join(home, "AGENTS.md"), "Talk like a pirate.");
+    vi.stubEnv("CODEX_HOME", home);
+    writeFileSync(join(env.scratch, "bin", "codex"), CODEX_SAYING_ITS_HOME, { mode: 0o755 });
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { arms: [{ model: "gpt-6" }] }));
+    await runner.start({ arm: "gpt-6" });
+    await vi.waitUntil(() => runner.cells.length === 1);
+    const transcript = join(collectionDir, "experiments", "alpha", "cells", CELL_VERSION, "t-1", "gpt-6", "rep-1", "transcript.jsonl");
+
+    expect(readFileSync(transcript, "utf8")).toContain('"text":"auth.json login\\nLORE');
   });
 });

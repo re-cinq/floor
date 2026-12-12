@@ -45,8 +45,9 @@ function optionalFlag(flag: string, value: string | undefined): string[] {
   return value ? [flag, value] : [];
 }
 
+/** Codex reads only, unless told otherwise, in a folder the person never trusted. */
 const codexPermissionFlags: PermissionFlags = {
-  acceptEdits: [],
+  acceptEdits: ["--sandbox", "workspace-write"],
   bypass: ["--dangerously-bypass-approvals-and-sandbox"],
 };
 
@@ -62,7 +63,7 @@ function codexEffortFlags(effort: AgentCommandSettings["effort"]): string[] {
 }
 
 function codexGitAndGhFlags(input: AgentCommandInput): string[] {
-  return grantsGitAndGh(input) ? ["--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"] : [];
+  return grantsGitAndGh(input) ? ["-c", "sandbox_workspace_write.network_access=true"] : [];
 }
 
 const geminiPermissionFlags: PermissionFlags = {

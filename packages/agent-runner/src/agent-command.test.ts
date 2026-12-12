@@ -33,7 +33,7 @@ describe("agentCommand", () => {
     {
       name: "codex with model gpt-5 and acceptEdits",
       input: { vendor: "codex", settings: { model: "gpt-5" }, permission: "acceptEdits" },
-      argv: ["codex", "exec", "--json", "--skip-git-repo-check", "--model", "gpt-5", "-"],
+      argv: ["codex", "exec", "--json", "--skip-git-repo-check", "--model", "gpt-5", "--sandbox", "workspace-write", "-"],
     },
     {
       name: "codex with model gpt-5 bypassing approvals",
@@ -58,7 +58,7 @@ describe("agentCommand", () => {
     {
       name: "codex with no writable folders",
       input: { vendor: "codex", settings: {}, permission: "acceptEdits", writableFolders: [] },
-      argv: ["codex", "exec", "--json", "--skip-git-repo-check", "-"],
+      argv: ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "-"],
     },
     {
       name: "claude acceptEdits with gitAndGh",
@@ -78,7 +78,7 @@ describe("agentCommand", () => {
     {
       name: "codex with writable folders /srv/app and /srv/lib",
       input: { vendor: "codex", settings: {}, permission: "acceptEdits", writableFolders: ["/srv/app", "/srv/lib"] },
-      argv: ["codex", "exec", "--json", "--skip-git-repo-check", "--add-dir", "/srv/app", "--add-dir", "/srv/lib", "-"],
+      argv: ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "--add-dir", "/srv/app", "--add-dir", "/srv/lib", "-"],
     },
     {
       name: "claude acceptEdits with gitAndGh and writable folder /srv/app",
