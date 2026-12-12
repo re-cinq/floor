@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import type { Request } from "../protocol.js";
-import { existingExperimentFileOf } from "./experiment-file.js";
+import { readStoredExperiment } from "./experiment-file.js";
 import type { Handler } from "./requests.js";
 
 export type ExperimentReadRequest = Extract<Request, { type: "experiment.read" }>;
@@ -9,8 +8,6 @@ export type ExperimentReadRequest = Extract<Request, { type: "experiment.read" }
 export const experimentReadHandler: Handler<ExperimentReadRequest> = {
   type: "experiment.read",
   handle: async ({ collectionDir }, { experiment_id: id }) => {
-    const file = existingExperimentFileOf(collectionDir, id);
-
-    return { experiment: JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown> };
+    return { experiment: readStoredExperiment(collectionDir, id) as Record<string, unknown> };
   },
 };

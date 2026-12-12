@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 
@@ -20,4 +20,9 @@ export function existingExperimentFileOf(collectionDir: string, id: string): str
   enforce(existsSync(file), `experiment "${id}" does not exist`);
 
   return file;
+}
+
+/** The json of an existing experiment, as stored and not yet checked against the schema. */
+export function readStoredExperiment(collectionDir: string, id: string): unknown {
+  return JSON.parse(readFileSync(existingExperimentFileOf(collectionDir, id), "utf8"));
 }

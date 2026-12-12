@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 import { experimentPlanHandler } from "./experiment-plan-request.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
-function packWithExperiment(): string {
+function packWithExperiment(changes: Record<string, unknown> = {}): string {
   const pack = mkdtempSync(join(tmpdir(), "experiment-plan-"));
   const { repo, sha } = subjectRepo();
-  const task = (id: string) => ({ id, start_sha: sha, needs: { repo: { git: "subject" } } });
+  const task = (id: string) => ({ id, start_sha: sha, needs: { ticket: { value: id } } });
 
   mkdirSync(join(pack, "experiments", "alpha"), { recursive: true });
   writeFileSync(
@@ -26,6 +26,7 @@ function packWithExperiment(): string {
       parallel: 4,
       budget_usd: 10,
       judge: { model: "opus" },
+      ...changes,
     }),
   );
 
@@ -78,6 +79,19 @@ describe("experiment.plan", () => {
 
     expect({ refusal, planWritten: existsSync(join(collectionDir, "outside", "plan.json")) }).toEqual({
       refusal: 'experiment id "../outside" must be letters, digits, dots, dashes and underscores',
+      planWritten: false,
+    });
+  });
+
+  it("refuses the plan of alpha with 0 replicates, naming the problem, and writes no plan.json", async () => {
+    const collectionDir = packWithExperiment({ replicates: 0 });
+
+    const refusal = await experimentPlanHandler
+      .handle({ ...IDLE_CONTEXT, collectionDir }, { id: "r1", type: "experiment.plan", experiment_id: "alpha" })
+      .then(() => "not refused", (error: Error) => error.message);
+
+    expect({ refusal, planWritten: existsSync(join(collectionDir, "experiments", "alpha", "plan.json")) }).toEqual({
+      refusal: "replicates must be at least 1",
       planWritten: false,
     });
   });

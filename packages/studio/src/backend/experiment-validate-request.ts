@@ -1,8 +1,8 @@
-import { experimentSchema, shaProblemsOf, validateExperiment, type CollectionShape } from "@re-cinq/floor-pipeline";
+import { experimentSchema, shaProblemsOf, validateExperiment, type CollectionShape, type Experiment } from "@re-cinq/floor-pipeline";
 import type { ZodError } from "zod";
 import type { Request } from "../protocol.js";
 import type { CollectionView, NodeView } from "../view.js";
-import type { Handler } from "./requests.js";
+import type { Handler, StudioContext } from "./requests.js";
 
 export type ExperimentValidateRequest = Extract<Request, { type: "experiment.validate" }>;
 
@@ -14,9 +14,14 @@ export const experimentValidateHandler: Handler<ExperimentValidateRequest> = {
 
     if (!parsed.success) return { problems: shapeProblemsOf(parsed.error) };
 
-    return { problems: [...validateExperiment(parsed.data, shapeOf(await context.readCollection())), ...shaProblemsOf(parsed.data)] };
+    return { problems: await problemsOf(context, parsed.data) };
   },
 };
+
+/** The ways a well-formed experiment disagrees with the open collection or its subject repository. */
+export async function problemsOf(context: StudioContext, experiment: Experiment): Promise<string[]> {
+  return [...validateExperiment(experiment, shapeOf(await context.readCollection())), ...shaProblemsOf(experiment)];
+}
 
 function shapeProblemsOf({ issues }: ZodError): string[] {
   return issues.map((issue) => `${issue.path.join(".") || "experiment"}: ${issue.message}`);
