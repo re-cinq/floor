@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { preparedCheckoutOf } from "./cell-checkout.js";
+import { cellCheckoutOf, preparedCheckoutOf } from "./cell-checkout.js";
 
 const scratches: string[] = [];
 
@@ -72,5 +72,23 @@ describe("preparedCheckoutOf", () => {
     const second = await preparedCheckoutOf(input);
 
     expect({ same: second === first, runs: readFileSync(join(first, ".setup-count"), "utf8").match(/run/g)?.length }).toEqual({ same: true, runs: 1 });
+  });
+});
+
+describe("cellCheckoutOf", () => {
+  it("copies the prepared checkout to <version>/<task>/<arm>/rep-<n>/, leaving the prepared folder as it was", async () => {
+    const { repo, startSha } = createSubjectRepo();
+    const root = mkdtempSync(join(tmpdir(), "studio-prepared-"));
+
+    scratches.push(root);
+    const cell = await cellCheckoutOf({ root, experiment: "alpha", task: "t-1", startSha, repo, setup: "echo ok > .setup-ok", env: process.env, version: "v1", arm: "haiku", replicate: 2 });
+
+    expect({
+      folder: cell,
+      head: gitIn(cell, ["rev-parse", "HEAD"]),
+      branch: gitIn(cell, ["branch", "--show-current"]),
+      setup: readFileSync(join(cell, ".setup-ok"), "utf8").trim(),
+      prepared: existsSync(join(root, "alpha", "prepared", `t-1-${startSha}`, ".setup-ok")),
+    }).toEqual({ folder: join(root, "alpha", "v1", "t-1", "haiku", "rep-2"), head: startSha, branch: "task/t-1", setup: "ok", prepared: true });
   });
 });

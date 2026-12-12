@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -30,6 +30,22 @@ export async function preparedCheckoutOf({ root, experiment, task, startSha, rep
     rmSync(folder, { recursive: true, force: true });
     throw new Error(`setup failed: ${`${error.stdout ?? ""}${error.stderr ?? ""}`.slice(-SETUP_OUTPUT_TAIL)}`);
   });
+
+  return folder;
+}
+
+export interface CellCheckoutInput extends PreparedCheckoutInput {
+  version: string;
+  arm: string;
+  replicate: number;
+}
+
+/** The cell's own checkout `<root>/<experiment>/<version>/<task>/<arm>/rep-<n>/`, copied from the prepared one. */
+export async function cellCheckoutOf({ version, arm, replicate, ...prepare }: CellCheckoutInput): Promise<string> {
+  const prepared = await preparedCheckoutOf(prepare);
+  const folder = join(prepare.root, prepare.experiment, version, prepare.task, arm, `rep-${replicate}`);
+
+  cpSync(prepared, folder, { recursive: true });
 
   return folder;
 }

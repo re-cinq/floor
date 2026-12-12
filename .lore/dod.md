@@ -45,3 +45,4 @@
 - [ ] Still owed: copy prepared folder to `<version>/<task>/<arm>/rep-<n>/`; non-git repo; instruction files above cells; escaping file needs; already running; agent start; cell.json/transcript; Plan tab UI.
 
 - [x] CI lint/typecheck findings: station-version.ts lint (callee below caller, id-length, chain, complexity) and web StudioConnection ignoring the experiment.cell frame (Plan tab will subscribe to it).
+- [x] `cellCheckoutOf` copies the prepared folder to `<root>/<experiment>/<version>/<task>/<arm>/rep-<n>/` (not yet wired into the handler).
