@@ -64,3 +64,5 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [ ] Still owed: agent start (previewOf/startAgentRun in `<checkout>.run/`); cell.json/transcript; Plan tab UI; docs.
 - [x] Agent start in the cell run folder, cell.json and transcript writes, experiment.cell push (cell-result.ts; no node_modules in the pod, so nothing ran here).
 - [ ] Still owed: Plan tab UI (Run button, states, Permission, transcript); docs.
+- [x] CI build finding: arm effort (string) narrowed to the Effort union before previewOf (effortOf). No node_modules in the pod, so no formatter/lint/test ran.
+- [ ] Still owed: Plan tab UI (Run button, states, Permission, transcript); docs.

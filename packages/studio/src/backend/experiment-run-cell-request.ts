@@ -6,7 +6,7 @@ import { join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { cellsOf } from "@re-cinq/floor-pipeline";
-import type { CellResult, Request, RunLine } from "../protocol.js";
+import type { CellResult, Effort, Request, RunLine } from "../protocol.js";
 import { startAgentRun } from "./agent-run.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
@@ -27,6 +27,10 @@ function escapingNeedOf(folder: string, task: { id: string; needs: Record<string
 }
 
 const PACK_HASH_LENGTH = 12;
+
+function effortOf(effort: string | undefined): Effort | undefined {
+  return effort === "low" || effort === "medium" || effort === "high" ? effort : undefined;
+}
 
 function findTask<T extends { id: string }>(tasks: T[], id: string): T {
   return tasks.find((candidate) => candidate.id === id) ?? ({ id, needs: {}, start_sha: "" } as unknown as T);
@@ -113,7 +117,7 @@ async function startedCell(context: Parameters<Handler<ExperimentRunCellRequest>
     folder,
     permission,
     model: armSpec?.model,
-    effort: armSpec?.effort,
+    effort: effortOf(armSpec?.effort),
   }, context.launcherNameFor);
   const env = { ...process.env, ...context.runEnv };
   const startedAt = new Date();
