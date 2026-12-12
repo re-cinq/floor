@@ -16,9 +16,9 @@ export type ExperimentResultsRequest = Extract<Request, { type: "experiment.resu
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
   handle: async (context, { experiment_id: id, version }) => {
-    const { station: _station, ...results } = await experimentResultsOf(context, id, version);
+    const { current, shown, versions, cells } = await experimentResultsOf(context, id, version);
 
-    return results;
+    return { current, shown, versions, cells };
   },
 };
 
