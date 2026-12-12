@@ -4,6 +4,8 @@
 
 **Strategy: `direct`** — Studio's WebSocket server (`startStudio`) and React UI (`App` / `ExperimentPlan`) already exist as testable seams; `experiment.run_cell`, `experiment.cells`, and the Plan tab cell controls can be exercised directly through them and fail today because the requests and UI controls are absent.
 
+The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages through their compiled `dist/` entrypoints (`@floor/agent-runner/vendor`, `@re-cinq/floor-pipeline`, `@re-cinq/floor-assembly-lines`), which are unbuilt in this pod. The CI jobs `test @re-cinq/floor-studio 1/3`, `test @re-cinq/floor-studio 2/3`, and `test @re-cinq/floor-studio 3/3` in `.github/workflows/ci.yml` run `npm run build` and `npm run test -w @re-cinq/floor-studio -- --shard=<n>/3`.
+
 ## Done when these pass
 
 - [ ] **runs one cell on an isolated pinned checkout, caches setup per task, writes cell.json and transcript.jsonl, and leaves the subject repository and agent file untouched** — Verifies `experiment.run_cell`, `experiment.cell` push, `experiment.cells`, isolated `start_sha` checkout on branch `task/<task>` with no remotes or later commits, setup caching per `(task, start_sha)`, `cell.json` fingerprint/produces/optional cost omission, `done: failed` outcome handling, `transcript.jsonl`, and untouched subject repo and agent file.

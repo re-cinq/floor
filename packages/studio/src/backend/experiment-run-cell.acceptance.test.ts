@@ -73,16 +73,18 @@ async function testFolderAndRepoRefusals(context: RefusalContext) {
 }
 
 async function runGuardedAndSetupFailure(context: RefusalContext) {
-  writeExperimentSetup(context.dir, "bad-setup", experimentSpec(context.repo, context.startSha, { subject: { repo: context.repo, setup: "echo boom setup error && exit 1", checks: [] } }));
-  const setupFailureReply = await sendRequest(context.client, { id: "d5", ...runCellPayload("bad-setup") });
-  const preparedFolderLeft = existsSync(join(context.cacheDir, "floor-studio", "cells", packHashOf(context.dir), "bad-setup", "prepared", `t-1-${context.startSha}`));
   const agentsAbove = join(context.cacheDir, "AGENTS.md");
 
   writeFileSync(agentsAbove, "do not read");
   writeExperimentSetup(context.dir, "guarded", experimentSpec(context.repo, context.startSha));
   const guardedReply = await sendRequest(context.client, { id: "d6", ...runCellPayload("guarded") });
+  const guardedCheckoutLeft = existsSync(join(context.cacheDir, "floor-studio", "cells", packHashOf(context.dir), "guarded"));
 
-  return { setupFailureReply, preparedFolderLeft, guardedReply, agentsAbove };
+  writeExperimentSetup(context.dir, "bad-setup", experimentSpec(context.repo, context.startSha, { subject: { repo: context.repo, setup: "echo boom setup error && exit 1", checks: [] } }));
+  const setupFailureReply = await sendRequest(context.client, { id: "d5", ...runCellPayload("bad-setup") });
+  const preparedFolderLeft = existsSync(join(context.cacheDir, "floor-studio", "cells", packHashOf(context.dir), "bad-setup", "prepared", `t-1-${context.startSha}`));
+
+  return { setupFailureReply, preparedFolderLeft, guardedReply, guardedCheckoutLeft, agentsAbove };
 }
 
 function runCellPayload(experimentId: string, replicate = 1) {
@@ -157,11 +159,11 @@ describe("experiment.run_cell and station version", () => {
       }),
     );
 
+    const agentPath = join(dir, "flow/agents/worker.md");
+    const agentBefore = readFileSync(agentPath);
     const first = await runCellAndWait(client, "alpha", "claude-haiku-5-5", "r1");
     const second = await runCellAndWait(client, "alpha", "claude-sonnet-5-5-high", "r2");
     const cellsReply = await sendRequest(client, { id: "r3", type: "experiment.cells", experiment_id: "alpha" });
-    const agentPath = join(dir, "flow/agents/worker.md");
-    const agentBefore = readFileSync(agentPath);
     const artifacts = collectCellArtifacts({ dir, cacheDir: env.cacheDir, repo, laterSha, setupCounter, callsLog, assistantTurn, haikuResult, firstCell: first.cell });
 
     expect({
@@ -262,9 +264,9 @@ describe("experiment.run_cell and station version", () => {
     const context: RefusalContext = { client, dir, repo, startSha, cacheDir: env.cacheDir, plainFolder: join(env.scratch, "plain-folder") };
     const cellCheck = await testDuplicateAndBadCell(context);
     const needAndRepoCheck = await testFolderAndRepoRefusals(context);
-    const { setupFailureReply, preparedFolderLeft, guardedReply, agentsAbove } = await runGuardedAndSetupFailure(context);
+    const { setupFailureReply, preparedFolderLeft, guardedReply, guardedCheckoutLeft, agentsAbove } = await runGuardedAndSetupFailure(context);
 
-    expect({ ...cellCheck, ...needAndRepoCheck, setupFailureReply, preparedFolderLeft, guardedReply }).toEqual({
+    expect({ ...cellCheck, ...needAndRepoCheck, setupFailureReply, preparedFolderLeft, guardedReply, guardedCheckoutLeft }).toEqual({
       duplicateReply: { id: "d1", type: "refused", reason: expect.stringContaining("t-1/claude-haiku-5-5/rep-1 already has a result") },
       cellBytesUnchanged: true,
       badCellReply: { id: "d2", type: "refused", reason: expect.stringContaining("t-1/claude-haiku-5-5/rep-2 is not a cell of alpha") },
@@ -273,6 +275,7 @@ describe("experiment.run_cell and station version", () => {
       setupFailureReply: { id: "d5", type: "refused", reason: expect.stringContaining("setup failed:") },
       preparedFolderLeft: false,
       guardedReply: { id: "d6", type: "refused", reason: expect.stringContaining(`${agentsAbove} sits above the cells folder, and the agent would read it`) },
+      guardedCheckoutLeft: false,
     });
   });
 
