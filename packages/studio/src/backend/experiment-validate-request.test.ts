@@ -37,4 +37,8 @@ describe("experiment.validate", () => {
 
     expect(answered.result?.problems).not.toEqual([]);
   });
+
+  it("answers an experiment-rooted problem for an experiment body with the unknown key colour", async () => {
+    expect((await validate(experiment({ colour: "red" }))).result?.problems).toEqual(['experiment: Unrecognized key: "colour"']);
+  });
 });

@@ -29,6 +29,10 @@ describe("experiment.list", () => {
     expect(await listed(packWith({ broken: "{nope" }))).toEqual({ id: "e1", type: "result", result: [{ id: "broken" }] });
   });
 
+  it("lists a folder whose experiment.json has the number 7 as line with no line", async () => {
+    expect(await listed(packWith({ numbered: JSON.stringify({ id: "numbered", line: 7 }) }))).toEqual({ id: "e1", type: "result", result: [{ id: "numbered" }] });
+  });
+
   it("answers [] when the pack has no experiments folder", async () => {
     expect(await listed(mkdtempSync(join(tmpdir(), "experiment-list-")))).toEqual({ id: "e1", type: "result", result: [] });
   });
