@@ -198,7 +198,7 @@ describe("collectionView", () => {
   it("refuses stock/flow/agents/worker.md below the line stock and leaves it out of the agents", () => {
     const files = [{ path: "stock/assembly-line.yaml", text: lineYaml("stock", "worker") }, { path: "stock/flow/agents/worker.md", text: agentMarkdown("Work {ticket}.") }];
 
-    const { agents, refused } = collectionView(files, []);
+    const { agents, refused } = collectionView(files, { hostKeys: [], groups: [] });
 
     expect({ agents, refused }).toEqual({ agents: [], refused: [{ path: "stock/flow/agents/worker.md", reason: "the folder stock holds a line, so it is not a group: move flow out of it" }] });
   });

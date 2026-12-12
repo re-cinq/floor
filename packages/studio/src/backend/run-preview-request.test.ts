@@ -94,7 +94,7 @@ describe("previewOf station", () => {
 describe("previewOf model and effort override", () => {
   const SONNET_VIEW = collectionView(
     WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: claude-sonnet-5-5\n") } : file)),
-    [],
+    { hostKeys: [], groups: [] },
   );
 
   it("uses a non-empty request model and effort over the agent file model and falls back when model is empty", async () => {
