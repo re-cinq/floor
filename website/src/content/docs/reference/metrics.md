@@ -28,6 +28,7 @@ The api serves its metrics at `GET /metrics` in the Prometheus text format (`tex
 | `floor_visits_total` | `line_id`, `node_id`, `outcome`, `kind`, `repo` | Finished visits |
 | `floor_visit_duration_seconds` | `line_id`, `node_id`, `outcome` | Histogram of `finished_at - opened_at` |
 | `floor_visit_retries_total` | `line_id`, `node_id` | Visits with an iteration above 1 |
+| `floor_visit_model_escalations_total` | `line`, `station`, `from_model`, `to_model` | Visits retried on their fallback model (one `fallback` record each) |
 
 ## Cost
 
