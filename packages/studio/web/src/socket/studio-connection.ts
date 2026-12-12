@@ -1,6 +1,7 @@
 // The page's one link to the backend: a WebSocket opened with the launch token, every frame checked against the protocol's schema, requests matched to their answers by id, and a reconnect with backoff that reads the collection again. Pushes are not replayed, so a connection that drops and returns reads the collection again and tells `onOpened` listeners, which read again whatever else they follow. A read that fails, whether the page asked or the backend re-read on its own and pushed an unasked `refused`, replaces the collection with its reason.
-import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ResultOf, type ServerFrame } from "@protocol";
+import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ServerFrame } from "@protocol";
 import { ListenerSet } from "./listener-set";
+import type { ExperimentCellFrame, ExperimentCellListener, FieldsOf, ResultFor, RunFrameListener, TestChangedFrame, TestChangedListener, TestTurnFrame, TestTurnListener } from "./request-types";
 import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
@@ -35,45 +36,7 @@ interface Attempt {
   ended: boolean;
 }
 
-type Asked<Type extends Request["type"]> = Extract<Request, { type: Type }>;
-type FieldsOf<Type extends Request["type"]> = Omit<Asked<Type>, "id" | "type">;
-type ResultFor<Type extends Request["type"]> = ResultOf<Asked<Type>>;
-
-export type PreviewFields = FieldsOf<"run.preview">;
-export type RunPreviewResult = ResultFor<"run.preview">;
-export type TestPreviewFields = FieldsOf<"test.preview">;
-export type TestPreviewResult = ResultFor<"test.preview">;
-export type TestStartFields = FieldsOf<"test.start">;
-export type TestStartResult = ResultFor<"test.start">;
-export type TestReplayFields = FieldsOf<"test.replay">;
-export type TestReplayResult = ResultFor<"test.replay">;
-export type LastTest = NonNullable<ResultFor<"test.last">>;
-export type FloorConnection = ResultFor<"floor.connection">;
-export type WorkerClaims = ResultFor<"floor.workers">;
-export type FloorAnswer = ResultFor<"floor.post">;
-export type StoredBlob = ResultFor<"floor.blob">;
-export type BlobSource = { text: string } | { path: string };
-export type TestRunListings = ResultFor<"test.list">;
-export type ExperimentListings = ResultFor<"experiment.list">;
-export type ModelListings = ResultFor<"models.list">;
-export type EarlierAnswers = ResultFor<"test.answers">;
-export type MockHarness = ResultFor<"mock.harness">;
-export type MockedAnswer = ResultFor<"test.mock">;
-export type TestReportFields = FieldsOf<"test.report">;
-export type TestEventFields = FieldsOf<"test.event">;
-export type StartFields = FieldsOf<"run.start">;
-export type RunStartResult = ResultFor<"run.start">;
-export type RunReadResult = ResultFor<"run.read">;
-export type RunFrameListener = (frame: RunFrame) => void;
-export type ExperimentCellFrame = Extract<ServerFrame, { type: "experiment.cell" }>;
-export type ExperimentCellListener = (frame: ExperimentCellFrame) => void;
-export type TestReadResult = ResultFor<"test.read">;
-export type VisitDetail = ResultFor<"test.visit">;
-export type FolderListing = ResultFor<"folder.list">;
-export type TestChangedFrame = Extract<ServerFrame, { type: "test.changed" }>;
-export type TestChangedListener = (frame: TestChangedFrame) => void;
-export type TestTurnFrame = Omit<Extract<ServerFrame, { type: "test.turn" }>, "type">;
-export type TestTurnListener = (frame: TestTurnFrame) => void;
+export * from "./request-types";
 
 const backoff = (attempt: number): number => Math.min(FIRST_RETRY_MS * 2 ** attempt, LONGEST_RETRY_MS);
 
@@ -375,7 +338,7 @@ export class StudioConnection {
     if (isRunFrame(frame)) return this.runListeners.emit(frame);
     if (frame.type === "test.turn") return this.turnListeners.emit(frame);
     if (frame.type === "experiment.cell") return this.cellListeners.emit(frame);
-    if (frame.type === "result" || frame.type === "refused") this.reply(frame);
+    this.reply(frame);
   }
 
   private reply(frame: Extract<ServerFrame, { type: "result" | "refused" }>): void {

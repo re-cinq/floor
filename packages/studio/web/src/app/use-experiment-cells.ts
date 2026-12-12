@@ -8,15 +8,15 @@ export type Permission = CellResult["permission"];
 export const cellKeyOf = ({ task, arm, replicate }: CellKey) => `${task}/${arm}/rep-${replicate}`;
 
 /** The state a row shows: what the cell ended as, else running while its request is out, else not run. */
-export function stateOf(result: CellResult | undefined, running: boolean): string {
+export function stateOf(result: CellResult | undefined, status: "running" | "idle"): string {
   if (result) return result.state === "done" ? `done: ${result.outcome ?? ""}` : `error: ${result.reason ?? ""}`;
 
-  return running ? "running" : "not run";
+  return status === "running" ? "running" : "not run";
 }
 
 /** The results of an experiment's cells, kept current by the cells that finish, and the means to start one. */
 export function useExperimentCells(studio: StudioConnection, experimentId: string) {
-  const [results, setResults] = useState<Record<string, CellResult>>({});
+  const [results, setResults] = useState<Partial<Record<string, CellResult>>>({});
   const [running, setRunning] = useState<string[]>([]);
   const [refusal, setRefusal] = useState<string>();
 

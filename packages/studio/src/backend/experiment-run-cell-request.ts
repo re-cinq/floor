@@ -28,10 +28,6 @@ function escapingNeedOf(folder: string, task: { id: string; needs: Record<string
 
 const PACK_HASH_LENGTH = 12;
 
-function effortOf(effort: string | undefined): Effort | undefined {
-  return effort === "low" || effort === "medium" || effort === "high" ? effort : undefined;
-}
-
 function findTask<T extends { id: string }>(tasks: T[], id: string): T {
   return tasks.find((candidate) => candidate.id === id) ?? ({ id, needs: {}, start_sha: "" } as unknown as T);
 }
@@ -43,21 +39,9 @@ export type ExperimentRunCellRequest = Extract<Request, { type: "experiment.run_
 /** Runs one cell: refuses one that cannot run, else starts the agent in its own checkout and answers with its run. */
 export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
   type: "experiment.run_cell",
-  handle: async (context, { experiment_id: id, task, arm, replicate, permission }) => {
-    const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
-    const problems = await problemsOf(context, experiment);
-
-    enforce(problems.length === 0, problems.join("; "));
-    const name = `${task}/${arm}/rep-${replicate}`;
-
-    enforce(cellsOf(experiment).some((cell) => cell.task === task && cell.arm === arm && cell.replicate === replicate), `${name} is not a cell of ${id}`);
-    const escaping = escapingNeedOf(join(experimentsDirOf(context.collectionDir), id), findTask(experiment.tasks, task));
-
-    enforce(escaping === undefined, escaping ?? "");
-    const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
-
-    enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
-
+  handle: async (context, request) => {
+    const { experiment_id: id, task, arm, replicate, permission } = request;
+    const { experiment, version, name } = await checkedCell(context, request);
     const key = join(context.collectionDir, id, version, name);
 
     enforce(!running.has(key), `${name} is already running`);
@@ -77,6 +61,28 @@ export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
   },
 };
 
+type Context = Parameters<Handler<ExperimentRunCellRequest>["handle"]>[0];
+
+/** Refuses a cell that cannot run, else answers with the stored experiment and the station version its result belongs to. */
+async function checkedCell(context: Context, request: ExperimentRunCellRequest): Promise<{ experiment: ReturnType<typeof parsedExperiment>; version: string; name: string }> {
+  const { experiment_id: id, task, arm, replicate } = request;
+  const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
+  const problems = await problemsOf(context, experiment);
+
+  enforce(problems.length === 0, problems.join("; "));
+  const name = `${task}/${arm}/rep-${replicate}`;
+
+  enforce(cellsOf(experiment).some((cell) => cell.task === task && cell.arm === arm && cell.replicate === replicate), `${name} is not a cell of ${id}`);
+  const escaping = escapingNeedOf(join(experimentsDirOf(context.collectionDir), id), findTask(experiment.tasks, task));
+
+  enforce(escaping === undefined, escaping ?? "");
+  const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
+
+  enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
+
+  return { experiment, version, name };
+}
+
 interface StartedCell {
   run: string;
   finished: Promise<void>;
@@ -93,19 +99,7 @@ interface CellInput {
   checkout: { folder: string; startSha: string };
 }
 
-function fixtureOf(experimentFolder: string, needs: Record<string, Partial<Record<string, string>>>, checkout: string): Record<string, string> {
-  const entries = Object.entries(needs).map(([name, { file, value, git }]): [string, string] => [name, file === undefined ? (git === undefined ? (value ?? "") : checkout) : resolve(experimentFolder, file)]);
-
-  return Object.fromEntries(entries);
-}
-
-async function cliVersionOf(command: string | undefined, env: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await execFile(command ?? "", ["--version"], { env }).catch(() => ({ stdout: "" }));
-
-  return stdout.split("\n")[0].trim();
-}
-
-async function startedCell(context: Parameters<Handler<ExperimentRunCellRequest>["handle"]>[0], input: CellInput): Promise<StartedCell> {
+async function startedCell(context: Context, input: CellInput): Promise<StartedCell> {
   const { experiment, id, task, arm, replicate, permission, version, checkout } = input;
   const { needs } = findTask(experiment.tasks, task);
   const armSpec = experiment.arms.find((candidate) => (candidate.effort ? `${candidate.model}-${candidate.effort}` : candidate.model) === arm);
@@ -119,12 +113,14 @@ async function startedCell(context: Parameters<Handler<ExperimentRunCellRequest>
     model: armSpec?.model,
     effort: effortOf(armSpec?.effort),
   }, context.launcherNameFor);
+  const { command, prompt } = previewed.preview;
+  const { runs } = context;
   const env = { ...process.env, ...context.runEnv };
   const startedAt = new Date();
   const agent = await startAgentRun(context, previewed, { node: experiment.station, folder });
-  const cell = { task, arm, replicate, permission, fingerprint: { station_version: version, prompt_sha256: createHash("sha256").update(previewed.preview.prompt).digest("hex"), model: previewed.model, ...(previewed.effort ? { effort: previewed.effort } : {}), cli_version: await cliVersionOf(previewed.preview.command[0], env), start_sha: checkout.startSha } };
+  const cell = { task, arm, replicate, permission, fingerprint: { station_version: version, prompt_sha256: createHash("sha256").update(prompt).digest("hex"), model: previewed.model, ...(previewed.effort ? { effort: previewed.effort } : {}), cli_version: await cliVersionOf(command[0], env), start_sha: checkout.startSha } };
   const finished = agent.ended.then(async (ending) => {
-    const lines = context.runs.get(agent.run)?.lines ?? [];
+    const lines = runs.get(agent.run)?.lines ?? [];
     const result = cellResultOf({ cell, ending, lines, outcomes: previewed.station.outcomes, wallMs: Date.now() - startedAt.getTime(), startedAt: startedAt.toISOString() });
 
     writeCell(cellFolderOf(context.collectionDir, id, version, cell), result, lines);
@@ -132,6 +128,24 @@ async function startedCell(context: Parameters<Handler<ExperimentRunCellRequest>
   });
 
   return { run: agent.run, finished };
+}
+
+function effortOf(effort: string | undefined): Effort | undefined {
+  return effort === "low" || effort === "medium" || effort === "high" ? effort : undefined;
+}
+
+function fixtureOf(experimentFolder: string, needs: Record<string, Partial<Record<string, string>>>, checkout: string): Record<string, string> {
+  const entries = Object.entries(needs).map(([name, { file, value, git }]): [string, string] => [name, file === undefined ? (git === undefined ? (value ?? "") : checkout) : resolve(experimentFolder, file)]);
+
+  return Object.fromEntries(entries);
+}
+
+async function cliVersionOf(command: string | undefined, env: NodeJS.ProcessEnv): Promise<string> {
+  const { stdout } = await execFile(command ?? "", ["--version"], { env }).catch(() => ({ stdout: "" }));
+
+  const [first = ""] = stdout.split("\n");
+
+  return first.trim();
 }
 
 function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {

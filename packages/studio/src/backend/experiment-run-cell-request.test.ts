@@ -25,7 +25,7 @@ describe("experiment.run_cell", () => {
   it("refuses a need file that leaves the experiment folder, naming the task and the need", async () => {
     const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
     const { repo, startSha } = createSubjectRepo([]);
-    const tasks = [{ id: "t-1", start_sha: startSha, needs: { ticket: { file: "../secret.md" } } }];
+    const tasks = [{ id: "t-1", start_sha: startSha, needs: { ticket: { file: "../secret.md" }, repo: { git: "subject" }, note: { value: "hello" } } }];
 
     vi.stubEnv("XDG_CACHE_HOME", mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-")));
     writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { tasks }));
