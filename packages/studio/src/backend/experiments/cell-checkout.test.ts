@@ -51,4 +51,14 @@ describe("preparedCheckoutOf", () => {
       setup: readFileSync(join(prepared, ".setup-ok"), "utf8").trim(),
     }).toEqual({ folder: join(root, "alpha", "prepared", `t-1-${startSha}`), head: startSha, refs: "refs/heads/task/t-1", remotes: "", laterPresent: false, setup: "ok" });
   });
+
+  it("refuses a failing setup with the last 2000 characters of its output and leaves no prepared folder", async () => {
+    const { repo, startSha } = createSubjectRepo();
+    const root = mkdtempSync(join(tmpdir(), "studio-prepared-"));
+
+    scratches.push(root);
+    const failure = await preparedCheckoutOf({ root, experiment: "alpha", task: "t-1", startSha, repo, setup: "printf 'x%.0s' $(seq 1 2500); echo; echo boom >&2; exit 1", env: process.env }).catch((error: Error) => error.message);
+
+    expect({ message: failure, length: (failure as string).length, left: existsSync(join(root, "alpha", "prepared", `t-1-${startSha}`)) }).toEqual({ message: expect.stringMatching(/^setup failed: x*\nboom\n$/), length: "setup failed: ".length + 2000, left: false });
+  });
 });
