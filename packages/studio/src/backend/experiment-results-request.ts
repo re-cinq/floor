@@ -15,7 +15,11 @@ export type ExperimentResultsRequest = Extract<Request, { type: "experiment.resu
 /** The cells of one version of the experiment's station, with the versions that have cells and the version of the station now. */
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
-  handle: async (context, { experiment_id: id, version }) => experimentResultsOf(context, id, version),
+  handle: async (context, { experiment_id: id, version }) => {
+    const { station: _station, ...results } = await experimentResultsOf(context, id, version);
+
+    return results;
+  },
 };
 
 /** The results of experiment `id`, of `version` when given. */
