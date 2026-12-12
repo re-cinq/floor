@@ -1,0 +1,157 @@
+// An experiment as `experiments/<id>/experiment.json` spells it, and the cells it expands to: one task, one arm and one replicate each.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+
+export const experimentSchema = z.strictObject({
+  id: z.string().min(1),
+  line: z.string().min(1),
+  station: z.string().min(1),
+  runs_on: z.string().min(1),
+  subject: z.strictObject({
+    repo: z.string().min(1),
+    setup: z.string().optional(),
+    checks: z.array(z.strictObject({ name: z.string(), command: z.string(), timeout_minutes: z.number().optional() })).default([]),
+  }),
+  tasks: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      start_sha: z.string().min(1),
+      needs: z.record(z.string(), z.record(z.string(), z.string())),
+      reference_sha: z.string().optional(),
+      acceptance: z.array(z.string()).optional(),
+      expected_outcome: z.string().optional(),
+    }),
+  ),
+  arms: z.array(z.strictObject({ model: z.string().min(1), effort: z.string().optional() })),
+  replicates: z.number(),
+  parallel: z.number(),
+  budget_usd: z.number(),
+  judge: z.strictObject({ model: z.string().min(1) }),
+  ranking: z.looseObject({}).optional(),
+});
+
+export type Experiment = z.infer<typeof experimentSchema>;
+
+export interface Cell {
+  task: string;
+  /** The arm's model, followed by `-<effort>` when it has one. */
+  arm: string;
+  replicate: number;
+}
+
+export function cellsOf(experiment: Experiment): Cell[] {
+  const arms = experiment.arms.map((arm) => (arm.effort ? `${arm.model}-${arm.effort}` : arm.model));
+  const replicates = Array.from(new Array(Math.max(0, experiment.replicates)).keys(), (index) => index + 1);
+
+  return experiment.tasks.flatMap((task) => arms.flatMap((arm) => replicates.map((replicate) => ({ task: task.id, arm, replicate }))));
+}
+
+/** What git must not keep from an experiment folder: the bulky files each cell leaves behind. */
+export const EXPERIMENT_GITIGNORE = "transcript.jsonl\ndiff.patch\n";
+
+export interface Plan {
+  id: string;
+  count: number;
+  cells: Cell[];
+  /** `waves` is how many rounds of `parallel` cells it takes; `maxCostUsd` is the budget cap. */
+  estimate: { waves: number; maxCostUsd: number };
+}
+
+export function planOf(experiment: Experiment): Plan {
+  const cells = cellsOf(experiment);
+
+  return {
+    id: experiment.id,
+    count: cells.length,
+    cells,
+    estimate: { waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)), maxCostUsd: experiment.budget_usd },
+  };
+}
+
+/** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, and leaves the rest of the folder alone. */
+export function writePlan(pack: string, experiment: Experiment): void {
+  const folder = join(pack, "experiments", experiment.id);
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(planOf(experiment), null, 2)}\n`);
+  writeFileSync(join(folder, ".gitignore"), EXPERIMENT_GITIGNORE);
+}
+
+export interface StationShape {
+  kind: "agent" | "service" | "human";
+  needs: { name: string; optional?: boolean }[];
+}
+
+/** Each line of the open collection, with the stations of its nodes by id. */
+export type CollectionShape = Record<string, Record<string, StationShape | undefined> | undefined>;
+
+/** The ways an experiment disagrees with the open collection. An empty list means it can be planned. */
+export function validateExperiment(experiment: Experiment, collection: CollectionShape): string[] {
+  const station = collection[experiment.line]?.[experiment.station];
+  const needProblems = station && station.kind !== "human" ? experiment.tasks.flatMap((task) => needProblemsOf(task, experiment.station, station)) : [];
+  const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
+  const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
+
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...needProblems];
+}
+
+function duplicateIdsOf(tasks: { id: string }[]): string[] {
+  const ids = tasks.map((task) => task.id);
+
+  return ids.filter((id, index) => ids.indexOf(id) !== index);
+}
+
+function stationProblemsOf(experiment: Experiment, collection: CollectionShape): string[] {
+  const line = collection[experiment.line];
+  const station = line?.[experiment.station];
+
+  if (!line) return [`line ${experiment.line} is missing from the pack`];
+  if (!station) return [`station ${experiment.station} is not on line ${experiment.line}`];
+
+  return station.kind === "human" ? [`station ${experiment.station} is a human station`] : [];
+}
+
+function needProblemsOf(task: Experiment["tasks"][number], stationId: string, station: StationShape): string[] {
+  const declared = station.needs.map((need) => need.name);
+  const undeclared = Object.keys(task.needs).filter((name) => !declared.includes(name));
+  const missing = station.needs.filter((need) => !need.optional && !(need.name in task.needs));
+
+  return [
+    ...undeclared.map((name) => `task ${task.id} gives need ${name}, which station ${stationId} does not declare`),
+    ...missing.map((need) => `task ${task.id} does not give need ${need.name}, which station ${stationId} requires`),
+  ];
+}
+
+/** The tasks whose `start_sha` is not a commit of the subject repository. */
+export function shaProblemsOf(experiment: Experiment): string[] {
+  const { tasks, subject } = experiment;
+  const repo = subject.repo.replace(/^~(?=\/|$)/, homedir());
+  const commits = commitsAmong(repo, new Set(tasks.map((task) => task.start_sha)));
+  const unknown = tasks.filter((task) => !commits.has(task.start_sha));
+
+  return unknown.map((task) => `task ${task.id} start_sha ${task.start_sha} is not in ${subject.repo}`);
+}
+
+function commitsAmong(repo: string, shas: Set<string>): Set<string> {
+  const asked = [...shas].filter((sha) => !/\s/.test(sha));
+  if (asked.length === 0) return new Set();
+
+  const answers = batchCheckOutput(repo, asked).split("\n");
+
+  return new Set(asked.filter((sha, index) => / commit \d+$/.test(answers[index])));
+}
+
+function batchCheckOutput(repo: string, shas: string[]): string {
+  try {
+    return execFileSync("git", ["-C", repo, "cat-file", "--batch-check"], {
+      input: shas.map((sha) => `${sha}^{commit}\n`).join(""),
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+  } catch {
+    return "";
+  }
+}

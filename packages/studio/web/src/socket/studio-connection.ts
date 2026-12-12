@@ -55,6 +55,7 @@ export type FloorAnswer = ResultFor<"floor.post">;
 export type StoredBlob = ResultFor<"floor.blob">;
 export type BlobSource = { text: string } | { path: string };
 export type TestRunListings = ResultFor<"test.list">;
+export type ExperimentListings = ResultFor<"experiment.list">;
 export type EarlierAnswers = ResultFor<"test.answers">;
 export type MockHarness = ResultFor<"mock.harness">;
 export type MockedAnswer = ResultFor<"test.mock">;
@@ -202,9 +203,17 @@ export class StudioConnection {
   }
 
   /** Asks for every test run the studio knows, newest first. */
-  listTests(): Promise<TestRunListings> {
-    return this.ask("test.list");
-  }
+  listTests(): Promise<TestRunListings> { return this.ask("test.list"); }
+
+  /** Asks for every experiment folder of the open pack, by id. */
+  listExperiments(): Promise<ExperimentListings> { return this.ask("experiment.list"); }
+
+  /** Asks for the `experiment.json` of one experiment folder. */
+  readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
+  planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
+
+  /** Asks what is wrong with an experiment as edited. */
+  validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
 
   /** Reports a waiting visit of a test run on a person's behalf. */
   reportTest(fields: TestReportFields): Promise<unknown> {
@@ -414,9 +423,6 @@ export class StudioConnection {
   private async answersPlainHttp(): Promise<boolean> {
     const address = new URL(this.options.socket.replace(/^ws/, "http"));
 
-    return fetch(address, { mode: "no-cors", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }).then(
-      () => true,
-      () => false,
-    );
+    return fetch(address, { mode: "no-cors", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }).then(() => true, () => false);
   }
 }

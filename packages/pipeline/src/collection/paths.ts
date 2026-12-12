@@ -1,6 +1,6 @@
 // The layout of a collection: `<line>/assembly-line.yaml`, `<line>/agents/<agent>.md` and `<line>/agents/<agent>.extra.md`, where a line folder may sit inside a group folder. A line folder written before the file was renamed holds `pipeline.yaml`, which is read as the same thing.
-/** The host's own top folders: the skills it serves its agents, not lines. */
-const HOST_FOLDERS = ["skills", "agent-skills"];
+/** The host's own top folders: the skills it serves its agents and the experiments it keeps, not lines. */
+const HOST_FOLDERS = ["skills", "agent-skills", "experiments"];
 
 /** A line or group folder: any name but node_modules, a host folder or one starting with a dot. */
 const FOLDER = String.raw`(?!\.)(?!(?:node_modules|${HOST_FOLDERS.join("|")})\/)[^/]+`;

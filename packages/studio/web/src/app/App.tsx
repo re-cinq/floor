@@ -19,8 +19,13 @@ import type { TestRunControls } from "./use-test-run";
 import Breadcrumbs from "./Breadcrumbs";
 import { crumbsOf, folderNameOfRun, type Crumb } from "./breadcrumbs";
 import Sidebar from "./Sidebar";
+import ExperimentEditor from "./ExperimentEditor";
+import ExperimentPlan from "./ExperimentPlan";
+import InspectorTabs from "./InspectorTabs";
+import NewExperiment from "./NewExperiment";
 import { useSelection } from "./use-selection";
 import { inProgressCounts } from "./in-progress-counts";
+import { useExperiments } from "./use-experiments";
 import { useTestRuns } from "./use-test-runs";
 import shell from "./shell.module.css";
 
@@ -33,28 +38,47 @@ export default function App() {
   const [selection, select] = useSelection();
   const resolved = resolveSelection(snapshot.collection, selection);
   const lineId = resolved.line?.id;
-  const test = useTestControls(connection, lineId, select);
   const allTestRuns = useTestRuns(connection);
   const testRuns = allTestRuns.filter((listing) => listing.line === lineId);
+  const test = useTestControls(connection, lineId, select);
   const nodeRuns = useNodeRuns(connection, { selection, select, resolved });
   const scheme = useColorScheme();
+  const experiments = useExperiments(connection, snapshot.collection);
   const [barActions, setBarActions] = useState<HTMLElement | null>(null);
 
   return (
     <div className={shell.shell}>
       <Sidebar
-        collection={snapshot.collection}
-        connection={snapshot.connection}
+        collection={snapshot.collection} connection={snapshot.connection}
         selectedLineId={lineId}
         inProgress={inProgressCounts(allTestRuns)}
         hrefOf={(next) => withSelection(window.location.hash, { line: next })}
-        scheme={{ pref: scheme.pref, onChoose: scheme.choose }} studio={connection}
+        scheme={{ pref: scheme.pref, onChoose: scheme.choose }} studio={connection} experiments={experiments} selectedExperimentId={selection.experiment}
       />
       <main className={shell.main}>
         <TopBar crumbs={trailOf(snapshot.collection, { line: lineId, test: selection.test }, allTestRuns)} actionsRef={setBarActions} />
-        {address ? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns, barActions })) : <AddressNeeded />}
+        {address ? experimentScreen(connection, snapshot.collection, selection.experiment, experiments.reload) ?? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns, barActions })) : <AddressNeeded />}
       </main>
     </div>
+  );
+}
+
+function experimentScreen(connection: StudioConnection | undefined, collection: CollectionView | null, experimentId: string | undefined, onDuplicated: () => void): ReactElement | undefined {
+  if (!connection || !collection || !experimentId) return undefined;
+
+  return (
+    <section>
+      <h2>{experimentId}</h2>
+      <InspectorTabs
+        key={`edit-${experimentId}`}
+        tabs={["Edit", "Plan"]}
+        panels={{
+          Edit: <ExperimentEditor studio={connection} collection={collection} experimentId={experimentId} />,
+          Plan: <ExperimentPlan studio={connection} experimentId={experimentId} />,
+        }}
+      />
+      <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} />
+    </section>
   );
 }
 

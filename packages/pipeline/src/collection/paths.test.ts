@@ -142,4 +142,13 @@ describe("isReadPath", () => {
 
     expect(dotFolderPaths.map(isReadPath)).toEqual([false, false, false]);
   });
+
+  it.each([
+    "experiments/draft/assembly-line.yaml",
+    "experiments/draft/agents/x.md",
+    "experiments/draft/notes.yaml",
+    "experiments/draft/tasks/93.md",
+  ])("answers false for %s, a path inside experiments/", (path) => {
+    expect([isReadPath(path), isCollectionFile(path)]).toEqual([false, false]);
+  });
 });
