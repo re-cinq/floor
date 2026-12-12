@@ -24,7 +24,7 @@
 ## Facets
 
 - [x] Implement `stationVersionOf(collection, line, station)` in `packages/studio/src/backend/experiments/station-version.ts` (first 12 hex of sha256 over sorted-key JSON of `{ settings, prompt, extra, needs, produces, outcomes }`).
-- [ ] Add `experiment.run_cell`, `experiment.cells`, `experiment.cell` server frame, and `CellResult` schemas/types to `packages/studio/src/protocol.ts` and `StudioConnection`.
+- [x] Add `experiment.run_cell`, `experiment.cells`, `experiment.cell` server frame, and `CellResult` schemas/types to `packages/studio/src/protocol.ts` and `StudioConnection`.
 - [ ] Implement checkout preparation (`$XDG_CACHE_HOME/floor-studio/cells/<packHash12>/<experiment>/prepared/<task>-<start_sha>/`, setup once per task/sha, cleanup on failure, copy to `<version>/<task>/<arm>/rep-<n>/`) and pre-run refusals (problems, invalid cell, existing result, already running, non-git repo, instruction files above cells, escaping file needs).
 - [ ] Wire `experiment.run_cell` and `experiment.cells` handlers using `previewOf`, `startAgentRun` in `<checkout>.run/`, `cli_version`, error vs `done` classification, and atomic rename writes of `cell.json` + `transcript.jsonl` under `experiments/<id>/cells/<version>/<task>/<arm>/rep-<n>/`.
 - [ ] Update `ExperimentPlan` (and `StudioConnection`) with Permission choice, per-row `Run` button and cell state (`not run`, `running`, `done: <outcome>`, `error: <reason>`), live `experiment.cell` updates, initial `experiment.cells` fetch, and transcript drawer/panel via `RunTranscript`.

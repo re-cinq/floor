@@ -218,6 +218,11 @@ export class StudioConnection {
 
   planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
 
+  /** Starts one cell of an experiment; answered with the run once the agent has started. */
+  runExperimentCell({ experimentId, ...cell }: { experimentId: string; task: string; arm: string; replicate: number; permission: "acceptEdits" | "bypass" }) { return this.ask("experiment.run_cell", { experiment_id: experimentId, ...cell }); }
+  /** Asks for the results of the cells of the current station version. */
+  experimentCells(experimentId: string) { return this.ask("experiment.cells", { experiment_id: experimentId }); }
+
   /** Asks what is wrong with an experiment as edited. */
   validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
 
