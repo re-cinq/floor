@@ -1,0 +1,31 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { enforce } from "@re-cinq/floor-assembly-lines";
+import { cellsOf } from "@re-cinq/floor-pipeline";
+import type { Request } from "../protocol.js";
+import { cellFolderOf } from "./experiment-cell-folder.js";
+import { readStoredExperiment } from "./experiment-file.js";
+import { parsedExperiment, problemsOf } from "./experiment-problems.js";
+import { stationVersionOf } from "./experiments/station-version.js";
+import type { Handler } from "./requests.js";
+
+export type ExperimentRunCellRequest = Extract<Request, { type: "experiment.run_cell" }>;
+
+/** Refuses a cell that cannot run; starting the agent in its own checkout is not built yet. */
+export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
+  type: "experiment.run_cell",
+  handle: async (context, { experiment_id: id, task, arm, replicate }) => {
+    const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
+    const problems = await problemsOf(context, experiment);
+
+    enforce(problems.length === 0, problems.join("; "));
+    const name = `${task}/${arm}/rep-${replicate}`;
+
+    enforce(cellsOf(experiment).some((cell) => cell.task === task && cell.arm === arm && cell.replicate === replicate), `${name} is not a cell of ${id}`);
+    const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
+
+    enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
+
+    throw new Error(`${name} cannot start yet: running a cell is not built`);
+  },
+};
