@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import type { SettingsSection } from "./settings-sections";
 
-export type InspectorTab = "Given" | "Station" | "Events" | "Prompt" | "Transcript" | "Run" | "Fields" | "Event JSON" | "What went in" | "What came out" | SettingsSection;
+export type InspectorTab = "Edit" | "Plan" | "Given" | "Station" | "Events" | "Prompt" | "Transcript" | "Run" | "Fields" | "Event JSON" | "What went in" | "What came out" | SettingsSection;
 
 /** The tab the address names and how a press records a new one there. */
 export interface TabChoice {

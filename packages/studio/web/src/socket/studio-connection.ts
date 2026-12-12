@@ -210,6 +210,7 @@ export class StudioConnection {
 
   /** Asks for the `experiment.json` of one experiment folder. */
   readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
+  planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
 
   /** Asks what is wrong with an experiment as edited. */
   validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
@@ -422,9 +423,6 @@ export class StudioConnection {
   private async answersPlainHttp(): Promise<boolean> {
     const address = new URL(this.options.socket.replace(/^ws/, "http"));
 
-    return fetch(address, { mode: "no-cors", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }).then(
-      () => true,
-      () => false,
-    );
+    return fetch(address, { mode: "no-cors", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }).then(() => true, () => false);
   }
 }
