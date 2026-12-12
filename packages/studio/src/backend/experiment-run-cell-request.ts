@@ -14,6 +14,7 @@ import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./ex
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { cellResultOf } from "./experiments/cell-result.js";
+import { homeExpanded } from "./expand-home.js";
 import { scoreCell } from "./experiments/score-cell.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
 import { stationVersionOf } from "./experiments/station-version.js";
@@ -174,13 +175,21 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
     startedAt: startedAt.toISOString(),
   });
 
-  if (result.state === "done") {
-    mkdirSync(cell.resultFolder, { recursive: true });
-    await scoreCell({ checkout: started.checkout, startSha: task.start_sha, folder: cell.resultFolder, env: envOf(context) });
-  }
+  const reference = result.state === "done" ? await scoreDoneCell(context, started) : undefined;
+
+  if (reference !== undefined) result.reference = reference;
 
   writeCell(cell.resultFolder, result, lines);
   context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
+}
+
+/** Writes the patch and the reference of a finished cell; what the reference says, when the task has one. */
+async function scoreDoneCell(context: StudioContext, { cell, checkout }: StartedCell) {
+  const { experiment, task, resultFolder } = cell;
+
+  mkdirSync(resultFolder, { recursive: true });
+
+  return scoreCell({ checkout, startSha: task.start_sha, subjectRepo: homeExpanded(experiment.subject.repo), referenceSha: task.reference_sha, folder: resultFolder, env: envOf(context) });
 }
 
 function fingerprintOf({ cell, previewed, cliVersion }: StartedCell): CellResult["fingerprint"] {

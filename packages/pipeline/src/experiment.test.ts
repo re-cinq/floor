@@ -85,8 +85,8 @@ describe("writePlan", () => {
 describe("validateExperiment", () => {
   const collection = {
     "review-loop": {
-      draft: { kind: "agent" as const, needs: [{ name: "ticket" }, { name: "repo" }, { name: "notes", optional: true }] },
-      review: { kind: "human" as const, needs: [] },
+      draft: { kind: "agent" as const, outcomes: [], needs: [{ name: "ticket" }, { name: "repo" }, { name: "notes", optional: true }] },
+      review: { kind: "human" as const, outcomes: [], needs: [] },
     },
   };
   const needs = { ticket: { file: "t.md" }, repo: { git: "subject" } };

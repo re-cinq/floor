@@ -7,6 +7,7 @@ const COLLECTION: CollectionShape = {
   "review-loop": {
     draft: {
       kind: "agent",
+      outcomes: [],
       needs: [
         { name: "ticket", optional: false },
         { name: "repo", optional: false },

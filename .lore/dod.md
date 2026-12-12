@@ -34,7 +34,7 @@ The pipeline validation red bar ran in this pod; the Studio backend and web acce
 - [x] Add `outcomes: string[]` to `StationShape` in `packages/pipeline/src/experiment.ts`, validate `expected_outcome` in `validateExperiment`, and check `reference_sha` in `shaProblemsOf`.
 - [x] Wire station `outcomes` in `shapeOf` (`packages/studio/src/backend/experiment-problems.ts`) so `experiment.validate` and `experiment.plan` enforce `expected_outcome`.
 - [x] Add the scoring seam (or reuse `#377`'s if present) and produce `diff.patch` via a temporary `GIT_INDEX_FILE` (`git add -A` + `git diff --cached --binary <start_sha>`) for every `done` cell without altering the checkout's index.
-- [ ] Compute `reference.json` against `subject.repo` (`reference_sha` never fetched into checkout) with sorted `files`/`reference_files`, `additions`/`deletions` (binary files 0 lines), both paths for renames, and `jaccard_files`.
+- [x] Compute `reference.json` against `subject.repo` (`reference_sha` never fetched into checkout) with sorted `files`/`reference_files`, `additions`/`deletions` (binary files 0 lines), both paths for renames, and `jaccard_files`.
 - [ ] Compute `outcome_matches` on `done` cells when `expected_outcome` is set (absent on `error` cells), extend `cellResultSchema` (`reference?`, `outcome_matches?`), and add the patch-reading request schema, handler, and `StudioConnection` method.
 - [ ] Add `Outcome` and `Files` columns to the Plan tab Results table and render a `Diff` section with the patch text when opening a finished cell.
 - [ ] Update `packages/studio/README.md` (frames and screens) and `docs/experiments.md` to move newly built statements out of "not built yet" and link each claim to its proving test.
