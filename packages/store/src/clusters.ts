@@ -244,20 +244,16 @@ export async function unrunnableModelError(client: PoolClient, context: OpenCont
   return unrunnableModelRefusal(context, rows.map((row) => row.models));
 }
 
-/** The refusal for an agent naming a model none of the catalogs of the live clusters that could take its visits lists, or null. */
+/** The refusal for an agent whose model and fallback none of the catalogs of the live clusters that could take its visits lists, or null. */
 export function unrunnableModelRefusal(context: OpenContext, catalogs: (ModelCatalogStatus | null)[]): string | null {
-  const model = context.agentSettings?.model;
+  const { model, modelFallback } = context.agentSettings ?? {};
 
   if (!model) return null;
-
-  return unrunnableModelMessage(context.agentId, model, catalogs);
-}
-
-function unrunnableModelMessage(agentId: string | null, model: string, catalogs: (ModelCatalogStatus | null)[]): string | null {
-  if (modelAvailability(model, catalogs) !== false) return null;
+  const candidates = modelFallback ? [model, modelFallback] : [model];
+  if (candidates.some((candidate) => modelAvailability(candidate, catalogs) !== false)) return null;
   const refreshedAt = catalogs.map((catalog) => catalog?.refreshedAt ?? "").sort().at(-1);
 
-  return `agent ${agentId} names model ${model}, which no cluster can run (catalog refreshed ${refreshedAt})`;
+  return `agent ${context.agentId} names model ${candidates.join(" and fallback ")}, which no cluster can run (catalog refreshed ${refreshedAt})`;
 }
 
 // The catalogs of the clusters whose tags include every wanted one: the clusters that could claim an agent's visits, as dispatch tags them.

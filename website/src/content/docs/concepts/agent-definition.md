@@ -70,4 +70,6 @@ Before you do, check:
 - The image can run the fallback vendor's CLI.
 - A fallback model that reports tokens and no cost has an entry in `prices`. Without one, the second run's cost is left out.
 
+A `model` that no cluster lists any more, for example one the vendor has withdrawn, does not stop the visit while the fallback can run: the run starts on `model`, fails, and starts again on the fallback.
+
 A timeout, a killed pod or a failed setup ends the visit as before. A variant can set `model_fallback` for one repository only.

@@ -4,6 +4,7 @@ import { FIXED_NOW, REVIEWER_AGENT_DEFINITION, runScenarios } from "./assembly-r
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 
 const SONNET_5_AGENT = { settings: { ...REVIEWER_AGENT_DEFINITION.settings, model: "claude-sonnet-5-5" } };
+const fallingBackTo = (modelFallback: string) => ({ settings: { ...SONNET_5_AGENT.settings, modelFallback } });
 
 describeOnEachStore("RunStore.openVisit on an agent naming claude-sonnet-5-5", (harness) => {
   const { openEntryVisit: openVisitOn } = runScenarios(harness);
@@ -17,6 +18,33 @@ describeOnEachStore("RunStore.openVisit on an agent naming claude-sonnet-5-5", (
     expect({ visit: (await harness.runs().visit(visitId))?.report, dispatches }).toMatchObject({
       visit: { outcome: "failed", error: "agent reviewer names model claude-sonnet-5-5, which no cluster can run (catalog refreshed 2026-11-28T09:00:00Z)" },
       dispatches: [],
+    });
+  });
+
+  it("leaves the visit open when the only live cluster lists the fallback claude-haiku-4-5 but not the model", async () => {
+    await harness.clusters().register("east", ["kind:agent"], { models: HAIKU_ONLY_CATALOG });
+
+    const { visitId } = await openVisitOn(undefined, fallingBackTo("claude-haiku-4-5"));
+
+    expect((await harness.runs().visit(visitId))?.report).toBeNull();
+  });
+
+  it("leaves the visit open when the live cluster cannot tell whether it runs the fallback gemini-4-argon", async () => {
+    await harness.clusters().register("east", ["kind:agent"], { models: HAIKU_ONLY_CATALOG });
+
+    const { visitId } = await openVisitOn(undefined, fallingBackTo("gemini-4-argon"));
+
+    expect((await harness.runs().visit(visitId))?.report).toBeNull();
+  });
+
+  it("fails the visit naming both models when the live cluster lists neither claude-sonnet-5-5 nor the fallback claude-opus-5-5", async () => {
+    await harness.clusters().register("east", ["kind:agent"], { models: HAIKU_ONLY_CATALOG });
+
+    const { visitId } = await openVisitOn(undefined, fallingBackTo("claude-opus-5-5"));
+
+    expect((await harness.runs().visit(visitId))?.report).toMatchObject({
+      outcome: "failed",
+      error: "agent reviewer names model claude-sonnet-5-5 and fallback claude-opus-5-5, which no cluster can run (catalog refreshed 2026-11-28T09:00:00Z)",
     });
   });
 
