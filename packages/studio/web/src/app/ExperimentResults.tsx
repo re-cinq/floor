@@ -14,9 +14,10 @@ interface ResultsStamp {
 /** What the experiment's cells came to, of one version of its station, with the means to look at another. */
 export default function ExperimentResults({ studio, experimentId, stamp }: { studio: StudioConnection; experimentId: string; stamp: ResultsStamp }) {
   const [version, setVersion] = useState(() => parseFragment(window.location.hash).version);
-  const results = useStoredVersion(studio, experimentId, version, stamp);
+  const { results, refusal } = useStoredVersion(studio, experimentId, version, stamp);
   const station = useStation(studio, experimentId, stamp.saves);
 
+  if (refusal) return <p role="alert">{refusal}</p>;
   if (!results || results.versions.length === 0) return <p>No results yet</p>;
 
   const choose = (next: string) => {
@@ -65,19 +66,22 @@ function CellsTable({ cells }: { cells: CellResult[] }) {
 }
 
 function useStoredVersion(studio: StudioConnection, experimentId: string, version: string | undefined, { collection, saves, cells }: ResultsStamp) {
-  const [results, setResults] = useState<Results>();
+  const [read, setRead] = useState<{ results?: Results; refusal?: string }>({});
 
   useEffect(() => {
     let current = true;
 
-    void storedVersion(studio, experimentId, version).then((read) => current && setResults(read), () => undefined);
+    void storedVersion(studio, experimentId, version).then(
+      (results) => current && setRead({ results }),
+      (error: Error) => current && setRead({ refusal: error.message }),
+    );
 
     return () => {
       current = false;
     };
   }, [studio, experimentId, version, collection, saves, cells]);
 
-  return results;
+  return read;
 }
 
 /** The results of the version asked for, or of the one the backend picks when that version has none, as an old address may name. */

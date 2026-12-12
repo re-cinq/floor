@@ -33,6 +33,19 @@ describe("ExperimentResults", () => {
     expect(((await screen.findByRole("combobox", { name: "Version" })) as HTMLSelectElement).value).toBe("v1");
   });
 
+  it("says why when the results are refused, instead of No results yet", async () => {
+    render(
+      resultsOn(
+        studioOf({
+          experimentResults: () => Promise.reject(new Error("collection unreadable")),
+          readExperiment: () => Promise.resolve({ experiment: { station: "draft" } }),
+        }),
+      ),
+    );
+
+    expect({ alert: (await screen.findByRole("alert")).textContent, empty: screen.queryByText("No results yet") }).toEqual({ alert: "collection unreadable", empty: null });
+  });
+
   it("names station review in the older-version line once a save changed it from draft", async () => {
     const stations = ["draft", "review"];
     const studio = studioOf({

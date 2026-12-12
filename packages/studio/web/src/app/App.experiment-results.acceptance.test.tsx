@@ -173,8 +173,8 @@ describe("App experiment Results tab", () => {
         options: [expect.stringMatching(new RegExp(`^${firstVersion} · 2 cells · .+ [(]current[)]$`))],
         statusLine: null,
         rows: [
-          expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated"]),
-          expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated"]),
+          expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
+          expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
         ],
       },
       olderStatus: OLDER_STATUS,
@@ -186,8 +186,8 @@ describe("App experiment Results tab", () => {
         ],
         statusLine: null,
         rows: [
-          expect.arrayContaining(["t-1", "claude-sonnet-5-5", "1", expect.stringMatching(/failed/i), expect.stringMatching(/0[.]05/)]),
-          expect.arrayContaining(["t-1", "claude-sonnet-5-5", "2", expect.stringMatching(/failed/i), expect.stringMatching(/0[.]05/)]),
+          expect.arrayContaining(["t-1", "claude-sonnet-5-5", "1", expect.stringMatching(/failed/i), expect.stringMatching(/0[.]05/), expect.stringMatching(/^\d+[.]\ds$/)]),
+          expect.arrayContaining(["t-1", "claude-sonnet-5-5", "2", expect.stringMatching(/failed/i), expect.stringMatching(/0[.]05/), expect.stringMatching(/^\d+[.]\ds$/)]),
         ],
       },
       afterSwitchingBack: {
@@ -198,8 +198,8 @@ describe("App experiment Results tab", () => {
         ],
         statusLine: OLDER_STATUS,
         rows: [
-          expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated"]),
-          expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated"]),
+          expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
+          expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
         ],
       },
       urlVersion: firstVersion,
@@ -211,8 +211,8 @@ describe("App experiment Results tab", () => {
         ],
         statusLine: OLDER_STATUS,
         rows: [
-          expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated"]),
-          expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated"]),
+          expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
+          expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
         ],
       },
     });
@@ -244,8 +244,8 @@ describe("App experiment Results tab", () => {
     }).toEqual({
       hasCurrentMarker: false,
       rows: [
-        expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated"]),
-        expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated"]),
+        expect.arrayContaining(["t-1", "claude-haiku-5-5", "1", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
+        expect.arrayContaining(["t-1", "claude-haiku-5-5", "2", expect.stringMatching(/success/i), "not stated", expect.stringMatching(/^\d+[.]\ds$/)]),
       ],
     });
   });

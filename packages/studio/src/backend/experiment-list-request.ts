@@ -11,13 +11,16 @@ export const experimentListHandler: Handler<ExperimentListRequest> = {
   handle: async (context) => experimentListings(context),
 };
 
-/** Each `experiments/<id>/` folder of the pack with the line its `experiment.json` names, by id. */
+/** Each `experiments/<id>/` folder of the pack with the line its `experiment.json` names, by id. The collection is read once for all of them; when it cannot be read, none has a state. */
 export async function experimentListings(context: StudioContext): Promise<ExperimentListing[]> {
   const { collectionDir } = context;
   const root = experimentsDirOf(collectionDir);
   const ids = existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort() : [];
 
-  return Promise.all(ids.map(async (id) => ({ id, ...lineOf(experimentFileOf(collectionDir, id)), ...(await stateOf(context, id)) })));
+  const collection = ids.length === 0 ? undefined : await context.readCollection().catch(() => undefined);
+  const held = collection && { ...context, readCollection: async () => collection };
+
+  return Promise.all(ids.map(async (id) => ({ id, ...lineOf(experimentFileOf(collectionDir, id)), ...(held && (await stateOf(held, id))) })));
 }
 
 /** The station and whether its newest results are of the station now; empty when the experiment has no cells. */

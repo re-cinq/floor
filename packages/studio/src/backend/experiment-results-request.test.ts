@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CellResult } from "../protocol.js";
 import { collectionView } from "./collection-view.js";
+import { experimentListHandler } from "./experiment-list-request.js";
 import { experimentResultsHandler } from "./experiment-results-request.js";
 import { cellCollectionFiles, createSubjectRepo, experimentSpec, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { stationVersionOf } from "./experiments/station-version.js";
@@ -29,8 +30,8 @@ function cellOf(version: string, arm: string, startedAt: string): CellResult {
   };
 }
 
-function storeCell(dir: string, cell: CellResult): void {
-  const folder = join(dir, "experiments", "alpha", "cells", cell.fingerprint.station_version, cell.task, cell.arm, `rep-${cell.replicate}`);
+function storeCell(dir: string, cell: CellResult, id = "alpha"): void {
+  const folder = join(dir, "experiments", id, "cells", cell.fingerprint.station_version, cell.task, cell.arm, `rep-${cell.replicate}`);
 
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "cell.json"), JSON.stringify(cell));
@@ -58,6 +59,47 @@ describe("experiment.results", () => {
       ],
       cells: [now],
     });
+  });
+});
+
+describe("experiment.list with stored cells", () => {
+  const listed = (dir: string, readCollection: () => Promise<typeof VIEW>) => experimentListHandler.handle({ ...IDLE_CONTEXT, readCollection, collectionDir: dir }, { id: "l1", type: "experiment.list" });
+
+  function packOfTwo(): string {
+    const dir = mkdtempSync(join(tmpdir(), "experiment-results-"));
+    const { repo, startSha } = createSubjectRepo([]);
+
+    ["alpha", "beta"].forEach((id) => writeExperimentSetup(dir, id, experimentSpec(repo, startSha)));
+    storeCell(dir, cellOf(CURRENT, "claude-haiku-5-5", "2026-01-01T00:00:00Z"));
+    storeCell(dir, cellOf(OLDER, "claude-haiku-5-5", "2026-01-01T00:00:00Z"), "beta");
+
+    return dir;
+  }
+
+  it("reads the collection once for two experiments, alpha current and beta older", async () => {
+    let reads = 0;
+    const listing = await listed(packOfTwo(), async () => {
+      reads += 1;
+
+      return VIEW;
+    });
+
+    expect({ reads, listing }).toEqual({
+      reads: 1,
+      listing: [
+        { id: "alpha", line: "flow", station: "work", state: "current" },
+        { id: "beta", line: "flow", station: "work", state: "older" },
+      ],
+    });
+  });
+
+  it("lists both experiments with no state when the collection cannot be read", async () => {
+    const listing = await listed(packOfTwo(), () => Promise.reject(new Error("collection unreadable")));
+
+    expect(listing).toEqual([
+      { id: "alpha", line: "flow" },
+      { id: "beta", line: "flow" },
+    ]);
   });
 });
 
