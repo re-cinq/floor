@@ -1,0 +1,144 @@
+.experiment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+}
+
+.experiment [role="tablist"] {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.experiment [role="tab"] {
+  min-height: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.experiment [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.experiment [role="tabpanel"] {
+  margin-top: var(--space-5);
+}
+
+.experiment button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.experiment [role="alert"] {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+  font-size: var(--fs-sm);
+}
+
+.editor ul {
+  padding: 0;
+  list-style: none;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+/* A field here is as wide as its content, not its column. */
+.fields > div {
+  width: auto;
+}
+
+.models {
+  display: grid;
+  grid-template-columns: repeat(5, max-content);
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-x: auto;
+}
+
+.models legend {
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-caps);
+  color: var(--text-muted);
+}
+
+/* The vendors share the outer grid, so the columns line up from one vendor to the next. */
+.vendor {
+  display: contents;
+}
+
+.vendor legend {
+  grid-column: 1 / -1;
+  margin-top: var(--space-3);
+}
+
+.model {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.model label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.model select {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.quiet,
+.quiet:hover {
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+}
+
+.quiet:hover {
+  background: var(--bg-hover);
+}
+
+.experiment > .quiet {
+  align-self: flex-start;
+}
+
+.asking {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}

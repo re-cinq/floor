@@ -29,7 +29,7 @@ describe("experiment.validate", () => {
   });
 
   it("answers no problems for an experiment that agrees with the collection", async () => {
-    expect((await validate(experiment({}))).result).toEqual({ problems: [] });
+    expect((await validate(experiment({ arms: [{ model: "m" }] }))).result).toEqual({ problems: [] });
   });
 
   it("answers a problem for a file that is not an experiment", async () => {

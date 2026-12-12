@@ -13,7 +13,7 @@ export default function ExperimentList({ studio, collection, listed, selectedId 
       <ul className={styles.list}>
         {listed.experiments.map((experiment) => (
           <li key={experiment.id}>
-            <a href={withExactSelection(window.location.hash, { experiment: experiment.id })} aria-current={experiment.id === selectedId ? "page" : undefined}>{experiment.id}</a>
+            <a className={styles.lineLink} href={withExactSelection(window.location.hash, { experiment: experiment.id })} aria-current={experiment.id === selectedId ? "page" : undefined}>{experiment.id}</a>
           </li>
         ))}
       </ul>

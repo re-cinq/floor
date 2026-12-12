@@ -50,8 +50,8 @@ describe("experiment.plan", () => {
     const written = JSON.parse(readFileSync(join(collectionDir, "experiments", "alpha", "plan.json"), "utf8"));
 
     expect({ answer, written }).toEqual({
-      answer: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10 } },
-      written: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10 } },
+      answer: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10, unpriced: ["sonnet", "opus"] } },
+      written: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10, unpriced: ["sonnet", "opus"] } },
     });
   });
 

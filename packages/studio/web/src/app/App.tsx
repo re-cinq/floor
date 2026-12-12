@@ -19,9 +19,8 @@ import type { TestRunControls } from "./use-test-run";
 import Breadcrumbs from "./Breadcrumbs";
 import { crumbsOf, folderNameOfRun, type Crumb } from "./breadcrumbs";
 import Sidebar from "./Sidebar";
-import ExperimentEditor from "./ExperimentEditor";
-import ExperimentPlan from "./ExperimentPlan";
-import InspectorTabs from "./InspectorTabs";
+import experimentStyles from "./experiment.module.css";
+import ExperimentTabs from "./ExperimentTabs";
 import NewExperiment from "./NewExperiment";
 import { useSelection } from "./use-selection";
 import { inProgressCounts } from "./in-progress-counts";
@@ -66,18 +65,20 @@ export default function App() {
 function experimentScreen(connection: StudioConnection | undefined, collection: CollectionView | null, experimentId: string | undefined, onDuplicated: () => void): ReactElement | undefined {
   if (!connection || !collection || !experimentId) return undefined;
 
+  return <ExperimentScreen connection={connection} collection={collection} experimentId={experimentId} onDuplicated={onDuplicated} />;
+}
+
+/** The editor steps aside (hidden, edits kept) while Duplicate asks for an id, so one primary action shows. */
+function ExperimentScreen({ connection, collection, experimentId, onDuplicated }: { connection: StudioConnection; collection: CollectionView; experimentId: string; onDuplicated: () => void }) {
+  const [duplicating, setDuplicating] = useState(false);
+
   return (
-    <section>
+    <section className={experimentStyles.experiment}>
       <h2>{experimentId}</h2>
-      <InspectorTabs
-        key={`edit-${experimentId}`}
-        tabs={["Edit", "Plan"]}
-        panels={{
-          Edit: <ExperimentEditor studio={connection} collection={collection} experimentId={experimentId} />,
-          Plan: <ExperimentPlan studio={connection} experimentId={experimentId} />,
-        }}
-      />
-      <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} />
+      <div hidden={duplicating}>
+        <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} />
+      </div>
+      <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} onAsking={(state) => setDuplicating(state === "asking")} />
     </section>
   );
 }

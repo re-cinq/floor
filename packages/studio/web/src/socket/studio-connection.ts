@@ -56,6 +56,7 @@ export type StoredBlob = ResultFor<"floor.blob">;
 export type BlobSource = { text: string } | { path: string };
 export type TestRunListings = ResultFor<"test.list">;
 export type ExperimentListings = ResultFor<"experiment.list">;
+export type ModelListings = ResultFor<"models.list">;
 export type EarlierAnswers = ResultFor<"test.answers">;
 export type MockHarness = ResultFor<"mock.harness">;
 export type MockedAnswer = ResultFor<"test.mock">;
@@ -139,9 +140,7 @@ export class StudioConnection {
   }
 
   /** Asks the backend to write an agent's extra prompt file, given the version of the file the page read. */
-  writeExtra(fields: { line: string; agent: string; text: string; version: string }): Promise<unknown> {
-    return this.request("extra.write", fields);
-  }
+  writeExtra(fields: { line: string; agent: string; text: string; version: string }): Promise<unknown> { return this.request("extra.write", fields); }
 
   /** Asks the backend what a run of one station would do, without starting it. */
   previewRun(fields: PreviewFields): Promise<RunPreviewResult> {
@@ -210,6 +209,13 @@ export class StudioConnection {
 
   /** Asks for the `experiment.json` of one experiment folder. */
   readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
+
+  /** Asks for the models this machine can run, with the CLIs found. */
+  listModels(): Promise<ModelListings> { return this.ask("models.list"); }
+
+  /** Asks the backend to rewrite the `experiment.json` of one experiment folder. */
+  saveExperiment(experimentId: string, experiment: Record<string, unknown>) { return this.ask("experiment.save", { experiment_id: experimentId, experiment }); }
+
   planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
 
   /** Asks what is wrong with an experiment as edited. */
