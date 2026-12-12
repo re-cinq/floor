@@ -8,7 +8,7 @@ Note on running Studio tests in this pod: `packages/studio` resolves workspace d
 
 ## Done when these pass
 
-- [ ] **sorts cells by replicate then task then arm in file order while cellsOf keeps its order** — verifies `runOrderOf(experiment)` orders replicate 1 across all tasks and arms before replicate 2 while `cellsOf` retains task-arm-replicate order.
+- [x] **sorts cells by replicate then task then arm in file order while cellsOf keeps its order** — verifies `runOrderOf(experiment)` orders replicate 1 across all tasks and arms before replicate 2 while `cellsOf` retains task-arm-replicate order.
   `packages/pipeline/src/experiment-run-order.acceptance.test.ts`
 
 - [ ] **runs replicate 1 before replicate 2, schedules by vendor up to parallel, caps budget, counts uncosted cells, and estimates cost** — exercises `experiment.start`, `experiment.progress` (push and request), `experiment.plan` (`costUsd` and `noEstimate`), `parallel` concurrency cap, `vendorOf` lane selection, `budget_usd` cap (`budget_reached`), and `uncosted` counting.
@@ -25,7 +25,8 @@ Note on running Studio tests in this pod: `packages/studio` resolves workspace d
 
 ## Facets
 
-- [ ] Add `runOrderOf(experiment)` to `packages/pipeline/src/experiment.ts` (re-exported from `index.ts`) and add optional `costUsd` and `noEstimate` to `Plan.estimate`.
+- [x] Add `runOrderOf(experiment)` to `packages/pipeline/src/experiment.ts` (re-exported from `index.ts`).
+- [ ] Add optional `costUsd` and `noEstimate` to `Plan.estimate`.
 - [ ] Add `experiment.start`, `experiment.cancel`, `experiment.progress` request/result/push schemas to `packages/studio/src/protocol.ts` and corresponding `StudioConnection` methods.
 - [ ] Implement `experiment.plan` empirical `costUsd` / `noEstimate` calculation from earlier pack cells matching model and effort.
 - [ ] Implement experiment runner orchestration: preflight checks before running any agent, `runOrderOf` + `vendorOf` slot scheduling capped at `parallel`, budget cap (`budget_reached`), `uncosted` tracking, `experiment.cancel` process termination without `cell.json`, `rerun_errors`, and restart recovery from stored `cell.json`.

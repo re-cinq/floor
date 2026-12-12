@@ -55,6 +55,14 @@ export function cellsOf(experiment: Experiment): Cell[] {
   return experiment.tasks.flatMap((task) => arms.flatMap((arm) => replicates.map((replicate) => ({ task: task.id, arm, replicate }))));
 }
 
+/** The cells in the order they run: by replicate, then task, then arm, each in file order. */
+export function runOrderOf(experiment: Experiment): Cell[] {
+  const arms = experiment.arms.map(armKeyOf);
+  const replicates = Array.from(new Array(Math.max(0, experiment.replicates)).keys(), (index) => index + 1);
+
+  return replicates.flatMap((replicate) => experiment.tasks.flatMap((task) => arms.map((arm) => ({ task: task.id, arm, replicate }))));
+}
+
 /** What git must not keep from an experiment folder: the bulky files each cell leaves behind. */
 export const EXPERIMENT_GITIGNORE = "transcript.jsonl\ndiff.patch\n";
 
