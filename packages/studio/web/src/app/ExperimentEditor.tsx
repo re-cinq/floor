@@ -16,6 +16,7 @@ export default function ExperimentEditor({ studio, collection, experimentId }: P
   const [line, setLine] = useState("");
   const [station, setStation] = useState("");
   const stations = stationNodes(collection.lines.find((candidate) => candidate.id === line));
+  const isLineMissing = line !== "" && !collection.lines.some((candidate) => candidate.id === line);
 
   const experiment = useReadExperiment(studio, experimentId, (read) => {
     setLine(String(read.line));
@@ -33,6 +34,7 @@ export default function ExperimentEditor({ studio, collection, experimentId }: P
   return (
     <div>
       <SelectField label="Line" value={line} onChange={chooseLine}>
+        {isLineMissing && <option value={line} disabled />}
         {collection.lines.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.id}</option>)}
       </SelectField>
       <SelectField label="Station" value={station} onChange={setStation}>

@@ -99,7 +99,7 @@ describe("validateExperiment", () => {
       required: problems({ tasks: [{ ...valid.tasks[0], needs: { ticket: { file: "t.md" } } }] }),
     }).toEqual({
       valid: [],
-      missingLine: ["line gone is not in the collection"],
+      missingLine: ["line gone is missing from the pack"],
       missingStation: ["station nope is not on line review-loop"],
       human: ["station review is a human station"],
       replicates: ["replicates must be at least 1"],

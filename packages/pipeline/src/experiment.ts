@@ -108,7 +108,7 @@ function stationProblemsOf(experiment: Experiment, collection: CollectionShape):
   const line = collection[experiment.line];
   const station = line?.[experiment.station];
 
-  if (!line) return [`line ${experiment.line} is not in the collection`];
+  if (!line) return [`line ${experiment.line} is missing from the pack`];
   if (!station) return [`station ${experiment.station} is not on line ${experiment.line}`];
 
   return station.kind === "human" ? [`station ${experiment.station} is a human station`] : [];
