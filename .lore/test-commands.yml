@@ -6,12 +6,12 @@
 - cwd: packages/contracts
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -25,12 +25,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/client
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -44,12 +44,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/assembly-lines
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -63,12 +63,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/graph
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -82,12 +82,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/store
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -101,12 +101,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/station
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -120,12 +120,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/lore-converter
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -139,12 +139,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/pipeline
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -158,12 +158,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/studio
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -177,12 +177,12 @@ console.log(JSON.stringify(out))'
 - cwd: apps/api
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -196,12 +196,12 @@ console.log(JSON.stringify(out))'
 - cwd: apps/cluster-agent
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
@@ -215,12 +215,12 @@ console.log(JSON.stringify(out))'
 - cwd: packages/docs-reference
   list: |
     node -e 'const fs=require("fs"),cp=require("child_process");const out=[];
-for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
-const L=fs.readFileSync(f,"utf8").split("\n");
-L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
-let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
-out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
-console.log(JSON.stringify(out))'
+    for(const f of cp.execSync("git ls-files \"*.test.ts\" \"*.test.tsx\"",{encoding:"utf8"}).split("\n").filter(Boolean)){
+    const L=fs.readFileSync(f,"utf8").split("\n");
+    L.forEach((l,i)=>{const m=l.match(/^\s*(?:it|test)(?:\.\w+)*\(\s*(["\x27`])(.*?)\1/);if(!m)return;
+    let d=0,seen=false,e=i;for(let j=i;j<L.length;j++){for(const c of L[j]){if(c==="{"||c==="("){d++;seen=true}else if(c==="}"||c===")")d--}e=j;if(seen&&d<=0)break}
+    out.push({id:f+"::"+m[2],name:m[2],file:f,startLine:i+1,endLine:e+1})})}
+    console.log(JSON.stringify(out))'
   run: |
     sel='{selector}'; npx vitest run "${sel%%::*}" -t "${sel#*::}" --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
   coverage_format: lcov
