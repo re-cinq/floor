@@ -15,6 +15,7 @@ interface ResultsStamp {
 export default function ExperimentResults({ studio, experimentId, stamp }: { studio: StudioConnection; experimentId: string; stamp: ResultsStamp }) {
   const [version, setVersion] = useState(() => parseFragment(window.location.hash).version);
   const results = useStoredVersion(studio, experimentId, version, stamp);
+  const station = useStation(studio, experimentId);
 
   if (!results) return null;
   if (results.versions.length === 0) return <p>No results yet</p>;
@@ -34,7 +35,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
           ))}
         </select>
       </label>
-      {results.shown !== results.current && <p>These results are for an older version of {stationOf(results)}. The station has changed since.</p>}
+      {results.shown !== results.current && <p>These results are for an older version of {station}. The station has changed since.</p>}
       <CellsTable cells={results.cells} />
     </div>
   );
@@ -78,4 +79,20 @@ function useStoredVersion(studio: StudioConnection, experimentId: string, versio
   }, [studio, experimentId, version, collection, saves, cells]);
 
   return results;
+}
+
+function useStation(studio: StudioConnection, experimentId: string) {
+  const [station, setStation] = useState("");
+
+  useEffect(() => {
+    let current = true;
+
+    void studio.readExperiment(experimentId).then(({ experiment }) => current && setStation(String(experiment.station ?? "")), () => undefined);
+
+    return () => {
+      current = false;
+    };
+  }, [studio, experimentId]);
+
+  return station;
 }
