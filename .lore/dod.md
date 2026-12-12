@@ -54,3 +54,5 @@
 - [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.
 - [x] Need file that leaves the experiment folder refused (handler + unit test; not run here, packages are unbuilt in the pod).
 - [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.
+- [x] CI build finding: duplicate `escaping` declaration in experiment-run-cell-request.ts removed (a merge left the block twice).
+- [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.

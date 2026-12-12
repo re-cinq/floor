@@ -34,9 +34,6 @@ export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
     const escaping = escapingNeedOf(join(experimentsDirOf(context.collectionDir), id), experiment.tasks.find((candidate) => candidate.id === task) ?? { id: task, needs: {} });
 
     enforce(escaping === undefined, escaping ?? "");
-    const escaping = escapingNeedOf(join(experimentsDirOf(context.collectionDir), id), experiment.tasks.find((candidate) => candidate.id === task) ?? { id: task, needs: {} });
-
-    enforce(escaping === undefined, escaping ?? "");
     const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
 
     enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
