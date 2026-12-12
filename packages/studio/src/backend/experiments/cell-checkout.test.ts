@@ -71,6 +71,6 @@ describe("preparedCheckoutOf", () => {
     const first = await preparedCheckoutOf(input);
     const second = await preparedCheckoutOf(input);
 
-    expect({ same: second === first, runs: readFileSync(join(first, ".setup-count"), "utf8").trim().split("\n").length }).toEqual({ same: true, runs: 1 });
+    expect({ same: second === first, runs: readFileSync(join(first, ".setup-count"), "utf8").match(/run/g)?.length }).toEqual({ same: true, runs: 1 });
   });
 });
