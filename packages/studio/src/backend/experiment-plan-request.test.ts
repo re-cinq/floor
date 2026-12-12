@@ -66,4 +66,19 @@ describe("experiment.plan", () => {
       folderMade: false,
     });
   });
+
+  it("refuses the plan of ../outside, an id that leaves experiments/, and writes no plan there", async () => {
+    const collectionDir = packWithExperiment();
+    mkdirSync(join(collectionDir, "outside"));
+    writeFileSync(join(collectionDir, "outside", "experiment.json"), readFileSync(join(collectionDir, "experiments", "alpha", "experiment.json")));
+
+    const refusal = await experimentPlanHandler
+      .handle({ ...IDLE_CONTEXT, collectionDir }, { id: "r1", type: "experiment.plan", experiment_id: "../outside" })
+      .then(() => "not refused", (error: Error) => error.message);
+
+    expect({ refusal, planWritten: existsSync(join(collectionDir, "outside", "plan.json")) }).toEqual({
+      refusal: 'experiment id "../outside" must be letters, digits, dots, dashes and underscores',
+      planWritten: false,
+    });
+  });
 });
