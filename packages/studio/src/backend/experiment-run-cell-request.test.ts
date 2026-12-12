@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { experimentRunCellHandler } from "./experiment-run-cell-request.js";
 import { experimentTranscriptHandler } from "./experiment-transcript-request.js";
 import { collectionView } from "./collection-view.js";
 import { cellCollectionFiles, createSubjectRepo, experimentSpec, packHashOf, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
+import { stationVersionOf } from "./experiments/station-version.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -116,5 +117,90 @@ describe("experiment cell requests refuse a path that climbs out", () => {
       );
 
     expect(answer).toEqual({ refused: "../../../rep-1 is not a cell of alpha" });
+  });
+});
+
+describe("experiment.run_cell writes nothing on a refusal", () => {
+  it("refuses an experiment with problems, joining them with '; ', and makes no checkout", async () => {
+    const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+    const cache = mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-"));
+    const { repo, startSha } = createSubjectRepo([]);
+    const unknownSha = "0".repeat(40);
+    const tasks = [{ id: "t-1", start_sha: unknownSha, needs: { ticket: { file: "tasks/t-1.md" }, repo: { git: "subject" }, note: { value: "hello" } } }];
+
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { tasks, replicates: 0 }));
+    const refusal = await refusalOf(collectionDir);
+
+    expect({ refusal, cache: readdirSync(cache) }).toEqual({ refusal: `replicates must be at least 1; task t-1 start_sha ${unknownSha} is not in ${repo}`, cache: [] });
+  });
+
+  it("refuses a need file that leaves the experiment folder before it makes any checkout", async () => {
+    const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+    const cache = mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-"));
+    const { repo, startSha } = createSubjectRepo([]);
+    const tasks = [{ id: "t-1", start_sha: startSha, needs: { ticket: { file: "../secret.md" }, repo: { git: "subject" }, note: { value: "hello" } } }];
+
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { tasks }));
+    const refusal = await refusalOf(collectionDir);
+
+    expect({ refusal, cache: readdirSync(cache) }).toEqual({ refusal: "task t-1 need ticket leaves the experiment folder", cache: [] });
+  });
+});
+
+describe("experiment.run_cell refuses a task or arm that climbs out of the cells folder", () => {
+  it("refuses a task id that climbs out, and makes no folder outside the cells folder", async () => {
+    const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+    const cache = mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-"));
+    const { repo, startSha } = createSubjectRepo([]);
+    const task = "../../../../../escaped";
+    const tasks = [{ id: task, start_sha: startSha, needs: { ticket: { file: "tasks/t-1.md" }, repo: { git: "subject" }, note: { value: "hello" } } }];
+
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { tasks }));
+    const refusal = await refusedOf(experimentRunCellHandler.handle(contextOf(collectionDir), { ...REQUEST, task }));
+    const cells = join(cache, "floor-studio", "cells");
+    const outside = readdirSync(cache).filter((entry) => entry !== "floor-studio");
+    const besideCells = existsSync(join(cache, "floor-studio")) ? readdirSync(join(cache, "floor-studio")).filter((entry) => entry !== "cells") : [];
+
+    expect({ refused: refusal !== "not refused", outside, besideCells, escapedCheckout: existsSync(join(cells, "..", "..", `escaped-${startSha}`)) }).toEqual({ refused: true, outside: [], besideCells: [], escapedCheckout: false });
+  });
+
+  it("refuses an arm whose model climbs out, and makes no checkout outside the cells folder", async () => {
+    const base = mkdtempSync(join(tmpdir(), "experiment-run-cell-base-"));
+    const cache = join(base, "cache");
+    const { repo, startSha } = createSubjectRepo([]);
+    const foldersFromTaskToBase = ["floor-studio", "cells", "pack", "alpha", "version", "t-1", "cache"].length;
+    const arm = `${"../".repeat(foldersFromTaskToBase)}escaped-arm`;
+    const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+
+    mkdirSync(cache);
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { arms: [{ model: arm }] }));
+    const refusal = await refusedOf(experimentRunCellHandler.handle(contextOf(collectionDir), { ...REQUEST, arm }));
+
+    expect({ refused: refusal !== "not refused", besideCache: readdirSync(base).filter((entry) => entry !== "cache") }).toEqual({ refused: true, besideCache: [] });
+  });
+});
+
+describe("experiment.cells", () => {
+  it("answers no cell.json that is not a cell result", async () => {
+    const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+    const { repo, startSha } = createSubjectRepo([]);
+
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha));
+    const versionFolders = join(collectionDir, "experiments", "alpha", "cells");
+    const version = stationVersionOf(CELL_VIEW, "flow", "work");
+    const folder = join(versionFolders, version, "t-1", "claude-haiku-5-5", "rep-1");
+
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "cell.json"), JSON.stringify({ state: "done", injected: "<script>" }));
+    const answer = await experimentCellsHandler.handle(contextOf(collectionDir), { id: "c1", type: "experiment.cells", experiment_id: "alpha" }).then(
+      (cells) => cells,
+      () => [],
+    );
+
+    expect(answer).toEqual([]);
   });
 });
