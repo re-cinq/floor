@@ -71,3 +71,4 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [x] README and docs/experiments.md updated with links to the run-cell tests.
 - [x] CI findings fixed: request-list tests (experiment.transcript), need-escape test gives the other needs, lint refactors of the run-cell handler, cell-result, ExperimentPlan and StudioConnection (no node_modules in the pod: nothing ran here).
 - [x] CI finding: CellTranscript rendered its region before lines loaded (test read only 'Raw'); now renders after load (no node_modules: nothing ran here).
+- [x] CI finding: fire-and-forget experiment.cells / experiment.transcript reads rejected on socket close at teardown (unhandled rejection); now caught (no node_modules: nothing ran, lint/typecheck findings were truncated in the brief).

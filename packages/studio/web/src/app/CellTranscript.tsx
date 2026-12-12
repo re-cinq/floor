@@ -13,7 +13,7 @@ export default function CellTranscript({ studio, experimentId, cell }: { studio:
     setLines(undefined);
     let current = true;
 
-    void studio.experimentTranscript(experimentId, { task, arm, replicate }).then((read) => current && setLines(read.lines));
+    void studio.experimentTranscript(experimentId, { task, arm, replicate }).then((read) => current && setLines(read.lines), () => undefined);
 
     return () => {
       current = false;

@@ -25,7 +25,7 @@ export function useExperimentCells(studio: StudioConnection, experimentId: strin
     const keep = (cell: CellResult) => setResults((before) => ({ ...before, [cellKeyOf(cell)]: cell }));
     const stop = studio.onExperimentCell((frame) => frame.experiment_id === experimentId && keep(frame.cell));
 
-    void studio.experimentCells(experimentId).then((cells) => current && cells.forEach(keep));
+    void studio.experimentCells(experimentId).then((cells) => current && cells.forEach(keep), () => undefined);
 
     return () => {
       current = false;
