@@ -56,6 +56,7 @@ export type StoredBlob = ResultFor<"floor.blob">;
 export type BlobSource = { text: string } | { path: string };
 export type TestRunListings = ResultFor<"test.list">;
 export type ExperimentListings = ResultFor<"experiment.list">;
+export type ModelListings = ResultFor<"models.list">;
 export type EarlierAnswers = ResultFor<"test.answers">;
 export type MockHarness = ResultFor<"mock.harness">;
 export type MockedAnswer = ResultFor<"test.mock">;
@@ -210,6 +211,7 @@ export class StudioConnection {
 
   /** Asks for the `experiment.json` of one experiment folder. */
   readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
+  listModels(): Promise<ModelListings> { return this.ask("models.list"); }
   planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
 
   /** Asks what is wrong with an experiment as edited. */

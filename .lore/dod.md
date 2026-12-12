@@ -23,8 +23,8 @@ The `packages/pipeline` test ran red directly in this pod. The `packages/studio`
 
 - [x] Add `pick at least one model` and `<model> is picked twice` rules to `validateExperiment` in `packages/pipeline/src/experiment.ts`
 - [x] Add `unpriced: string[]` to `Plan.estimate` in `packages/pipeline/src/experiment.ts` (populated by `experimentPlanHandler`)
-- [ ] Add `models.list` request/response schemas in `packages/studio/src/protocol.ts`, `modelsListHandler` in `packages/studio/src/backend/`, `StudioConnection.listModels()`, and `Plan.estimate.unpriced` population in `experimentPlanHandler`
-- [ ] Record in `docs/decisions.md` that `claude` and `gemini` have no command listing models and therefore add no `cli` rows
+- [x] Add `models.list` request/response schemas in `packages/studio/src/protocol.ts`, `modelsListHandler` in `packages/studio/src/backend/`, `StudioConnection.listModels()`, and `Plan.estimate.unpriced` population in `experimentPlanHandler`
+- [x] Record in `docs/decisions.md` that `claude` and `gemini` have no command listing models and therefore add no `cli` rows
 - [ ] Build the `Models` picker group, Effort selector, `Add a model`, `Refresh`, cell count line, and `Save` primary button in `ExperimentEditor`, plus unsaved-edit and unpriced-model notices in `ExperimentPlan`
 - [ ] Update `packages/studio/README.md` (frames and screens) and `docs/experiments.md` (move built items out of "not built yet" and link each claim to its passing test)
 

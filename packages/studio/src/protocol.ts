@@ -72,6 +72,7 @@ export const testAnswersRequest = z.strictObject({ id: requestId, type: z.litera
 export const mockHarnessRequest = z.strictObject({ id: requestId, type: z.literal("mock.harness") });
 export const testMockRequest = z.strictObject({ id: requestId, type: z.literal("test.mock"), run: z.string(), visit: z.string(), outcome: z.string() });
 
+export const modelsListRequest = z.strictObject({ id: requestId, type: z.literal("models.list") });
 export const experimentListRequest = z.strictObject({ id: requestId, type: z.literal("experiment.list") });
 
 export const experimentCreateRequest = z.strictObject({ id: requestId, type: z.literal("experiment.create"), experiment_id: z.string(), experiment: z.record(z.string(), z.unknown()) });
@@ -104,12 +105,27 @@ export const folderListRequest =z.strictObject({ id: requestId, type: z.literal(
 export const testEventRequest = z.strictObject({ id: requestId, type: z.literal("test.event"), run: z.string(), event: z.string(), payload: z.record(z.string(), z.unknown()) });
 
 /** A new request type is one schema here and one handler in the backend's table. */
-export const requestSchema = z.discriminatedUnion("type", [collectionReadRequest, agentWriteRequest, extraWriteRequest, fixtureWriteRequest, fixtureReadRequest, runPreviewRequest, runStartRequest, runCancelRequest, runReadRequest, testStartRequest, testReplayRequest, testReportRequest, testCancelRequest, testReadRequest, testVisitRequest, testPreviewRequest, folderOpenRequest, fileOpenRequest,folderListRequest, testEventRequest, testLastRequest, testListRequest, testAnswersRequest, mockHarnessRequest, testMockRequest, githubStatusRequest, floorConnectionRequest, floorWorkersRequest, floorPostRequest, floorBlobRequest, experimentListRequest, experimentCreateRequest, experimentSaveRequest, experimentReadRequest, experimentValidateRequest, experimentPlanRequest]);
+export const requestSchema = z.discriminatedUnion("type", [collectionReadRequest, agentWriteRequest, extraWriteRequest, fixtureWriteRequest, fixtureReadRequest, runPreviewRequest, runStartRequest, runCancelRequest, runReadRequest, testStartRequest, testReplayRequest, testReportRequest, testCancelRequest, testReadRequest, testVisitRequest, testPreviewRequest, folderOpenRequest, fileOpenRequest,folderListRequest, testEventRequest, testLastRequest, testListRequest, testAnswersRequest, mockHarnessRequest, testMockRequest, githubStatusRequest, floorConnectionRequest, floorWorkersRequest, floorPostRequest, floorBlobRequest, experimentListRequest, experimentCreateRequest, experimentSaveRequest, experimentReadRequest, experimentValidateRequest, experimentPlanRequest, modelsListRequest]);
 
 export type Request = z.infer<typeof requestSchema>;
 export type RequestKind = Request["type"];
 
 export const REQUEST_TYPES: RequestKind[] = requestSchema.options.map(({ shape }) => shape.type.value);
+
+/** One model the machine can run, with where it was named. */
+export interface ModelRow {
+  model: string;
+  vendor: "claude" | "codex" | "exec" | "gemini" | "opencode";
+  sources: ("cli" | "agent" | "prices" | "experiment")[];
+  price?: { inputPerMillion: number; outputPerMillion: number };
+  efforts: ("low" | "medium" | "high")[];
+  unavailable?: string;
+}
+
+export interface ModelsListing {
+  clis: { name: "claude" | "codex" | "gemini"; found: boolean }[];
+  models: ModelRow[];
+}
 
 /** What a request is answered with, in a `result` frame. */
 export interface GivenNeed {
@@ -128,7 +144,7 @@ export type VisitDetail = { visit: string; given: GivenNeed[]; answerActions: Re
 
 export type ProducedFile = { name: string; found: boolean; ref: string; text?: string; size?: number; cut?: true; binary?: true; unreadable?: string; path?: string };
 
-export type ResultOf<Asked extends Request> = Asked extends { type: "collection.read" } ? CollectionView : Asked extends { type: "agent.write" | "extra.write" } ? { written: string } : Asked extends { type: "fixture.write" } ? { written: string } : Asked extends { type: "fixture.read" } ? { needs: Record<string, string> } : Asked extends { type: "run.preview" } ? RunPreview : Asked extends { type: "run.start" } ? { run: string } : Asked extends { type: "run.cancel" } ? { cancelled: string } : Asked extends { type: "run.read" } ? { lines: RunLine[]; ended?: RunEnding } : Asked extends { type: "test.start" } ? { run: string; folder: string } : Asked extends { type: "test.replay" } ? { run: string; folder: string } : Asked extends { type: "test.report" } ? { reported: string } : Asked extends { type: "test.cancel" } ? { cancelled: string } : Asked extends { type: "test.read" } ? TestRunState : Asked extends { type: "test.visit" } ? VisitDetail : Asked extends { type: "test.preview" } ? TestPreview & { whoAnswers: WhoAnswersRow[] } : Asked extends { type: "folder.open" | "file.open" } ? { opened: string } : Asked extends { type: "folder.list" } ? FolderListing : Asked extends { type: "test.event" } ? { answered: string[] } : Asked extends { type: "test.last" } ? { workspace: string; entered: Record<string, string> } | null : Asked extends { type: "test.list" } ? TestRunListing[] : Asked extends { type: "test.answers" } ? EarlierAnswer[] : Asked extends { type: "mock.harness" } ? { harness: "claude" | "codex" | null } : Asked extends { type: "test.mock" } ? { outcome: string; produced: Record<string, string>; files: Record<string, string> } : Asked extends { type: "github.status" } ? GithubStatus : Asked extends { type: "floor.connection" } ? { url: string; token: string; envPath: string } : Asked extends { type: "floor.post" } ? { status: number; body: string } : Asked extends { type: "floor.blob" } ? { hash: string } : Asked extends { type: "floor.workers" } ? WorkerClaimView[] : Asked extends { type: "experiment.list" } ? ExperimentListing[] : Asked extends { type: "experiment.create" } ? { created: string } : Asked extends { type: "experiment.save" } ? { saved: string } : Asked extends { type: "experiment.read" } ? { experiment: Record<string, unknown> } : Asked extends { type: "experiment.validate" } ? { problems: string[] } : Asked extends { type: "experiment.plan" } ? Plan : never;
+export type ResultOf<Asked extends Request> = Asked extends { type: "collection.read" } ? CollectionView : Asked extends { type: "agent.write" | "extra.write" } ? { written: string } : Asked extends { type: "fixture.write" } ? { written: string } : Asked extends { type: "fixture.read" } ? { needs: Record<string, string> } : Asked extends { type: "run.preview" } ? RunPreview : Asked extends { type: "run.start" } ? { run: string } : Asked extends { type: "run.cancel" } ? { cancelled: string } : Asked extends { type: "run.read" } ? { lines: RunLine[]; ended?: RunEnding } : Asked extends { type: "test.start" } ? { run: string; folder: string } : Asked extends { type: "test.replay" } ? { run: string; folder: string } : Asked extends { type: "test.report" } ? { reported: string } : Asked extends { type: "test.cancel" } ? { cancelled: string } : Asked extends { type: "test.read" } ? TestRunState : Asked extends { type: "test.visit" } ? VisitDetail : Asked extends { type: "test.preview" } ? TestPreview & { whoAnswers: WhoAnswersRow[] } : Asked extends { type: "folder.open" | "file.open" } ? { opened: string } : Asked extends { type: "folder.list" } ? FolderListing : Asked extends { type: "test.event" } ? { answered: string[] } : Asked extends { type: "test.last" } ? { workspace: string; entered: Record<string, string> } | null : Asked extends { type: "test.list" } ? TestRunListing[] : Asked extends { type: "test.answers" } ? EarlierAnswer[] : Asked extends { type: "mock.harness" } ? { harness: "claude" | "codex" | null } : Asked extends { type: "test.mock" } ? { outcome: string; produced: Record<string, string>; files: Record<string, string> } : Asked extends { type: "github.status" } ? GithubStatus : Asked extends { type: "floor.connection" } ? { url: string; token: string; envPath: string } : Asked extends { type: "floor.post" } ? { status: number; body: string } : Asked extends { type: "floor.blob" } ? { hash: string } : Asked extends { type: "floor.workers" } ? WorkerClaimView[] : Asked extends { type: "experiment.list" } ? ExperimentListing[] : Asked extends { type: "experiment.create" } ? { created: string } : Asked extends { type: "experiment.save" } ? { saved: string } : Asked extends { type: "experiment.read" } ? { experiment: Record<string, unknown> } : Asked extends { type: "experiment.validate" } ? { problems: string[] } : Asked extends { type: "experiment.plan" } ? Plan : Asked extends { type: "models.list" } ? ModelsListing : never;
 
 // Strict down to a node's agent; events, placeholders, needs, produces, edges, args, start and kind come from other packages and are only checked to be objects where required.
 const presentObject = <Shape>() => z.custom<Shape>((value) => typeof value === "object" && value !== null);
