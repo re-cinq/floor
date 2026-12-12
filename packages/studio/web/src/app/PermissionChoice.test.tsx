@@ -59,13 +59,13 @@ describe("PermissionChoice", () => {
     expect(permissionDialog()).toBeNull();
   });
 
-  it("opens a Permission dialog naming acceptEdits with --permission-mode acceptEdits and bypass, as in the pod with --dangerously-skip-permissions", async () => {
+  it("opens a Permission dialog naming acceptEdits with --permission-mode acceptEdits and --sandbox workspace-write, and bypass, as in the pod with --dangerously-skip-permissions", async () => {
     renderChoice();
 
     await userEvent.click(aboutPermission());
 
     const dialog = screen.getByRole("dialog", { name: "Permission" });
-    const mentions = ["acceptEdits", "--permission-mode acceptEdits", "bypass, as in the pod", "--dangerously-skip-permissions", "Applies to agent stations only"];
+    const mentions = ["acceptEdits", "--permission-mode acceptEdits", "--sandbox workspace-write", "bypass, as in the pod", "--dangerously-skip-permissions", "Applies to agent stations only"];
 
     expect({
       expanded: aboutPermission().getAttribute("aria-expanded"),

@@ -345,14 +345,18 @@ const CODEX_SAYING_ITS_HOME = [
 ].join(NEWLINE);
 
 describe("experiment.run_cell of a codex arm", () => {
-  it("gives codex a home with the person's login and none of their instructions", async () => {
+  it.each([
+    { from: "CODEX_HOME", folder: ["codex"], variable: "CODEX_HOME", value: ["codex"] },
+    { from: "~/.codex when CODEX_HOME is not set", folder: ["person", ".codex"], variable: "HOME", value: ["person"] },
+  ])("gives codex a home with the login of $from and none of the person's instructions", async ({ folder, variable, value }) => {
     const { collectionDir, repo, startSha, env, runner } = startableCell();
-    const home = join(env.scratch, "codex");
+    const home = join(env.scratch, ...folder);
 
-    mkdirSync(home);
+    mkdirSync(home, { recursive: true });
     writeFileSync(join(home, "auth.json"), "login");
     writeFileSync(join(home, "AGENTS.md"), "Talk like a pirate.");
-    vi.stubEnv("CODEX_HOME", home);
+    vi.stubEnv("CODEX_HOME", undefined);
+    vi.stubEnv(variable, join(env.scratch, ...value));
     writeFileSync(join(env.scratch, "bin", "codex"), CODEX_SAYING_ITS_HOME, { mode: 0o755 });
     writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { arms: [{ model: "gpt-6" }] }));
     await runner.start({ arm: "gpt-6" });
