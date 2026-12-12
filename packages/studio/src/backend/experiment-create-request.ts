@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { EXPERIMENT_GITIGNORE } from "@re-cinq/floor-pipeline";
 import type { Request } from "../protocol.js";
-import { enforceExperimentId, experimentFileOf } from "./experiment-file.js";
+import { enforceExperimentId, experimentFileOf, experimentsDirOf, writeExperimentFile } from "./experiment-file.js";
 import type { Handler } from "./requests.js";
 
 export type ExperimentCreateRequest = Extract<Request, { type: "experiment.create" }>;
@@ -13,12 +13,12 @@ export const experimentCreateHandler: Handler<ExperimentCreateRequest> = {
   type: "experiment.create",
   handle: async ({ collectionDir }, { experiment_id: id, experiment }) => {
     enforceExperimentId(id);
-    mkdirSync(join(collectionDir, "experiments"), { recursive: true });
+    mkdirSync(experimentsDirOf(collectionDir), { recursive: true });
 
-    enforce(createdFolder(join(collectionDir, "experiments", id)), `experiment "${id}" already exists`);
+    enforce(createdFolder(join(experimentsDirOf(collectionDir), id)), `experiment "${id}" already exists`);
 
-    writeFileSync(experimentFileOf(collectionDir, id), `${JSON.stringify({ ...experiment, id }, null, 2)}\n`);
-    writeFileSync(join(collectionDir, "experiments", id, ".gitignore"), EXPERIMENT_GITIGNORE);
+    writeExperimentFile(experimentFileOf(collectionDir, id), id, experiment);
+    writeFileSync(join(experimentsDirOf(collectionDir), id, ".gitignore"), EXPERIMENT_GITIGNORE);
 
     return { created: id };
   },
