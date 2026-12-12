@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { NodeNeed, NodeView } from "@protocol";
+import { useId, useState } from "react";
+import type { Effort, NodeNeed, NodeView } from "@protocol";
 import type { RunFrame } from "@/socket/server-frames";
 import type {
   RunFrameListener,
@@ -7,6 +7,7 @@ import type {
   RunReadResult,
   RunStartResult,
 } from "@/socket/studio-connection";
+import fieldStyles from "./labelled-field.module.css";
 import LabelledTextField from "./LabelledTextField";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import RunAnswer from "./RunAnswer";
@@ -16,11 +17,15 @@ import RunTranscript from "./RunTranscript";
 import { useFixture } from "./use-fixture";
 import { useRun, type RunEnded } from "./use-run";
 
-/** What a run is given: a value for each need, the folder and the permission the agent works under. */
+const EFFORTS: readonly Effort[] = ["low", "medium", "high"];
+
+/** What a run is given: a value for each need, the folder, the permission and any model or effort override. */
 export interface RunFields {
   fixture: Record<string, string>;
   folder: string;
   permission: Permission;
+  model?: string;
+  effort?: Effort;
 }
 
 /** Previews a run of the node's station for the given fields. */
@@ -50,27 +55,59 @@ export type { RunFrame };
 /** The inspector's Run panel: a value for each need, the folder, and the preview of what a run would do. */
 export default function RunPanel({ node, onPreview, runs, fixtures }: { node: NodeView; onPreview?: PreviewRun; runs?: RunControls; fixtures?: FixtureStore }) {
   const fixture = useFixture(fixtures);
-  const { values } = fixture;
-  const [folder, setFolder] = useState("");
-  const [permission, setPermission] = useState<Permission>("acceptEdits");
+  const form = useRunFields(fixture.values);
   const [preview, setPreview] = useState<RunPreviewResult>();
   const run = useRun(runs);
-  const fields: RunFields = { fixture: values, folder, permission };
 
   return (
     <>
       {node.needs.map((need) => (
-        <LabelledTextField key={need.name} label={needLabel(need)} value={values[need.name] ?? ""} onChange={(value) => fixture.change(need.name, value)} />
+        <LabelledTextField key={need.name} label={needLabel(need)} value={fixture.values[need.name] || ""} onChange={(value) => fixture.change(need.name, value)} />
       ))}
-      <LabelledTextField label="Folder" value={folder} onChange={setFolder} />
-      <PermissionChoice value={permission} onChange={setPermission} />
-      <RunActions {...runActions({ fixture, fields, onPreview, setPreview, runs, run })} />
+      <LabelledTextField label="Folder" value={form.folder} onChange={form.setFolder} />
+      <PermissionChoice value={form.permission} onChange={form.setPermission} />
+      <LabelledTextField label="Model" value={form.model} placeholder={agentModelOf(node)} onChange={form.setModel} />
+      <EffortChoice value={form.effort} onChange={form.setEffort} />
+      <RunActions {...runActions({ fixture, fields: form.fields, onPreview, setPreview, runs, run })} />
       {fixture.failure && <p role="alert">{fixture.failure}</p>}
       {run.refusal && <p role="alert">{run.refusal}</p>}
       {run.lines.length > 0 && <RunTranscript lines={run.lines} />}
       {run.ended && <RunEnding ended={run.ended} answer={finalAnswer(run.lines)} raises={node.events.raises} />}
       {preview && <PreviewView preview={preview} />}
     </>
+  );
+}
+
+function useRunFields(fixture: Record<string, string>) {
+  const [folder, setFolder] = useState("");
+  const [permission, setPermission] = useState<Permission>("acceptEdits");
+  const [model, setModel] = useState("");
+  const [effort, setEffort] = useState<Effort>();
+  const fields: RunFields = { fixture, folder, permission, ...(model && { model }), ...(effort && { effort }) };
+
+  return { fields, folder, setFolder, permission, setPermission, model, setModel, effort, setEffort };
+}
+
+function agentModelOf({ agent }: NodeView): string | undefined {
+  const model = agent?.settings.model;
+
+  return typeof model === "string" ? model : undefined;
+}
+
+function EffortChoice({ value, onChange }: { value: Effort | undefined; onChange: (value: Effort | undefined) => void }) {
+  const selectId = useId();
+
+  return (
+    <div className={fieldStyles.field}>
+      <label htmlFor={selectId}>Effort</label>
+      <select id={selectId} value={value ?? "Default"} onChange={(event) => onChange(EFFORTS.find((level) => level === event.target.value))}>
+        {["Default", ...EFFORTS].map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 

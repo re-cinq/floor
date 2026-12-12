@@ -3,6 +3,7 @@ import type { Vendor } from "./vendor.js";
 
 export interface AgentCommandSettings {
   model?: string;
+  effort?: "low" | "medium" | "high";
   maxTurns?: number;
   disallowedTools?: string[];
 }
@@ -29,7 +30,7 @@ function claudeCommand(input: AgentCommandInput): string[] {
   const disallowedTools = settings.disallowedTools ?? [];
   const maxTurns = settings.maxTurns && settings.maxTurns > 0 ? String(settings.maxTurns) : undefined;
 
-  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...permissionFlags[permission], ...claudeGitAndGhFlags(input), ...folderFlags("--add-dir", writableFolders), ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns)];
+  return ["claude", "--print", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", ...optionalFlag("--model", settings.model), ...optionalFlag("--effort", settings.effort), ...permissionFlags[permission], ...claudeGitAndGhFlags(input), ...folderFlags("--add-dir", writableFolders), ...disallowedTools.flatMap((tool) => ["--disallowedTools", tool]), ...optionalFlag("--max-turns", maxTurns)];
 }
 
 function claudeGitAndGhFlags(input: AgentCommandInput): string[] {
@@ -53,7 +54,11 @@ const codexPermissionFlags: PermissionFlags = {
 function codexCommand(input: AgentCommandInput): string[] {
   const { settings, permission, writableFolders } = input;
 
-  return ["codex", "exec", "--json", "--skip-git-repo-check", ...optionalFlag("--model", settings.model), ...codexPermissionFlags[permission], ...codexGitAndGhFlags(input), ...folderFlags("--add-dir", writableFolders), "-"];
+  return ["codex", "exec", "--json", "--skip-git-repo-check", ...optionalFlag("--model", settings.model), ...codexEffortFlags(settings.effort), ...codexPermissionFlags[permission], ...codexGitAndGhFlags(input), ...folderFlags("--add-dir", writableFolders), "-"];
+}
+
+function codexEffortFlags(effort: AgentCommandSettings["effort"]): string[] {
+  return effort ? ["-c", `model_reasoning_effort=${effort}`] : [];
 }
 
 function codexGitAndGhFlags(input: AgentCommandInput): string[] {
