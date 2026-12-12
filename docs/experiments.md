@@ -61,7 +61,7 @@ Plan writes `plan.json` and a `.gitignore` that keeps `transcript.jsonl` and `di
 
 Not built yet: `cell.json` will hold the fingerprint (station version, prompt sha256, model, CLI version, start sha), the outcome, the produces found, the cost, the tokens, `wall_ms` and the turns. A cell that died from a login or a rate limit will be `error` with a reason. It will never count as failed, and it will be rerun only when asked.
 
-The collection reader and `floor lint` skip `experiments/` ([validated by skips experiments/ when linting and reading a collection, including markdown, YAML, and assembly-line.yaml inside it](../packages/pipeline/src/collection/lint-directory.acceptance.test.ts#L9)).
+The collection reader and `floor-pipeline lint` skip `experiments/` ([validated by skips experiments/ when linting and reading a collection, including markdown, YAML, and assembly-line.yaml inside it](../packages/pipeline/src/collection/lint-directory.acceptance.test.ts#L9)).
 
 ## Running on this machine
 
