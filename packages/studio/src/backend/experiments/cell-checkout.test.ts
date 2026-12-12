@@ -61,4 +61,16 @@ describe("preparedCheckoutOf", () => {
 
     expect({ message: failure, length: (failure as string).length, left: existsSync(join(root, "alpha", "prepared", `t-1-${startSha}`)) }).toEqual({ message: expect.stringMatching(/^setup failed: x*\nboom\n$/), length: "setup failed: ".length + 2000, left: false });
   });
+
+  it("runs setup once for a task and start commit however many cells ask for the checkout", async () => {
+    const { repo, startSha } = createSubjectRepo();
+    const root = mkdtempSync(join(tmpdir(), "studio-prepared-"));
+    const input = { root, experiment: "alpha", task: "t-1", startSha, repo, setup: "echo run >> .setup-count", env: process.env };
+
+    scratches.push(root);
+    const first = await preparedCheckoutOf(input);
+    const second = await preparedCheckoutOf(input);
+
+    expect({ same: second === first, runs: readFileSync(join(first, ".setup-count"), "utf8").trim().split("\n").length }).toEqual({ same: true, runs: 1 });
+  });
 });
