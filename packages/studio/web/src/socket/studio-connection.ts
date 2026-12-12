@@ -4,8 +4,7 @@ import { ListenerSet } from "./listener-set";
 import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
-  | { status: "connecting" }
-  | { status: "open" }
+  | { status: "connecting" } | { status: "open" }
   | { status: "closed"; reason: string; retrying: boolean }
   | { status: "refused"; reason: string };
 
