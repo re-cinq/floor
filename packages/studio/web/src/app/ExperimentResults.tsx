@@ -17,8 +17,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
   const results = useStoredVersion(studio, experimentId, version, stamp);
   const station = useStation(studio, experimentId);
 
-  if (!results) return null;
-  if (results.versions.length === 0) return <p>No results yet</p>;
+  if (!results || results.versions.length === 0) return <p>No results yet</p>;
 
   const choose = (next: string) => {
     setVersion(next);
