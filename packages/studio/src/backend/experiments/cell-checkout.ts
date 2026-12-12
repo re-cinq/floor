@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -48,4 +48,14 @@ export async function cellCheckoutOf({ version, arm, replicate, ...prepare }: Ce
   cpSync(prepared, folder, { recursive: true });
 
   return folder;
+}
+
+const INSTRUCTION_FILES = ["CLAUDE.md", "AGENTS.md", "GEMINI.md"];
+
+/** The first instruction file the agent would read from a folder above `root`, if any. */
+export function instructionFileAboveOf(root: string): string | undefined {
+  const parent = dirname(root);
+  const found = INSTRUCTION_FILES.map((name) => join(parent, name)).find((file) => existsSync(file));
+
+  return found ?? (parent === root ? undefined : instructionFileAboveOf(parent));
 }

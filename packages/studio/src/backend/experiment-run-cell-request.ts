@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { cellsOf } from "@re-cinq/floor-pipeline";
@@ -6,6 +7,7 @@ import type { Request } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
+import { instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler } from "./requests.js";
 
@@ -25,6 +27,10 @@ export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
     const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
 
     enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
+
+    const above = instructionFileAboveOf(join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "floor-studio", "cells"));
+
+    enforce(above === undefined, `${above} sits above the cells folder, and the agent would read it`);
 
     throw new Error(`${name} cannot start yet: running a cell is not built`);
   },
