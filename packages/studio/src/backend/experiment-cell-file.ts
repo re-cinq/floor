@@ -8,6 +8,7 @@ import { parsedExperiment } from "./experiment-problems.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 
 interface CellAsked {
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- the request spells this key in snake_case
   experiment_id: string;
   task: string;
   arm: string;
