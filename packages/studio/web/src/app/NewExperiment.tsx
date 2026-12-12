@@ -4,41 +4,51 @@ import type { StudioConnection } from "@/socket/studio-connection";
 import LabelledTextField from "./LabelledTextField";
 
 /** Asks for an id and creates `experiments/<id>/`, starting from `copyOf` when given; a refusal never overwrites a folder. */
-export default function NewExperiment({ studio, collection, onCreated, copyOf, onAsking }: { studio: StudioConnection; collection: CollectionView; onCreated: () => void; copyOf?: string; onAsking?: (asking: boolean) => void }) {
-  const [asking, setAskingState] = useState(false);
+export default function NewExperiment({ studio, collection, onCreated, copyOf, onAsking }: { studio: StudioConnection; collection: CollectionView; onCreated: () => void; copyOf?: string; onAsking?: (state: "asking" | "idle") => void }) {
+  const [state, setState] = useState<"idle" | "asking">("idle");
   const [id, setId] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  const setAsking = (next: boolean) => {
-    setAskingState(next);
-    onAsking?.(next);
+  const open = () => {
+    setState("asking");
+    onAsking?.("asking");
   };
-  const verb = copyOf ? "Duplicate" : "Create";
 
-  if (!asking) return <button type="button" onClick={() => setAsking(true)}>{copyOf ? "Duplicate" : "New experiment"}</button>;
+  const close = () => {
+    setState("idle");
+    onAsking?.("idle");
+  };
 
-  const startingPoint = (): Promise<Record<string, unknown>> =>
-    copyOf ? studio.request("experiment.read", { experiment_id: copyOf }).then((read) => (read as { experiment: Record<string, unknown> }).experiment) : Promise.resolve(skeletonOf(collection));
+  if (state === "idle") return <button type="button" onClick={open}>{copyOf ? "Duplicate" : "New experiment"}</button>;
 
   const create = () => {
-    startingPoint().then((experiment) => studio.request("experiment.create", { experiment_id: id, experiment })).then(
-      () => {
-        setAsking(false);
-        setId("");
-        setRefusal(null);
-        onCreated();
-      },
-      (reason: Error) => setRefusal(reason.message),
-    );
+    const done = () => {
+      close();
+      setId("");
+      setRefusal(null);
+      onCreated();
+    };
+
+    createExperiment(studio, collection, id, copyOf).then(done, (reason: Error) => setRefusal(reason.message));
   };
 
   return (
     <div>
       <LabelledTextField label="Experiment id" value={id} onChange={setId} />
-      <button type="button" onClick={create}>{verb}</button>
+      <button type="button" onClick={create}>{copyOf ? "Duplicate" : "Create"}</button>
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );
+}
+
+function createExperiment(studio: StudioConnection, collection: CollectionView, id: string, copyOf?: string): Promise<unknown> {
+  return startingPointOf(studio, collection, copyOf).then((experiment) => studio.request("experiment.create", { experiment_id: id, experiment }));
+}
+
+function startingPointOf(studio: StudioConnection, collection: CollectionView, copyOf?: string): Promise<Record<string, unknown>> {
+  if (!copyOf) return Promise.resolve(skeletonOf(collection));
+
+  return studio.request("experiment.read", { experiment_id: copyOf }).then((read) => (read as { experiment: Record<string, unknown> }).experiment);
 }
 
 /** The experiment a New starts from: the first line of the pack, everything else for the editor to fill. */

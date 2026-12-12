@@ -77,7 +77,7 @@ function ExperimentScreen({ connection, collection, experimentId, onDuplicated }
       <div hidden={duplicating}>
         <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} />
       </div>
-      <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} onAsking={setDuplicating} />
+      <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} onAsking={(state) => setDuplicating(state === "asking")} />
     </section>
   );
 }
