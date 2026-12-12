@@ -16,9 +16,9 @@ The red bar is CI's to show (`test @floor/api` in `.github/workflows/ci.yml`), b
 
 ## Facets
 
-- [ ] Add `visitModelEscalations: CountSeries[]` (or equivalent) to `RunMetrics` in `packages/store/src/metrics-sql.ts`, querying `station_run_records` (`kind = 'fallback'`) joined to `station_runs` and `assembly_runs` for `line`, `station`, `from_model`, `to_model`, ordered by code point.
-- [ ] Mirror the count in `MemoryRunStore.metrics` (`packages/store/src/memory-run-store.ts` / `packages/store/src/memory-run-metrics.ts`) so `RunMetrics` stays aligned across Postgres and memory stores.
-- [ ] Emit `floor_visit_model_escalations_total` in `apps/api/src/routes/metrics.ts` and document it in `website/src/content/docs/reference/metrics.md`.
+- [x] Add `visitModelEscalations: CountSeries[]` (or equivalent) to `RunMetrics` in `packages/store/src/metrics-sql.ts`, querying `station_run_records` (`kind = 'fallback'`) joined to `station_runs` and `assembly_runs` for `line`, `station`, `from_model`, `to_model`, ordered by code point.
+- [x] Mirror the count in `MemoryRunStore.metrics` (`packages/store/src/memory-run-store.ts` / `packages/store/src/memory-run-metrics.ts`) so `RunMetrics` stays aligned across Postgres and memory stores.
+- [x] Emit `floor_visit_model_escalations_total` in `apps/api/src/routes/metrics.ts` and document it in `website/src/content/docs/reference/metrics.md`.
 
 ## Out of scope
 
