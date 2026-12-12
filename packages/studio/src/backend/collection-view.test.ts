@@ -195,6 +195,14 @@ describe("collectionView", () => {
     expect(collectionView(files, { hostKeys: [], groups: [] })).toMatchObject({ lines: [{ id: "stock" }], refused: [{ path: "stock/flow/assembly-line.yaml", reason: "the folder stock holds a line, so it is not a group: move flow out of it" }] });
   });
 
+  it("refuses stock/flow/agents/worker.md below the line stock and leaves it out of the agents", () => {
+    const files = [{ path: "stock/assembly-line.yaml", text: lineYaml("stock", "worker") }, { path: "stock/flow/agents/worker.md", text: agentMarkdown("Work {ticket}.") }];
+
+    const { agents, refused } = collectionView(files, []);
+
+    expect({ agents, refused }).toEqual({ agents: [], refused: [{ path: "stock/flow/agents/worker.md", reason: "the folder stock holds a line, so it is not a group: move flow out of it" }] });
+  });
+
   it("gives the agent worker the file ours/flow/agents/worker.md when ours is listed after stock", () => {
     const files = [{ ...FLOW_LINE, path: "ours/flow/assembly-line.yaml" }, { ...WORKER_AGENT, path: "ours/flow/agents/worker.md" }, { ...WORKER_AGENT, path: "stock/flow/agents/worker.md" }];
 

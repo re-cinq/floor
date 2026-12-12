@@ -29,9 +29,15 @@ function isDistinctFolderNames(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((name) => typeof name === "string" && !name.includes("/")) && new Set(value).size === value.length;
 }
 
-/** The settings in a directory's `floor-collection.yaml`; empty without the file. */
+/** The settings in a directory's `floor-collection.yaml`; empty without the file, refused when the file cannot be read. */
 export async function collectionSettingsIn(root: string): Promise<CollectionSettings> {
-  return collectionSettingsOf(await readFile(join(root, COLLECTION_SETTINGS_FILE), "utf8").catch(() => ""));
+  const text = await readFile(join(root, COLLECTION_SETTINGS_FILE), "utf8").catch((cause: unknown) => {
+    enforce((cause as NodeJS.ErrnoException).code === "ENOENT", `${COLLECTION_SETTINGS_FILE}: ${cause instanceof Error ? cause.message : String(cause)}`);
+
+    return "";
+  });
+
+  return collectionSettingsOf(text);
 }
 
 /** The frontmatter keys the collection's host owns, as its `floor-collection.yaml` names them under `host_keys`; none without the file. */

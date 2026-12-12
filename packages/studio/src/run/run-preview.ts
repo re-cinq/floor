@@ -2,7 +2,7 @@
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { StationBody } from "@re-cinq/floor-contracts";
 import { agentCommand, renderPrompt, vendorOf, runnableVendors, type AgentCommandSettings } from "@floor/agent-runner";
-import type { Permission } from "../protocol.js";
+import type { Effort, Permission } from "../protocol.js";
 import { workspaceOf, type NeedCopy, type NeedLink } from "./workspace.js";
 
 /* eslint-disable @typescript-eslint/naming-convention -- the station file spells these keys in snake_case */
@@ -19,6 +19,7 @@ export interface RunPreviewInput {
   fixture: Readonly<Record<string, string>>;
   folder: string;
   permission: Permission;
+  effort?: Effort;
   /** The launcher that would run the model, named when it is not this machine. */
   launcherName?: string;
 }
@@ -36,14 +37,16 @@ export interface RunPreview {
 /** The pod's `/workspace` in the prompt's own text, pointed at the picked folder as written, as the parameters already are. */
 const POD_WORKSPACE = /\/workspace(?![\w-])/;
 
-export function runPreview({ station, prompt, settings, fixture, folder, permission, launcherName }: RunPreviewInput): RunPreview {
+export function runPreview({ station, prompt, settings, fixture, folder, permission, effort, launcherName }: RunPreviewInput): RunPreview {
   const { parameters, copies, links, missing } = workspaceOf({ station, fixture, folder });
   const rendered = prompt.split(POD_WORKSPACE).map((piece) => renderPrompt(piece, parameters)).join(folder);
-  const vendor = vendorOf(settings.model ?? "");
-  const unrunnable = runnableVendors.includes(vendor) ? [] : [unrunnableBlocker(String(settings.model), vendor, launcherName)];
-  const command = unrunnable.length ? [] : agentCommand({ vendor, settings: commandSettingsOf(settings), permission });
+  const model = settings.model ?? "";
+  const vendor = vendorOf(model);
+  const unrunnable = runnableVendors.includes(vendor) ? [] : [unrunnableBlocker(model, vendor, launcherName)];
+  const effortBlockers = vendor === "gemini" && effort ? [`gemini takes no effort; clear Effort to run ${model}`] : [];
+  const command = unrunnable.length ? [] : agentCommand({ vendor, settings: commandSettingsOf(settings, effort), permission });
 
-  return { prompt: rendered, command, copies, links, env: agentEnvOf(settings), blockers: [...missing.map((name) => `"${name}" has no value`), ...outsideFolderBlockers(station, folder), ...unrunnable, ...relativeFolderBlockers(folder)] };
+  return { prompt: rendered, command, copies, links, env: agentEnvOf(settings), blockers: [...missing.map((name) => `"${name}" has no value`), ...outsideFolderBlockers(station, folder), ...unrunnable, ...effortBlockers, ...relativeFolderBlockers(folder)] };
 }
 
 export function blockerReasonOf({ blockers }: RunPreview): string {
@@ -80,6 +83,6 @@ function listInEnglish(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names.slice(-1)}`;
 }
 
-function commandSettingsOf({ model, config }: StationSettings): AgentCommandSettings {
-  return { model, maxTurns: config?.max_turns, disallowedTools: config?.disallowed_tools };
+function commandSettingsOf({ model, config }: StationSettings, effort?: Effort): AgentCommandSettings {
+  return { model, effort, maxTurns: config?.max_turns, disallowedTools: config?.disallowed_tools };
 }

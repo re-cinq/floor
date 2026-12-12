@@ -7,13 +7,14 @@ interface Props {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
   addon?: ReactNode;
   error?: string;
   labelClass?: string;
   help?: string;
 }
 
-export default function LabelledTextField({ label, value, onChange, addon, error, labelClass, help }: Props) {
+export default function LabelledTextField({ label, value, onChange, placeholder, addon, error, labelClass, help }: Props) {
   const inputId = useId();
   const errorId = useId();
   const helpId = useId();
@@ -25,7 +26,7 @@ export default function LabelledTextField({ label, value, onChange, addon, error
     <div className={`${styles.field} ${error ? styles.invalid : ""}`}>
       <label htmlFor={inputId} className={labelClass}>{label}</label>
       <div className={styles.group}>
-        <input id={inputId} type="text" value={value} aria-invalid={error ? "true" : undefined} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />
+        <input id={inputId} type="text" value={value} placeholder={placeholder} aria-invalid={error ? "true" : undefined} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />
         {effectiveAddon}
       </div>
       {help && <span id={helpId} className={styles.help}>{help}</span>}

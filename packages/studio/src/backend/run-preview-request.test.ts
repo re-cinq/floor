@@ -90,3 +90,22 @@ describe("previewOf station", () => {
     expect({ kind: station.kind, resultRequired: station.resultRequired }).toEqual({ kind: "agent", resultRequired });
   });
 });
+
+describe("previewOf model and effort override", () => {
+  const SONNET_VIEW = collectionView(
+    WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: claude-sonnet-5-5\n") } : file)),
+    [],
+  );
+
+  it("uses a non-empty request model and effort over the agent file model and falls back when model is empty", async () => {
+    const overridden = await previewOf(SONNET_VIEW, { line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits", model: "claude-haiku-5-5", effort: "high" });
+    const fallback = await previewOf(SONNET_VIEW, { line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits", model: "" });
+
+    expect({ overriddenModel: overridden.model, overriddenEffort: overridden.effort, fallbackModel: fallback.model, fallbackEffort: fallback.effort }).toEqual({
+      overriddenModel: "claude-haiku-5-5",
+      overriddenEffort: "high",
+      fallbackModel: "claude-sonnet-5-5",
+      fallbackEffort: undefined,
+    });
+  });
+});

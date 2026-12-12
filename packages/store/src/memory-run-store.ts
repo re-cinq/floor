@@ -311,8 +311,9 @@ export class MemoryRunStore implements RunStore {
     const { state, definitions } = this.deps;
     const stationKinds = await stationKindsOfVisits(definitions, state.visits);
     const runs = state.runs.map(({ run }) => run);
-    const counts = countQuantities({ runs, visits: state.visits, stationKinds, now });
-    const costScene = { runs, visits: state.visits, trails: trailsByVisit(this.deps.recordState) };
+    const trails = trailsByVisit(this.deps.recordState);
+    const counts = countQuantities({ runs, visits: state.visits, stationKinds, now, trails });
+    const costScene = { runs, visits: state.visits, trails };
 
     return {
       ...counts,

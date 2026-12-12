@@ -65,7 +65,17 @@ function visitLines(runs: RunMetrics): string[] {
     countLines("floor_visits_total", "Finished station runs, by line, station, outcome, station kind and repository, as of this scrape.", runs.visitsFinished),
     histogramLines("floor_visit_duration_seconds", "Seconds a visit stayed open, by line, station and outcome.", runs.visitDurations),
     countLines("floor_visit_retries_total", "Station runs that revisited their node (iteration above 1), by line and station.", runs.visitRetries),
+    escalationLines(runs.visitModelEscalations),
   ];
+}
+
+function escalationLines(series: CountSeries[]): string {
+  const samples = series.map(({ labels, count }) => ({
+    labels: { line: labels.line_id!, station: labels.node_id!, from_model: labels.from_model!, to_model: labels.to_model! },
+    value: count,
+  }));
+
+  return valueLines("floor_visit_model_escalations_total", "Visits retried on another model, by line, station, the model that failed and the one tried next, as of this scrape.", samples);
 }
 
 function costLines(runs: RunMetrics): string[] {

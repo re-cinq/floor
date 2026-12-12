@@ -20,10 +20,12 @@ export interface RunEnding {
   durationMs?: number;
 }
 
-/** The part of a record a page reads back. */
+/** The part of a record kept on disk for each run. */
 export interface RunTranscript {
   lines: RunLine[];
   ended?: RunEnding;
+  model: string;
+  effort?: string;
 }
 
 /** The running agent process, as far as a record needs it. */
@@ -44,6 +46,6 @@ export function endRecord(record: RunRecord, ending: RunEnding): void {
   record.process = undefined;
 }
 
-export function readRecord({ lines, ended }: RunRecord, after: number): RunTranscript {
+export function readRecord({ lines, ended }: RunRecord, after: number): Pick<RunTranscript, "lines" | "ended"> {
   return { lines: lines.slice(after), ...(ended && { ended }) };
 }

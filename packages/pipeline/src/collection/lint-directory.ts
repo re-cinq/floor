@@ -9,6 +9,7 @@ import { collectionSettingsIn } from "./collection-settings.js";
 export { COLLECTION_SETTINGS_FILE, hostKeysIn } from "./collection-settings.js";
 import { enforce } from "./enforce.js";
 import type { Environment } from "./environment.js";
+import { withoutReplacedFiles } from "./group-precedence.js";
 import { isCollectionFile, pipelineFolderOf, type CollectionFile } from "./paths.js";
 
 /** Stands in for the install's environment: whether a variable is set there is not the collection's to know. */
@@ -31,8 +32,9 @@ export async function readCollectionDirectory(root: string, given: { hostKeys: r
 
 /** The catalog a directory laid out as a collection stands for: the lines and the agents it holds are the ones shipped. */
 export async function shippedCatalogIn(root: string, hostKeys: readonly string[] = []): Promise<ShippedCatalog> {
-  const files = await collectionFilesIn(root);
-  const { agents, refused } = agentsOverlay({ files, shipped: NOTHING_SHIPPED, env: ANY_ENVIRONMENT_VARIABLE, hostKeys });
+  const settings = await collectionSettingsIn(root);
+  const files = withoutReplacedFiles(await collectionFilesIn(root), settings.groups);
+  const { agents, refused } = agentsOverlay({ files, shipped: NOTHING_SHIPPED, env: ANY_ENVIRONMENT_VARIABLE, hostKeys: [...hostKeys, ...settings.hostKeys] });
 
   enforce(refused.length === 0, refused.map(({ path, reason }) => `${path}: ${reason}`).join("\n"));
   const folders = files.flatMap((file) => pipelineFolderOf(file.path) ?? []);

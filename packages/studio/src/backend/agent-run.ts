@@ -20,12 +20,12 @@ interface AgentRunTarget {
   folder: string;
 }
 
-export async function startAgentRun(context: StudioContext, { preview, station, line }: PreviewedNode, { node, folder }: AgentRunTarget): Promise<AgentRun> {
+export async function startAgentRun(context: StudioContext, { preview, station, line, model, effort }: PreviewedNode, { node, folder }: AgentRunTarget): Promise<AgentRun> {
   enforce(preview.blockers.length === 0, blockerReasonOf(preview));
   await mkdir(folder, { recursive: true });
   await prepareWorkspace(preview);
   const run = randomUUID();
-  const record: RunRecord = { lines: [] };
+  const record: RunRecord = { lines: [], model, effort };
 
   context.runs.set(run, record);
   await context.writeRun(run, record);

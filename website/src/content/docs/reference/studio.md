@@ -35,9 +35,9 @@ Exit codes: 0 on `--help`, 1 for a missing directory, 2 for a bad argument.
 
 ## Running a station
 
-The Run tab takes a value for each need, a working folder and a permission (`acceptEdits` or `bypass`, as in the pod). Preview shows the exact prompt, command and any blocker. The transcript streams live and ends with the outcome, produces and lit edge.
+The Run tab takes each need, a folder, a permission (`acceptEdits` or `bypass`) and optional Model and Effort (`low`, `medium`, `high`) overrides; the agent file stays untouched. Preview shows the prompt, command and blockers. The transcript streams live and ends with outcome, produces and lit edge.
 
-Runs and typed needs live in the collection's `.floor-studio/`, which git ignores.
+Runs and typed needs live in `.floor-studio/`, ignored by git.
 
 ## Testing a whole line
 
