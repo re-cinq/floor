@@ -75,4 +75,4 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [x] CI lint/typecheck findings: StudioConnection imports the request types it uses, failureReasonOf split, helper order in the run-cell handler, test param name (no node_modules: nothing ran here).
 - [x] Test gap: experiment.transcript refuses a task/arm that is not a cell (cellsOf membership), nothing run here (no node_modules).
 - [x] Test gaps 1 and 2: task id and arm key must be safe path segments (`enforceCellSegment`), refused before any checkout (no node_modules: nothing ran here).
-- [ ] Test gap 3 still owed: `experiment.cells` drops a cell.json that fails `cellResultSchema`.
+- [x] Test gap 3: `experiment.cells` drops a cell.json that fails `cellResultSchema` (no node_modules: nothing ran here).
