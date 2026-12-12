@@ -3,15 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { experimentRunCellHandler } from "./experiment-run-cell-request.js";
-import { createSubjectRepo, experimentSpec, packHashOf, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
+import { collectionView } from "./collection-view.js";
+import { cellCollectionFiles, createSubjectRepo, experimentSpec, packHashOf, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
 const REQUEST = { id: "r1", type: "experiment.run_cell", experiment_id: "alpha", task: "t-1", arm: "claude-haiku-5-5", replicate: 1, permission: "acceptEdits" } as const;
 
+const CELL_VIEW = collectionView(cellCollectionFiles(), { hostKeys: [], groups: [] });
+const contextOf = (collectionDir: string) => ({ ...IDLE_CONTEXT, readCollection: async () => CELL_VIEW, collectionDir });
+
 async function refusalOf(collectionDir: string): Promise<string> {
-  return experimentRunCellHandler.handle({ ...IDLE_CONTEXT, collectionDir }, REQUEST).then(
+  return experimentRunCellHandler.handle(contextOf(collectionDir), REQUEST).then(
     () => "not refused",
     (error: Error) => error.message,
   );
@@ -48,7 +52,7 @@ describe("experiment.run_cell", () => {
 
     vi.stubEnv("XDG_CACHE_HOME", mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-")));
     writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha));
-    const context = { ...IDLE_CONTEXT, collectionDir };
+    const context = contextOf(collectionDir);
     const settled = await Promise.allSettled([experimentRunCellHandler.handle(context, REQUEST), experimentRunCellHandler.handle(context, { ...REQUEST, id: "r2" })]);
     const reasons = settled.map((outcome) => (outcome.status === "rejected" ? (outcome.reason as Error).message : "started"));
 

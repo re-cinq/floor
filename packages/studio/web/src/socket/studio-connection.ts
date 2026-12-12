@@ -65,6 +65,8 @@ export type StartFields = FieldsOf<"run.start">;
 export type RunStartResult = ResultFor<"run.start">;
 export type RunReadResult = ResultFor<"run.read">;
 export type RunFrameListener = (frame: RunFrame) => void;
+export type ExperimentCellFrame = Extract<ServerFrame, { type: "experiment.cell" }>;
+export type ExperimentCellListener = (frame: ExperimentCellFrame) => void;
 export type TestReadResult = ResultFor<"test.read">;
 export type VisitDetail = ResultFor<"test.visit">;
 export type FolderListing = ResultFor<"folder.list">;
@@ -85,6 +87,7 @@ export class StudioConnection {
   private readonly listeners = new ListenerSet();
   private readonly waiting = new Map<string, Waiting>();
   private readonly runListeners = new ListenerSet<RunFrame>();
+  private readonly cellListeners = new ListenerSet<ExperimentCellFrame>();
   private readonly testListeners = new ListenerSet<TestChangedFrame>();
   private readonly turnListeners = new ListenerSet<TestTurnFrame>();
   private readonly openedListeners = new ListenerSet();
@@ -220,6 +223,10 @@ export class StudioConnection {
   runExperimentCell({ experimentId, ...cell }: { experimentId: string; task: string; arm: string; replicate: number; permission: "acceptEdits" | "bypass" }) { return this.ask("experiment.run_cell", { experiment_id: experimentId, ...cell }); }
   /** Asks for the results of the cells of the current station version. */
   experimentCells(experimentId: string) { return this.ask("experiment.cells", { experiment_id: experimentId }); }
+  /** Asks for the lines the agent printed in one finished cell. */
+  experimentTranscript(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.transcript", { experiment_id: experimentId, ...cell }); }
+  /** Hands every experiment cell that finishes to the listener until the returned function is called. */
+  onExperimentCell(listener: ExperimentCellListener): () => void { return this.cellListeners.subscribe(listener); }
 
   /** Asks what is wrong with an experiment as edited. */
   validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
@@ -367,6 +374,7 @@ export class StudioConnection {
     if (frame.type === "test.changed") return this.testListeners.emit(frame);
     if (isRunFrame(frame)) return this.runListeners.emit(frame);
     if (frame.type === "test.turn") return this.turnListeners.emit(frame);
+    if (frame.type === "experiment.cell") return this.cellListeners.emit(frame);
     if (frame.type === "result" || frame.type === "refused") this.reply(frame);
   }
 

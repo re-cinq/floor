@@ -30,7 +30,7 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [ ] Implement checkout preparation (`$XDG_CACHE_HOME/floor-studio/cells/<packHash12>/<experiment>/prepared/<task>-<start_sha>/`, setup once per task/sha, cleanup on failure, copy to `<version>/<task>/<arm>/rep-<n>/`) and pre-run refusals (problems, invalid cell, existing result, already running, non-git repo, instruction files above cells, escaping file needs).
 - [x] Finish `experiment.run_cell`: the handler is registered and refuses on problems, not-a-cell and existing result; still owed: already running, checkout, agent start, cell.json/transcript writes. (`experiment.cells` is done; `stationVersionOf` landed this round.)
 - [x] (orig) Wire `experiment.run_cell` and `experiment.cells` handlers using `previewOf`, `startAgentRun` in `<checkout>.run/`, `cli_version`, error vs `done` classification, and atomic rename writes of `cell.json` + `transcript.jsonl` under `experiments/<id>/cells/<version>/<task>/<arm>/rep-<n>/`.
-- [ ] Update `ExperimentPlan` (and `StudioConnection`) with Permission choice, per-row `Run` button and cell state (`not run`, `running`, `done: <outcome>`, `error: <reason>`), live `experiment.cell` updates, initial `experiment.cells` fetch, and transcript drawer/panel via `RunTranscript`.
+- [x] Update `ExperimentPlan` (and `StudioConnection`) with Permission choice, per-row `Run` button and cell state (`not run`, `running`, `done: <outcome>`, `error: <reason>`), live `experiment.cell` updates, initial `experiment.cells` fetch, and transcript drawer/panel via `RunTranscript`.
 - [ ] Update `packages/studio/README.md` (frames and screens) and `docs/experiments.md` (move built items out of "not built yet" and link each claim to the test that proves it).
 
 ## Out of scope
@@ -66,3 +66,5 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [ ] Still owed: Plan tab UI (Run button, states, Permission, transcript); docs.
 - [x] CI build finding: arm effort (string) narrowed to the Effort union before previewOf (effortOf). No node_modules in the pod, so no formatter/lint/test ran.
 - [ ] Still owed: Plan tab UI (Run button, states, Permission, transcript); docs.
+- [x] Plan tab: Permission select, Run button, row states, live `experiment.cell`, transcript on row click via new `experiment.transcript` request (no node_modules in the pod, nothing ran here). CI unit-test fix: the run-cell request test contexts now read the cell collection.
+- [ ] Still owed: README and docs/experiments.md. Acceptance test "refuses duplicate runs, ..." plants AGENTS.md above the cells folder before the setup-failure request, so `setup failed:` can never be reached (reported test_wrong).
