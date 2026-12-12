@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CollectionView } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
+import styles from "./experiment.module.css";
 import LabelledTextField from "./LabelledTextField";
 
 /** Asks for an id and creates `experiments/<id>/`, starting from `copyOf` when given; a refusal never overwrites a folder. */
@@ -16,26 +17,35 @@ export default function NewExperiment({ studio, collection, onCreated, copyOf, o
 
   const close = () => {
     setState("idle");
+    setId("");
+    setRefusal(null);
     onAsking?.("idle");
   };
 
-  if (state === "idle") return <button type="button" onClick={open}>{copyOf ? "Duplicate" : "New experiment"}</button>;
+  if (state === "idle") return <button type="button" className={styles.quiet} onClick={open}>{copyOf ? "Duplicate" : "New experiment"}</button>;
 
   const create = () => {
     const done = () => {
       close();
-      setId("");
-      setRefusal(null);
       onCreated();
     };
 
     createExperiment(studio, collection, id, copyOf).then(done, (reason: Error) => setRefusal(reason.message));
   };
 
+  return <AskingForm verb={copyOf ? "Duplicate" : "Create"} id={id} refusal={refusal} onId={setId} onCreate={create} onCancel={close} />;
+}
+
+interface AskingFormProps { verb: string; id: string; refusal: string | null; onId: (id: string) => void; onCreate: () => void; onCancel: () => void }
+
+function AskingForm({ verb, id, refusal, onId, onCreate, onCancel }: AskingFormProps) {
   return (
-    <div>
-      <LabelledTextField label="Experiment id" value={id} onChange={setId} />
-      <button type="button" onClick={create}>{copyOf ? "Duplicate" : "Create"}</button>
+    <div className={styles.asking}>
+      <LabelledTextField label="Experiment id" value={id} onChange={onId} />
+      <div className={styles.fields}>
+        <button type="button" onClick={onCreate}>{verb}</button>
+        <button type="button" className={styles.quiet} onClick={onCancel}>Cancel</button>
+      </div>
       {refusal && <p role="alert">{refusal}</p>}
     </div>
   );

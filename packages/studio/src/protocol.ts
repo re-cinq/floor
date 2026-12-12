@@ -13,11 +13,14 @@ import type { WhoAnswersRow } from "./test-run/who-answers.js";
 import type { TestRunListing, TestRunState } from "./test-run/test-run-state.js";
 import type { ReportAction, StandInAction } from "./test-run/stand-in-actions.js";
 import type { VisitState } from "./test-run/test-visit.js";
+import type { ModelRow } from "./model-row.js";
 
 // One line of agent output; the private agent-runner declares the same shape.
 export type RunLine = { stream: "stdout" | "stderr"; text: string };
 export type { AgentUse, AgentView, CollectionView, LineView, NodeAgent, NodeNeed, NodeProduce, NodeView, RefusedFile, ViewProblem } from "./view.js";
 
+export type { ModelRow } from "./model-row.js";
+export { modelRowOf } from "./model-row.js";
 export { isBlobHash } from "./test-run/blob-hash.js";
 
 /** Sent in the first frame of a socket, so a client built for another protocol can say so. */
@@ -111,16 +114,6 @@ export type Request = z.infer<typeof requestSchema>;
 export type RequestKind = Request["type"];
 
 export const REQUEST_TYPES: RequestKind[] = requestSchema.options.map(({ shape }) => shape.type.value);
-
-/** One model the machine can run, with where it was named. */
-export interface ModelRow {
-  model: string;
-  vendor: "claude" | "codex" | "exec" | "gemini" | "opencode";
-  sources: ("cli" | "agent" | "prices" | "experiment")[];
-  price?: { inputPerMillion: number; outputPerMillion: number };
-  efforts: ("low" | "medium" | "high")[];
-  unavailable?: string;
-}
 
 export interface ModelsListing {
   clis: { name: "claude" | "codex" | "gemini"; found: boolean }[];

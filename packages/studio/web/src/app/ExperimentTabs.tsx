@@ -1,6 +1,6 @@
 import type { CollectionView } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
-import { ExperimentEditorView } from "./ExperimentEditor";
+import ExperimentEditor from "./ExperimentEditor";
 import ExperimentPlan from "./ExperimentPlan";
 import InspectorTabs from "./InspectorTabs";
 import { useExperimentEdit } from "./use-experiment-edit";
@@ -13,7 +13,7 @@ export default function ExperimentTabs({ studio, collection, experimentId }: { s
     <InspectorTabs
       tabs={["Edit", "Plan"]}
       panels={{
-        Edit: <ExperimentEditorView collection={collection} edit={edit} />,
+        Edit: <ExperimentEditor collection={collection} edit={edit} />,
         Plan: <ExperimentPlan key={edit.saves} studio={studio} experimentId={experimentId} unsaved={edit.dirty} />,
       }}
     />

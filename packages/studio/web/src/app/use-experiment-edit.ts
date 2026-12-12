@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import type { CollectionView, ModelRow } from "@protocol";
+import type { CollectionView, Effort, ModelRow, ModelsListing } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import { useExperimentProblems } from "./use-experiment-problems";
 import { useReadExperiment } from "./use-read-experiment";
 
-export type Effort = "low" | "medium" | "high";
 export interface Arm { model: string; effort?: Effort }
 
 /** The edits of one experiment: Line, Station and the ticked arms, with what was last saved so unsaved edits show. */
@@ -41,17 +40,29 @@ export function useExperimentEdit(studio: StudioConnection, collection: Collecti
   return { experiment, line, setLine, station, setStation, arms, setArms, ...models, problems, dirty, save, saves };
 }
 
-/** The models this machine can run, asked again on `refresh`, and the names added by hand. */
+/** The models this machine can run with the CLIs found, asked again on `refresh`, the reason a listing was refused, and the names added by hand. */
 function useModelRows(studio: StudioConnection) {
   const [rows, setRows] = useState<ModelRow[] | undefined>(undefined);
+  const [clis, setClis] = useState<ModelsListing["clis"]>([]);
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [added, setAdded] = useState<string[]>([]);
   const refresh = useCallback(() => {
-    studio.listModels().then((listing) => setRows(listing.models), () => undefined);
+    studio.listModels().then(
+      (listing) => {
+        setRows(listing.models);
+        setClis(listing.clis);
+        setRefusal(undefined);
+      },
+      (error: Error) => {
+        setRows((earlier) => earlier ?? []);
+        setRefusal(error.message);
+      },
+    );
   }, [studio]);
 
   useEffect(refresh, [refresh]);
 
-  return { rows, added, setAdded, refresh };
+  return { rows, clis, refusal, added, setAdded, refresh };
 }
 
 export function agentModelOf(collection: CollectionView, line: string, station: string): string | undefined {

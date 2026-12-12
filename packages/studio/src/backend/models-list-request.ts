@@ -1,7 +1,8 @@
 // The models this machine can run, built afresh from the CLIs, the agent files and the saved experiments.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { runProcess, vendorOf } from "@floor/agent-runner";
+import { runProcess } from "@floor/agent-runner";
+import { modelRowOf } from "../model-row.js";
 import type { ModelRow, Request } from "../protocol.js";
 import type { AgentView } from "../view.js";
 import { experimentFileOf, experimentsDirOf } from "./experiment-file.js";
@@ -15,7 +16,6 @@ type CliName = "claude" | "codex" | "gemini";
 
 const CLI_NAMES: CliName[] = ["claude", "codex", "gemini"];
 const CODEX_LIST_TIMEOUT_MS = 10_000;
-const EFFORTS: ModelRow["efforts"] = ["low", "medium", "high"];
 const SOURCE_ORDER: Source[] = ["cli", "agent", "prices", "experiment"];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,12 +27,11 @@ export const modelsListHandler: Handler<ModelsListRequest> = {
   handle: async (context) => {
     const directories = hostPathOf(context).split(delimiter).filter((directory) => directory !== "");
     const clis = CLI_NAMES.map((name) => ({ name, found: directories.some((directory) => isExecutable(join(directory, name))) }));
-    const found = new Map(clis.map((cli) => [cli.name, cli.found]));
     const agents = [...(await context.readCollection()).agents].sort((left, right) => left.name.localeCompare(right.name));
     const prices = firstPrices(agents);
-    const slugs = found.get("codex") ? await codexSlugs(context) : [];
+    const slugs = clis.some((cli) => cli.name === "codex" && cli.found) ? await codexSlugs(context) : [];
     const notes = collectNotes(context, agents, slugs);
-    const models = [...notes].map(([model, held]) => rowOf(model, held, prices.get(model), found)).sort(compareRows);
+    const models = [...notes].map(([model, held]) => modelRowOf({ model, sources: SOURCE_ORDER.filter((source) => held.has(source)), price: prices.get(model) }, clis)).sort(compareRows);
 
     return { clis, models };
   },
@@ -56,20 +55,6 @@ function firstPrices(agents: AgentView[]): Map<string, ModelRow["price"]> {
   for (const [model, price] of agents.flatMap(pricesOf)) if (!prices.has(model)) prices.set(model, price);
 
   return prices;
-}
-
-function rowOf(model: string, held: Set<Source>, price: ModelRow["price"], found: Map<string, boolean>): ModelRow {
-  const vendor = vendorOf(model);
-  const unavailable = unavailableReason(vendor, found);
-
-  return {
-    model,
-    vendor,
-    sources: SOURCE_ORDER.filter((source) => held.has(source)),
-    ...(price && { price }),
-    efforts: vendor === "claude" || vendor === "codex" ? EFFORTS : [],
-    ...(unavailable && { unavailable }),
-  };
 }
 
 function compareRows(left: ModelRow, right: ModelRow): number {
@@ -126,12 +111,6 @@ function pricesOf({ settings }: AgentView): [string, ModelRow["price"]][] {
 
     return typeof input === "number" && typeof output === "number" ? [[model, { inputPerMillion: input, outputPerMillion: output }]] : [];
   });
-}
-
-function unavailableReason(vendor: string, found: Map<string, boolean>): string | undefined {
-  if (vendor === "opencode" || vendor === "exec") return `Studio cannot run ${vendor} models`;
-
-  return found.get(vendor) === false ? `${vendor} is not on the PATH` : undefined;
 }
 
 function note(notes: Notes, model: string, source: Source): void {

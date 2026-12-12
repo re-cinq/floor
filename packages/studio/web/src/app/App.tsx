@@ -19,6 +19,7 @@ import type { TestRunControls } from "./use-test-run";
 import Breadcrumbs from "./Breadcrumbs";
 import { crumbsOf, folderNameOfRun, type Crumb } from "./breadcrumbs";
 import Sidebar from "./Sidebar";
+import experimentStyles from "./experiment.module.css";
 import ExperimentTabs from "./ExperimentTabs";
 import NewExperiment from "./NewExperiment";
 import { useSelection } from "./use-selection";
@@ -72,7 +73,7 @@ function ExperimentScreen({ connection, collection, experimentId, onDuplicated }
   const [duplicating, setDuplicating] = useState(false);
 
   return (
-    <section>
+    <section className={experimentStyles.experiment}>
       <h2>{experimentId}</h2>
       <div hidden={duplicating}>
         <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} />
