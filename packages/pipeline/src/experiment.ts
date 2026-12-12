@@ -95,7 +95,16 @@ export function validateExperiment(experiment: Experiment, collection: Collectio
   const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
   const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
 
-  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...needProblems];
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...needProblems];
+}
+
+function armProblemsOf(arms: Experiment["arms"]): string[] {
+  if (arms.length === 0) return ["pick at least one model"];
+
+  const keys = arms.map((arm) => `${arm.model}\n${arm.effort ?? ""}`);
+  const twice = arms.filter((arm, index) => keys.indexOf(keys[index] as string) !== index).map((arm) => arm.model);
+
+  return twice.map((model) => `${model} is picked twice`);
 }
 
 function duplicateIdsOf(tasks: { id: string }[]): string[] {

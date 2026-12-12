@@ -8,7 +8,7 @@ The `packages/pipeline` test ran red directly in this pod. The `packages/studio`
 
 ## Done when these pass
 
-- [ ] **reports pick at least one model when arms is empty and `<model>` is picked twice only when model and effort match** — pins `validateExperiment` rejecting empty `arms` and duplicate `(model, effort)` pairs while allowing the same model with distinct efforts
+- [x] **reports pick at least one model when arms is empty and `<model>` is picked twice only when model and effort match** — pins `validateExperiment` rejecting empty `arms` and duplicate `(model, effort)` pairs while allowing the same model with distinct efforts
   `packages/pipeline/src/experiment-models.acceptance.test.ts`
 - [ ] **builds models.list from cli, agent, prices, and readable experiments, sorted by vendor and model with availability and efforts** — pins `models.list` reading `codex debug models` (`visibility: "list"` only, ignoring failed CLI exits), agent `model`/`model_fallback`, first-agent-by-name `prices`, readable `experiments/*/experiment.json` arms (ignoring unreadable ones), `clis` on `hostPathOf(context)`, vendor/model sorting, `efforts`, and `unavailable` reasons
   `packages/studio/src/backend/models-list.acceptance.test.ts`
@@ -21,7 +21,8 @@ The `packages/pipeline` test ran red directly in this pod. The `packages/studio`
 
 ## Facets
 
-- [ ] Add `pick at least one model` and `<model> is picked twice` rules to `validateExperiment` in `packages/pipeline/src/experiment.ts`, and `unpriced` support on `Plan.estimate`
+- [x] Add `pick at least one model` and `<model> is picked twice` rules to `validateExperiment` in `packages/pipeline/src/experiment.ts`
+- [ ] Add `unpriced: string[]` to `Plan.estimate` in `packages/pipeline/src/experiment.ts` (populated by `experimentPlanHandler`)
 - [ ] Add `models.list` request/response schemas in `packages/studio/src/protocol.ts`, `modelsListHandler` in `packages/studio/src/backend/`, `StudioConnection.listModels()`, and `Plan.estimate.unpriced` population in `experimentPlanHandler`
 - [ ] Record in `docs/decisions.md` that `claude` and `gemini` have no command listing models and therefore add no `cli` rows
 - [ ] Build the `Models` picker group, Effort selector, `Add a model`, `Refresh`, cell count line, and `Save` primary button in `ExperimentEditor`, plus unsaved-edit and unpriced-model notices in `ExperimentPlan`
