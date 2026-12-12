@@ -175,13 +175,20 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
     startedAt: startedAt.toISOString(),
   });
 
-  const reference = result.state === "done" ? await scoreDoneCell(context, started) : undefined;
-
-  if (reference !== undefined) result.reference = reference;
-  if (result.state === "done" && cell.task.expected_outcome !== undefined) result.outcome_matches = result.outcome === cell.task.expected_outcome;
+  await scored(context, started, result);
 
   writeCell(cell.resultFolder, result, lines);
   context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
+}
+
+/** Adds to a finished cell what its patch and its task say: the reference, and whether the outcome was the expected one. */
+async function scored(context: StudioContext, started: StartedCell, result: CellResult): Promise<void> {
+  if (result.state !== "done") return;
+  const { expected_outcome: expectedOutcome } = started.cell.task;
+  const reference = await scoreDoneCell(context, started);
+
+  if (reference !== undefined) result.reference = reference;
+  if (expectedOutcome !== undefined) result.outcome_matches = result.outcome === expectedOutcome;
 }
 
 /** Writes the patch and the reference of a finished cell; what the reference says, when the task has one. */

@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CellResult } from "@protocol";
 import CellDiff from "./CellDiff";
 import CellTranscript from "./CellTranscript";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import styles from "./experiment.module.css";
 import { cellKeyOf, type CellKey, type ExperimentCells } from "./use-experiment-cells";
+import { useExpectedOutcomes, type Expected } from "./use-expected-outcomes";
 import { useExperimentPlan } from "./use-experiment-plan";
 import type { StudioConnection } from "@/socket/studio-connection";
+
+const PERCENT = 100;
 
 type Plan = NonNullable<ReturnType<typeof useExperimentPlan>["plan"]>;
 
@@ -32,9 +35,20 @@ export default function ExperimentPlan({ studio, experimentId, cells, unsaved }:
     <div className={styles.editor}>
       <PlanSummary plan={plan} />
       <PlannedCells plan={plan} cells={cells} expected={expected} onOpen={setOpened} />
-      {opened && cells.results[cellKeyOf(opened)] && <CellDiff studio={studio} experimentId={experimentId} cell={opened} />}
-      {opened && cells.results[cellKeyOf(opened)] && <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />}
+      <OpenedCell studio={studio} experimentId={experimentId} cells={cells} opened={opened} />
     </div>
+  );
+}
+
+/** The patch and the transcript of the cell opened, once it has a result. */
+function OpenedCell({ studio, experimentId, cells, opened }: { studio: StudioConnection; experimentId: string; cells: ExperimentCells; opened: CellKey | undefined }) {
+  if (!opened || !cells.results[cellKeyOf(opened)]) return null;
+
+  return (
+    <>
+      <CellDiff studio={studio} experimentId={experimentId} cell={opened} />
+      <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />
+    </>
   );
 }
 
@@ -100,8 +114,6 @@ function endOf({ state, outcome = "", reason = "" }: CellResult): string {
   return state === "done" ? `done: ${outcome}` : `error: ${reason}`;
 }
 
-type Expected = Partial<Record<string, string>>;
-
 /** How the cell's outcome stands against the one its task expects; nothing when it has none to compare. */
 function outcomeNote(result: CellResult | undefined, expected?: string): string {
   if (result?.outcome_matches === undefined) return "";
@@ -116,28 +128,7 @@ function FilesNote({ result }: { result: CellResult | undefined }) {
 
   return (
     <>
-      <span>{`${Math.round(reference.jaccard_files * 100)}% of the reference's files`}</span> <span>{`+${reference.additions} -${reference.deletions}`}</span>
+      <span>{`${Math.round(reference.jaccard_files * PERCENT)}% of the reference's files`}</span> <span>{`+${reference.additions} -${reference.deletions}`}</span>
     </>
   );
-}
-
-/** The outcome each task of the experiment expects, by task id. */
-function useExpectedOutcomes(studio: StudioConnection, experimentId: string): Expected {
-  const [expected, setExpected] = useState<Expected>({});
-
-  useEffect(() => {
-    let current = true;
-
-    void studio.readExperiment(experimentId).then(({ experiment }) => {
-      const tasks = Array.isArray(experiment["tasks"]) ? (experiment["tasks"] as { id: string; expected_outcome?: string }[]) : [];
-
-      if (current) setExpected(Object.fromEntries(tasks.map((task) => [task.id, task.expected_outcome])));
-    }, () => undefined);
-
-    return () => {
-      current = false;
-    };
-  }, [studio, experimentId]);
-
-  return expected;
 }
