@@ -1,16 +1,10 @@
-import { useEffect, useState } from "react";
+import styles from "./screens.module.css";
+import { useExperimentPlan } from "./use-experiment-plan";
 import type { StudioConnection } from "@/socket/studio-connection";
 
-type Plan = Awaited<ReturnType<StudioConnection["planExperiment"]>>;
-
-/** The cells an experiment would run, how many, and the most it could cost; asked for when shown. */
+/** The cells an experiment would run, how many, and the most it could cost. */
 export default function ExperimentPlan({ studio, experimentId }: { studio: StudioConnection; experimentId: string }) {
-  const [plan, setPlan] = useState<Plan>();
-  const [refusal, setRefusal] = useState<string>();
-
-  useEffect(() => {
-    studio.planExperiment(experimentId).then(setPlan, (error: Error) => setRefusal(error.message));
-  }, [studio, experimentId]);
+  const { plan, refusal } = useExperimentPlan(studio, experimentId);
 
   if (refusal) return <p role="alert">{refusal}</p>;
   if (!plan) return null;
@@ -21,7 +15,7 @@ export default function ExperimentPlan({ studio, experimentId }: { studio: Studi
     <div>
       <p>{plan.count} cells</p>
       <p>Estimate: {waves} waves, at most ${maxCostUsd.toFixed(2)}</p>
-      <table>
+      <table className={styles.bag}>
         <thead><tr><th>Task</th><th>Model</th><th>Replicate</th></tr></thead>
         <tbody>
           {plan.cells.map((cell) => (
