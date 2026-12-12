@@ -22,6 +22,9 @@ export async function preparedCheckoutOf({ root, experiment, task, startSha, rep
   const git = (...args: string[]) => run("git", args, { cwd: folder, env });
 
   if (existsSync(folder)) return folder;
+  await run("git", ["rev-parse", "--git-dir"], { cwd: repo, env }).catch(() => {
+    throw new Error(`${repo} is not a git repository`);
+  });
   mkdirSync(folder, { recursive: true });
   await git("init", "-q");
   await git("fetch", "-q", repo, startSha);

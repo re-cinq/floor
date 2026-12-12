@@ -75,6 +75,18 @@ describe("preparedCheckoutOf", () => {
   });
 });
 
+describe("preparedCheckoutOf refusals", () => {
+  it("refuses a repo that is no git repository, naming it, and prepares nothing", async () => {
+    const repo = mkdtempSync(join(tmpdir(), "studio-not-repo-"));
+    const root = mkdtempSync(join(tmpdir(), "studio-prepared-"));
+
+    scratches.push(repo, root);
+    const message = await preparedCheckoutOf({ root, experiment: "alpha", task: "t-1", startSha: "abc", repo, env: process.env }).catch((error: Error) => error.message);
+
+    expect({ message, left: existsSync(join(root, "alpha")) }).toEqual({ message: `${repo} is not a git repository`, left: false });
+  });
+});
+
 describe("cellCheckoutOf", () => {
   it("copies the prepared checkout to <version>/<task>/<arm>/rep-<n>/, leaving the prepared folder as it was", async () => {
     const { repo, startSha } = createSubjectRepo();
