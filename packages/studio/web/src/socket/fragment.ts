@@ -8,6 +8,7 @@ export interface Selection {
   run?: string;
   test?: string;
   visit?: string;
+  experiment?: string;
 }
 
 export interface PageLocation extends Selection {
@@ -15,7 +16,7 @@ export interface PageLocation extends Selection {
   token?: string;
 }
 
-const SELECTION_KEYS = ["line", "node", "edge", "tab", "run", "test", "visit"] as const;
+const SELECTION_KEYS = ["line", "node", "edge", "tab", "run", "test", "visit", "experiment"] as const;
 const KNOWN_KEYS = ["socket", "token", ...SELECTION_KEYS] as const;
 
 export function parseFragment(hash: string): PageLocation {

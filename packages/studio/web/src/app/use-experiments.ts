@@ -2,8 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import type { CollectionView } from "@protocol";
 import type { ExperimentListings, StudioConnection } from "@/socket/studio-connection";
 
+export interface Experiments {
+  experiments: ExperimentListings;
+  reload: () => void;
+}
+
 /** The experiment folders of the open pack, read again whenever the collection changes or `reload` is called. */
-export function useExperiments(connection: StudioConnection, collection: CollectionView | null): { experiments: ExperimentListings; reload: () => void } {
+export function useExperiments(connection: StudioConnection | undefined, collection: CollectionView | null): Experiments {
   const [listings, setListings] = useState<ExperimentListings>([]);
   const [reloads, setReloads] = useState(0);
   const reload = useCallback(() => setReloads((count) => count + 1), []);
@@ -11,7 +16,7 @@ export function useExperiments(connection: StudioConnection, collection: Collect
   useEffect(() => {
     let current = true;
 
-    connection.listExperiments().then((all) => current && setListings(all), () => undefined);
+    connection?.listExperiments().then((all) => current && setListings(all), () => undefined);
 
     return () => {
       current = false;
