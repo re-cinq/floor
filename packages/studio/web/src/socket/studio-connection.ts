@@ -140,9 +140,7 @@ export class StudioConnection {
   }
 
   /** Asks the backend to write an agent's extra prompt file, given the version of the file the page read. */
-  writeExtra(fields: { line: string; agent: string; text: string; version: string }): Promise<unknown> {
-    return this.request("extra.write", fields);
-  }
+  writeExtra(fields: { line: string; agent: string; text: string; version: string }): Promise<unknown> { return this.request("extra.write", fields); }
 
   /** Asks the backend what a run of one station would do, without starting it. */
   previewRun(fields: PreviewFields): Promise<RunPreviewResult> {
@@ -209,11 +207,11 @@ export class StudioConnection {
   /** Asks for every experiment folder of the open pack, by id. */
   listExperiments(): Promise<ExperimentListings> { return this.ask("experiment.list"); }
 
-  /** Asks for the `experiment.json` of one experiment folder. */
+  /** Asks for the `experiment.json` of one experiment folder, the models this machine can run, or a rewrite of an experiment folder's `experiment.json`. */
   readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
   listModels(): Promise<ModelListings> { return this.ask("models.list"); }
+  saveExperiment(experimentId: string, experiment: Record<string, unknown>) { return this.ask("experiment.save", { experiment_id: experimentId, experiment }); }
   planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
-
   /** Asks what is wrong with an experiment as edited. */
   validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
 

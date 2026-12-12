@@ -19,9 +19,7 @@ import type { TestRunControls } from "./use-test-run";
 import Breadcrumbs from "./Breadcrumbs";
 import { crumbsOf, folderNameOfRun, type Crumb } from "./breadcrumbs";
 import Sidebar from "./Sidebar";
-import ExperimentEditor from "./ExperimentEditor";
-import ExperimentPlan from "./ExperimentPlan";
-import InspectorTabs from "./InspectorTabs";
+import ExperimentTabs from "./ExperimentTabs";
 import NewExperiment from "./NewExperiment";
 import { useSelection } from "./use-selection";
 import { inProgressCounts } from "./in-progress-counts";
@@ -69,14 +67,7 @@ function experimentScreen(connection: StudioConnection | undefined, collection: 
   return (
     <section>
       <h2>{experimentId}</h2>
-      <InspectorTabs
-        key={`edit-${experimentId}`}
-        tabs={["Edit", "Plan"]}
-        panels={{
-          Edit: <ExperimentEditor studio={connection} collection={collection} experimentId={experimentId} />,
-          Plan: <ExperimentPlan studio={connection} experimentId={experimentId} />,
-        }}
-      />
+      <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} />
       <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} />
     </section>
   );

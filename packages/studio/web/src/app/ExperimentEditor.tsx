@@ -1,9 +1,10 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { CollectionView, LineView } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import fieldStyles from "./labelled-field.module.css";
-import { useExperimentProblems } from "./use-experiment-problems";
-import { useReadExperiment } from "./use-read-experiment";
+import ModelPicker from "./ModelPicker";
+import SaveButton from "./SaveButton";
+import { agentModelOf, useExperimentEdit } from "./use-experiment-edit";
 
 interface Props {
   studio: StudioConnection;
@@ -11,24 +12,24 @@ interface Props {
   experimentId: string;
 }
 
-/** The Line and Station an opened experiment runs, as dropdowns over the open collection. */
+type Edit = ReturnType<typeof useExperimentEdit>;
+
+/** The Line, Station and models an opened experiment runs, as edited on its own state. */
 export default function ExperimentEditor({ studio, collection, experimentId }: Props) {
-  const [line, setLine] = useState("");
-  const [station, setStation] = useState("");
+  return <ExperimentEditorView collection={collection} edit={useExperimentEdit(studio, collection, experimentId)} />;
+}
+
+/** The Line and Station an opened experiment runs, as dropdowns over the open collection, and its models. */
+export function ExperimentEditorView({ collection, edit }: { collection: CollectionView; edit: Edit }) {
+  const { experiment, line, station, arms, rows, added, problems, dirty } = edit;
   const stations = stationNodes(collection.lines.find((candidate) => candidate.id === line));
   const isLineMissing = line !== "" && !collection.lines.some((candidate) => candidate.id === line);
-
-  const experiment = useReadExperiment(studio, experimentId, (read) => {
-    setLine(String(read.line));
-    setStation(String(read.station));
-  });
-  const problems = useExperimentProblems(studio, experiment && { ...experiment, line, station });
 
   function chooseLine(lineValue: string) {
     const lineStations = stationNodes(collection.lines.find((candidate) => candidate.id === lineValue));
 
-    setLine(lineValue);
-    setStation(lineStations.find((node) => node.kind === "agent")?.id ?? "");
+    edit.setLine(lineValue);
+    edit.setStation(lineStations.find((node) => node.kind === "agent")?.id ?? "");
   }
 
   if (!experiment) return null;
@@ -39,12 +40,24 @@ export default function ExperimentEditor({ studio, collection, experimentId }: P
         {isLineMissing && <option value={line} disabled />}
         {collection.lines.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.id}</option>)}
       </SelectField>
-      <SelectField label="Station" value={station} onChange={setStation}>
+      <SelectField label="Station" value={station} onChange={edit.setStation}>
         {stations.map((node) => <option key={node.id} value={node.id} disabled={node.kind === "human"}>{node.id}</option>)}
       </SelectField>
+      <ModelPicker
+        rows={rows} added={added} arms={arms} agentModel={agentModelOf(collection, line, station)} onArms={edit.setArms} onAdd={(model) => edit.setAdded([...added, model])} onRefresh={edit.refresh}
+        summary={cellsOf(experiment, arms.length)}
+      />
       <ProblemList problems={problems} />
+      <SaveButton label="Save" disabled={!dirty} primary onSave={edit.save} />
     </div>
   );
+}
+
+function cellsOf(experiment: Record<string, unknown>, arms: number): string {
+  const tasks = Array.isArray(experiment.tasks) ? experiment.tasks.length : 0;
+  const replicates = Number(experiment.replicates) || 0;
+
+  return `${tasks} ${tasks === 1 ? "task" : "tasks"} × ${arms} ${arms === 1 ? "model" : "models"} × ${replicates} ${replicates === 1 ? "replicate" : "replicates"} = ${tasks * arms * replicates} cells`;
 }
 
 function ProblemList({ problems }: { problems: string[] }) {
