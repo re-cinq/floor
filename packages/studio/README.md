@@ -90,6 +90,7 @@ The page keeps the selected assembly line and node in the fragment (`&line=<id>&
 - Clicking an edge or its label selects that edge and drops the node (`&edge=<from>|<to>|<event>`). A Line inspector, a sheet only as tall as its text, says what happens when the station reports that event, the station's own description of it (muted), whether the edge is on the main path and its iteration and unattended limits. Close drops the edge.
 - Choosing another node keeps the tab, or falls back to the first tab when that node lacks it. Escape clears the node and the tab.
 - A `collection` push redraws the page in place and keeps the selection while the assembly line and node still exist.
+- An open experiment is kept as `&experiment=<id>`, and its link in the sidebar's experiment list is marked current.
 
 ### Screens
 
@@ -100,6 +101,7 @@ The page keeps the selected assembly line and node in the fragment (`&line=<id>&
 - Unreadable: the collection could not be read, shown with the reason. An unasked `refused` push, such as the folder being deleted, replaces a collection already drawn.
 - An empty folder.
 - The line view.
+- An experiment: its id, an Edit tab and a Plan tab. Edit has Line and Station dropdowns filled from the open collection (a human station is listed but disabled; changing Line picks its first agent station) and lists the experiment's problems, checked again on every change. A line that left the pack stays chosen and is reported missing. Plan shows the cell count, the estimate and one row for each cell, and writes `plan.json`.
 
 ### The inspector tabs
 
@@ -266,6 +268,12 @@ Every frame is JSON in one WebSocket message. A request carries an `id` the clie
 | client to backend | `{ id, type: "floor.post", text }` | Posts `text` unchanged to the floor's `POST /events` with the service token, as a worker would, and answers the floor's `{ status, body }` for any status, so a 400 is a result, not a refusal. Refused with `the floor is not running` |
 | client to backend | `{ id, type: "floor.blob", source }` | Stores a blob in the floor's `POST /blobs` with the service token. `source` is exactly one of `{ text }` or `{ path }`, the absolute path of a file the studio reads. The result is the blob's `{ hash }`, `sha256-<hex>`. Refused with `give exactly one of text or path`, `no file at <path>` (missing, a folder or relative), `the floor is not running`, `the floor refused the blob: <status> <body>`, or `cannot reach the floor at <url>` |
 | client to backend | `{ id, type: "floor.workers" }` | The workers that claimed from the floor, each `{ tag, claimedBy, lastClaimAt }`, the time of its latest claim. Refused with `the floor is not running` |
+| client to backend | `{ id, type: "experiment.list" }` | Every folder under `experiments/`, each `{ id, line? }`, sorted by id. `line` is left out when its `experiment.json` is missing, unreadable or names no line as text |
+| client to backend | `{ id, type: "experiment.create", experiment_id, experiment }` | Make `experiments/<experiment_id>/` with `experiment.json` and its `.gitignore`. Refused when the id is not letters, digits, dots, dashes and underscores, or is already used; an existing folder is never touched. The result is `{ created }` |
+| client to backend | `{ id, type: "experiment.save", experiment_id, experiment }` | Rewrite an existing experiment's `experiment.json`, with `id` set to the folder name. Only the shape is checked, so a draft that disagrees with the collection can be saved; a body that is not an experiment is refused with each shape problem. The result is `{ saved }` |
+| client to backend | `{ id, type: "experiment.read", experiment_id }` | The experiment's `experiment.json` as JSON: `{ experiment }`. Refused when it does not exist |
+| client to backend | `{ id, type: "experiment.validate", experiment }` | Every way the body disagrees with its shape, the open collection or the subject repository (a `start_sha` that is not a commit there). The result is `{ problems }`, empty when it can be planned |
+| client to backend | `{ id, type: "experiment.plan", experiment_id }` | Write `plan.json` and `.gitignore` into the experiment's folder and answer the plan: `{ id, count, cells, estimate: { waves, maxCostUsd } }`. Refused, with the problems joined by `; `, when `experiment.validate` would answer any |
 | client to backend | `{ id, type: "folder.list", path? }` | The names in a folder, for the page's picker: `{ path, parent, folders, files }`, each sorted. With no `path` it lists the home folder of the user the studio runs as. `parent` is `null` at the root. File contents are never read. Refused when `path` is relative or not a folder. A link to a folder is listed under `files` |
 | client to backend | `{ id, type: "folder.open", path }` | Open a test run's folder, or a folder inside one, in the desktop's file manager; a past run `test.list` finds counts too. Only an existing folder whose real path, links resolved, lies inside a test run's folder is opened: a file, a missing path, a path that climbs out with `..`, and a link pointing out of the run are refused. The result is `{ opened: path }` |
 | client to backend | `{ id, type: "file.open", path }` | Open a file a visit produced, in the desktop's default application. The same safety as `folder.open`: only an existing regular file whose real path, links resolved, lies inside a test run's folder is opened; a folder, a missing path, a path that climbs out with `..`, and a link pointing out of the run are refused. The result is `{ opened: path }` |

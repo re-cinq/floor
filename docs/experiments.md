@@ -37,7 +37,7 @@ Screen previews, with sample data: https://claude.ai/artifact/RVHzve7z7tzHaovZNz
 }
 ```
 
-`setup` installs dependencies once per task checkout, and every arm reuses the result. A `git` need set to `"subject"` is the cell's own checkout. The editor refuses a file whose line or station is not in the open collection, whose station is human, whose task gives a need the station does not declare or leaves out one it requires, that has fewer than one replicate, or that uses a task id twice ([validated by names each way the file disagrees with the open collection, and passes a file that agrees](../packages/pipeline/src/experiment.test.ts#L87)). The ranking defaults are loop-bench's.
+`setup` installs dependencies once per task checkout, and every arm reuses the result. A `git` need set to `"subject"` is the cell's own checkout. The editor lists every problem and Plan refuses while there is one: a line or station not in the open collection (a line that left the pack is reported missing and the file keeps it), a human station, a task that gives a need the station does not declare or leaves out one it requires, a `start_sha` that is not a commit in the subject repo, fewer than one replicate, or a task id used twice ([validated by names each way the file disagrees with the open collection, and passes a file that agrees](../packages/pipeline/src/experiment.test.ts#L87)). The ranking defaults are loop-bench's.
 
 The setup page fills Line and Station from the open collection. A human station is listed but disabled. The model list is built when the page opens, from four sources: the CLIs on the PATH, the pack's agent files and price lists, and earlier cells. A model no runner can reach is disabled.
 
