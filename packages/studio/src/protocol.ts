@@ -92,7 +92,7 @@ export const experimentTranscriptRequest = z.strictObject({ id: requestId, type:
 
 export const experimentValidateRequest = z.strictObject({ id: requestId, type: z.literal("experiment.validate"), experiment: z.record(z.string(), z.unknown()) });
 
-export type ExperimentListing = { id: string; line?: string };
+export type ExperimentListing = { id: string; line?: string; station?: string; state?: "current" | "older" };
 
 export const githubStatusRequest = z.strictObject({ id: requestId, type: z.literal("github.status") });
 
@@ -224,7 +224,8 @@ export const cellResultSchema = z.strictObject({
 export type CellResult = z.infer<typeof cellResultSchema>;
 
 /** The cells of one version of an experiment's station, and the versions that have cells. */
-export type ExperimentResults = { current: string; shown: string; versions: { version: string; cells: number; latest_at: string }[]; cells: CellResult[] };
+export type ExperimentResults = z.infer<typeof experimentResultsSchema>;
+export const experimentResultsSchema = z.strictObject({ current: z.string(), shown: z.string(), versions: z.array(z.strictObject({ version: z.string(), cells: z.number(), latest_at: z.string() })), cells: z.array(cellResultSchema) });
 
 export const helloFrame = z.strictObject({ type: z.literal("hello"), version: z.number().int() });
 export const resultFrame = z.strictObject({ id: requestId, type: z.literal("result"), result: z.unknown() });

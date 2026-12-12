@@ -8,14 +8,19 @@ import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
 import { stationVersionOf } from "./experiments/station-version.js";
-import type { Handler } from "./requests.js";
+import type { Handler, StudioContext } from "./requests.js";
 
 export type ExperimentResultsRequest = Extract<Request, { type: "experiment.results" }>;
 
 /** The cells of one version of the experiment's station, with the versions that have cells and the version of the station now. */
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
-  handle: async (context, { experiment_id: id, version }) => {
+  handle: async (context, { experiment_id: id, version }) => experimentResultsOf(context, id, version),
+};
+
+/** The results of experiment `id`, of `version` when given. */
+export async function experimentResultsOf(context: StudioContext, id: string, version?: string): Promise<ExperimentResults & { station: string }> {
+  {
     const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
     const stored = storedOf(context.collectionDir, experiment);
     const versions = versionsOf(stored);
@@ -24,9 +29,9 @@ export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
     enforce(version === undefined || versions.some((each) => each.version === version), `${id} has no results for version ${version}`);
     const shown = version ?? shownOf(current, versions);
 
-    return { current, shown, versions, cells: stored.find((each) => each.version === shown)?.found ?? [] };
-  },
-};
+    return { current, shown, versions, cells: stored.find((each) => each.version === shown)?.found ?? [], station: experiment.station };
+  }
+}
 
 type StoredVersion = { version: string; found: CellResult[] };
 
