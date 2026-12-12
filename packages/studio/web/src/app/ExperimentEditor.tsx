@@ -1,7 +1,9 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { CollectionView, LineView } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import fieldStyles from "./labelled-field.module.css";
+import { useExperimentProblems } from "./use-experiment-problems";
+import { useReadExperiment } from "./use-read-experiment";
 
 interface Props {
   studio: StudioConnection;
@@ -19,7 +21,7 @@ export default function ExperimentEditor({ studio, collection, experimentId }: P
     setLine(String(read.line));
     setStation(String(read.station));
   });
-  const problems = useProblems(studio, experiment && { ...experiment, line, station });
+  const problems = useExperimentProblems(studio, experiment && { ...experiment, line, station });
 
   function chooseLine(lineValue: string) {
     const lineStations = stationNodes(collection.lines.find((candidate) => candidate.id === lineValue));
@@ -41,26 +43,6 @@ export default function ExperimentEditor({ studio, collection, experimentId }: P
   );
 }
 
-function useReadExperiment(studio: StudioConnection, experimentId: string, onRead: (experiment: Record<string, unknown>) => void) {
-  const [experiment, setExperiment] = useState<Record<string, unknown>>();
-
-  useEffect(() => {
-    let current = true;
-
-    studio.readExperiment(experimentId).then(({ experiment: read }) => {
-      if (!current) return;
-      setExperiment(read);
-      onRead(read);
-    }, () => undefined);
-
-    return () => {
-      current = false;
-    };
-  }, [studio, experimentId]);
-
-  return experiment;
-}
-
 function ProblemList({ problems }: { problems: string[] }) {
   if (problems.length === 0) return null;
 
@@ -69,24 +51,6 @@ function ProblemList({ problems }: { problems: string[] }) {
       {problems.map((problem) => <li key={problem} className={fieldStyles.error}>{problem}</li>)}
     </ul>
   );
-}
-
-function useProblems(studio: StudioConnection, edited: Record<string, unknown> | undefined) {
-  const [problems, setProblems] = useState<string[]>([]);
-  const editedKey = JSON.stringify(edited);
-
-  useEffect(() => {
-    if (!editedKey) return;
-    let current = true;
-
-    studio.validateExperiment(JSON.parse(editedKey)).then((answer) => current && setProblems(answer.problems), () => undefined);
-
-    return () => {
-      current = false;
-    };
-  }, [studio, editedKey]);
-
-  return problems;
 }
 
 function SelectField({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
