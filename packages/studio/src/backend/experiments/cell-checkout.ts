@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -21,6 +21,7 @@ export async function preparedCheckoutOf({ root, experiment, task, startSha, rep
   const folder = join(root, experiment, "prepared", `${task}-${startSha}`);
   const git = (...args: string[]) => run("git", args, { cwd: folder, env });
 
+  if (existsSync(folder)) return folder;
   mkdirSync(folder, { recursive: true });
   await git("init", "-q");
   await git("fetch", "-q", repo, startSha);
