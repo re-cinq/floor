@@ -20,6 +20,64 @@ const SOURCE_ORDER: Source[] = ["cli", "agent", "prices", "experiment"];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+type Notes = Map<string, Set<Source>>;
+
+export const modelsListHandler: Handler<ModelsListRequest> = {
+  type: "models.list",
+  handle: async (context) => {
+    const directories = hostPathOf(context).split(delimiter).filter((directory) => directory !== "");
+    const clis = CLI_NAMES.map((name) => ({ name, found: directories.some((directory) => isExecutable(join(directory, name))) }));
+    const found = new Map(clis.map((cli) => [cli.name, cli.found]));
+    const agents = [...(await context.readCollection()).agents].sort((left, right) => left.name.localeCompare(right.name));
+    const prices = firstPrices(agents);
+    const slugs = found.get("codex") ? await codexSlugs(context) : [];
+    const notes = collectNotes(context, agents, slugs);
+    const models = [...notes].map(([model, held]) => rowOf(model, held, prices.get(model), found)).sort(compareRows);
+
+    return { clis, models };
+  },
+};
+
+function collectNotes(context: StudioContext, agents: AgentView[], slugs: string[]): Notes {
+  const notes: Notes = new Map();
+
+  for (const slug of slugs) note(notes, slug, "cli");
+  for (const model of agents.flatMap(agentModelNames)) note(notes, model, "agent");
+  for (const model of agents.flatMap(pricesOf).map(([priced]) => priced)) note(notes, model, "prices");
+  for (const model of experimentModels(context.collectionDir)) note(notes, model, "experiment");
+
+  return notes;
+}
+
+/** The first agent by name that prices a model wins. */
+function firstPrices(agents: AgentView[]): Map<string, ModelRow["price"]> {
+  const prices = new Map<string, ModelRow["price"]>();
+
+  for (const [model, price] of agents.flatMap(pricesOf)) if (!prices.has(model)) prices.set(model, price);
+
+  return prices;
+}
+
+function rowOf(model: string, held: Set<Source>, price: ModelRow["price"], found: Map<string, boolean>): ModelRow {
+  const vendor = vendorOf(model);
+  const unavailable = unavailableReason(vendor, found);
+
+  return {
+    model,
+    vendor,
+    sources: SOURCE_ORDER.filter((source) => held.has(source)),
+    ...(price && { price }),
+    efforts: vendor === "claude" || vendor === "codex" ? EFFORTS : [],
+    ...(unavailable && { unavailable }),
+  };
+}
+
+function compareRows(left: ModelRow, right: ModelRow): number {
+  if (left.vendor !== right.vendor) return left.vendor < right.vendor ? -1 : 1;
+
+  return left.model === right.model ? 0 : left.model < right.model ? -1 : 1;
+}
+
 /** The slugs `codex debug models` lists; none when it fails, times out or prints something else. */
 async function codexSlugs(context: StudioContext): Promise<string[]> {
   const lines: string[] = [];
@@ -76,46 +134,10 @@ function unavailableReason(vendor: string, found: Map<string, boolean>): string 
   return found.get(vendor) === false ? `${vendor} is not on the PATH` : undefined;
 }
 
-export const modelsListHandler: Handler<ModelsListRequest> = {
-  type: "models.list",
-  handle: async (context) => {
-    const directories = hostPathOf(context).split(delimiter).filter((directory) => directory !== "");
-    const clis = CLI_NAMES.map((name) => ({ name, found: directories.some((directory) => isExecutable(join(directory, name))) }));
-    const found = new Map(clis.map(({ name, found: isFound }) => [name, isFound]));
-    const agents = [...(await context.readCollection()).agents].sort((a, b) => a.name.localeCompare(b.name));
-    const sources = new Map<string, Set<Source>>();
-    const prices = new Map<string, ModelRow["price"]>();
-    const note = (model: string, source: Source) => sources.set(model, (sources.get(model) ?? new Set()).add(source));
+function note(notes: Notes, model: string, source: Source): void {
+  notes.set(model, (notes.get(model) ?? new Set()).add(source));
+}
 
-    for (const slug of found.get("codex") ? await codexSlugs(context) : []) note(slug, "cli");
-    for (const { settings } of agents) {
-      for (const key of ["model", "model_fallback"]) if (typeof settings[key] === "string") note(settings[key], "agent");
-    }
-    for (const agent of agents) {
-      for (const [model, price] of pricesOf(agent)) {
-        note(model, "prices");
-        if (!prices.has(model)) prices.set(model, price);
-      }
-    }
-    for (const model of experimentModels(context.collectionDir)) note(model, "experiment");
-
-    const models = [...sources].map(([model, held]): ModelRow => {
-      const vendor = vendorOf(model);
-      const price = prices.get(model);
-      const unavailable = unavailableReason(vendor, found);
-
-      return {
-        model,
-        vendor,
-        sources: SOURCE_ORDER.filter((source) => held.has(source)),
-        ...(price && { price }),
-        efforts: vendor === "claude" || vendor === "codex" ? EFFORTS : [],
-        ...(unavailable && { unavailable }),
-      };
-    });
-
-    models.sort((a, b) => (a.vendor === b.vendor ? (a.model < b.model ? -1 : a.model > b.model ? 1 : 0) : a.vendor < b.vendor ? -1 : 1));
-
-    return { clis, models };
-  },
-};
+function agentModelNames({ settings }: AgentView): string[] {
+  return [settings.model, settings.model_fallback].filter((name): name is string => typeof name === "string");
+}

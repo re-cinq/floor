@@ -43,7 +43,7 @@ export function useExperimentEdit(studio: StudioConnection, collection: Collecti
 
 /** The models this machine can run, asked again on `refresh`, and the names added by hand. */
 function useModelRows(studio: StudioConnection) {
-  const [rows, setRows] = useState<ModelRow[]>([]);
+  const [rows, setRows] = useState<ModelRow[] | undefined>(undefined);
   const [added, setAdded] = useState<string[]>([]);
   const refresh = useCallback(() => {
     studio.listModels().then((listing) => setRows(listing.models), () => undefined);

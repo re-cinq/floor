@@ -3,7 +3,7 @@ import type { ModelRow } from "@protocol";
 import type { Arm, Effort } from "./use-experiment-edit";
 
 interface Props {
-  rows: ModelRow[];
+  rows: ModelRow[] | undefined;
   added: string[];
   arms: Arm[];
   agentModel: string | undefined;
@@ -16,9 +16,9 @@ interface Props {
 /** Every model the machine can run, one checkbox each; the ticked ones are the experiment's arms. */
 export default function ModelPicker({ rows, added, arms, agentModel, summary, onArms, onAdd, onRefresh }: Props) {
   const [name, setName] = useState("");
-  const listed = rows.map((row) => row.model);
+  const listed = (rows ?? []).map((row) => row.model);
   const unlisted = [...new Set([...arms.map((arm) => arm.model), ...added])].filter((model) => !listed.includes(model));
-  const all: ModelRow[] = [...rows, ...unlisted.map((model) => ({ model, vendor: "claude" as const, sources: [], efforts: [] }))];
+  const all: ModelRow[] = rows === undefined ? [] : [...rows, ...unlisted.map((model) => ({ model, vendor: "claude" as const, sources: [], efforts: [] }))];
   const armOf = (model: string) => arms.find((arm) => arm.model === model);
   const toggle = (model: string) => onArms(armOf(model) ? arms.filter((arm) => arm.model !== model) : [...arms, { model }]);
   const setEffort = (model: string, effort: string) => onArms(arms.map((arm) => (arm.model === model ? { model, ...(effort ? { effort: effort as Effort } : {}) } : arm)));
