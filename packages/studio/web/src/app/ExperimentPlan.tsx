@@ -29,7 +29,7 @@ export default function ExperimentPlan({ studio, experimentId, cells, unsaved }:
     <div className={styles.editor}>
       <PlanSummary plan={plan} />
       <PlannedCells plan={plan} cells={cells} onOpen={setOpened} />
-      {opened && <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />}
+      {opened && cells.results[cellKeyOf(opened)] && <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />}
     </div>
   );
 }
