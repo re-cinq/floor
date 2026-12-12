@@ -12,7 +12,7 @@ export const experimentPlanHandler: Handler<ExperimentPlanRequest> = {
   type: "experiment.plan",
   handle: async (context, { experiment_id: id }) => {
     const { collectionDir } = context;
-    const experiment = experimentSchema.parse(readStoredExperiment(collectionDir, id));
+    const experiment = { ...experimentSchema.parse(readStoredExperiment(collectionDir, id)), id };
 
     const problems = await problemsOf(context, experiment);
 

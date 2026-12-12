@@ -95,4 +95,16 @@ describe("experiment.plan", () => {
       planWritten: false,
     });
   });
+
+  it("writes the plan of folder alpha into alpha even when its experiment.json says id beta", async () => {
+    const collectionDir = packWithExperiment({ id: "beta" });
+
+    const answer = await experimentPlanHandler.handle({ ...IDLE_CONTEXT, collectionDir }, { id: "r1", type: "experiment.plan", experiment_id: "alpha" });
+
+    expect({
+      answeredId: answer.id,
+      alphaPlan: existsSync(join(collectionDir, "experiments", "alpha", "plan.json")),
+      betaFolder: existsSync(join(collectionDir, "experiments", "beta")),
+    }).toEqual({ answeredId: "alpha", alphaPlan: true, betaFolder: false });
+  });
 });
