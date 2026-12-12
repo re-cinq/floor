@@ -1,7 +1,7 @@
 // The studio's picture of a collection: every line with its nodes, every agent, and what was refused. Pure and tolerant: a collection with problems still has a view, and nothing a person wrote makes it throw.
 import { coverageContextOf, downstreamOf, needCoverage, nodeEvents, promptPlaceholders, type CollectionLine, type NeedContext } from "@re-cinq/floor-assembly-lines";
 import type { LineNode, StationBody } from "@re-cinq/floor-contracts";
-import { attempt, collectionOverlay, lineFolderPathOf, lineLayoutOf, withoutReplacedFiles, type AgentPrompts, type Attempt, type CollectionFile, type CollectionOverlay, type Environment, type OverlayAgent, type LineFile, type ShippedCatalog } from "@re-cinq/floor-pipeline";
+import { attempt, collectionOverlay, lineFolderPathOf, lineLayoutOf, withoutReplacedFiles, type AgentPrompts, type Attempt, type CollectionFile, type CollectionOverlay, type CollectionSettings, type Environment, type OverlayAgent, type LineFile, type ShippedCatalog } from "@re-cinq/floor-pipeline";
 import type { CollectionView, LineView, NodeView, RefusedFile } from "../view.js";
 import { textVersion } from "./agent-file-text.js";
 import { agentFilesByName, agentViews, type AgentFiles } from "./agent-views.js";
@@ -33,7 +33,7 @@ interface Reading {
   reads: Attempt<ReadLine>[];
 }
 
-export function collectionView(files: readonly CollectionFile[], hostKeys: readonly string[], groups: readonly string[] = []): CollectionView {
+export function collectionView(files: readonly CollectionFile[], { hostKeys, groups }: CollectionSettings): CollectionView {
   const { readFiles, overlay, lineFiles, reads } = readingOf(files, hostKeys, groups);
   const read = madeOf(reads);
   const surroundings: Surroundings = { lines: read.map(({ id, body }) => ({ id, body })), agents: overlay.agents, agentFiles: agentFilesByName(readFiles), files: readFiles };

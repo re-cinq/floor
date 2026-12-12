@@ -10,7 +10,7 @@ import { isSkillPath, skillNamesIn } from "./skill-names.js";
 export async function readCollectionView(dir: string, hostKeys: readonly string[]): Promise<CollectionView> {
   const { files, settings } = await gatheredFrom(dir);
 
-  return { ...collectionView(files, [...hostKeys, ...settings.hostKeys], settings.groups), folder: basename(resolve(dir)), skills: await skillNamesIn(dir), environment: environmentOf(files) };
+  return { ...collectionView(files, { hostKeys: [...hostKeys, ...settings.hostKeys], groups: settings.groups }), folder: basename(resolve(dir)), skills: await skillNamesIn(dir), environment: environmentOf(files) };
 }
 
 export async function readLinesIn(dir: string): Promise<ReadLine[]> {

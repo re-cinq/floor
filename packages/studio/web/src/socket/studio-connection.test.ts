@@ -184,7 +184,7 @@ describe("StudioConnection against the real backend", () => {
 
 describe("StudioConnection against a server that speaks the protocol by hand", () => {
   it("reconnects after a drop, reads the collection again and tells a kept onOpened listener once and an unsubscribed one never", async () => {
-    const view = collectionView(WORKER_COLLECTION, []);
+    const view = collectionView(WORKER_COLLECTION, { hostKeys: [], groups: [] });
     const served = await protocolServer(replyingToReads(() => ({ type: "result", result: view })));
     const connection = await connectedThenDropped(served);
     let kept = 0;
@@ -202,7 +202,7 @@ describe("StudioConnection against a server that speaks the protocol by hand", (
   });
 
   it("keeps the collection flow, reaches no run listener and stays open when a test.changed frame comes before each answer", async () => {
-    const view = collectionView(WORKER_COLLECTION, []);
+    const view = collectionView(WORKER_COLLECTION, { hostKeys: [], groups: [] });
     const changed = JSON.stringify({ type: "test.changed", run: "r1", state: { folder: "/w/run", lineId: "flow", status: "running", visits: [], actions: {} } });
     const served = await protocolServer((socket) => {
       socket.send(hello);
@@ -223,7 +223,7 @@ describe("StudioConnection against a server that speaks the protocol by hand", (
   });
 
   it("drops the collection it held and keeps the reason when the read after a reconnect is refused", async () => {
-    const view = collectionView(WORKER_COLLECTION, []);
+    const view = collectionView(WORKER_COLLECTION, { hostKeys: [], groups: [] });
     const served = await protocolServer(replyingToReads(({ sockets }) => (sockets.size === 1 ? { type: "result", result: view } : { type: "refused", reason: "the folder is gone" })));
     const connection = await connectedThenDropped(served);
 
@@ -233,7 +233,7 @@ describe("StudioConnection against a server that speaks the protocol by hand", (
   });
 
   it("drops the collection it held and carries a read error when a pushed collection has a work node agent with prompt 5", async () => {
-    const view = collectionView(WORKER_COLLECTION, []);
+    const view = collectionView(WORKER_COLLECTION, { hostKeys: [], groups: [] });
     const [flow] = view.lines;
     const nodes = flow.nodes.map((node) => (node.id === "work" ? { ...node, agent: { ...node.agent, prompt: 5 } } : node));
     const refusedPush = JSON.stringify({ type: "collection", collection: { ...view, lines: [{ ...flow, nodes }] } });
