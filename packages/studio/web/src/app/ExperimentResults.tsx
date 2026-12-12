@@ -1,0 +1,81 @@
+import { useEffect, useState } from "react";
+import type { CellResult, CollectionView, ExperimentResults as Results } from "@protocol";
+import type { StudioConnection } from "@/socket/studio-connection";
+import { parseFragment, selectionOf, withExactSelection } from "@/socket/fragment";
+
+const MS_PER_SECOND = 1000;
+
+interface ResultsStamp {
+  collection: CollectionView;
+  saves: number;
+  cells: unknown;
+}
+
+/** What the experiment's cells came to, of one version of its station, with the means to look at another. */
+export default function ExperimentResults({ studio, experimentId, stamp }: { studio: StudioConnection; experimentId: string; stamp: ResultsStamp }) {
+  const [version, setVersion] = useState(() => parseFragment(window.location.hash).version);
+  const results = useStoredVersion(studio, experimentId, version, stamp);
+
+  if (!results) return null;
+  if (results.versions.length === 0) return <p>No results yet</p>;
+
+  const choose = (next: string) => {
+    setVersion(next);
+    window.history.replaceState(null, "", withExactSelection(window.location.hash, { ...selectionOf(parseFragment(window.location.hash)), version: next }));
+  };
+
+  return (
+    <div>
+      <label>
+        Version
+        <select value={results.shown} onChange={(event) => choose(event.target.value)}>
+          {results.versions.map((entry) => (
+            <option key={entry.version} value={entry.version}>{labelOf(entry, results.current)}</option>
+          ))}
+        </select>
+      </label>
+      {results.shown !== results.current && <p>These results are for an older version of {stationOf(results)}. The station has changed since.</p>}
+      <CellsTable cells={results.cells} />
+    </div>
+  );
+}
+
+const labelOf = ({ version, cells, latest_at: latest }: Results["versions"][number], current: string) => `${version} · ${cells} cells · ${new Date(latest).toLocaleDateString()}${version === current ? " (current)" : ""}`;
+
+function CellsTable({ cells }: { cells: CellResult[] }) {
+  return (
+    <table>
+      <thead>
+        <tr><th>Task</th><th>Model</th><th>Replicate</th><th>Result</th><th>Cost</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+        {cells.map((cell) => (
+          <tr key={`${cell.task}/${cell.arm}/${cell.replicate}`}>
+            <td>{cell.task}</td>
+            <td>{cell.arm}</td>
+            <td>{cell.replicate}</td>
+            <td>{cell.outcome ?? cell.state}</td>
+            <td>{cell.cost_usd === undefined ? "not stated" : `$${cell.cost_usd.toFixed(2)}`}</td>
+            <td>{(cell.wall_ms / MS_PER_SECOND).toFixed(1)}s</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function useStoredVersion(studio: StudioConnection, experimentId: string, version: string | undefined, { collection, saves, cells }: ResultsStamp) {
+  const [results, setResults] = useState<Results>();
+
+  useEffect(() => {
+    let current = true;
+
+    void studio.experimentResults(experimentId, version).then((read) => current && setResults(read), () => undefined);
+
+    return () => {
+      current = false;
+    };
+  }, [studio, experimentId, version, collection, saves, cells]);
+
+  return results;
+}

@@ -22,7 +22,7 @@
 - [ ] Replace `experiment.cells` with `experiment.results` in `packages/studio/src/protocol.ts`, `packages/studio/src/backend/requests.ts`, `packages/studio/web/src/socket/studio-connection.ts`, and `packages/studio/web/src/app/use-experiment-cells.ts`
 - [x] (default case: current version's cells, versions newest first; added beside `experiment.cells`) Implement `experiment.results` handler reading version folders under `cells/`, skipping unreadable `cell.json`, sorting versions newest first by `started_at`, computing `current` (or `""` when line/station left the pack) and `shown`, and refusing unknown versions
 - [x] Extend `experiment.list` with `station?: string` and `state?: "current" | "older"` (omitted when the experiment has no cells)
-- [ ] Add `version` to URL fragment selection in `packages/studio/web/src/socket/fragment.ts` and `Results` tab to `ExperimentTabs` with `Version` select, status line, empty state, and cells table
+- [x] Add `version` to URL fragment selection in `packages/studio/web/src/socket/fragment.ts` and `Results` tab to `ExperimentTabs` with `Version` select, status line, empty state, and cells table
 - [ ] Update `packages/studio/README.md` and `docs/experiments.md` to move built parts out of "not built yet" and link each claim to the test that proves it
 
 ## Out of scope

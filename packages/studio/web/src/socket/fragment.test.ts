@@ -20,6 +20,10 @@ describe("parseFragment", () => {
 });
 
 describe("selectionOf", () => {
+  it("keeps the version a Results tab shows from #experiment=alpha&version=abc123def456", () => {
+    expect(selectionOf(parseFragment("#experiment=alpha&version=abc123def456"))).toEqual({ experiment: "alpha", version: "abc123def456" });
+  });
+
   it("keeps visit 001-write-1 from #line=review-loop&test=r1&visit=001-write-1", () => {
     expect(selectionOf(parseFragment("#line=review-loop&test=r1&visit=001-write-1"))).toEqual({ line: "review-loop", test: "r1", visit: "001-write-1" });
   });
