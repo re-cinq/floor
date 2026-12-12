@@ -54,7 +54,7 @@ describe("serverFrameSchema", () => {
 
 describe("collectionFrame", () => {
   const withWorkNode = (change: Record<string, unknown>) => {
-    const collection = collectionView(WORKER_COLLECTION, []);
+    const collection = collectionView(WORKER_COLLECTION, { hostKeys: [], groups: [] });
     const [flow] = collection.lines;
     const nodes = flow.nodes.map((node) => (node.id === "work" ? { ...node, ...change } : node));
 
