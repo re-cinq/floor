@@ -95,4 +95,14 @@ describe("experiment.plan arm refusals", () => {
   it("refuses the plan of alpha with opus picked twice at high effort, and writes no plan.json", async () => {
     expect(await planRefusal(packWithArms([{ model: "opus", effort: "high" }, { model: "opus", effort: "high" }]))).toEqual({ refusal: "opus is picked twice", planWritten: false });
   });
+
+  it("names gpt-half as unpriced when its agent prices only input, as models.list does, and not gpt-full", async () => {
+    const collectionDir = packWithArms([{ model: "gpt-half" }, { model: "gpt-full" }]);
+    const idle = await IDLE_CONTEXT.readCollection();
+    const prices = { "gpt-half": { input_per_million: 1 }, "gpt-full": { input_per_million: 1, output_per_million: 2 } };
+    const readCollection = () => Promise.resolve({ ...idle, agents: idle.agents.map((agent) => ({ ...agent, settings: { prices } })) });
+    const plan = await experimentPlanHandler.handle({ ...IDLE_CONTEXT, collectionDir, readCollection }, { id: "r1", type: "experiment.plan", experiment_id: "alpha" });
+
+    expect(plan.estimate.unpriced).toEqual(["gpt-half"]);
+  });
 });

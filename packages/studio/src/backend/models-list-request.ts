@@ -5,6 +5,7 @@ import { runProcess } from "@floor/agent-runner";
 import { modelRowOf } from "../model-row.js";
 import type { ModelRow, Request } from "../protocol.js";
 import type { AgentView } from "../view.js";
+import { isRecord, pricesOf } from "./agent-prices.js";
 import { experimentFileOf, experimentsDirOf } from "./experiment-file.js";
 import { hostPathOf, isExecutable } from "./host-cli.js";
 import type { Handler, StudioContext } from "./requests.js";
@@ -17,8 +18,6 @@ type CliName = "claude" | "codex" | "gemini";
 const CLI_NAMES: CliName[] = ["claude", "codex", "gemini"];
 const CODEX_LIST_TIMEOUT_MS = 10_000;
 const SOURCE_ORDER: Source[] = ["cli", "agent", "prices", "experiment"];
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 type Notes = Map<string, Set<Source>>;
 
@@ -99,17 +98,6 @@ function experimentModels(collectionDir: string): string[] {
     } catch {
       return [];
     }
-  });
-}
-
-function pricesOf({ settings }: AgentView): [string, ModelRow["price"]][] {
-  const prices = isRecord(settings.prices) ? settings.prices : {};
-
-  return Object.entries(prices).flatMap(([model, entry]) => {
-    const input = isRecord(entry) ? entry.input_per_million : undefined;
-    const output = isRecord(entry) ? entry.output_per_million : undefined;
-
-    return typeof input === "number" && typeof output === "number" ? [[model, { inputPerMillion: input, outputPerMillion: output }]] : [];
   });
 }
 
