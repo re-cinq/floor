@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { cellCheckoutOf, preparedCheckoutOf } from "./cell-checkout.js";
+import { cellCheckoutOf, instructionFileAboveOf, preparedCheckoutOf } from "./cell-checkout.js";
 
 const scratches: string[] = [];
 
@@ -90,5 +90,17 @@ describe("cellCheckoutOf", () => {
       setup: readFileSync(join(cell, ".setup-ok"), "utf8").trim(),
       prepared: existsSync(join(root, "alpha", "prepared", `t-1-${startSha}`, ".setup-ok")),
     }).toEqual({ folder: join(root, "alpha", "v1", "t-1", "haiku", "rep-2"), head: startSha, branch: "task/t-1", setup: "ok", prepared: true });
+  });
+});
+
+describe("instructionFileAboveOf", () => {
+  it("names a GEMINI.md in a folder above the cells folder", () => {
+    const top = mkdtempSync(join(tmpdir(), "studio-above-"));
+    const root = join(top, "cache", "floor-studio", "cells");
+
+    scratches.push(top);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(top, "GEMINI.md"), "x");
+    expect(instructionFileAboveOf(root)).toBe(join(top, "GEMINI.md"));
   });
 });

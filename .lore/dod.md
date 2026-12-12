@@ -46,3 +46,6 @@
 
 - [x] CI lint/typecheck findings: station-version.ts lint (callee below caller, id-length, chain, complexity) and web StudioConnection ignoring the experiment.cell frame (Plan tab will subscribe to it).
 - [x] `cellCheckoutOf` copies the prepared folder to `<root>/<experiment>/<version>/<task>/<arm>/rep-<n>/` (not yet wired into the handler).
+
+- [x] Instruction file (CLAUDE.md/AGENTS.md/GEMINI.md) above the cells folder refused (`instructionFileAboveOf`, wired into the handler).
+- [ ] Still owed: non-git repo; escaping file needs; already running; agent start; cell.json/transcript; Plan tab UI; docs.
