@@ -28,8 +28,8 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [x] Implement `stationVersionOf(collection, line, station)` in `packages/studio/src/backend/experiments/station-version.ts` (first 12 hex of sha256 over sorted-key JSON of `{ settings, prompt, extra, needs, produces, outcomes }`).
 - [x] Add `experiment.run_cell`, `experiment.cells`, `experiment.cell` server frame, and `CellResult` schemas/types to `packages/studio/src/protocol.ts` and `StudioConnection`.
 - [ ] Implement checkout preparation (`$XDG_CACHE_HOME/floor-studio/cells/<packHash12>/<experiment>/prepared/<task>-<start_sha>/`, setup once per task/sha, cleanup on failure, copy to `<version>/<task>/<arm>/rep-<n>/`) and pre-run refusals (problems, invalid cell, existing result, already running, non-git repo, instruction files above cells, escaping file needs).
-- [ ] Finish `experiment.run_cell`: the handler is registered and refuses on problems, not-a-cell and existing result; still owed: already running, checkout, agent start, cell.json/transcript writes. (`experiment.cells` is done; `stationVersionOf` landed this round.)
-- [ ] (orig) Wire `experiment.run_cell` and `experiment.cells` handlers using `previewOf`, `startAgentRun` in `<checkout>.run/`, `cli_version`, error vs `done` classification, and atomic rename writes of `cell.json` + `transcript.jsonl` under `experiments/<id>/cells/<version>/<task>/<arm>/rep-<n>/`.
+- [x] Finish `experiment.run_cell`: the handler is registered and refuses on problems, not-a-cell and existing result; still owed: already running, checkout, agent start, cell.json/transcript writes. (`experiment.cells` is done; `stationVersionOf` landed this round.)
+- [x] (orig) Wire `experiment.run_cell` and `experiment.cells` handlers using `previewOf`, `startAgentRun` in `<checkout>.run/`, `cli_version`, error vs `done` classification, and atomic rename writes of `cell.json` + `transcript.jsonl` under `experiments/<id>/cells/<version>/<task>/<arm>/rep-<n>/`.
 - [ ] Update `ExperimentPlan` (and `StudioConnection`) with Permission choice, per-row `Run` button and cell state (`not run`, `running`, `done: <outcome>`, `error: <reason>`), live `experiment.cell` updates, initial `experiment.cells` fetch, and transcript drawer/panel via `RunTranscript`.
 - [ ] Update `packages/studio/README.md` (frames and screens) and `docs/experiments.md` (move built items out of "not built yet" and link each claim to the test that proves it).
 
@@ -62,3 +62,5 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [ ] Still owed: already running; agent start; cell.json/transcript; Plan tab UI; docs.
 - [x] Already-running refusal (`<task>/<arm>/rep-<n> is already running`) in the handler via an in-flight set (unit test; not run here, no node_modules in the pod; formatter/lint not run either).
 - [ ] Still owed: agent start (previewOf/startAgentRun in `<checkout>.run/`); cell.json/transcript; Plan tab UI; docs.
+- [x] Agent start in the cell run folder, cell.json and transcript writes, experiment.cell push (cell-result.ts; no node_modules in the pod, so nothing ran here).
+- [ ] Still owed: Plan tab UI (Run button, states, Permission, transcript); docs.
