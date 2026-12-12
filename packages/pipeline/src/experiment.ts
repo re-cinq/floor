@@ -57,26 +57,28 @@ export interface Plan {
   count: number;
   cells: Cell[];
   /** `waves` is how many rounds of `parallel` cells it takes; `maxCostUsd` is the budget cap. */
-  estimate: { waves: number; maxCostUsd: number };
+  estimate: { waves: number; maxCostUsd: number; unpriced: string[] };
 }
 
-export function planOf(experiment: Experiment): Plan {
+/** `priced` holds the models some agent gives a price; the arms' other models come back as `estimate.unpriced`. */
+export function planOf(experiment: Experiment, priced: ReadonlySet<string> = new Set()): Plan {
   const cells = cellsOf(experiment);
+  const unpriced = [...new Set(experiment.arms.map(({ model }) => model))].filter((model) => !priced.has(model));
 
   return {
     id: experiment.id,
     count: cells.length,
     cells,
-    estimate: { waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)), maxCostUsd: experiment.budget_usd },
+    estimate: { waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)), maxCostUsd: experiment.budget_usd, unpriced },
   };
 }
 
 /** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, and leaves the rest of the folder alone. */
-export function writePlan(pack: string, experiment: Experiment): void {
+export function writePlan(pack: string, experiment: Experiment, priced: ReadonlySet<string> = new Set()): void {
   const folder = join(pack, "experiments", experiment.id);
 
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(planOf(experiment), null, 2)}\n`);
+  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(planOf(experiment, priced), null, 2)}\n`);
   writeFileSync(join(folder, ".gitignore"), EXPERIMENT_GITIGNORE);
 }
 

@@ -48,8 +48,17 @@ describe("planOf", () => {
       id: "alpha",
       count: 8,
       cells: 8,
-      estimate: { waves: 3, maxCostUsd: 12 },
+      estimate: { waves: 3, maxCostUsd: 12, unpriced: ["claude-sonnet-5-5", "gpt-6"] },
     });
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#cell
+  it("names the arm models that no agent prices, once each and in arm order", () => {
+    const arms = [{ model: "gpt-6", effort: "low" }, { model: "gpt-6", effort: "high" }, { model: "claude-sonnet-5-5" }, { model: "priced" }];
+    const plan = planOf(experimentSchema.parse({ ...FILE, arms }), new Set(["priced"]));
+
+    expect(plan.estimate.unpriced).toEqual(["gpt-6", "claude-sonnet-5-5"]);
   });
 });
 
