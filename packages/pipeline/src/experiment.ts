@@ -13,6 +13,7 @@ export const experimentSchema = z.strictObject({
   subject: z.strictObject({
     repo: z.string().min(1),
     setup: z.string().optional(),
+    acceptance_command: z.string().optional(),
     checks: z.array(z.strictObject({ name: z.string(), command: z.string(), timeout_minutes: z.number().optional() })).default([]),
   }),
   tasks: z.array(
@@ -102,7 +103,16 @@ export function validateExperiment(experiment: Experiment, collection: Collectio
   const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
   const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
 
-  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...needProblems];
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...needProblems, ...acceptanceProblemsOf(experiment)];
+}
+
+function acceptanceProblemsOf({ tasks, subject }: Experiment): string[] {
+  return tasks
+    .filter((task) => (task.acceptance?.length ?? 0) > 0)
+    .flatMap((task) => [
+      ...(task.reference_sha ? [] : [`task ${task.id} has acceptance files and no reference_sha to take them from`]),
+      ...(subject.acceptance_command ? [] : [`task ${task.id} has acceptance files and the subject has no acceptance_command`]),
+    ]);
 }
 
 function armProblemsOf(arms: Experiment["arms"]): string[] {
@@ -148,7 +158,26 @@ export function shaProblemsOf(experiment: Experiment): string[] {
   const commits = commitsAmong(repo, new Set(tasks.map((task) => task.start_sha)));
   const unknown = tasks.filter((task) => !commits.has(task.start_sha));
 
-  return unknown.map((task) => `task ${task.id} start_sha ${task.start_sha} is not in ${subject.repo}`);
+  return [...unknown.map((task) => `task ${task.id} start_sha ${task.start_sha} is not in ${subject.repo}`), ...acceptanceFileProblemsOf(experiment, repo, commits)];
+}
+
+function acceptanceFileProblemsOf({ tasks }: Experiment, repo: string, commits: Set<string>): string[] {
+  return tasks.flatMap((task) => {
+    const reference = task.reference_sha;
+    if (!reference || !commits.has(task.start_sha)) return [];
+
+    return (task.acceptance ?? []).filter((file) => !fileIn(repo, reference, file)).map((file) => `task ${task.id} acceptance file ${file} is not in ${reference}`);
+  });
+}
+
+function fileIn(repo: string, sha: string, file: string): boolean {
+  try {
+    execFileSync("git", ["-C", repo, "cat-file", "-e", `${sha}:${file}`], { stdio: "ignore" });
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function commitsAmong(repo: string, shas: Set<string>): Set<string> {

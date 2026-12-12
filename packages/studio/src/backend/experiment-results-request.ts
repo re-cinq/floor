@@ -4,8 +4,10 @@ import { enforce } from "@re-cinq/floor-assembly-lines";
 import { cellsOf, type Experiment } from "@re-cinq/floor-pipeline";
 import { cellResultSchema, type CellResult, type ExperimentResults, type Request } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
-import { readStoredExperiment } from "./experiment-file.js";
+import { experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
+import { cellsRootOf } from "./experiments/cells-root.js";
+import { scoredCellOf } from "./experiments/score-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 
@@ -31,7 +33,11 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   enforce(version === undefined || versions.some((each) => each.version === version), `${id} has no results for version ${version}`);
   const shown = version ?? shownOf(current, versions);
 
-  return { current, shown, versions, cells: stored.find((each) => each.version === shown)?.found ?? [], station: experiment.station };
+  const found = stored.find((each) => each.version === shown)?.found ?? [];
+  const scoring = { experiment, root: cellsRootOf(context.collectionDir), experimentFolder: join(experimentsDirOf(context.collectionDir), id), version: shown, env: { ...process.env, ...context.runEnv } };
+  const cells = await Promise.all(found.map((cell) => scoredCellOf(cell, { ...scoring, resultFolder: cellFolderOf(context.collectionDir, id, shown, cell) })));
+
+  return { current, shown, versions, cells, station: experiment.station };
 }
 
 type StoredVersion = { version: string; found: CellResult[] };

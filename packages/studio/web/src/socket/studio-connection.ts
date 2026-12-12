@@ -186,6 +186,8 @@ export class StudioConnection {
   runExperimentCell({ experimentId, ...cell }: { experimentId: string; task: string; arm: string; replicate: number; permission: "acceptEdits" | "bypass" }) { return this.ask("experiment.run_cell", { experiment_id: experimentId, ...cell }); }
   /** Asks for the results of one version of an experiment's station, the current or newest when none is named, and the versions that have cells. */
   experimentResults(experimentId: string, version?: string) { return this.ask("experiment.results", { experiment_id: experimentId, ...(version ? { version } : {}) }); }
+  /** Asks which tasks of an experiment have acceptance tests that are red at the start. */
+  checkExperimentTasks(experimentId: string) { return this.ask("experiment.check_tasks", { experiment_id: experimentId }); }
   /** Asks for the lines the agent printed in one finished cell. */
   experimentTranscript(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.transcript", { experiment_id: experimentId, ...cell }); }
   /** Hands every experiment cell that finishes to the listener until the returned function is called. */

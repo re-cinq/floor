@@ -1,7 +1,6 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { enforce } from "@re-cinq/floor-assembly-lines";
@@ -13,15 +12,16 @@ import { cellFolderOf } from "./experiment-cell-folder.js";
 import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
+import { cellsRootOf } from "./experiments/cells-root.js";
 import { cellResultOf } from "./experiments/cell-result.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
+import { scoreCell } from "./experiments/score-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { previewOf, type PreviewedNode } from "./run-preview-request.js";
 
 const execFile = promisify(execFileCallback);
 
-const PACK_HASH_LENGTH = 12;
 const CLI_VERSION_TIMEOUT_MS = 10_000;
 
 const running = new Set<string>();
@@ -173,7 +173,16 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   });
 
   writeCell(cell.resultFolder, result, lines);
-  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
+  const scored = await scoreCell(result, {
+    experiment: cell.experiment,
+    root: cellsRootOf(context.collectionDir),
+    experimentFolder: cell.experimentFolder,
+    resultFolder: cell.resultFolder,
+    version: cell.version,
+    env: envOf(context),
+  });
+
+  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: scored });
 }
 
 function fingerprintOf({ cell, previewed, cliVersion }: StartedCell): CellResult["fingerprint"] {
@@ -224,8 +233,7 @@ function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {
 }
 
 function checkoutOf(context: StudioContext, { experiment, task, arm, replicate, version }: PlannedCell): Promise<string> {
-  const pack = createHash("sha256").update(realpathSync(context.collectionDir)).digest("hex").slice(0, PACK_HASH_LENGTH);
-  const root = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "floor-studio", "cells", pack);
+  const root = cellsRootOf(context.collectionDir);
   const place = { root, experiment: experiment.id, version, task: task.id, arm: armKeyOf(arm), replicate };
   const above = instructionFileAboveOf(cellCheckoutFolderOf(place));
 

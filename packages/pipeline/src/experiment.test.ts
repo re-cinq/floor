@@ -119,6 +119,38 @@ describe("validateExperiment", () => {
   });
 });
 
+describe("acceptance problems", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#experiment-file
+  it("names a task with acceptance files and no reference_sha, no acceptance_command, or a file missing from reference_sha", () => {
+    const repo = mkdtempSync(join(tmpdir(), "reference-"));
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, encoding: "utf8" }).trim();
+
+    git("init", "-q");
+    writeFileSync(join(repo, "a.test.ts"), "x");
+    git("add", "a.test.ts");
+    git("commit", "-q", "-m", "ref");
+    const ref = git("rev-parse", "HEAD");
+    const collection = { "review-loop": { draft: { kind: "agent" as const, needs: [] } } };
+    const spec = (command: string | undefined, task: object) =>
+      experimentSchema.parse({ ...FILE, subject: { repo, acceptance_command: command }, tasks: [{ id: "t", start_sha: ref, needs: {}, ...task }] });
+    const problems = (command: string | undefined, task: object) => [...validateExperiment(spec(command, task), collection), ...shaProblemsOf(spec(command, task))];
+
+    expect({
+      noRef: problems("true", { acceptance: ["a.test.ts"] }),
+      noCommand: problems(undefined, { reference_sha: ref, acceptance: ["a.test.ts"] }),
+      missing: problems("true", { reference_sha: ref, acceptance: ["gone.test.ts"] }),
+      fine: problems("true", { reference_sha: ref, acceptance: ["a.test.ts"] }),
+    }).toEqual({
+      noRef: ["task t has acceptance files and no reference_sha to take them from"],
+      noCommand: ["task t has acceptance files and the subject has no acceptance_command"],
+      missing: [`task t acceptance file gone.test.ts is not in ${ref}`],
+      fine: [],
+    });
+    rmSync(repo, { recursive: true });
+  });
+});
+
 describe("shaProblemsOf", () => {
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
   // lore:validates docs/experiments.md#experiment-file

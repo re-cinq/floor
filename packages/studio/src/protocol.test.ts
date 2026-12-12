@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectionView } from "./backend/collection-view.js";
 import { WORKER_COLLECTION } from "./backend/collection-view.fixtures.js";
-import { PROTOCOL_VERSION, REQUEST_TYPES, collectionFrame, requestSchema, serverFrameSchema } from "./protocol.js";
+import { PROTOCOL_VERSION, REQUEST_TYPES, cellResultSchema, collectionFrame, requestSchema, serverFrameSchema } from "./protocol.js";
 
 describe("requestSchema", () => {
   it("reads a collection.read request with an id", () => {
@@ -23,6 +23,17 @@ describe("requestSchema", () => {
   it("refuses a test.start whose gitAndGh is the string yes", () => {
     const start = { id: "r1", type: "test.start", line: "a.yaml", workspace: "/w", entered: {}, permission: "acceptEdits", gitAndGh: "yes" };
     expect(requestSchema.safeParse(start).success).toBe(false);
+  });
+
+  it("reads an experiment.check_tasks request naming an experiment", () => {
+    expect(requestSchema.parse({ id: "r1", type: "experiment.check_tasks", experiment_id: "alpha" })).toEqual({ id: "r1", type: "experiment.check_tasks", experiment_id: "alpha" });
+  });
+
+  it("reads a cell result that carries its acceptance scoring", () => {
+    const cell = { task: "t", arm: "a", replicate: 0, permission: "bypass", state: "done", fingerprint: { station_version: "1", prompt_sha256: "x", model: "m", cli_version: "1", start_sha: "s" }, produced: [], exit_code: 0, wall_ms: 1, started_at: "now" };
+    const acceptance = { red_on_base: true, green_after: false, passed: false, tail: "t", timed_out: false };
+
+    expect(cellResultSchema.parse({ ...cell, acceptance }).acceptance).toEqual(acceptance);
   });
 
   it("lists every request type there is", () => {
