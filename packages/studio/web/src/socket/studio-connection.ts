@@ -367,7 +367,7 @@ export class StudioConnection {
     if (frame.type === "test.changed") return this.testListeners.emit(frame);
     if (isRunFrame(frame)) return this.runListeners.emit(frame);
     if (frame.type === "test.turn") return this.turnListeners.emit(frame);
-    this.reply(frame);
+    if (frame.type === "result" || frame.type === "refused") this.reply(frame);
   }
 
   private reply(frame: Extract<ServerFrame, { type: "result" | "refused" }>): void {
