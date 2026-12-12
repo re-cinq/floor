@@ -1,5 +1,5 @@
-// Reads what an agent run cost and how long it took from the final "result" line of its stream-json transcript.
-import { lastResultLine } from "./result-line.js";
+// Reads what an agent run cost and how long it took from the end of its transcript.
+import { runEndOf } from "./run-end.js";
 import type { RunLine } from "../protocol.js";
 
 export interface RunCost {
@@ -8,9 +8,9 @@ export interface RunCost {
 }
 
 export function runCost(lines: RunLine[]): RunCost {
-  const stated = lastResultLine(lines);
-  const costUsd = statedAmount(stated?.total_cost_usd);
-  const durationMs = statedAmount(stated?.duration_ms);
+  const stated = runEndOf(lines);
+  const costUsd = statedAmount(stated?.costUsd);
+  const durationMs = statedAmount(stated?.durationMs);
   const cost: RunCost = {};
 
   if (costUsd !== undefined) cost.costUsd = costUsd;

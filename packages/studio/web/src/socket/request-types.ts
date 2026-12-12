@@ -1,0 +1,43 @@
+// The request and frame types the page names, derived from the protocol.
+import type { Request, ResultOf, ServerFrame } from "@protocol";
+import type { RunFrame } from "./server-frames";
+
+export type Asked<Type extends Request["type"]> = Extract<Request, { type: Type }>;
+export type FieldsOf<Type extends Request["type"]> = Omit<Asked<Type>, "id" | "type">;
+export type ResultFor<Type extends Request["type"]> = ResultOf<Asked<Type>>;
+
+export type PreviewFields = FieldsOf<"run.preview">;
+export type RunPreviewResult = ResultFor<"run.preview">;
+export type TestPreviewFields = FieldsOf<"test.preview">;
+export type TestPreviewResult = ResultFor<"test.preview">;
+export type TestStartFields = FieldsOf<"test.start">;
+export type TestStartResult = ResultFor<"test.start">;
+export type TestReplayFields = FieldsOf<"test.replay">;
+export type TestReplayResult = ResultFor<"test.replay">;
+export type LastTest = NonNullable<ResultFor<"test.last">>;
+export type FloorConnection = ResultFor<"floor.connection">;
+export type WorkerClaims = ResultFor<"floor.workers">;
+export type FloorAnswer = ResultFor<"floor.post">;
+export type StoredBlob = ResultFor<"floor.blob">;
+export type BlobSource = { text: string } | { path: string };
+export type TestRunListings = ResultFor<"test.list">;
+export type ExperimentListings = ResultFor<"experiment.list">;
+export type ModelListings = ResultFor<"models.list">;
+export type EarlierAnswers = ResultFor<"test.answers">;
+export type MockHarness = ResultFor<"mock.harness">;
+export type MockedAnswer = ResultFor<"test.mock">;
+export type TestReportFields = FieldsOf<"test.report">;
+export type TestEventFields = FieldsOf<"test.event">;
+export type StartFields = FieldsOf<"run.start">;
+export type RunStartResult = ResultFor<"run.start">;
+export type RunReadResult = ResultFor<"run.read">;
+export type RunFrameListener = (frame: RunFrame) => void;
+export type ExperimentCellFrame = Extract<ServerFrame, { type: "experiment.cell" }>;
+export type ExperimentCellListener = (frame: ExperimentCellFrame) => void;
+export type TestReadResult = ResultFor<"test.read">;
+export type VisitDetail = ResultFor<"test.visit">;
+export type FolderListing = ResultFor<"folder.list">;
+export type TestChangedFrame = Extract<ServerFrame, { type: "test.changed" }>;
+export type TestChangedListener = (frame: TestChangedFrame) => void;
+export type TestTurnFrame = Omit<Extract<ServerFrame, { type: "test.turn" }>, "type">;
+export type TestTurnListener = (frame: TestTurnFrame) => void;

@@ -3,18 +3,20 @@ import type { StudioConnection } from "@/socket/studio-connection";
 import ExperimentEditor from "./ExperimentEditor";
 import ExperimentPlan from "./ExperimentPlan";
 import InspectorTabs from "./InspectorTabs";
+import { useExperimentCells } from "./use-experiment-cells";
 import { useExperimentEdit } from "./use-experiment-edit";
 
-/** The Edit and Plan tabs of one experiment; the edits live here so they outlast a switch of tab. */
+/** The Edit and Plan tabs of one experiment; the edits and the cells live here so they outlast a switch of tab. */
 export default function ExperimentTabs({ studio, collection, experimentId }: { studio: StudioConnection; collection: CollectionView; experimentId: string }) {
   const edit = useExperimentEdit(studio, collection, experimentId);
+  const cells = useExperimentCells(studio, experimentId, { collection, saves: edit.saves });
 
   return (
     <InspectorTabs
       tabs={["Edit", "Plan"]}
       panels={{
         Edit: <ExperimentEditor collection={collection} edit={edit} />,
-        Plan: <ExperimentPlan key={edit.saves} studio={studio} experimentId={experimentId} unsaved={edit.dirty} />,
+        Plan: <ExperimentPlan key={edit.saves} studio={studio} experimentId={experimentId} cells={cells} unsaved={edit.dirty} />,
       }}
     />
   );

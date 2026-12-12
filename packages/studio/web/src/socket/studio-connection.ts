@@ -1,11 +1,11 @@
 // The page's one link to the backend: a WebSocket opened with the launch token, every frame checked against the protocol's schema, requests matched to their answers by id, and a reconnect with backoff that reads the collection again. Pushes are not replayed, so a connection that drops and returns reads the collection again and tells `onOpened` listeners, which read again whatever else they follow. A read that fails, whether the page asked or the backend re-read on its own and pushed an unasked `refused`, replaces the collection with its reason.
-import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ResultOf, type ServerFrame } from "@protocol";
+import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ServerFrame } from "@protocol";
 import { ListenerSet } from "./listener-set";
+import type { BlobSource, EarlierAnswers, ExperimentCellFrame, ExperimentCellListener, ExperimentListings, FieldsOf, FloorAnswer, FloorConnection, FolderListing, LastTest, MockHarness, MockedAnswer, ModelListings, PreviewFields, ResultFor, RunFrameListener, RunPreviewResult, RunReadResult, RunStartResult, StartFields, StoredBlob, TestChangedFrame, TestChangedListener, TestEventFields, TestPreviewFields, TestPreviewResult, TestReadResult, TestReplayFields, TestReplayResult, TestReportFields, TestRunListings, TestStartFields, TestStartResult, TestTurnFrame, TestTurnListener, VisitDetail, WorkerClaims } from "./request-types";
 import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
-  | { status: "connecting" }
-  | { status: "open" }
+  | { status: "connecting" } | { status: "open" }
   | { status: "closed"; reason: string; retrying: boolean }
   | { status: "refused"; reason: string };
 
@@ -36,43 +36,7 @@ interface Attempt {
   ended: boolean;
 }
 
-type Asked<Type extends Request["type"]> = Extract<Request, { type: Type }>;
-type FieldsOf<Type extends Request["type"]> = Omit<Asked<Type>, "id" | "type">;
-type ResultFor<Type extends Request["type"]> = ResultOf<Asked<Type>>;
-
-export type PreviewFields = FieldsOf<"run.preview">;
-export type RunPreviewResult = ResultFor<"run.preview">;
-export type TestPreviewFields = FieldsOf<"test.preview">;
-export type TestPreviewResult = ResultFor<"test.preview">;
-export type TestStartFields = FieldsOf<"test.start">;
-export type TestStartResult = ResultFor<"test.start">;
-export type TestReplayFields = FieldsOf<"test.replay">;
-export type TestReplayResult = ResultFor<"test.replay">;
-export type LastTest = NonNullable<ResultFor<"test.last">>;
-export type FloorConnection = ResultFor<"floor.connection">;
-export type WorkerClaims = ResultFor<"floor.workers">;
-export type FloorAnswer = ResultFor<"floor.post">;
-export type StoredBlob = ResultFor<"floor.blob">;
-export type BlobSource = { text: string } | { path: string };
-export type TestRunListings = ResultFor<"test.list">;
-export type ExperimentListings = ResultFor<"experiment.list">;
-export type ModelListings = ResultFor<"models.list">;
-export type EarlierAnswers = ResultFor<"test.answers">;
-export type MockHarness = ResultFor<"mock.harness">;
-export type MockedAnswer = ResultFor<"test.mock">;
-export type TestReportFields = FieldsOf<"test.report">;
-export type TestEventFields = FieldsOf<"test.event">;
-export type StartFields = FieldsOf<"run.start">;
-export type RunStartResult = ResultFor<"run.start">;
-export type RunReadResult = ResultFor<"run.read">;
-export type RunFrameListener = (frame: RunFrame) => void;
-export type TestReadResult = ResultFor<"test.read">;
-export type VisitDetail = ResultFor<"test.visit">;
-export type FolderListing = ResultFor<"folder.list">;
-export type TestChangedFrame = Extract<ServerFrame, { type: "test.changed" }>;
-export type TestChangedListener = (frame: TestChangedFrame) => void;
-export type TestTurnFrame = Omit<Extract<ServerFrame, { type: "test.turn" }>, "type">;
-export type TestTurnListener = (frame: TestTurnFrame) => void;
+export * from "./request-types";
 
 const backoff = (attempt: number): number => Math.min(FIRST_RETRY_MS * 2 ** attempt, LONGEST_RETRY_MS);
 
@@ -86,6 +50,7 @@ export class StudioConnection {
   private readonly listeners = new ListenerSet();
   private readonly waiting = new Map<string, Waiting>();
   private readonly runListeners = new ListenerSet<RunFrame>();
+  private readonly cellListeners = new ListenerSet<ExperimentCellFrame>();
   private readonly testListeners = new ListenerSet<TestChangedFrame>();
   private readonly turnListeners = new ListenerSet<TestTurnFrame>();
   private readonly openedListeners = new ListenerSet();
@@ -217,6 +182,14 @@ export class StudioConnection {
   saveExperiment(experimentId: string, experiment: Record<string, unknown>) { return this.ask("experiment.save", { experiment_id: experimentId, experiment }); }
 
   planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
+  /** Starts one cell of an experiment; answered with the run once the agent has started. */
+  runExperimentCell({ experimentId, ...cell }: { experimentId: string; task: string; arm: string; replicate: number; permission: "acceptEdits" | "bypass" }) { return this.ask("experiment.run_cell", { experiment_id: experimentId, ...cell }); }
+  /** Asks for the results of the cells of the current station version. */
+  experimentCells(experimentId: string) { return this.ask("experiment.cells", { experiment_id: experimentId }); }
+  /** Asks for the lines the agent printed in one finished cell. */
+  experimentTranscript(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.transcript", { experiment_id: experimentId, ...cell }); }
+  /** Hands every experiment cell that finishes to the listener until the returned function is called. */
+  onExperimentCell(listener: ExperimentCellListener): () => void { return this.cellListeners.subscribe(listener); }
 
   /** Asks what is wrong with an experiment as edited. */
   validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
@@ -364,6 +337,7 @@ export class StudioConnection {
     if (frame.type === "test.changed") return this.testListeners.emit(frame);
     if (isRunFrame(frame)) return this.runListeners.emit(frame);
     if (frame.type === "test.turn") return this.turnListeners.emit(frame);
+    if (frame.type === "experiment.cell") return this.cellListeners.emit(frame);
     this.reply(frame);
   }
 
