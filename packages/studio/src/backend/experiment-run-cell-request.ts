@@ -25,6 +25,8 @@ function findTask<T extends { id: string }>(tasks: T[], id: string): T {
   return tasks.find((candidate) => candidate.id === id) ?? ({ id, needs: {}, start_sha: "" } as unknown as T);
 }
 
+const running = new Set<string>();
+
 export type ExperimentRunCellRequest = Extract<Request, { type: "experiment.run_cell" }>;
 
 /** Refuses a cell that cannot run; starting the agent in its own checkout is not built yet. */
@@ -45,25 +47,41 @@ export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
 
     enforce(!existsSync(join(cellFolderOf(context.collectionDir, id, version, { task, arm, replicate }), "cell.json")), `${name} already has a result`);
 
-    const cellsRoot = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "floor-studio", "cells");
-    const above = instructionFileAboveOf(cellsRoot);
+    const key = join(context.collectionDir, id, version, name);
 
-    enforce(above === undefined, `${above} sits above the cells folder, and the agent would read it`);
-    const { start_sha: startSha } = findTask(experiment.tasks, task);
+    enforce(!running.has(key), `${name} is already running`);
+    running.add(key);
 
-    await cellCheckoutOf({
-      root: join(cellsRoot, createHash("sha256").update(realpathSync(context.collectionDir)).digest("hex").slice(0, PACK_HASH_LENGTH)),
-      experiment: id,
-      task,
-      startSha,
-      repo: experiment.subject.repo,
-      setup: experiment.subject.setup,
-      env: process.env,
-      version,
-      arm,
-      replicate,
-    });
+    try {
+      await prepared(context, { id, task, arm, replicate, version, experiment });
+    } finally {
+      running.delete(key);
+    }
 
     throw new Error(`${name} cannot start yet: running a cell is not built`);
   },
 };
+
+async function prepared(
+  context: Parameters<Handler<ExperimentRunCellRequest>["handle"]>[0],
+  { id, task, arm, replicate, version, experiment }: { id: string; task: string; arm: string; replicate: number; version: string; experiment: ReturnType<typeof parsedExperiment> },
+): Promise<void> {
+  const cellsRoot = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "floor-studio", "cells");
+  const above = instructionFileAboveOf(cellsRoot);
+
+  enforce(above === undefined, `${above} sits above the cells folder, and the agent would read it`);
+  const { start_sha: startSha } = findTask(experiment.tasks, task);
+
+  await cellCheckoutOf({
+    root: join(cellsRoot, createHash("sha256").update(realpathSync(context.collectionDir)).digest("hex").slice(0, PACK_HASH_LENGTH)),
+    experiment: id,
+    task,
+    startSha,
+    repo: experiment.subject.repo,
+    setup: experiment.subject.setup,
+    env: process.env,
+    version,
+    arm,
+    replicate,
+  });
+}

@@ -41,4 +41,17 @@ describe("experiment.run_cell", () => {
 
     expect({ refusal, prepared: existsSync(prepared) }).toEqual({ refusal: "setup failed: boom\n", prepared: false });
   });
+
+  it("refuses a cell that is already running, whichever request came second", async () => {
+    const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+    const { repo, startSha } = createSubjectRepo([]);
+
+    vi.stubEnv("XDG_CACHE_HOME", mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-")));
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha));
+    const context = { ...IDLE_CONTEXT, collectionDir };
+    const settled = await Promise.allSettled([experimentRunCellHandler.handle(context, REQUEST), experimentRunCellHandler.handle(context, { ...REQUEST, id: "r2" })]);
+    const reasons = settled.map((outcome) => (outcome.status === "rejected" ? (outcome.reason as Error).message : "started"));
+
+    expect(reasons).toContain("t-1/claude-haiku-5-5/rep-1 is already running");
+  });
 });

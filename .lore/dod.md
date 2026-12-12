@@ -60,3 +60,5 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.
 - [x] Checkout wired into the handler (`cellCheckoutOf`; setup failure refused through `experiment.run_cell`, unit test not run here: deps missing in the pod).
 - [ ] Still owed: already running; agent start; cell.json/transcript; Plan tab UI; docs.
+- [x] Already-running refusal (`<task>/<arm>/rep-<n> is already running`) in the handler via an in-flight set (unit test; not run here, no node_modules in the pod; formatter/lint not run either).
+- [ ] Still owed: agent start (previewOf/startAgentRun in `<checkout>.run/`); cell.json/transcript; Plan tab UI; docs.
