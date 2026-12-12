@@ -15,7 +15,7 @@ import type { VisitState } from "./test-run/test-visit.js";
 
 // One line of agent output; the private agent-runner declares the same shape.
 export type RunLine = { stream: "stdout" | "stderr"; text: string };
-export type { AgentUse, AgentView, CollectionView, LineView, NodeAgent, NodeNeed, NodeView, RefusedFile, ViewProblem } from "./view.js";
+export type { AgentUse, AgentView, CollectionView, LineView, NodeAgent, NodeNeed, NodeProduce, NodeView, RefusedFile, ViewProblem } from "./view.js";
 
 export { isBlobHash } from "./test-run/blob-hash.js";
 
