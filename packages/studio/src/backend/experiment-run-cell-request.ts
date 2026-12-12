@@ -178,6 +178,7 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   const reference = result.state === "done" ? await scoreDoneCell(context, started) : undefined;
 
   if (reference !== undefined) result.reference = reference;
+  if (result.state === "done" && cell.task.expected_outcome !== undefined) result.outcome_matches = result.outcome === cell.task.expected_outcome;
 
   writeCell(cell.resultFolder, result, lines);
   context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });

@@ -218,6 +218,7 @@ export const cellResultSchema = z.strictObject({
   wall_ms: z.number(),
   started_at: z.string(),
   reference: z.strictObject({ files: z.array(z.string()), additions: z.number(), deletions: z.number(), reference_files: z.array(z.string()), jaccard_files: z.number() }).optional(),
+  outcome_matches: z.boolean().optional(),
 });
 
 /** What one cell of an experiment came to, as `cell.json` holds it. */
