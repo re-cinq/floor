@@ -6,10 +6,11 @@ import type { StudioConnection } from "@/socket/studio-connection";
 
 /** What the agent printed in one finished cell, in the transcript the Run tab uses. */
 export default function CellTranscript({ studio, experimentId, cell }: { studio: StudioConnection; experimentId: string; cell: CellKey }) {
-  const [lines, setLines] = useState<RunOutput[]>([]);
+  const [lines, setLines] = useState<RunOutput[] | undefined>();
   const { task, arm, replicate } = cell;
 
   useEffect(() => {
+    setLines(undefined);
     let current = true;
 
     void studio.experimentTranscript(experimentId, { task, arm, replicate }).then((read) => current && setLines(read.lines));
@@ -19,5 +20,5 @@ export default function CellTranscript({ studio, experimentId, cell }: { studio:
     };
   }, [studio, experimentId, task, arm, replicate]);
 
-  return <RunTranscript lines={lines} />;
+  return lines === undefined ? null : <RunTranscript lines={lines} />;
 }

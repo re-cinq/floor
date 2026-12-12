@@ -70,3 +70,4 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [ ] Still owed: README and docs/experiments.md. Acceptance test "refuses duplicate runs, ..." plants AGENTS.md above the cells folder before the setup-failure request, so `setup failed:` can never be reached (reported test_wrong).
 - [x] README and docs/experiments.md updated with links to the run-cell tests.
 - [x] CI findings fixed: request-list tests (experiment.transcript), need-escape test gives the other needs, lint refactors of the run-cell handler, cell-result, ExperimentPlan and StudioConnection (no node_modules in the pod: nothing ran here).
+- [x] CI finding: CellTranscript rendered its region before lines loaded (test read only 'Raw'); now renders after load (no node_modules: nothing ran here).
