@@ -12,6 +12,11 @@ export function experimentFileOf(collectionDir: string, id: string): string {
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+/** Refuses a task id or arm key that is not one safe path segment, since cell folders are built from it. */
+export function enforceCellSegment(kind: "task" | "arm", segment: string): void {
+  enforce(SAFE_ID.test(segment), `${kind} "${segment}" must be letters, digits, dots, dashes and underscores`);
+}
+
 export function enforceExperimentId(id: string): void {
   enforce(SAFE_ID.test(id), `experiment id "${id}" must be letters, digits, dots, dashes and underscores`);
 }

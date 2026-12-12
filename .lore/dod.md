@@ -74,3 +74,5 @@ The red bar is CI's to show: `@re-cinq/floor-studio` imports workspace packages 
 - [x] CI finding: fire-and-forget experiment.cells / experiment.transcript reads rejected on socket close at teardown (unhandled rejection); now caught (no node_modules: nothing ran, lint/typecheck findings were truncated in the brief).
 - [x] CI lint/typecheck findings: StudioConnection imports the request types it uses, failureReasonOf split, helper order in the run-cell handler, test param name (no node_modules: nothing ran here).
 - [x] Test gap: experiment.transcript refuses a task/arm that is not a cell (cellsOf membership), nothing run here (no node_modules).
+- [x] Test gaps 1 and 2: task id and arm key must be safe path segments (`enforceCellSegment`), refused before any checkout (no node_modules: nothing ran here).
+- [ ] Test gap 3 still owed: `experiment.cells` drops a cell.json that fails `cellResultSchema`.

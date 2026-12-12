@@ -9,7 +9,7 @@ import { cellsOf } from "@re-cinq/floor-pipeline";
 import type { CellResult, Effort, Request, RunLine } from "../protocol.js";
 import { startAgentRun } from "./agent-run.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
-import { experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
+import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { cellResultOf } from "./experiments/cell-result.js";
@@ -59,6 +59,8 @@ async function checkedCell(context: Context, request: ExperimentRunCellRequest):
   const problems = await problemsOf(context, experiment);
 
   enforce(problems.length === 0, problems.join("; "));
+  enforceCellSegment("task", task);
+  enforceCellSegment("arm", arm);
   const name = `${task}/${arm}/rep-${replicate}`;
 
   enforce(cellsOf(experiment).some((cell) => cell.task === task && cell.arm === arm && cell.replicate === replicate), `${name} is not a cell of ${id}`);
