@@ -43,3 +43,5 @@
 - [x] Failed setup refused with `setup failed: <last 2000 chars>` and prepared folder removed (in `preparedCheckoutOf`).
 - [x] Setup runs once per (task, start_sha): `preparedCheckoutOf` reuses an existing prepared folder.
 - [ ] Still owed: copy prepared folder to `<version>/<task>/<arm>/rep-<n>/`; non-git repo; instruction files above cells; escaping file needs; already running; agent start; cell.json/transcript; Plan tab UI.
+
+- [x] CI lint/typecheck findings: station-version.ts lint (callee below caller, id-length, chain, complexity) and web StudioConnection ignoring the experiment.cell frame (Plan tab will subscribe to it).
