@@ -1,0 +1,54 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { preparedCheckoutOf } from "./cell-checkout.js";
+
+const scratches: string[] = [];
+
+function gitIn(repo: string, args: string[]): string {
+  return execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+}
+
+function createSubjectRepo(): { repo: string; startSha: string; laterSha: string } {
+  const repo = mkdtempSync(join(tmpdir(), "studio-cell-repo-"));
+
+  const commit = (file: string) => {
+    writeFileSync(join(repo, file), file);
+    gitIn(repo, ["add", file]);
+    gitIn(repo, ["-c", "user.name=Author", "-c", "user.email=author@example.com", "commit", "-q", "-m", file]);
+
+    return gitIn(repo, ["rev-parse", "HEAD"]);
+  };
+
+  scratches.push(repo);
+  gitIn(repo, ["init", "-q"]);
+  const startSha = commit("seed.txt");
+
+  return { repo, startSha, laterSha: commit("later.txt") };
+}
+
+afterEach(() => {
+  for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+describe("preparedCheckoutOf", () => {
+  it("fetches the start commit alone onto task/<task> with no remote, then runs setup in it", async () => {
+    const { repo, startSha, laterSha } = createSubjectRepo();
+    const root = mkdtempSync(join(tmpdir(), "studio-prepared-"));
+
+    scratches.push(root);
+    const prepared = await preparedCheckoutOf({ root, experiment: "alpha", task: "t-1", startSha, repo, setup: "echo ok > .setup-ok", env: process.env });
+    const laterPresent = existsSync(join(prepared, ".git", "objects", laterSha.slice(0, 2), laterSha.slice(2)));
+
+    expect({
+      folder: prepared,
+      head: gitIn(prepared, ["rev-parse", "HEAD"]),
+      refs: gitIn(prepared, ["for-each-ref", "--format=%(refname)"]),
+      remotes: gitIn(prepared, ["remote"]),
+      laterPresent,
+      setup: readFileSync(join(prepared, ".setup-ok"), "utf8").trim(),
+    }).toEqual({ folder: join(root, "alpha", "prepared", `t-1-${startSha}`), head: startSha, refs: "refs/heads/task/t-1", remotes: "", laterPresent: false, setup: "ok" });
+  });
+});

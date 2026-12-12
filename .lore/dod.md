@@ -37,3 +37,6 @@
 - Running all cells, wave scheduling, parallelism, budget cap, and judge scoring (#375, #376)
 - The report view, ranking table, inline SVG charts, older-version banner/dropdown, and PDF export
 - Cluster execution (`runs_on: cluster`) or non-local launchers
+
+- [x] `preparedCheckoutOf` in `packages/studio/src/backend/experiments/cell-checkout.ts`: init, fetch start_sha alone, branch `task/<task>`, no remote, setup (happy path, unit-tested).
+- [ ] Prepared checkout still owed: failed setup refused with `setup failed: <last 2000 chars>` and prepared folder removed; setup once per (task, start_sha); copy to `<version>/<task>/<arm>/rep-<n>/`; `<repo> is not a git repository`; instruction files above cells; escaping file needs; wire into the handler.
