@@ -68,7 +68,7 @@ export function contextOver(dir: string, runEnv: StudioContext["runEnv"]): Recor
     readFixture: NOT_USED,
     writeFixture: NOT_USED,
     readRun: async (run) => transcripts.get(run),
-    writeRun: async (run, { lines, ended }) => void transcripts.set(run, { lines: [...lines], ...(ended && { ended }) }),
+    writeRun: async (run, transcript) => void transcripts.set(run, { ...transcript, lines: [...transcript.lines] }),
     hostKeys: [],
     launcherNameFor: () => LOCAL_CLI_LAUNCHER_NAME,
     picks: new Map(),

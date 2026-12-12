@@ -63,7 +63,7 @@ Plan writes `plan.json` and a `.gitignore` that keeps `transcript.jsonl` and `di
 
 1. Each cell gets its own local clone at `start_sha`, outside the pack. The clone keeps only the start commit and the task branch.
 2. The start is refused when a `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` sits above the cells folder.
-3. Studio runs the station through `previewOf` and `startAgentRun`, with the arm's model as an override on the run. The agent file is not changed.
+3. Studio runs the station through `previewOf` and `startAgentRun`, with the arm's model and effort as overrides on the run (**built**: `run.preview` and `run.start` take `model` and `effort`, the Run tab offers a Model field with the agent's model as placeholder and an Effort select of `Default`, `low`, `medium` and `high`, and `.floor-studio/runs/<run>.json` records the `model` and `effort` that ran). The agent file is not changed.
 4. Cells run breadth-first, at most `parallel` at once, with a lane per vendor.
 5. Cancel stops the running cells. The budget cap stops new ones.
 6. A restart resumes: a cell that has `cell.json` is skipped.

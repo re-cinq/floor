@@ -7,8 +7,8 @@ import { storeFolderIn } from "./store-folder.js";
 const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function runFilesIn(dir: string) {
-  const writeRun = async (run: string, { lines, ended }: RunTranscript): Promise<void> => {
-    await writeFile(join(await storeFolderIn(dir, "runs"), `${run}.json`), JSON.stringify({ lines, ended }));
+  const writeRun = async (run: string, { lines, ended, model, effort }: RunTranscript): Promise<void> => {
+    await writeFile(join(await storeFolderIn(dir, "runs"), `${run}.json`), JSON.stringify({ lines, ended, model, effort }));
   };
 
   const readRun = async (run: string): Promise<RunTranscript | undefined> =>

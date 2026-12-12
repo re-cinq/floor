@@ -2,7 +2,7 @@
 import { floorSettingsOf, readAgentFile, type AgentFileSettings, type ShippedAgents } from "./agent-file.js";
 import { settingsWithEnvironment, type Environment } from "./environment.js";
 import { enforce } from "./enforce.js";
-import { agentFileOf, type CollectionFile } from "./paths.js";
+import { agentFilePlaceOf, lineFolderPathOf, type AgentFilePlace, type CollectionFile } from "./paths.js";
 import { attempt, type Refusal } from "./refusal.js";
 
 export interface ShippedCatalog {
@@ -29,10 +29,7 @@ export interface OverlayAgent {
   source: AgentSource;
 }
 
-interface AgentEntry extends CollectionFile {
-  agent: string;
-  isExtension: boolean;
-}
+interface AgentEntry extends CollectionFile, AgentFilePlace {}
 
 const REQUIRED_SETTINGS = ["image", "timeout_minutes", "prompt"] as const;
 
@@ -41,9 +38,14 @@ export function agentsOverlay(input: CollectionOverlayInput) {
   const agents = new Map<string, OverlayAgent>();
   const setBy = new Map<string, string>();
   const refused: Refusal[] = [];
+  const lineFolders = new Set(input.files.flatMap((file) => lineFolderPathOf(file.path) ?? []));
 
   for (const file of agentFilesOf(input.files)) {
-    const result = attempt(file.path, () => agentOf(file, input, setBy));
+    const result = attempt(file.path, () => {
+      enforce(file.group === undefined || !lineFolders.has(file.group), `the folder ${file.group} holds a line, so it is not a group: move ${file.folder} out of it`);
+
+      return agentOf(file, input, setBy);
+    });
 
     if ("refusal" in result) {
       refused.push(result.refusal);
@@ -66,7 +68,7 @@ function agentFilesOf(files: readonly CollectionFile[]): AgentEntry[] {
   const agentFiles = [...files]
     .sort((left, right) => left.path.localeCompare(right.path))
     .flatMap((file) => {
-      const named = agentFileOf(file.path);
+      const named = agentFilePlaceOf(file.path);
 
       return named ? [{ ...file, ...named }] : [];
     });
