@@ -4,8 +4,7 @@ import { ListenerSet } from "./listener-set";
 import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
-  | { status: "connecting" }
-  | { status: "open" }
+  | { status: "connecting" } | { status: "open" }
   | { status: "closed"; reason: string; retrying: boolean }
   | { status: "refused"; reason: string };
 
@@ -217,6 +216,10 @@ export class StudioConnection {
   saveExperiment(experimentId: string, experiment: Record<string, unknown>) { return this.ask("experiment.save", { experiment_id: experimentId, experiment }); }
 
   planExperiment(experimentId: string) { return this.ask("experiment.plan", { experiment_id: experimentId }); }
+  /** Starts one cell of an experiment; answered with the run once the agent has started. */
+  runExperimentCell({ experimentId, ...cell }: { experimentId: string; task: string; arm: string; replicate: number; permission: "acceptEdits" | "bypass" }) { return this.ask("experiment.run_cell", { experiment_id: experimentId, ...cell }); }
+  /** Asks for the results of the cells of the current station version. */
+  experimentCells(experimentId: string) { return this.ask("experiment.cells", { experiment_id: experimentId }); }
 
   /** Asks what is wrong with an experiment as edited. */
   validateExperiment(experiment: Record<string, unknown>) { return this.ask("experiment.validate", { experiment }); }
@@ -364,7 +367,7 @@ export class StudioConnection {
     if (frame.type === "test.changed") return this.testListeners.emit(frame);
     if (isRunFrame(frame)) return this.runListeners.emit(frame);
     if (frame.type === "test.turn") return this.turnListeners.emit(frame);
-    this.reply(frame);
+    if (frame.type === "result" || frame.type === "refused") this.reply(frame);
   }
 
   private reply(frame: Extract<ServerFrame, { type: "result" | "refused" }>): void {
