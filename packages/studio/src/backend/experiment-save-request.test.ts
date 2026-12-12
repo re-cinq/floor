@@ -40,4 +40,23 @@ describe("experiment.save", () => {
 
     expect({ answer, written }).toEqual({ answer: { saved: "alpha" }, written: { ...stored, station: "other", id: "alpha" } });
   });
+
+  it("refuses to save alpha with replicates \"two\", naming the field, and leaves experiment.json as it was", async () => {
+    const collectionDir = packWithAlpha();
+    const file = join(collectionDir, "experiments", "alpha", "experiment.json");
+    const before = readFileSync(file, "utf8");
+
+    const refusal = await experimentSaveHandler
+      .handle(
+        { ...IDLE_CONTEXT, collectionDir },
+        { id: "r1", type: "experiment.save", experiment_id: "alpha", experiment: { ...stored, replicates: "two" } },
+      )
+      .then(() => "not refused", (error: Error) => error.message);
+    const after = readFileSync(file, "utf8");
+
+    expect({ refusal, unchanged: before === after }).toEqual({
+      refusal: "replicates: Invalid input: expected number, received string",
+      unchanged: true,
+    });
+  });
 });

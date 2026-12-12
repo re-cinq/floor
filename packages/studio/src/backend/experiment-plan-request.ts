@@ -1,8 +1,8 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { experimentSchema, planOf, writePlan } from "@re-cinq/floor-pipeline";
+import { planOf, writePlan } from "@re-cinq/floor-pipeline";
 import type { Request } from "../protocol.js";
 import { readStoredExperiment } from "./experiment-file.js";
-import { problemsOf } from "./experiment-validate-request.js";
+import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import type { Handler } from "./requests.js";
 
 export type ExperimentPlanRequest = Extract<Request, { type: "experiment.plan" }>;
@@ -12,7 +12,7 @@ export const experimentPlanHandler: Handler<ExperimentPlanRequest> = {
   type: "experiment.plan",
   handle: async (context, { experiment_id: id }) => {
     const { collectionDir } = context;
-    const experiment = { ...experimentSchema.parse(readStoredExperiment(collectionDir, id)), id };
+    const experiment = { ...parsedExperiment(readStoredExperiment(collectionDir, id)), id };
 
     const problems = await problemsOf(context, experiment);
 
