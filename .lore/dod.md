@@ -6,18 +6,18 @@
 
 ## Done when these pass
 
-- [ ] **reads the last listed group from a shipped directory whose floor-collection.yaml names groups, leaving earlier groups out** — `shippedCatalogIn` loads `groups` from the shipped directory's `floor-collection.yaml`, drops earlier groups' files with `withoutReplacedFiles`, and keeps the winning group's agent settings and pipeline
+- [x] **reads the last listed group from a shipped directory whose floor-collection.yaml names groups, leaving earlier groups out** — `shippedCatalogIn` loads `groups` from the shipped directory's `floor-collection.yaml`, drops earlier groups' files with `withoutReplacedFiles`, and keeps the winning group's agent settings and pipeline
   `packages/pipeline/src/collection/lint-directory.acceptance.test.ts`
-- [ ] **accepts a host key named in the shipped directory's floor-collection.yaml and drops it from the agent's settings** — `shippedCatalogIn` loads `host_keys` from the shipped directory's `floor-collection.yaml` and passes them (alongside any CLI `hostKeys`) to `agentsOverlay`
+- [x] **accepts a host key named in the shipped directory's floor-collection.yaml and drops it from the agent's settings** — `shippedCatalogIn` loads `host_keys` from the shipped directory's `floor-collection.yaml` and passes them (alongside any CLI `hostKeys`) to `agentsOverlay`
   `packages/pipeline/src/collection/lint-directory.acceptance.test.ts`
-- [ ] **exits 0 for an extension of an agent in a --shipped directory whose floor-collection.yaml names groups and host_keys** — `lintCommand` with `shippedDirectory` succeeds when the shipped directory relies on both `groups` and `host_keys` in its own `floor-collection.yaml`
+- [x] **exits 0 for an extension of an agent in a --shipped directory whose floor-collection.yaml names groups and host_keys** — `lintCommand` with `shippedDirectory` succeeds when the shipped directory relies on both `groups` and `host_keys` in its own `floor-collection.yaml`
   `packages/pipeline/src/collection/lint-directory.acceptance.test.ts`
 
 ## Facets
 
-- [ ] In `shippedCatalogIn`, call `collectionSettingsIn(root)` and combine `[...hostKeys, ...settings.hostKeys]` the same way `readCollectionDirectory` does
-- [ ] Filter `collectionFilesIn(root)` with `withoutReplacedFiles(files, settings.groups)` before passing `files` to `agentsOverlay` and collecting `pipelineFolderOf`
-- [ ] Verify existing `lint-directory.test.ts` tests and the new acceptance tests all pass
+- [x] In `shippedCatalogIn`, call `collectionSettingsIn(root)` and combine `[...hostKeys, ...settings.hostKeys]` the same way `readCollectionDirectory` does
+- [x] Filter `collectionFilesIn(root)` with `withoutReplacedFiles(files, settings.groups)` before passing `files` to `agentsOverlay` and collecting `pipelineFolderOf`
+- [x] Verify existing `lint-directory.test.ts` tests and the new acceptance tests all pass
 
 ## Out of scope
 
