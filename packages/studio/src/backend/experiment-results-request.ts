@@ -1,9 +1,8 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { cellsOf, type Experiment } from "@re-cinq/floor-pipeline";
-import type { CellResult, ExperimentResults, Request } from "../protocol.js";
-import { storedCellOf } from "./experiment-cells-request.js";
+import { cellResultSchema, type CellResult, type ExperimentResults, type Request } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
@@ -24,17 +23,15 @@ export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
 
 /** The results of experiment `id`, of `version` when given. */
 export async function experimentResultsOf(context: StudioContext, id: string, version?: string): Promise<ExperimentResults & { station: string }> {
-  {
-    const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
-    const stored = storedOf(context.collectionDir, experiment);
-    const versions = versionsOf(stored);
-    const current = currentVersionOf(await context.readCollection(), experiment);
+  const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
+  const stored = storedOf(context.collectionDir, experiment);
+  const versions = versionsOf(stored);
+  const current = currentVersionOf(await context.readCollection(), experiment);
 
-    enforce(version === undefined || versions.some((each) => each.version === version), `${id} has no results for version ${version}`);
-    const shown = version ?? shownOf(current, versions);
+  enforce(version === undefined || versions.some((each) => each.version === version), `${id} has no results for version ${version}`);
+  const shown = version ?? shownOf(current, versions);
 
-    return { current, shown, versions, cells: stored.find((each) => each.version === shown)?.found ?? [], station: experiment.station };
-  }
+  return { current, shown, versions, cells: stored.find((each) => each.version === shown)?.found ?? [], station: experiment.station };
 }
 
 type StoredVersion = { version: string; found: CellResult[] };
@@ -80,3 +77,13 @@ function currentVersionOf(collection: Parameters<typeof stationVersionOf>[0], { 
   }
 }
 
+/** The cell result the file holds, or nothing when it is missing or not one. */
+function storedCellOf(file: string): CellResult[] {
+  try {
+    const parsed = cellResultSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
+
+    return parsed.success ? [parsed.data] : [];
+  } catch {
+    return [];
+  }
+}

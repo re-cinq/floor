@@ -10,13 +10,15 @@ import { EXPERIMENTS_COLLECTION } from "./experiments-acceptance.fixtures";
 
 const PLAN = { id: "alpha", count: 1, cells: [{ task: "t-1", arm: "claude-haiku-5-5", replicate: 1 }], estimate: { waves: 1, maxCostUsd: 1, unpriced: [] } };
 
-async function renderTabs(stored: CellResult[] = [], runExperimentCell: StudioConnection["runExperimentCell"] = () => new Promise(() => undefined)) {
+const resultsOf = (shown: string, cells: CellResult[]) => ({ current: "v1", shown, versions: [{ version: shown, cells: cells.length, latest_at: "2026-12-12T00:00:00.000Z" }], cells });
+
+async function renderTabs(stored: CellResult[] = [], runExperimentCell: StudioConnection["runExperimentCell"] = () => new Promise(() => undefined), shown = "v1") {
   const studio = new StudioConnection({ socket: "ws://unused", token: "unused" });
 
   studio.readExperiment = () => Promise.resolve({ experiment: { line: "review-loop", station: "draft" } });
   studio.validateExperiment = () => Promise.resolve({ problems: [] });
   studio.planExperiment = () => Promise.resolve(PLAN);
-  studio.experimentCells = () => Promise.resolve(stored.splice(0));
+  studio.experimentResults = () => Promise.resolve(resultsOf(shown, stored.splice(0)));
   studio.runExperimentCell = runExperimentCell;
   studio.experimentTranscript = () => Promise.resolve({ lines: [{ stream: "stdout", text: "Working." }] });
   const collection = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
@@ -62,6 +64,14 @@ describe("ExperimentTabs", () => {
     await changeCollection();
 
     expect({ before, after: screen.getByRole("cell", { name: "not run" }).textContent }).toEqual({ before: "done: success", after: "not run" });
+  });
+
+  it("shows not run on Plan for a cell that only an older station version has", async () => {
+    await renderTabs([DONE], undefined, "v0");
+    await userEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    const row = await screen.findByRole("row", { name: /t-1/ });
+
+    expect(within(row).getByText("not run").textContent).toBe("not run");
   });
 
   it("shows error: rate limit with Run disabled for a cell that ended in an error", async () => {

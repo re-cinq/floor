@@ -15,7 +15,7 @@ interface ResultsStamp {
 export default function ExperimentResults({ studio, experimentId, stamp }: { studio: StudioConnection; experimentId: string; stamp: ResultsStamp }) {
   const [version, setVersion] = useState(() => parseFragment(window.location.hash).version);
   const results = useStoredVersion(studio, experimentId, version, stamp);
-  const station = useStation(studio, experimentId);
+  const station = useStation(studio, experimentId, stamp.saves);
 
   if (!results || results.versions.length === 0) return <p>No results yet</p>;
 
@@ -70,7 +70,7 @@ function useStoredVersion(studio: StudioConnection, experimentId: string, versio
   useEffect(() => {
     let current = true;
 
-    void studio.experimentResults(experimentId, version).then((read) => current && setResults(read), () => undefined);
+    void storedVersion(studio, experimentId, version).then((read) => current && setResults(read), () => undefined);
 
     return () => {
       current = false;
@@ -80,7 +80,12 @@ function useStoredVersion(studio: StudioConnection, experimentId: string, versio
   return results;
 }
 
-function useStation(studio: StudioConnection, experimentId: string) {
+/** The results of the version asked for, or of the one the backend picks when that version has none, as an old address may name. */
+function storedVersion(studio: StudioConnection, experimentId: string, version: string | undefined): Promise<Results> {
+  return studio.experimentResults(experimentId, version).catch((error: Error) => (version === undefined ? Promise.reject(error) : studio.experimentResults(experimentId)));
+}
+
+function useStation(studio: StudioConnection, experimentId: string, saves: number) {
   const [station, setStation] = useState("");
 
   useEffect(() => {
@@ -91,7 +96,7 @@ function useStation(studio: StudioConnection, experimentId: string) {
     return () => {
       current = false;
     };
-  }, [studio, experimentId]);
+  }, [studio, experimentId, saves]);
 
   return station;
 }
