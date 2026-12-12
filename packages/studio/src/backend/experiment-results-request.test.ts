@@ -60,3 +60,62 @@ describe("experiment.results", () => {
     });
   });
 });
+
+describe("experiment.results refuses", () => {
+  const refusedOf = (answer: Promise<unknown>): Promise<string> =>
+    answer.then(
+      () => "not refused",
+      (error: Error) => error.message,
+    );
+
+  function storedPack(): string {
+    const dir = mkdtempSync(join(tmpdir(), "experiment-results-"));
+    const { repo, startSha } = createSubjectRepo([]);
+
+    writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha));
+    storeCell(dir, cellOf(OLDER, "claude-haiku-5-5", "2026-01-01T00:00:00Z"));
+
+    return dir;
+  }
+
+  it("an experiment id that climbs out of the experiments folder", async () => {
+    const dir = storedPack();
+    const climbing = "../experiments/alpha";
+    const reason = await refusedOf(experimentResultsHandler.handle({ ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: join(dir, "pack") }, { id: "r1", type: "experiment.results", experiment_id: climbing }));
+
+    expect(reason).toBe(`experiment id "${climbing}" must be letters, digits, dots, dashes and underscores`);
+  });
+
+  it("a version that climbs out of the cells folder, though the folder it names holds cells", async () => {
+    const dir = storedPack();
+    const climbing = `../cells/${OLDER}`;
+    const reason = await refusedOf(experimentResultsHandler.handle({ ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: dir }, { id: "r1", type: "experiment.results", experiment_id: "alpha", version: climbing }));
+
+    expect(reason).toBe(`alpha has no results for version ${climbing}`);
+  });
+
+  it("an experiment that does not exist", async () => {
+    const dir = storedPack();
+    const reason = await refusedOf(experimentResultsHandler.handle({ ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: dir }, { id: "r1", type: "experiment.results", experiment_id: "beta" }));
+
+    expect(reason).toBe(`experiment "beta" does not exist`);
+  });
+
+  it("when the collection cannot be read, rather than answer with no current version", async () => {
+    const dir = storedPack();
+    const reason = await refusedOf(
+      experimentResultsHandler.handle(
+        {
+          ...IDLE_CONTEXT,
+          readCollection: async () => {
+            throw new Error("collection unreadable");
+          },
+          collectionDir: dir,
+        },
+        { id: "r1", type: "experiment.results", experiment_id: "alpha" },
+      ),
+    );
+
+    expect(reason).toBe("collection unreadable");
+  });
+});
