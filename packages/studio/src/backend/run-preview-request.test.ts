@@ -52,7 +52,7 @@ describe("previewOf", () => {
 
 describe("previewOf agent without a file", () => {
   it("previews flow/work with an empty prompt and no blockers when its agent_definition names ghost and the collection has no ghost.md", async () => {
-    const view = collectionView([{ path: "flow/assembly-line.yaml", text: lineYaml("flow", "ghost") }], []);
+    const view = collectionView([{ path: "flow/assembly-line.yaml", text: lineYaml("flow", "ghost") }], { hostKeys: [], groups: [] });
 
     await expect(previewOf(view, { line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({ preview: { prompt: "", env: {}, blockers: [] } });
   });
@@ -60,7 +60,7 @@ describe("previewOf agent without a file", () => {
 
 describe("runPreviewHandler", () => {
   it("blocks with 'opencode/qwen3 runs through opencode on a test box; use Test locally to run it' when the context registers that launcher for an opencode/qwen3 node", async () => {
-    const opencodeView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: opencode/qwen3\n") } : file)), []);
+    const opencodeView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: opencode/qwen3\n") } : file)), { hostKeys: [], groups: [] });
     const context = { ...IDLE_CONTEXT, readCollection: async () => opencodeView, launcherNameFor: () => "opencode on a test box" };
 
     await expect(runPreviewHandler.handle(context, { id: "1", type: "run.preview", line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({
@@ -69,7 +69,7 @@ describe("runPreviewHandler", () => {
   });
 
   it("blocks with 'the studio runs claude, codex and gemini agents; opencode/qwen3 is an opencode model' when the context names the local CLI launcher for an opencode/qwen3 node", async () => {
-    const opencodeView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: opencode/qwen3\n") } : file)), []);
+    const opencodeView = collectionView(WORKER_COLLECTION.map((file) => (file.path === "flow/agents/worker.md" ? { ...file, text: agentMarkdown("Work {ticket}.", "model: opencode/qwen3\n") } : file)), { hostKeys: [], groups: [] });
     const context = { ...IDLE_CONTEXT, readCollection: async () => opencodeView, launcherNameFor: () => LOCAL_CLI_LAUNCHER_NAME };
 
     await expect(runPreviewHandler.handle(context, { id: "1", type: "run.preview", line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" })).resolves.toMatchObject({
@@ -85,7 +85,7 @@ describe("previewOf station", () => {
     { stationFile: "says result_required: true", files: RESULT_REQUIRED_COLLECTION, resultRequired: true },
     { stationFile: "says nothing of a result", files: WORKER_COLLECTION, resultRequired: undefined },
   ])("previews flow/work with resultRequired $resultRequired when its station $stationFile", async ({ files, resultRequired }) => {
-    const { station } = await previewOf(collectionView(files, []), { line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" });
+    const { station } = await previewOf(collectionView(files, { hostKeys: [], groups: [] }), { line: "flow", node: "work", fixture: { ticket: "ENG-1" }, folder: "/tmp/run-1", permission: "acceptEdits" });
 
     expect({ kind: station.kind, resultRequired: station.resultRequired }).toEqual({ kind: "agent", resultRequired });
   });

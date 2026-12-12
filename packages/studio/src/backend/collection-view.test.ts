@@ -7,7 +7,7 @@ import { DESCRIBED_OUTCOMES_COLLECTION, PLAN_WRITE_COLLECTION, TYPO_COLLECTION, 
 const [FLOW_LINE, WORKER_AGENT] = WORKER_COLLECTION;
 
 function onlyLine(files: CollectionFile[], hostKeys: string[] = []) {
-  return collectionView(files, hostKeys).lines[0];
+  return collectionView(files, { hostKeys, groups: [] }).lines[0];
 }
 
 describe("collectionView", () => {
@@ -115,7 +115,7 @@ describe("collectionView", () => {
   });
 
   it("lists an agent with its settings, its prompt and the nodes that use it", () => {
-    expect(collectionView(WORKER_COLLECTION, []).agents).toEqual([
+    expect(collectionView(WORKER_COLLECTION, { hostKeys: [], groups: [] }).agents).toEqual([
       {
         name: "worker",
         file: "flow/agents/worker.md",
@@ -130,11 +130,11 @@ describe("collectionView", () => {
   it("shows ${NAME} in an agent's settings as written, not filled from any environment", () => {
     const files = [FLOW_LINE, { path: "flow/agents/worker.md", text: agentMarkdown("Go.", "config:\n  token: ${SECRET_TOKEN}\n") }];
 
-    expect(collectionView(files, []).agents).toMatchObject([{ settings: { config: { token: "${SECRET_TOKEN}" } } }]);
+    expect(collectionView(files, { hostKeys: [], groups: [] }).agents).toMatchObject([{ settings: { config: { token: "${SECRET_TOKEN}" } } }]);
   });
 
   it("keeps a line whose agent no file defines, with the problem against its file", () => {
-    expect(collectionView([FLOW_LINE], [])).toMatchObject({
+    expect(collectionView([FLOW_LINE], { hostKeys: [], groups: [] })).toMatchObject({
       lines: [{ id: "flow", nodes: [{ id: "work", kind: "agent" }, { id: "done" }], problems: [{ rule: "undeclared-agent", message: expect.stringContaining('names agent definition "worker"') }] }],
       refused: [],
     });
@@ -160,11 +160,11 @@ describe("collectionView", () => {
   it("refuses a line file that is not YAML at all, on its path, and still shows the other lines", () => {
     const files = [...WORKER_COLLECTION, { path: "broken/assembly-line.yaml", text: "line: [unclosed" }];
 
-    expect(collectionView(files, [])).toMatchObject({ lines: [{ id: "flow" }], refused: [{ path: "broken/assembly-line.yaml" }] });
+    expect(collectionView(files, { hostKeys: [], groups: [] })).toMatchObject({ lines: [{ id: "flow" }], refused: [{ path: "broken/assembly-line.yaml" }] });
   });
 
   it("refuses an agent file with no frontmatter on its path and leaves the node without an agent", () => {
-    const { refused, lines } = collectionView([FLOW_LINE, { path: "flow/agents/worker.md", text: "no frontmatter" }], []);
+    const { refused, lines } = collectionView([FLOW_LINE, { path: "flow/agents/worker.md", text: "no frontmatter" }], { hostKeys: [], groups: [] });
     const [work] = lines[0].nodes;
 
     expect({ refused, agent: work.agent }).toEqual({ refused: [{ path: "flow/agents/worker.md", reason: "worker.md: missing the --- frontmatter block" }], agent: undefined });
@@ -173,32 +173,32 @@ describe("collectionView", () => {
   it("refuses the former pipeline.yaml of a folder that also holds assembly-line.yaml", () => {
     const files = [...WORKER_COLLECTION, { path: "flow/pipeline.yaml", text: lineYaml("flow", "worker") }];
 
-    expect(collectionView(files, [])).toMatchObject({ lines: [{ file: "flow/assembly-line.yaml" }], refused: [{ path: "flow/pipeline.yaml", reason: expect.stringContaining("holds its line twice") }] });
+    expect(collectionView(files, { hostKeys: [], groups: [] })).toMatchObject({ lines: [{ file: "flow/assembly-line.yaml" }], refused: [{ path: "flow/pipeline.yaml", reason: expect.stringContaining("holds its line twice") }] });
   });
 
   it("shows ours/flow and refuses stock/flow as already set when both group folders hold the line flow", () => {
     const files = [{ ...FLOW_LINE, path: "ours/flow/assembly-line.yaml" }, { ...FLOW_LINE, path: "stock/flow/assembly-line.yaml" }, { ...WORKER_AGENT, path: "ours/flow/agents/worker.md" }];
 
-    expect(collectionView(files, [])).toMatchObject({ lines: [{ id: "flow", file: "ours/flow/assembly-line.yaml" }], refused: [{ path: "stock/flow/assembly-line.yaml", reason: "flow is already set by ours/flow/assembly-line.yaml" }] });
+    expect(collectionView(files, { hostKeys: [], groups: [] })).toMatchObject({ lines: [{ id: "flow", file: "ours/flow/assembly-line.yaml" }], refused: [{ path: "stock/flow/assembly-line.yaml", reason: "flow is already set by ours/flow/assembly-line.yaml" }] });
   });
 
 
   it("shows ours/flow/pipeline.yaml and refuses stock/flow/assembly-line.yaml as already set, hiding neither file", () => {
     const files = [{ ...FLOW_LINE, path: "ours/flow/pipeline.yaml" }, { ...FLOW_LINE, path: "stock/flow/assembly-line.yaml" }];
 
-    expect(collectionView(files, [])).toMatchObject({ lines: [{ file: "ours/flow/pipeline.yaml" }], refused: [{ path: "stock/flow/assembly-line.yaml", reason: "flow is already set by ours/flow/pipeline.yaml" }] });
+    expect(collectionView(files, { hostKeys: [], groups: [] })).toMatchObject({ lines: [{ file: "ours/flow/pipeline.yaml" }], refused: [{ path: "stock/flow/assembly-line.yaml", reason: "flow is already set by ours/flow/pipeline.yaml" }] });
   });
 
   it("shows the line stock and refuses stock/flow/assembly-line.yaml below it as not in a group", () => {
     const files = [{ path: "stock/assembly-line.yaml", text: lineYaml("stock", "worker") }, { ...FLOW_LINE, path: "stock/flow/assembly-line.yaml" }];
 
-    expect(collectionView(files, [])).toMatchObject({ lines: [{ id: "stock" }], refused: [{ path: "stock/flow/assembly-line.yaml", reason: "the folder stock holds a line, so it is not a group: move flow out of it" }] });
+    expect(collectionView(files, { hostKeys: [], groups: [] })).toMatchObject({ lines: [{ id: "stock" }], refused: [{ path: "stock/flow/assembly-line.yaml", reason: "the folder stock holds a line, so it is not a group: move flow out of it" }] });
   });
 
   it("gives the agent worker the file ours/flow/agents/worker.md when ours is listed after stock", () => {
     const files = [{ ...FLOW_LINE, path: "ours/flow/assembly-line.yaml" }, { ...WORKER_AGENT, path: "ours/flow/agents/worker.md" }, { ...WORKER_AGENT, path: "stock/flow/agents/worker.md" }];
 
-    expect(collectionView(files, [], ["stock", "ours"])).toMatchObject({ agents: [{ name: "worker", file: "ours/flow/agents/worker.md" }], refused: [] });
+    expect(collectionView(files, { hostKeys: [], groups: ["stock", "ours"] })).toMatchObject({ agents: [{ name: "worker", file: "ours/flow/agents/worker.md" }], refused: [] });
   });
 
   it("keeps a line whose id is not its folder's name, with a folder-name problem", () => {
@@ -209,14 +209,14 @@ describe("collectionView", () => {
 
   it("accepts a host key in an agent file without putting it in the settings", () => {
     const files = [FLOW_LINE, { path: "flow/agents/worker.md", text: agentMarkdown("Go.", "review_required: true\n") }];
-    const { agents, refused } = collectionView(files, ["review_required"]);
+    const { agents, refused } = collectionView(files, { hostKeys: ["review_required"], groups: [] });
 
     expect({ refused, settings: agents[0]?.settings }).toEqual({ refused: [], settings: { image: "acme/agent:2", timeout_minutes: 10 } });
   });
 
   it("refuses ../outside/assembly-line.yaml and flow/agents/../../x.md as unread paths and shows only the flow line", () => {
     const files = [...WORKER_COLLECTION, { path: "../outside/assembly-line.yaml", text: lineYaml("outside", "worker") }, { path: "flow/agents/../../x.md", text: agentMarkdown("Go.") }];
-    const { lines, refused } = collectionView(files, []);
+    const { lines, refused } = collectionView(files, { hostKeys: [], groups: [] });
 
     expect({ lines: lines.map((line) => line.file), refused: refused.map((file) => file.path) }).toEqual({ lines: ["flow/assembly-line.yaml"], refused: ["../outside/assembly-line.yaml", "flow/agents/../../x.md"] });
   });
@@ -224,11 +224,11 @@ describe("collectionView", () => {
   it("counts lines, agents, refused files and problems", () => {
     const files = [...TYPO_COLLECTION, { path: "flow/notes.yaml", text: "a: 1" }];
 
-    expect(collectionView(files, []).counts).toEqual({ lines: 1, agents: 1, refused: 1, problems: 1 });
+    expect(collectionView(files, { hostKeys: [], groups: [] }).counts).toEqual({ lines: 1, agents: 1, refused: 1, problems: 1 });
   });
 
   it("answers JSON that survives a round trip unchanged", () => {
-    const view = collectionView([...WORKER_COLLECTION, { path: "broken/assembly-line.yaml", text: "line: [x" }], []);
+    const view = collectionView([...WORKER_COLLECTION, { path: "broken/assembly-line.yaml", text: "line: [x" }], { hostKeys: [], groups: [] });
 
     expect(JSON.parse(JSON.stringify(view))).toEqual(view);
   });

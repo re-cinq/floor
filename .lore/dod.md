@@ -8,15 +8,15 @@ The red bar is CI's to show: Studio tests import workspace dependencies (`@re-ci
 
 ## Done when these pass
 
-- [ ] **accepts hostKeys and groups in one settings object instead of positional lists** — calling `collectionView(files, { hostKeys, groups })` applies both `hostKeys` filtering and `groups` precedence without refusal.
+- [x] **accepts hostKeys and groups in one settings object instead of positional lists** — calling `collectionView(files, { hostKeys, groups })` applies both `hostKeys` filtering and `groups` precedence without refusal.
   `packages/studio/src/backend/collection-view.acceptance.test.ts`
 
 ## Facets
 
-- [ ] Change `collectionView` in `packages/studio/src/backend/collection-view.ts` to accept an options object `{ hostKeys, groups }` (or `CollectionSettings` from `@re-cinq/floor-pipeline`) instead of positional `hostKeys, groups = []`.
-- [ ] Update production caller `readCollectionView` in `packages/studio/src/backend/read-collection-view.ts` to pass `{ hostKeys: [...hostKeys, ...settings.hostKeys], groups: settings.groups }`.
-- [ ] Update existing callers and fixtures in `packages/studio/src/backend/requests.fixtures.ts`, `packages/studio/src/backend/collection-view.test.ts`, `packages/studio/src/backend/run-preview-request.test.ts`, `packages/studio/src/protocol.test.ts`, and `packages/studio/web/src/socket/studio-connection.test.ts`.
-- [ ] Update the `collectionView` signature documented in `packages/studio/README.md`.
+- [x] Change `collectionView` in `packages/studio/src/backend/collection-view.ts` to accept an options object `{ hostKeys, groups }` (or `CollectionSettings` from `@re-cinq/floor-pipeline`) instead of positional `hostKeys, groups = []`.
+- [x] Update production caller `readCollectionView` in `packages/studio/src/backend/read-collection-view.ts` to pass `{ hostKeys: [...hostKeys, ...settings.hostKeys], groups: settings.groups }`.
+- [x] Update existing callers and fixtures in `packages/studio/src/backend/requests.fixtures.ts`, `packages/studio/src/backend/collection-view.test.ts`, `packages/studio/src/backend/run-preview-request.test.ts`, `packages/studio/src/protocol.test.ts`, and `packages/studio/web/src/socket/studio-connection.test.ts`.
+- [x] Update the `collectionView` signature documented in `packages/studio/README.md`.
 
 ## Out of scope
 
