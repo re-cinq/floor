@@ -129,18 +129,18 @@ describe("cellCheckoutOf", () => {
 });
 
 describe("cellCheckoutOf for a cell folder", () => {
-  it("leaves neither the file in the checkout nor the run folder of an interrupted run", async () => {
+  it("leaves nothing of an interrupted run: not the file in the checkout, the run folder or the codex home", async () => {
     const input = checkoutInput();
     const folder = join(input.root, "alpha", "v1", "t-1", "haiku", "rep-1");
 
-    for (const left of [folder, `${folder}.run`]) {
+    for (const left of [folder, `${folder}.run`, `${folder}.codex`]) {
       mkdirSync(left, { recursive: true });
       writeFileSync(join(left, "stale.txt"), "stale");
     }
 
     await cellCheckoutOf({ ...input, version: "v1", arm: "haiku", replicate: 1 });
 
-    expect({ stale: existsSync(join(folder, "stale.txt")), runFolder: existsSync(`${folder}.run`) }).toEqual({ stale: false, runFolder: false });
+    expect({ stale: existsSync(join(folder, "stale.txt")), runFolder: existsSync(`${folder}.run`), codexHome: existsSync(`${folder}.codex`) }).toEqual({ stale: false, runFolder: false, codexHome: false });
   });
 
   it("keeps a relative link that setup made pointing inside the cell's own checkout", async () => {

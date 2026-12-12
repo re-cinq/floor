@@ -5,14 +5,16 @@ import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { enforce } from "@re-cinq/floor-assembly-lines";
+import { vendorOf } from "@floor/agent-runner/vendor";
 import { armKeyOf, type Experiment } from "@re-cinq/floor-pipeline";
 import type { CellResult, Effort, Request, RunLine } from "../protocol.js";
 import { startAgentRun, type AgentRun } from "./agent-run.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
-import { cellCheckoutFolderOf, cellCheckoutOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
+import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { cellResultOf } from "./experiments/cell-result.js";
+import { makeCodexHome } from "./experiments/codex-home.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { previewOf, type PreviewedNode } from "./run-preview-request.js";
@@ -132,9 +134,19 @@ async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ r
   }, context.launcherNameFor);
   const cliVersion = await cliVersionOf(previewed.preview, envOf(context));
   const startedAt = new Date();
-  const agent = await startAgentRun(context, previewed, { node: cell.experiment.station, folder });
+  const agent = await startAgentRun(context, await withCodexHome(previewed, cellCodexHomeOf(checkout), envOf(context)), { node: cell.experiment.station, folder });
 
   return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt }) };
+}
+
+/** The station as previewed, with a codex home of its own when codex runs it. */
+async function withCodexHome(previewed: PreviewedNode, home: string, env: NodeJS.ProcessEnv): Promise<PreviewedNode> {
+  const { preview, model } = previewed;
+
+  if (vendorOf(model) !== "codex") return previewed;
+  await makeCodexHome(home, env);
+
+  return { ...previewed, preview: { ...preview, env: { CODEX_HOME: home, ...preview.env } } };
 }
 
 interface StartedCell {

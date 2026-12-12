@@ -10,7 +10,7 @@ const PERMISSION_LABELS: [Permission, string][] = [
 
 const PERMISSION_HELP: Record<Permission, string> = {
   acceptEdits:
-    "The agent edits files in the folder without asking; a command or tool it was not allowed is refused, and it goes on without it. Claude runs with --permission-mode acceptEdits; Codex keeps its sandbox.",
+    "The agent edits files in the folder without asking; a command or tool it was not allowed is refused, and it goes on without it. Claude runs with --permission-mode acceptEdits; Codex runs with --sandbox workspace-write.",
   bypass:
     "The agent runs every command and tool without asking, as in the cluster's agent pod. Claude runs with --dangerously-skip-permissions, Codex with --dangerously-bypass-approvals-and-sandbox. Use it only on a folder you can afford to lose.",
 };

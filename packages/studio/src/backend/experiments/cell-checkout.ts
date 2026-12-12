@@ -77,12 +77,17 @@ export function cellRunFolderOf(checkout: string): string {
   return `${checkout}.run`;
 }
 
+/** The home codex gets for the cell, beside its checkout. */
+export function cellCodexHomeOf(checkout: string): string {
+  return `${checkout}.codex`;
+}
+
 /** The cell's own checkout, copied from the prepared one over whatever an interrupted run left. */
 export async function cellCheckoutOf(input: CellCheckoutInput): Promise<string> {
   const prepared = await preparedCheckoutOf(input);
   const folder = cellCheckoutFolderOf(input);
 
-  await Promise.all([folder, cellRunFolderOf(folder)].map((left) => rm(left, { recursive: true, force: true })));
+  await Promise.all([folder, cellRunFolderOf(folder), cellCodexHomeOf(folder)].map((left) => rm(left, { recursive: true, force: true })));
   await cp(prepared, folder, { recursive: true, verbatimSymlinks: true });
 
   return folder;
