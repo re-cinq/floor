@@ -1,0 +1,38 @@
+# Definition of Done
+
+> After this ticket Studio can run one cell of an experiment: the station alone, with the arm's model, in its own checkout at the task's start commit.
+
+**Strategy: `direct`** — Studio's WebSocket server (`startStudio`) and React UI (`App` / `ExperimentPlan`) already exist as testable seams; `experiment.run_cell`, `experiment.cells`, and the Plan tab cell controls can be exercised directly through them and fail today because the requests and UI controls are absent.
+
+## Done when these pass
+
+- [ ] **runs one cell on an isolated pinned checkout, caches setup per task, writes cell.json and transcript.jsonl, and leaves the subject repository and agent file untouched** — Verifies `experiment.run_cell`, `experiment.cell` push, `experiment.cells`, isolated `start_sha` checkout on branch `task/<task>` with no remotes or later commits, setup caching per `(task, start_sha)`, `cell.json` fingerprint/produces/optional cost omission, `done: failed` outcome handling, `transcript.jsonl`, and untouched subject repo and agent file.
+  `packages/studio/src/backend/experiment-run-cell.acceptance.test.ts`
+
+- [ ] **records state error with reason and no outcome when the agent exits non-zero, reports is_error: true, or states no outcome** — Verifies `cell.json` `state: "error"`, `reason` precedence (result text, else last stderr line, else `exit code <n>`), `exit_code`, and omission of `outcome`.
+  `packages/studio/src/backend/experiment-run-cell.acceptance.test.ts`
+
+- [ ] **refuses duplicate runs, unknown cells, escaping needs, non-git subject repos, instruction files above cells, and failing setup** — Verifies all pre-run and setup refusals leave `cell.json` and `prepared/` clean without writing results.
+  `packages/studio/src/backend/experiment-run-cell.acceptance.test.ts`
+
+- [ ] **changes station_version when the station prompt, setting, extra, needs, produces, or outcomes change, and keeps it when another node changes** — Verifies `stationVersionOf` sensitivity across all six station components and isolation from other nodes.
+  `packages/studio/src/backend/experiment-run-cell.acceptance.test.ts`
+
+- [ ] **runs a cell from the Plan tab, shows running then done: success with Run disabled, opens the transcript on row click, and restores state on reload** — Verifies Permission choice (`acceptEdits` default), `not run` -> `running` -> `done: success` row states, `Run` button disabling, opening the transcript with `RunTranscript`, and state reload from `experiment.cells`.
+  `packages/studio/web/src/app/App.experiment-run-cell.acceptance.test.tsx`
+
+## Facets
+
+- [ ] Implement `stationVersionOf(collection, line, station)` in `packages/studio/src/backend/experiments/station-version.ts` (first 12 hex of sha256 over sorted-key JSON of `{ settings, prompt, extra, needs, produces, outcomes }`).
+- [ ] Add `experiment.run_cell`, `experiment.cells`, `experiment.cell` server frame, and `CellResult` schemas/types to `packages/studio/src/protocol.ts` and `StudioConnection`.
+- [ ] Implement checkout preparation (`$XDG_CACHE_HOME/floor-studio/cells/<packHash12>/<experiment>/prepared/<task>-<start_sha>/`, setup once per task/sha, cleanup on failure, copy to `<version>/<task>/<arm>/rep-<n>/`) and pre-run refusals (problems, invalid cell, existing result, already running, non-git repo, instruction files above cells, escaping file needs).
+- [ ] Wire `experiment.run_cell` and `experiment.cells` handlers using `previewOf`, `startAgentRun` in `<checkout>.run/`, `cli_version`, error vs `done` classification, and atomic rename writes of `cell.json` + `transcript.jsonl` under `experiments/<id>/cells/<version>/<task>/<arm>/rep-<n>/`.
+- [ ] Update `ExperimentPlan` (and `StudioConnection`) with Permission choice, per-row `Run` button and cell state (`not run`, `running`, `done: <outcome>`, `error: <reason>`), live `experiment.cell` updates, initial `experiment.cells` fetch, and transcript drawer/panel via `RunTranscript`.
+- [ ] Update `packages/studio/README.md` (frames and screens) and `docs/experiments.md` (move built items out of "not built yet" and link each claim to the test that proves it).
+
+## Out of scope
+
+- Rerunning cells that ended in `error` (#376)
+- Running all cells, wave scheduling, parallelism, budget cap, and judge scoring (#375, #376)
+- The report view, ranking table, inline SVG charts, older-version banner/dropdown, and PDF export
+- Cluster execution (`runs_on: cluster`) or non-local launchers
