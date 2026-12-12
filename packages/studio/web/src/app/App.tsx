@@ -64,11 +64,20 @@ export default function App() {
 function experimentScreen(connection: StudioConnection | undefined, collection: CollectionView | null, experimentId: string | undefined, onDuplicated: () => void): ReactElement | undefined {
   if (!connection || !collection || !experimentId) return undefined;
 
+  return <ExperimentScreen connection={connection} collection={collection} experimentId={experimentId} onDuplicated={onDuplicated} />;
+}
+
+/** The editor steps aside (hidden, edits kept) while Duplicate asks for an id, so one primary action shows. */
+function ExperimentScreen({ connection, collection, experimentId, onDuplicated }: { connection: StudioConnection; collection: CollectionView; experimentId: string; onDuplicated: () => void }) {
+  const [duplicating, setDuplicating] = useState(false);
+
   return (
     <section>
       <h2>{experimentId}</h2>
-      <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} />
-      <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} />
+      <div hidden={duplicating}>
+        <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} />
+      </div>
+      <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} onAsking={setDuplicating} />
     </section>
   );
 }

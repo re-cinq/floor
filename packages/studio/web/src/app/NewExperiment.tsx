@@ -4,11 +4,15 @@ import type { StudioConnection } from "@/socket/studio-connection";
 import LabelledTextField from "./LabelledTextField";
 
 /** Asks for an id and creates `experiments/<id>/`, starting from `copyOf` when given; a refusal never overwrites a folder. */
-export default function NewExperiment({ studio, collection, onCreated, copyOf }: { studio: StudioConnection; collection: CollectionView; onCreated: () => void; copyOf?: string }) {
-  const [asking, setAsking] = useState(false);
+export default function NewExperiment({ studio, collection, onCreated, copyOf, onAsking }: { studio: StudioConnection; collection: CollectionView; onCreated: () => void; copyOf?: string; onAsking?: (asking: boolean) => void }) {
+  const [asking, setAskingState] = useState(false);
   const [id, setId] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
 
+  const setAsking = (next: boolean) => {
+    setAskingState(next);
+    onAsking?.(next);
+  };
   const verb = copyOf ? "Duplicate" : "Create";
 
   if (!asking) return <button type="button" onClick={() => setAsking(true)}>{copyOf ? "Duplicate" : "New experiment"}</button>;

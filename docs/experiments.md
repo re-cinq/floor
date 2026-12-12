@@ -43,7 +43,9 @@ Not built yet: `setup` will install dependencies once per task checkout, and eve
 
 The setup page fills Line and Station from the open collection. A human station is listed but disabled ([validated by fills Line and Station dropdowns from the open collection and disables human stations](../packages/studio/web/src/app/App.experiments.acceptance.test.tsx#L58)).
 
-Not built yet: the model list will be built when the page opens, from four sources: the CLIs on the PATH, the pack's agent files and price lists, and earlier cells. A model no runner can reach will be disabled.
+The Edit tab lists the models this machine can run, built afresh by `models.list` from the CLIs on the PATH, the pack's agent files and price lists, and the arms of earlier experiments, sorted by vendor and model; a model no runner can reach is disabled with its reason ([validated by builds models.list from cli, agent, prices, and readable experiments, sorted by vendor and model with availability and efforts](../packages/studio/src/backend/models-list.acceptance.test.ts#L80)). The ticked models are the experiment's arms, with their effort, and the cell count follows the ticks ([validated by lists models with prices and availability, updates cell count on tick/add/refresh, and marks cost-missing arms on Plan](../packages/studio/web/src/app/App.model-picker.acceptance.test.tsx#L156)). Save writes them and keeps the fields the editor does not show; unticking every model reports `pick at least one model` ([validated by saves ticked arms with effort while keeping untouched fields, and reports pick at least one model when all are unticked](../packages/studio/web/src/app/App.model-picker.acceptance.test.tsx#L199)). Plan is refused on empty or duplicate arms and names the models no agent prices ([validated by refuses experiment.plan for empty or duplicate arms and lists missing-price arm models in Plan.estimate.unpriced](../packages/studio/src/backend/models-list.acceptance.test.ts#L196)).
+
+Not built yet: models from earlier cells, which come with #374.
 
 ## What is stored
 
