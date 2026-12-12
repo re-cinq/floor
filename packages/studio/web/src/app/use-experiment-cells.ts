@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CellResult, CollectionView } from "@protocol";
+import type { CellResult, CollectionView, ExperimentResults } from "@protocol";
 import type { Permission } from "./PermissionChoice";
 import type { StudioConnection } from "@/socket/studio-connection";
 
@@ -50,10 +50,15 @@ function useStoredResults(studio: StudioConnection, experimentId: string, { coll
   useEffect(() => {
     let current = true;
 
-    void studio.experimentCells(experimentId).then((cells) => current && onRead(Object.fromEntries(cells.map((cell) => [cellKeyOf(cell), cell]))), () => undefined);
+    void studio.experimentResults(experimentId).then((stored) => current && onRead(resultsNow(stored)), () => undefined);
 
     return () => {
       current = false;
     };
   }, [studio, experimentId, collection, saves, onRead]);
+}
+
+/** The results by cell of the station as it is now; none when only an older version has some. */
+function resultsNow({ current, shown, cells }: ExperimentResults): Results {
+  return shown === current ? Object.fromEntries(cells.map((cell) => [cellKeyOf(cell), cell])) : {};
 }

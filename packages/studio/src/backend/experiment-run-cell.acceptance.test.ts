@@ -16,6 +16,7 @@ import {
   sendRequest,
   writeExperimentSetup,
 } from "./experiment-run-cell.fixtures.js";
+import type { ExperimentResults } from "../protocol.js";
 import { closeStartedStudios, type Client } from "./studio.fixtures.js";
 
 const scratches: string[] = [];
@@ -115,17 +116,23 @@ async function runOtherNodeAndPromptVersions(client: Client, dir: string) {
 
   writeFileSync(join(dir, "flow/agents/worker.md"), agentMarkdown("Work carefully on {ticket} in {repo} with {note}.", ["model: claude-sonnet-5-5", ""].join(NEWLINE)));
   await sendRequest(client, { id: "read-prompt", type: "collection.read" });
-  const cellsAfterPrompt = (await sendRequest(client, { id: "c-prompt", type: "experiment.cells", experiment_id: "versions" })).result as unknown[];
+  const cellsAfterPrompt = await currentCells(client, "c-prompt");
   const promptVersion = String(((await runCellAndWait(client, "versions", "claude-haiku-5-5", "v1")).cell.fingerprint as Record<string, unknown>).station_version);
 
   return { baselineVersion, promptVersion, cellsAfterOtherNodeCount: afterOther.length, cellsAfterPromptCount: cellsAfterPrompt.length };
+}
+
+async function currentCells(client: Client, id: string): Promise<unknown[]> {
+  const { current, shown, cells } = (await sendRequest(client, { id, type: "experiment.results", experiment_id: "versions" })).result as ExperimentResults;
+
+  return shown === current ? cells : [];
 }
 
 async function checkOtherNodeKeepsCells(client: Client, dir: string): Promise<unknown[]> {
   writeFileSync(join(dir, "flow/agents/polisher.md"), agentMarkdown("Polish {draft} twice.", ["model: claude-sonnet-5-5", ""].join(NEWLINE)));
   await sendRequest(client, { id: "read-other", type: "collection.read" });
 
-  return (await sendRequest(client, { id: "c-other", type: "experiment.cells", experiment_id: "versions" })).result as unknown[];
+  return currentCells(client, "c-other");
 }
 
 describe("experiment.run_cell and station version", () => {
@@ -173,7 +180,7 @@ describe("experiment.run_cell and station version", () => {
     const agentBefore = readFileSync(agentPath);
     const first = await runCellAndWait(client, "alpha", "claude-haiku-5-5", "r1");
     const second = await runCellAndWait(client, "alpha", "claude-sonnet-5-5-high", "r2");
-    const cellsReply = await sendRequest(client, { id: "r3", type: "experiment.cells", experiment_id: "alpha" });
+    const { cells } = (await sendRequest(client, { id: "r3", type: "experiment.results", experiment_id: "alpha" })).result as ExperimentResults;
     const artifacts = collectCellArtifacts({ dir, cacheDir: env.cacheDir, repo, laterSha, setupCounter, callsLog, assistantTurn, haikuResult, firstCell: first.cell });
 
     expect({
@@ -181,7 +188,7 @@ describe("experiment.run_cell and station version", () => {
       secondStart: second.startReply,
       firstPushExperiment: first.experimentId,
       secondPushCell: second.cell,
-      cellsReply,
+      cells,
       agentUnchanged: readFileSync(agentPath).equals(agentBefore),
       ...artifacts,
     }).toEqual({
@@ -219,7 +226,7 @@ describe("experiment.run_cell and station version", () => {
         tokens: { input: 10, output: 5 },
         fingerprint: expect.objectContaining({ model: "claude-sonnet-5-5", effort: "high" }),
       }),
-      cellsReply: { id: "r3", type: "result", result: [first.cell, second.cell] },
+      cells: [first.cell, second.cell],
       setupRuns: 1,
       checkoutExists: true,
       runFolderExists: true,

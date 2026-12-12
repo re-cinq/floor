@@ -7,6 +7,7 @@
   "out": "../../.generated/pipeline",
   "intentionallyNotExported": [
     "agent-file.d.ts:Frontmatter",
+    "experiment.d.ts:StationShape",
     "paths.d.ts:LineFilePlace",
     "shape.d.ts:Spelling",
     "shape.d.ts:Named",
