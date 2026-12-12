@@ -1,12 +1,21 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { experimentRunCellHandler } from "./experiment-run-cell-request.js";
-import { createSubjectRepo, experimentSpec, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
+import { createSubjectRepo, experimentSpec, packHashOf, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
 afterEach(() => vi.unstubAllEnvs());
+
+const REQUEST = { id: "r1", type: "experiment.run_cell", experiment_id: "alpha", task: "t-1", arm: "claude-haiku-5-5", replicate: 1, permission: "acceptEdits" } as const;
+
+async function refusalOf(collectionDir: string): Promise<string> {
+  return experimentRunCellHandler.handle({ ...IDLE_CONTEXT, collectionDir }, REQUEST).then(
+    () => "not refused",
+    (error: Error) => error.message,
+  );
+}
 
 describe("experiment.run_cell", () => {
   it("refuses a need file that leaves the experiment folder, naming the task and the need", async () => {
@@ -16,12 +25,20 @@ describe("experiment.run_cell", () => {
 
     vi.stubEnv("XDG_CACHE_HOME", mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-")));
     writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { tasks }));
-    const request = { id: "r1", type: "experiment.run_cell", experiment_id: "alpha", task: "t-1", arm: "claude-haiku-5-5", replicate: 1, permission: "acceptEdits" } as const;
-    const refusal = await experimentRunCellHandler.handle({ ...IDLE_CONTEXT, collectionDir }, request).then(
-      () => "not refused",
-      (error: Error) => error.message,
-    );
 
-    expect(refusal).toBe("task t-1 need ticket leaves the experiment folder");
+    expect(await refusalOf(collectionDir)).toBe("task t-1 need ticket leaves the experiment folder");
+  });
+
+  it("refuses a cell whose setup fails with the end of its output, leaving no prepared folder", async () => {
+    const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
+    const cache = mkdtempSync(join(tmpdir(), "experiment-run-cell-cache-"));
+    const { repo, startSha } = createSubjectRepo([]);
+
+    vi.stubEnv("XDG_CACHE_HOME", cache);
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec(repo, startSha, { subject: { repo, setup: "echo boom; exit 1", checks: [] } }));
+    const refusal = await refusalOf(collectionDir);
+    const prepared = join(cache, "floor-studio", "cells", packHashOf(collectionDir), "alpha", "prepared", `t-1-${startSha}`);
+
+    expect({ refusal, prepared: existsSync(prepared) }).toEqual({ refusal: "setup failed: boom\n", prepared: false });
   });
 });

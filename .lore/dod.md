@@ -56,3 +56,5 @@
 - [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.
 - [x] CI build finding: duplicate `escaping` declaration in experiment-run-cell-request.ts removed (a merge left the block twice).
 - [ ] Still owed: wire checkout into handler; already running; agent start; cell.json/transcript; Plan tab UI; docs.
+- [x] Checkout wired into the handler (`cellCheckoutOf`; setup failure refused through `experiment.run_cell`, unit test not run here: deps missing in the pod).
+- [ ] Still owed: already running; agent start; cell.json/transcript; Plan tab UI; docs.
