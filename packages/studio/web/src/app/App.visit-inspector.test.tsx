@@ -277,6 +277,18 @@ describe("App test run visit selection", () => {
     });
   }, 20_000);
 
+  it("shows the failed outcome followed by the error agent failed: exit code 3 under What came out when Visit 1, write failed", async () => {
+    await withScratchWorkspace(EXITS_WITH_3, async (workspace) => {
+      await startReviewLoop(workspace);
+      const row = await screen.findByRole("row", { name: /^001-write-1.*failed/ });
+      await userEvent.click(within(row).getByText("001-write-1"));
+      const inspector = await screen.findByRole("complementary", { name: "Visit 1, write" });
+      const cameOut = await inspectorTab(inspector, "What came out");
+
+      expect([...cameOut.querySelectorAll("[data-outcome], [data-error]")].map((line) => line.textContent)).toEqual(["failed", "agent failed: exit code 3"]);
+    });
+  }, 20_000);
+
   it("shows the draft need as file followed by the mark binary, 12 B when the draft file is a PNG header with NUL bytes", async () => {
     await withScratchWorkspace(writingDraft("\\211PNG\\r\\n\\032\\n\\000\\000\\000\\r"), async (workspace) => {
       const draftValue = await draftNeedOfReview(workspace);
