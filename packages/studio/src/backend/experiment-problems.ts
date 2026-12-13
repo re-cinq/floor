@@ -4,6 +4,7 @@ import type { ZodError } from "zod";
 import type { CollectionView, NodeView } from "../view.js";
 import { modelRowOf } from "../model-row.js";
 import { cliStatesOf } from "./host-cli.js";
+import { clusterNameProblemsOf } from "./experiments/cluster-names.js";
 import { floorsOf } from "./floors-file.js";
 import type { StudioContext } from "./requests.js";
 
@@ -11,9 +12,11 @@ import type { StudioContext } from "./requests.js";
 export async function problemsOf(context: StudioContext, experiment: Experiment): Promise<string[]> {
   const { runs_on: runsOn, subject } = experiment;
   const remote = runsOn !== "local" && REMOTE_REPO.test(subject.repo);
+  const collection = await context.readCollection();
 
   return [
-    ...validateExperiment(experiment, shapeOf(await context.readCollection())),
+    ...validateExperiment(experiment, shapeOf(collection)),
+    ...(await clusterNameProblemsOf(experiment, collection)),
     ...clusterProblemsOf(experiment),
     ...(remote ? [] : shaProblemsOf(experiment)),
     ...(runsOn === "local" ? judgeProblemsOf(context, experiment) : []),
