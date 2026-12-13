@@ -1,5 +1,5 @@
 // Scores a finished cell with the subject's own checks, run on a copy of the cell's checkout.
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { cp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -79,16 +79,8 @@ async function runAll(checks: Check[], copy: string, env: NodeJS.ProcessEnv): Pr
 /** Runs one command; at its limit everything it started is stopped with it. The tail is the output as it came, stdout and stderr in the order they arrived. */
 async function run(command: string, { copy, env, timeoutMinutes = DEFAULT_TIMEOUT_MINUTES }: { copy: string; env: NodeJS.ProcessEnv; timeoutMinutes?: number }): Promise<Ran> {
   const output = { tail: "" };
-  const limit = { passed: false };
-  const started = Date.now();
   const child = spawn("sh", ["-c", command], { cwd: copy, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
-  const kill = (signal: NodeJS.Signals) => {
-    try {
-      process.kill(-(child.pid ?? 0), signal);
-    } catch {
-      // the group has already ended
-    }
-  };
+
   const keep = (chunk: Buffer) => {
     output.tail = `${output.tail}${chunk.toString()}`.slice(-TAIL_LENGTH);
   };
@@ -102,18 +94,36 @@ async function run(command: string, { copy, env, timeoutMinutes = DEFAULT_TIMEOU
     });
     child.on("close", resolve);
   });
-  const timers = [
+  const limit = { passed: false };
+  const timers = limitTimersOf(killerOf(child), limit, timeoutMinutes);
+  const started = Date.now();
+  const exitCode = await closed;
+
+  timers.forEach(clearTimeout);
+
+  return { passed: exitCode === 0 && !limit.passed, timedOut: limit.passed, exitCode: limit.passed ? null : exitCode, tail: output.tail, wallMs: Date.now() - started };
+}
+
+/** Stops the process group of `child`; a group that has already ended is not an error. */
+function killerOf(child: ChildProcess): (signal: NodeJS.Signals) => void {
+  return (signal) => {
+    try {
+      process.kill(-(child.pid ?? 0), signal);
+    } catch {
+      // the group has already ended
+    }
+  };
+}
+
+/** Timers that stop the group at its limit, `limit.passed` turning true when the limit was reached; the second one is the hard stop. */
+function limitTimersOf(kill: (signal: NodeJS.Signals) => void, limit: { passed: boolean }, timeoutMinutes: number): NodeJS.Timeout[] {
+  return [
     setTimeout(() => {
       limit.passed = true;
       kill("SIGTERM");
     }, timeoutMinutes * MINUTE_MS),
     setTimeout(() => kill("SIGKILL"), timeoutMinutes * MINUTE_MS + GRACE_MS),
   ];
-  const exitCode = await closed;
-
-  timers.forEach(clearTimeout);
-
-  return { passed: exitCode === 0 && !limit.passed, timedOut: limit.passed, exitCode: limit.passed ? null : exitCode, tail: output.tail, wallMs: Date.now() - started };
 }
 
 /** The checks score on disk in `folder`, or nothing when it is missing or holds an error. */

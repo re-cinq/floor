@@ -49,34 +49,45 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
 
 /** The cells, where a done cell of a subject with checks that has no `checks.json` is scored again first, since Studio stopped before it was. */
 async function rescoredCells(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): Promise<CellResult[]> {
-  const { subject, tasks } = experiment;
-  const { setup, checks } = subject;
-  const env = { ...process.env, ...context.runEnv };
   const rescored: CellResult[] = [];
 
   for (const cell of cells) {
-    const folder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
-    const checkout = cellCheckoutFolderOf({ root: cellsRootOf(context.collectionDir), experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
-    const task = tasks.find(({ id }) => id === cell.task);
-
-    if (cell.state !== "done" || checks.length === 0 || task === undefined || existsSync(join(folder, "checks.json")) || !existsSync(checkout)) {
-      rescored.push(cell);
-      continue;
-    }
-
-    await scoreCell({
-      checkout,
-      startSha: task.start_sha,
-      subjectRepo: homeExpanded(subject.repo),
-      referenceSha: task.reference_sha,
-      folder,
-      env,
-      checks: { copy: `${checkout}.checks`, list: checks, ...(setup === undefined ? {} : { setup }) },
-    });
-    rescored.push({ ...cell, ...storedChecksOf(folder) });
+    rescored.push(await rescoredCell(context, experiment, { version, cell }));
   }
 
   return rescored;
+}
+
+async function rescoredCell(context: StudioContext, experiment: Experiment, { version, cell }: { version: string; cell: CellResult }): Promise<CellResult> {
+  const { subject } = experiment;
+  const folder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
+  const checkout = cellCheckoutFolderOf({ root: cellsRootOf(context.collectionDir), experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
+  const task = experiment.tasks.find(({ id }) => id === cell.task);
+
+  if (task === undefined || !lacksChecks(cell, { experiment, folder, checkout })) {
+    return cell;
+  }
+
+  await scoreCell({
+    checkout,
+    startSha: task.start_sha,
+    subjectRepo: homeExpanded(subject.repo),
+    referenceSha: task.reference_sha,
+    folder,
+    env: { ...process.env, ...context.runEnv },
+    checks: { copy: `${checkout}.checks`, list: subject.checks, ...(subject.setup === undefined ? {} : { setup: subject.setup }) },
+  });
+
+  return { ...cell, ...storedChecksOf(folder) };
+}
+
+/** Whether `cell` is a done cell of a subject with checks whose `checks.json` is missing while its checkout is still there. */
+function lacksChecks(cell: CellResult, { experiment, folder, checkout }: { experiment: Experiment; folder: string; checkout: string }): boolean {
+  const { checks } = experiment.subject;
+  const hasChecks = checks.length > 0;
+  const known = experiment.tasks.some(({ id }) => id === cell.task);
+
+  return cell.state === "done" && hasChecks && known && !existsSync(join(folder, "checks.json")) && existsSync(checkout);
 }
 
 function scoreLeftOvers(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): void {
