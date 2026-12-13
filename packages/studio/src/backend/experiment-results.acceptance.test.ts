@@ -152,6 +152,7 @@ describe("experiment.results and experiment.list station state", () => {
         shown: baselineVersion,
         versions: [{ version: baselineVersion, cells: 1, latest_at: cell.started_at }],
         cells: [cell],
+        judge_cost_usd: 0,
       },
       listCurrent: { id: "alpha", line: "flow", station: "work", state: "current" },
       afterOtherSameVersion: true,
@@ -164,6 +165,7 @@ describe("experiment.results and experiment.list station state", () => {
         shown: baselineVersion,
         versions: [{ version: baselineVersion, cells: 1, latest_at: cell.started_at }],
         cells: [cell],
+        judge_cost_usd: 0,
       },
     });
   });
@@ -185,8 +187,8 @@ describe("experiment.results and experiment.list station state", () => {
     ];
 
     expect({ latestResults, olderResults, unknownReply }).toEqual({
-      latestResults: { current: secondBatch.version, shown: secondBatch.version, versions, cells: secondBatch.cells },
-      olderResults: { current: secondBatch.version, shown: firstBatch.version, versions, cells: firstBatch.cells },
+      latestResults: { current: secondBatch.version, shown: secondBatch.version, versions, cells: secondBatch.cells, judge_cost_usd: 0 },
+      olderResults: { current: secondBatch.version, shown: firstBatch.version, versions, cells: firstBatch.cells, judge_cost_usd: 0 },
       unknownReply: { id: "res-unknown", type: "refused", reason: "alpha has no results for version no-such-version" },
     });
   });
@@ -207,12 +209,14 @@ describe("experiment.results and experiment.list station state", () => {
         shown: expect.stringMatching(/^[0-9a-f]{12}$/),
         versions: [],
         cells: [],
+        judge_cost_usd: 0,
       },
       withBroken: {
         current: version,
         shown: version,
         versions: [{ version, cells: 2, latest_at: sonnet.cell.started_at }],
         cells: [haiku.cell, sonnet.cell],
+        judge_cost_usd: 0,
       },
     });
   });

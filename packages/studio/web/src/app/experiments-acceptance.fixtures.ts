@@ -147,6 +147,5 @@ function buildPayload(seed: ExperimentSeed, taskList: TaskSeed[]) {
     replicates: seed.replicates ?? 1,
     parallel: 1,
     budget_usd: 10,
-    judge: { model: "claude-opus-5-5" },
   };
 }

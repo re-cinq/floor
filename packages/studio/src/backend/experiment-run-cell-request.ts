@@ -15,6 +15,7 @@ import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf,
 import { cellsRootOf } from "./experiments/cells-root.js";
 import { cellResultOf } from "./experiments/cell-result.js";
 import { homeExpanded } from "./expand-home.js";
+import { judgedCellOf } from "./experiment-judge-request.js";
 import { experimentPlaceOf, scoreInputOf } from "./experiments/experiment-place.js";
 import { acceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
@@ -217,8 +218,9 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
 
   writeCell(cell.resultFolder, result, lines);
   const score = await acceptanceScoreOf(result, { ...experimentPlaceOf(context, cell.experiment), version: cell.version, resultFolder: cell.resultFolder });
+  const judged = await judgedCellOf(context, { experiment: cell.experiment, cell: { ...result, ...score, ...storedChecksOf(cell.resultFolder) }, version: cell.version });
 
-  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: { ...result, ...score, ...storedChecksOf(cell.resultFolder) } });
+  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: judged });
 }
 
 /** What a finished cell's change and its task say of it. A cell that cannot be scored, as when the agent broke its checkout, keeps its result and says why. */
@@ -282,6 +284,7 @@ function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {
 
   mkdirSync(folder, { recursive: true });
   rmSync(join(folder, "acceptance.json"), { force: true });
+  rmSync(join(folder, "judge.json"), { force: true });
   writeFileSync(join(folder, "transcript.jsonl"), transcript);
   writeFileSync(join(folder, "cell.json.tmp"), JSON.stringify(result, null, 2));
   renameSync(join(folder, "cell.json.tmp"), join(folder, "cell.json"));

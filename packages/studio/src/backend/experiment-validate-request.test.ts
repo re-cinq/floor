@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
@@ -17,8 +20,14 @@ const experiment = (changes: Record<string, unknown>) => ({
   ...changes,
 });
 
+const binDir = mkdtempSync(join(tmpdir(), "validate-bin-"));
+
+writeFileSync(join(binDir, "claude"), "#!/bin/sh\n");
+chmodSync(join(binDir, "claude"), 0o755);
+afterAll(() => rmSync(binDir, { recursive: true, force: true }));
+
 const validate = async (body: Record<string, unknown>) => {
-  const frame = await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: body }), IDLE_CONTEXT);
+  const frame = await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: body }), { ...IDLE_CONTEXT, runEnv: { PATH: binDir } });
 
   return frame as { type: string; result?: { problems: string[] } };
 };
@@ -40,5 +49,15 @@ describe("experiment.validate", () => {
 
   it("answers an experiment-rooted problem for an experiment body with the unknown key colour", async () => {
     expect((await validate(experiment({ colour: "red" }))).result?.problems).toEqual(['experiment: Unrecognized key: "colour"']);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#judge-availability
+  it("names a judge whose CLI is not on the PATH, with the reason models.list gives", async () => {
+    expect((await validate(experiment({ arms: [{ model: "m" }], judge: { model: "gpt-6" } }))).result?.problems).toEqual(["the judge gpt-6 cannot run here: codex is not on the PATH"]);
+  });
+
+  it("names a judge Studio cannot run", async () => {
+    expect((await validate(experiment({ arms: [{ model: "m" }], judge: { model: "opencode-x" } }))).result?.problems).toEqual(["the judge opencode-x cannot run here: Studio cannot run opencode models"]);
   });
 });

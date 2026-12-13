@@ -30,7 +30,7 @@ export const experimentSchema = z.strictObject({
   replicates: z.number(),
   parallel: z.number(),
   budget_usd: z.number(),
-  judge: z.strictObject({ model: z.string().min(1) }),
+  judge: z.strictObject({ model: z.string().min(1), effort: z.string().optional() }).optional(),
   ranking: z.looseObject({}).optional(),
 });
 

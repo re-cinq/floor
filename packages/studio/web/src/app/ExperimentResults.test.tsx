@@ -8,7 +8,7 @@ import ExperimentResults from "./ExperimentResults";
 import { EXPERIMENTS_COLLECTION } from "./experiments-acceptance.fixtures";
 
 const COLLECTION = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
-const OLDER: Results = { current: "v2", shown: "v1", versions: [{ version: "v1", cells: 0, latest_at: "2026-12-12T00:00:00.000Z" }], cells: [] };
+const OLDER: Results = { current: "v2", shown: "v1", versions: [{ version: "v1", cells: 0, latest_at: "2026-12-12T00:00:00.000Z" }], cells: [], judge_cost_usd: 0 };
 const CELL = { task: "t-1", arm: "claude-haiku-5-5", permission: "acceptEdits" as const, fingerprint: { station_version: "v1", prompt_sha256: "", model: "", cli_version: "", start_sha: "" }, produced: [], exit_code: 0, wall_ms: 1000, started_at: "2026-12-12T00:00:00.000Z" };
 
 afterEach(() => window.history.replaceState(null, "", "#"));
@@ -83,8 +83,8 @@ describe("ExperimentResults", () => {
     const rows = (await screen.findAllByRole("row")).slice(1);
 
     expect(rows.map((row) => within(row).getAllByRole("cell").map(({ textContent }) => textContent))).toEqual([
-      ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not scored: setup failed", "–", "not stated", "1.0s"],
-      ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "–", "–", "not stated", "1.0s"],
+      ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not scored: setup failed", "–", "not stated", "1.0s", "–"],
+      ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "–", "–", "not stated", "1.0s", "–"],
     ]);
   });
 

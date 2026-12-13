@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
+import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio.fixtures";
 import { closeStudios, openPage } from "./app-page.fixtures";
 import { cleanScratchRepos, createGitSubjectRepo, EXPERIMENTS_COLLECTION, writeExperimentFile } from "./experiments-acceptance.fixtures";
 
+const scratches: string[] = [];
+
 afterEach(async () => {
   await closeStudios();
+  for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
   cleanScratchRepos();
 });
 
@@ -18,7 +21,10 @@ async function openWithExperiments(build: (dir: string, repo: { repoPath: string
   const repo = createGitSubjectRepo();
 
   build(dir, repo);
-  await openPage(EXPERIMENTS_COLLECTION, { dir });
+  const { scratch, runEnv } = fakeClaudeScratch("floor-experiments-cli-", "#!/bin/sh\nexit 0\n");
+
+  scratches.push(scratch);
+  await openPage(EXPERIMENTS_COLLECTION, { dir, runEnv });
 
   return { dir, ...repo };
 }

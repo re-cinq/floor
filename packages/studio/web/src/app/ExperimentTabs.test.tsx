@@ -10,7 +10,7 @@ import { EXPERIMENTS_COLLECTION } from "./experiments-acceptance.fixtures";
 
 const PLAN = { id: "alpha", count: 1, cells: [{ task: "t-1", arm: "claude-haiku-5-5", replicate: 1 }], estimate: { waves: 1, maxCostUsd: 1, unpriced: [] } };
 
-const resultsOf = (shown: string, cells: CellResult[]) => ({ current: "v1", shown, versions: [{ version: shown, cells: cells.length, latest_at: "2026-12-12T00:00:00.000Z" }], cells });
+const resultsOf = (shown: string, cells: CellResult[]) => ({ current: "v1", shown, versions: [{ version: shown, cells: cells.length, latest_at: "2026-12-12T00:00:00.000Z" }], cells, judge_cost_usd: 0 });
 
 async function renderTabs(stored: CellResult[] = [], runExperimentCell: StudioConnection["runExperimentCell"] = () => new Promise(() => undefined), shown = "v1") {
   const studio = new StudioConnection({ socket: "ws://unused", token: "unused" });

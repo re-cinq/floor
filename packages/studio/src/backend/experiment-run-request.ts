@@ -9,6 +9,7 @@ import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
 import { checkoutOf, enforceCellsStartable, plannedCellFor, soundExperimentOf, startCell, type PlannedCell } from "./experiment-run-cell-request.js";
 import { storedCellOf } from "./experiment-results-request.js";
+import { storedJudgeOf } from "./experiments/judge-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { cancelRun } from "./run-cancel-request.js";
@@ -231,15 +232,16 @@ function progressFor(context: StudioContext, experiment: Experiment, version: st
 
     return { cell, stored, active: current?.active.get(nameOf(cell)) };
   });
-  const finished = cells.flatMap(({ stored }) => (stored ? [stored] : []));
-  const costs = finished.map(({ cost_usd: cost }) => cost);
+  const finished = cells.flatMap(({ cell, stored }) => (stored ? [{ stored, judge: storedJudgeOf(cellFolderOf(context.collectionDir, experiment.id, version, cell)) }] : []));
+  const costs = finished.map(({ stored }) => stored.cost_usd);
+  const judgeCost = finished.reduce((sum, { judge }) => sum + (judge?.cost_usd ?? 0), 0);
 
   return {
     experiment_id: experiment.id,
     state: current?.state ?? "idle",
     version,
     cells: cells.map(({ cell, stored, active }) => cellProgressOf(cell, stored, active)),
-    spent_usd: costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0),
+    spent_usd: costs.reduce<number>((sum, cost) => sum + (cost ?? 0), judgeCost),
     uncosted: costs.filter((cost) => cost === undefined).length,
   };
 }

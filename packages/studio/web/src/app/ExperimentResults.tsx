@@ -19,7 +19,8 @@ interface ResultsStamp {
 /** What the experiment's cells came to, of one version of its station, with the means to look at another. */
 export default function ExperimentResults({ studio, experimentId, stamp }: { studio: StudioConnection; experimentId: string; stamp: ResultsStamp }) {
   const [version, setVersion] = useState(() => parseFragment(window.location.hash).version);
-  const { results, refusal } = useStoredVersion(studio, experimentId, version, stamp);
+  const [rejudged, setRejudged] = useState(0);
+  const { results, refusal } = useStoredVersion(studio, experimentId, version, { ...stamp, rejudged });
   const { station, expected } = useAsked(studio, experimentId, stamp.saves);
 
   if (refusal) return <p role="alert">{refusal}</p>;
@@ -41,23 +42,38 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
         </select>
       </label>
       {results.shown !== results.current && <p>These results are for an older version of {station}. The station has changed since.</p>}
-      <CellsTable cells={results.cells} expected={expected} />
+      <CellsTable cells={results.cells} expected={expected} studio={studio} experimentId={experimentId} onJudged={() => setRejudged((count) => count + 1)} />
+      <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>
     </div>
   );
 }
 
 const labelOf = ({ version, cells, latest_at: latest }: Results["versions"][number], current: string) => `${version} · ${cells} cells · ${new Date(latest).toLocaleDateString()}${version === current ? " (current)" : ""}`;
 
-function CellsTable({ cells, expected }: { cells: CellResult[]; expected: Expected }) {
+interface TableProps {
+  cells: CellResult[];
+  expected: Expected;
+  studio: StudioConnection;
+  experimentId: string;
+  onJudged: () => void;
+}
+
+const keyOf = (cell: CellResult) => `${cell.task}/${cell.arm}/${cell.replicate}`;
+
+function CellsTable({ cells, expected, studio, experimentId, onJudged }: TableProps) {
+  const [opened, setOpened] = useState<string>();
+  const openedCell = cells.find((cell) => keyOf(cell) === opened);
+
   return (
-    <table className={styles.cells}>
-      <thead>
-        <tr><th>Task</th><th>Model</th><th>Replicate</th><th>Outcome</th><th>Files</th><th>Acceptance</th><th>Checks</th><th>Cost</th><th>Time</th></tr>
-      </thead>
+    <>
+      <table className={styles.cells}>
+        <thead>
+          <tr><th>Task</th><th>Model</th><th>Replicate</th><th>Outcome</th><th>Files</th><th>Acceptance</th><th>Checks</th><th>Cost</th><th>Time</th><th>Judge</th></tr>
+        </thead>
       <tbody>
         {cells.map((cell) => (
-          <tr key={`${cell.task}/${cell.arm}/${cell.replicate}`}>
-            <td>{cell.task}</td>
+          <tr key={keyOf(cell)}>
+            <td><button type="button" className={styles.state} onClick={() => setOpened(keyOf(cell))}>{cell.task}</button></td>
             <td>{cell.arm}</td>
             <td>{cell.replicate}</td>
             <td>{outcomeOf(cell, expected[cell.task])}</td>
@@ -66,10 +82,50 @@ function CellsTable({ cells, expected }: { cells: CellResult[]; expected: Expect
             <td>{checksOf(cell)}</td>
             <td>{cell.cost_usd === undefined ? "not stated" : `$${cell.cost_usd.toFixed(2)}`}</td>
             <td>{(cell.wall_ms / MS_PER_SECOND).toFixed(1)}s</td>
+            <td>{judgeOf(cell)}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+      {openedCell && <JudgeDetail cell={openedCell} studio={studio} experimentId={experimentId} onJudged={onJudged} />}
+    </>
+  );
+}
+
+const GRADES = ["correctness", "completeness", "closeness"] as const;
+
+/** The mean of the grades the judge stated to one decimal, `error`, or a dash when nothing was judged. */
+function judgeOf({ judge }: CellResult): string {
+  if (!judge) return "–";
+  if ("error" in judge) return "error";
+  const stated = GRADES.flatMap((grade) => judge[grade] ?? []);
+
+  return (stated.reduce((sum, grade) => sum + grade, 0) / stated.length).toFixed(1);
+}
+
+/** What the judge said of the opened cell, with the means to ask again after an error. */
+function JudgeDetail({ cell, studio, experimentId, onJudged }: { cell: CellResult; studio: StudioConnection; experimentId: string; onJudged: () => void }) {
+  const { judge } = cell;
+  const again = () => void studio.judgeExperimentCell(experimentId, { task: cell.task, arm: cell.arm, replicate: cell.replicate }).then(onJudged, () => undefined);
+
+  if (!judge) return <p>{cell.task} was not judged.</p>;
+
+  return (
+    <section>
+      <h3>Judge of {cell.task}</h3>
+      {"error" in judge ? (
+        <>
+          <p>{judge.error}</p>
+          <button type="button" onClick={again}>Judge again</button>
+        </>
+      ) : (
+        <>
+          {GRADES.map((grade) => judge[grade] !== undefined && <p key={grade}>{grade}: {judge[grade]}</p>)}
+          <p>{judge.rationale}</p>
+        </>
+      )}
+      {judge.cost_usd !== undefined && <p>Judge cost: ${judge.cost_usd.toFixed(2)}</p>}
+    </section>
   );
 }
 
@@ -111,7 +167,7 @@ function checksOf({ checks }: CellResult): string {
   return `${ran.filter((check) => check.passed).length} of ${ran.length}`;
 }
 
-function useStoredVersion(studio: StudioConnection, experimentId: string, version: string | undefined, { collection, saves, cells }: ResultsStamp) {
+function useStoredVersion(studio: StudioConnection, experimentId: string, version: string | undefined, { collection, saves, cells, rejudged }: ResultsStamp & { rejudged: number }) {
   const [read, setRead] = useState<{ results?: Results; refusal?: string }>({});
 
   useEffect(() => {
@@ -125,7 +181,7 @@ function useStoredVersion(studio: StudioConnection, experimentId: string, versio
     return () => {
       current = false;
     };
-  }, [studio, experimentId, version, collection, saves, cells]);
+  }, [studio, experimentId, version, collection, saves, cells, rejudged]);
 
   return read;
 }

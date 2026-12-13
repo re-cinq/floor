@@ -203,6 +203,8 @@ export class StudioConnection {
   experimentProgress(experimentId: string) { return this.ask("experiment.progress", { experiment_id: experimentId }); }
   /** Hands every progress push to the listener until the returned function is called. */
   onExperimentProgress(listener: ExperimentProgressListener): () => void { return this.progressListeners.subscribe(listener); }
+  /** Asks for a judge's grades of one finished cell again. */
+  judgeExperimentCell(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.judge_cell", { experiment_id: experimentId, ...cell }); }
   /** Hands every experiment cell that finishes to the listener until the returned function is called. */
   onExperimentCell(listener: ExperimentCellListener): () => void { return this.cellListeners.subscribe(listener); }
 

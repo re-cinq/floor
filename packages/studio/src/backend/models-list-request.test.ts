@@ -33,7 +33,7 @@ function packWithArms(arms: unknown[]): string {
   git("init", "-q");
   git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "init");
   const task = { id: "t-1", start_sha: git("rev-parse", "HEAD"), needs: { ticket: { value: "t-1" } } };
-  const experiment = { id: "alpha", line: "flow", station: "work", runs_on: "local", subject: { repo, checks: [] }, tasks: [task], arms, replicates: 1, parallel: 1, budget_usd: 10, judge: { model: "opus" } };
+  const experiment = { id: "alpha", line: "flow", station: "work", runs_on: "local", subject: { repo, checks: [] }, tasks: [task], arms, replicates: 1, parallel: 1, budget_usd: 10 };
 
   const pack = scratchFolder("models-plan-");
 

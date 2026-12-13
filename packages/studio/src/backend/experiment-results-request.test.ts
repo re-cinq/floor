@@ -58,6 +58,7 @@ describe("experiment.results", () => {
         { version: OLDER, cells: 1, latest_at: old.started_at },
       ],
       cells: [now],
+      judge_cost_usd: 0,
     });
   });
 });
