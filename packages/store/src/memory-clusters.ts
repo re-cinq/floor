@@ -2,6 +2,7 @@
 
 import { definitionHash, enforce } from "@re-cinq/floor-assembly-lines";
 import {
+  AGENT_DEFINITION_CHANGED,
   changedEvent,
   clusterTag,
   pendingChangeIds,
@@ -80,6 +81,24 @@ export class MemoryClusterStore implements ClusterRegistry {
     const found = this.deps.state.clusters.find((cluster) => cluster.tokenHash === tokenHash);
 
     return found ? { id: found.id, tags: [...found.tags] } : null;
+  }
+
+  async remove(id: string): Promise<boolean> {
+    const { state, eventState } = this.deps;
+    const ownTag = clusterTag(id);
+
+    for (const event of eventState.events.filter((candidate) => candidate.name === AGENT_DEFINITION_CHANGED && candidate.tags.length === 1 && candidate.tags[0] === ownTag)) {
+      if (event.ackedAt === null && event.deadAt === null && event.droppedAt === null) {
+        event.droppedAt = this.deps.now();
+        event.dedupeKey = null;
+      }
+    }
+    state.holdings = state.holdings.filter((holding) => holding.clusterId !== id);
+    const before = state.clusters.length;
+
+    state.clusters = state.clusters.filter((cluster) => cluster.id !== id);
+
+    return state.clusters.length < before;
   }
 
   async putAgentDefinition(id: string, body: unknown, createdBy?: string): Promise<PutResult> {

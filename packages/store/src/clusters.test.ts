@@ -380,3 +380,24 @@ describeOnEachStore("changed events", (harness) => {
     expect([byWest.length, byEast.length]).toEqual([0, 1]);
   });
 }, needs);
+
+describeOnEachStore("ClusterStore.remove", (harness) => {
+  it("removes the cluster with its token, holdings and pending changed events, and answers whether it existed", async () => {
+    const clusters = harness.clusters();
+
+    await clusters.create("east", [], "east-hash");
+    await clusters.register("west", []);
+    await clusters.putAgentDefinition("reviewer", reviewer);
+    await clusters.recordHolding("east", "reviewer", reviewer);
+
+    const removed = await clusters.remove("east");
+    const removedAgain = await clusters.remove("east");
+    const { hash } = await clusters.putAgentDefinition("reviewer", reviewerReworded);
+
+    expect({ removed, removedAgain }).toEqual({ removed: true, removedAgain: false }); // lore:validates specs/clusters#remove
+    expect(await clusters.byTokenHash("east-hash")).toBeNull();
+    expect(await clusters.holdings("reviewer")).toEqual([]);
+    expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:west"], payload: { id: "reviewer", hash } }]);
+    expect(Object.keys(await clusters.presence())).toEqual(["reviewer"]);
+  });
+}, needs);

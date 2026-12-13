@@ -62,6 +62,8 @@ export interface ClusterRegistry {
   /** Creates a cluster before it is ever seen, known by the SHA-256 of its token; false when the id exists. */
   create(id: string, tags: string[], tokenHash: string): Promise<boolean>;
   byTokenHash(tokenHash: string): Promise<ClusterIdentity | null>;
+  /** Deletes a cluster with its holdings and its unsettled changed events; false when no such cluster. */
+  remove(id: string): Promise<boolean>;
   putAgentDefinition(id: string, body: unknown, createdBy?: string): Promise<PutResult>;
   recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding>;
   holdings(definitionId: string): Promise<ClusterHoldingRow[]>;
@@ -152,6 +154,19 @@ export class ClusterStore implements ClusterRegistry {
     const { rows } = await this.deps.pool.query(`select id, tags from clusters where token_hash = $1`, [tokenHash]);
 
     return rows[0] ? { id: rows[0].id, tags: rows[0].tags } : null;
+  }
+
+  async remove(id: string): Promise<boolean> {
+    return withTransaction(this.deps.pool, async (client) => {
+      await client.query(
+        `update events set dropped_at = $3, dedupe_key = null
+         where name = $1 and tags = array[$2]::text[] and acked_at is null and dead_at is null and dropped_at is null`,
+        [AGENT_DEFINITION_CHANGED, clusterTag(id), this.now()],
+      );
+      const { rowCount } = await client.query(`delete from clusters where id = $1`, [id]);
+
+      return rowCount === 1;
+    });
   }
 
   /** Registers or refreshes a cluster, and queues every agent definition whose latest version it does not hold, unless one is already on its way. */
