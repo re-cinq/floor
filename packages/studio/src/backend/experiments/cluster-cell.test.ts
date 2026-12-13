@@ -45,9 +45,9 @@ describe("startClusterCell", () => {
       overlay: clusterOverlayOf(narrowed, experiment, { model: "claude-haiku-5-5" }, "east"),
       lineId: "experiment--alpha--work",
       asked: {
-        ticket: { kind: "file", ref: ticket },
-        repo: { kind: "git", ref: "github.com/acme/widgets@main", sha: START_SHA },
-        experiment_branch: { kind: "value", ref: "experiments/alpha/v/t-1/claude-haiku-5-5/rep-1" },
+        ticket: { kind: "file", ref: ticket, by: "studio" },
+        repo: { kind: "git", ref: "github.com/acme/widgets@main", sha: START_SHA, by: "studio" },
+        experiment_branch: { kind: "value", ref: "experiments/alpha/v/t-1/claude-haiku-5-5/rep-1", by: "studio" },
       },
       cell: { task: "t-1", arm: "claude-haiku-5-5", replicate: 1, permission: "bypass" },
       fingerprint: { station_version: "v", model: "claude-haiku-5-5", start_sha: START_SHA },

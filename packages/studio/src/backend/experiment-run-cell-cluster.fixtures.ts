@@ -129,7 +129,7 @@ export async function openStudioAgainstFloor(
   const dir = collectionOnDisk(files);
 
   scratches.push(dir);
-  const studio = await startedStudio({ dir, floor: null });
+  const studio = await startedStudio({ dir });
 
   return { dir, client: await openClient(studio.url, { token: studio.token }), floorRig };
 }
@@ -176,14 +176,15 @@ export async function claimNextVisit(floorClient: FloorClient, clusterId = CLUST
 
   while (Date.now() < deadline) {
     const claimed = await floorClient.events.claim({ tags: ["kind:agent", `cluster:${clusterId}`], limit: 1 });
-    const event = claimed.find(({ name }) => name === "station_run.dispatched");
+    const event = claimed.find(({ name }) => name === "station_run.dispatch");
 
     if (event) {
-      const payload = event.payload as { visitId: string };
+      const { visitId } = event.payload as { visitId: string };
+      const visit = await floorClient.stationRuns.get(visitId);
 
       await floorClient.events.ack(event.id);
 
-      return { eventId: event.id, runId: event.runId ?? "", visitId: payload.visitId };
+      return { eventId: event.id, runId: visit?.runId ?? "", visitId };
     }
 
     await new Promise((resolve) => setTimeout(resolve, CLAIM_POLL_MS));
@@ -239,7 +240,7 @@ export async function getRun(floorClient: FloorClient, runId: string): Promise<R
 }
 
 export async function listRuns(floorUrl: string): Promise<RunView[]> {
-  return (await createFloorClient({ url: floorUrl, token: serviceToken(SERVICE_TOKEN) }).runs.list()).items;
+  return (await createFloorClient({ url: floorUrl, token: serviceToken(SERVICE_TOKEN) }).runs.list({})).items;
 }
 
 export async function runCellRequest(

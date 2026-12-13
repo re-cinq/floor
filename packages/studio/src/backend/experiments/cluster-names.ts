@@ -35,7 +35,7 @@ async function refusesBranch(experiment: Experiment, arm: Experiment["arms"][num
   const branch = `experiments/${experiment.id}/version/task/${armKeyOf(arm)}/rep-1`;
 
   try {
-    await run("git", ["check-ref-format", "--branch", branch]);
+    await run("git", ["check-ref-format", branch]);
 
     return false;
   } catch (error) {

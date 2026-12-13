@@ -45,13 +45,13 @@ async function storeClusterCell(client: FloorClient, start: ClusterCellStart, ru
   await watch.ended;
   const [visit] = await client.stationRuns.list({ run: runId });
 
-  enforce(visit?.report, `run ${runId} ended without a report`);
+  enforce(visit.report, `run ${runId} ended without a report`);
   const records = await recordsOf(client, visit.id);
   const calls = records.filter(({ kind }) => kind === "llm_call").map(({ body }) => body as LlmCall);
   const { report } = visit;
   const { agents } = start.overlay;
   const [agent] = [...agents.values()];
-  const prompt = agent?.settings.prompt ?? "";
+  const prompt = agent.settings.prompt;
   const result: CellResult = {
     ...start.cell,
     fingerprint: { ...start.fingerprint, prompt_sha256: createHash("sha256").update(prompt).digest("hex"), cli_version: `cluster:${start.clusterId}` },

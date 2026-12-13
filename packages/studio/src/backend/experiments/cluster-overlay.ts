@@ -47,10 +47,18 @@ interface Station {
 }
 
 function oneNodePipeline(pipeline: Pipeline, experiment: Experiment, { node, station, body, args }: Station): Pipeline {
-  const needs: NeedSpec[] = [...body.needs.map((need) => (need.kind === "git" && args[need.name]?.subject ? { ...need, access: "write" as const } : need)), { name: BRANCH_NEED, kind: "value" }];
+  const needs: NeedSpec[] = [...body.needs.map((need) => (need.kind === "git" && args[need.name].subject ? { ...need, access: "write" as const } : need)), { name: BRANCH_NEED, kind: "value" }];
   const lineArgs = Object.fromEntries([...body.needs.map(({ name }) => [name, args[name]]), [BRANCH_NEED, { kind: "value" }]]);
   const edges: LineEdge[] = body.outcomes.map((on) => ({ from: node, to: on === SUCCESS ? DONE : FAILED, on }));
-  const lineBody: LineBody = { entry: node, exit: DONE, fail: FAILED, args: lineArgs, nodes: [{ id: node, station }, { id: DONE }, { id: FAILED }], edges };
+  const failing = edges.some(({ to }) => to === FAILED);
+  const lineBody: LineBody = {
+    entry: node,
+    exit: DONE,
+    ...(failing ? { fail: FAILED } : {}),
+    args: lineArgs,
+    nodes: [{ id: node, station }, { id: DONE }, ...(failing ? [{ id: FAILED }] : [])],
+    edges,
+  };
 
   return {
     ...pipeline,
