@@ -6,7 +6,7 @@ import { cellResultSchema, type CellResult, type Request } from "../protocol.js"
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
-import { refreshSummary } from "./experiment-results-request.js";
+import { pushScoredCell } from "./experiment-results-request.js";
 import { cellCheckoutFolderOf, cellRunFolderOf } from "./experiments/cell-checkout.js";
 import { cellsRootOf } from "./experiments/cells-root.js";
 import { isJudged, judgeCellOf, storedJudgeOf } from "./experiments/judge-cell.js";
@@ -35,10 +35,7 @@ export const experimentJudgeCellHandler: Handler<ExperimentJudgeCellRequest> = {
     enforce(stored !== undefined && "error" in stored, `${name} has no judge error to try again`);
 
     void judgedCellOf(context, { experiment, cell, version }).then(
-      async (judged) => {
-        await refreshSummary(context, id);
-        context.broadcast({ type: "experiment.cell", experiment_id: id, cell: judged });
-      },
+      async (judged) => pushScoredCell(context, id, judged),
       (cause: Error) => context.warn(`the judge of ${name} failed: ${cause.message}`),
     );
 

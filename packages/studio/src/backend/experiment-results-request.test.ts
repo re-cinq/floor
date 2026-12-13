@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -81,6 +81,19 @@ describe("experiment.results", () => {
       olderVersion: OLDER,
       olderArms: ["claude-haiku-5-5"],
     });
+  });
+});
+
+describe("experiment.results and summary.json", () => {
+  it("writes summary.json for the current version when it is missing, holding the summary it answers", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "experiment-results-"));
+    const { repo, startSha } = createSubjectRepo([]);
+
+    writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha));
+    storeCell(dir, cellOf(CURRENT, "claude-haiku-5-5", "2026-02-01T00:00:00Z"));
+    const { summary } = await experimentResultsHandler.handle({ ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: dir }, { id: "r1", type: "experiment.results", experiment_id: "alpha" });
+
+    expect(JSON.parse(readFileSync(join(dir, "experiments", "alpha", "summary.json"), "utf8"))).toEqual(summary);
   });
 });
 

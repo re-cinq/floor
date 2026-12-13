@@ -40,8 +40,14 @@ function writeSummary(context: StudioContext, id: string, summary: Summary): voi
   writeFileSync(join(context.collectionDir, "experiments", id, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
 }
 
+/** Rewrites `summary.json`, then pushes the cell; a summary that cannot be written is warned of and never holds the cell back. */
+export async function pushScoredCell(context: StudioContext, id: string, cell: CellResult): Promise<void> {
+  await refreshSummary(context, id).catch((cause: Error) => context.warn(`the summary of ${id} was not written: ${cause.message}`));
+  context.broadcast({ type: "experiment.cell", experiment_id: id, cell });
+}
+
 /** Rewrites `summary.json` when a cell of the version now finished or was scored; an older version's cell leaves it alone. */
-export async function refreshSummary(context: StudioContext, id: string): Promise<void> {
+async function refreshSummary(context: StudioContext, id: string): Promise<void> {
   const { current, shown, summary } = await experimentResultsOf(context, id);
 
   if (shown === current) writeSummary(context, id, summary);
@@ -72,7 +78,7 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
 /** Scores in the background each done cell of the version now that Studio stopped before scoring, and pushes it once it is. */
 function scoreLeftOvers(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): void {
   const place = { ...experimentPlaceOf(context, experiment), version };
-  const push = (cell: CellResult) => context.broadcast({ type: "experiment.cell", experiment_id: experiment.id, cell });
+  const push = (cell: CellResult) => void pushScoredCell(context, experiment.id, cell);
 
   for (const cell of cells) {
     const resultFolder = cellFolderOf(context.collectionDir, experiment.id, version, cell);

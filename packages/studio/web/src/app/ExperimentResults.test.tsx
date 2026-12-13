@@ -89,6 +89,36 @@ describe("ExperimentResults", () => {
     ]);
   });
 
+  it("reads 0 · 2 errors and a dash in Worked for an arm with no finished cell, and a dash in Cost per working result for a priced arm where nothing worked", async () => {
+    const spread = (value: number) => ({ p25: value, median: value, p75: value });
+    const arm = { judge_mean: null, success_rate: 0, quality: 0, working: 0, cost_per_working_usd: null, score: 0 };
+    render(
+      resultsOn(
+        studioOf({
+          experimentResults: () =>
+            Promise.resolve({
+              ...OLDER,
+              summary: {
+                ...OLDER.summary,
+                arms: [
+                  { ...arm, arm: "claude-sonnet-5-5", cells: 2, errors: 0, cost_usd: spread(0.1), wall_ms: spread(1000), few: false, rank: 1 },
+                  { ...arm, arm: "claude-haiku-5-5", cells: 0, errors: 2, cost_usd: null, wall_ms: spread(0), few: true, rank: 2 },
+                ],
+              },
+            }),
+          readExperiment: () => Promise.resolve({ experiment: { station: "draft" } }),
+        }),
+      ),
+    );
+    const rankingTable = (await screen.findAllByRole("table"))[0] as HTMLElement;
+    const rows = within(rankingTable).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map(({ textContent }) => textContent));
+
+    expect(rows.map((row) => [row[2], row[3], row[7]])).toEqual([
+      ["2", "0%", "–"],
+      ["0 · 2 errors", "–", "unpriced"],
+    ]);
+  });
+
   it("says expected another outcome when the cell missed one its task no longer names", async () => {
     render(
       resultsOn(

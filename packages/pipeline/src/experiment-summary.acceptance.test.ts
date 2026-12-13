@@ -282,6 +282,23 @@ describe("summaryOf and ranking acceptance", () => {
   });
 });
 
+describe("summaryOf weighs quality by the file's shares", () => {
+  it("gives quality 0.75 for a success rate of 0.5 and a judge mean of 5 under shares success 0.5, judge 0.5, and 1 when a negative success share counts as 0", () => {
+    const cells = [
+      doneCell({ task: "t-1", arm: "arm-quality", replicate: 1, outcomeMatches: true, judgeGrade: 5 }),
+      doneCell({ task: "t-1", arm: "arm-quality", replicate: 2, outcomeMatches: false, judgeGrade: 5 }),
+    ];
+
+    const qualityUnder = (quality: { success: number; judge: number }) => {
+      const [arm] = summaryOf(experimentOf({ ranking: { quality } }), cells).arms;
+
+      return arm.quality;
+    };
+
+    expect({ even: qualityUnder({ success: 0.5, judge: 0.5 }), negative: qualityUnder({ success: -1, judge: 1 }) }).toEqual({ even: 0.75, negative: 1 });
+  });
+});
+
 describe("summaryOf refuses to count what a score said no to or could not say", () => {
   it("counts a cell whose checks setup failed as not working, though it ran no check", () => {
     const setupFailed = { ...doneCell({ task: "t-1", arm: "arm-quality", replicate: 1 }), checks: { setup: { passed: false, tail: "", wall_ms: 10 }, checks: [] } };
