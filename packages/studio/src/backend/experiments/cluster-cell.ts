@@ -14,6 +14,9 @@ const RECORD_KINDS: RecordKind[] = ["log", "turn", "llm_call"];
 const RECORDS_PER_PAGE = 500;
 const CLAIM_LIMIT_MS = 600_000;
 const CLAIM_LIMIT_TEXT = "10 minutes";
+const UNREACHABLE_LIMIT_MS = 120_000;
+const UNREACHABLE_LIMIT_TEXT = "2 minutes";
+const PROBE_MS = 5_000;
 
 /** One cell to run on a cluster: what to apply, what to start the run with, and where its results go. */
 export interface ClusterCellStart {
@@ -29,6 +32,8 @@ export interface ClusterCellStart {
   resultFolder: string;
   /** Asked once the run has ended: true when the results are to be dropped, as when the experiment was cancelled. */
   abandoned?: () => boolean;
+  /** How long the floor may stay unreachable once the run has started, and how often it is probed; two minutes and five seconds when left out. */
+  unreachable?: { limitMs: number; probeMs: number };
 }
 
 /** A cell started on its floor: its run, a way to cancel it, and `stored`, which settles with the cell written, or with nothing when the results were dropped. */
@@ -91,14 +96,59 @@ function repoOf(asked: Record<string, Item>): string | undefined {
 async function storeClusterCell(client: FloorClient, start: ClusterCellStart, runId: string): Promise<CellResult | undefined> {
   const startedAt = new Date();
   const watch = client.runs.watch(runId);
+  const gone = floorGone(client, runId, start.unreachable ?? { limitMs: UNREACHABLE_LIMIT_MS, probeMs: PROBE_MS });
 
   try {
-    return await settled(client, watch, start, { runId, startedAt });
-  } catch (cause) {
-    return start.abandoned?.() ? undefined : writeClusterError(start, `floor ${start.floorName} failed while the cell ran: ${messageOf(cause)}`, startedAt);
+    const done = await Promise.race([settled(client, watch, start, { runId, startedAt }).catch((cause: unknown) => ({ failed: cause })), gone.lost]);
+
+    return isDropped(done, start) ? undefined : resultOf(done, start, startedAt);
   } finally {
+    gone.stop();
     watch.stop();
   }
+}
+
+function isDropped(done: unknown, start: ClusterCellStart): boolean {
+  return (done === "lost" || isFailure(done)) && start.abandoned?.() === true;
+}
+
+function resultOf(done: CellResult | undefined | "lost" | { failed: unknown }, start: ClusterCellStart, startedAt: Date): CellResult | undefined {
+  if (done === "lost") return writeClusterError(start, `floor ${start.floorName} could not be reached for ${UNREACHABLE_LIMIT_TEXT} while the cell ran`, startedAt);
+
+  return isFailure(done) ? writeClusterError(start, `floor ${start.floorName} failed while the cell ran: ${messageOf(done.failed)}`, startedAt) : done;
+}
+
+function isFailure(value: unknown): value is { failed: unknown } {
+  return typeof value === "object" && value !== null && "failed" in value;
+}
+
+/** Probes the run; `lost` settles once every probe has failed for the whole limit. */
+function floorGone(client: FloorClient, runId: string, { limitMs, probeMs }: { limitMs: number; probeMs: number }): { lost: Promise<"lost">; stop: () => void } {
+  const state: { timer?: NodeJS.Timeout; stopped: boolean; since?: number } = { stopped: false };
+  const lost = new Promise<"lost">((resolve) => {
+    const probe = async (): Promise<void> => {
+      const { runs } = client;
+      const reached = await runs.get(runId).then(
+        () => true,
+        () => false,
+      );
+
+      if (state.stopped) return;
+      state.since = reached ? undefined : (state.since ?? Date.now());
+      if (state.since !== undefined && Date.now() - state.since >= limitMs) return resolve("lost");
+      state.timer = setTimeout(() => void probe(), probeMs);
+    };
+
+    state.timer = setTimeout(() => void probe(), probeMs);
+  });
+
+  return {
+    lost,
+    stop: () => {
+      state.stopped = true;
+      clearTimeout(state.timer);
+    },
+  };
 }
 
 async function settled(client: FloorClient, watch: RunWatch, start: ClusterCellStart, { runId, startedAt }: { runId: string; startedAt: Date }): Promise<CellResult | undefined> {

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { CollectionOverlay, Experiment } from "@re-cinq/floor-pipeline";
 import { SERVICE_TOKEN, START_SHA, claimNextVisit, postVisitRecords, reportVisit, startMemoryClusterFloor } from "../experiment-run-cell-cluster.fixtures.js";
 import { clusterOverlayOf } from "./cluster-overlay.js";
-import { startClusterCell } from "./cluster-cell.js";
+import { startClusterCell, type ClusterCellStart } from "./cluster-cell.js";
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -26,6 +26,30 @@ const narrowed = {
     },
   ],
 } as unknown as Pick<CollectionOverlay, "agents" | "pipelines">;
+
+function startOf(url: string, folder: string): ClusterCellStart {
+  const ticket = join(folder, "ticket.md");
+
+  writeFileSync(ticket, "Fix it.");
+  const experiment = { id: "alpha", line: "flow", station: "work", arms: [] } as unknown as Experiment;
+
+  return {
+    floor: { url, token: SERVICE_TOKEN },
+    floorName: "prod",
+    clusterId: "east",
+    overlay: clusterOverlayOf(narrowed, experiment, { model: "claude-haiku-5-5" }, "east"),
+    lineId: "experiment--alpha--work",
+    asked: {
+      ticket: { kind: "file", ref: ticket, by: "studio" },
+      repo: { kind: "git", ref: "github.com/acme/widgets@main", sha: START_SHA, by: "studio" },
+      experiment_branch: { kind: "value", ref: "experiments/alpha/v/t-1/claude-haiku-5-5/rep-1", by: "studio" },
+    },
+    cell: { task: "t-1", arm: "claude-haiku-5-5", replicate: 1, permission: "bypass" },
+    fingerprint: { station_version: "v", model: "claude-haiku-5-5", start_sha: START_SHA },
+    resultFolder: join(folder, "cell"),
+    unreachable: { limitMs: 50, probeMs: 10 },
+  };
+}
 
 describe("startClusterCell", () => {
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
@@ -86,5 +110,20 @@ describe("startClusterCell", () => {
       runsOn: { floor: "prod", cluster: "east", run, visit: claimed.visitId },
       transcript: true,
     });
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#running-on-a-cluster
+  it("writes an error cell naming the floor when the floor stays unreachable after the run started", async () => {
+    const { client, url, floor } = await startMemoryClusterFloor(cleanups);
+    const folder = mkdtempSync(join(tmpdir(), "cluster-cell-gone-"));
+    const { stored } = await startClusterCell(startOf(url, folder));
+
+    await claimNextVisit(client);
+    await floor.stop();
+    await stored;
+    const cell = JSON.parse(readFileSync(join(folder, "cell", "cell.json"), "utf8")) as Record<string, unknown>;
+
+    expect({ state: cell.state, reason: cell.reason }).toEqual({ state: "error", reason: "floor prod could not be reached for 2 minutes while the cell ran" });
   });
 });

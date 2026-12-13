@@ -49,7 +49,7 @@
 - [x] Handle claim timeout (10 minutes), floor unreachable (2 minutes), refused start, and floor-side cancellation as `error` cells, and wire `experiment.cancel` to cancel the floor run with `experiment cancelled` without writing `cell.json`.
 - [x] Remove the `"running on a cluster is not built yet"` refusal in `experiment-run-cell-request.ts` and `experiment-run-request.ts`, apply `parallel` and `budget_usd` without local vendor lanes, enable Plan tab `Start`/`Run` buttons for cluster experiments, and update existing tests that previously asserted the #385 refusal/lock (`runs-on.acceptance.test.ts`, `runs-on-refusals.test.ts`, `experiment-run-cell-cluster.test.ts`, `App.runs-on.acceptance.test.tsx`).
 - [x] Update `packages/studio/README.md`, `docs/experiments.md` ("Running on a cluster"), and `docs/decisions.md` (recording that the agent copy carries the fixed push paragraph and `station_version` ignores it).
-- [ ] Report a floor that stays unreachable for 2 minutes after its run started as an `error` cell naming the floor.
+- [x] Report a floor that stays unreachable for 2 minutes after its run started as an `error` cell naming the floor.
 
 ## Out of scope
 
