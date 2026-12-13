@@ -23,7 +23,7 @@
 
 ## Facets
 
-- [ ] Replace `ranking: z.looseObject({}).optional()` in `packages/pipeline/src/experiment.ts` with the strict `ranking` schema (`weights` defaulting to `6, 2, 2` and `quality` defaulting to `0.7, 0.3`) and validate negative/all-zero weights and quality shares in `validateExperiment`.
+- [x] Replace `ranking: z.looseObject({}).optional()` in `packages/pipeline/src/experiment.ts` with the strict `ranking` schema (`weights` defaulting to `6, 2, 2` and `quality` defaulting to `0.7, 0.3`) and validate negative/all-zero weights and quality shares in `validateExperiment`.
 - [ ] Implement `summaryOf(experiment, cells)` in `packages/pipeline/src/experiment-summary.ts` and export it from `packages/pipeline/src/index.ts`.
 - [ ] Add `Summary` and `ArmSummary` schemas to `packages/studio/src/protocol.ts` and attach `summary` to `experimentResultsSchema`.
 - [ ] Write `experiments/<id>/summary.json` when a current-version cell finishes or is scored/judged, and return `summary` from `experiment.results` (writing `summary.json` when missing or older than a `cell.json` on the current version, never overwriting for an older version).

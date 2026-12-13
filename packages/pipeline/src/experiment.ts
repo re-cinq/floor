@@ -5,6 +5,15 @@ import { homedir } from "node:os";
 import { join, posix } from "node:path";
 import { z } from "zod";
 
+const QUALITY_WEIGHT = 6;
+const SUCCESS_SHARE = 0.7;
+const JUDGE_SHARE = 0.3;
+
+const rankingSchema = z.strictObject({
+  weights: z.strictObject({ quality: z.number().default(QUALITY_WEIGHT), cost: z.number().default(2), time: z.number().default(2) }).default({ quality: QUALITY_WEIGHT, cost: 2, time: 2 }),
+  quality: z.strictObject({ success: z.number().default(SUCCESS_SHARE), judge: z.number().default(JUDGE_SHARE) }).default({ success: SUCCESS_SHARE, judge: JUDGE_SHARE }),
+});
+
 export const experimentSchema = z.strictObject({
   id: z.string().min(1),
   line: z.string().min(1),
@@ -31,7 +40,7 @@ export const experimentSchema = z.strictObject({
   parallel: z.number(),
   budget_usd: z.number(),
   judge: z.strictObject({ model: z.string().min(1), effort: z.string().optional() }).optional(),
-  ranking: z.looseObject({}).optional(),
+  ranking: rankingSchema.optional(),
 });
 
 export type Experiment = z.infer<typeof experimentSchema>;
@@ -141,7 +150,19 @@ export function validateExperiment(experiment: Experiment, collection: Collectio
   const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
   const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
 
-  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...taskProblems, ...acceptanceProblemsOf(experiment)];
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...taskProblems, ...acceptanceProblemsOf(experiment), ...rankingProblemsOf(experiment.ranking)];
+}
+
+function rankingProblemsOf(ranking: Experiment["ranking"]): string[] {
+  if (!ranking) return [];
+
+  return [...shareProblemsOf(Object.values(ranking.weights), "weights"), ...shareProblemsOf(Object.values(ranking.quality), "quality shares")];
+}
+
+function shareProblemsOf(values: number[], name: string): string[] {
+  if (values.some((value) => value < 0)) return [`ranking ${name} must not be negative`];
+
+  return values.every((value) => value === 0) ? [`ranking ${name} must not all be 0`] : [];
 }
 
 function acceptanceProblemsOf({ tasks, subject }: Experiment): string[] {
