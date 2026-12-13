@@ -9,6 +9,7 @@ import { EXPERIMENTS_COLLECTION } from "./experiments-acceptance.fixtures";
 
 const COLLECTION = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
 const OLDER: Results = { current: "v2", shown: "v1", versions: [{ version: "v1", cells: 0, latest_at: "2026-12-12T00:00:00.000Z" }], cells: [] };
+const CELL = { task: "t-1", arm: "claude-haiku-5-5", permission: "acceptEdits" as const, fingerprint: { station_version: "v1", prompt_sha256: "", model: "", cli_version: "", start_sha: "" }, produced: [], exit_code: 0, wall_ms: 1000, started_at: "2026-12-12T00:00:00.000Z" };
 
 afterEach(() => window.history.replaceState(null, "", "#"));
 
@@ -64,8 +65,6 @@ describe("ExperimentResults", () => {
   });
 
   it("says in Files and Acceptance why a cell could not be scored, and in Outcome why a cell ended in an error", async () => {
-    const cell = { task: "t-1", arm: "claude-haiku-5-5", permission: "acceptEdits" as const, fingerprint: { station_version: "v1", prompt_sha256: "", model: "", cli_version: "", start_sha: "" }, produced: [], exit_code: 0, wall_ms: 1000, started_at: "2026-12-12T00:00:00.000Z" };
-
     render(
       resultsOn(
         studioOf({
@@ -73,8 +72,8 @@ describe("ExperimentResults", () => {
             Promise.resolve({
               ...OLDER,
               cells: [
-                { ...cell, replicate: 1, state: "done", outcome: "success", score_error: "not a git repository", acceptance_error: "setup failed" },
-                { ...cell, replicate: 2, state: "error", reason: "rate limit" },
+                { ...CELL, replicate: 1, state: "done", outcome: "success", score_error: "not a git repository", acceptance_error: "setup failed" },
+                { ...CELL, replicate: 2, state: "error", reason: "rate limit" },
               ],
             }),
           readExperiment: () => Promise.resolve({ experiment: { station: "draft" } }),
@@ -87,5 +86,18 @@ describe("ExperimentResults", () => {
       ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not scored: setup failed", "not stated", "1.0s"],
       ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "–", "not stated", "1.0s"],
     ]);
+  });
+
+  it("says expected another outcome when the cell missed one its task no longer names", async () => {
+    render(
+      resultsOn(
+        studioOf({
+          experimentResults: () => Promise.resolve({ ...OLDER, cells: [{ ...CELL, replicate: 1, state: "done", outcome: "success", outcome_matches: false }] }),
+          readExperiment: () => Promise.resolve({ experiment: { station: "draft", tasks: [{ id: "t-1" }] } }),
+        }),
+      ),
+    );
+
+    expect((await screen.findByRole("cell", { name: /success/ })).textContent).toBe("success, expected another outcome");
   });
 });
