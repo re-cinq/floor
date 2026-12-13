@@ -1,6 +1,6 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { enforce } from "@re-cinq/floor-assembly-lines";
@@ -14,6 +14,9 @@ import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { cellsRootOf } from "./experiments/cells-root.js";
 import { cellResultOf } from "./experiments/cell-result.js";
+import { homeExpanded } from "./expand-home.js";
+import { experimentPlaceOf } from "./experiments/experiment-place.js";
+import { acceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
 import { scoreCell } from "./experiments/score-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
@@ -136,7 +139,7 @@ async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ r
   const startedAt = new Date();
   const agent = await startAgentRun(context, await withCodexHome(previewed, cellCodexHomeOf(checkout), envOf(context)), { node: cell.experiment.station, folder });
 
-  return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt }) };
+  return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt, checkout }) };
 }
 
 /** The station as previewed, with a codex home of its own when codex runs it. */
@@ -155,6 +158,7 @@ interface StartedCell {
   previewed: PreviewedNode;
   cliVersion: string;
   startedAt: Date;
+  checkout: string;
 }
 
 async function storeCell(context: StudioContext, started: StartedCell): Promise<void> {
@@ -163,7 +167,7 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   const record = context.runs.get(agent.run);
   const lines = record?.lines ?? [];
   const { task, arm, replicate, permission } = cell;
-  const result = cellResultOf({
+  const ended = cellResultOf({
     cell: { task: task.id, arm: armKeyOf(arm), replicate, permission, fingerprint: fingerprintOf(started) },
     ending,
     lines,
@@ -172,17 +176,32 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
     startedAt: startedAt.toISOString(),
   });
 
-  writeCell(cell.resultFolder, result, lines);
-  const scored = await scoreCell(result, {
-    experiment: cell.experiment,
-    root: cellsRootOf(context.collectionDir),
-    experimentFolder: cell.experimentFolder,
-    resultFolder: cell.resultFolder,
-    version: cell.version,
-    env: envOf(context),
-  });
+  const result = ended.state === "done" ? { ...ended, ...(await scoresOf(context, started, ended.outcome)) } : ended;
 
-  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: scored });
+  writeCell(cell.resultFolder, result, lines);
+  const score = await acceptanceScoreOf(result, { ...experimentPlaceOf(context, cell.experiment), version: cell.version, resultFolder: cell.resultFolder });
+
+  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: { ...result, ...score } });
+}
+
+/** What a finished cell's change and its task say of it. A cell that cannot be scored, as when the agent broke its checkout, keeps its result and says why. */
+async function scoresOf(context: StudioContext, started: StartedCell, outcome: string | undefined): Promise<Pick<CellResult, "reference" | "outcome_matches" | "score_error">> {
+  const { expected_outcome: expected } = started.cell.task;
+  const scored = await referenceScoreOf(context, started).then(
+    (reference) => (reference === undefined ? {} : { reference }),
+    (cause: Error) => ({ score_error: cause.message.trim() }),
+  );
+
+  return { ...scored, ...(expected === undefined ? {} : { outcome_matches: outcome === expected }) };
+}
+
+/** Writes the patch and the reference of a finished cell; what the reference says, when the task has one. */
+async function referenceScoreOf(context: StudioContext, { cell, checkout }: StartedCell) {
+  const { experiment, task, resultFolder } = cell;
+
+  mkdirSync(resultFolder, { recursive: true });
+
+  return scoreCell({ checkout, startSha: task.start_sha, subjectRepo: homeExpanded(experiment.subject.repo), referenceSha: task.reference_sha, folder: resultFolder, env: envOf(context) });
 }
 
 function fingerprintOf({ cell, previewed, cliVersion }: StartedCell): CellResult["fingerprint"] {
@@ -222,11 +241,12 @@ async function cliVersionOf({ command: [program = ""] }: PreviewedNode["preview"
   return first.trim();
 }
 
-/** `cell.json` comes last and whole: a cell that has one is finished. */
+/** `cell.json` comes last and whole: a cell that has one is finished. An `acceptance.json` left by an earlier run of the cell says nothing of this one, and goes. */
 function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {
   const transcript = lines.filter(({ stream }) => stream === "stdout").map(({ text }) => `${text}\n`).join("");
 
   mkdirSync(folder, { recursive: true });
+  rmSync(join(folder, "acceptance.json"), { force: true });
   writeFileSync(join(folder, "transcript.jsonl"), transcript);
   writeFileSync(join(folder, "cell.json.tmp"), JSON.stringify(result, null, 2));
   renameSync(join(folder, "cell.json.tmp"), join(folder, "cell.json"));
@@ -239,5 +259,5 @@ function checkoutOf(context: StudioContext, { experiment, task, arm, replicate, 
 
   enforce(above === undefined, `${above} sits above the cells folder, and the agent would read it`);
 
-  return cellCheckoutOf({ ...place, startSha: task.start_sha, repo: experiment.subject.repo, setup: experiment.subject.setup, env: envOf(context) });
+  return cellCheckoutOf({ ...place, startSha: task.start_sha, repo: homeExpanded(experiment.subject.repo), setup: experiment.subject.setup, env: envOf(context) });
 }

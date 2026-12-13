@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gitIn, isolatedCellEnv, NEWLINE, sendRequest } from "./experiment-run-cell.fixtures.js";
+import { cellCollectionFiles, gitIn, isolatedCellEnv, NEWLINE, openExperimentStudio, sendRequest } from "./experiment-run-cell.fixtures.js";
 import { closeStartedStudios, type Client } from "./studio.fixtures.js";
 
 const EXPECTED_ANSWER = 42;
@@ -160,6 +160,14 @@ function claudeDriverCode(refSha: string, observationFile: string): string {
     `process.stdout.write(${JSON.stringify(`${resultLine}${NEWLINE}`)});`,
     "",
   ].join(NEWLINE);
+}
+
+/** A subject repository, the fake agent that works on it, and a studio open on a collection without experiments. */
+export async function openAcceptanceStudio(scratches: string[]) {
+  const subject = createAcceptanceRepo(scratches);
+  const env = createAcceptanceClaudeEnv(scratches, subject.refSha);
+
+  return { ...subject, env, ...(await openExperimentStudio(cellCollectionFiles(), env.runEnv, scratches)) };
 }
 
 export interface AcceptanceTaskSeed {

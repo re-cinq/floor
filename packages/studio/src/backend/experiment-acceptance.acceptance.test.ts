@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupAcceptance,
-  createAcceptanceClaudeEnv,
+  type createAcceptanceClaudeEnv,
   createAcceptanceRepo,
+  openAcceptanceStudio,
   readCellFile,
   runTaskCellAndWait,
   writeAcceptanceExperiment,
@@ -18,9 +19,7 @@ afterEach(() => cleanupAcceptance(scratches, () => vi.unstubAllEnvs()));
 
 describe("experiment acceptance red/green", () => {
   it("scores red-on-base/green-after as passed, unchanged tree as failed, forged acceptance file against reference_sha, task without acceptance without acceptance.json, keeps the acceptance file and reference_sha out of the cell checkout, and removes scoring copies", async () => {
-    const { repo, startSha, refSha } = createAcceptanceRepo(scratches);
-    const env = createAcceptanceClaudeEnv(scratches, refSha);
-    const { dir, client } = await openExperimentStudio(cellCollectionFiles(), env.runEnv, scratches);
+    const { repo, startSha, refSha, env, dir, client } = await openAcceptanceStudio(scratches);
 
     writeAcceptanceExperiment(dir, "alpha", {
       repo,
@@ -57,9 +56,7 @@ describe("experiment acceptance red/green", () => {
   });
 
   it("reuses baseline/<task>.json across cells of one task and check_tasks, re-runs when reference_sha changes, reports non-red tasks in check_tasks, and passes spaced filenames as one argument", async () => {
-    const { repo, startSha, refSha, secondRefSha } = createAcceptanceRepo(scratches);
-    const env = createAcceptanceClaudeEnv(scratches, refSha);
-    const { dir, client } = await openExperimentStudio(cellCollectionFiles(), env.runEnv, scratches);
+    const { repo, startSha, refSha, secondRefSha, env, dir, client } = await openAcceptanceStudio(scratches);
 
     writeAcceptanceExperiment(dir, "reuse", {
       repo,

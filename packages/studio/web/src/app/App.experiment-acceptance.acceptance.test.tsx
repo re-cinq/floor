@@ -16,8 +16,8 @@ afterEach(async () => {
   for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
-describe("App experiment Plan tab acceptance red/green", () => {
-  it("checks tasks for start-red warnings while keeping Run working, and shows passed, failed, task not valid, and – in the Acceptance column before and after reload", async () => {
+describe("App experiment acceptance red/green", () => {
+  it("checks tasks for start-red warnings while keeping Run working, and shows passed, failed, task not valid, and – in the Acceptance column of Results before and after reload", async () => {
     const { repo, startSha, refSha } = createAcceptanceRepo(scratches);
     const { runEnv, acceptanceCommand } = createAcceptanceClaudeEnv(scratches, refSha);
     const dir = collectionOnDisk(cellCollectionFiles());
@@ -36,7 +36,7 @@ describe("App experiment Plan tab acceptance red/green", () => {
 
     await openPage(cellCollectionFiles(), { dir, runEnv });
 
-    expect(await exercisePlanAcceptance()).toEqual({
+    expect(await exerciseAcceptance()).toEqual({
       columnHeader: "Acceptance",
       warning: expect.stringMatching(/task t-invalid is not valid: its acceptance tests already pass at the start/i),
       falseWarnings: [],
@@ -46,57 +46,56 @@ describe("App experiment Plan tab acceptance red/green", () => {
   });
 });
 
-async function exercisePlanAcceptance() {
-  const checked = await checkTasksAndHeader();
-  const beforeReload = {
-    pass: await runRowAndReadAcceptance("t-pass", "passed"),
-    fail: await runRowAndReadAcceptance("t-fail", "failed"),
-    invalid: await runRowAndReadAcceptance("t-invalid", "task not valid"),
-    none: await runRowAndReadAcceptance("t-none", "–"),
-  };
+const LABELS = { pass: ["t-pass", "passed"], fail: ["t-fail", "failed"], invalid: ["t-invalid", "task not valid"], none: ["t-none", "–"] } as const;
+
+async function exerciseAcceptance() {
+  const checked = await runAllOnPlan();
+
+  await openAlphaTab("Results");
+  const columnHeader = (await screen.findByRole("columnheader", { name: "Acceptance" })).textContent;
+  const beforeReload = await shownLabels();
 
   reloadPage();
-  await openAlphaPlan();
+  await openAlphaTab("Results");
 
-  const afterReload = {
-    pass: await readReloadedAcceptance("t-pass", "passed"),
-    fail: await readReloadedAcceptance("t-fail", "failed"),
-    invalid: await readReloadedAcceptance("t-invalid", "task not valid"),
-    none: await readReloadedAcceptance("t-none", "–"),
-  };
-
-  return { ...checked, beforeReload, afterReload };
+  return { ...checked, columnHeader, beforeReload, afterReload: await shownLabels() };
 }
 
-async function checkTasksAndHeader() {
-  await openAlphaPlan();
-  const columnHeader = (await screen.findByRole("columnheader", { name: /^acceptance$/i })).textContent;
+async function runAllOnPlan() {
+  await openAlphaTab("Plan");
+  const checked = await checkTasks();
 
+  for (const [task] of Object.values(LABELS)) await runRow(task);
+
+  return checked;
+}
+
+async function checkTasks() {
   await userEvent.click(await screen.findByRole("button", { name: /^check tasks$/i }));
   const warning = (await screen.findByText(/task t-invalid is not valid: its acceptance tests already pass at the start/i)).textContent;
   const falseWarnings = ["t-pass", "t-fail", "t-none"].filter((id) => Boolean(screen.queryByText(new RegExp(`task ${id} is not valid`, "i"))));
 
-  return { columnHeader, warning, falseWarnings };
+  return { warning, falseWarnings };
 }
 
-async function openAlphaPlan() {
-  await userEvent.click(await screen.findByText("alpha"));
-  await userEvent.click(await screen.findByRole("tab", { name: /^plan$/i }));
+async function openAlphaTab(name: string) {
+  await userEvent.click(await screen.findByRole("link", { name: /^alpha/ }));
+  await userEvent.click(await screen.findByRole("tab", { name }));
 }
 
-async function runRowAndReadAcceptance(taskId: string, expectedLabel: string): Promise<string | null> {
-  const row = await screen.findByRole("row", { name: new RegExp(taskId) });
+async function runRow(task: string) {
+  const row = await screen.findByRole("row", { name: new RegExp(task) });
 
   await userEvent.click(within(row).getByRole("button", { name: /^run$/i }));
   await within(row).findByText(/done:\s*success/i);
-
-  return (await within(row).findByText(expectedLabel)).textContent;
 }
 
-async function readReloadedAcceptance(taskId: string, expectedLabel: string): Promise<string | null> {
-  const row = await screen.findByRole("row", { name: new RegExp(taskId) });
+async function shownLabels(): Promise<Record<string, string | null>> {
+  const shown = Object.entries(LABELS).map(async ([key, [task, label]]) => {
+    const row = await screen.findByRole("row", { name: new RegExp(task) });
 
-  await within(row).findByText(/done:\s*success/i);
+    return [key, (await within(row).findAllByText(label)).at(-1)?.textContent ?? null] as const;
+  });
 
-  return (await within(row).findByText(expectedLabel)).textContent;
+  return Object.fromEntries(await Promise.all(shown));
 }

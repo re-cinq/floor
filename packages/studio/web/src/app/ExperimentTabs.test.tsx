@@ -79,7 +79,7 @@ describe("ExperimentTabs", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Plan" }));
     const row = await screen.findByRole("row", { name: /t-1/ });
 
-    expect({ state: within(row).queryByTitle("Open the transcript")?.textContent, runDisabled: (within(row).getByRole("button", { name: "Run" }) as HTMLButtonElement).disabled }).toEqual({ state: "error: rate limit", runDisabled: true });
+    expect({ state: within(row).queryByTitle("Open the diff and the transcript")?.textContent, runDisabled: (within(row).getByRole("button", { name: "Run" }) as HTMLButtonElement).disabled }).toEqual({ state: "error: rate limit", runDisabled: true });
   });
 
   it("closes the open transcript when its cell goes back to not run", async () => {

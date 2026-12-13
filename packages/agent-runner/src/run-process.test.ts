@@ -92,6 +92,19 @@ describe("runProcess", () => {
     });
   });
 
+  it("ends a claude that ignores SIGTERM when cancel() is given SIGKILL", async () => {
+    const { folder, bin } = await fakeClaude(`#!/bin/sh\ntrap '' TERM\necho ready\nsleep 30\nsleep 30\n`);
+    const running = runProcess(
+      { command: ["claude", "--print"], folder, env: { PATH: `${bin}:${process.env.PATH}` } },
+      () => {
+        running.cancel();
+        running.cancel("SIGKILL");
+      },
+    );
+
+    expect(await running.done).toEqual({ exitCode: null });
+  });
+
   it("does nothing when cancel() is called after a claude printing one line has exited", async () => {
     const { folder, bin } = await fakeClaude(`#!/bin/sh\necho '{"type":"system"}'\n`);
     const running = runProcess(

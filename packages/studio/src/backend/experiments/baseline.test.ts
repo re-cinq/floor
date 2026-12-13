@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { baselineOf, type BaselineInput } from "./baseline.js";
+import { baselineOf, copyReferenceFiles, type BaselineInput } from "./baseline.js";
 
 const scratches: string[] = [];
 
@@ -86,5 +86,38 @@ describe("baselineOf", () => {
     const second = await baselineOf({ ...input, referenceSha });
 
     expect({ referenceSha: second.reference_sha, runs: runsIn(counter), copy: existsSync(join(input.root, "alpha", "baseline-copy", "t-1")) }).toEqual({ referenceSha, runs: 2, copy: false });
+  });
+
+  it("runs the files once for two cells of one task that ask at the same time", async () => {
+    const counter = join(scratch("baseline-count-"), "runs");
+    const input = inputOf(counter);
+    const [first, second] = await Promise.all([baselineOf(input), baselineOf(input)]);
+
+    expect({ same: first.tail === second.tail, red: first.red, runs: runsIn(counter) }).toEqual({ same: true, red: true, runs: 1 });
+  });
+
+  it("runs again when baseline/<task>.json is not a baseline", async () => {
+    const counter = join(scratch("baseline-count-"), "runs");
+    const input = inputOf(counter);
+
+    mkdirSync(join(input.root, "baseline"));
+    writeFileSync(input.baselineFile, "<<<<<<< HEAD");
+
+    expect({ red: (await baselineOf(input)).red, runs: runsIn(counter) }).toEqual({ red: true, runs: 1 });
+  });
+});
+
+describe("copyReferenceFiles", () => {
+  it("replaces a link the agent left at an acceptance path, and leaves what it points at alone", async () => {
+    const { repo, referenceSha } = subject();
+    const folder = scratch("baseline-tree-");
+    const outside = join(scratch("baseline-outside-"), "mine.txt");
+
+    writeFileSync(outside, "mine");
+    mkdirSync(join(folder, "test"));
+    symlinkSync(outside, join(folder, "test", "a b.txt"));
+    await copyReferenceFiles({ repo, referenceSha, files: ["test/a b.txt"], env: process.env }, folder);
+
+    expect({ copied: readFileSync(join(folder, "test", "a b.txt"), "utf8"), outside: readFileSync(outside, "utf8") }).toEqual({ copied: "acceptance", outside: "mine" });
   });
 });

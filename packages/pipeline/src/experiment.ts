@@ -90,6 +90,7 @@ export function writePlan(pack: string, experiment: Experiment, priced: Readonly
 
 export interface StationShape {
   kind: "agent" | "service" | "human";
+  outcomes: string[];
   needs: { name: string; optional?: boolean }[];
 }
 
@@ -99,11 +100,11 @@ export type CollectionShape = Record<string, Record<string, StationShape | undef
 /** The ways an experiment disagrees with the open collection. An empty list means it can be planned. */
 export function validateExperiment(experiment: Experiment, collection: CollectionShape): string[] {
   const station = collection[experiment.line]?.[experiment.station];
-  const needProblems = station && station.kind !== "human" ? experiment.tasks.flatMap((task) => needProblemsOf(task, experiment.station, station)) : [];
+  const taskProblems = station && station.kind !== "human" ? experiment.tasks.flatMap((task) => [...needProblemsOf(task, experiment.station, station), ...outcomeProblemsOf(task, experiment.station, station)]) : [];
   const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
   const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
 
-  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...needProblems, ...acceptanceProblemsOf(experiment)];
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...taskProblems, ...acceptanceProblemsOf(experiment)];
 }
 
 function acceptanceProblemsOf({ tasks, subject }: Experiment): string[] {
@@ -140,6 +141,12 @@ function stationProblemsOf(experiment: Experiment, collection: CollectionShape):
   return station.kind === "human" ? [`station ${experiment.station} is a human station`] : [];
 }
 
+function outcomeProblemsOf(task: Experiment["tasks"][number], stationId: string, station: StationShape): string[] {
+  const expected = task.expected_outcome;
+
+  return expected === undefined || station.outcomes.includes(expected) ? [] : [`task ${task.id} expects ${expected}, which station ${stationId} does not report`];
+}
+
 function needProblemsOf(task: Experiment["tasks"][number], stationId: string, station: StationShape): string[] {
   const declared = station.needs.map((need) => need.name);
   const undeclared = Object.keys(task.needs).filter((name) => !declared.includes(name));
@@ -155,16 +162,20 @@ function needProblemsOf(task: Experiment["tasks"][number], stationId: string, st
 export function shaProblemsOf(experiment: Experiment): string[] {
   const { tasks, subject } = experiment;
   const repo = subject.repo.replace(/^~(?=\/|$)/, homedir());
-  const commits = commitsAmong(repo, new Set(tasks.map((task) => task.start_sha)));
-  const unknown = tasks.filter((task) => !commits.has(task.start_sha));
+  const references = tasks.flatMap((task) => (task.reference_sha === undefined ? [] : [task.reference_sha]));
+  const commits = commitsAmong(repo, new Set([...tasks.map((task) => task.start_sha), ...references]));
+  const startProblems = tasks.filter((task) => !commits.has(task.start_sha)).map((task) => `task ${task.id} start_sha ${task.start_sha} is not in ${subject.repo}`);
+  const referenceProblems = tasks
+    .filter((task) => task.reference_sha !== undefined && !commits.has(task.reference_sha))
+    .map((task) => `task ${task.id} reference_sha ${task.reference_sha} is not in ${subject.repo}`);
 
-  return [...unknown.map((task) => `task ${task.id} start_sha ${task.start_sha} is not in ${subject.repo}`), ...acceptanceFileProblemsOf(experiment, repo, commits)];
+  return [...startProblems, ...referenceProblems, ...acceptanceFileProblemsOf(experiment, repo, commits)];
 }
 
 function acceptanceFileProblemsOf({ tasks }: Experiment, repo: string, commits: Set<string>): string[] {
   return tasks.flatMap((task) => {
     const reference = task.reference_sha;
-    if (!reference || !commits.has(task.start_sha)) return [];
+    if (!reference || !commits.has(reference)) return [];
 
     return (task.acceptance ?? []).filter((file) => !fileIn(repo, reference, file)).map((file) => `task ${task.id} acceptance file ${file} is not in ${reference}`);
   });

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { CellResult } from "@protocol";
+import CellDiff from "./CellDiff";
 import CellTranscript from "./CellTranscript";
+import CheckTasks from "./CheckTasks";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import styles from "./experiment.module.css";
 import { cellKeyOf, type CellKey, type ExperimentCells } from "./use-experiment-cells";
@@ -30,7 +32,12 @@ export default function ExperimentPlan({ studio, experimentId, cells, unsaved }:
       <PlanSummary plan={plan} />
       <CheckTasks studio={studio} experimentId={experimentId} />
       <PlannedCells plan={plan} cells={cells} onOpen={setOpened} />
-      {opened && cells.results[cellKeyOf(opened)] && <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />}
+      {opened && cells.results[cellKeyOf(opened)] && (
+        <>
+          <CellDiff studio={studio} experimentId={experimentId} cell={opened} />
+          <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />
+        </>
+      )}
     </div>
   );
 }
@@ -47,19 +54,6 @@ function PlanSummary({ plan }: { plan: Plan }) {
   );
 }
 
-/** A quiet button that asks which tasks have acceptance tests that already pass at the start, and warns of each; Plan and Run still work. */
-function CheckTasks({ studio, experimentId }: { studio: StudioConnection; experimentId: string }) {
-  const [invalid, setInvalid] = useState<string[]>([]);
-  const check = () => studio.checkExperimentTasks(experimentId).then((tasks) => setInvalid(tasks.filter(({ red }) => !red).map(({ task }) => task)));
-
-  return (
-    <>
-      <button type="button" className={styles.quiet} onClick={() => void check()}>Check tasks</button>
-      {invalid.map((task) => <p key={task}>task {task} is not valid: its acceptance tests already pass at the start</p>)}
-    </>
-  );
-}
-
 function PlannedCells({ plan, cells, onOpen }: { plan: Plan; cells: ExperimentCells; onOpen: (cell: CellKey) => void }) {
   const [permission, setPermission] = useState<Permission>("acceptEdits");
 
@@ -68,7 +62,7 @@ function PlannedCells({ plan, cells, onOpen }: { plan: Plan; cells: ExperimentCe
       <PermissionChoice value={permission} onChange={setPermission} />
       {cells.refusal && <p role="alert">{cells.refusal}</p>}
       <table className={styles.cells}>
-        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th><th>Acceptance</th><th></th></tr></thead>
+        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th><th></th></tr></thead>
         <tbody>
           {plan.cells.map((cell) => {
             const key = cellKeyOf(cell);
@@ -96,8 +90,7 @@ function CellRow({ cell, result, status, onOpen, onRun }: CellRowProps) {
       <td>{cell.task}</td>
       <td>{cell.arm}</td>
       <td>{cell.replicate}</td>
-      <td>{result ? <button type="button" className={styles.state} title="Open the transcript" onClick={onOpen}>{endOf(result)}</button> : status}</td>
-      <td>{acceptanceOf(result)}</td>
+      <td>{result ? <button type="button" className={styles.state} title="Open the diff and the transcript" onClick={onOpen}>{endOf(result)}</button> : status}</td>
       <td><button type="button" className={styles.quiet} disabled={status === "running" || result !== undefined} onClick={onRun}>Run</button></td>
     </tr>
   );
@@ -105,13 +98,4 @@ function CellRow({ cell, result, status, onOpen, onRun }: CellRowProps) {
 
 function endOf({ state, outcome = "", reason = "" }: CellResult): string {
   return state === "done" ? `done: ${outcome}` : `error: ${reason}`;
-}
-
-function acceptanceOf(result: CellResult | undefined): string {
-  const acceptance = result?.acceptance;
-
-  if (acceptance === undefined) return "–";
-  if (!acceptance.red_on_base) return "task not valid";
-
-  return acceptance.passed ? "passed" : "failed";
 }

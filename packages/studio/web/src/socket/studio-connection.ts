@@ -190,6 +190,8 @@ export class StudioConnection {
   checkExperimentTasks(experimentId: string) { return this.ask("experiment.check_tasks", { experiment_id: experimentId }); }
   /** Asks for the lines the agent printed in one finished cell. */
   experimentTranscript(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.transcript", { experiment_id: experimentId, ...cell }); }
+  /** Asks for the patch the agent left in one finished cell. */
+  experimentDiff(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.diff", { experiment_id: experimentId, ...cell }); }
   /** Hands every experiment cell that finishes to the listener until the returned function is called. */
   onExperimentCell(listener: ExperimentCellListener): () => void { return this.cellListeners.subscribe(listener); }
 

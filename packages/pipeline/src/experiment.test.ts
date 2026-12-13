@@ -85,8 +85,8 @@ describe("writePlan", () => {
 describe("validateExperiment", () => {
   const collection = {
     "review-loop": {
-      draft: { kind: "agent" as const, needs: [{ name: "ticket" }, { name: "repo" }, { name: "notes", optional: true }] },
-      review: { kind: "human" as const, needs: [] },
+      draft: { kind: "agent" as const, outcomes: [], needs: [{ name: "ticket" }, { name: "repo" }, { name: "notes", optional: true }] },
+      review: { kind: "human" as const, outcomes: [], needs: [] },
     },
   };
   const needs = { ticket: { file: "t.md" }, repo: { git: "subject" } };
@@ -131,7 +131,7 @@ describe("acceptance problems", () => {
     git("add", "a.test.ts");
     git("commit", "-q", "-m", "ref");
     const ref = git("rev-parse", "HEAD");
-    const collection = { "review-loop": { draft: { kind: "agent" as const, needs: [] } } };
+    const collection = { "review-loop": { draft: { kind: "agent" as const, outcomes: [], needs: [] } } };
     const spec = (command: string | undefined, task: object) =>
       experimentSchema.parse({ ...FILE, subject: { repo, acceptance_command: command }, tasks: [{ id: "t", start_sha: ref, needs: {}, ...task }] });
     const problems = (command: string | undefined, task: object) => [...validateExperiment(spec(command, task), collection), ...shaProblemsOf(spec(command, task))];

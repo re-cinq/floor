@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { acceptanceRunOf } from "./acceptance-run.js";
 
 const scratches: string[] = [];
@@ -12,6 +12,14 @@ function scratch(): string {
   scratches.push(folder);
 
   return folder;
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
 }
 
 afterEach(() => {
@@ -27,7 +35,7 @@ describe("acceptanceRunOf", () => {
     const files = ["a b.cjs", "it's.cjs"];
     const run = await acceptanceRunOf({ command: `"${process.execPath}" "${dump}" {files}`, files, folder, env: process.env });
 
-    expect(run).toEqual({ passed: true, timedOut: false, tail: `${JSON.stringify(files)}\n` });
+    expect(run).toEqual({ passed: true, timedOut: false, tail: JSON.stringify(files) });
   });
 
   it("is not passed when the command fails, and keeps only the last characters of its output", async () => {
@@ -38,6 +46,25 @@ describe("acceptanceRunOf", () => {
 
   it("is timed out and not passed when the command outlives its limit", async () => {
     const run = await acceptanceRunOf({ command: "sleep 5", files: [], folder: scratch(), env: process.env, timeoutMs: 100 });
+
+    expect(run).toMatchObject({ passed: false, timedOut: true });
+  });
+
+  it("keeps what the command wrote to stdout and stderr in the order it wrote it", async () => {
+    const run = await acceptanceRunOf({ command: "echo one; sleep 0.1; echo two >&2; sleep 0.1; echo three", files: [], folder: scratch(), env: process.env });
+
+    expect(run).toEqual({ passed: true, timedOut: false, tail: "one\ntwo\nthree" });
+  });
+
+  it.each([
+    ["sleeps in a child process", "sleep 30 & echo $! > pid; wait"],
+    ["ignores SIGTERM", "trap '' TERM; echo $$ > pid; sleep 30; sleep 30"],
+  ])("ends at its limit a command that %s, and leaves nothing running", async (...[, command]) => {
+    const folder = scratch();
+    const run = await acceptanceRunOf({ command, files: [], folder, env: process.env, timeoutMs: 300, graceMs: 100 });
+    const pid = Number(readFileSync(join(folder, "pid"), "utf8"));
+
+    await vi.waitUntil(() => !isRunning(pid));
 
     expect(run).toMatchObject({ passed: false, timedOut: true });
   });
