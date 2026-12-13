@@ -18,6 +18,7 @@ import { homeExpanded } from "./expand-home.js";
 import { experimentPlaceOf } from "./experiments/experiment-place.js";
 import { acceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
+import { storedChecksOf } from "./experiments/score-checks.js";
 import { scoreCell } from "./experiments/score-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
@@ -217,7 +218,7 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   writeCell(cell.resultFolder, result, lines);
   const score = await acceptanceScoreOf(result, { ...experimentPlaceOf(context, cell.experiment), version: cell.version, resultFolder: cell.resultFolder });
 
-  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: { ...result, ...score } });
+  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: { ...result, ...score, ...storedChecksOf(cell.resultFolder) } });
 }
 
 /** What a finished cell's change and its task say of it. A cell that cannot be scored, as when the agent broke its checkout, keeps its result and says why. */

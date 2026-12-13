@@ -1,8 +1,9 @@
 // Scores a finished cell with the subject's own checks, run on a copy of the cell's checkout.
 import { runProcess } from "@floor/agent-runner";
+import { readFileSync } from "node:fs";
 import { cp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ChecksScore } from "../../protocol.js";
+import { checksScoreSchema, type ChecksScore } from "../../protocol.js";
 
 const TAIL_LENGTH = 4000;
 const MINUTE_MS = 60_000;
@@ -95,4 +96,15 @@ async function run(command: string, { copy, env, timeoutMinutes = DEFAULT_TIMEOU
   timers.forEach(clearTimeout);
 
   return { passed: exitCode === 0 && !limit.passed, timedOut: limit.passed, exitCode: limit.passed ? null : exitCode, tail: output.tail.slice(0, -1), wallMs: Date.now() - started };
+}
+
+/** The checks score on disk in `folder`, or nothing when it is missing or holds an error. */
+export function storedChecksOf(folder: string): { checks?: ChecksScore } {
+  try {
+    const parsed = checksScoreSchema.safeParse(JSON.parse(readFileSync(join(folder, "checks.json"), "utf8")));
+
+    return parsed.success ? { checks: parsed.data } : {};
+  } catch {
+    return {};
+  }
 }

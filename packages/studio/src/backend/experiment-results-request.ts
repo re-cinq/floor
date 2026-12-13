@@ -8,6 +8,7 @@ import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
 import { experimentPlaceOf } from "./experiments/experiment-place.js";
 import { scoreLater, storedAcceptanceScoreOf } from "./experiments/score-acceptance.js";
+import { storedChecksOf } from "./experiments/score-checks.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 
@@ -36,7 +37,7 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   const shown = version ?? shownOf(current, versions);
 
   const found = stored.find((each) => each.version === shown)?.found ?? [];
-  const cells = found.map((cell) => ({ ...cell, ...storedAcceptanceScoreOf(cellFolderOf(context.collectionDir, id, shown, cell)) }));
+  const cells = found.map((cell) => ({ ...cell, ...storedAcceptanceScoreOf(cellFolderOf(context.collectionDir, id, shown, cell)), ...storedChecksOf(cellFolderOf(context.collectionDir, id, shown, cell)) }));
 
   return { current, shown, versions, cells, experiment };
 }

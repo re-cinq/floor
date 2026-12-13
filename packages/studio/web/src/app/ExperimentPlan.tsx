@@ -37,11 +37,25 @@ export default function ExperimentPlan({ studio, experimentId, cells, run, unsav
       <PlannedCells plan={plan} cells={cells} run={run} onOpen={setOpened} />
       {opened && cells.results[cellKeyOf(opened)] && (
         <>
+          <CellChecks checks={cells.results[cellKeyOf(opened)]?.checks} />
           <CellDiff studio={studio} experimentId={experimentId} cell={opened} />
           <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />
         </>
       )}
     </div>
+  );
+}
+
+function CellChecks({ checks }: { checks: CellResult["checks"] }) {
+  if (!checks) return null;
+
+  return (
+    <ul>
+      {checks.setup && <li>setup: {checks.setup.passed ? "passed" : "failed"} <pre>{checks.setup.tail}</pre></li>}
+      {checks.checks.map((check) => (
+        <li key={check.name}>{check.name}: {check.passed ? "passed" : "failed"} <pre>{check.tail}</pre></li>
+      ))}
+    </ul>
   );
 }
 
