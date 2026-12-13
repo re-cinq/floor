@@ -53,7 +53,8 @@ describe("judgePromptOf", () => {
     expect({
       keepsLimit: prompt.includes("r".repeat(DIFF_CHAR_LIMIT)),
       keepsMore: prompt.includes("r".repeat(DIFF_CHAR_LIMIT + 1)),
+      says: prompt.includes(`## Reference diff\n${"r".repeat(DIFF_CHAR_LIMIT)}\n[the diff was cut to ${DIFF_CHAR_LIMIT} characters]`),
       gitNeed: /### repo\n\(a git repository; not given here\)/.test(prompt),
-    }).toEqual({ keepsLimit: true, keepsMore: false, gitNeed: true });
+    }).toEqual({ keepsLimit: true, keepsMore: false, says: true, gitNeed: true });
   });
 });
