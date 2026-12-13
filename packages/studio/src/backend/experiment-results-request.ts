@@ -6,6 +6,10 @@ import { cellResultSchema, type CellResult, type ExperimentResults, type Request
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
+import { homeExpanded } from "./expand-home.js";
+import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
+import { cellsRootOf } from "./experiments/cells-root.js";
+import { scoreCell } from "./experiments/score-cell.js";
 import { experimentPlaceOf } from "./experiments/experiment-place.js";
 import { scoreLater, storedAcceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { storedChecksOf } from "./experiments/score-checks.js";
@@ -18,7 +22,8 @@ export type ExperimentResultsRequest = Extract<Request, { type: "experiment.resu
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
   handle: async (context, { experiment_id: id, version }) => {
-    const { current, shown, versions, cells, experiment } = await experimentResultsOf(context, id, version);
+    const { current, shown, versions, cells: read, experiment } = await experimentResultsOf(context, id, version);
+    const cells = shown === current ? await rescoredCells(context, experiment, { version: current, cells: read }) : read;
 
     if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
 
@@ -40,6 +45,38 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   const cells = found.map((cell) => ({ ...cell, ...storedAcceptanceScoreOf(cellFolderOf(context.collectionDir, id, shown, cell)), ...storedChecksOf(cellFolderOf(context.collectionDir, id, shown, cell)) }));
 
   return { current, shown, versions, cells, experiment };
+}
+
+/** The cells, where a done cell of a subject with checks that has no `checks.json` is scored again first, since Studio stopped before it was. */
+async function rescoredCells(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): Promise<CellResult[]> {
+  const { subject, tasks } = experiment;
+  const { setup, checks } = subject;
+  const env = { ...process.env, ...context.runEnv };
+  const rescored: CellResult[] = [];
+
+  for (const cell of cells) {
+    const folder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
+    const checkout = cellCheckoutFolderOf({ root: cellsRootOf(context.collectionDir), experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
+    const task = tasks.find(({ id }) => id === cell.task);
+
+    if (cell.state !== "done" || checks.length === 0 || task === undefined || existsSync(join(folder, "checks.json")) || !existsSync(checkout)) {
+      rescored.push(cell);
+      continue;
+    }
+
+    await scoreCell({
+      checkout,
+      startSha: task.start_sha,
+      subjectRepo: homeExpanded(subject.repo),
+      referenceSha: task.reference_sha,
+      folder,
+      env,
+      checks: { copy: `${checkout}.checks`, list: checks, ...(setup === undefined ? {} : { setup }) },
+    });
+    rescored.push({ ...cell, ...storedChecksOf(folder) });
+  }
+
+  return rescored;
 }
 
 function scoreLeftOvers(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): void {

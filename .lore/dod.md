@@ -35,4 +35,4 @@ The red bar is CI's to show because `@re-cinq/floor-studio` imports built `dist/
 - LLM judge scoring (`judge.json`, #380)
 - Running experiments on a cluster, parallel cell waves, and budget caps
 - Ranking, charts, and PDF export
-- [ ] Rescore done cells with a missing checks.json when experiment.results is read (scoreLeftOvers covers acceptance only)
+- [x] Rescore done cells with a missing checks.json when experiment.results is read (scoreLeftOvers covers acceptance only)
