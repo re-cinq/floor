@@ -95,7 +95,7 @@ async function begin(context: StudioContext, { id, permission, rerunErrors }: Be
 /** The cells still to run, in run order, once the start is known to have something to do and money to do it with. */
 function plannedCellsOf(context: StudioContext, experiment: Experiment, { version, permission, rerunErrors }: { version: string; permission: CellResult["permission"]; rerunErrors: boolean }): PlannedCell[] {
   const progress = progressFor(context, experiment, version, undefined);
-  const wanted = new Set(progress.cells.filter(({ state }) => state === (rerunErrors ? "error" : "waiting")).map(nameOf));
+  const wanted = namesInState(progress, rerunErrors ? "error" : "waiting");
 
   enforce(wanted.size > 0, `${experiment.id} has nothing left to run`);
   enforce(progress.spent_usd < experiment.budget_usd, `${experiment.id} has reached its budget of $${experiment.budget_usd}`);
@@ -103,6 +103,10 @@ function plannedCellsOf(context: StudioContext, experiment: Experiment, { versio
   return runOrderOf(experiment)
     .filter((cell) => wanted.has(nameOf(cell)))
     .map((cell) => plannedCellFor(context, experiment, cell, { version, permission }));
+}
+
+function namesInState({ cells }: Progress, state: Progress["cells"][number]["state"]): Set<string> {
+  return new Set(cells.filter((cell) => cell.state === state).map(nameOf));
 }
 
 /** Makes the first checkout of each task, so that a repository, a setup or a file above the cells that fails stops the start before any agent runs. */
@@ -124,6 +128,7 @@ async function runCells(context: StudioContext, experiment: Experiment, planned:
     if (inFlight.size === 0) break;
     await Promise.race(inFlight);
   }
+
   await Promise.all(inFlight);
   drive.state = settledStateOf(drive, waiting.length);
   broadcastProgress(context, experiment, drive);

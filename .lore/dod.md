@@ -44,3 +44,4 @@ Note on running Studio tests in this pod: `packages/studio` resolves workspace d
 - [x] Plan tab estimate line: `Estimate: about $<n>, at most $<budget>` when `costUsd` is known.
 - [x] CI lint findings of 7b375e55 fixed (max-params, max-statements, complexity, nested loop, flag param); a cell is `running` only once its agent has started.
 - [ ] Acceptance test `experiment-run.acceptance.test.ts` expects `uncostedCount` 1 for 2 uncosted sonnet cells (2 tasks x 1 sonnet arm); check after CI.
+- [x] Plan tab keeps the per-cell Run button and "not run"/"done: <outcome>" texts of #406 beside the progress grid (CI regression in run-cell and scoring acceptance tests).
