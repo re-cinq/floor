@@ -25,7 +25,8 @@ The red bar is CI's to show (`test @floor/api` in `.github/workflows/ci.yml`), b
 
 ## Facets
 
-- [ ] Add migration `0013_cluster_token_hash.sql` (and store support in `ClusterStore` / `MemoryClusterStore`) for `clusters.token_hash` and creating a cluster before it is first seen, returning `409` on duplicate id and checking tag bounds on register.
+- [x] Add migration `0013_cluster_token_hash.sql` (and store support in `ClusterStore` / `MemoryClusterStore`) for `clusters.token_hash` and creating a cluster before it is first seen, returning `409` on duplicate id and checking tag bounds on register.
+- [ ] Tag bounds check on cluster register (own created tags + `cluster:<id>`) at the route, using `byTokenHash`.
 - [ ] Extend `apps/api/src/auth.ts` with `{kind: "cluster", clusterId, scope: ["cluster"]}` looked up by SHA-256 token hash, and export `CLUSTERS_TOO` (and multi-scope support for `POST /events`).
 - [ ] Add `POST /clusters` (service only) and scope `PUT /clusters/{id}` and `GET /agent-definitions/{id}/recipes` in `apps/api/src/routes/clusters.ts` to `CLUSTERS_TOO`, enforcing own `clusterId` and tag subset (+ `cluster:<id>`) on `PUT /clusters/{id}`.
 - [ ] Scope `POST /events/claim`, `POST /events/{id}/ack`, and `POST /events/{id}/fail` in `apps/api/src/routes/events.ts` to `CLUSTERS_TOO`, cut claim tags to the cluster's own, force `claimed_by = cluster:<id>`, require `claimedBy === cluster:<id>` on ack/fail, and restrict cluster `POST /events` to `agent_definition.reported` for its own `clusterId`.
