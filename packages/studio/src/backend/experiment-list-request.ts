@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { ExperimentListing, Request } from "../protocol.js";
 import { experimentFileOf, experimentsDirOf } from "./experiment-file.js";
@@ -23,12 +24,27 @@ export async function experimentListings(context: StudioContext): Promise<Experi
   return Promise.all(ids.map(async (id) => ({ id, ...lineOf(experimentFileOf(collectionDir, id)), ...(held && (await stateOf(held, id))) })));
 }
 
-/** The station and whether its newest results are of the station now; empty when the experiment has no cells. */
-async function stateOf(context: StudioContext, id: string): Promise<Pick<ExperimentListing, "station" | "state">> {
+/** The station, when the newest cell started, the arm ranked first and whether the newest results are of the station now; a line that left the pack has no state. */
+async function stateOf(context: StudioContext, id: string): Promise<Omit<ExperimentListing, "id" | "line">> {
   try {
     const { experiment: { station }, current, versions } = await experimentResultsOf(context, id);
+    const newest = versions[0];
 
-    return versions.length === 0 ? {} : { station, state: versions[0]?.version === current ? "current" : "older" };
+    if (newest === undefined) return { station };
+
+    return { station, latest_at: newest.latest_at, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...bestArmOf(context.collectionDir, id, current) };
+  } catch {
+    return {};
+  }
+}
+
+/** The arm ranked 1 in the `summary.json` of the version now; nothing when the file is missing, unreadable or of another version. */
+function bestArmOf(collectionDir: string, id: string, current: string): { best_arm?: string } {
+  try {
+    const { version, arms } = JSON.parse(readFileSync(join(experimentsDirOf(collectionDir), id, "summary.json"), "utf8")) as { version?: unknown; arms?: { arm?: unknown; rank?: unknown }[] };
+    const best = arms?.find(({ rank }) => rank === 1)?.arm;
+
+    return version === current && typeof best === "string" ? { best_arm: best } : {};
   } catch {
     return {};
   }

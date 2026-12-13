@@ -137,8 +137,8 @@ describe("experiment.list with stored cells", () => {
     expect({ reads, listing }).toEqual({
       reads: 1,
       listing: [
-        { id: "alpha", line: "flow", station: "work", state: "current" },
-        { id: "beta", line: "flow", station: "work", state: "older" },
+        { id: "alpha", line: "flow", station: "work", latest_at: "2026-01-01T00:00:00Z", state: "current" },
+        { id: "beta", line: "flow", station: "work", latest_at: "2026-01-01T00:00:00Z", state: "older" },
       ],
     });
   });
