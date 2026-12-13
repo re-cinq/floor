@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupAcceptance, isRunning } from "./experiment-acceptance.fixtures.js";
@@ -65,3 +65,22 @@ function readdirJudgeFiles(dir: string): string[] {
 
   return existsSync(cells) ? readdirSync(cells, { recursive: true }).map(String).filter((name) => name.endsWith("judge.json")) : [];
 }
+
+it("refuses to judge again a cell that is not the experiment's, one of an experiment with no judge, one with no judge error, and one that ended in an error", async () => {
+  const { dir, client } = await openJudged("normal", [{ result: GRADED, totalCostUsd: JUDGE_COST_USD }]);
+  const ask = async (id: string, experiment: string, task: string) => Reflect.get(await sendRequest(client, { id, type: "experiment.judge_cell", experiment_id: experiment, task, arm: "claude-haiku-5-5", replicate: 1 }), "reason");
+  const { id: judgedId, ...spec } = JSON.parse(readFileSync(join(dir, "experiments", "judged", "experiment.json"), "utf8")) as Record<string, unknown>;
+  const cellFile = join(judgeCellFolder(dir, "judged", await runJudgeCell(client, { experimentId: "judged", task: "t-1", reqId: "run" })), "cell.json");
+
+  writeJudgeExperiment(dir, "unjudged", { ...spec, judge: undefined }, ["t-1"]);
+  const reasons = [await ask("a", String(judgedId), "t-9"), await ask("b", "unjudged", "t-1"), await ask("c", "judged", "t-1")];
+
+  writeFileSync(cellFile, JSON.stringify({ ...(JSON.parse(readFileSync(cellFile, "utf8")) as object), state: "error", reason: "rate limit" }));
+
+  expect([...reasons, await ask("d", "judged", "t-1")]).toEqual([
+    "t-9/claude-haiku-5-5/rep-1 is not a cell of judged",
+    "unjudged has no judge",
+    "t-1/claude-haiku-5-5/rep-1 has no judge error to try again",
+    "t-1/claude-haiku-5-5/rep-1 did not finish, so there is nothing to judge",
+  ]);
+});

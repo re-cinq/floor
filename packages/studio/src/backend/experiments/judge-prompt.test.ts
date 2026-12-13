@@ -46,4 +46,14 @@ describe("judgePromptOf", () => {
       says: /cut to 100000 characters/.test(prompt),
     }).toEqual({ reference: true, closeness: true, keepsLimit: true, keepsMore: false, says: true });
   });
+
+  it("cuts a reference diff over 100 000 characters with a line saying so, and never gives a git need's files", () => {
+    const prompt = judgePromptOf(inputOf({ referenceDiff: "r".repeat(DIFF_CHAR_LIMIT + 5) }));
+
+    expect({
+      keepsLimit: prompt.includes("r".repeat(DIFF_CHAR_LIMIT)),
+      keepsMore: prompt.includes("r".repeat(DIFF_CHAR_LIMIT + 1)),
+      gitNeed: /### repo\n\(a git repository; not given here\)/.test(prompt),
+    }).toEqual({ keepsLimit: true, keepsMore: false, gitNeed: true });
+  });
 });

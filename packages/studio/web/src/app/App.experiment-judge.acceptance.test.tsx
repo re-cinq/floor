@@ -164,20 +164,23 @@ async function inspectOpenedAndRejudge(resultsPanel: HTMLElement, judgeColumnInd
   await openResultCell(resultsPanel, "t-1");
   await within(resultsPanel).findByText(/Solid implementation\./);
   const taskOneHasCost = resultsPanel.textContent.includes("$0.05");
+  const taskOneGrades = ["correctness: 4", "completeness: 5", "closeness: 3"].filter((grade) => resultsPanel.textContent.includes(grade));
   const rejudged = await rejudgeTaskTwo(resultsPanel, judgeColumnIndex, enableT2JudgeSuccess);
 
-  return { taskOneHasCost, ...rejudged };
+  return { taskOneHasCost, taskOneGrades, ...rejudged };
 }
 
 async function rejudgeTaskTwo(resultsPanel: HTMLElement, judgeColumnIndex: number, enableT2JudgeSuccess: () => void) {
   enableT2JudgeSuccess();
   await openResultCell(resultsPanel, "t-2");
+  const taskTwoError = (await within(resultsPanel).findByText(/could not be read/)).textContent;
+
   await userEvent.click(await within(resultsPanel).findByRole("button", { name: /judge again/i }));
   await within(resultsPanel).findByText(/Clean fix without reference\./);
   const updatedColumnValues = await judgeColumnValues(resultsPanel, judgeColumnIndex);
   const updatedTotalLine = (await within(resultsPanel).findByText(/judge.*\$0\.08|\$0\.08.*judge/i)).textContent;
 
-  return { updatedTaskTwo: updatedColumnValues.taskTwo, updatedTotalLine };
+  return { taskTwoError, updatedTaskTwo: updatedColumnValues.taskTwo, updatedTotalLine };
 }
 
 async function openResultCell(panel: HTMLElement, task: string) {
@@ -214,6 +217,8 @@ describe("App experiment LLM judge", () => {
       initialColumnValues: { taskOne: "4.0", taskTwo: "error", taskErr: "–" },
       initialTotalLine: expect.stringMatching(/0\.07/),
       taskOneHasCost: true,
+      taskOneGrades: ["correctness: 4", "completeness: 5", "closeness: 3"],
+      taskTwoError: expect.stringMatching(/^the judge's answer could not be read: /),
       updatedTaskTwo: "4.5",
       updatedTotalLine: expect.stringMatching(/0\.08/),
       reloadedTaskTwo: "4.5",
