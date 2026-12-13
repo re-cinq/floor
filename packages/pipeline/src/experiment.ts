@@ -113,13 +113,16 @@ function costEstimateOf(experiment: Experiment, earlier: readonly EarlierCell[])
   return known.length > 0 ? { costUsd: known.reduce((sum, cost) => sum + cost, 0), noEstimate } : { noEstimate };
 }
 
-/** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, and leaves the rest of the folder alone. */
-export function writePlan(pack: string, experiment: Experiment, priced: ReadonlySet<string> = new Set()): void {
+/** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, leaves the rest of the folder alone, and returns the plan. */
+export function writePlan(pack: string, experiment: Experiment, priced: ReadonlySet<string> = new Set(), earlier?: readonly EarlierCell[]): Plan {
   const folder = join(pack, "experiments", experiment.id);
+  const plan = planOf(experiment, priced, earlier);
 
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(planOf(experiment, priced), null, 2)}\n`);
+  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(plan, null, 2)}\n`);
   writeFileSync(join(folder, ".gitignore"), EXPERIMENT_GITIGNORE);
+
+  return plan;
 }
 
 export interface StationShape {

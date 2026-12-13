@@ -105,8 +105,8 @@ async function readInitialPlanSummary(panel: HTMLElement) {
 async function waitRunningAndReload(panel: HTMLElement) {
   const cancelText = (await within(panel).findByRole("button", { name: /^cancel$/i })).textContent;
 
-  await within(panel).findByText(/^running$/i);
   await within(panel).findByText(/^done\b/i);
+  await within(panel).findByText(/^running$/i);
 
   reloadPage();
   const reloadedPanel = await openAlphaPlanTab();
