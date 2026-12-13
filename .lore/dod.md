@@ -41,7 +41,7 @@
 
 ## Facets
 
-- [ ] Add optional `runs_on: { floor, cluster, run, visit }` to `cellResultSchema` in `packages/studio/src/protocol.ts`.
+- [x] Add optional `runs_on: { floor, cluster, run, visit }` to `cellResultSchema` in `packages/studio/src/protocol.ts`.
 - [ ] Validate generated line/agent id collisions (`<id> is already in the pack`) and `git check-ref-format` branch validity (`arm <model> gives a branch name git refuses`) in `experiment.validate`.
 - [ ] Build the narrowed cluster overlay (`experiment--<id>--<station>` one-node line with `experiment_branch` arg and write access on subject `git` need; `<agent>--<model slug>[--<effort>]` agent copy with `tags: ["cluster:<id>"]`, model/effort, and trailing push paragraph) under `packages/studio/src/backend/experiments/` while keeping `station_version` from the pack files.
 - [ ] Store file needs as blobs, start the floor run with subject `git` `sha: start_sha` and `experiment_branch`, watch the visit to completion, and write `cell.json` (`exit_code: null`, `cli_version: "cluster:<id>"`, `prompt_sha256` of the copy, summed `llm_call` cost/tokens, turns, wall time, `runs_on`) and ordered `transcript.jsonl`.
