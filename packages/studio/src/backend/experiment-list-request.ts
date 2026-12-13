@@ -33,19 +33,19 @@ async function stateOf(context: StudioContext, id: string): Promise<Omit<Experim
 
     if (newest === undefined) return { station, ...best };
 
-    return { station, latest_at: newest.at, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...best };
+    return { station, latest_at: newest.startedAt, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...best };
   } catch {
     return {};
   }
 }
 
 /** The version and `started_at` of the newest `cell.json` under `cells/`, whatever arm or task it belongs to; nothing with no cell. */
-function newestCellOf(collectionDir: string, id: string): { version: string; at: string } | undefined {
+function newestCellOf(collectionDir: string, id: string): { version: string; startedAt: string } | undefined {
   const cells = join(experimentsDirOf(collectionDir), id, "cells");
   const found = existsSync(cells) ? readdirSync(cells, { withFileTypes: true, recursive: true }).filter((entry) => entry.isFile() && entry.name === "cell.json") : [];
-  const started = found.flatMap((entry) => storedCellOf(join(entry.parentPath, entry.name)).map(({ started_at: at }) => ({ at, version: relative(cells, entry.parentPath).split(sep)[0] })));
+  const started = found.flatMap((entry) => storedCellOf(join(entry.parentPath, entry.name)).map(({ started_at: startedAt }) => ({ startedAt, version: relative(cells, entry.parentPath).split(sep)[0] })));
 
-  return started.sort((first, second) => second.at.localeCompare(first.at))[0];
+  return started.sort((first, second) => second.startedAt.localeCompare(first.startedAt))[0];
 }
 
 /** The arm ranked 1 in the `summary.json` of the version now; nothing when the file is missing, unreadable or of another version. */
