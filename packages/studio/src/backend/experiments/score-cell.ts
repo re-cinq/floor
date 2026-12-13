@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { scoreChecks, type Check } from "./score-checks.js";
 import { referenceOf, type Reference } from "./score-reference.js";
 
 const execFile = promisify(execFileCallback);
@@ -16,10 +17,45 @@ export interface ScoreInput {
   referenceSha?: string;
   folder: string;
   env: NodeJS.ProcessEnv;
+  /** The subject's checks, run on a copy at `copy`; none when it has none. */
+  checks?: { copy: string; setup?: string; list: Check[] };
 }
 
-/** Writes `diff.patch`, and `reference.json` when the task has a `reference_sha`, into the cell's results folder; what the reference says is returned for `cell.json`. The agent's whole change since `startSha` (commits, staged, unstaged and new files, not ignored ones) is read through a temporary index so the checkout's own is left alone. Git writes the patch itself, so a file in another encoding keeps its bytes. */
-export async function scoreCell(input: ScoreInput): Promise<Reference | undefined> {
+export interface Scored {
+  reference?: Reference;
+  /** Why the reference could not be scored. */
+  scoreError?: string;
+}
+
+/** Runs the scorers on a finished cell: the reference (`diff.patch` and `reference.json`) and the subject's checks (`checks.json`). A scorer that throws writes `{ "error" }` to its own file and the others still run. What the reference says is returned for `cell.json`. */
+export async function scoreCell(input: ScoreInput): Promise<Scored> {
+  const { checks, folder } = input;
+  const reference = await guarded(join(folder, "reference.json"), () => referenceScore(input));
+
+  if (checks !== undefined) {
+    await guarded(join(folder, "checks.json"), () =>
+      scoreChecks({ checkout: input.checkout, copy: checks.copy, folder, env: input.env, checks: checks.list, ...(checks.setup === undefined ? {} : { setup: checks.setup }) }),
+    );
+  }
+
+  return { ...(reference.value === undefined ? {} : { reference: reference.value }), ...(reference.error === undefined ? {} : { scoreError: reference.error }) };
+}
+
+/** Runs one scorer; when it throws, its message goes to its own file and the others still run. */
+async function guarded<T>(file: string, scorer: () => Promise<T>): Promise<{ value?: T; error?: string }> {
+  try {
+    return { value: await scorer() };
+  } catch (cause) {
+    const error = (cause as Error).message.trim();
+
+    await writeFile(file, `${JSON.stringify({ error }, null, 2)}\n`);
+
+    return { error };
+  }
+}
+
+/** Writes `diff.patch`, and `reference.json` when the task has a `reference_sha`. The agent's whole change since `startSha` (commits, staged, unstaged and new files, not ignored ones) is read through a temporary index so the checkout's own is left alone. Git writes the patch itself, so a file in another encoding keeps its bytes. */
+async function referenceScore(input: ScoreInput): Promise<Reference | undefined> {
   const { checkout, startSha, referenceSha, folder } = input;
   const scratch = await mkdtemp(join(tmpdir(), "floor-score-"));
   const scoped = { ...input.env, GIT_INDEX_FILE: join(scratch, "index") };
