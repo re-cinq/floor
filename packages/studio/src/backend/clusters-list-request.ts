@@ -38,7 +38,7 @@ async function listFloor(floor: FloorEntry): Promise<FloorListing> {
 }
 
 async function readClusters(client: FloorClient): Promise<FloorListing["clusters"]> {
-  const [version, workers] = await Promise.all([client.version(), client.workers.list()]);
+  const [version, workers] = await Promise.all([client.health.version(), client.workers.list()]);
   const now = Date.now();
   const claims = new Map(workers.map((worker) => [worker.tag, Date.parse(worker.lastClaimAt)]));
 
@@ -48,8 +48,10 @@ async function readClusters(client: FloorClient): Promise<FloorListing["clusters
 }
 
 function withinTimeout<Result>(pending: Promise<Result>): Promise<Result> {
-  const expiry = Promise.withResolvers<never>();
-  const timer = setTimeout(() => expiry.reject(new Error("timed out")), FLOOR_TIMEOUT_MS);
+  let timer: NodeJS.Timeout | undefined;
+  const expiry = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timed out")), FLOOR_TIMEOUT_MS);
+  });
 
-  return Promise.race([pending, expiry.promise]).finally(() => clearTimeout(timer));
+  return Promise.race([pending, expiry]).finally(() => clearTimeout(timer));
 }
