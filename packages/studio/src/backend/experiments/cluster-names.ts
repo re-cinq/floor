@@ -38,8 +38,9 @@ async function refusesBranch(experiment: Experiment, arm: Experiment["arms"][num
     await run("git", ["check-ref-format", "--branch", branch]);
 
     return false;
-  } catch {
-    return true;
+  } catch (error) {
+    // Only git's own refusal (exit status 1) counts; a git that cannot be started says nothing about the name.
+    return (error as { code?: unknown }).code === 1;
   }
 }
 
