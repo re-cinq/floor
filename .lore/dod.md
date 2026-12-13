@@ -6,13 +6,13 @@
 
 ## Done when these pass
 
-- [ ] **computes success rates, judge means, spreads, cost per working result, scores, and ranks for two arms across three tasks** — `summaryOf` computes exact per-arm `working`, `success_rate`, `judge_mean`, `quality`, `cost_usd` (`p25`, `median`, `p75`), `wall_ms` (`p25`, `median`, `p75`), `cost_per_working_usd`, `score`, `rank`, `weights`, and `judge_cost_usd` excluding judge cost from arm cost
+- [x] **computes success rates, judge means, spreads, cost per working result, scores, and ranks for two arms across three tasks** — `summaryOf` computes exact per-arm `working`, `success_rate`, `judge_mean`, `quality`, `cost_usd` (`p25`, `median`, `p75`), `wall_ms` (`p25`, `median`, `p75`), `cost_per_working_usd`, `score`, `rank`, `weights`, and `judge_cost_usd` excluding judge cost from arm cost
   `packages/pipeline/src/experiment-summary.acceptance.test.ts`
-- [ ] **weights tasks equally in success_rate, evaluates working-cell score rules, and falls back to success_rate without judge** — each task counts once regardless of replicate count, `acceptance.passed: false`, failed checks, and `outcome_matches: false` mark a cell not working while `score_error` alone still counts as working, and missing `judge` sets `judge_mean: null` and `quality` to `success_rate`
+- [x] **weights tasks equally in success_rate, evaluates working-cell score rules, and falls back to success_rate without judge** — each task counts once regardless of replicate count, `acceptance.passed: false`, failed checks, and `outcome_matches: false` mark a cell not working while `score_error` alone still counts as working, and missing `judge` sets `judge_mean: null` and `quality` to `success_rate`
   `packages/pipeline/src/experiment-summary.acceptance.test.ts`
-- [ ] **excludes unpriced arms from priced cost bounds, ranks few and zero-working arms after working full arms, and ignores error cells** — unpriced arms have `cost_usd: null`, `cost_per_working_usd: null`, and score 0 on cost without shifting priced arms' log-scale bounds; `few: true` (`cells < 2`) and `working: 0` arms rank after working full arms; `error` cells increment `errors` and affect nothing else
+- [x] **excludes unpriced arms from priced cost bounds, ranks few and zero-working arms after working full arms, and ignores error cells** — unpriced arms have `cost_usd: null`, `cost_per_working_usd: null`, and score 0 on cost without shifting priced arms' log-scale bounds; `few: true` (`cells < 2`) and `working: 0` arms rank after working full arms; `error` cells increment `errors` and affect nothing else
   `packages/pipeline/src/experiment-summary.acceptance.test.ts`
-- [ ] **ranks by quality alone with weights { quality: 1, cost: 0, time: 0 } and validates ranking weights and quality shares** — custom `ranking` weights rank by quality alone, strict `experimentSchema` accepts valid `ranking` with defaults and rejects unknown keys, and `validateExperiment` rejects negative and all-zero `ranking.weights` and `ranking.quality`
+- [x] **ranks by quality alone with weights { quality: 1, cost: 0, time: 0 } and validates ranking weights and quality shares** — custom `ranking` weights rank by quality alone, strict `experimentSchema` accepts valid `ranking` with defaults and rejects unknown keys, and `validateExperiment` rejects negative and all-zero `ranking.weights` and `ranking.quality`
   `packages/pipeline/src/experiment-summary.acceptance.test.ts`
 - [ ] **reports negative ranking weights through experiment.validate** — `experiment.validate` surfaces `"ranking weights must not be negative"` on negative weights
   `packages/studio/src/backend/experiment-summary.acceptance.test.ts`
@@ -24,7 +24,7 @@
 ## Facets
 
 - [x] Replace `ranking: z.looseObject({}).optional()` in `packages/pipeline/src/experiment.ts` with the strict `ranking` schema (`weights` defaulting to `6, 2, 2` and `quality` defaulting to `0.7, 0.3`) and validate negative/all-zero weights and quality shares in `validateExperiment`.
-- [ ] Implement `summaryOf(experiment, cells)` in `packages/pipeline/src/experiment-summary.ts` and export it from `packages/pipeline/src/index.ts`.
+- [x] Implement `summaryOf(experiment, cells)` in `packages/pipeline/src/experiment-summary.ts` and export it from `packages/pipeline/src/index.ts`.
 - [ ] Add `Summary` and `ArmSummary` schemas to `packages/studio/src/protocol.ts` and attach `summary` to `experimentResultsSchema`.
 - [ ] Write `experiments/<id>/summary.json` when a current-version cell finishes or is scored/judged, and return `summary` from `experiment.results` (writing `summary.json` when missing or older than a `cell.json` on the current version, never overwriting for an older version).
 - [ ] Render the Ranking table and `Weights:` line above the cells table in `packages/studio/web/src/app/ExperimentResults.tsx` and update existing Results tests if needed for the new `summary` field and second table.
