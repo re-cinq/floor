@@ -20,7 +20,7 @@
 
 ## Facets
 
-- [ ] Update `experimentSchema` (`runs_on` union of `"local"` and `{ floor, cluster }`) and skip `shaProblemsOf` / add cluster floor and remote URL validation (`https://`, `ssh://`, `git@`) in `packages/pipeline` and `packages/studio`.
+- [x] Update `experimentSchema` (`runs_on` union of `"local"` and `{ floor, cluster }`) and skip `shaProblemsOf` / add cluster floor and remote URL validation (`https://`, `ssh://`, `git@`) in `packages/pipeline` and `packages/studio`.
 - [ ] Add `floors.json` reader (`$XDG_CONFIG_HOME/floor-studio/floors.json`) and `clusters.list` protocol schema, backend handler (parallel 5 s timeouts via `floorClientOf`), and `StudioConnection.listClusters()` method.
 - [ ] Extend `models.list` protocol schema, backend handler, and `ModelRow` (`"cluster"` source first, catalog availability and null/vendor-error fallback) to accept optional `runs_on`.
 - [ ] Refuse `experiment.run_cell` on cluster experiments with `"running on a cluster is not built yet"` and disable Plan tab Run buttons (`Start` and per-cell `Run`) when `runs_on` is a cluster.
