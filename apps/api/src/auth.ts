@@ -5,25 +5,37 @@ import Boom from "@hapi/boom";
 import { verifyVisitToken } from "./visit-token.js";
 
 /** `scope` is what hapi reads to decide which routes a caller reaches; `kind` is what a handler reads to decide which visit. */
-export type Credentials = ({ kind: "service" } | { kind: "visit"; visitId: string }) & { scope: string[] };
+export type Credentials = ({ kind: "service" } | { kind: "visit"; visitId: string } | { kind: "cluster"; clusterId: string; tags: string[] }) & { scope: string[] };
 
 const SERVICE = "service";
 const VISIT = "visit";
+const CLUSTER = "cluster";
 
 /** For a route a visit reaches with its own token. Every route that does not say this is a service's alone: a visit's token is held by an agent in a pod, and a route added tomorrow is closed to it without anyone remembering to close it. */
 export const VISITS_TOO = { scope: [SERVICE, VISIT] };
 
-export interface AuthDeps {
+/** For a route a cluster agent reaches with its own token, and only the routes that say so. */
+export const CLUSTERS_TOO = { scope: [SERVICE, CLUSTER] };
+
+/** For a route both a visit and a cluster agent reach with their own tokens. */
+export const VISITS_AND_CLUSTERS_TOO = { scope: [SERVICE, VISIT, CLUSTER] };
+
+export interface CallerDeps {
   serviceToken: string;
   visitTokenSecret: string;
   now: () => Date;
 }
 
+export interface AuthDeps extends CallerDeps {
+  clusters: { byTokenHash(tokenHash: string): Promise<{ id: string; tags: string[] } | null> };
+}
+
 export function registerAuth(server: Server, deps: AuthDeps): void {
   server.auth.scheme("bearer", () => ({
-    authenticate(request, toolkit) {
+    async authenticate(request, toolkit) {
       const header: unknown = request.headers.authorization;
-      const credentials = callerOf(typeof header === "string" ? header : undefined, deps);
+      const text = typeof header === "string" ? header : undefined;
+      const credentials = callerOf(text, deps) ?? (await clusterCaller(text, deps));
 
       if (!credentials) return toolkit.unauthenticated(unauthorized());
 
@@ -35,13 +47,21 @@ export function registerAuth(server: Server, deps: AuthDeps): void {
 }
 
 /** Who an authorization header names, or null when it names nobody. Exported for what hapi's own auth never sees: a socket's upgrade. */
-export function callerOf(header: string | undefined, deps: AuthDeps): Credentials | null {
+export function callerOf(header: string | undefined, deps: CallerDeps): Credentials | null {
   const token = bearerToken(header);
 
   return token ? credentialsFor(token, deps) : null;
 }
 
-function credentialsFor(token: string, deps: AuthDeps): Credentials | null {
+/** The cluster whose stored token hash this header's token has, or null. */
+async function clusterCaller(header: string | undefined, deps: AuthDeps): Promise<Credentials | null> {
+  const token = bearerToken(header);
+  const cluster = token ? await deps.clusters.byTokenHash(digestOf(token).toString("hex")) : null;
+
+  return cluster ? { kind: "cluster", clusterId: cluster.id, tags: cluster.tags, scope: [CLUSTER] } : null;
+}
+
+function credentialsFor(token: string, deps: CallerDeps): Credentials | null {
   if (isToken(token, deps.serviceToken)) return { kind: "service", scope: [SERVICE] };
   const verified = verifyVisitToken(token, deps.visitTokenSecret, deps.now());
 
@@ -72,4 +92,13 @@ export function refusalForVisit(credentials: Credentials, visitId: string): stri
   if (credentials.kind !== "visit") return null;
 
   return credentials.visitId === visitId ? null : "a visit token may only touch its own visit";
+}
+
+/** Why this caller may not register this cluster with these tags, or null when it may: a cluster token only its own id, and no tag beyond those it was created with. */
+export function refusalForCluster(credentials: Credentials, clusterId: string, tags: string[]): string | null {
+  if (credentials.kind !== "cluster") return null;
+  if (credentials.clusterId !== clusterId) return "a cluster token may only register its own cluster";
+  const allowed = new Set([...credentials.tags, `cluster:${clusterId}`]);
+
+  return tags.every((tag) => allowed.has(tag)) ? null : "a cluster token may not register tags beyond those it was created with";
 }

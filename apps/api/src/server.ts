@@ -40,7 +40,7 @@ const ROUTES = [
 export async function buildServer(deps: Deps, holdsLease: () => boolean, host = "0.0.0.0"): Promise<Hapi.Server> {
   const server = Hapi.server({ port: deps.config.port, host });
 
-  registerAuth(server, { serviceToken: deps.config.serviceToken, visitTokenSecret: deps.config.visitTokenSecret, now: deps.now });
+  registerAuth(server, { serviceToken: deps.config.serviceToken, visitTokenSecret: deps.config.visitTokenSecret, now: deps.now, clusters: deps.clusters });
   registerProblemResponses(server);
   registerHealthRoutes(server, { databaseProbe: deps.databaseProbe, holdsLease, clusters: deps.clusters });
   registerWellKnownRoutes(server, deps.config.gatewayKeys);

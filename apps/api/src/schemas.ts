@@ -26,3 +26,5 @@ export const registerClusterSchema = z.object({
   subsystem: subsystemVersionsSchema.nullable().optional(),
   models: modelCatalogStatusSchema.nullable().optional(),
 });
+
+export const createClusterSchema = z.object({ id: z.string().min(1), tags: z.array(z.string()) });

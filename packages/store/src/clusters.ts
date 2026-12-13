@@ -45,6 +45,12 @@ export interface ClusterVersionsRow {
   lastSeenAt: Date;
 }
 
+/** The cluster a token's hash names. */
+export interface ClusterIdentity {
+  id: string;
+  tags: string[];
+}
+
 export interface ClusterStoreDeps {
   pool: Pool;
   now?: () => Date;
@@ -53,6 +59,9 @@ export interface ClusterStoreDeps {
 /** What the floor asks of its clusters, whatever keeps them. */
 export interface ClusterRegistry {
   register(id: string, tags: string[], running?: ClusterBuild): Promise<void>;
+  /** Creates a cluster before it is ever seen, known by the SHA-256 of its token; false when the id exists. */
+  create(id: string, tags: string[], tokenHash: string): Promise<boolean>;
+  byTokenHash(tokenHash: string): Promise<ClusterIdentity | null>;
   putAgentDefinition(id: string, body: unknown, createdBy?: string): Promise<PutResult>;
   recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding>;
   holdings(definitionId: string): Promise<ClusterHoldingRow[]>;
@@ -128,6 +137,21 @@ export class ClusterStore implements ClusterRegistry {
 
   private now(): Date {
     return this.deps.now?.() ?? new Date();
+  }
+
+  async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
+    const { rowCount } = await this.deps.pool.query(
+      `insert into clusters (id, tags, last_seen_at, token_hash) values ($1, $2::text[], $3, $4) on conflict (id) do nothing`,
+      [id, tags, this.now(), tokenHash],
+    );
+
+    return rowCount === 1;
+  }
+
+  async byTokenHash(tokenHash: string): Promise<ClusterIdentity | null> {
+    const { rows } = await this.deps.pool.query(`select id, tags from clusters where token_hash = $1`, [tokenHash]);
+
+    return rows[0] ? { id: rows[0].id, tags: rows[0].tags } : null;
   }
 
   /** Registers or refreshes a cluster, and queues every agent definition whose latest version it does not hold, unless one is already on its way. */

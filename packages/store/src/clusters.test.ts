@@ -117,6 +117,33 @@ describeOnEachStore("ClusterStore.register", (harness) => {
   });
 }, needs);
 
+describeOnEachStore("ClusterStore.create", (harness) => {
+  it("refuses an id that exists", async () => {
+    await harness.clusters().create("east", ["kind:agent"], "hash-east");
+
+    expect(await harness.clusters().create("east", ["kind:agent"], "hash-other")).toBe(false);
+  });
+
+  it("finds the cluster a token hash names, with the tags it was created with", async () => {
+    await harness.clusters().create("east", ["kind:agent"], "hash-east");
+
+    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"] });
+  });
+
+  it("finds nobody for a hash no cluster holds", async () => {
+    await harness.clusters().create("east", ["kind:agent"], "hash-east");
+
+    expect(await harness.clusters().byTokenHash("hash-other")).toBeNull();
+  });
+
+  it("keeps the token hash when the cluster registers", async () => {
+    await harness.clusters().create("east", ["kind:agent"], "hash-east");
+    await harness.clusters().register("east", ["kind:agent"]);
+
+    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"] });
+  });
+}, needs);
+
 describeOnEachStore("ClusterStore.liveVersions", (harness) => {
   it("lists east with build abc123 and subsystem 0.19.0 after it registers them", async () => {
     await harness.clusters().register("east", [], { build: "abc123", subsystem: SUBSYSTEM });

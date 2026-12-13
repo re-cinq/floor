@@ -8,6 +8,7 @@ import {
   presenceByDefinition,
   type ClusterBuild,
   type ClusterHoldingRow,
+  type ClusterIdentity,
   type ClusterRegistry,
   type ClusterSnapshot,
   type ClusterVersionsRow,
@@ -21,7 +22,9 @@ import { toJsonForm } from "./json-form.js";
 import { compareText } from "./memory-collation.js";
 import type { MemoryEventState } from "./memory-events.js";
 
-export interface MemoryCluster extends ClusterVersionsRow, ClusterSnapshot {}
+export interface MemoryCluster extends ClusterVersionsRow, ClusterSnapshot {
+  tokenHash?: string;
+}
 
 export interface MemoryHolding extends ClusterHoldingRow, DefinitionHolding {}
 
@@ -52,6 +55,7 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
     const registered: MemoryCluster = {
+      ...this.deps.state.clusters.find((cluster) => cluster.id === id),
       id,
       tags: [...tags],
       build: running.build ?? null,
@@ -63,6 +67,19 @@ export class MemoryClusterStore implements ClusterRegistry {
     upsert(this.deps.state.clusters, registered, (cluster) => cluster.id === id);
 
     await this.queueMissing(id);
+  }
+
+  async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
+    if (this.deps.state.clusters.some((cluster) => cluster.id === id)) return false;
+    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, lastSeenAt: this.deps.now(), tokenHash });
+
+    return true;
+  }
+
+  async byTokenHash(tokenHash: string): Promise<ClusterIdentity | null> {
+    const found = this.deps.state.clusters.find((cluster) => cluster.tokenHash === tokenHash);
+
+    return found ? { id: found.id, tags: [...found.tags] } : null;
   }
 
   async putAgentDefinition(id: string, body: unknown, createdBy?: string): Promise<PutResult> {
