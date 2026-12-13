@@ -9,10 +9,13 @@ import { parsedExperiment } from "./experiment-problems.js";
 import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
 import { scoreCellLater } from "./experiments/score-cell.js";
 import { experimentPlaceOf, scoreInputOf, type ExperimentPlace } from "./experiments/experiment-place.js";
+import { storedJudgeOf } from "./experiments/judge-cell.js";
 import { scoreLater, storedAcceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { storedChecksOf } from "./experiments/score-checks.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
+
+const COST_DECIMALS = 6;
 
 export type ExperimentResultsRequest = Extract<Request, { type: "experiment.results" }>;
 
@@ -20,11 +23,11 @@ export type ExperimentResultsRequest = Extract<Request, { type: "experiment.resu
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
   handle: async (context, { experiment_id: id, version }) => {
-    const { current, shown, versions, cells, experiment } = await experimentResultsOf(context, id, version);
+    const { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost } = await experimentResultsOf(context, id, version);
 
     if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
 
-    return { current, shown, versions, cells };
+    return { current, shown, versions, cells, judge_cost_usd: judgeCost };
   },
 };
 
@@ -39,9 +42,15 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   const shown = version ?? shownOf(current, versions);
 
   const found = stored.find((each) => each.version === shown)?.found ?? [];
-  const cells = found.map((cell) => ({ ...cell, ...storedAcceptanceScoreOf(cellFolderOf(context.collectionDir, id, shown, cell)), ...storedChecksOf(cellFolderOf(context.collectionDir, id, shown, cell)) }));
+  const cells = found.map((cell) => {
+    const folder = cellFolderOf(context.collectionDir, id, shown, cell);
+    const judge = storedJudgeOf(folder);
 
-  return { current, shown, versions, cells, experiment };
+    return { ...cell, ...storedAcceptanceScoreOf(folder), ...storedChecksOf(folder), ...(judge ? { judge } : {}) };
+  });
+  const judgeCost = Number(cells.reduce((sum, { judge }) => sum + (judge?.cost_usd ?? 0), 0).toFixed(COST_DECIMALS));
+
+  return { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost };
 }
 
 /** Scores in the background each done cell of the version now that Studio stopped before scoring, and pushes it once it is. */
