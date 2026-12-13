@@ -58,7 +58,9 @@ const UPPER_QUARTILE = 0.75;
 const PRECISION = 12;
 
 export function summaryOf(experiment: Experiment, cells: readonly SummaryCell[]): Summary {
-  const { weights, quality: shares } = rankingOf(experiment);
+  const ranking = rankingOf(experiment);
+  const weights = withoutNegatives(ranking.weights);
+  const shares = withoutNegatives(ranking.quality);
   const names = [...new Set(cells.map((cell) => cell.arm))];
   const measured = names.map((name) => measure(name, cells.filter((cell) => cell.arm === name), shares));
 
@@ -68,6 +70,11 @@ export function summaryOf(experiment: Experiment, cells: readonly SummaryCell[])
     arms: rankOf(scoreOf(measured, weights)),
     judge_cost_usd: cells.reduce((sum, cell) => sum + judgeCostOf(cell), 0),
   };
+}
+
+/** `experiment.validate` names a negative weight or share; a file that still has one is ranked as if it were 0. */
+function withoutNegatives<Parts extends Record<string, number>>(parts: Parts): Parts {
+  return Object.fromEntries(Object.entries(parts).map(([name, value]) => [name, Math.max(0, value)])) as Parts;
 }
 
 function versionOf(cells: readonly SummaryCell[]): string {
