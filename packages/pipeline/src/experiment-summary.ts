@@ -169,7 +169,7 @@ function scoreOf(arms: Measured[], weights: Summary["weights"]): Omit<ArmSummary
   const time = logScores(arms.map((arm) => arm.wall_ms.median));
   const cost = costScoresOf(arms);
 
-  return arms.map((arm, index) => ({ ...arm, score: (weights.quality * quality[index] + weights.cost * cost[index] + weights.time * time[index]) / total }));
+  return arms.map((arm, index) => ({ ...arm, score: (total === 0 ? 0 : (weights.quality * quality[index] + weights.cost * cost[index] + weights.time * time[index]) / total) }));
 }
 
 function costScoresOf(arms: Measured[]): number[] {
