@@ -15,7 +15,7 @@ import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf,
 import { cellsRootOf } from "./experiments/cells-root.js";
 import { cellResultOf } from "./experiments/cell-result.js";
 import { homeExpanded } from "./expand-home.js";
-import { experimentPlaceOf } from "./experiments/experiment-place.js";
+import { experimentPlaceOf, scoreInputOf } from "./experiments/experiment-place.js";
 import { acceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
 import { storedChecksOf } from "./experiments/score-checks.js";
@@ -236,17 +236,7 @@ async function scorersOf(context: StudioContext, { cell, checkout }: StartedCell
 
   mkdirSync(resultFolder, { recursive: true });
 
-  const { setup, checks } = experiment.subject;
-
-  return scoreCell({
-    checkout,
-    startSha: task.start_sha,
-    subjectRepo: homeExpanded(experiment.subject.repo),
-    referenceSha: task.reference_sha,
-    folder: resultFolder,
-    env: envOf(context),
-    ...(checks.length === 0 ? {} : { checks: { copy: `${checkout}.checks`, list: checks, ...(setup === undefined ? {} : { setup }) } }),
-  });
+  return scoreCell(scoreInputOf(experimentPlaceOf(context, experiment), { task, checkout, resultFolder }));
 }
 
 function fingerprintOf({ cell, previewed, cliVersion }: StartedCell): CellResult["fingerprint"] {

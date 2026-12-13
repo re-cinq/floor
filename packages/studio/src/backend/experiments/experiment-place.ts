@@ -4,6 +4,7 @@ import { experimentsDirOf } from "../experiment-file.js";
 import { homeExpanded } from "../expand-home.js";
 import type { StudioContext } from "../requests.js";
 import type { BaselineInput } from "./baseline.js";
+import type { ScoreInput } from "./score-cell.js";
 import { cellsRootOf } from "./cells-root.js";
 
 /** Where an experiment's files and checkouts live, and the environment its commands get. */
@@ -29,4 +30,12 @@ export function baselineInputOf({ experiment, root, folder, env, stopping }: Exp
   if (!command || !referenceSha || files.length === 0) return undefined;
 
   return { root, experiment: experiment.id, task: task.id, startSha: task.start_sha, repo: homeExpanded(repo), setup, env, stopping, referenceSha, files, command, baselineFile: join(folder, "baseline", `${task.id}.json`) };
+}
+
+/** What it takes to score a finished cell of `task`: its checkout, where its scores go, and the subject's checks when it has any. */
+export function scoreInputOf({ experiment, env, stopping }: ExperimentPlace, { task, checkout, resultFolder }: { task: Experiment["tasks"][number]; checkout: string; resultFolder: string }): ScoreInput {
+  const { repo, setup, checks } = experiment.subject;
+  const listed = checks.length === 0 ? {} : { checks: { copy: `${checkout}.checks`, list: checks, ...(setup === undefined ? {} : { setup }) } };
+
+  return { checkout, startSha: task.start_sha, subjectRepo: homeExpanded(repo), referenceSha: task.reference_sha, folder: resultFolder, env, ...(stopping === undefined ? {} : { stopping }), ...listed };
 }

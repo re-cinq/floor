@@ -19,6 +19,8 @@ export interface ScoreInput {
   env: NodeJS.ProcessEnv;
   /** The subject's checks, run on a copy at `copy`; none when it has none. */
   checks?: { copy: string; setup?: string; list: Check[] };
+  /** Aborted when Studio closes: a scorer it stops writes nothing. */
+  stopping?: AbortSignal;
 }
 
 export interface Scored {
@@ -30,28 +32,40 @@ export interface Scored {
 /** Runs the scorers on a finished cell: the reference (`diff.patch` and `reference.json`) and the subject's checks (`checks.json`). A scorer that throws writes `{ "error" }` to its own file and the others still run. What the reference says is returned for `cell.json`. */
 export async function scoreCell(input: ScoreInput): Promise<Scored> {
   const { checks, folder } = input;
-  const reference = await guarded(join(folder, "reference.json"), () => referenceScore(input));
+  const { stopping } = input;
+  const reference = await guarded(join(folder, "reference.json"), () => referenceScore(input), stopping);
 
   if (checks !== undefined) {
-    await guarded(join(folder, "checks.json"), () =>
-      scoreChecks({ checkout: input.checkout, copy: checks.copy, folder, env: input.env, checks: checks.list, ...(checks.setup === undefined ? {} : { setup: checks.setup }) }),
-    );
+    const optional = { ...(checks.setup === undefined ? {} : { setup: checks.setup }), ...(stopping === undefined ? {} : { stopping }) };
+
+    await guarded(join(folder, "checks.json"), () => scoreChecks({ checkout: input.checkout, copy: checks.copy, folder, env: input.env, checks: checks.list, ...optional }), stopping);
   }
 
   return { ...(reference.value === undefined ? {} : { reference: reference.value }), ...(reference.error === undefined ? {} : { scoreError: reference.error }) };
 }
 
-/** Runs one scorer; when it throws, its message goes to its own file and the others still run. */
-async function guarded<T>(file: string, scorer: () => Promise<T>): Promise<{ value?: T; error?: string }> {
+/** Runs one scorer; when it throws, its message goes to its own file and the others still run. A scorer stopped because Studio closed writes nothing, so it is scored again later. */
+async function guarded<T>(file: string, scorer: () => Promise<T>, stopping?: AbortSignal): Promise<{ value?: T; error?: string }> {
   try {
     return { value: await scorer() };
   } catch (cause) {
     const error = (cause as Error).message.trim();
 
-    await writeFile(file, `${JSON.stringify({ error }, null, 2)}\n`);
+    if (stopping?.aborted !== true) await writeFile(file, `${JSON.stringify({ error }, null, 2)}\n`);
 
     return { error };
   }
+}
+
+/** The results folders being scored again in this Studio, so each is scored once until Studio restarts. */
+const rescoring = new Set<string>();
+let rescoreQueue: Promise<unknown> = Promise.resolve();
+
+/** Scores a finished cell again later, one cell after the other, and calls `onScored` when it is done. A cell already queued in this Studio is left alone. */
+export function scoreCellLater(input: ScoreInput, onScored: () => void): void {
+  if (rescoring.has(input.folder)) return;
+  rescoring.add(input.folder);
+  rescoreQueue = rescoreQueue.then(() => scoreCell(input)).then(onScored);
 }
 
 /** Writes `diff.patch`, and `reference.json` when the task has a `reference_sha`. The agent's whole change since `startSha` (commits, staged, unstaged and new files, not ignored ones) is read through a temporary index so the checkout's own is left alone. Git writes the patch itself, so a file in another encoding keeps its bytes. */

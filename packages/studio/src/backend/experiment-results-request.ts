@@ -6,11 +6,9 @@ import { cellResultSchema, type CellResult, type ExperimentResults, type Request
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
-import { homeExpanded } from "./expand-home.js";
 import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
-import { cellsRootOf } from "./experiments/cells-root.js";
-import { scoreCell } from "./experiments/score-cell.js";
-import { experimentPlaceOf } from "./experiments/experiment-place.js";
+import { scoreCellLater } from "./experiments/score-cell.js";
+import { experimentPlaceOf, scoreInputOf, type ExperimentPlace } from "./experiments/experiment-place.js";
 import { scoreLater, storedAcceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { storedChecksOf } from "./experiments/score-checks.js";
 import { stationVersionOf } from "./experiments/station-version.js";
@@ -22,8 +20,7 @@ export type ExperimentResultsRequest = Extract<Request, { type: "experiment.resu
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
   handle: async (context, { experiment_id: id, version }) => {
-    const { current, shown, versions, cells: read, experiment } = await experimentResultsOf(context, id, version);
-    const cells = shown === current ? await rescoredCells(context, experiment, { version: current, cells: read }) : read;
+    const { current, shown, versions, cells, experiment } = await experimentResultsOf(context, id, version);
 
     if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
 
@@ -47,57 +44,29 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   return { current, shown, versions, cells, experiment };
 }
 
-/** The cells, where a done cell of a subject with checks that has no `checks.json` is scored again first, since Studio stopped before it was. */
-async function rescoredCells(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): Promise<CellResult[]> {
-  const rescored: CellResult[] = [];
-
-  for (const cell of cells) {
-    rescored.push(await rescoredCell(context, experiment, { version, cell }));
-  }
-
-  return rescored;
-}
-
-async function rescoredCell(context: StudioContext, experiment: Experiment, { version, cell }: { version: string; cell: CellResult }): Promise<CellResult> {
-  const { subject } = experiment;
-  const folder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
-  const checkout = cellCheckoutFolderOf({ root: cellsRootOf(context.collectionDir), experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
-  const task = experiment.tasks.find(({ id }) => id === cell.task);
-
-  if (task === undefined || !lacksChecks(cell, { experiment, folder, checkout })) {
-    return cell;
-  }
-
-  await scoreCell({
-    checkout,
-    startSha: task.start_sha,
-    subjectRepo: homeExpanded(subject.repo),
-    referenceSha: task.reference_sha,
-    folder,
-    env: { ...process.env, ...context.runEnv },
-    checks: { copy: `${checkout}.checks`, list: subject.checks, ...(subject.setup === undefined ? {} : { setup: subject.setup }) },
-  });
-
-  return { ...cell, ...storedChecksOf(folder) };
-}
-
-/** Whether `cell` is a done cell of a subject with checks whose `checks.json` is missing while its checkout is still there. */
-function lacksChecks(cell: CellResult, { experiment, folder, checkout }: { experiment: Experiment; folder: string; checkout: string }): boolean {
-  const { checks } = experiment.subject;
-  const hasChecks = checks.length > 0;
-  const known = experiment.tasks.some(({ id }) => id === cell.task);
-
-  return cell.state === "done" && hasChecks && known && !existsSync(join(folder, "checks.json")) && existsSync(checkout);
-}
-
+/** Scores in the background each done cell of the version now that Studio stopped before scoring, and pushes it once it is. */
 function scoreLeftOvers(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): void {
   const place = { ...experimentPlaceOf(context, experiment), version };
+  const push = (cell: CellResult) => context.broadcast({ type: "experiment.cell", experiment_id: experiment.id, cell });
 
   for (const cell of cells) {
     const resultFolder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
 
-    scoreLater(cell, { ...place, resultFolder }, (score) => context.broadcast({ type: "experiment.cell", experiment_id: experiment.id, cell: { ...cell, ...score } }));
+    scoreLater(cell, { ...place, resultFolder }, (score) => push({ ...cell, ...score }));
+    rescoreLater(cell, { ...place, resultFolder }, () => push({ ...cell, ...storedAcceptanceScoreOf(resultFolder), ...storedChecksOf(resultFolder) }));
   }
+}
+
+/** Queues the scorers again for a done cell of a subject with checks whose `checks.json` is missing while its checkout is still there. */
+function rescoreLater(cell: CellResult, place: ExperimentPlace & { version: string; resultFolder: string }, onScored: () => void): void {
+  const { experiment, root, version, resultFolder } = place;
+  const task = experiment.tasks.find(({ id }) => id === cell.task);
+  const checkout = cellCheckoutFolderOf({ root, experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
+  const { checks } = experiment.subject;
+  const lacksChecks = checks.length > 0 && !existsSync(join(resultFolder, "checks.json")) && existsSync(checkout);
+
+  if (cell.state !== "done" || task === undefined || !lacksChecks) return;
+  scoreCellLater(scoreInputOf(place, { task, checkout, resultFolder }), onScored);
 }
 
 type StoredVersion = { version: string; found: CellResult[] };

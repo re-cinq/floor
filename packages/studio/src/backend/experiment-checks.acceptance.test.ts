@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -173,7 +173,7 @@ describe("experiment checks scoring", () => {
         repo,
         checks: [
           { name: "sees-agent-file", command: `pwd > "${copyPathFile}"; test -f agent-note.txt` },
-          { name: "long-fail", command: "printf '%02500d' 0 | tr 0 a; printf '%02500d' 0 | tr 0 b >&2; exit 1" },
+          { name: "long-fail", command: "printf '%02500d\\n' 0 | tr 0 a; printf '%02500d\\n' 0 | tr 0 b >&2; exit 1" },
           { name: "deletes-in-copy", command: "rm tracked.txt" },
         ],
       },
@@ -188,7 +188,7 @@ describe("experiment checks scoring", () => {
           passed: false,
           timed_out: false,
           exit_code: 1,
-          tail: `${"a".repeat(KEPT_PREFIX_LENGTH)}${"b".repeat(HALF_LONG_OUTPUT)}`,
+          tail: `${"a".repeat(KEPT_PREFIX_LENGTH - 1)}${NEWLINE}${"b".repeat(HALF_LONG_OUTPUT)}`,
           wall_ms: expect.any(Number),
         },
         { name: "deletes-in-copy", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) },
@@ -268,7 +268,7 @@ describe("experiment checks scoring", () => {
     });
   });
 
-  it("rescores a done cell whose score files are missing on experiment.results, keeps cell.json unchanged when a scorer throws, and still runs the next scorer", async () => {
+  it("answers experiment.results at once without the missing scores of a done cell, then scores it and pushes the cell with its checks, keeping cell.json unchanged when a scorer throws and still running the next scorer", async () => {
     const env = isolatedCellEnv(scratches, claudeChecksScript({ writeFile: "agent-ok.txt" }));
     const { repo, startSha } = createRepoWithFiles({ "README.md": `seed${NEWLINE}` });
     const referenceSha = addReferenceCommit(repo, { "README.md": `ref${NEWLINE}` });
@@ -295,6 +295,7 @@ describe("experiment checks scoring", () => {
 
     const cellJsonBefore = readFileSync(cellJsonPath, "utf8");
     const results = await readResults(client, "rescore-exp", "res-rescore");
+    const pushed = (await client.nextOfType("experiment.cell")).cell;
     const expectedChecks = {
       checks: [{ name: "has-agent-file", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) }],
     };
@@ -303,12 +304,30 @@ describe("experiment checks scoring", () => {
       cellJsonUnchanged: readFileSync(cellJsonPath, "utf8") === cellJsonBefore,
       referenceError: JSON.parse(readFileSync(join(paths.folder, "reference.json"), "utf8")) as unknown,
       checksFile: JSON.parse(readFileSync(join(paths.folder, "checks.json"), "utf8")) as unknown,
-      resultChecks: (results.cells as Record<string, unknown>[])[0]?.checks,
+      answeredWithChecks: "checks" in ((results.cells as Record<string, unknown>[])[0] ?? {}),
+      pushedChecks: pushed.checks,
     }).toEqual({
       cellJsonUnchanged: true,
       referenceError: { error: expect.stringMatching(/not a git repository/i) },
       checksFile: expectedChecks,
-      resultChecks: expectedChecks,
+      answeredWithChecks: false,
+      pushedChecks: expectedChecks,
     });
+  });
+
+  it("stops the checks it is running when Studio closes, and writes no checks.json", async () => {
+    const env = isolatedCellEnv(scratches, claudeChecksScript({ writeFile: "agent-ok.txt" }));
+    const { repo, startSha } = createRepoWithFiles({ "README.md": `seed${NEWLINE}` });
+    const { dir, client } = await openExperimentStudio(cellCollectionFiles(), env.runEnv, scratches);
+    const pidFile = join(env.cacheDir, "check.pid");
+
+    mkdirSync(join(dir, "experiments"), { recursive: true });
+    writeExperimentSetup(dir, "closing-exp", { ...experimentSpec(repo, startSha), subject: { repo, checks: [{ name: "slow", command: `echo $$ > '${pidFile}'; sleep 30` }] } });
+    client.send({ id: "run-closing", type: "experiment.run_cell", experiment_id: "closing-exp", task: "t-1", arm: "claude-haiku-5-5", replicate: 1, permission: "acceptEdits" });
+    const pid = await vi.waitFor(() => Number(/^\d+$/m.exec(existsSync(pidFile) ? readFileSync(pidFile, "utf8") : "")?.[0] ?? expect.fail("not started")), { timeout: 15000 });
+
+    await closeStartedStudios();
+
+    expect({ stopped: await waitForExit(pid), checksFiles: readdirSync(join(dir, "experiments", "closing-exp"), { recursive: true }).filter((name) => String(name).endsWith("checks.json")) }).toEqual({ stopped: true, checksFiles: [] });
   });
 });
