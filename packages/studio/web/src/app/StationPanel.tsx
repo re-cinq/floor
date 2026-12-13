@@ -20,7 +20,7 @@ export interface StationExperiments {
 export default function StationPanel({ node, experiments }: { node: NodeView; experiments?: StationExperiments }) {
   return (
     <>
-      {experiments && node.kind === "agent" && node.station && <StationExperimentsControl experiments={experiments} station={node.station} />}
+      {experiments && node.kind === "agent" && <StationExperimentsControl experiments={experiments} station={node.id} />}
       {node.description && <p>{node.description}</p>}
       <LabelledList label="Needs" entries={node.needs.map((need) => `${need.name}: ${coverageSentence(need.coverage)}`)} />
       <LabelledList label="Produces" entries={node.produces.map(produceEntry)} />

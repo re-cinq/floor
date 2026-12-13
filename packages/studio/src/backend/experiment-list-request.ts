@@ -30,7 +30,7 @@ async function stateOf(context: StudioContext, id: string): Promise<Omit<Experim
     const { experiment: { station }, current, versions } = await experimentResultsOf(context, id);
     const newest = versions[0];
 
-    if (newest === undefined) return { station };
+    if (versions.length === 0) return { station };
 
     return { station, latest_at: newest.latest_at, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...bestArmOf(context.collectionDir, id, current) };
   } catch {
@@ -39,6 +39,7 @@ async function stateOf(context: StudioContext, id: string): Promise<Omit<Experim
 }
 
 /** The arm ranked 1 in the `summary.json` of the version now; nothing when the file is missing, unreadable or of another version. */
+// eslint-disable-next-line @typescript-eslint/naming-convention -- the wire spells this key in snake_case
 function bestArmOf(collectionDir: string, id: string, current: string): { best_arm?: string } {
   try {
     const { version, arms } = JSON.parse(readFileSync(join(experimentsDirOf(collectionDir), id, "summary.json"), "utf8")) as { version?: unknown; arms?: { arm?: unknown; rank?: unknown }[] };

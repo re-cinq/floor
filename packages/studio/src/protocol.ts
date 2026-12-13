@@ -98,6 +98,7 @@ export const experimentTranscriptRequest = z.strictObject({ id: requestId, type:
 
 export const experimentValidateRequest = z.strictObject({ id: requestId, type: z.literal("experiment.validate"), experiment: z.record(z.string(), z.unknown()) });
 
+// eslint-disable-next-line @typescript-eslint/naming-convention -- the wire spells these keys in snake_case
 export type ExperimentListing = { id: string; line?: string; station?: string; state?: "current" | "older"; latest_at?: string; best_arm?: string };
 
 export const githubStatusRequest = z.strictObject({ id: requestId, type: z.literal("github.status") });
