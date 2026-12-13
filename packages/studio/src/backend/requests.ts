@@ -68,6 +68,8 @@ export interface StudioContext {
   collectionDir: string;
   /** Environment laid over the studio's own for each started process. */
   runEnv?: Record<string, string>;
+  /** Aborted when the studio closes, for the commands it must not leave running. */
+  stopping?: AbortSignal;
   /** Where the embedded floor is serving; absent while it is not. */
   floorConnection?: { url: string; token: string; timeoutMs?: number };
   /** The name of the launcher that runs an agent station's model. */

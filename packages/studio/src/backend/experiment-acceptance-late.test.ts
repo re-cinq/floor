@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupAcceptance, openAcceptanceStudio, runTaskCellAndWait, writeAcceptanceExperiment } from "./experiment-acceptance.fixtures.js";
+import { cleanupAcceptance, isRunning, openAcceptanceStudio, runTaskCellAndWait, writeAcceptanceExperiment } from "./experiment-acceptance.fixtures.js";
 import { packHashOf, sendRequest } from "./experiment-run-cell.fixtures.js";
+import { closeStartedStudios } from "./studio.fixtures.js";
 
 const ARM = "claude-haiku-5-5";
 const scratches: string[] = [];
@@ -80,4 +81,18 @@ it("keeps a done cell whose acceptance tests could not run, and says why in acce
   const reason = { state: "done", acceptance_error: expect.stringContaining("baseline") };
 
   expect({ cell, stored, read: await resultsOf("read-1") }).toMatchObject({ cell: reason, stored: { state: "done", outcome: "success" }, read: [reason] });
+});
+
+it("stops the acceptance tests it is running when Studio closes, and writes no score for them", async () => {
+  const { repo, startSha, refSha, env, dir, client } = await openAcceptanceStudio(scratches);
+  const pidFile = join(env.scratch, "pid");
+
+  writeAcceptanceExperiment(dir, "alpha", { repo, acceptanceCommand: `echo $$ > '${pidFile}'; sleep 30; true {files}`, tasks: [{ id: "t-pass", startSha, note: "fix", referenceSha: refSha, acceptance: ["test/red-then-green.cjs"] }] });
+  client.send({ id: "check", type: "experiment.check_tasks", experiment_id: "alpha" });
+  const pid = await vi.waitFor(() => Number(/^\d+$/m.exec(readFileSync(pidFile, "utf8"))?.[0] ?? expect.fail("not started")));
+
+  await closeStartedStudios();
+  await vi.waitUntil(() => !isRunning(pid));
+
+  expect(existsSync(join(dir, "experiments", "alpha", "baseline", "t-pass.json"))).toBe(false);
 });

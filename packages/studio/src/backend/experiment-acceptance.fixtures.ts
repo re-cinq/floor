@@ -13,6 +13,14 @@ export async function cleanupAcceptance(scratches: string[], unstub: () => void)
   for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
 }
 
+export function isRunning(pid: number): boolean {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}
+
 export interface AcceptanceRepo {
   repo: string;
   startSha: string;

@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isRunning } from "../experiment-acceptance.fixtures.js";
 import { acceptanceRunOf } from "./acceptance-run.js";
 
 const scratches: string[] = [];
@@ -12,14 +13,6 @@ function scratch(): string {
   scratches.push(folder);
 
   return folder;
-}
-
-function isRunning(pid: number): boolean {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
 }
 
 afterEach(() => {

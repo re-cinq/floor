@@ -65,7 +65,8 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
   enforce((await stat(dir).catch(() => undefined))?.isDirectory(), `${dir} is not a directory`);
   const token = options.token ?? randomBytes(TOKEN_BYTES).toString("hex");
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
-  const context = contextOf(options, sockets);
+  const stopping = new AbortController();
+  const context = { ...contextOf(options, sockets), stopping: stopping.signal };
   const server = createServer(refuseHttp);
 
   server.on("upgrade", (request, socket, head) => {
@@ -84,7 +85,11 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
     token,
     pageCount: () => sockets.clients.size,
     ...floorSideOf(context),
-    close: () => closed({ watcher, sockets, server, context }),
+    close: () => {
+      stopping.abort(new Error("Studio closed before the command ended"));
+
+      return closed({ watcher, sockets, server, context });
+    },
   };
 }
 

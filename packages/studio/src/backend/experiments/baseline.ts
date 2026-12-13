@@ -18,6 +18,7 @@ export interface BaselineInput extends PreparedCheckoutInput {
   command: string;
   /** Where `experiments/<id>/baseline/<task>.json` goes. */
   baselineFile: string;
+  stopping?: AbortSignal;
 }
 
 type AcceptanceFiles = Pick<BaselineInput, "repo" | "referenceSha" | "files" | "env">;
@@ -72,14 +73,14 @@ function isFor(stored: Baseline, { startSha, referenceSha, files, command }: Pic
 }
 
 /** Runs the acceptance files on a copy of the tree, which is removed afterwards; the tree itself is never given them. */
-export async function runOnCopyOf(tree: string, copy: string, input: AcceptanceFiles & { command: string }): Promise<AcceptanceRun> {
+export async function runOnCopyOf(tree: string, copy: string, input: AcceptanceFiles & Pick<BaselineInput, "command" | "stopping">): Promise<AcceptanceRun> {
   await rm(copy, { recursive: true, force: true });
 
   try {
     await cp(tree, copy, { recursive: true, verbatimSymlinks: true });
     await copyReferenceFiles(input, copy);
 
-    return await acceptanceRunOf({ command: input.command, files: input.files, folder: copy, env: input.env });
+    return await acceptanceRunOf({ command: input.command, files: input.files, folder: copy, env: input.env, stopping: input.stopping });
   } finally {
     await rm(copy, { recursive: true, force: true });
   }
