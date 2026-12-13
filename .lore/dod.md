@@ -8,13 +8,13 @@ The red bar is CI's to show (`helm` is not installed in this pod); the `helm cha
 
 ## Done when these pass
 
-- [ ] **satellite install renders with clusterAgent.existingSecret and no api.existingSecret or postgres values** — `helm template` and `helm lint` succeed with `api.enabled=false`, `clusterAgent.existingSecret` set, and neither `api.existingSecret` nor `postgres.*`; `FLOOR_CLUSTER_AGENT_TOKEN` reads from that Secret and no `Job` or `floor-postgres` Secret is rendered
+- [x] **satellite install renders with clusterAgent.existingSecret and no api.existingSecret or postgres values** — `helm template` and `helm lint` succeed with `api.enabled=false`, `clusterAgent.existingSecret` set, and neither `api.existingSecret` nor `postgres.*`; `FLOOR_CLUSTER_AGENT_TOKEN` reads from that Secret and no `Job` or `floor-postgres` Secret is rendered
   `scripts/chart-cluster-token.acceptance.test.sh`
-- [ ] **clusterAgent.tokenKey overrides the Secret key** — `FLOOR_CLUSTER_AGENT_TOKEN` reads the key named by `clusterAgent.tokenKey` from `clusterAgent.existingSecret`
+- [x] **clusterAgent.tokenKey overrides the Secret key** — `FLOOR_CLUSTER_AGENT_TOKEN` reads the key named by `clusterAgent.tokenKey` from `clusterAgent.existingSecret`
   `scripts/chart-cluster-token.acceptance.test.sh`
-- [ ] **fallback to api.existingSecret and refusal when neither secret is set** — when `clusterAgent.existingSecret` is unset, `FLOOR_CLUSTER_AGENT_TOKEN` falls back to `api.existingSecret` (`serviceToken`); when neither is set and `clusterAgent.enabled=true`, rendering refuses
+- [x] **fallback to api.existingSecret and refusal when neither secret is set** — when `clusterAgent.existingSecret` is unset, `FLOOR_CLUSTER_AGENT_TOKEN` falls back to `api.existingSecret` (`serviceToken`); when neither is set and `clusterAgent.enabled=true`, rendering refuses
   `scripts/chart-cluster-token.acceptance.test.sh`
-- [ ] **default install renders identically to before** — `ci/values-both.yaml` and inline `postgres.*` with `api.enabled=true` continue to render `floor-api`, `floor-migrate`, `floor-postgres`, and `FLOOR_CLUSTER_AGENT_TOKEN` from `api.existingSecret`/`serviceToken`, and `api.enabled=true` without `postgres.*` still refuses
+- [x] **default install renders identically to before** — `ci/values-both.yaml` and inline `postgres.*` with `api.enabled=true` continue to render `floor-api`, `floor-migrate`, `floor-postgres`, and `FLOOR_CLUSTER_AGENT_TOKEN` from `api.existingSecret`/`serviceToken`, and `api.enabled=true` without `postgres.*` still refuses
   `scripts/chart-cluster-token.acceptance.test.sh`
 
 ## Facets
@@ -25,6 +25,7 @@ The red bar is CI's to show (`helm` is not installed in this pod); the `helm cha
 - [x] Gate `deploy/chart/templates/migration-job.yaml`, `deploy/chart/templates/postgres-secret.yaml`, and `deploy/chart/templates/hooks-serviceaccount.yaml` on `api.enabled` so `api.enabled=false` renders no database Secret or migration Job
 - [x] Update `deploy/chart/ci/values-cluster-agent-only.yaml`, `deploy/chart/README.md`, and the `postgres incomplete` refusal check in `scripts/check-chart.sh` (`api.enabled=true` without postgres)
 - [x] Update `website/src/content/docs/reference/install.md` (values table + second-cluster `POST /clusters` + Secret + install instructions), `website/src/content/docs/reference/http-api.md` (cluster token row in the auth table and `Who` column), and `docs/assembly_run_storage.md` ("Distribution and presence")
+- [x] Refuse an empty `clusterAgent.tokenKey` at render time (`_checks.tpl`)
 
 ## Out of scope
 

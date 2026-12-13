@@ -26,6 +26,10 @@ lint/template/install/upgrade regardless of which components are enabled.
 {{ fail "api.existingSecret is required when api.enabled or clusterAgent.enabled is true (a cluster agent without an api may set clusterAgent.existingSecret instead)" }}
 {{- end -}}
 
+{{- if and .Values.clusterAgent.enabled .Values.clusterAgent.existingSecret (not .Values.clusterAgent.tokenKey) -}}
+{{ fail "clusterAgent.tokenKey is required when clusterAgent.existingSecret is set: it names the key that holds the cluster token" }}
+{{- end -}}
+
 {{/* Node's timer treats a delay over 2147483647 ms as 1 ms. The digit count comes first because int64 reads a string it cannot hold as 0. */}}
 {{- range $key := list "claimIdleMs" "claimMaxIdleMs" -}}
 {{- $milliseconds := include "floor.text" (index $.Values.clusterAgent $key) -}}
