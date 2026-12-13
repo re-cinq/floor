@@ -58,10 +58,11 @@ function storeRankOneSummary(dir: string, id: string, version: string, bestArm: 
 
 function menuRowElements(panel: HTMLElement, ids: string[]): HTMLElement[] {
   const pattern = new RegExp(`^(?:${ids.map(escapeRegex).join("|")})\\b`);
+  const candidates = (["menuitem", "link", "button"] as const).flatMap((role) => within(panel).queryAllByRole(role));
 
-  return within(panel)
-    .getAllByRole(/^(link|menuitem|button)$/)
-    .filter((element) => pattern.test(element.textContent));
+  return candidates
+    .filter((element) => pattern.test(element.textContent))
+    .sort((left, right) => (left === right ? 0 : left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 }
 
 function datePattern(iso: string): string {
