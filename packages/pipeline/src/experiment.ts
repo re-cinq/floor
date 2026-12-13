@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { z } from "zod";
 
 export const experimentSchema = z.strictObject({
@@ -13,6 +13,7 @@ export const experimentSchema = z.strictObject({
   subject: z.strictObject({
     repo: z.string().min(1),
     setup: z.string().optional(),
+    acceptance_command: z.string().optional(),
     checks: z.array(z.strictObject({ name: z.string(), command: z.string(), timeout_minutes: z.number().optional() })).default([]),
   }),
   tasks: z.array(
@@ -103,7 +104,16 @@ export function validateExperiment(experiment: Experiment, collection: Collectio
   const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
   const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
 
-  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...taskProblems];
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...taskProblems, ...acceptanceProblemsOf(experiment)];
+}
+
+function acceptanceProblemsOf({ tasks, subject }: Experiment): string[] {
+  return tasks
+    .filter((task) => (task.acceptance?.length ?? 0) > 0)
+    .flatMap((task) => [
+      ...(task.reference_sha ? [] : [`task ${task.id} has acceptance files and no reference_sha to take them from`]),
+      ...(subject.acceptance_command ? [] : [`task ${task.id} has acceptance files and the subject has no acceptance_command`]),
+    ]);
 }
 
 function armProblemsOf(arms: Experiment["arms"]): string[] {
@@ -159,22 +169,43 @@ export function shaProblemsOf(experiment: Experiment): string[] {
     .filter((task) => task.reference_sha !== undefined && !commits.has(task.reference_sha))
     .map((task) => `task ${task.id} reference_sha ${task.reference_sha} is not in ${subject.repo}`);
 
-  return [...startProblems, ...referenceProblems];
+  return [...startProblems, ...referenceProblems, ...acceptanceFileProblemsOf(experiment, repo, commits)];
+}
+
+/** The acceptance files that are no file of their task's `reference_sha`: a blank path and a folder are none either. */
+function acceptanceFileProblemsOf({ tasks }: Experiment, repo: string, commits: Set<string>): string[] {
+  const asked = tasks.flatMap(({ id, reference_sha: reference = "", acceptance = [] }) => (commits.has(reference) ? acceptance.map((file) => ({ id, reference, file, name: `${reference}:${file}` })) : []));
+  const files = objectsAmong(repo, asked.filter(({ file }) => isInside(file)).map(({ name }) => name), "blob");
+
+  return asked.filter(({ name }) => !files.has(name)).map(({ id, reference, file }) => `task ${id} acceptance file ${file} is not in ${reference}`);
+}
+
+/** Git ends the whole batch on a path that leaves the repository, and reads one name a line. */
+function isInside(file: string): boolean {
+  return !file.includes("\n") && !/^\.\.(\/|$)/.test(posix.normalize(file));
 }
 
 function commitsAmong(repo: string, shas: Set<string>): Set<string> {
   const asked = [...shas].filter((sha) => !/\s/.test(sha));
-  if (asked.length === 0) return new Set();
+  const commits = objectsAmong(repo, asked.map((sha) => `${sha}^{commit}`), "commit");
 
-  const answers = batchCheckOutput(repo, asked).split("\n");
-
-  return new Set(asked.filter((sha, index) => / commit \d+$/.test(answers[index])));
+  return new Set(asked.filter((sha) => commits.has(`${sha}^{commit}`)));
 }
 
-function batchCheckOutput(repo: string, shas: string[]): string {
+/** The names that are an object of this type in the repository, asked of git at once. */
+function objectsAmong(repo: string, names: string[], type: "commit" | "blob"): Set<string> {
+  if (names.length === 0) return new Set();
+
+  const answers = batchCheckOutput(repo, names).split("\n");
+  const isOfType = new RegExp(` ${type} \\d+$`);
+
+  return new Set(names.filter((name, index) => isOfType.test(answers[index])));
+}
+
+function batchCheckOutput(repo: string, names: string[]): string {
   try {
     return execFileSync("git", ["-C", repo, "cat-file", "--batch-check"], {
-      input: shas.map((sha) => `${sha}^{commit}\n`).join(""),
+      input: names.map((name) => `${name}\n`).join(""),
       encoding: "utf8",
       stdio: ["pipe", "pipe", "ignore"],
     });

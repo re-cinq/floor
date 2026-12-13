@@ -26,7 +26,7 @@ export async function experimentListings(context: StudioContext): Promise<Experi
 /** The station and whether its newest results are of the station now; empty when the experiment has no cells. */
 async function stateOf(context: StudioContext, id: string): Promise<Pick<ExperimentListing, "station" | "state">> {
   try {
-    const { station, current, versions } = await experimentResultsOf(context, id);
+    const { experiment: { station }, current, versions } = await experimentResultsOf(context, id);
 
     return versions.length === 0 ? {} : { station, state: versions[0]?.version === current ? "current" : "older" };
   } catch {

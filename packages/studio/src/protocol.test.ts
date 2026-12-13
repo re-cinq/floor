@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectionView } from "./backend/collection-view.js";
 import { WORKER_COLLECTION } from "./backend/collection-view.fixtures.js";
-import { PROTOCOL_VERSION, REQUEST_TYPES, collectionFrame, requestSchema, serverFrameSchema } from "./protocol.js";
+import { PROTOCOL_VERSION, REQUEST_TYPES, cellResultSchema, collectionFrame, requestSchema, serverFrameSchema } from "./protocol.js";
 
 describe("requestSchema", () => {
   it("reads a collection.read request with an id", () => {
@@ -25,8 +25,19 @@ describe("requestSchema", () => {
     expect(requestSchema.safeParse(start).success).toBe(false);
   });
 
+  it("reads an experiment.check_tasks request naming an experiment", () => {
+    expect(requestSchema.parse({ id: "r1", type: "experiment.check_tasks", experiment_id: "alpha" })).toEqual({ id: "r1", type: "experiment.check_tasks", experiment_id: "alpha" });
+  });
+
+  it("reads a cell result that carries its acceptance scoring", () => {
+    const cell = { task: "t", arm: "a", replicate: 0, permission: "bypass", state: "done", fingerprint: { station_version: "1", prompt_sha256: "x", model: "m", cli_version: "1", start_sha: "s" }, produced: [], exit_code: 0, wall_ms: 1, started_at: "now" };
+    const acceptance = { red_on_base: true, green_after: false, passed: false, tail: "t", timed_out: false };
+
+    expect(cellResultSchema.parse({ ...cell, acceptance }).acceptance).toEqual(acceptance);
+  });
+
   it("lists every request type there is", () => {
-    expect(REQUEST_TYPES).toEqual(["collection.read", "agent.write", "extra.write", "fixture.write", "fixture.read", "run.preview", "run.start", "run.cancel", "run.read", "test.start", "test.replay", "test.report", "test.cancel", "test.read", "test.visit", "test.preview", "folder.open", "file.open", "folder.list", "test.event", "test.last", "test.list", "test.answers", "mock.harness", "test.mock", "github.status", "floor.connection", "floor.workers", "floor.post", "floor.blob", "experiment.list", "experiment.create", "experiment.save", "experiment.read", "experiment.validate", "experiment.plan", "experiment.run_cell", "experiment.results", "experiment.transcript", "experiment.diff", "models.list"]);
+    expect(REQUEST_TYPES).toEqual(["collection.read", "agent.write", "extra.write", "fixture.write", "fixture.read", "run.preview", "run.start", "run.cancel", "run.read", "test.start", "test.replay", "test.report", "test.cancel", "test.read", "test.visit", "test.preview", "folder.open", "file.open", "folder.list", "test.event", "test.last", "test.list", "test.answers", "mock.harness", "test.mock", "github.status", "floor.connection", "floor.workers", "floor.post", "floor.blob", "experiment.list", "experiment.create", "experiment.save", "experiment.read", "experiment.validate", "experiment.plan", "experiment.run_cell", "experiment.results", "experiment.check_tasks", "experiment.transcript", "experiment.diff", "models.list"]);
   });
 });
 

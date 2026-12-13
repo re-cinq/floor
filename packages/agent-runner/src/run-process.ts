@@ -22,7 +22,8 @@ export interface ProcessEnding {
 
 export interface RunningProcess {
   done: Promise<ProcessEnding>;
-  cancel(): void;
+  /** Ends the process and everything it started, with SIGTERM unless another signal is named. */
+  cancel(signal?: NodeJS.Signals): void;
 }
 
 export function runProcess(
@@ -48,16 +49,16 @@ export function runProcess(
     child.on("close", (exitCode) => resolve({ exitCode }));
   });
 
-  const cancel = () => {
-    if (child.pid !== undefined) terminateGroup(child.pid);
+  const cancel = (signal: NodeJS.Signals = "SIGTERM") => {
+    if (child.pid !== undefined) signalGroup(child.pid, signal);
   };
 
   return { done, cancel };
 }
 
-function terminateGroup(pid: number): void {
+function signalGroup(pid: number, signal: NodeJS.Signals): void {
   try {
-    process.kill(-pid, "SIGTERM");
+    process.kill(-pid, signal);
   } catch (error) {
     const hasExited = error instanceof Error && "code" in error && error.code === "ESRCH";
     if (!hasExited) throw error;

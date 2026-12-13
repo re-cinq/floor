@@ -119,6 +119,67 @@ describe("validateExperiment", () => {
   });
 });
 
+describe("acceptance problems", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#experiment-file
+  it("names a task with acceptance files and no reference_sha, no acceptance_command, or a file missing from reference_sha", () => {
+    const repo = mkdtempSync(join(tmpdir(), "reference-"));
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, encoding: "utf8" }).trim();
+
+    git("init", "-q");
+    writeFileSync(join(repo, "a.test.ts"), "x");
+    git("add", "a.test.ts");
+    git("commit", "-q", "-m", "ref");
+    const ref = git("rev-parse", "HEAD");
+    const collection = { "review-loop": { draft: { kind: "agent" as const, outcomes: [], needs: [] } } };
+    const spec = (command: string | undefined, task: object) =>
+      experimentSchema.parse({ ...FILE, subject: { repo, acceptance_command: command }, tasks: [{ id: "t", start_sha: ref, needs: {}, ...task }] });
+    const problems = (command: string | undefined, task: object) => [...validateExperiment(spec(command, task), collection), ...shaProblemsOf(spec(command, task))];
+
+    expect({
+      noRef: problems("true", { acceptance: ["a.test.ts"] }),
+      noCommand: problems(undefined, { reference_sha: ref, acceptance: ["a.test.ts"] }),
+      missing: problems("true", { reference_sha: ref, acceptance: ["gone.test.ts"] }),
+      fine: problems("true", { reference_sha: ref, acceptance: ["a.test.ts"] }),
+    }).toEqual({
+      noRef: ["task t has acceptance files and no reference_sha to take them from"],
+      noCommand: ["task t has acceptance files and the subject has no acceptance_command"],
+      missing: [`task t acceptance file gone.test.ts is not in ${ref}`],
+      fine: [],
+    });
+    rmSync(repo, { recursive: true });
+  });
+});
+
+describe("acceptance files of a reference_sha", () => {
+  it("names a blank path, a folder, a path outside the repository and a missing file, passes one with a space, and asks git once for them all", () => {
+    const repo = mkdtempSync(join(tmpdir(), "reference-files-"));
+    const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    const git = (...args: string[]) => execFileSync(realGit, ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
+
+    git("init", "-q");
+    mkdirSync(join(repo, "test"));
+    writeFileSync(join(repo, "test", "a b.test.ts"), "x");
+    git("add", ".");
+    git("commit", "-q", "-m", "ref");
+    const ref = git("rev-parse", "HEAD");
+    const bin = mkdtempSync(join(tmpdir(), "git-counter-"));
+    const log = join(bin, "starts.log");
+
+    writeFileSync(join(bin, "git"), `#!/bin/sh\necho "$*" >> ${log}\nexec ${realGit} "$@"\n`, { mode: 0o755 });
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+    const tasks = ["", "test", "../x", "gone.test.ts", "test/a b.test.ts"].map((file, index) => ({ id: `t-${index}`, start_sha: ref, reference_sha: ref, needs: {}, acceptance: [file] }));
+    const problems = shaProblemsOf(experimentSchema.parse({ ...FILE, subject: { repo }, tasks }));
+    const calls = readFileSync(log, "utf8").match(/\n/g)?.length;
+
+    vi.unstubAllEnvs();
+    expect({ problems, calls }).toEqual({
+      problems: [`task t-0 acceptance file  is not in ${ref}`, `task t-1 acceptance file test is not in ${ref}`, `task t-2 acceptance file ../x is not in ${ref}`, `task t-3 acceptance file gone.test.ts is not in ${ref}`],
+      calls: 2,
+    });
+  });
+});
+
 describe("shaProblemsOf", () => {
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
   // lore:validates docs/experiments.md#experiment-file

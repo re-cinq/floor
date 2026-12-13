@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CellResult } from "@protocol";
 import CellDiff from "./CellDiff";
 import CellTranscript from "./CellTranscript";
+import CheckTasks from "./CheckTasks";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import styles from "./experiment.module.css";
 import { cellKeyOf, type CellKey, type ExperimentCells } from "./use-experiment-cells";
@@ -29,6 +30,7 @@ export default function ExperimentPlan({ studio, experimentId, cells, unsaved }:
   return (
     <div className={styles.editor}>
       <PlanSummary plan={plan} />
+      <CheckTasks studio={studio} experimentId={experimentId} />
       <PlannedCells plan={plan} cells={cells} onOpen={setOpened} />
       {opened && cells.results[cellKeyOf(opened)] && (
         <>

@@ -6,23 +6,27 @@ import { cellResultSchema, type CellResult, type ExperimentResults, type Request
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
+import { experimentPlaceOf } from "./experiments/experiment-place.js";
+import { scoreLater, storedAcceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 
 export type ExperimentResultsRequest = Extract<Request, { type: "experiment.results" }>;
 
-/** The cells of one version of the experiment's station, with the versions that have cells and the version of the station now. */
+/** The cells of one version of the experiment's station, with the versions that have cells and the version of the station now. Reading them has the cells of the version now that Studio stopped before scoring scored, each pushed once it is. */
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
   handle: async (context, { experiment_id: id, version }) => {
-    const { current, shown, versions, cells } = await experimentResultsOf(context, id, version);
+    const { current, shown, versions, cells, experiment } = await experimentResultsOf(context, id, version);
+
+    if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
 
     return { current, shown, versions, cells };
   },
 };
 
 /** The results of experiment `id`, of `version` when given. */
-export async function experimentResultsOf(context: StudioContext, id: string, version?: string): Promise<ExperimentResults & { station: string }> {
+export async function experimentResultsOf(context: StudioContext, id: string, version?: string): Promise<ExperimentResults & { experiment: Experiment }> {
   const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
   const stored = storedOf(context.collectionDir, experiment);
   const versions = versionsOf(stored);
@@ -31,7 +35,20 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   enforce(version === undefined || versions.some((each) => each.version === version), `${id} has no results for version ${version}`);
   const shown = version ?? shownOf(current, versions);
 
-  return { current, shown, versions, cells: stored.find((each) => each.version === shown)?.found ?? [], station: experiment.station };
+  const found = stored.find((each) => each.version === shown)?.found ?? [];
+  const cells = found.map((cell) => ({ ...cell, ...storedAcceptanceScoreOf(cellFolderOf(context.collectionDir, id, shown, cell)) }));
+
+  return { current, shown, versions, cells, experiment };
+}
+
+function scoreLeftOvers(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): void {
+  const place = { ...experimentPlaceOf(context, experiment), version };
+
+  for (const cell of cells) {
+    const resultFolder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
+
+    scoreLater(cell, { ...place, resultFolder }, (score) => context.broadcast({ type: "experiment.cell", experiment_id: experiment.id, cell: { ...cell, ...score } }));
+  }
 }
 
 type StoredVersion = { version: string; found: CellResult[] };

@@ -64,7 +64,7 @@ describe("ExperimentResults", () => {
     });
   });
 
-  it("says in Files why a cell could not be scored, and in Outcome why a cell ended in an error", async () => {
+  it("says in Files and Acceptance why a cell could not be scored, and in Outcome why a cell ended in an error", async () => {
     render(
       resultsOn(
         studioOf({
@@ -72,7 +72,7 @@ describe("ExperimentResults", () => {
             Promise.resolve({
               ...OLDER,
               cells: [
-                { ...CELL, replicate: 1, state: "done", outcome: "success", score_error: "not a git repository" },
+                { ...CELL, replicate: 1, state: "done", outcome: "success", score_error: "not a git repository", acceptance_error: "setup failed" },
                 { ...CELL, replicate: 2, state: "error", reason: "rate limit" },
               ],
             }),
@@ -83,8 +83,8 @@ describe("ExperimentResults", () => {
     const rows = (await screen.findAllByRole("row")).slice(1);
 
     expect(rows.map((row) => within(row).getAllByRole("cell").map(({ textContent }) => textContent))).toEqual([
-      ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not stated", "1.0s"],
-      ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "not stated", "1.0s"],
+      ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not scored: setup failed", "not stated", "1.0s"],
+      ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "–", "not stated", "1.0s"],
     ]);
   });
 

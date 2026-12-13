@@ -1,7 +1,6 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { enforce } from "@re-cinq/floor-assembly-lines";
@@ -13,17 +12,19 @@ import { cellFolderOf } from "./experiment-cell-folder.js";
 import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
+import { cellsRootOf } from "./experiments/cells-root.js";
 import { cellResultOf } from "./experiments/cell-result.js";
 import { homeExpanded } from "./expand-home.js";
-import { scoreCell } from "./experiments/score-cell.js";
+import { experimentPlaceOf } from "./experiments/experiment-place.js";
+import { acceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
+import { scoreCell } from "./experiments/score-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 import { previewOf, type PreviewedNode } from "./run-preview-request.js";
 
 const execFile = promisify(execFileCallback);
 
-const PACK_HASH_LENGTH = 12;
 const CLI_VERSION_TIMEOUT_MS = 10_000;
 
 const running = new Set<string>();
@@ -178,7 +179,9 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   const result = ended.state === "done" ? { ...ended, ...(await scoresOf(context, started, ended.outcome)) } : ended;
 
   writeCell(cell.resultFolder, result, lines);
-  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
+  const score = await acceptanceScoreOf(result, { ...experimentPlaceOf(context, cell.experiment), version: cell.version, resultFolder: cell.resultFolder });
+
+  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: { ...result, ...score } });
 }
 
 /** What a finished cell's change and its task say of it. A cell that cannot be scored, as when the agent broke its checkout, keeps its result and says why. */
@@ -238,23 +241,23 @@ async function cliVersionOf({ command: [program = ""] }: PreviewedNode["preview"
   return first.trim();
 }
 
-/** `cell.json` comes last and whole: a cell that has one is finished. */
+/** `cell.json` comes last and whole: a cell that has one is finished. An `acceptance.json` left by an earlier run of the cell says nothing of this one, and goes. */
 function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {
   const transcript = lines.filter(({ stream }) => stream === "stdout").map(({ text }) => `${text}\n`).join("");
 
   mkdirSync(folder, { recursive: true });
+  rmSync(join(folder, "acceptance.json"), { force: true });
   writeFileSync(join(folder, "transcript.jsonl"), transcript);
   writeFileSync(join(folder, "cell.json.tmp"), JSON.stringify(result, null, 2));
   renameSync(join(folder, "cell.json.tmp"), join(folder, "cell.json"));
 }
 
 function checkoutOf(context: StudioContext, { experiment, task, arm, replicate, version }: PlannedCell): Promise<string> {
-  const pack = createHash("sha256").update(realpathSync(context.collectionDir)).digest("hex").slice(0, PACK_HASH_LENGTH);
-  const root = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "floor-studio", "cells", pack);
+  const root = cellsRootOf(context.collectionDir);
   const place = { root, experiment: experiment.id, version, task: task.id, arm: armKeyOf(arm), replicate };
   const above = instructionFileAboveOf(cellCheckoutFolderOf(place));
 
   enforce(above === undefined, `${above} sits above the cells folder, and the agent would read it`);
 
-  return cellCheckoutOf({ ...place, startSha: task.start_sha, repo: experiment.subject.repo, setup: experiment.subject.setup, env: envOf(context) });
+  return cellCheckoutOf({ ...place, startSha: task.start_sha, repo: homeExpanded(experiment.subject.repo), setup: experiment.subject.setup, env: envOf(context) });
 }
