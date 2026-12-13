@@ -83,8 +83,8 @@ describe("ExperimentResults", () => {
     const rows = (await screen.findAllByRole("row")).slice(1);
 
     expect(rows.map((row) => within(row).getAllByRole("cell").map(({ textContent }) => textContent))).toEqual([
-      ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not scored: setup failed", "–", "not stated", "1.0s"],
-      ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "–", "–", "not stated", "1.0s"],
+      ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not scored: setup failed", "–", "not stated", "1.0s", "–"],
+      ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "–", "–", "not stated", "1.0s", "–"],
     ]);
   });
 

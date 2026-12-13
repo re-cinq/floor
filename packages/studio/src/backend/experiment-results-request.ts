@@ -27,7 +27,7 @@ export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
 
     if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
 
-    return { current, shown, versions, cells, ...(judgeCost === undefined ? {} : { judge_cost_usd: judgeCost }) };
+    return { current, shown, versions, cells, judge_cost_usd: judgeCost };
   },
 };
 
@@ -48,10 +48,9 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
 
     return { ...cell, ...storedAcceptanceScoreOf(folder), ...storedChecksOf(folder), ...(judge ? { judge } : {}) };
   });
-  const judged = cells.some(({ judge }) => judge !== undefined);
-  const judgeCost = !judged ? undefined : Number(cells.reduce((sum, { judge }) => sum + (judge?.cost_usd ?? 0), 0).toFixed(COST_DECIMALS));
+  const judgeCost = Number(cells.reduce((sum, { judge }) => sum + (judge?.cost_usd ?? 0), 0).toFixed(COST_DECIMALS));
 
-  return { current, shown, versions, cells, experiment, ...(judgeCost === undefined ? {} : { judge_cost_usd: judgeCost }) };
+  return { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost };
 }
 
 /** Scores in the background each done cell of the version now that Studio stopped before scoring, and pushes it once it is. */

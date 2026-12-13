@@ -256,7 +256,7 @@ export type CellResult = z.infer<typeof cellResultSchema>;
 
 /** The cells of one version of an experiment's station, and the versions that have cells. */
 export type ExperimentResults = z.infer<typeof experimentResultsSchema>;
-export const experimentResultsSchema = z.strictObject({ current: z.string(), shown: z.string(), versions: z.array(z.strictObject({ version: z.string(), cells: z.number(), latest_at: z.string() })), cells: z.array(cellResultSchema), judge_cost_usd: z.number().optional() });
+export const experimentResultsSchema = z.strictObject({ current: z.string(), shown: z.string(), versions: z.array(z.strictObject({ version: z.string(), cells: z.number(), latest_at: z.string() })), cells: z.array(cellResultSchema), judge_cost_usd: z.number() });
 
 /** How far an experiment's run has got: one entry for each cell of the plan. */
 export type Progress = z.infer<typeof progressSchema>;

@@ -43,7 +43,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
       </label>
       {results.shown !== results.current && <p>These results are for an older version of {station}. The station has changed since.</p>}
       <CellsTable cells={results.cells} expected={expected} studio={studio} experimentId={experimentId} onJudged={() => setRejudged((count) => count + 1)} />
-      {results.judge_cost_usd !== undefined && <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>}
+      <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>
     </div>
   );
 }
