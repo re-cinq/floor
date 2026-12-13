@@ -134,7 +134,8 @@ async function runAndReadInitialResults() {
   await runCellRow("t-err", /error:/i);
   await userEvent.click(screen.getByRole("tab", { name: /^results$/i }));
   const resultsPanel = await screen.findByRole("tabpanel", { name: /^results$/i });
-  const headers = await within(resultsPanel).findAllByRole("columnheader");
+  const cellsTable = (await within(resultsPanel).findAllByRole("table")).at(-1) as HTMLElement;
+  const headers = await within(cellsTable).findAllByRole("columnheader");
   const judgeColumnIndex = headers.findIndex((header) => /^judge$/i.test(header.textContent));
   const initialTotalLine = (await within(resultsPanel).findByText(/judge.*\$0\.07|\$0\.07.*judge/i)).textContent;
   const initialColumnValues = await judgeColumnValues(resultsPanel, judgeColumnIndex);
@@ -151,7 +152,8 @@ async function runCellRow(task: string, expectedEnd: RegExp) {
 
 async function judgeColumnValues(panel: HTMLElement, judgeColumnIndex: number) {
   const valueOf = async (task: string) => {
-    const row = await within(panel).findByRole("row", { name: new RegExp(task) });
+    const cellsTable = (await within(panel).findAllByRole("table")).at(-1) as HTMLElement;
+    const row = await within(cellsTable).findByRole("row", { name: new RegExp(task) });
     const cells = within(row).getAllByRole("cell");
 
     return cells.at(judgeColumnIndex)?.textContent ?? null;

@@ -78,7 +78,8 @@ async function runArmOnPlan(arm: string) {
 
 async function checksColumnCell(arm: string): Promise<string | null> {
   await userEvent.click(screen.getByRole("tab", { name: /^results$/i }));
-  const panel = within(await screen.findByRole("tabpanel", { name: /^results$/i }));
+  const resultsPanel = within(await screen.findByRole("tabpanel", { name: /^results$/i }));
+  const panel = within((await resultsPanel.findAllByRole("table")).at(-1) as HTMLElement);
   const headers = (await panel.findAllByRole("columnheader")).map((header) => header.textContent);
   const checksIndex = headers.indexOf("Checks");
   const row = await panel.findByRole("row", { name: new RegExp(arm) });

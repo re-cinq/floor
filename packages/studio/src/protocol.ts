@@ -225,9 +225,12 @@ export const checksScoreSchema = z.strictObject({
 
 export type ChecksScore = z.infer<typeof checksScoreSchema>;
 
+const MAX_GRADE = 5;
+const gradeSchema = z.number().int().min(1).max(MAX_GRADE);
+
 /** What the judge said of a cell, as `judge.json` holds it: grades, or why it could not grade. */
 export const judgeSchema = z.union([
-  z.strictObject({ model: z.string(), correctness: z.number().int(), completeness: z.number().int(), closeness: z.number().int().optional(), rationale: z.string(), cost_usd: z.number().optional() }),
+  z.strictObject({ model: z.string(), correctness: gradeSchema, completeness: gradeSchema, closeness: gradeSchema.optional(), rationale: z.string(), cost_usd: z.number().optional() }),
   z.strictObject({ model: z.string(), error: z.string(), cost_usd: z.number().optional() }),
 ]);
 
@@ -261,9 +264,38 @@ export const cellResultSchema = z.strictObject({
 /** What one cell of an experiment came to, as `cell.json` holds it. */
 export type CellResult = z.infer<typeof cellResultSchema>;
 
+const spreadSchema = z.strictObject({ p25: z.number(), median: z.number(), p75: z.number() });
+
+export const armSummarySchema = z.strictObject({
+  arm: z.string(),
+  cells: z.number(),
+  errors: z.number(),
+  working: z.number(),
+  success_rate: z.number(),
+  judge_mean: z.number().nullable(),
+  quality: z.number(),
+  cost_usd: spreadSchema.nullable(),
+  wall_ms: spreadSchema,
+  cost_per_working_usd: z.number().nullable(),
+  few: z.boolean(),
+  score: z.number(),
+  rank: z.number(),
+});
+
+/** How the arms of one station version rank by the experiment's weights. */
+export const summarySchema = z.strictObject({
+  version: z.string(),
+  weights: z.strictObject({ quality: z.number(), cost: z.number(), time: z.number() }),
+  arms: z.array(armSummarySchema),
+  judge_cost_usd: z.number(),
+});
+
+export type ArmSummary = z.infer<typeof armSummarySchema>;
+export type Summary = z.infer<typeof summarySchema>;
+
 /** The cells of one version of an experiment's station, and the versions that have cells. */
 export type ExperimentResults = z.infer<typeof experimentResultsSchema>;
-export const experimentResultsSchema = z.strictObject({ current: z.string(), shown: z.string(), versions: z.array(z.strictObject({ version: z.string(), cells: z.number(), latest_at: z.string() })), cells: z.array(cellResultSchema), judge_cost_usd: z.number() });
+export const experimentResultsSchema = z.strictObject({ current: z.string(), shown: z.string(), versions: z.array(z.strictObject({ version: z.string(), cells: z.number(), latest_at: z.string() })), cells: z.array(cellResultSchema), judge_cost_usd: z.number(), summary: summarySchema });
 
 /** How far an experiment's run has got: one entry for each cell of the plan. */
 export type Progress = z.infer<typeof progressSchema>;
