@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CellResult } from "../protocol.js";
-import { experimentCellsHandler } from "./experiment-cells-request.js";
+import { experimentResultsHandler } from "./experiment-results-request.js";
 import { experimentRunCellHandler } from "./experiment-run-cell-request.js";
 import { experimentTranscriptHandler } from "./experiment-transcript-request.js";
 import { collectionView } from "./collection-view.js";
@@ -85,7 +85,7 @@ const refusedOf = (answer: Promise<unknown>): Promise<string> =>
   );
 
 describe("experiment cell requests refuse a path that climbs out", () => {
-  it("refuses an experiment id that climbs out of the experiments folder, for run_cell, cells and transcript", async () => {
+  it("refuses an experiment id that climbs out of the experiments folder, for run_cell, results and transcript", async () => {
     const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
     const { repo, startSha } = createSubjectRepo([]);
     const context = contextOf(join(collectionDir, "pack"));
@@ -95,7 +95,7 @@ describe("experiment cell requests refuse a path that climbs out", () => {
     const climbing = "../../experiments/outside";
     const reasons = [
       await refusedOf(experimentRunCellHandler.handle(context, { ...REQUEST, experiment_id: climbing })),
-      await refusedOf(experimentCellsHandler.handle(context, { id: "c1", type: "experiment.cells", experiment_id: climbing })),
+      await refusedOf(experimentResultsHandler.handle(context, { id: "c1", type: "experiment.results", experiment_id: climbing })),
       await refusedOf(experimentTranscriptHandler.handle(context, { id: "t1", type: "experiment.transcript", experiment_id: climbing, task: "t-1", arm: "claude-haiku-5-5", replicate: 1 })),
     ];
 
@@ -186,7 +186,7 @@ describe("experiment.run_cell refuses a task or arm that climbs out of the cells
   });
 });
 
-describe("experiment.cells", () => {
+describe("experiment.results", () => {
   it("answers no cell.json that is not a cell result", async () => {
     const collectionDir = mkdtempSync(join(tmpdir(), "experiment-run-cell-"));
     const { repo, startSha } = createSubjectRepo([]);
@@ -198,12 +198,9 @@ describe("experiment.cells", () => {
 
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "cell.json"), JSON.stringify({ state: "done", injected: "<script>" }));
-    const answer = await experimentCellsHandler.handle(contextOf(collectionDir), { id: "c1", type: "experiment.cells", experiment_id: "alpha" }).then(
-      (cells) => cells,
-      () => [],
-    );
+    const answer = await experimentResultsHandler.handle(contextOf(collectionDir), { id: "c1", type: "experiment.results", experiment_id: "alpha" });
 
-    expect(answer).toEqual([]);
+    expect(answer).toEqual({ current: version, shown: version, versions: [], cells: [] });
   });
 });
 

@@ -17,11 +17,12 @@ export interface ReferenceInput {
 
 /** Shared files over all files of both sides, 1 when both are empty. */
 export function jaccardOf(left: string[], right: string[]): number {
+  const known = new Set(right);
   const all = new Set([...left, ...right]);
 
   if (all.size === 0) return 1;
 
-  return left.filter((file) => right.includes(file)).length / all.size;
+  return left.filter((file) => known.has(file)).length / all.size;
 }
 
 /** The agent's files and lines since `startSha`, read from `agentIndexEnv`'s index, against the files the reference changed, read from the subject repository so `referenceSha` is never fetched into the checkout. */

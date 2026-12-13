@@ -13,8 +13,10 @@ describe("experiment cell frames", () => {
     expect(requestSchema.safeParse({ ...runCell, permission: "yolo" }).success).toBe(false);
   });
 
-  it("reads an experiment.cells request", () => {
-    expect(requestSchema.safeParse({ id: "r2", type: "experiment.cells", experiment_id: "e" }).success).toBe(true);
+  it("reads an experiment.results request with and without a version", () => {
+    const request = { id: "r2", type: "experiment.results", experiment_id: "e" };
+
+    expect([request, { ...request, version: "v1" }].map((asked) => requestSchema.safeParse(asked).success)).toEqual([true, true]);
   });
 
   it("reads an experiment.cell push", () => {

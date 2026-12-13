@@ -166,7 +166,7 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   const record = context.runs.get(agent.run);
   const lines = record?.lines ?? [];
   const { task, arm, replicate, permission } = cell;
-  const result = cellResultOf({
+  const ended = cellResultOf({
     cell: { task: task.id, arm: armKeyOf(arm), replicate, permission, fingerprint: fingerprintOf(started) },
     ending,
     lines,
@@ -175,24 +175,25 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
     startedAt: startedAt.toISOString(),
   });
 
-  await scored(context, started, result);
+  const result = ended.state === "done" ? { ...ended, ...(await scoresOf(context, started, ended.outcome)) } : ended;
 
   writeCell(cell.resultFolder, result, lines);
   context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
 }
 
-/** Adds to a finished cell what its patch and its task say: the reference, and whether the outcome was the expected one. */
-async function scored(context: StudioContext, started: StartedCell, result: CellResult): Promise<void> {
-  if (result.state !== "done") return;
-  const { expected_outcome: expectedOutcome } = started.cell.task;
-  const reference = await scoreDoneCell(context, started);
+/** What a finished cell's change and its task say of it. A cell that cannot be scored, as when the agent broke its checkout, keeps its result and says why. */
+async function scoresOf(context: StudioContext, started: StartedCell, outcome: string | undefined): Promise<Pick<CellResult, "reference" | "outcome_matches" | "score_error">> {
+  const { expected_outcome: expected } = started.cell.task;
+  const scored = await referenceScoreOf(context, started).then(
+    (reference) => (reference === undefined ? {} : { reference }),
+    (cause: Error) => ({ score_error: cause.message.trim() }),
+  );
 
-  if (reference !== undefined) result.reference = reference;
-  if (expectedOutcome !== undefined) result.outcome_matches = result.outcome === expectedOutcome;
+  return { ...scored, ...(expected === undefined ? {} : { outcome_matches: outcome === expected }) };
 }
 
 /** Writes the patch and the reference of a finished cell; what the reference says, when the task has one. */
-async function scoreDoneCell(context: StudioContext, { cell, checkout }: StartedCell) {
+async function referenceScoreOf(context: StudioContext, { cell, checkout }: StartedCell) {
   const { experiment, task, resultFolder } = cell;
 
   mkdirSync(resultFolder, { recursive: true });

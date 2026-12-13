@@ -69,8 +69,8 @@ function scoringCliEnv(): Record<string, string> {
   return env.runEnv;
 }
 
-describe("App experiment Plan tab reference diff and expected outcome", () => {
-  it("shows Outcome and Files columns in Results and opens a Diff section with the patch text when clicking a finished cell", async () => {
+describe("App experiment reference diff and expected outcome", () => {
+  it("opens a Diff section with the patch text when clicking a finished cell on Plan, and shows Outcome and Files columns on Results", async () => {
     const collection = scoringUiCollection();
     const dir = collectionOnDisk(collection);
     const { repoPath, commitSha, referenceSha } = createSubjectWithReference();
@@ -112,31 +112,25 @@ describe("App experiment Plan tab reference diff and expected outcome", () => {
     await within(noRefRow).findByRole("button", { name: /done:\s*changes_requested/i });
 
     await userEvent.click(haikuDone);
-    const outcomeHeader = await screen.findByRole("columnheader", { name: /^outcome$/i });
-    const filesHeader = await screen.findByRole("columnheader", { name: /^files$/i });
-    const diffSection = await screen.findByRole("region", { name: /diff/i });
-    const headers = screen.getAllByRole("columnheader");
-    const filesColumnIndex = headers.indexOf(filesHeader);
-    const noRefFilesCell = within(noRefRow).getAllByRole("cell")[filesColumnIndex];
+    const diff = (await screen.findByRole("region", { name: "Diff" })).textContent;
+
+    await userEvent.click(screen.getByRole("tab", { name: /^results$/i }));
+    const results = within(await screen.findByRole("tabpanel", { name: /^results$/i }));
+    const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent);
+    const rowOf = async (name: RegExp) => cellsOf(await results.findByRole("row", { name })).slice(0, 5);
 
     expect({
-      hasHeaders: Boolean(outcomeHeader) && Boolean(filesHeader),
-      haikuOutcome: within(haikuRow).getByText("changes_requested, as expected").textContent,
-      haikuFilesPercent: within(haikuRow).getByText("67% of the reference's files").textContent,
-      haikuFilesCounts: within(haikuRow).getByText("+3 -1").textContent,
-      sonnetOutcome: within(sonnetRow).getByText("success, expected changes_requested").textContent,
-      noRefFilesText: noRefFilesCell.textContent,
-      diffHasHeader: diffSection.textContent,
-      diffHasAddedLine: diffSection.textContent,
+      diff,
+      headers: (await results.findAllByRole("columnheader")).map((header) => header.textContent),
+      haiku: await rowOf(/t-1.*claude-haiku-5-5/),
+      sonnet: await rowOf(/t-1.*claude-sonnet-5-5/),
+      noReference: await rowOf(/t-2.*claude-haiku-5-5/),
     }).toEqual({
-      hasHeaders: true,
-      haikuOutcome: "changes_requested, as expected",
-      haikuFilesPercent: "67% of the reference's files",
-      haikuFilesCounts: "+3 -1",
-      sonnetOutcome: "success, expected changes_requested",
-      noRefFilesText: "–",
-      diffHasHeader: expect.stringContaining("diff --git"),
-      diffHasAddedLine: expect.stringContaining("+a1"),
+      diff: expect.stringMatching(/diff --git[^]*[+]a1/),
+      headers: ["Task", "Model", "Replicate", "Outcome", "Files", "Cost", "Time"],
+      haiku: ["t-1", "claude-haiku-5-5", "1", "changes_requested, as expected", "67% of the reference's files +3 -1"],
+      sonnet: ["t-1", "claude-sonnet-5-5", "1", "success, expected changes_requested", "0% of the reference's files +0 -0"],
+      noReference: ["t-2", "claude-haiku-5-5", "1", "changes_requested", "–"],
     });
   });
 });

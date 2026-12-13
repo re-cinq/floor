@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import styles from "./experiment.module.css";
 import type { CellKey } from "./use-experiment-cells";
 import type { StudioConnection } from "@/socket/studio-connection";
 
@@ -21,7 +22,7 @@ export default function CellDiff({ studio, experimentId, cell }: { studio: Studi
   return patch === undefined ? null : (
     <section aria-label="Diff">
       <h3>Diff</h3>
-      <pre>{patch}</pre>
+      <pre className={styles.patch}>{patch || "No changes"}</pre>
     </section>
   );
 }
