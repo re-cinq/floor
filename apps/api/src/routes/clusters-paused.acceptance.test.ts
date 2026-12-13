@@ -163,6 +163,28 @@ describe("cluster pause and resume", () => {
     });
   });
 
+  it("refuses a cluster token on GET /clusters and PUT /clusters/{id}/paused with 403 and leaves the cluster unpaused", async () => {
+    const headers = await createClusterHeaders("east");
+
+    const [getResponse, putResponse] = await Promise.all([
+      server().inject({ method: "GET", url: "/clusters", headers }),
+      pauseCluster("east", headers),
+    ]);
+    const clustersEntries = await getClusters();
+
+    expect({
+      getStatus: getResponse.statusCode,
+      listed: clusterEntriesOf(getResponse.result).map(({ id }) => id),
+      putStatus: putResponse.statusCode,
+      paused: pausedMapOf(clustersEntries),
+    }).toEqual({
+      getStatus: HTTP_FORBIDDEN,
+      listed: [],
+      putStatus: HTTP_FORBIDDEN,
+      paused: { east: false },
+    });
+  });
+
   it.each<{ label: string; headers: Record<string, string> }>([
     { label: "no bearer", headers: {} },
     { label: 'the bearer "made-up"', headers: { authorization: "Bearer made-up" } },
@@ -227,37 +249,50 @@ describe("cluster pause and resume", () => {
 
     expect({ statusCode: eastClaim.statusCode, claimedIds: claimedIdsOf(eastClaim.result) }).toEqual({ statusCode: HTTP_NO_CONTENT, claimedIds: [] });
   });
+
+  it("returns 204 and claims nothing when a paused cluster claims with its own cluster token", async () => {
+    const eastHeaders = await createClusterHeaders("east");
+    const westHeaders = await createClusterHeaders("west");
+    await pauseCluster("east");
+    const dispatchId = await enqueueAgentDispatch("v6");
+
+    const eastClaim = await claimWithHeaders(eastHeaders);
+    const westClaim = await claimWithHeaders(westHeaders);
+
+    expect({
+      eastStatus: eastClaim.statusCode,
+      eastClaimedIds: claimedIdsOf(eastClaim.result),
+      westStatus: westClaim.statusCode,
+      westClaimedIds: claimedIdsOf(westClaim.result),
+    }).toEqual({
+      eastStatus: HTTP_NO_CONTENT,
+      eastClaimedIds: [],
+      westStatus: HTTP_OK,
+      westClaimedIds: [dispatchId],
+    });
+  });
 });
 
 function isOkStatus(statusCode: number): boolean {
   return statusCode === HTTP_OK || statusCode === HTTP_NO_CONTENT;
 }
 
+async function createClusterHeaders(clusterId: string): Promise<Record<string, string>> {
+  const { result } = await injectJson<{ token: string }>(server(), { method: "POST", url: "/clusters", headers: authHeaders(), payload: { id: clusterId, tags: ["kind:agent"] } });
+
+  return { authorization: `Bearer ${result.token}` };
+}
+
 function registerCluster(clusterId: string) {
-  return server().inject({
-    method: "PUT",
-    url: `/clusters/${clusterId}`,
-    headers: authHeaders(),
-    payload: { tags: ["kind:agent"] },
-  });
+  return server().inject({ method: "PUT", url: `/clusters/${clusterId}`, headers: authHeaders(), payload: { tags: ["kind:agent"] } });
 }
 
 function pauseCluster(clusterId: string, headers: Record<string, string> = authHeaders()) {
-  return server().inject({
-    method: "PUT",
-    url: `/clusters/${clusterId}/paused`,
-    headers,
-    payload: { paused: true },
-  });
+  return server().inject({ method: "PUT", url: `/clusters/${clusterId}/paused`, headers, payload: { paused: true } });
 }
 
 function resumeCluster(clusterId: string, headers: Record<string, string> = authHeaders()) {
-  return server().inject({
-    method: "PUT",
-    url: `/clusters/${clusterId}/paused`,
-    headers,
-    payload: { paused: false },
-  });
+  return server().inject({ method: "PUT", url: `/clusters/${clusterId}/paused`, headers, payload: { paused: false } });
 }
 
 async function enqueueAgentDispatch(visitId: string): Promise<string> {
@@ -272,43 +307,27 @@ async function enqueueAgentDispatch(visitId: string): Promise<string> {
 }
 
 function claimForCluster(clusterId: string) {
-  return injectJson<ClaimedEvent[] | null>(server(), {
-    method: "POST",
-    url: "/events/claim",
-    headers: { ...authHeaders(), "x-floor-cluster": clusterId },
-    payload: { tags: ["kind:agent"], limit: CLAIM_LIMIT },
-  });
+  return claimWithHeaders({ ...authHeaders(), "x-floor-cluster": clusterId });
+}
+
+function claimWithHeaders(headers: Record<string, string>) {
+  return injectJson<ClaimedEvent[] | null>(server(), { method: "POST", url: "/events/claim", headers, payload: { tags: ["kind:agent"], limit: CLAIM_LIMIT } });
 }
 
 async function getClusters(): Promise<ClusterEntry[]> {
-  const { result } = await injectJson<unknown>(server(), {
-    method: "GET",
-    url: "/clusters",
-    headers: authHeaders(),
-  });
+  const { result } = await injectJson<unknown>(server(), { method: "GET", url: "/clusters", headers: authHeaders() });
 
   return clusterEntriesOf(result);
 }
 
 async function getVersionClusters(): Promise<ClusterEntry[]> {
-  const { result } = await injectJson<{ clusters: ClusterEntry[] }>(server(), {
-    method: "GET",
-    url: "/version",
-    headers: authHeaders(),
-  });
+  const { result } = await injectJson<{ clusters: ClusterEntry[] }>(server(), { method: "GET", url: "/version", headers: authHeaders() });
 
   return result.clusters;
 }
 
 function clusterEntriesOf(payload: unknown): ClusterEntry[] {
-  if (Array.isArray(payload)) return payload as ClusterEntry[];
-  if (isRecord(payload) && Array.isArray(payload.items)) return payload.items as ClusterEntry[];
-
-  return [];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return Array.isArray(payload) ? (payload as ClusterEntry[]) : [];
 }
 
 function claimedIdsOf(events: ClaimedEvent[] | null): string[] {
@@ -322,9 +341,5 @@ function pausedMapOf(clusters: ClusterEntry[]): Record<string, boolean | undefin
 function summaryOf(cluster: ClusterEntry | undefined): { id: string; paused?: boolean; lastSeenAt: string | null } | null {
   if (!cluster) return null;
 
-  return {
-    id: cluster.id,
-    paused: cluster.paused,
-    lastSeenAt: cluster.lastSeenAt ? new Date(cluster.lastSeenAt).toISOString() : null,
-  };
+  return { id: cluster.id, paused: cluster.paused, lastSeenAt: cluster.lastSeenAt ? new Date(cluster.lastSeenAt).toISOString() : null };
 }

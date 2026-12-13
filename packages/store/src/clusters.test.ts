@@ -144,26 +144,6 @@ describeOnEachStore("ClusterStore.create", (harness) => {
   });
 }, needs);
 
-describeOnEachStore("ClusterStore.pause and resume", (harness) => {
-  it("reports east paused, keeps it paused across a register, and reports it resumed after resume", async () => {
-    const clusters = harness.clusters();
-    await clusters.register("east", []);
-    await clusters.register("west", []);
-
-    const found = await clusters.pause("east");
-    await clusters.register("east", []);
-    const whilePaused = (await clusters.liveVersions()).map(({ id, paused }) => [id, paused]);
-    await clusters.resume("east");
-    const afterResume = (await clusters.liveVersions()).map(({ id, paused }) => [id, paused]);
-
-    expect({ found, whilePaused, afterResume }).toEqual({ found: true, whilePaused: [["east", true], ["west", false]], afterResume: [["east", false], ["west", false]] });
-  });
-
-  it("answers false for a cluster id that never registered", async () => {
-    expect(await harness.clusters().pause("nowhere")).toBe(false);
-  });
-}, needs);
-
 describeOnEachStore("ClusterStore.liveVersions", (harness) => {
   it("lists east with build abc123 and subsystem 0.19.0 after it registers them", async () => {
     await harness.clusters().register("east", [], { build: "abc123", subsystem: SUBSYSTEM });

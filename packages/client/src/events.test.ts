@@ -26,6 +26,30 @@ describe("events.claim", () => {
   ])("gives the list for an answer of %s", async (label, response, expected) => {
     expect(await claimAnswered(response)).toEqual(expected);
   });
+
+  it("sends x-floor-cluster when a cluster is given and leaves it out when omitted", async () => {
+    const callsSeen: { url: string; headers: Record<string, string> }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit = {}) => {
+      callsSeen.push({ url, headers: (init.headers ?? {}) as Record<string, string> });
+
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch;
+    const api = eventsApi(reach("http://floor.test", serviceToken("service-token"), { fetchFn }));
+
+    await api.claim({ tags: ["agent"], limit: 4 }, "east");
+    await api.claim({ tags: ["agent"], limit: 4 });
+
+    expect(callsSeen).toEqual([
+      {
+        url: "http://floor.test/events/claim",
+        headers: { authorization: "Bearer service-token", "content-type": "application/json", "x-floor-cluster": "east" },
+      },
+      {
+        url: "http://floor.test/events/claim",
+        headers: { authorization: "Bearer service-token", "content-type": "application/json" },
+      },
+    ]);
+  });
 });
 
 describe("events.feed", () => {
