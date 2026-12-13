@@ -27,7 +27,7 @@ The red bar is CI's to show because `@re-cinq/floor-studio` imports built `dist/
 - [x] Refactor `scoreCell` in `packages/studio/src/backend/experiments/score-cell.ts` into a scorer list (`score-reference` and `score-checks`) where a throwing scorer writes `{ "error": "<message>" }` to its own file without failing `cell.json` or stopping subsequent scorers
 - [x] Wire `experiment.results` in `packages/studio/src/backend/experiment-results-request.ts` to score missing score files for `done` cells and attach `checks` from `checks.json`
 - [x] Add the `Checks` column (`<n> of <m>`, `install failed`, `–`) to `ExperimentResults` and render each check with its tail when opening a cell in `ExperimentPlan` (plus request/cell checks loading if needed)
-- [ ] Update `packages/studio/README.md` and `docs/experiments.md` to mark checks scoring as built with its test links
+- [x] Update `packages/studio/README.md` and `docs/experiments.md` to mark checks scoring as built with its test links
 
 ## Out of scope
 
