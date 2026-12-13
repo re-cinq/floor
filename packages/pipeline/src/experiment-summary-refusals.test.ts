@@ -33,18 +33,16 @@ describe("summaryOf leaves out what is not a result", () => {
   });
 });
 
-describe("summaryOf scores no arm outside 0-1", () => {
-  it("never gives a score outside 0-1 for an experiment file with a negative ranking weight", () => {
-    const negative = experimentSchema.parse({ ...EXPERIMENT, ranking: { weights: { quality: 6, cost: -10, time: 2 } } });
+describe("summaryOf ranks a negative weight as 0", () => {
+  it("gives the same weights and scores for weights quality 1, cost -5, time 0 as for quality 1, cost 0, time 0", () => {
     const cells = [cellOf("arm-fast", "done", 100), cellOf("arm-fast", "done", 100), cellOf("arm-slow", "done", 400), cellOf("arm-slow", "done", 400)];
-    const scores = (() => {
-      try {
-        return summaryOf(negative, cells).arms.map(({ score }) => score);
-      } catch {
-        return "refused";
-      }
-    })();
 
-    expect(scores === "refused" || scores.every((score) => score >= 0 && score <= 1)).toBe(true);
+    const rankedUnder = (weights: { quality: number; cost: number; time: number }) => {
+      const summary = summaryOf(experimentSchema.parse({ ...EXPERIMENT, ranking: { weights } }), cells);
+
+      return { weights: summary.weights, scores: summary.arms.map(({ arm, score }) => [arm, score]) };
+    };
+
+    expect(rankedUnder({ quality: 1, cost: -5, time: 0 })).toEqual(rankedUnder({ quality: 1, cost: 0, time: 0 }));
   });
 });

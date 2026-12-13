@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { CellResult } from "../protocol.js";
 import { collectionView } from "./collection-view.js";
 import { experimentListHandler } from "./experiment-list-request.js";
-import { experimentResultsHandler } from "./experiment-results-request.js";
+import { experimentResultsHandler, pushScoredCell } from "./experiment-results-request.js";
 import { cellCollectionFiles, createSubjectRepo, experimentSpec, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
@@ -94,6 +94,21 @@ describe("experiment.results and summary.json", () => {
     const { summary } = await experimentResultsHandler.handle({ ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: dir }, { id: "r1", type: "experiment.results", experiment_id: "alpha" });
 
     expect(JSON.parse(readFileSync(join(dir, "experiments", "alpha", "summary.json"), "utf8"))).toEqual(summary);
+  });
+});
+
+describe("pushScoredCell", () => {
+  it("warns that the summary of alpha was not written and still pushes the cell when the collection cannot be read", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "experiment-results-"));
+    const { repo, startSha } = createSubjectRepo([]);
+    const said: unknown[] = [];
+    const cell = cellOf(CURRENT, "claude-haiku-5-5", "2026-02-01T00:00:00Z");
+
+    writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha));
+    const context = { ...IDLE_CONTEXT, collectionDir: dir, readCollection: () => Promise.reject(new Error("collection unreadable")), warn: (line: string) => said.push(line), broadcast: (frame: unknown) => said.push(frame) };
+    await pushScoredCell(context, "alpha", cell);
+
+    expect(said).toEqual(["the summary of alpha was not written: collection unreadable", { type: "experiment.cell", experiment_id: "alpha", cell }]);
   });
 });
 
