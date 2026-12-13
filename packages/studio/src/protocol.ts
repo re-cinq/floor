@@ -75,7 +75,7 @@ export const testAnswersRequest = z.strictObject({ id: requestId, type: z.litera
 export const mockHarnessRequest = z.strictObject({ id: requestId, type: z.literal("mock.harness") });
 export const testMockRequest = z.strictObject({ id: requestId, type: z.literal("test.mock"), run: z.string(), visit: z.string(), outcome: z.string() });
 
-export const modelsListRequest = z.strictObject({ id: requestId, type: z.literal("models.list") });
+export const modelsListRequest = z.strictObject({ id: requestId, type: z.literal("models.list"), runs_on: z.union([z.literal("local"), z.strictObject({ floor: z.string().min(1), cluster: z.string().min(1) })]).optional() });
 export const clustersListRequest = z.strictObject({ id: requestId, type: z.literal("clusters.list") });
 export const experimentListRequest = z.strictObject({ id: requestId, type: z.literal("experiment.list") });
 

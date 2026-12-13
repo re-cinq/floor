@@ -5,7 +5,7 @@ import type { Effort, ModelsListing } from "./protocol.js";
 export interface ModelRow {
   model: string;
   vendor: "claude" | "codex" | "exec" | "gemini" | "opencode";
-  sources: ("cli" | "agent" | "prices" | "experiment")[];
+  sources: ("cluster" | "cli" | "agent" | "prices" | "experiment")[];
   price?: { inputPerMillion: number; outputPerMillion: number };
   efforts: Effort[];
   unavailable?: string;

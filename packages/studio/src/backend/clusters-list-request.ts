@@ -47,9 +47,9 @@ async function readClusters(client: FloorClient): Promise<FloorListing["clusters
   return rows.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
 }
 
-function withinTimeout<Result>(pending: Promise<Result>): Promise<Result> {
+export function withinTimeout<Result>(pending: Promise<Result>): Promise<Result> {
   let timer: NodeJS.Timeout | undefined;
-  const expiry = new Promise<never>((_, reject) => {
+  const expiry = new Promise<never>((resolve, reject) => {
     timer = setTimeout(() => reject(new Error("timed out")), FLOOR_TIMEOUT_MS);
   });
 
