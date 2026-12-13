@@ -39,10 +39,10 @@ function StationExperimentsControl({ experiments, station }: { experiments: Stat
     <div>
       <button type="button" className={styles.quiet} aria-expanded={open} onClick={() => setOpen(!open)}>{`Experiments · ${here.length}`}</button>
       {open && (
-        <ul aria-label="Experiments">
+        <ul role="menu" aria-label="Experiments">
           {here.map((listing) => (
-            <li key={listing.id}>
-              <button type="button" className={styles.quiet} onClick={() => experiments.onOpen(listing.id)}>{rowText(listing)}</button>
+            <li key={listing.id} role="none">
+              <button type="button" role="menuitem" className={styles.quiet} onClick={() => experiments.onOpen(listing.id)}>{rowText(listing)}</button>
             </li>
           ))}
         </ul>

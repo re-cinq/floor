@@ -30,9 +30,11 @@ async function stateOf(context: StudioContext, id: string): Promise<Omit<Experim
     const { experiment: { station }, current, versions } = await experimentResultsOf(context, id);
     const newest = versions[0];
 
-    if (versions.length === 0) return { station };
+    const best = bestArmOf(context.collectionDir, id, current);
 
-    return { station, latest_at: newest.latest_at, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...bestArmOf(context.collectionDir, id, current) };
+    if (versions.length === 0) return { station, ...best };
+
+    return { station, latest_at: newest.latest_at, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...best };
   } catch {
     return {};
   }
