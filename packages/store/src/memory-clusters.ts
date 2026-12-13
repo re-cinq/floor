@@ -24,6 +24,7 @@ import type { MemoryEventState } from "./memory-events.js";
 
 export interface MemoryCluster extends ClusterVersionsRow, ClusterSnapshot {
   tokenHash?: string;
+  pausedAt: Date | null;
 }
 
 export interface MemoryHolding extends ClusterHoldingRow, DefinitionHolding {}
@@ -54,6 +55,7 @@ export class MemoryClusterStore implements ClusterRegistry {
   constructor(private readonly deps: MemoryClusterStoreDeps) {}
 
   async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
+    const pausedAt = this.pausedAtOf(id);
     const registered: MemoryCluster = {
       ...this.deps.state.clusters.find((cluster) => cluster.id === id),
       id,
@@ -61,6 +63,8 @@ export class MemoryClusterStore implements ClusterRegistry {
       build: running.build ?? null,
       subsystem: toJsonForm(running.subsystem ?? null),
       models: toJsonForm(running.models ?? null),
+      paused: pausedAt !== null,
+      pausedAt,
       lastSeenAt: this.deps.now(),
     };
 
@@ -71,7 +75,7 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     if (this.deps.state.clusters.some((cluster) => cluster.id === id)) return false;
-    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, lastSeenAt: this.deps.now(), tokenHash });
+    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, lastSeenAt: this.deps.now(), tokenHash });
 
     return true;
   }
@@ -110,7 +114,33 @@ export class MemoryClusterStore implements ClusterRegistry {
   }
 
   async liveVersions(): Promise<ClusterVersionsRow[]> {
-    return structuredClone(sortedById(liveClusters(this.deps.state, this.deps.now()))).map(({ id, build, subsystem, models, lastSeenAt }) => ({ id, build, subsystem, models, lastSeenAt }));
+    return structuredClone(sortedById(liveClusters(this.deps.state, this.deps.now()))).map(({ id, build, subsystem, models, paused, lastSeenAt }) => ({ id, build, subsystem, models, paused, lastSeenAt }));
+  }
+
+  async isPaused(id: string): Promise<boolean> {
+    return this.pausedAtOf(id) !== null;
+  }
+
+  async pause(id: string): Promise<boolean> {
+    return this.setPausedAt(id, this.deps.now());
+  }
+
+  async resume(id: string): Promise<boolean> {
+    return this.setPausedAt(id, null);
+  }
+
+  private pausedAtOf(id: string): Date | null {
+    return this.deps.state.clusters.find((cluster) => cluster.id === id)?.pausedAt ?? null;
+  }
+
+  private setPausedAt(id: string, pausedAt: Date | null): boolean {
+    const cluster = this.deps.state.clusters.find((candidate) => candidate.id === id);
+
+    if (!cluster) return false;
+    cluster.pausedAt = pausedAt;
+    cluster.paused = pausedAt !== null;
+
+    return true;
   }
 
   async presence(): Promise<Record<string, AgentPresence>> {

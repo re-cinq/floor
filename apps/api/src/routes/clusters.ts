@@ -8,13 +8,15 @@ import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, forbidden, notFound } from "../problem.js";
-import { createClusterSchema, registerClusterSchema } from "../schemas.js";
+import { createClusterSchema, pauseClusterSchema, registerClusterSchema } from "../schemas.js";
 
 const TOKEN_BYTES = 32;
 
 export function registerClusterRoutes(server: Server, deps: Deps): void {
   server.route({ method: "POST", path: "/clusters", handler: (request, toolkit) => create(deps, request, toolkit) });
   server.route({ method: "PUT", path: "/clusters/{id}", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => register(deps, request, toolkit) });
+  server.route({ method: "GET", path: "/clusters", handler: () => deps.clusters.liveVersions() });
+  server.route({ method: "PUT", path: "/clusters/{id}/paused", handler: (request, toolkit) => setPaused(deps, request, toolkit) });
   server.route({ method: "GET", path: "/agent-definitions/presence", handler: () => deps.clusters.presence() });
   server.route({ method: "GET", path: "/agent-definitions/{id}/clusters", handler: (request) => holdings(deps, request) });
   server.route({ method: "GET", path: "/agent-definitions/{id}/recipes", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => recipes(deps, request, toolkit) });
@@ -43,6 +45,18 @@ async function register(deps: Deps, request: Request, toolkit: ResponseToolkit) 
 
   if (refusal) return forbidden(toolkit, refusal);
   await deps.clusters.register(request.params.id as string, tags, { build, subsystem, models });
+
+  return toolkit.response().code(HTTP_NO_CONTENT);
+}
+
+async function setPaused(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const parsed = parseBody(pauseClusterSchema, request.payload);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid pause request", parsed.errors);
+  const id = request.params.id as string;
+  const known = await (parsed.value.paused ? deps.clusters.pause(id) : deps.clusters.resume(id));
+
+  if (!known) return notFound(toolkit, `no cluster "${id}"`);
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }

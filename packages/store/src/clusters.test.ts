@@ -144,30 +144,36 @@ describeOnEachStore("ClusterStore.create", (harness) => {
   });
 }, needs);
 
+describeOnEachStore("ClusterStore.pause and resume", (harness) => {
+  it("reports east paused, keeps it paused across a register, and reports it resumed after resume", async () => {
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.register("west", []);
+
+    const found = await clusters.pause("east");
+    await clusters.register("east", []);
+    const whilePaused = (await clusters.liveVersions()).map(({ id, paused }) => [id, paused]);
+    await clusters.resume("east");
+    const afterResume = (await clusters.liveVersions()).map(({ id, paused }) => [id, paused]);
+
+    expect({ found, whilePaused, afterResume }).toEqual({ found: true, whilePaused: [["east", true], ["west", false]], afterResume: [["east", false], ["west", false]] });
+  });
+
+  it("answers false for a cluster id that never registered", async () => {
+    expect(await harness.clusters().pause("nowhere")).toBe(false);
+  });
+}, needs);
+
 describeOnEachStore("ClusterStore.liveVersions", (harness) => {
   it("lists east with build abc123 and subsystem 0.19.0 after it registers them", async () => {
     await harness.clusters().register("east", [], { build: "abc123", subsystem: SUBSYSTEM });
 
-    expect(await harness.clusters().liveVersions()).toEqual([{ id: "east", build: "abc123", subsystem: SUBSYSTEM, models: null, lastSeenAt: FIXED_NOW }]);
+    expect(await harness.clusters().liveVersions()).toEqual([{ id: "east", build: "abc123", subsystem: SUBSYSTEM, models: null, paused: false, lastSeenAt: FIXED_NOW }]);
   });
 
   const unordered: { field: "subsystem" | "models"; running: { subsystem: SubsystemVersions } | { models: ModelCatalogStatus }; listed: string }[] = [
-    {
-      field: "subsystem",
-      running: { subsystem: { version: "0.19.0", clis: { opencode: "1.2.0", gemini: "0.62.0", claude: "2.1.311" } } },
-      listed: '{"clis":{"claude":"2.1.311","gemini":"0.62.0","opencode":"1.2.0"},"version":"0.19.0"}',
-    },
-    {
-      field: "models",
-      running: {
-        models: {
-          refreshedAt: "2026-11-28T09:00:00Z",
-          vendors: [{ secretRefs: ["key"], provider: "anthropic", vendor: "claude", models: [{ displayName: "Haiku", id: "claude-haiku-4-5" }], error: "" }],
-        },
-      },
-      listed:
-        '{"vendors":[{"error":"","models":[{"id":"claude-haiku-4-5","displayName":"Haiku"}],"vendor":"claude","provider":"anthropic","secretRefs":["key"]}],"refreshedAt":"2026-11-28T09:00:00Z"}',
-    },
+    { field: "subsystem", running: { subsystem: { version: "0.19.0", clis: { opencode: "1.2.0", gemini: "0.62.0", claude: "2.1.311" } } }, listed: '{"clis":{"claude":"2.1.311","gemini":"0.62.0","opencode":"1.2.0"},"version":"0.19.0"}' },
+    { field: "models", running: { models: { refreshedAt: "2026-11-28T09:00:00Z", vendors: [{ secretRefs: ["key"], provider: "anthropic", vendor: "claude", models: [{ displayName: "Haiku", id: "claude-haiku-4-5" }], error: "" }] } }, listed: '{"vendors":[{"error":"","models":[{"id":"claude-haiku-4-5","displayName":"Haiku"}],"vendor":"claude","provider":"anthropic","secretRefs":["key"]}],"refreshedAt":"2026-11-28T09:00:00Z"}' },
   ];
 
   it.each(unordered)("lists the registered $field with its keys in jsonb order", async ({ field, running, listed }) => {
@@ -181,7 +187,7 @@ describeOnEachStore("ClusterStore.liveVersions", (harness) => {
   it("lists null build and subsystem for a cluster agent that sent neither", async () => {
     await harness.clusters().register("east", []);
 
-    expect(await harness.clusters().liveVersions()).toEqual([{ id: "east", build: null, subsystem: null, models: null, lastSeenAt: FIXED_NOW }]);
+    expect(await harness.clusters().liveVersions()).toEqual([{ id: "east", build: null, subsystem: null, models: null, paused: false, lastSeenAt: FIXED_NOW }]);
   });
 
   it("leaves out a cluster last seen six minutes ago", async () => {

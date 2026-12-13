@@ -20,6 +20,8 @@ export interface Asking {
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
   /** Bytes instead of JSON, with the type they are stored under. */
+  /** Extra request headers, beside the bearer. */
+  headers?: Record<string, string>;
   bytes?: { content: Uint8Array; contentType: string };
 }
 
@@ -71,7 +73,7 @@ async function accepted(floor: Reachable, asking: Asking, absent: number[]): Pro
 }
 
 function headersFor(floor: Reachable, asking: Asking): Record<string, string> {
-  const headers: Record<string, string> = { authorization: `Bearer ${floor.token}` };
+  const headers: Record<string, string> = { ...asking.headers, authorization: `Bearer ${floor.token}` };
   const contentType = contentTypeOf(asking);
 
   if (contentType) headers["content-type"] = contentType;
