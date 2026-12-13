@@ -16,7 +16,7 @@ export async function problemsOf(context: StudioContext, experiment: Experiment)
     ...validateExperiment(experiment, shapeOf(await context.readCollection())),
     ...clusterProblemsOf(experiment),
     ...(remote ? [] : shaProblemsOf(experiment)),
-    ...judgeProblemsOf(context, experiment),
+    ...(runsOn === "local" ? judgeProblemsOf(context, experiment) : []),
   ];
 }
 

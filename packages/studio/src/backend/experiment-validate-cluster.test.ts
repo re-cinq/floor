@@ -35,10 +35,14 @@ function withFloors(floors: unknown): void {
   vi.stubEnv("XDG_CONFIG_HOME", config);
 }
 
-async function problemsOf(repo: string): Promise<string[]> {
+async function allProblemsOf(repo: string): Promise<string[]> {
   const frame = await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: onEast(repo) }), IDLE_CONTEXT);
 
-  const { problems } = (frame as { result: { problems: string[] } }).result;
+  return (frame as { result: { problems: string[] } }).result.problems;
+}
+
+async function problemsOf(repo: string): Promise<string[]> {
+  const problems = await allProblemsOf(repo);
 
   return problems.filter((problem) => /floors\.json|local path/.test(problem));
 }
@@ -66,5 +70,12 @@ describe("experiment.validate of an experiment that runs on a cluster", () => {
     withFloors({ prod: 1 });
 
     expect(await problemsOf("ssh://example.com/a.git")).toEqual(["floor prod is not in floors.json"]);
+  });
+
+  it("does not hold the judge to the CLIs on this machine's PATH", async () => {
+    withFloors([{ name: "prod", url: "http://127.0.0.1:1", token_env: "T" }]);
+    vi.stubEnv("PATH", "");
+
+    expect(await allProblemsOf("https://example.com/a.git")).toEqual([]);
   });
 });
