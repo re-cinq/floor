@@ -11,7 +11,7 @@ const onEast = (repo: string) => ({
   station: "work",
   runs_on: { floor: "prod", cluster: "east" },
   subject: { repo, checks: [] },
-  tasks: [{ id: "t-1", start_sha: "abc1234", needs: {} }],
+  tasks: [{ id: "t-1", start_sha: "abc1234", needs: { ticket: { value: "t" } } }],
   arms: [{ model: "m" }],
   replicates: 1,
   parallel: 1,
