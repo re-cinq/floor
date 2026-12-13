@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { scoreCell } from "./score-cell.js";
+import { scoreCell, scoreCellLater } from "./score-cell.js";
 
 const scratches: string[] = [];
 const LATIN1 = Buffer.from("caf\xe9 au lait\n", "latin1");
@@ -67,5 +67,42 @@ describe("scoreCell", () => {
       passed: (jsonOf(folder, "checks.json") as { checks: { passed: boolean }[] }).checks.map((check) => check.passed),
       copyRemoved: !existsSync(copy),
     }).toEqual({ referenceFile: ["error"], scoreError: "string", passed: [true], copyRemoved: true });
+  });
+});
+
+describe("scoreCellLater", () => {
+  it("keeps the queue running and clears the folder when writing a scorer error fails, while skipping a duplicate already queued", async () => {
+    const { checkout, startSha } = startedRepo();
+    const missingFolder = join(scratch(), "missing", "cell");
+    const nextFolder = scratch();
+    const scored: string[] = [];
+
+    writeFileSync(join(checkout, "made.txt"), "x");
+    await new Promise<void>((resolve) => {
+      scoreCellLater({ checkout, startSha, subjectRepo: checkout, folder: missingFolder, env: process.env }, () => scored.push("missing-first"));
+      scoreCellLater({ checkout, startSha, subjectRepo: checkout, folder: nextFolder, env: process.env }, () => {
+        scored.push("next-1");
+        resolve();
+      });
+      scoreCellLater({ checkout, startSha, subjectRepo: checkout, folder: nextFolder, env: process.env }, () => scored.push("next-2"));
+    });
+
+    mkdirSync(missingFolder, { recursive: true });
+    await new Promise<void>((resolve) => {
+      scoreCellLater({ checkout, startSha, subjectRepo: checkout, folder: missingFolder, env: process.env }, () => {
+        scored.push("missing-retried");
+        resolve();
+      });
+    });
+
+    expect({
+      scored,
+      nextPatch: existsSync(join(nextFolder, "diff.patch")),
+      retriedPatch: existsSync(join(missingFolder, "diff.patch")),
+    }).toEqual({
+      scored: ["next-1", "missing-retried"],
+      nextPatch: true,
+      retriedPatch: true,
+    });
   });
 });

@@ -57,15 +57,19 @@ async function guarded<T>(file: string, scorer: () => Promise<T>, stopping?: Abo
   }
 }
 
-/** The results folders being scored again in this Studio, so each is scored once until Studio restarts. */
+/** The results folders queued to be scored again, so a cell already queued is not queued twice. */
 const rescoring = new Set<string>();
 let rescoreQueue: Promise<unknown> = Promise.resolve();
 
-/** Scores a finished cell again later, one cell after the other, and calls `onScored` when it is done. A cell already queued in this Studio is left alone. */
+/** Scores a finished cell again later, one cell after the other, and calls `onScored` when it is done. A cell already queued is left alone. */
 export function scoreCellLater(input: ScoreInput, onScored: () => void): void {
   if (rescoring.has(input.folder)) return;
   rescoring.add(input.folder);
-  rescoreQueue = rescoreQueue.then(() => scoreCell(input)).then(onScored);
+  rescoreQueue = rescoreQueue
+    .then(() => scoreCell(input))
+    .then(onScored)
+    .catch(() => undefined)
+    .finally(() => rescoring.delete(input.folder));
 }
 
 /** Writes `diff.patch`, and `reference.json` when the task has a `reference_sha`. The agent's whole change since `startSha` (commits, staged, unstaged and new files, not ignored ones) is read through a temporary index so the checkout's own is left alone. Git writes the patch itself, so a file in another encoding keeps its bytes. */

@@ -161,7 +161,7 @@ async function collectChecksOutcome(params: { client: Client; dir: string; cache
 }
 
 describe("experiment checks scoring", () => {
-  it("writes checks.json with pass/fail, 4000-char tail, agent changes, and isolated copy, exposes checks in experiment.results, and skips error cells and subjects without checks", async () => {
+  it("runs checks one after another on an isolated copy with agent changes, writes checks.json with pass/fail and 4000-char tail, exposes checks in experiment.results, and skips error cells and subjects without checks", async () => {
     const env = isolatedCellEnv(scratches, claudeChecksScript({ writeFile: "agent-note.txt", errorModel: "claude-sonnet-5-5" }));
     const copyPathFile = join(env.scratch, "copy-pwd.txt");
     const { repo, startSha } = createRepoWithFiles({ "README.md": `seed${NEWLINE}`, "tracked.txt": `keep${NEWLINE}` });
@@ -172,9 +172,9 @@ describe("experiment checks scoring", () => {
       subject: {
         repo,
         checks: [
-          { name: "sees-agent-file", command: `pwd > "${copyPathFile}"; test -f agent-note.txt` },
-          { name: "long-fail", command: "printf '%02500d\\n' 0 | tr 0 a; printf '%02500d\\n' 0 | tr 0 b >&2; exit 1" },
-          { name: "deletes-in-copy", command: "rm tracked.txt" },
+          { name: "sees-agent-file", command: `pwd > "${copyPathFile}"; sleep 0.1; test -f agent-note.txt && test -f tracked.txt && echo first > step.txt` },
+          { name: "long-fail", command: "test -f step.txt && sleep 0.1 && echo second >> step.txt; printf '%02500d\\n' 0 | tr 0 a; printf '%02500d\\n' 0 | tr 0 b >&2; exit 1" },
+          { name: "deletes-in-copy", command: "cat step.txt && rm tracked.txt" },
         ],
       },
     });
@@ -191,7 +191,7 @@ describe("experiment checks scoring", () => {
           tail: `${"a".repeat(KEPT_PREFIX_LENGTH - 1)}${NEWLINE}${"b".repeat(HALF_LONG_OUTPUT)}`,
           wall_ms: expect.any(Number),
         },
-        { name: "deletes-in-copy", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) },
+        { name: "deletes-in-copy", passed: true, timed_out: false, exit_code: 0, tail: `first${NEWLINE}second`, wall_ms: expect.any(Number) },
       ],
     };
 

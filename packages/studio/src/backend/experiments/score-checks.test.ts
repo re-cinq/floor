@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { scoreChecks } from "./score-checks.js";
+import { scoreChecks, storedChecksOf } from "./score-checks.js";
 
 const folders = new Set<string>();
 
@@ -33,7 +33,7 @@ describe("scoreChecks", () => {
       folder,
       env: process.env,
       checks: [
-        { name: "ok", command: "test -f keep.txt" },
+        { name: "ok", command: "sleep 0.05; test -f keep.txt" },
         { name: "bad", command: "echo oops; rm keep.txt; exit 1" },
       ],
     });
@@ -71,5 +71,15 @@ describe("scoreChecks", () => {
       checksWritten: false,
       copyLeft: false,
     });
+  });
+});
+
+describe("storedChecksOf", () => {
+  it("omits checks when checks.json holds a scorer error", () => {
+    const folder = scratch();
+
+    writeFileSync(join(folder, "checks.json"), JSON.stringify({ error: "copy failed" }));
+
+    expect(storedChecksOf(folder)).toEqual({});
   });
 });
