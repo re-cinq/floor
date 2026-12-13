@@ -1,7 +1,7 @@
 // The page's one link to the backend: a WebSocket opened with the launch token, every frame checked against the protocol's schema, requests matched to their answers by id, and a reconnect with backoff that reads the collection again. Pushes are not replayed, so a connection that drops and returns reads the collection again and tells `onOpened` listeners, which read again whatever else they follow. A read that fails, whether the page asked or the backend re-read on its own and pushed an unasked `refused`, replaces the collection with its reason.
 import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ServerFrame } from "@protocol";
 import { ListenerSet } from "./listener-set";
-import type { BlobSource, EarlierAnswers, ExperimentCellFrame, ExperimentCellListener, ExperimentListings, FieldsOf, FloorAnswer, FloorConnection, FolderListing, LastTest, MockHarness, MockedAnswer, ModelListings, PreviewFields, ResultFor, RunFrameListener, RunPreviewResult, RunReadResult, RunStartResult, StartFields, StoredBlob, TestChangedFrame, TestChangedListener, TestEventFields, TestPreviewFields, TestPreviewResult, TestReadResult, TestReplayFields, TestReplayResult, TestReportFields, TestRunListings, TestStartFields, TestStartResult, TestTurnFrame, TestTurnListener, VisitDetail, WorkerClaims } from "./request-types";
+import type { BlobSource, EarlierAnswers, ExperimentCellFrame, ExperimentCellListener, ExperimentListings, ExperimentProgressFrame, ExperimentProgressListener, FieldsOf, FloorAnswer, FloorConnection, FolderListing, LastTest, MockHarness, MockedAnswer, ModelListings, PreviewFields, ResultFor, RunFrameListener, RunPreviewResult, RunReadResult, RunStartResult, StartFields, StoredBlob, TestChangedFrame, TestChangedListener, TestEventFields, TestPreviewFields, TestPreviewResult, TestReadResult, TestReplayFields, TestReplayResult, TestReportFields, TestRunListings, TestStartFields, TestStartResult, TestTurnFrame, TestTurnListener, VisitDetail, WorkerClaims } from "./request-types";
 import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
@@ -50,6 +50,7 @@ export class StudioConnection {
   private readonly listeners = new ListenerSet();
   private readonly waiting = new Map<string, Waiting>();
   private readonly runListeners = new ListenerSet<RunFrame>();
+  private readonly progressListeners = new ListenerSet<ExperimentProgressFrame>();
   private readonly cellListeners = new ListenerSet<ExperimentCellFrame>();
   private readonly testListeners = new ListenerSet<TestChangedFrame>();
   private readonly turnListeners = new ListenerSet<TestTurnFrame>();
@@ -192,6 +193,14 @@ export class StudioConnection {
   experimentTranscript(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.transcript", { experiment_id: experimentId, ...cell }); }
   /** Asks for the patch the agent left in one finished cell. */
   experimentDiff(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.diff", { experiment_id: experimentId, ...cell }); }
+  /** Starts the cells of an experiment that have no result yet; answered with the number still to run. */
+  startExperiment(experimentId: string, permission: "acceptEdits" | "bypass", rerunErrors?: boolean) { return this.ask("experiment.start", { experiment_id: experimentId, permission, ...(rerunErrors ? { rerun_errors: true } : {}) }); }
+  /** Stops the agents of a running experiment; answered once they have stopped. */
+  cancelExperiment(experimentId: string) { return this.ask("experiment.cancel", { experiment_id: experimentId }); }
+  /** Asks how far an experiment's run has got. */
+  experimentProgress(experimentId: string) { return this.ask("experiment.progress", { experiment_id: experimentId }); }
+  /** Hands every progress push to the listener until the returned function is called. */
+  onExperimentProgress(listener: ExperimentProgressListener): () => void { return this.progressListeners.subscribe(listener); }
   /** Hands every experiment cell that finishes to the listener until the returned function is called. */
   onExperimentCell(listener: ExperimentCellListener): () => void { return this.cellListeners.subscribe(listener); }
 
@@ -341,6 +350,7 @@ export class StudioConnection {
     if (frame.type === "test.changed") return this.testListeners.emit(frame);
     if (isRunFrame(frame)) return this.runListeners.emit(frame);
     if (frame.type === "test.turn") return this.turnListeners.emit(frame);
+    if (frame.type === "experiment.progress") return this.progressListeners.emit(frame);
     if (frame.type === "experiment.cell") return this.cellListeners.emit(frame);
     this.reply(frame);
   }

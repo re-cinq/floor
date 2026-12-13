@@ -33,6 +33,8 @@ export type RunStartResult = ResultFor<"run.start">;
 export type RunReadResult = ResultFor<"run.read">;
 export type RunFrameListener = (frame: RunFrame) => void;
 export type ExperimentCellFrame = Extract<ServerFrame, { type: "experiment.cell" }>;
+export type ExperimentProgressFrame = Extract<ServerFrame, { type: "experiment.progress" }>;
+export type ExperimentProgressListener = (frame: ExperimentProgressFrame) => void;
 export type ExperimentCellListener = (frame: ExperimentCellFrame) => void;
 export type TestReadResult = ResultFor<"test.read">;
 export type VisitDetail = ResultFor<"test.visit">;
