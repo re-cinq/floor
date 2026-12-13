@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -8,11 +8,13 @@ import { requestSchema } from "../protocol.js";
 import { clustersListHandler } from "./clusters-list-request.js";
 import { collectionView } from "./collection-view.js";
 import { experimentStartHandler } from "./experiment-run-request.js";
+import { experimentSaveHandler } from "./experiment-save-request.js";
 import { cellCollectionFiles, experimentSpec, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
 const HTTP_OK = 200;
 const HTTP_SERVER_ERROR = 500;
+const HTTP_UNAUTHORIZED = 401;
 const SCHEMA_VERSION = 12;
 const SEEN = "2026-12-13T10:00:00.000Z";
 const FLOOR_TIMEOUT_TEST_MS = 15_000;
@@ -140,5 +142,49 @@ describe("models.list runs_on", () => {
     const accepted = (runsOn: unknown) => requestSchema.safeParse({ id: "m1", type: "models.list", runs_on: runsOn }).success;
 
     expect([accepted("local"), accepted({ floor: "prod", cluster: "east" }), accepted("somewhere"), accepted({ floor: "prod" }), accepted({ floor: "", cluster: "east" }), accepted(42)]).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("clusters.list with a token the floor does not accept", () => {
+  it("reports the floor as one that cannot be reached and lists none of its clusters", async () => {
+    knownFloor(
+      await floorAnswering((request, response) => {
+        if (request.headers.authorization !== "Bearer the-real-token") {
+          response.writeHead(HTTP_UNAUTHORIZED, { "content-type": "application/json" });
+          response.end(JSON.stringify({ title: "unauthorized" }));
+
+          return;
+        }
+
+        response.writeHead(HTTP_OK, { "content-type": "application/json" });
+        response.end(request.url === "/version" ? JSON.stringify({ sha: "dev", schemaVersion: SCHEMA_VERSION, runsLoop: true, clusters: [{ id: "east", build: "b1", subsystem: null, models: null, lastSeenAt: SEEN }] }) : "[]");
+      }),
+    );
+
+    const listed = await clustersListHandler.handle(IDLE_CONTEXT, { id: "c4", type: "clusters.list" });
+
+    expect(listed).toEqual({ floors: [{ name: "prod", problem: "prod cannot be reached", clusters: [] }] });
+  });
+});
+
+describe("clusters.list request shape", () => {
+  it("refuses a clusters.list that carries any field beside id and type", () => {
+    const accepted = (frame: Record<string, unknown>) => requestSchema.safeParse({ id: "c5", type: "clusters.list", ...frame }).success;
+
+    expect([accepted({}), accepted({ floor: "prod" }), accepted({ token_env: "HOME" })]).toEqual([true, false, false]);
+  });
+});
+
+describe("experiment.save with a malformed runs_on", () => {
+  it.each([{ floor: "", cluster: "east" }, { floor: "prod", cluster: "" }, { floor: "prod", cluster: "east", url: "http://elsewhere" }, ["prod", "east"], null])("refuses %j and leaves experiment.json as it was", async (runsOn) => {
+    const collectionDir = scratch("runs-on-refusals-save-");
+    const file = join(collectionDir, "experiments", "alpha", "experiment.json");
+
+    writeExperimentSetup(collectionDir, "alpha", experimentSpec("https://example.com/sample-repo.git", "abc1234"));
+    const before = readFileSync(file, "utf8");
+
+    const refusal = await refusalOf(experimentSaveHandler.handle({ ...IDLE_CONTEXT, collectionDir }, { id: "s2", type: "experiment.save", experiment_id: "alpha", experiment: experimentSpec("https://example.com/sample-repo.git", "abc1234", { runs_on: runsOn }) }));
+
+    expect({ refused: refusal !== "not refused", unchanged: readFileSync(file, "utf8") === before }).toEqual({ refused: true, unchanged: true });
   });
 });
