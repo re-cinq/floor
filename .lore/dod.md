@@ -39,3 +39,4 @@ Note on running Studio tests in this pod: `packages/studio` resolves workspace d
 - Running cells remotely on cluster pods (`runs_on` remains local).
 - Modifying `experiment.results` or the Results tab beyond keeping existing behavior intact.
 - [ ] Replace the placeholder handlers in `packages/studio/src/backend/experiment-run-request.ts` (they refuse) with the runner.
+- [x] Placeholder handlers in `experiment-run-request.ts` return a rejected Promise (fixes CI type error: `enforce` returned void).
