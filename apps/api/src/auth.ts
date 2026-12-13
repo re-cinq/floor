@@ -17,6 +17,9 @@ export const VISITS_TOO = { scope: [SERVICE, VISIT] };
 /** For a route a cluster agent reaches with its own token, and only the routes that say so. */
 export const CLUSTERS_TOO = { scope: [SERVICE, CLUSTER] };
 
+/** For a route both a visit and a cluster agent reach with their own tokens. */
+export const VISITS_AND_CLUSTERS_TOO = { scope: [SERVICE, VISIT, CLUSTER] };
+
 export interface CallerDeps {
   serviceToken: string;
   visitTokenSecret: string;
