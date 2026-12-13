@@ -96,7 +96,7 @@ async function plannedCellOf(context: StudioContext, request: ExperimentRunCellR
 }
 
 /** A cell of the plan of a sound experiment, ready to start. */
-export function plannedCellFor(context: StudioContext, experiment: Experiment, version: string, cell: Cell, permission: CellResult["permission"]): PlannedCell {
+export function plannedCellFor(context: StudioContext, experiment: Experiment, cell: Cell, { version, permission }: { version: string; permission: CellResult["permission"] }): PlannedCell {
   const task = experiment.tasks.find((candidate) => candidate.id === cell.task);
   const arm = experiment.arms.find((candidate) => armKeyOf(candidate) === cell.arm);
 
@@ -123,6 +123,7 @@ export function enforceCellsStartable(context: StudioContext, experiment: Experi
     enforceCellSegment("task", task.id);
     enforceNeedsInside(experimentFolder, task);
   }
+
   for (const arm of experiment.arms) enforceCellSegment("arm", armKeyOf(arm));
 }
 

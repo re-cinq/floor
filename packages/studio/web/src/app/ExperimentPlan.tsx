@@ -43,15 +43,23 @@ export default function ExperimentPlan({ studio, experimentId, cells, unsaved }:
 }
 
 function PlanSummary({ plan }: { plan: Plan }) {
-  const { waves, maxCostUsd, unpriced } = plan.estimate;
+  const { unpriced } = plan.estimate;
 
   return (
     <>
       <p>{plan.count} cells</p>
       {unpriced.length > 0 && <p>No price for {unpriced.join(", ")}: their cost is not known</p>}
-      <p>Estimate: {waves} waves, at most ${maxCostUsd.toFixed(2)}</p>
+      <p>{estimateOf(plan.estimate)}</p>
     </>
   );
+}
+
+function estimateOf({ waves, maxCostUsd, costUsd }: Plan["estimate"]): string {
+  const most = maxCostUsd.toFixed(2);
+
+  if (costUsd === undefined) return `Estimate: ${waves} waves, at most $${most}`;
+
+  return `Estimate: about $${costUsd.toFixed(2)}, at most $${most}`;
 }
 
 function PlannedCells({ plan, cells, onOpen }: { plan: Plan; cells: ExperimentCells; onOpen: (cell: CellKey) => void }) {

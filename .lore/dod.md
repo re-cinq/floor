@@ -41,3 +41,6 @@ Note on running Studio tests in this pod: `packages/studio` resolves workspace d
 - [x] Replace the placeholder handlers in `packages/studio/src/backend/experiment-run-request.ts` (they refuse) with the runner.
 - [x] Placeholder handlers in `experiment-run-request.ts` return a rejected Promise (fixes CI type error: `enforce` returned void).
 - [x] Export `EarlierCell` from `packages/pipeline/src/index.ts` (CI build error in studio).
+- [x] Plan tab estimate line: `Estimate: about $<n>, at most $<budget>` when `costUsd` is known.
+- [x] CI lint findings of 7b375e55 fixed (max-params, max-statements, complexity, nested loop, flag param); a cell is `running` only once its agent has started.
+- [ ] Acceptance test `experiment-run.acceptance.test.ts` expects `uncostedCount` 1 for 2 uncosted sonnet cells (2 tasks x 1 sonnet arm); check after CI.

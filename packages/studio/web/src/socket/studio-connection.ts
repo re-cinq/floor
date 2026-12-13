@@ -194,7 +194,9 @@ export class StudioConnection {
   /** Asks for the patch the agent left in one finished cell. */
   experimentDiff(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.diff", { experiment_id: experimentId, ...cell }); }
   /** Starts the cells of an experiment that have no result yet; answered with the number still to run. */
-  startExperiment(experimentId: string, permission: "acceptEdits" | "bypass", rerunErrors?: boolean) { return this.ask("experiment.start", { experiment_id: experimentId, permission, ...(rerunErrors ? { rerun_errors: true } : {}) }); }
+  startExperiment(experimentId: string, permission: "acceptEdits" | "bypass") { return this.ask("experiment.start", { experiment_id: experimentId, permission }); }
+  /** Runs again only the cells of an experiment that ended in error; answered with the number to run. */
+  rerunExperimentErrors(experimentId: string, permission: "acceptEdits" | "bypass") { return this.ask("experiment.start", { experiment_id: experimentId, permission, rerun_errors: true }); }
   /** Stops the agents of a running experiment; answered once they have stopped. */
   cancelExperiment(experimentId: string) { return this.ask("experiment.cancel", { experiment_id: experimentId }); }
   /** Asks how far an experiment's run has got. */
