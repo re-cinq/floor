@@ -25,7 +25,6 @@ function packWithExperiment(changes: Record<string, unknown> = {}): string {
       replicates: 2,
       parallel: 4,
       budget_usd: 10,
-      judge: { model: "opus" },
       ...changes,
     }),
   );

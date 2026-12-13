@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -8,8 +8,11 @@ import { collectionOnDisk, fakeClaudeScratch } from "../../../src/backend/studio
 import { closeStudios, openPage } from "./app-page.fixtures";
 import { cleanScratchRepos, createGitSubjectRepo, EXPERIMENTS_COLLECTION, writeExperimentFile } from "./experiments-acceptance.fixtures";
 
+const scratches: string[] = [];
+
 afterEach(async () => {
   await closeStudios();
+  for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
   cleanScratchRepos();
 });
 

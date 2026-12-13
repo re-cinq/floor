@@ -120,7 +120,6 @@ describe("models.list and experiment.plan model rules", () => {
       replicates: 1,
       parallel: 1,
       budget_usd: 10,
-      judge: { model: "claude-opus-5-5" },
     });
     mkdirSync(join(dir, "experiments", "broken"), { recursive: true });
     writeFileSync(join(dir, "experiments", "broken", "experiment.json"), "{ not valid json");
@@ -214,7 +213,6 @@ describe("models.list and experiment.plan model rules", () => {
       replicates: 1,
       parallel: 1,
       budget_usd: 10,
-      judge: { model: "claude-opus-5-5" },
     };
 
     writeJsonExperiment(dir, "empty-arms", { ...common, arms: [] });

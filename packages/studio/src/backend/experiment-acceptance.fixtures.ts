@@ -204,7 +204,7 @@ export function writeAcceptanceExperiment(
   for (const task of options.tasks) writeFileSync(join(tasksDir, `${task.id}.md`), `# ${task.id}${NEWLINE}`);
 
   const subject = { repo: options.repo, setup: "touch .setup-ok", checks: [], ...(options.acceptanceCommand ? { acceptance_command: options.acceptanceCommand } : {}) };
-  const spec = { id, line: "flow", station: "work", runs_on: "local", subject, tasks: options.tasks.map(taskEntryOf), arms: options.arms ?? [{ model: "claude-haiku-5-5" }], replicates: 1, parallel: 1, budget_usd: 10, judge: { model: "claude-opus-5-5" } };
+  const spec = { id, line: "flow", station: "work", runs_on: "local", subject, tasks: options.tasks.map(taskEntryOf), arms: options.arms ?? [{ model: "claude-haiku-5-5" }], replicates: 1, parallel: 1, budget_usd: 10 };
 
   writeFileSync(join(folder, "experiment.json"), JSON.stringify(spec, null, 2));
 }
