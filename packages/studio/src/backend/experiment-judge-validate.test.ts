@@ -19,13 +19,17 @@ const validate = async (judge: { model: string }) => {
 };
 
 describe("experiment.validate judge", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
   // lore:validates docs/experiments.md#judge-availability
   it("names a judge whose CLI is not on the PATH, with the reason models.list gives", async () => {
     expect(await validate({ model: "gpt-6" })).toEqual(["the judge gpt-6 cannot run here: codex is not on the PATH"]);
   });
 
-  it("names a judge Studio cannot run, and accepts one that can run", async () => {
+  it("names a judge Studio cannot run", async () => {
     expect(await validate({ model: "opencode-x" })).toEqual(["the judge opencode-x cannot run here: Studio cannot run opencode models"]);
+  });
+
+  it("accepts a judge that can run", async () => {
     expect(await validate({ model: "m" })).toEqual([]);
   });
 });
