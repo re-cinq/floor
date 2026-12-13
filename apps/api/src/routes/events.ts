@@ -115,7 +115,8 @@ async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const credentials = request.auth.credentials as Credentials;
   const workerHeader = request.headers["x-worker-id"];
   const claimedBy = credentials.kind === "cluster" ? `cluster:${credentials.clusterId}` : typeof workerHeader === "string" ? workerHeader : request.info.remoteAddress;
-  const tags = credentials.kind === "cluster" ? parsed.value.tags.filter((tag) => ownTagsOf(credentials).has(tag)) : parsed.value.tags;
+  const offered = parsed.value.tags;
+  const tags = credentials.kind === "cluster" ? offered.filter((tag) => ownTagsOf(credentials).has(tag)) : offered;
   await deps.workerClaims.record({ tags, claimedBy });
   const claimed = await deps.events.claim({ names: WORKER_EVENT_NAMES, tags, limit: parsed.value.limit, claimedBy });
 
@@ -124,16 +125,6 @@ async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
 function ownTagsOf(credentials: Extract<Credentials, { kind: "cluster" }>): Set<string> {
   return new Set([...credentials.tags, `cluster:${credentials.clusterId}`]);
-}
-
-// A cluster token settles only what its own cluster claimed.
-async function foreignClaim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const credentials = request.auth.credentials as Credentials;
-
-  if (credentials.kind !== "cluster") return null;
-  const event = await deps.events.get(request.params.id as string);
-
-  return event?.claimedBy === `cluster:${credentials.clusterId}` ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
 }
 
 async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -158,6 +149,16 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   await (failure.permanent ? deps.events.deadLetter(id, failure.error) : deps.events.fail(id, failure.error));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
+}
+
+// A cluster token settles only what its own cluster claimed.
+async function foreignClaim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const credentials = request.auth.credentials as Credentials;
+
+  if (credentials.kind !== "cluster") return null;
+  const event = await deps.events.get(request.params.id as string);
+
+  return event?.claimedBy === `cluster:${credentials.clusterId}` ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
 }
 
 function guardPost(credentials: Credentials, event: { name: string; payload: Record<string, unknown> }): string | null {
