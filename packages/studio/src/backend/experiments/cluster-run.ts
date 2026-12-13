@@ -75,7 +75,7 @@ function floorOf(context: StudioContext, name: string): { url: string; token: st
 function askedOf(cell: PlannedCell): Record<string, Item> {
   const { experiment, task, experimentFolder } = cell;
   const branch = cellBranchOf(cell);
-  const needs = Object.entries(task.needs).map(([name, { file, value, git }]): [string, Item] => {
+  const needs = Object.entries(task.needs).map(([name, { file, value, git }]: [string, Partial<Record<"file" | "value" | "git", string>>]): [string, Item] => {
     if (file !== undefined) return [name, { kind: "file", ref: resolve(experimentFolder, file), by: STUDIO }];
     if (git !== undefined) return [name, { kind: "git", ref: `${repoRefOfUrl(experiment.subject.repo)}@${branch}`, sha: task.start_sha, by: STUDIO }];
 

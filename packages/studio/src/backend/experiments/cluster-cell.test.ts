@@ -57,26 +57,8 @@ describe("startClusterCell", () => {
   it("starts the run with the subject at start_sha and the branch, and writes the cell from the visit's report and records", async () => {
     const { client, url } = await startMemoryClusterFloor(cleanups);
     const folder = mkdtempSync(join(tmpdir(), "cluster-cell-"));
-    const ticket = join(folder, "ticket.md");
-
-    writeFileSync(ticket, "Fix it.");
-    const experiment = { id: "alpha", line: "flow", station: "work", arms: [] } as unknown as Experiment;
     const resultFolder = join(folder, "cell");
-    const { run, stored } = await startClusterCell({
-      floor: { url, token: SERVICE_TOKEN },
-      floorName: "prod",
-      clusterId: "east",
-      overlay: clusterOverlayOf(narrowed, experiment, { model: "claude-haiku-5-5" }, "east"),
-      lineId: "experiment--alpha--work",
-      asked: {
-        ticket: { kind: "file", ref: ticket, by: "studio" },
-        repo: { kind: "git", ref: "github.com/acme/widgets@main", sha: START_SHA, by: "studio" },
-        experiment_branch: { kind: "value", ref: "experiments/alpha/v/t-1/claude-haiku-5-5/rep-1", by: "studio" },
-      },
-      cell: { task: "t-1", arm: "claude-haiku-5-5", replicate: 1, permission: "bypass" },
-      fingerprint: { station_version: "v", model: "claude-haiku-5-5", start_sha: START_SHA },
-      resultFolder,
-    });
+    const { run, stored } = await startClusterCell(startOf(url, folder));
     const claimed = await claimNextVisit(client);
 
     await postVisitRecords(url, claimed.visitId, [

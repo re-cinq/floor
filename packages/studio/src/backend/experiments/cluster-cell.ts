@@ -79,7 +79,7 @@ export function writeClusterError(start: ClusterCellStart, reason: string, start
 
 function fingerprintOf(start: ClusterCellStart): CellResult["fingerprint"] {
   const { agents } = start.overlay;
-  const [agent] = [...agents.values()];
+  const agent = [...agents.values()].at(0);
 
   return { ...start.fingerprint, prompt_sha256: createHash("sha256").update(agent?.settings.prompt ?? "").digest("hex"), cli_version: `cluster:${start.clusterId}` };
 }
@@ -200,7 +200,7 @@ async function unclaimed(client: FloorClient, runId: string): Promise<boolean> {
 }
 
 async function storeVisit(client: FloorClient, start: ClusterCellStart, runId: string, startedAt: Date): Promise<CellResult> {
-  const [visit] = await client.stationRuns.list({ run: runId });
+  const visit = (await client.stationRuns.list({ run: runId })).at(0);
 
   if (!visit?.report) return writeClusterError(start, `the run on floor ${start.floorName} ended without a report`, startedAt);
   const records = await recordsOf(client, visit.id);

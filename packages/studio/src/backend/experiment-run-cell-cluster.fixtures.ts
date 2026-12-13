@@ -248,7 +248,7 @@ export async function getRun(floorClient: FloorClient, runId: string): Promise<R
 }
 
 export async function listRuns(floorUrl: string): Promise<RunView[]> {
-  return (await createFloorClient({ url: floorUrl, token: serviceToken(SERVICE_TOKEN) }).runs.list({})).items;
+  return (await createFloorClient({ url: floorUrl, token: serviceToken(SERVICE_TOKEN) }).runs.list({ since: new Date(0).toISOString() })).items;
 }
 
 export async function runCellRequest(
