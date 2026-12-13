@@ -48,13 +48,16 @@ satellite_render="$(render "${satellite_args[@]}")" || fail "helm template faile
 helm lint "${CHART}" "${satellite_args[@]}" >/dev/null || fail "helm lint failed for satellite install with clusterAgent.existingSecret and no api/postgres values"
 
 token_env="$(extract_token_env <<<"${satellite_render}")"
-assert_secret_ref "satellite install" "floor-cluster-secret" "[^[:space:]]+" "${token_env}"
+assert_secret_ref "satellite install" "floor-cluster-secret" "token" "${token_env}"
 
 if grep -qE '^kind: Job$' <<<"${satellite_render}"; then
   fail "satellite install rendered a Job though api.enabled=false"
 fi
 if grep -qE '^  name: floor-postgres$' <<<"${satellite_render}"; then
   fail "satellite install rendered a floor-postgres Secret though api.enabled=false and no postgres values were set"
+fi
+if grep -qE '^  name: floor-hooks$' <<<"${satellite_render}"; then
+  fail "satellite install rendered a floor-hooks ServiceAccount though api.enabled=false"
 fi
 
 say "clusterAgent.tokenKey overrides the Secret key read by FLOOR_CLUSTER_AGENT_TOKEN"

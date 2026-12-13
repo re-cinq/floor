@@ -112,11 +112,11 @@ A file changed after it ran fails the upgrade. Add a later file instead. A Confi
 
 ## Add a cluster
 
-A cluster joins by running a cluster agent with a token of its own. Create the cluster on the first floor, with the service token, and keep the token the response returns. It is shown once.
+A cluster joins by running a cluster agent with a token of its own. Create the cluster on the first floor, with the service token and the tags the agent will claim with (`kind:agent` by default in the chart), and keep the token the response returns. It is shown once.
 
 ```bash
 curl -s -X POST -H "authorization: Bearer $FLOOR_SERVICE_TOKEN" \
-  -H 'content-type: application/json' -d '{"id":"acme"}' \
+  -H 'content-type: application/json' -d '{"id":"acme","tags":["kind:agent"]}' \
   https://floor.example.com/clusters
 ```
 

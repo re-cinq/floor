@@ -10,7 +10,7 @@ Every route below is on the api, at `$FLOOR_API_URL`. Bodies are JSON in `camelC
 
 ## Authentication
 
-Send `authorization: Bearer <token>` with every call but the health routes and the key set. There are three tokens.
+Send `authorization: Bearer <token>` with every call but the health routes, the key set, and `/skills/settings.json`. There are three tokens.
 
 | Token | Who holds it | What it reaches |
 | --- | --- | --- |
