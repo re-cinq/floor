@@ -28,7 +28,7 @@
 - [x] Add `Summary` and `ArmSummary` schemas to `packages/studio/src/protocol.ts` and attach `summary` to `experimentResultsSchema`.
 - [x] Write `experiments/<id>/summary.json` when a current-version cell finishes or is scored/judged, and return `summary` from `experiment.results` (writing `summary.json` when missing or older than a `cell.json` on the current version, never overwriting for an older version).
 - [x] Render the Ranking table and `Weights:` line above the cells table in `packages/studio/web/src/app/ExperimentResults.tsx` and update existing Results tests if needed for the new `summary` field and second table.
-- [ ] Update `docs/experiments.md`, `packages/studio/README.md`, and `docs/decisions.md` (loop-bench ranking formula ported and why a working cell is defined as above).
+- [x] Update `docs/experiments.md`, `packages/studio/README.md`, and `docs/decisions.md` (loop-bench ranking formula ported and why a working cell is defined as above).
 
 ## Out of scope
 

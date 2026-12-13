@@ -67,7 +67,7 @@ describe("experiment.results", () => {
     const dir = mkdtempSync(join(tmpdir(), "experiment-results-"));
     const { repo, startSha } = createSubjectRepo([]);
 
-    writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha));
+    writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha, { arms: [{ model: "claude-haiku-5-5" }, { model: "claude-sonnet-5-5" }] }));
     [cellOf(OLDER, "claude-haiku-5-5", "2026-01-01T00:00:00Z"), cellOf(CURRENT, "claude-sonnet-5-5", "2026-02-01T00:00:00Z")].forEach((cell) => storeCell(dir, cell));
     const context = { ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: dir };
     const current = await experimentResultsHandler.handle(context, { id: "r1", type: "experiment.results", experiment_id: "alpha" });

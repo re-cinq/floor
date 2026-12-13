@@ -51,7 +51,7 @@ Not built yet: models from earlier cells, which come with #374.
 
 ## What is stored
 
-Built so far: `experiment.json`, `plan.json` and `.gitignore`.
+Built so far: `experiment.json`, `plan.json`, `summary.json` and `.gitignore`.
 
 ```
 experiments/<id>/
@@ -60,6 +60,8 @@ experiments/<id>/
     cell.json  checks.json  acceptance.json  reference.json  judge.json
     transcript.jsonl  diff.patch          (ignored by git)
 ```
+
+`summary.json` is the `Summary` of the current station version, rewritten when one of its cells finishes or is scored, and answered by `experiment.results` along with the summary of an older version, which is worked out afresh and never written ([validated by writes summary.json when a cell of the current version finishes, matches experiment.results, and answers an older version without overwriting summary.json](../packages/studio/src/backend/experiment-summary.acceptance.test.ts#L39)).
 
 Plan writes `plan.json` and a `.gitignore` that keeps `transcript.jsonl` and `diff.patch` out of git ([validated by writes plan.json and a .gitignore that keeps transcripts and diffs out of git, without touching experiment.json](../packages/pipeline/src/experiment.test.ts#L90)).
 
@@ -105,7 +107,7 @@ The repository must be a remote the cluster can clone. A normal remote also hold
 
 Built: the Version dropdown and the progress grid with Start, Cancel, Resume, Run on current version and Rerun errors ([validated by runs all cells from Start, turns into Cancel, survives reload while running, resumes, reruns errors, opens transcript, and switches to Run on current version](../packages/studio/web/src/app/App.experiment-run.acceptance.test.tsx#L156)). The rest is not built yet.
 
-- **Ranking**: rank, success rate, judge mean, mean cost, mean time, and cost per working result (total cost divided by the cells that worked). A model with no price shows `unpriced`.
+- **Ranking**: a table above the cells with rank, model, cells (`3` or `3 · 1 error`), worked share, judge mean, cost and time (median with `p25–p75`), cost per working result and score, and the weights used under it. A model with no price shows `unpriced`, and one with fewer than 2 cells reads `few cells` ([validated by shows the Ranking table above the cells with ranks, counts, worked share, judge mean, cost and time spreads, unpriced, few cells, and weights line](../packages/studio/web/src/app/App.experiment-summary.acceptance.test.tsx#L141)). The score is loop-bench's formula: weights normalised, quality spread between the lowest and highest arm, cost and time on a log scale ([validated by computes success rates, judge means, spreads, cost per working result, scores, and ranks for two arms across three tasks](../packages/pipeline/src/experiment-summary.acceptance.test.ts#L99)). Each task counts once in the success rate, and a cell works unless a score that ran said no ([validated by weights tasks equally in success_rate, evaluates working-cell score rules, and falls back to success_rate without judge](../packages/pipeline/src/experiment-summary.acceptance.test.ts#L167)). Unpriced, `few` and all-failed arms rank after the rest, and `error` cells are only counted ([validated by excludes unpriced arms from priced cost bounds, ranks few and zero-working arms after working full arms, and ignores error cells](../packages/pipeline/src/experiment-summary.acceptance.test.ts#L206)). Weights can be set in `ranking` and are checked ([validated by ranks by quality alone with weights { quality: 1, cost: 0, time: 0 } and validates ranking weights and quality shares](../packages/pipeline/src/experiment-summary.acceptance.test.ts#L247)).
 - **Charts**: quality against cost, the score by part, the time spread across replicates, and the results per task. They are inline SVG, ported from loop-bench's `plot.js`.
 - **Version**: the Results tab has a Version dropdown and a line that says when the results are for an older station version ([validated by shows No results yet when empty, tracks current vs older status line, switches versions in the URL, and restores on reload](../packages/studio/web/src/app/App.experiment-results.acceptance.test.tsx#L157)). It still shows them when the line left the pack ([validated by shows old results when the experiment's line left the pack](../packages/studio/web/src/app/App.experiment-results.acceptance.test.tsx#L221)). "Run on current version" comes with #376.
 - **PDF**: Export PDF prints the report through a print stylesheet, so nothing with a native binding is added.

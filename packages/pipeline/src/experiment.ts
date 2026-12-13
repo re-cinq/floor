@@ -51,7 +51,8 @@ export const experimentSchema = z.strictObject({
   ranking: rankingSchema.optional(),
 });
 
-export type Experiment = z.infer<typeof experimentSchema>;
+/** The experiment file as read: `ranking` keeps each part it may leave out, `rankingOf` fills its defaults. */
+export type Experiment = Omit<z.infer<typeof experimentSchema>, "ranking"> & { ranking?: z.input<typeof rankingSchema> };
 
 export interface Cell {
   task: string;
