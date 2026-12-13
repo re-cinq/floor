@@ -55,4 +55,21 @@ describe("scoreChecks", () => {
       copyRemoved: true,
     });
   });
+
+  it("refuses a checkout that is not there: it throws, writes no checks.json and leaves no copy", async () => {
+    const checkout = join(scratch(), "gone");
+    const folder = scratch();
+    const copy = `${checkout}.checks`;
+
+    const refusal = await scoreChecks({ checkout, copy, folder, env: process.env, checks: [{ name: "ok", command: "true" }] }).then(
+      () => "scored",
+      (cause: Error) => cause.message,
+    );
+
+    expect({ refusal, checksWritten: existsSync(join(folder, "checks.json")), copyLeft: existsSync(copy) }).toEqual({
+      refusal: expect.stringContaining("ENOENT"),
+      checksWritten: false,
+      copyLeft: false,
+    });
+  });
 });
