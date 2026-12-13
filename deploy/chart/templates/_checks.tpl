@@ -8,7 +8,7 @@ lint/template/install/upgrade regardless of which components are enabled.
 {{ fail "version is required: the image tag both apps run. A chart published by a release carries it; one from a checkout does not" }}
 {{- end -}}
 
-{{- if not .Values.postgres.existingSecret -}}
+{{- if and .Values.api.enabled (not .Values.postgres.existingSecret) -}}
 {{- if or (not .Values.postgres.host) (not .Values.postgres.database) (not .Values.postgres.user) (not .Values.postgres.password) -}}
 {{ fail "postgres: set postgres.existingSecret (and postgres.secretKey), or all of postgres.host, postgres.database, postgres.user and postgres.password" }}
 {{- end -}}
@@ -22,8 +22,8 @@ lint/template/install/upgrade regardless of which components are enabled.
 {{ fail "clusterAgent.floorUrl is required when clusterAgent.enabled is true and api.enabled is false" }}
 {{- end -}}
 
-{{- if and (or .Values.api.enabled .Values.clusterAgent.enabled) (not .Values.api.existingSecret) -}}
-{{ fail "api.existingSecret is required when api.enabled or clusterAgent.enabled is true" }}
+{{- if and (or .Values.api.enabled .Values.clusterAgent.enabled) (not .Values.api.existingSecret) (not (and .Values.clusterAgent.enabled (not .Values.api.enabled) .Values.clusterAgent.existingSecret)) -}}
+{{ fail "api.existingSecret is required when api.enabled or clusterAgent.enabled is true (a cluster agent without an api may set clusterAgent.existingSecret instead)" }}
 {{- end -}}
 
 {{/* Node's timer treats a delay over 2147483647 ms as 1 ms. The digit count comes first because int64 reads a string it cannot hold as 0. */}}

@@ -83,6 +83,8 @@ Two api pods serve, and one holds the lease that runs the event loop. `runsLoop`
 | `clusterAgent.floorUrl` | The floor the agent claims from. Required when `api.enabled` is `false` | the in-cluster api |
 | `clusterAgent.clusterId` | The name this cluster registers under. Unique per cluster | `default` |
 | `clusterAgent.tags` | The tags this cluster offers. The agent adds `cluster:<clusterId>` | `kind:agent` |
+| `clusterAgent.existingSecret` | The Secret holding this cluster's own token. Empty: the agent uses the api's `serviceToken` from `api.existingSecret` | `""` |
+| `clusterAgent.tokenKey` | The key of that token in `clusterAgent.existingSecret` | `token` |
 | `clusterAgent.claimIdleMs` | How long the agent rests after asking the floor and finding nothing, in milliseconds. An agent station on an idle cluster starts at most this much late | `""`, the agent rests 5000 |
 | `clusterAgent.claimMaxIdleMs` | A ceiling that rest doubles up to while nothing keeps coming, in milliseconds. With none, the rest stays flat | `""` |
 | `clusterAgent.modelSecretKeys` | Which key of `agent-secrets` holds each model family's credential, such as `claude=CLAUDE_CODE_OAUTH_TOKEN` | `""` |
@@ -110,20 +112,29 @@ A file changed after it ran fails the upgrade. Add a later file instead. A Confi
 
 ## Add a cluster
 
-A cluster joins by running a cluster agent. There is nothing to register by hand. The agent calls `PUT /clusters/{id}` on start and every minute, with its `clusterId`. Install the chart again on the other cluster with the api off and its own `clusterId`.
+A cluster joins by running a cluster agent with a token of its own. Create the cluster on the first floor, with the service token, and keep the token the response returns. It is shown once.
 
 ```bash
+curl -s -X POST -H "authorization: Bearer $FLOOR_SERVICE_TOKEN" \
+  -H 'content-type: application/json' -d '{"id":"acme"}' \
+  https://floor.example.com/clusters
+```
+
+Store that token in a Secret on the other cluster, then install the chart there with the api off. It needs no `api.existingSecret` and no Postgres values.
+
+```bash
+kubectl create namespace floor
+kubectl -n floor create secret generic floor-cluster-token --from-literal=token=<token>
+
 helm install floor oci://ghcr.io/re-cinq/charts/floor --version <release> \
-  --namespace floor --create-namespace \
+  --namespace floor \
   --set api.enabled=false \
   --set clusterAgent.floorUrl=https://floor.example.com \
   --set clusterAgent.clusterId=acme \
-  --set api.existingSecret=floor-api \
-  --set postgres.existingSecret=floor-postgres \
-  --set postgres.secretKey=connectionString
+  --set clusterAgent.existingSecret=floor-cluster-token
 ```
 
-Its `floor-api` secret holds the first floor's `serviceToken`. The Postgres values are required anyway, so point them at the same database. An [agent file](/floor/specs/agent-file/) reaches this cluster with the tag `cluster:acme`.
+The agent calls `PUT /clusters/{id}` on start and every minute, with its `clusterId`. Use `clusterAgent.tokenKey` when the Secret holds the token under another key than `token`. An [agent file](/floor/specs/agent-file/) reaches this cluster with the tag `cluster:acme`.
 
 ## Upgrade
 

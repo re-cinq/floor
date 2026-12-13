@@ -79,7 +79,7 @@ ${out}"
 
 assert_refusal "postgres incomplete" \
   "postgres: set postgres.existingSecret" \
-  --set version=t --set api.enabled=false --set clusterAgent.enabled=false
+  --set version=t --set api.enabled=true --set api.baseUrl=http://x --set api.existingSecret=s --set clusterAgent.enabled=false
 
 assert_refusal "api.enabled without api.baseUrl" \
   "api.baseUrl is required" \

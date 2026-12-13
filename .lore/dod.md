@@ -19,12 +19,12 @@ The red bar is CI's to show (`helm` is not installed in this pod); the `helm cha
 
 ## Facets
 
-- [ ] Add `clusterAgent.existingSecret` and `clusterAgent.tokenKey` (with a non-empty default key) in `deploy/chart/values.yaml`
-- [ ] Update `deploy/chart/templates/cluster-agent-deployment.yaml` so `FLOOR_CLUSTER_AGENT_TOKEN` reads `clusterAgent.existingSecret` / `clusterAgent.tokenKey` when set and falls back to `api.existingSecret` / `serviceToken`
-- [ ] Update `deploy/chart/templates/_checks.tpl` so `postgres.*` is required only when `api.enabled` is true, and when `api.enabled=false` and `clusterAgent.enabled=true` either `clusterAgent.existingSecret` or `api.existingSecret` satisfies the token requirement
-- [ ] Gate `deploy/chart/templates/migration-job.yaml`, `deploy/chart/templates/postgres-secret.yaml`, and `deploy/chart/templates/hooks-serviceaccount.yaml` on `api.enabled` so `api.enabled=false` renders no database Secret or migration Job
-- [ ] Update `deploy/chart/ci/values-cluster-agent-only.yaml`, `deploy/chart/README.md`, and the `postgres incomplete` refusal check in `scripts/check-chart.sh` (`api.enabled=true` without postgres)
-- [ ] Update `website/src/content/docs/reference/install.md` (values table + second-cluster `POST /clusters` + Secret + install instructions), `website/src/content/docs/reference/http-api.md` (cluster token row in the auth table and `Who` column), and `docs/assembly_run_storage.md` ("Distribution and presence")
+- [x] Add `clusterAgent.existingSecret` and `clusterAgent.tokenKey` (with a non-empty default key) in `deploy/chart/values.yaml`
+- [x] Update `deploy/chart/templates/cluster-agent-deployment.yaml` so `FLOOR_CLUSTER_AGENT_TOKEN` reads `clusterAgent.existingSecret` / `clusterAgent.tokenKey` when set and falls back to `api.existingSecret` / `serviceToken`
+- [x] Update `deploy/chart/templates/_checks.tpl` so `postgres.*` is required only when `api.enabled` is true, and when `api.enabled=false` and `clusterAgent.enabled=true` either `clusterAgent.existingSecret` or `api.existingSecret` satisfies the token requirement
+- [x] Gate `deploy/chart/templates/migration-job.yaml`, `deploy/chart/templates/postgres-secret.yaml`, and `deploy/chart/templates/hooks-serviceaccount.yaml` on `api.enabled` so `api.enabled=false` renders no database Secret or migration Job
+- [x] Update `deploy/chart/ci/values-cluster-agent-only.yaml`, `deploy/chart/README.md`, and the `postgres incomplete` refusal check in `scripts/check-chart.sh` (`api.enabled=true` without postgres)
+- [x] Update `website/src/content/docs/reference/install.md` (values table + second-cluster `POST /clusters` + Secret + install instructions), `website/src/content/docs/reference/http-api.md` (cluster token row in the auth table and `Who` column), and `docs/assembly_run_storage.md` ("Distribution and presence")
 
 ## Out of scope
 
