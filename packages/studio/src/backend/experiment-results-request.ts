@@ -8,6 +8,7 @@ import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
 import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
 import { scoreCellLater } from "./experiments/score-cell.js";
+import { judgeLater } from "./experiment-judge-request.js";
 import { experimentPlaceOf, scoreInputOf, type ExperimentPlace } from "./experiments/experiment-place.js";
 import { storedJudgeOf } from "./experiments/judge-cell.js";
 import { scoreLater, storedAcceptanceScoreOf } from "./experiments/score-acceptance.js";
@@ -63,6 +64,7 @@ function scoreLeftOvers(context: StudioContext, experiment: Experiment, { versio
 
     scoreLater(cell, { ...place, resultFolder }, (score) => push({ ...cell, ...score }));
     rescoreLater(cell, { ...place, resultFolder }, () => push({ ...cell, ...storedAcceptanceScoreOf(resultFolder), ...storedChecksOf(resultFolder) }));
+    judgeLater(context, { experiment, cell, version }, push);
   }
 }
 

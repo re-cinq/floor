@@ -72,8 +72,8 @@ function CellsTable({ cells, expected, studio, experimentId, onJudged }: TablePr
         </thead>
       <tbody>
         {cells.map((cell) => (
-          <tr key={keyOf(cell)} onClick={() => setOpened(keyOf(cell))}>
-            <td>{cell.task}</td>
+          <tr key={keyOf(cell)}>
+            <td><button type="button" className={styles.state} onClick={() => setOpened(keyOf(cell))}>{cell.task}</button></td>
             <td>{cell.arm}</td>
             <td>{cell.replicate}</td>
             <td>{outcomeOf(cell, expected[cell.task])}</td>

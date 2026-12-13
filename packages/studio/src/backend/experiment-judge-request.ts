@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { cellsOf, type Experiment } from "@re-cinq/floor-pipeline";
@@ -8,7 +8,7 @@ import { experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellRunFolderOf } from "./experiments/cell-checkout.js";
 import { cellsRootOf } from "./experiments/cells-root.js";
-import { judgeCellOf, storedJudgeOf } from "./experiments/judge-cell.js";
+import { isJudged, judgeCellOf, storedJudgeOf } from "./experiments/judge-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import { nodeOf } from "./fixture-requests.js";
 import type { Handler, StudioContext } from "./requests.js";
@@ -29,7 +29,9 @@ export const experimentJudgeCellHandler: Handler<ExperimentJudgeCellRequest> = {
     const cell = cellResultSchema.parse(JSON.parse(readFileSync(join(folder, "cell.json"), "utf8")));
 
     enforce(cell.state === "done", `${name} did not finish, so there is nothing to judge`);
-    enforce(storedJudgeOf(folder) !== undefined && "error" in (storedJudgeOf(folder) ?? {}), `${name} has no judge error to try again`);
+    const stored = storedJudgeOf(folder);
+
+    enforce(stored !== undefined && "error" in stored, `${name} has no judge error to try again`);
 
     void judgedCellOf(context, { experiment, cell, version }).then(
       (judged) => context.broadcast({ type: "experiment.cell", experiment_id: id, cell: judged }),
@@ -48,4 +50,17 @@ export async function judgedCellOf(context: StudioContext, { experiment, cell, v
   const judge = await judgeCellOf({ experiment, cell, node, resultFolder, runFolder: cellRunFolderOf(checkout), experimentFolder: join(experimentsDirOf(context.collectionDir), experiment.id), env: { ...process.env, ...context.runEnv }, ...(context.stopping === undefined ? {} : { stopping: context.stopping }) });
 
   return judge === undefined ? cell : { ...cell, judge };
+}
+
+/** The results folders this Studio has queued for a judge, so each is judged once until Studio restarts. */
+const judging = new Set<string>();
+let judgeQueue: Promise<unknown> = Promise.resolve();
+
+/** Judges in the background, one cell after another, a done cell whose judge never ran, as when Studio stopped first, and hands it over with its judge. */
+export function judgeLater(context: StudioContext, judged: { experiment: Experiment; cell: CellResult; version: string }, onJudged: (cell: CellResult) => void): void {
+  const folder = cellFolderOf(context.collectionDir, judged.experiment.id, judged.version, judged.cell);
+
+  if (!isJudged(judged) || judging.has(folder) || existsSync(join(folder, "judge.json"))) return;
+  judging.add(folder);
+  judgeQueue = judgeQueue.then(() => judgedCellOf(context, judged)).then(onJudged, (cause: Error) => context.warn(`the judge of ${folder} failed: ${cause.message}`));
 }

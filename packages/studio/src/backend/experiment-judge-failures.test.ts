@@ -84,3 +84,22 @@ it("refuses to judge again a cell that is not the experiment's, one of an experi
     "t-1/claude-haiku-5-5/rep-1 did not finish, so there is nothing to judge",
   ]);
 });
+
+it("answers experiment.results at once without the missing judge of a done cell, judges it once for two reads, and pushes the cell with its judge", async () => {
+  const { env, dir, client } = await openJudged("normal", [{ result: GRADED, totalCostUsd: JUDGE_COST_USD }, { result: GRADED, totalCostUsd: JUDGE_COST_USD }]);
+  const judgeFile = join(judgeCellFolder(dir, "judged", await runJudgeCell(client, { experimentId: "judged", task: "t-1", reqId: "run" })), "judge.json");
+  const read = async (id: string) => ((await sendRequest(client, { id, type: "experiment.results", experiment_id: "judged" })).result as { cells: Record<string, unknown>[] }).cells[0];
+
+  rmSync(judgeFile);
+  const first = await read("read-1");
+  const second = await read("read-2");
+  const pushed = await nextJudgeCellPush(client);
+
+  expect({ first: "judge" in first, second: "judge" in second, pushed: pushed.judge, stored: existsSync(judgeFile), calls: env.readJudgeCalls().length }).toEqual({
+    first: false,
+    second: false,
+    pushed: { model: JUDGE_MODEL, correctness: 4, completeness: 4, closeness: 4, rationale: "Fine.", cost_usd: JUDGE_COST_USD },
+    stored: true,
+    calls: 2,
+  });
+});
