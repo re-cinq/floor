@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import type { ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { CLUSTER_LIVE_MINUTES } from "./agent-presence.js";
+import { AGENT_DEFINITION_CHANGED } from "./clusters.js";
 import { FIXED_NOW, describeOnEachStore, drainChanged, type StoreHarnessWith } from "./store-harness.fixtures.js";
 
 type ClusterStores = StoreHarnessWith<"clusters" | "definitions">;
