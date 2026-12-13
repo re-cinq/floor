@@ -93,7 +93,9 @@ export class MemoryClusterStore implements ClusterRegistry {
         event.dedupeKey = null;
       }
     }
+
     state.holdings = state.holdings.filter((holding) => holding.clusterId !== id);
+
     const before = state.clusters.length;
 
     state.clusters = state.clusters.filter((cluster) => cluster.id !== id);

@@ -18,7 +18,7 @@ The red bar is CI's to show (no Postgres or built workspace packages in this pod
 ## Facets
 
 - [x] Add `remove` (or `delete`) to `ClusterRegistry`, `ClusterStore`, and `MemoryClusterStore`: delete the `clusters` row (cascading/clearing `cluster_agent_definitions`), drop pending `agent_definition.changed` events tagged `cluster:<id>`, and return whether a row existed; cover every criterion in `packages/store/src/clusters.test.ts` with `describeOnEachStore`.
-- [ ] Add service-only `DELETE /clusters/{id}` in `apps/api/src/routes/clusters.ts` returning `204` when deleted and `404` when unknown, plus refusal tests for unknown id and non-service tokens.
+- [x] Add service-only `DELETE /clusters/{id}` in `apps/api/src/routes/clusters.ts` returning `204` when deleted and `404` when unknown, plus refusal tests for unknown id and non-service tokens.
 - [ ] Verify a cluster agent receiving `401` on `PUT /clusters/{id}` / `POST /events/claim` logs it via `onError` and does not re-create the cluster, while the service token can still register it again.
 
 ## Out of scope
