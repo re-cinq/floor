@@ -1,39 +1,34 @@
 # Definition of Done
 
-> After this ticket a model reads each finished cell and grades it, for the part of quality that checks cannot see.
+> An experiment can only say it runs on this machine. After this ticket its Edit tab also offers the clusters of the floors you know, and the model list follows the chosen one. Running a cell there comes with #386.
 
-**Strategy: `direct`** — Studio already has the WebSocket request seams (`experiment.validate`, `experiment.run_cell`, `experiment.results`) and the Results tab UI, so the acceptance tests call those entry points directly and fail because judge scoring, `judge.json`, `experiment.judge_cell`, and the Judge UI are not built yet.
+**Strategy: `direct`** — Studio already exposes real entry points through `startedStudio`/`openClient` for backend protocol requests and `openPage`/`<App />` for the Edit and Plan tabs, so the acceptance tests exercise the real WebSocket handlers, `experimentSchema`, `floors.json` config reading, HTTP floor queries, and UI components directly.
 
 ## Done when these pass
 
-- [ ] **judges a done cell via agentCommand in a removed empty temp dir, skips run records, includes required prompt parts without the arm model, writes judge.json, and keeps cell cost apart** — covers `judge` with `effort`, `agentCommand` with `acceptEdits` in an empty removed temp folder, no run record, prompt contents (station description, file/value/named git needs, outcome, answer, file produces, agent diff, reference diff, no arm model), `judge.json` beside `cell.json`, `cell.json` `cost_usd` untouched, and `judge_cost_usd` in `experiment.results`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
+- [ ] **lists floors and clusters from floors.json, marks claims within 10 s live, reports unreachable or unset-token floors, and handles missing or malformed floors.json** — reads `$XDG_CONFIG_HOME/floor-studio/floors.json`, queries real HTTP `/version` and `/workers` in parallel, marks `cluster:<id>` claims within 10 s live, reports unreachable or unset-token floors without requesting unset ones, handles missing or malformed `floors.json`, and keeps tokens out of frames.
+  `packages/studio/src/backend/runs-on.acceptance.test.ts`
 
-- [ ] **omits closeness without reference_sha, cuts diffs over 100 000 chars, retries once summing cost on bad or fenced replies, and records error on two bad replies or grade 7** — covers tasks without `reference_sha` (no reference prompt section or `closeness`), 100 000 char diff truncation with notice, retry once with refusal reason and fenced JSON parsing via `mockAnswerOf`-style extraction, summed `cost_usd`, grade `7` rejected as invalid, and two bad replies writing `error` to `judge.json` without changing `cell.json`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
+- [ ] **builds models.list for a cluster from its catalog with cluster source first, marks unoffered models unavailable regardless of PATH, and keeps models available when catalog is null or vendor errors** — scopes `models.list` to a cluster's `ModelCatalogStatus`, puts `"cluster"` first in `sources`, marks unlisted models `"<cluster> does not offer it"`, and keeps vendor models available when catalog is `null` or the vendor has an `error`.
+  `packages/studio/src/backend/runs-on.acceptance.test.ts`
 
-- [ ] **runs no judge when judge is omitted or cell errors, records errors on non-zero exit or 10-minute timeout, and validates judge model availability** — covers optional `judge` in `experimentSchema`, skipping judge on missing `judge` or `error` cells, `validateExperiment` / `experiment.validate` reporting `the judge <model> cannot run here: <reason>`, and non-zero exit or 10-minute timeout (`600_000` ms via `setTimeout`) stopping the judge and writing `error` to `judge.json`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
+- [ ] **saves local or floor/cluster runs_on, refuses invalid text, validates cluster floor and remote repo URL, and refuses experiment.run_cell on a cluster without writing cells** — enforces `"local"` or `{ floor, cluster }` in `experimentSchema`, reports `floor <name> is not in floors.json` and local-path repo errors on `experiment.validate`, skips `start_sha` git checks for remote URLs, and refuses `experiment.run_cell` with `"running on a cluster is not built yet"` without writing cells.
+  `packages/studio/src/backend/runs-on.acceptance.test.ts`
 
-- [ ] **re-judges an errored cell on experiment.judge_cell, replaces judge.json, keeps cell.json byte-for-byte identical, and updates experiment.results** — covers `experiment.judge_cell` replacing an `error` `judge.json` with grades, leaving `cell.json` byte-for-byte unchanged, pushing `experiment.cell`, and updating `experiment.results`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
-
-- [ ] **shows Judge mean, error, and dash in Results, total judge cost on its own line, cell grades and rationale or error when opened, and replaces error with grades on Judge again** — covers the Results table `Judge` column, total judge cost line, opening a cell to view individual grades, rationale or error, and judge cost, and clicking "Judge again" to send `experiment.judge_cell` and persist the updated grades.
-  `packages/studio/web/src/app/App.experiment-judge.acceptance.test.tsx`
+- [ ] **lists clusters with live/stale states and floor problems, updates models while keeping ticks, saves runs_on across reloads, disables Plan runs, shows not found when unlisted, and sends no floor tokens to the page** — renders the Edit tab "Runs on" select and floor problems, disables stale clusters, re-requests `models.list` on change while preserving ticked arms, saves `runs_on`, disables Plan Run buttons, shows `<floor> / <cluster> · not found` when unlisted, and leaks no tokens in WebSocket frames.
+  `packages/studio/web/src/app/App.runs-on.acceptance.test.tsx`
 
 ## Facets
 
-- [x] Make `judge` optional with optional `effort` in `experimentSchema` (`packages/pipeline/src/experiment.ts`) and add judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts`.
-- [x] Judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts` (split from the schema facet).
-- [x] Add pure `judgePromptOf(input)` building the grading prompt (station description, needs with git needs named only, outcome, final answer, file produces, agent diff and optional reference diff each cut to 100 000 chars with notice, never naming the arm model, requesting one JSON object).
-- [x] Add judge runner and reply parser (`correctness`, `completeness`, optional `closeness` 1..5, `rationale`; fenced/unfenced JSON; retry once with refusal reason summing `cost_usd`; 10-minute timeout via `setTimeout` cancelling the process; empty temp cwd removed afterwards; no run record; non-zero/start/timeout/parse failures written as `error` in `judge.json`).
-- [x] Wire judge scoring into `experiment.run_cell` for `done` cells (and leftover `done` cells missing `judge.json` on `experiment.results`), add `judge` to `CellResult` and `judge_cost_usd` to `experiment.results` in `protocol.ts` and `experiment-results-request.ts`, and add `experiment.judge_cell` handler without ever mutating `cell.json`.
-- [ ] Judge `done` cells that Studio stopped before judging (no `judge.json`) when `experiment.results` is next read, as `scoreLater` does for acceptance.
-- [x] Update `ExperimentResults.tsx` with the `Judge` column (mean to 1 decimal, `error`, `–`), total judge cost line, expandable/opened cell details (grades, rationale/error, judge cost), and "Judge again" action on errored cells.
-- [ ] Update `packages/studio/README.md` and `docs/experiments.md` to link built judge claims to tests.
+- [ ] Update `experimentSchema` (`runs_on` union of `"local"` and `{ floor, cluster }`) and skip `shaProblemsOf` / add cluster floor and remote URL validation (`https://`, `ssh://`, `git@`) in `packages/pipeline` and `packages/studio`.
+- [ ] Add `floors.json` reader (`$XDG_CONFIG_HOME/floor-studio/floors.json`) and `clusters.list` protocol schema, backend handler (parallel 5 s timeouts via `floorClientOf`), and `StudioConnection.listClusters()` method.
+- [ ] Extend `models.list` protocol schema, backend handler, and `ModelRow` (`"cluster"` source first, catalog availability and null/vendor-error fallback) to accept optional `runs_on`.
+- [ ] Refuse `experiment.run_cell` on cluster experiments with `"running on a cluster is not built yet"` and disable Plan tab Run buttons (`Start` and per-cell `Run`) when `runs_on` is a cluster.
+- [ ] Add Edit tab "Runs on" select (`This machine`, `<floor> / <cluster>`, disabled `<floor> / <cluster> · last seen <time>`, `<floor> / <cluster> · not found`), floor problem lines, model refresh preserving ticked arms, and `Save` writing `runs_on`.
+- [ ] Update `packages/studio/README.md` and `docs/experiments.md` to document `clusters.list`, `models.list` `runs_on`, and Edit/Plan screen changes, linking built claims to the passing tests.
 
 ## Out of scope
 
-- Budget cap across cells and judge runs (belongs to #376).
-- Running all cells or waves in a loop (#376).
-- Editing `judge` inside `ExperimentEditor.tsx` (not requested in this ticket).
+- Dispatching or running experiment cells on a cluster (#386).
+- Modifying the floor server itself.
+- Local model list from earlier cells (#374).
