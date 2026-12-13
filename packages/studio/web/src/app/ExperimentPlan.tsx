@@ -1,11 +1,13 @@
 import { useState } from "react";
-import type { CellResult } from "@protocol";
+import type { Progress } from "@protocol";
 import CellDiff from "./CellDiff";
 import CellTranscript from "./CellTranscript";
 import CheckTasks from "./CheckTasks";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import styles from "./experiment.module.css";
 import { cellKeyOf, type CellKey, type ExperimentCells } from "./use-experiment-cells";
+import RunControls from "./RunControls";
+import type { ExperimentRun } from "./use-experiment-run";
 import { useExperimentPlan } from "./use-experiment-plan";
 import type { StudioConnection } from "@/socket/studio-connection";
 
@@ -15,11 +17,12 @@ interface ExperimentPlanProps {
   studio: StudioConnection;
   experimentId: string;
   cells: ExperimentCells;
+  run: ExperimentRun;
   unsaved?: boolean;
 }
 
 /** The cells an experiment would run, how many, the most it could cost, and what each one came to. */
-export default function ExperimentPlan({ studio, experimentId, cells, unsaved }: ExperimentPlanProps) {
+export default function ExperimentPlan({ studio, experimentId, cells, run, unsaved }: ExperimentPlanProps) {
   const { plan, refusal } = useExperimentPlan(studio, experimentId);
   const [opened, setOpened] = useState<CellKey>();
 
@@ -31,7 +34,7 @@ export default function ExperimentPlan({ studio, experimentId, cells, unsaved }:
     <div className={styles.editor}>
       <PlanSummary plan={plan} />
       <CheckTasks studio={studio} experimentId={experimentId} />
-      <PlannedCells plan={plan} cells={cells} onOpen={setOpened} />
+      <PlannedCells plan={plan} cells={cells} run={run} onOpen={setOpened} />
       {opened && cells.results[cellKeyOf(opened)] && (
         <>
           <CellDiff studio={studio} experimentId={experimentId} cell={opened} />
@@ -62,20 +65,23 @@ function estimateOf({ waves, maxCostUsd, costUsd }: Plan["estimate"]): string {
   return `Estimate: about $${costUsd.toFixed(2)}, at most $${most}`;
 }
 
-function PlannedCells({ plan, cells, onOpen }: { plan: Plan; cells: ExperimentCells; onOpen: (cell: CellKey) => void }) {
+function PlannedCells({ plan, cells, run, onOpen }: { plan: Plan; cells: ExperimentCells; run: ExperimentRun; onOpen: (cell: CellKey) => void }) {
   const [permission, setPermission] = useState<Permission>("acceptEdits");
+  const states = new Map((run.progress?.cells ?? []).map((cell) => [cellKeyOf(cell), cell]));
+  const refusal = run.refusal ?? cells.refusal;
 
   return (
     <>
       <PermissionChoice value={permission} onChange={setPermission} />
-      {cells.refusal && <p role="alert">{cells.refusal}</p>}
+      <RunControls run={run} permission={permission} total={plan.count} />
+      {refusal && <p role="alert">{refusal}</p>}
       <table className={styles.cells}>
-        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th><th></th></tr></thead>
+        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th></tr></thead>
         <tbody>
           {plan.cells.map((cell) => {
             const key = cellKeyOf(cell);
 
-            return <CellRow key={key} cell={cell} result={cells.results[key]} status={cells.running.includes(key) ? "running" : "not run"} onOpen={() => onOpen(cell)} onRun={() => cells.run(cell, permission)} />;
+            return <CellRow key={key} cell={cell} progress={states.get(key)} onOpen={() => onOpen(cell)} />;
           })}
         </tbody>
       </table>
@@ -83,27 +89,25 @@ function PlannedCells({ plan, cells, onOpen }: { plan: Plan; cells: ExperimentCe
   );
 }
 
-interface CellRowProps {
-  cell: CellKey;
-  result: CellResult | undefined;
-  /** What the row says while the cell has no result. */
-  status: "running" | "not run";
-  onOpen: () => void;
-  onRun: () => void;
-}
+type CellProgress = Progress["cells"][number];
 
-function CellRow({ cell, result, status, onOpen, onRun }: CellRowProps) {
+function CellRow({ cell, progress, onOpen }: { cell: CellKey; progress: CellProgress | undefined; onOpen: () => void }) {
+  const state = progress?.state ?? "waiting";
+  const text = textOf(progress);
+  const finished = state === "done" || state === "error";
+
   return (
     <tr>
       <td>{cell.task}</td>
       <td>{cell.arm}</td>
       <td>{cell.replicate}</td>
-      <td>{result ? <button type="button" className={styles.state} title="Open the diff and the transcript" onClick={onOpen}>{endOf(result)}</button> : status}</td>
-      <td><button type="button" className={styles.quiet} disabled={status === "running" || result !== undefined} onClick={onRun}>Run</button></td>
+      <td data-state={state}>{finished ? <button type="button" className={styles.state} title="Open the diff and the transcript" onClick={onOpen}>{text}</button> : text}</td>
     </tr>
   );
 }
 
-function endOf({ state, outcome = "", reason = "" }: CellResult): string {
-  return state === "done" ? `done: ${outcome}` : `error: ${reason}`;
+function textOf(progress: CellProgress | undefined): string {
+  if (progress?.state === "error" && progress.reason) return `error: ${progress.reason}`;
+
+  return progress?.state ?? "waiting";
 }

@@ -30,7 +30,7 @@ Note on running Studio tests in this pod: `packages/studio` resolves workspace d
 - [x] Add `experiment.start`, `experiment.cancel`, `experiment.progress` request/result/push schemas to `packages/studio/src/protocol.ts` and corresponding `StudioConnection` methods.
 - [x] Implement `experiment.plan` empirical `costUsd` / `noEstimate` calculation from earlier pack cells matching model and effort.
 - [x] Implement experiment runner orchestration: preflight checks before running any agent, `runOrderOf` + `vendorOf` slot scheduling capped at `parallel`, budget cap (`budget_reached`), `uncosted` tracking, `experiment.cancel` process termination without `cell.json`, `rerun_errors`, and restart recovery from stored `cell.json`.
-- [ ] Replace the Plan tab table with the progress grid, estimate line, done/budget summary, primary action button (`Start` / `Cancel` / `Resume` / `Run on current version`), and quiet `Rerun errors` button.
+- [x] Replace the Plan tab table with the progress grid, estimate line, done/budget summary, primary action button (`Start` / `Cancel` / `Resume` / `Run on current version`), and quiet `Rerun errors` button.
 - [ ] Update `packages/studio/README.md` and `docs/experiments.md` to move built parts out of "not built yet" and link each claim to the test that proves it.
 
 ## Out of scope
