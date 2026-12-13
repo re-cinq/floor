@@ -1,11 +1,13 @@
 // The models this machine can run, built afresh from the CLIs, the agent files and the saved experiments.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import type { ModelCatalogStatus } from "@re-cinq/floor-contracts";
 import { runProcess } from "@floor/agent-runner";
 import { modelRowOf } from "../model-row.js";
 import type { ModelRow, Request } from "../protocol.js";
 import type { AgentView } from "../view.js";
 import { isRecord, pricesOf } from "./agent-prices.js";
 import { experimentFileOf, experimentsDirOf } from "./experiment-file.js";
+import { catalogOf } from "./cluster-catalog.js";
 import { cliStatesOf } from "./host-cli.js";
 import type { Handler, StudioContext } from "./requests.js";
 
@@ -14,23 +16,47 @@ export type ModelsListRequest = Extract<Request, { type: "models.list" }>;
 type Source = ModelRow["sources"][number];
 
 const CODEX_LIST_TIMEOUT_MS = 10_000;
-const SOURCE_ORDER: Source[] = ["cli", "agent", "prices", "experiment"];
+const SOURCE_ORDER: Source[] = ["cluster", "cli", "agent", "prices", "experiment"];
 
 type Notes = Map<string, Set<Source>>;
 
 export const modelsListHandler: Handler<ModelsListRequest> = {
   type: "models.list",
-  handle: async (context) => {
-    const clis = cliStatesOf(context);
+  handle: async (context, request) => {
+    const cluster = clusterOf(request);
+    const clis = cliStatesOf(context).map((cli) => ({ ...cli, found: cluster !== undefined || cli.found }));
     const agents = [...(await context.readCollection()).agents].sort((left, right) => left.name.localeCompare(right.name));
     const prices = firstPrices(agents);
     const slugs = clis.some((cli) => cli.name === "codex" && cli.found) ? await codexSlugs(context) : [];
     const notes = collectNotes(context, agents, slugs);
-    const models = [...notes].map(([model, held]) => modelRowOf({ model, sources: SOURCE_ORDER.filter((source) => held.has(source)), price: prices.get(model) }, clis)).sort(compareRows);
+    const catalog = cluster === undefined ? undefined : await catalogOf(cluster);
+
+    if (cluster !== undefined && catalog) for (const { id } of catalog.vendors.flatMap((entry) => entry.models)) note(notes, id, "cluster");
+
+    const models = [...notes]
+      .map(([model, held]) => {
+        const row = modelRowOf({ model, sources: SOURCE_ORDER.filter((source) => held.has(source)), price: prices.get(model) }, clis);
+
+        return cluster !== undefined && catalog && isUnoffered(catalog, row, held) ? { ...row, unavailable: `${cluster.cluster} does not offer it` } : row;
+      })
+      .sort(compareRows);
 
     return { clis, models };
   },
 };
+
+function clusterOf(request: ModelsListRequest): { floor: string; cluster: string } | undefined {
+  return request.runs_on === undefined || request.runs_on === "local" ? undefined : request.runs_on;
+}
+
+/** A vendor the catalog names without an error offers only the models it lists; one it does not name, or names with an error, leaves its models as they are. */
+function isUnoffered(catalog: ModelCatalogStatus, row: ModelRow, held: Set<Source>): boolean {
+  if (row.unavailable || held.has("cluster")) return false;
+
+  const entry = catalog.vendors.find(({ vendor }) => vendor === row.vendor);
+
+  return entry === undefined || entry.error === "";
+}
 
 function collectNotes(context: StudioContext, agents: AgentView[], slugs: string[]): Notes {
   const notes: Notes = new Map();

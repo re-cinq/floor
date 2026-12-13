@@ -1,7 +1,7 @@
 // The page's one link to the backend: a WebSocket opened with the launch token, every frame checked against the protocol's schema, requests matched to their answers by id, and a reconnect with backoff that reads the collection again. Pushes are not replayed, so a connection that drops and returns reads the collection again and tells `onOpened` listeners, which read again whatever else they follow. A read that fails, whether the page asked or the backend re-read on its own and pushed an unasked `refused`, replaces the collection with its reason.
 import { collectionViewSchema, PROTOCOL_VERSION, type CollectionView, type Request, type ServerFrame } from "@protocol";
 import { ListenerSet } from "./listener-set";
-import type { BlobSource, EarlierAnswers, ExperimentCellFrame, ExperimentCellListener, ExperimentListings, ExperimentProgressFrame, ExperimentProgressListener, FieldsOf, FloorAnswer, FloorConnection, FolderListing, LastTest, MockHarness, MockedAnswer, ModelListings, PreviewFields, ResultFor, RunFrameListener, RunPreviewResult, RunReadResult, RunStartResult, StartFields, StoredBlob, TestChangedFrame, TestChangedListener, TestEventFields, TestPreviewFields, TestPreviewResult, TestReadResult, TestReplayFields, TestReplayResult, TestReportFields, TestRunListings, TestStartFields, TestStartResult, TestTurnFrame, TestTurnListener, VisitDetail, WorkerClaims } from "./request-types";
+import type { BlobSource, ClusterListings, EarlierAnswers, ExperimentCellFrame, ExperimentCellListener, ExperimentListings, ExperimentProgressFrame, ExperimentProgressListener, FieldsOf, FloorAnswer, FloorConnection, FolderListing, LastTest, MockHarness, MockedAnswer, ModelListings, PreviewFields, ResultFor, RunFrameListener, RunPreviewResult, RunReadResult, RunStartResult, StartFields, StoredBlob, TestChangedFrame, TestChangedListener, TestEventFields, TestPreviewFields, TestPreviewResult, TestReadResult, TestReplayFields, TestReplayResult, TestReportFields, TestRunListings, TestStartFields, TestStartResult, TestTurnFrame, TestTurnListener, VisitDetail, WorkerClaims } from "./request-types";
 import { isRunFrame, readFrame, unreadableFrame, type RunFrame } from "./server-frames";
 
 export type ConnectionState =
@@ -177,7 +177,10 @@ export class StudioConnection {
   readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
 
   /** Asks for the models this machine can run, with the CLIs found. */
-  listModels(): Promise<ModelListings> { return this.ask("models.list"); }
+  listModels(runsOn?: FieldsOf<"models.list">["runs_on"]): Promise<ModelListings> { return this.ask("models.list", runsOn === undefined ? undefined : { runs_on: runsOn }); }
+
+  /** Asks every floor in floors.json for its clusters, and whether each is live. */
+  listClusters(): Promise<ClusterListings> { return this.ask("clusters.list"); }
 
   /** Asks the backend to rewrite the `experiment.json` of one experiment folder. */
   saveExperiment(experimentId: string, experiment: Record<string, unknown>) { return this.ask("experiment.save", { experiment_id: experimentId, experiment }); }

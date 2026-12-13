@@ -63,7 +63,7 @@ describe("ExperimentEditor", () => {
     expect({
       beforeRead,
       afterRead: screen.getAllByRole("combobox").map((select) => (select as HTMLSelectElement).value),
-    }).toEqual({ beforeRead: 0, afterRead: ["review-loop", "draft"] });
+    }).toEqual({ beforeRead: 0, afterRead: ["review-loop", "draft", "local"] });
   });
 
   it("puts a hand-added gpt-added in the codex group with efforts Default, low, medium, high", async () => {

@@ -23,6 +23,7 @@ export type BlobSource = { text: string } | { path: string };
 export type TestRunListings = ResultFor<"test.list">;
 export type ExperimentListings = ResultFor<"experiment.list">;
 export type ModelListings = ResultFor<"models.list">;
+export type ClusterListings = ResultFor<"clusters.list">;
 export type EarlierAnswers = ResultFor<"test.answers">;
 export type MockHarness = ResultFor<"mock.harness">;
 export type MockedAnswer = ResultFor<"test.mock">;

@@ -38,6 +38,16 @@ describe("cellsOf", () => {
   });
 });
 
+describe("runs_on", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#cell
+  it("accepts local or a floor and cluster, and refuses any other text", () => {
+    const parsed = (runsOn: unknown) => experimentSchema.safeParse({ ...FILE, runs_on: runsOn }).success;
+
+    expect([parsed("local"), parsed({ floor: "prod", cluster: "east" }), parsed("somewhere"), parsed({ floor: "prod" })]).toEqual([true, true, false, false]);
+  });
+});
+
 describe("planOf", () => {
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
   // lore:validates docs/experiments.md#cell
