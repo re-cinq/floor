@@ -281,3 +281,26 @@ describe("summaryOf and ranking acceptance", () => {
     });
   });
 });
+
+describe("summaryOf refuses to count what a score said no to or could not say", () => {
+  it("counts a cell whose checks setup failed as not working, though it ran no check", () => {
+    const setupFailed = { ...doneCell({ task: "t-1", arm: "arm-quality", replicate: 1 }), checks: { setup: { passed: false, tail: "", wall_ms: 10 }, checks: [] } };
+    const [arm] = summaryOf(experimentOf(), [setupFailed, doneCell({ task: "t-1", arm: "arm-quality", replicate: 2 })]).arms;
+
+    expect({ working: arm.working, successRate: arm.success_rate }).toEqual({ working: 1, successRate: 0.5 });
+  });
+
+  it("reads a judge that answered an error instead of grades as no grade: the cell still works, judge_mean is null, and its cost is the judge's, not the arm's", () => {
+    const judged = { ...doneCell({ task: "t-1", arm: "arm-quality", replicate: 1, costUsd: 1 }), judge: { model: "claude-opus-5-5", error: "the judge timed out", cost_usd: 0.4 } };
+    const summary = summaryOf(experimentOf(), [judged, doneCell({ task: "t-1", arm: "arm-quality", replicate: 2, costUsd: 1 })]);
+    const [arm] = summary.arms;
+
+    expect({ working: arm.working, judgeMean: arm.judge_mean, quality: arm.quality, cost: arm.cost_usd?.median, judgeCost: summary.judge_cost_usd }).toEqual({
+      working: 2,
+      judgeMean: null,
+      quality: 1,
+      cost: 1,
+      judgeCost: 0.4,
+    });
+  });
+});

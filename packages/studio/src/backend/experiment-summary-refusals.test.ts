@@ -14,6 +14,21 @@ const VIEW = collectionView(cellCollectionFiles(), { hostKeys: [], groups: [] })
 const CURRENT = stationVersionOf(VIEW, "flow", "work");
 const STALE_SUMMARY = `{"stale":true}\n`;
 
+function packWith(overrides: Record<string, unknown> = {}): { dir: string; summaryFile: string } {
+  const dir = mkdtempSync(join(tmpdir(), "experiment-summary-refusals-"));
+  const { repo, startSha } = createSubjectRepo([]);
+
+  writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha, { arms: [{ model: "claude-haiku-5-5" }, { model: "claude-sonnet-5-5" }], replicates: 2, ...overrides }));
+  [cellOf("claude-haiku-5-5", 1, 100), cellOf("claude-haiku-5-5", 2, 200), cellOf("claude-sonnet-5-5", 1, 300), cellOf("claude-sonnet-5-5", 2, 400)].forEach((cell) => {
+    const folder = join(dir, "experiments", "alpha", "cells", CURRENT, cell.task, cell.arm, `rep-${cell.replicate}`);
+
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "cell.json"), JSON.stringify(cell));
+  });
+
+  return { dir, summaryFile: join(dir, "experiments", "alpha", "summary.json") };
+}
+
 function cellOf(arm: string, replicate: number, wallMs: number): CellResult {
   return {
     task: "t-1",
@@ -29,21 +44,6 @@ function cellOf(arm: string, replicate: number, wallMs: number): CellResult {
     wall_ms: wallMs,
     started_at: "2026-02-01T00:00:00Z",
   };
-}
-
-function packWith(overrides: Record<string, unknown> = {}): { dir: string; summaryFile: string } {
-  const dir = mkdtempSync(join(tmpdir(), "experiment-summary-refusals-"));
-  const { repo, startSha } = createSubjectRepo([]);
-
-  writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha, { arms: [{ model: "claude-haiku-5-5" }, { model: "claude-sonnet-5-5" }], replicates: 2, ...overrides }));
-  [cellOf("claude-haiku-5-5", 1, 100), cellOf("claude-haiku-5-5", 2, 200), cellOf("claude-sonnet-5-5", 1, 300), cellOf("claude-sonnet-5-5", 2, 400)].forEach((cell) => {
-    const folder = join(dir, "experiments", "alpha", "cells", CURRENT, cell.task, cell.arm, `rep-${cell.replicate}`);
-
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, "cell.json"), JSON.stringify(cell));
-  });
-
-  return { dir, summaryFile: join(dir, "experiments", "alpha", "summary.json") };
 }
 
 describe("experiment.results refuses without touching summary.json", () => {
@@ -92,8 +92,8 @@ describe("experiment.validate refuses a ranking that is not one", () => {
   };
 
   it("names a weight that is not a number and a key the weights do not have", async () => {
-    expect({ notNumber: await problemsOf({ weights: { cost: "2" } }), unknownKey: await problemsOf({ weights: { speed: 1 } }) }).toEqual({
-      notNumber: [expect.stringMatching(/^ranking\.weights\.cost: /)],
+    expect({ textWeight: await problemsOf({ weights: { cost: "2" } }), unknownKey: await problemsOf({ weights: { speed: 1 } }) }).toEqual({
+      textWeight: [expect.stringMatching(/^ranking\.weights\.cost: /)],
       unknownKey: [expect.stringMatching(/^ranking\.weights: .*speed/)],
     });
   });
