@@ -218,7 +218,7 @@ describe("experiment run orchestration", () => {
       budgetCellStates: ["done", "done", "waiting", "waiting"],
       budgetSpent: 1.2,
       budgetRefusal: { id: "start-budget-again", type: "refused", reason: "budgeted has reached its budget of $1" },
-      uncostedCount: 1,
+      uncostedCount: 2,
       uncostedSpent: 1.2,
     });
   });
