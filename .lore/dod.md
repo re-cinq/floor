@@ -23,7 +23,8 @@
 
 ## Facets
 
-- [ ] Make `judge` optional with optional `effort` in `experimentSchema` (`packages/pipeline/src/experiment.ts`) and add judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts`.
+- [x] Make `judge` optional with optional `effort` in `experimentSchema` (`packages/pipeline/src/experiment.ts`) and add judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts`.
+- [ ] Judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts` (split from the schema facet).
 - [ ] Add pure `judgePromptOf(input)` building the grading prompt (station description, needs with git needs named only, outcome, final answer, file produces, agent diff and optional reference diff each cut to 100 000 chars with notice, never naming the arm model, requesting one JSON object).
 - [ ] Add judge runner and reply parser (`correctness`, `completeness`, optional `closeness` 1..5, `rationale`; fenced/unfenced JSON; retry once with refusal reason summing `cost_usd`; 10-minute timeout via `setTimeout` cancelling the process; empty temp cwd removed afterwards; no run record; non-zero/start/timeout/parse failures written as `error` in `judge.json`).
 - [ ] Wire judge scoring into `experiment.run_cell` for `done` cells (and leftover `done` cells missing `judge.json` on `experiment.results`), add `judge` to `CellResult` and `judge_cost_usd` to `experiment.results` in `protocol.ts` and `experiment-results-request.ts`, and add `experiment.judge_cell` handler without ever mutating `cell.json`.

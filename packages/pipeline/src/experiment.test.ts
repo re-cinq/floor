@@ -264,3 +264,14 @@ describe("shaProblemsOf", () => {
     expect(problems).toEqual({ twoLines: [`task t-0 start_sha ${twoLines} is not in ${repo}`], noTasks: [] });
   });
 });
+
+describe("experimentSchema judge", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#judge
+  it("accepts a file with no judge and a judge with an effort", () => {
+    expect({
+      none: experimentSchema.parse({ ...FILE, judge: undefined }).judge,
+      effort: experimentSchema.parse({ ...FILE, judge: { model: "claude-opus-5-5", effort: "high" } }).judge,
+    }).toEqual({ none: undefined, effort: { model: "claude-opus-5-5", effort: "high" } });
+  });
+});
