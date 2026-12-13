@@ -29,7 +29,7 @@
 - [x] Add judge runner and reply parser (`correctness`, `completeness`, optional `closeness` 1..5, `rationale`; fenced/unfenced JSON; retry once with refusal reason summing `cost_usd`; 10-minute timeout via `setTimeout` cancelling the process; empty temp cwd removed afterwards; no run record; non-zero/start/timeout/parse failures written as `error` in `judge.json`).
 - [x] Wire judge scoring into `experiment.run_cell` for `done` cells (and leftover `done` cells missing `judge.json` on `experiment.results`), add `judge` to `CellResult` and `judge_cost_usd` to `experiment.results` in `protocol.ts` and `experiment-results-request.ts`, and add `experiment.judge_cell` handler without ever mutating `cell.json`.
 - [ ] Judge `done` cells that Studio stopped before judging (no `judge.json`) when `experiment.results` is next read, as `scoreLater` does for acceptance.
-- [ ] Update `ExperimentResults.tsx` with the `Judge` column (mean to 1 decimal, `error`, `–`), total judge cost line, expandable/opened cell details (grades, rationale/error, judge cost), and "Judge again" action on errored cells.
+- [x] Update `ExperimentResults.tsx` with the `Judge` column (mean to 1 decimal, `error`, `–`), total judge cost line, expandable/opened cell details (grades, rationale/error, judge cost), and "Judge again" action on errored cells.
 - [ ] Update `packages/studio/README.md` and `docs/experiments.md` to link built judge claims to tests.
 
 ## Out of scope
