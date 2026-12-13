@@ -61,4 +61,13 @@ describe("acceptanceRunOf", () => {
 
     expect(run).toMatchObject({ passed: false, timedOut: true });
   });
+
+  it("gives a command 15 minutes when no limit is named", async () => {
+    const timers = vi.spyOn(globalThis, "setTimeout");
+
+    await acceptanceRunOf({ command: "true", files: [], folder: scratch(), env: process.env });
+
+    expect(timers).toHaveBeenCalledWith(expect.any(Function), 15 * 60 * 1000);
+    timers.mockRestore();
+  });
 });

@@ -96,3 +96,31 @@ it("stops the acceptance tests it is running when Studio closes, and writes no s
 
   expect(existsSync(join(dir, "experiments", "alpha", "baseline", "t-pass.json"))).toBe(false);
 });
+
+describe("experiment.check_tasks", () => {
+  it("refuses an experiment whose subject has no acceptance_command, naming the problem", async () => {
+    const { repo, startSha, refSha, dir, client } = await openAcceptanceStudio(scratches);
+
+    writeAcceptanceExperiment(dir, "alpha", { repo, tasks: [{ id: "t-pass", startSha, note: "fix", referenceSha: refSha, acceptance: ["test/red-then-green.cjs"] }] });
+
+    expect(await sendRequest(client, { id: "check", type: "experiment.check_tasks", experiment_id: "alpha" })).toEqual({ id: "check", type: "refused", reason: "task t-pass has acceptance files and the subject has no acceptance_command" });
+  });
+
+  it("answers no checks and prepares no checkout when no task has acceptance files", async () => {
+    const { repo, startSha, env, dir, client } = await openAcceptanceStudio(scratches);
+
+    writeAcceptanceExperiment(dir, "alpha", { repo, acceptanceCommand: env.acceptanceCommand, tasks: [{ id: "t-none", startSha, note: "noop" }] });
+    const { result } = await sendRequest(client, { id: "check", type: "experiment.check_tasks", experiment_id: "alpha" });
+
+    expect({ result, prepared: existsSync(join(env.cacheDir, "floor-studio")) }).toEqual({ result: [], prepared: false });
+  });
+});
+
+it("runs no acceptance tests for a cell that ended in an error", async () => {
+  const { env, run, resultFolder } = await openAlpha();
+
+  writeFileSync(join(env.scratch, "bin", "claude"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const cell = await run();
+
+  expect({ state: cell.state, acceptance: cell.acceptance, stored: existsSync(join(resultFolder(versionOf(cell)), "acceptance.json")), runs: env.readRuns().length }).toEqual({ state: "error", acceptance: undefined, stored: false, runs: 0 });
+});
