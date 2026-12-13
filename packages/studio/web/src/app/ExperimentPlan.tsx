@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Progress } from "@protocol";
+import type { CellResult, Progress } from "@protocol";
 import CellDiff from "./CellDiff";
 import CellTranscript from "./CellTranscript";
 import CheckTasks from "./CheckTasks";
@@ -76,12 +76,13 @@ function PlannedCells({ plan, cells, run, onOpen }: { plan: Plan; cells: Experim
       <RunControls run={run} permission={permission} total={plan.count} />
       {refusal && <p role="alert">{refusal}</p>}
       <table className={styles.cells}>
-        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th></tr></thead>
+        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th><th></th></tr></thead>
         <tbody>
           {plan.cells.map((cell) => {
             const key = cellKeyOf(cell);
+            const own = { result: cells.results[key], running: cells.running.includes(key) };
 
-            return <CellRow key={key} cell={cell} progress={states.get(key)} onOpen={() => onOpen(cell)} />;
+            return <CellRow key={key} cell={cell} progress={states.get(key)} {...own} onOpen={() => onOpen(cell)} onRun={() => cells.run(cell, permission)} />;
           })}
         </tbody>
       </table>
@@ -91,9 +92,19 @@ function PlannedCells({ plan, cells, run, onOpen }: { plan: Plan; cells: Experim
 
 type CellProgress = Progress["cells"][number];
 
-function CellRow({ cell, progress, onOpen }: { cell: CellKey; progress: CellProgress | undefined; onOpen: () => void }) {
-  const state = progress?.state ?? "waiting";
-  const text = textOf(progress);
+interface CellRowProps {
+  cell: CellKey;
+  progress: CellProgress | undefined;
+  result: CellResult | undefined;
+  /** Whether this cell was started on its own from its Run button. */
+  running: boolean;
+  onOpen: () => void;
+  onRun: () => void;
+}
+
+function CellRow({ cell, progress, result, running, onOpen, onRun }: CellRowProps) {
+  const state = stateOf(progress, { result, running });
+  const text = textOf(progress, result, state);
   const finished = state === "done" || state === "error";
 
   return (
@@ -102,12 +113,27 @@ function CellRow({ cell, progress, onOpen }: { cell: CellKey; progress: CellProg
       <td>{cell.arm}</td>
       <td>{cell.replicate}</td>
       <td data-state={state}>{finished ? <button type="button" className={styles.state} title="Open the diff and the transcript" onClick={onOpen}>{text}</button> : text}</td>
+      <td>
+        {state === "waiting" && <span>not run</span>}
+        <button type="button" className={styles.quiet} disabled={state !== "waiting"} onClick={onRun}>Run</button>
+      </td>
     </tr>
   );
 }
 
-function textOf(progress: CellProgress | undefined): string {
-  if (progress?.state === "error" && progress.reason) return `error: ${progress.reason}`;
+function stateOf(progress: CellProgress | undefined, own: { result: CellResult | undefined; running: boolean }): CellProgress["state"] {
+  if (own.result) return own.result.state;
+  if (own.running) return "running";
 
   return progress?.state ?? "waiting";
+}
+
+function textOf(progress: CellProgress | undefined, result: CellResult | undefined, state: CellProgress["state"]): string {
+  const { outcome, reason } = result ?? progress ?? {};
+  const ends: Partial<Record<CellProgress["state"], string>> = {
+    done: outcome ? `done: ${outcome}` : "done",
+    error: reason ? `error: ${reason}` : "error",
+  };
+
+  return ends[state] ?? state;
 }
