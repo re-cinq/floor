@@ -1,39 +1,37 @@
 # Definition of Done
 
-> After this ticket a model reads each finished cell and grades it, for the part of quality that checks cannot see.
+> After this ticket the Results tab says which model works best for the station, by the experiment's own weights, with the same formula loop-bench uses (`~/workspace/loop-bench/src/core/ranking.ts`, ported, not imported).
 
-**Strategy: `direct`** — Studio already has the WebSocket request seams (`experiment.validate`, `experiment.run_cell`, `experiment.results`) and the Results tab UI, so the acceptance tests call those entry points directly and fail because judge scoring, `judge.json`, `experiment.judge_cell`, and the Judge UI are not built yet.
+**Strategy: `direct`** — `experimentSchema`, `validateExperiment`, `experiment.validate`, `experiment.results`, cell completion hooks, and `ExperimentResults` already exist as direct seams, and `summaryOf(experiment, cells)` is a pure function in `packages/pipeline/src/experiment-summary.ts` with a direct call boundary. `packages/pipeline/src/experiment-summary.acceptance.test.ts` fails locally because `./experiment-summary.js` is not built yet; the `@re-cinq/floor-studio` red bar is CI's to show in the `test @re-cinq/floor-studio 1/3`, `test @re-cinq/floor-studio 2/3`, and `test @re-cinq/floor-studio 3/3` jobs because Studio imports workspace packages from `dist/` and workspace builds do not run in this pod.
 
 ## Done when these pass
 
-- [ ] **judges a done cell via agentCommand in a removed empty temp dir, skips run records, includes required prompt parts without the arm model, writes judge.json, and keeps cell cost apart** — covers `judge` with `effort`, `agentCommand` with `acceptEdits` in an empty removed temp folder, no run record, prompt contents (station description, file/value/named git needs, outcome, answer, file produces, agent diff, reference diff, no arm model), `judge.json` beside `cell.json`, `cell.json` `cost_usd` untouched, and `judge_cost_usd` in `experiment.results`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
-
-- [ ] **omits closeness without reference_sha, cuts diffs over 100 000 chars, retries once summing cost on bad or fenced replies, and records error on two bad replies or grade 7** — covers tasks without `reference_sha` (no reference prompt section or `closeness`), 100 000 char diff truncation with notice, retry once with refusal reason and fenced JSON parsing via `mockAnswerOf`-style extraction, summed `cost_usd`, grade `7` rejected as invalid, and two bad replies writing `error` to `judge.json` without changing `cell.json`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
-
-- [ ] **runs no judge when judge is omitted or cell errors, records errors on non-zero exit or 10-minute timeout, and validates judge model availability** — covers optional `judge` in `experimentSchema`, skipping judge on missing `judge` or `error` cells, `validateExperiment` / `experiment.validate` reporting `the judge <model> cannot run here: <reason>`, and non-zero exit or 10-minute timeout (`600_000` ms via `setTimeout`) stopping the judge and writing `error` to `judge.json`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
-
-- [ ] **re-judges an errored cell on experiment.judge_cell, replaces judge.json, keeps cell.json byte-for-byte identical, and updates experiment.results** — covers `experiment.judge_cell` replacing an `error` `judge.json` with grades, leaving `cell.json` byte-for-byte unchanged, pushing `experiment.cell`, and updating `experiment.results`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
-
-- [ ] **shows Judge mean, error, and dash in Results, total judge cost on its own line, cell grades and rationale or error when opened, and replaces error with grades on Judge again** — covers the Results table `Judge` column, total judge cost line, opening a cell to view individual grades, rationale or error, and judge cost, and clicking "Judge again" to send `experiment.judge_cell` and persist the updated grades.
-  `packages/studio/web/src/app/App.experiment-judge.acceptance.test.tsx`
+- [ ] **computes success rates, judge means, spreads, cost per working result, scores, and ranks for two arms across three tasks** — `summaryOf` computes exact per-arm `working`, `success_rate`, `judge_mean`, `quality`, `cost_usd` (`p25`, `median`, `p75`), `wall_ms` (`p25`, `median`, `p75`), `cost_per_working_usd`, `score`, `rank`, `weights`, and `judge_cost_usd` excluding judge cost from arm cost
+  `packages/pipeline/src/experiment-summary.acceptance.test.ts`
+- [ ] **weights tasks equally in success_rate, evaluates working-cell score rules, and falls back to success_rate without judge** — each task counts once regardless of replicate count, `acceptance.passed: false`, failed checks, and `outcome_matches: false` mark a cell not working while `score_error` alone still counts as working, and missing `judge` sets `judge_mean: null` and `quality` to `success_rate`
+  `packages/pipeline/src/experiment-summary.acceptance.test.ts`
+- [ ] **excludes unpriced arms from priced cost bounds, ranks few and zero-working arms after working full arms, and ignores error cells** — unpriced arms have `cost_usd: null`, `cost_per_working_usd: null`, and score 0 on cost without shifting priced arms' log-scale bounds; `few: true` (`cells < 2`) and `working: 0` arms rank after working full arms; `error` cells increment `errors` and affect nothing else
+  `packages/pipeline/src/experiment-summary.acceptance.test.ts`
+- [ ] **ranks by quality alone with weights { quality: 1, cost: 0, time: 0 } and validates ranking weights and quality shares** — custom `ranking` weights rank by quality alone, strict `experimentSchema` accepts valid `ranking` with defaults and rejects unknown keys, and `validateExperiment` rejects negative and all-zero `ranking.weights` and `ranking.quality`
+  `packages/pipeline/src/experiment-summary.acceptance.test.ts`
+- [ ] **reports negative ranking weights through experiment.validate** — `experiment.validate` surfaces `"ranking weights must not be negative"` on negative weights
+  `packages/studio/src/backend/experiment-summary.acceptance.test.ts`
+- [ ] **writes summary.json when a cell of the current version finishes, matches experiment.results, and answers an older version without overwriting summary.json** — Studio writes `experiments/<id>/summary.json` for the current version on cell completion and missing/stale reads, returns `summary` on `experiment.results`, and computes older versions afresh without overwriting `summary.json`
+  `packages/studio/src/backend/experiment-summary.acceptance.test.ts`
+- [ ] **shows the Ranking table above the cells with ranks, counts, worked share, judge mean, cost and time spreads, unpriced, few cells, and weights line** — the Results tab renders the Ranking table with Rank, Model (with `few cells`), Cells (`N` or `N · K error`), Worked, Judge, Cost, Time, Cost per working result, Score, and `Weights: quality 6, cost 2, time 2`
+  `packages/studio/web/src/app/App.experiment-summary.acceptance.test.tsx`
 
 ## Facets
 
-- [x] Make `judge` optional with optional `effort` in `experimentSchema` (`packages/pipeline/src/experiment.ts`) and add judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts`.
-- [x] Judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts` (split from the schema facet).
-- [x] Add pure `judgePromptOf(input)` building the grading prompt (station description, needs with git needs named only, outcome, final answer, file produces, agent diff and optional reference diff each cut to 100 000 chars with notice, never naming the arm model, requesting one JSON object).
-- [x] Add judge runner and reply parser (`correctness`, `completeness`, optional `closeness` 1..5, `rationale`; fenced/unfenced JSON; retry once with refusal reason summing `cost_usd`; 10-minute timeout via `setTimeout` cancelling the process; empty temp cwd removed afterwards; no run record; non-zero/start/timeout/parse failures written as `error` in `judge.json`).
-- [x] Wire judge scoring into `experiment.run_cell` for `done` cells (and leftover `done` cells missing `judge.json` on `experiment.results`), add `judge` to `CellResult` and `judge_cost_usd` to `experiment.results` in `protocol.ts` and `experiment-results-request.ts`, and add `experiment.judge_cell` handler without ever mutating `cell.json`.
-- [ ] Judge `done` cells that Studio stopped before judging (no `judge.json`) when `experiment.results` is next read, as `scoreLater` does for acceptance.
-- [x] Update `ExperimentResults.tsx` with the `Judge` column (mean to 1 decimal, `error`, `–`), total judge cost line, expandable/opened cell details (grades, rationale/error, judge cost), and "Judge again" action on errored cells.
-- [ ] Update `packages/studio/README.md` and `docs/experiments.md` to link built judge claims to tests.
+- [ ] Replace `ranking: z.looseObject({}).optional()` in `packages/pipeline/src/experiment.ts` with the strict `ranking` schema (`weights` defaulting to `6, 2, 2` and `quality` defaulting to `0.7, 0.3`) and validate negative/all-zero weights and quality shares in `validateExperiment`.
+- [ ] Implement `summaryOf(experiment, cells)` in `packages/pipeline/src/experiment-summary.ts` and export it from `packages/pipeline/src/index.ts`.
+- [ ] Add `Summary` and `ArmSummary` schemas to `packages/studio/src/protocol.ts` and attach `summary` to `experimentResultsSchema`.
+- [ ] Write `experiments/<id>/summary.json` when a current-version cell finishes or is scored/judged, and return `summary` from `experiment.results` (writing `summary.json` when missing or older than a `cell.json` on the current version, never overwriting for an older version).
+- [ ] Render the Ranking table and `Weights:` line above the cells table in `packages/studio/web/src/app/ExperimentResults.tsx` and update existing Results tests if needed for the new `summary` field and second table.
+- [ ] Update `docs/experiments.md`, `packages/studio/README.md`, and `docs/decisions.md` (loop-bench ranking formula ported and why a working cell is defined as above).
 
 ## Out of scope
 
-- Budget cap across cells and judge runs (belongs to #376).
-- Running all cells or waves in a loop (#376).
-- Editing `judge` inside `ExperimentEditor.tsx` (not requested in this ticket).
+- Charts (`quality` vs `cost`, score by part, time spread, results per task) and PDF export.
+- Cluster execution (`Running on a cluster`) and experiment menu best-arm summary badges.
+- Rerunning individual cells (`not built yet: it will be rerun only when asked`).
