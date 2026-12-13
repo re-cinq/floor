@@ -142,7 +142,6 @@ export function experimentSpec(repo: string, startSha: string, overrides: Record
     replicates: 1,
     parallel: 1,
     budget_usd: 10,
-    judge: { model: "claude-opus-5-5" },
     ...overrides,
   };
 }

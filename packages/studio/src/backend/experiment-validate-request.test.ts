@@ -50,4 +50,14 @@ describe("experiment.validate", () => {
   it("answers an experiment-rooted problem for an experiment body with the unknown key colour", async () => {
     expect((await validate(experiment({ colour: "red" }))).result?.problems).toEqual(['experiment: Unrecognized key: "colour"']);
   });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#judge-availability
+  it("names a judge whose CLI is not on the PATH, with the reason models.list gives", async () => {
+    expect((await validate(experiment({ arms: [{ model: "m" }], judge: { model: "gpt-6" } }))).result?.problems).toEqual(["the judge gpt-6 cannot run here: codex is not on the PATH"]);
+  });
+
+  it("names a judge Studio cannot run", async () => {
+    expect((await validate(experiment({ arms: [{ model: "m" }], judge: { model: "opencode-x" } }))).result?.problems).toEqual(["the judge opencode-x cannot run here: Studio cannot run opencode models"]);
+  });
 });
