@@ -55,6 +55,14 @@ export function cellsOf(experiment: Experiment): Cell[] {
   return experiment.tasks.flatMap((task) => arms.flatMap((arm) => replicates.map((replicate) => ({ task: task.id, arm, replicate }))));
 }
 
+/** The cells in the order they run: by replicate, then task, then arm, each in file order. */
+export function runOrderOf(experiment: Experiment): Cell[] {
+  const arms = experiment.arms.map(armKeyOf);
+  const replicates = Array.from(new Array(Math.max(0, experiment.replicates)).keys(), (index) => index + 1);
+
+  return replicates.flatMap((replicate) => experiment.tasks.flatMap((task) => arms.map((arm) => ({ task: task.id, arm, replicate }))));
+}
+
 /** What git must not keep from an experiment folder: the bulky files each cell leaves behind. */
 export const EXPERIMENT_GITIGNORE = "transcript.jsonl\ndiff.patch\n";
 
@@ -63,11 +71,18 @@ export interface Plan {
   count: number;
   cells: Cell[];
   /** `waves` is how many rounds of `parallel` cells it takes; `maxCostUsd` is the budget cap. */
-  estimate: { waves: number; maxCostUsd: number; unpriced: string[] };
+  estimate: { waves: number; maxCostUsd: number; unpriced: string[]; costUsd?: number; noEstimate?: string[] };
+}
+
+/** A finished cell of the pack: the model and effort of its arm, and what it cost. */
+export interface EarlierCell {
+  model: string;
+  effort?: string;
+  costUsd: number;
 }
 
 /** `priced` holds the models some agent gives a price; the arms' other models come back as `estimate.unpriced`. */
-export function planOf(experiment: Experiment, priced: ReadonlySet<string> = new Set()): Plan {
+export function planOf(experiment: Experiment, priced: ReadonlySet<string> = new Set(), earlier?: readonly EarlierCell[]): Plan {
   const cells = cellsOf(experiment);
   const unpriced = [...new Set(experiment.arms.map(({ model }) => model))].filter((model) => !priced.has(model));
 
@@ -75,17 +90,39 @@ export function planOf(experiment: Experiment, priced: ReadonlySet<string> = new
     id: experiment.id,
     count: cells.length,
     cells,
-    estimate: { waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)), maxCostUsd: experiment.budget_usd, unpriced },
+    estimate: {
+      waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)),
+      maxCostUsd: experiment.budget_usd,
+      unpriced,
+      ...(earlier && costEstimateOf(experiment, earlier)),
+    },
   };
 }
 
-/** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, and leaves the rest of the folder alone. */
-export function writePlan(pack: string, experiment: Experiment, priced: ReadonlySet<string> = new Set()): void {
+/** For each arm, the mean cost of the earlier cells with its model and effort, times its cells; `costUsd` is left out when no arm has one. */
+function costEstimateOf(experiment: Experiment, earlier: readonly EarlierCell[]): { costUsd?: number; noEstimate: string[] } {
+  const cellsPerArm = experiment.tasks.length * Math.max(0, experiment.replicates);
+  const means = experiment.arms.map((arm) => {
+    const costs = earlier.filter((cell) => cell.model === arm.model && cell.effort === arm.effort).map((cell) => cell.costUsd);
+
+    return { key: armKeyOf(arm), mean: costs.length > 0 ? costs.reduce((sum, cost) => sum + cost, 0) / costs.length : undefined };
+  });
+  const known = means.flatMap(({ mean }) => (mean === undefined ? [] : [mean * cellsPerArm]));
+  const noEstimate = means.filter(({ mean }) => mean === undefined).map(({ key }) => key);
+
+  return known.length > 0 ? { costUsd: known.reduce((sum, cost) => sum + cost, 0), noEstimate } : { noEstimate };
+}
+
+/** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, leaves the rest of the folder alone, and returns the plan. */
+export function writePlan(pack: string, experiment: Experiment, priced: ReadonlySet<string> = new Set(), earlier?: readonly EarlierCell[]): Plan {
   const folder = join(pack, "experiments", experiment.id);
+  const plan = planOf(experiment, priced, earlier);
 
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(planOf(experiment, priced), null, 2)}\n`);
+  writeFileSync(join(folder, "plan.json"), `${JSON.stringify(plan, null, 2)}\n`);
   writeFileSync(join(folder, ".gitignore"), EXPERIMENT_GITIGNORE);
+
+  return plan;
 }
 
 export interface StationShape {

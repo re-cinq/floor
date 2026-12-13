@@ -1,9 +1,10 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { planOf, writePlan } from "@re-cinq/floor-pipeline";
+import { writePlan } from "@re-cinq/floor-pipeline";
 import type { Request } from "../protocol.js";
 import { pricesOf } from "./agent-prices.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
+import { earlierCellsOf } from "./experiments/earlier-cells.js";
 import type { Handler } from "./requests.js";
 
 export type ExperimentPlanRequest = Extract<Request, { type: "experiment.plan" }>;
@@ -21,8 +22,6 @@ export const experimentPlanHandler: Handler<ExperimentPlanRequest> = {
     const { agents } = await context.readCollection();
     const priced = new Set(agents.flatMap(pricesOf).map(([model]) => model));
 
-    writePlan(collectionDir, experiment, priced);
-
-    return planOf(experiment, priced);
+    return writePlan(collectionDir, experiment, priced, earlierCellsOf(collectionDir));
   },
 };
