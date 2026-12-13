@@ -24,7 +24,7 @@ export interface EventsApi {
   get(eventId: string): Promise<FloorEventView | null>;
   post(event: EnqueueEvent): Promise<FloorEventView>;
   /** Empty when nothing matching the tags is waiting. */
-  claim(claiming: { tags: string[]; limit: number }): Promise<ClaimedEvent[]>;
+  claim(claiming: { tags: string[]; limit: number }, cluster?: string): Promise<ClaimedEvent[]>;
   ack(eventId: string): Promise<void>;
   /** Back on the queue after a backoff, and dead-lettered once it has been tried too often. */
   fail(eventId: string, error: string): Promise<void>;
@@ -41,7 +41,8 @@ export function eventsApi(floor: Reachable): EventsApi {
     feed: async (filter, page) => (await asked<EventsPage>(floor, { method: "GET", path: "/events", query: { ...filterQueryOf(filter), ...page } }))!,
     get: (eventId) => asked<FloorEventView>(floor, { method: "GET", path: `/events/${eventId}` }, [HTTP_NOT_FOUND]),
     post: async (event) => (await asked<FloorEventView>(floor, { method: "POST", path: "/events", body: { ...event, availableAt: event.availableAt?.toISOString() } }))!,
-    claim: async (claiming) => listOfEvents(await asked<unknown>(floor, { method: "POST", path: "/events/claim", body: claiming })),
+    claim: async (claiming, cluster) =>
+      listOfEvents(await asked<unknown>(floor, { method: "POST", path: "/events/claim", body: claiming, headers: cluster ? { "x-floor-cluster": cluster } : undefined })),
     ack: async (eventId) => {
       await done(floor, { method: "POST", path: `/events/${eventId}/ack` });
     },

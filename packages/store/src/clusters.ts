@@ -42,6 +42,8 @@ export interface ClusterVersionsRow {
   build: string | null;
   subsystem: SubsystemVersions | null;
   models: ModelCatalogStatus | null;
+  /** True while the cluster is out of rotation: it registers, but its claims answer nothing. */
+  paused: boolean;
   lastSeenAt: Date;
 }
 
@@ -66,6 +68,12 @@ export interface ClusterRegistry {
   recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding>;
   holdings(definitionId: string): Promise<ClusterHoldingRow[]>;
   liveVersions(): Promise<ClusterVersionsRow[]>;
+  /** Takes a registered cluster out of rotation; false when the id is unknown. */
+  pause(id: string): Promise<boolean>;
+  /** Puts a registered cluster back in rotation; false when the id is unknown. */
+  resume(id: string): Promise<boolean>;
+  /** Whether the cluster is out of rotation, however long ago it last registered; false for an unknown id. */
+  isPaused(id: string): Promise<boolean>;
   presence(): Promise<Record<string, AgentPresence>>;
 }
 
@@ -200,9 +208,29 @@ export class ClusterStore implements ClusterRegistry {
 
   /** The clusters seen within CLUSTER_LIVE_MINUTES, with what each last said it runs. */
   async liveVersions(): Promise<ClusterVersionsRow[]> {
-    const { rows } = await this.deps.pool.query(`select id, build, subsystem, models, last_seen_at from clusters where last_seen_at >= $1 order by id`, [liveSince(this.now())]);
+    const { rows } = await this.deps.pool.query(`select id, build, subsystem, models, paused_at, last_seen_at from clusters where last_seen_at >= $1 order by id`, [liveSince(this.now())]);
 
-    return rows.map((row) => ({ id: row.id, build: row.build, subsystem: row.subsystem, models: row.models, lastSeenAt: row.last_seen_at }));
+    return rows.map((row) => ({ id: row.id, build: row.build, subsystem: row.subsystem, models: row.models, paused: row.paused_at !== null, lastSeenAt: row.last_seen_at }));
+  }
+
+  async isPaused(id: string): Promise<boolean> {
+    const { rows } = await this.deps.pool.query(`select paused_at from clusters where id = $1`, [id]);
+
+    return rows[0]?.paused_at != null;
+  }
+
+  async pause(id: string): Promise<boolean> {
+    return this.setPausedAt(id, this.now());
+  }
+
+  async resume(id: string): Promise<boolean> {
+    return this.setPausedAt(id, null);
+  }
+
+  private async setPausedAt(id: string, pausedAt: Date | null): Promise<boolean> {
+    const { rowCount } = await this.deps.pool.query(`update clusters set paused_at = $2 where id = $1`, [id, pausedAt]);
+
+    return rowCount === 1;
   }
 
   /** Every agent definition's presence on the live clusters, by id. */
