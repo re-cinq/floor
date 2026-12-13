@@ -218,9 +218,12 @@ export const checksScoreSchema = z.strictObject({
 
 export type ChecksScore = z.infer<typeof checksScoreSchema>;
 
+const MAX_GRADE = 5;
+const gradeSchema = z.number().int().min(1).max(MAX_GRADE);
+
 /** What the judge said of a cell, as `judge.json` holds it: grades, or why it could not grade. */
 export const judgeSchema = z.union([
-  z.strictObject({ model: z.string(), correctness: z.number().int().min(1).max(5), completeness: z.number().int().min(1).max(5), closeness: z.number().int().min(1).max(5).optional(), rationale: z.string(), cost_usd: z.number().optional() }),
+  z.strictObject({ model: z.string(), correctness: gradeSchema, completeness: gradeSchema, closeness: gradeSchema.optional(), rationale: z.string(), cost_usd: z.number().optional() }),
   z.strictObject({ model: z.string(), error: z.string(), cost_usd: z.number().optional() }),
 ]);
 
