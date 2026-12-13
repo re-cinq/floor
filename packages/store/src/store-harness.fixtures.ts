@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe } from "vitest";
 import { AssemblyRunStore, type RunStore } from "./assembly-run-store.js";
 import { BlobsStore, type BlobStorage } from "./blobs.js";
-import { ClusterStore, type ClusterRegistry } from "./clusters.js";
+import { AGENT_DEFINITION_CHANGED, ClusterStore, type ClusterRegistry } from "./clusters.js";
 import { CostsStore, type CostLedger } from "./costs.js";
 import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
 import { DispatchBriefs, type BriefSource } from "./dispatch-brief.js";
@@ -162,4 +162,13 @@ export function fakeRunId(): string {
   runIdCounter += 1;
 
   return `00000000-0000-4000-8000-${String(runIdCounter).padStart(RUN_ID_SEQUENCE_DIGITS, "0")}`;
+}
+
+export async function drainChanged(harness: StoreHarness): Promise<Array<{ tags: string[]; payload: unknown }>> {
+  const events = harness.events();
+  const claimed = await events.claim({ names: [AGENT_DEFINITION_CHANGED], tags: ["cluster:east", "cluster:west"], limit: 50, claimedBy: "test" });
+
+  await Promise.all(claimed.map((event) => events.ack(event.id)));
+
+  return claimed.map(({ tags, payload }) => ({ tags, payload }));
 }

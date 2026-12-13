@@ -3,7 +3,7 @@ import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import type { ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { CLUSTER_LIVE_MINUTES } from "./agent-presence.js";
 import { AGENT_DEFINITION_CHANGED } from "./clusters.js";
-import { FIXED_NOW, describeOnEachStore, type StoreHarnessWith } from "./store-harness.fixtures.js";
+import { FIXED_NOW, describeOnEachStore, drainChanged, type StoreHarnessWith } from "./store-harness.fixtures.js";
 
 type ClusterStores = StoreHarnessWith<"clusters" | "definitions">;
 
@@ -14,15 +14,6 @@ const MS_PER_MINUTE = 60_000;
 
 function seenAgo(milliseconds: number): () => Date {
   return () => new Date(FIXED_NOW.getTime() - milliseconds);
-}
-
-async function drainChanged(harness: ClusterStores): Promise<Array<{ tags: string[]; payload: unknown }>> {
-  const events = harness.events();
-  const claimed = await events.claim({ names: [AGENT_DEFINITION_CHANGED], tags: ["cluster:east", "cluster:west"], limit: 50, claimedBy: "test" });
-
-  await Promise.all(claimed.map((event) => events.ack(event.id)));
-
-  return claimed.map(({ tags, payload }) => ({ tags, payload }));
 }
 
 async function latestReviewer(harness: ClusterStores): Promise<{ hash?: string; createdBy?: string | null }> {
