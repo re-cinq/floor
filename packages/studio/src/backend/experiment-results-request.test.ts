@@ -59,6 +59,25 @@ describe("experiment.results", () => {
       ],
       cells: [now],
       judge_cost_usd: 0,
+      summary: expect.objectContaining({ version: CURRENT }),
+    });
+  });
+
+  // lore:validates docs/experiments.md#the-report
+  it("answers the summary of the shown version, one arm per model", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "experiment-results-"));
+    const { repo, startSha } = createSubjectRepo([]);
+
+    writeExperimentSetup(dir, "alpha", experimentSpec(repo, startSha));
+    [cellOf(OLDER, "claude-haiku-5-5", "2026-01-01T00:00:00Z"), cellOf(CURRENT, "claude-sonnet-5-5", "2026-02-01T00:00:00Z")].forEach((cell) => storeCell(dir, cell));
+    const context = { ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: dir };
+    const current = await experimentResultsHandler.handle(context, { id: "r1", type: "experiment.results", experiment_id: "alpha" });
+    const older = await experimentResultsHandler.handle(context, { id: "r2", type: "experiment.results", experiment_id: "alpha", version: OLDER });
+
+    expect({ now: current.summary.arms.map(({ arm, rank, working }) => ({ arm, rank, working })), olderVersion: older.summary.version, olderArms: older.summary.arms.map(({ arm }) => arm) }).toEqual({
+      now: [{ arm: "claude-sonnet-5-5", rank: 1, working: 1 }],
+      olderVersion: OLDER,
+      olderArms: ["claude-haiku-5-5"],
     });
   });
 });

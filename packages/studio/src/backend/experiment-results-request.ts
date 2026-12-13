@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { cellsOf, type Experiment } from "@re-cinq/floor-pipeline";
+import { cellsOf, summaryOf, type Experiment } from "@re-cinq/floor-pipeline";
 import { cellResultSchema, type CellResult, type ExperimentResults, type Request } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
@@ -24,11 +24,11 @@ export type ExperimentResultsRequest = Extract<Request, { type: "experiment.resu
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
   handle: async (context, { experiment_id: id, version }) => {
-    const { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost } = await experimentResultsOf(context, id, version);
+    const { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost, summary } = await experimentResultsOf(context, id, version);
 
     if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
 
-    return { current, shown, versions, cells, judge_cost_usd: judgeCost };
+    return { current, shown, versions, cells, judge_cost_usd: judgeCost, summary };
   },
 };
 
@@ -51,7 +51,7 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   });
   const judgeCost = Number(cells.reduce((sum, { judge }) => sum + (judge?.cost_usd ?? 0), 0).toFixed(COST_DECIMALS));
 
-  return { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost };
+  return { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost, summary: summaryOf(experiment, cells) };
 }
 
 /** Scores in the background each done cell of the version now that Studio stopped before scoring, and pushes it once it is. */
