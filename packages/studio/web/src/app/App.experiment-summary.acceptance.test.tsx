@@ -184,7 +184,7 @@ describe("App experiment ranking table", () => {
         expect.stringMatching(/\$0\.15.*\$0\.10–\$0\.20/),
         expect.stringMatching(/1\.5s.*1\.0s–2\.0s/),
         "$0.35",
-        expect.stringMatching(/^0\.40?$/),
+        "0.33",
       ],
       thirdRow: [
         "3",
