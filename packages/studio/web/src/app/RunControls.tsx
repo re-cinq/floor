@@ -14,7 +14,7 @@ export default function RunControls({ run, permission, total }: RunControlsProps
 
   return (
     <>
-      <p>{tally.done} of {total} done, ${tally.spent.toFixed(2)} spent</p>
+      <p>{tally.done} of {total} done, {tally.spent.toFixed(2)} USD spent</p>
       <button type="button" onClick={() => (tally.running ? run.cancel() : run.start(permission))}>{primaryLabel(tally)}</button>
       {tally.errors > 0 && !tally.running && <button type="button" className={styles.quiet} onClick={() => run.rerunErrors(permission)}>Rerun errors</button>}
     </>
