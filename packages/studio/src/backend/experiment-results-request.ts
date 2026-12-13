@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { cellsOf, summaryOf, type Experiment } from "@re-cinq/floor-pipeline";
-import { cellResultSchema, type CellResult, type ExperimentResults, type Request } from "../protocol.js";
+import { cellResultSchema, type CellResult, type ExperimentResults, type Request, type Summary } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
@@ -26,11 +26,26 @@ export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   handle: async (context, { experiment_id: id, version }) => {
     const { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost, summary } = await experimentResultsOf(context, id, version);
 
-    if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
+    if (shown === current) {
+      writeSummary(context, experiment.id, summary);
+      scoreLeftOvers(context, experiment, { version: current, cells });
+    }
 
     return { current, shown, versions, cells, judge_cost_usd: judgeCost, summary };
   },
 };
+
+/** Stores the summary of the version now beside the experiment, so the page and the next reader find it. */
+function writeSummary(context: StudioContext, id: string, summary: Summary): void {
+  writeFileSync(join(context.collectionDir, "experiments", id, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+}
+
+/** Rewrites `summary.json` when a cell of the version now finished or was scored; an older version's cell leaves it alone. */
+export async function refreshSummary(context: StudioContext, id: string): Promise<void> {
+  const { current, shown, summary } = await experimentResultsOf(context, id);
+
+  if (shown === current) writeSummary(context, id, summary);
+}
 
 /** The results of experiment `id`, of `version` when given. */
 export async function experimentResultsOf(context: StudioContext, id: string, version?: string): Promise<ExperimentResults & { experiment: Experiment }> {
