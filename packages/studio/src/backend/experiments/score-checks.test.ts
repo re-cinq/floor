@@ -47,7 +47,7 @@ describe("scoreChecks", () => {
       score: {
         checks: [
           { name: "ok", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) },
-          { name: "bad", passed: false, timed_out: false, exit_code: 1, tail: "oops", wall_ms: expect.any(Number) },
+          { name: "bad", passed: false, timed_out: false, exit_code: 1, tail: "oops\n", wall_ms: expect.any(Number) },
         ],
       },
       stored: score,

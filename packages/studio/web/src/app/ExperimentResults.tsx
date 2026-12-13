@@ -106,7 +106,9 @@ function checksOf({ checks }: CellResult): string {
   if (!checks) return "–";
   if (checks.setup?.passed === false) return "install failed";
 
-  return `${checks.checks.filter((check) => check.passed).length} of ${checks.checks.length}`;
+  const { checks: ran } = checks;
+
+  return `${ran.filter((check) => check.passed).length} of ${ran.length}`;
 }
 
 function useStoredVersion(studio: StudioConnection, experimentId: string, version: string | undefined, { collection, saves, cells }: ResultsStamp) {

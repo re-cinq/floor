@@ -127,7 +127,7 @@ describe("App experiment reference diff and expected outcome", () => {
       noReference: await rowOf(/t-2.*claude-haiku-5-5/),
     }).toEqual({
       diff: expect.stringMatching(/diff --git[^]*[+]a1/),
-      headers: ["Task", "Model", "Replicate", "Outcome", "Files", "Acceptance", "Cost", "Time"],
+      headers: ["Task", "Model", "Replicate", "Outcome", "Files", "Acceptance", "Checks", "Cost", "Time"],
       haiku: ["t-1", "claude-haiku-5-5", "1", "changes_requested, as expected", "67% of the reference's files +3 -1"],
       sonnet: ["t-1", "claude-sonnet-5-5", "1", "success, expected changes_requested", "0% of the reference's files +0 -0"],
       noReference: ["t-2", "claude-haiku-5-5", "1", "changes_requested", "–"],

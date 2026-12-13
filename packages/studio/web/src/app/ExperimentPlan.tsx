@@ -35,14 +35,22 @@ export default function ExperimentPlan({ studio, experimentId, cells, run, unsav
       <PlanSummary plan={plan} />
       <CheckTasks studio={studio} experimentId={experimentId} />
       <PlannedCells plan={plan} cells={cells} run={run} onOpen={setOpened} />
-      {opened && cells.results[cellKeyOf(opened)] && (
-        <>
-          <CellChecks checks={cells.results[cellKeyOf(opened)]?.checks} />
-          <CellDiff studio={studio} experimentId={experimentId} cell={opened} />
-          <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />
-        </>
-      )}
+      {opened && <OpenedCell studio={studio} experimentId={experimentId} cells={cells} cell={opened} />}
     </div>
+  );
+}
+
+function OpenedCell({ studio, experimentId, cells, cell }: { studio: StudioConnection; experimentId: string; cells: ExperimentCells; cell: CellKey }) {
+  const result = cells.results[cellKeyOf(cell)];
+
+  if (!result) return null;
+
+  return (
+    <>
+      <CellChecks checks={result.checks} />
+      <CellDiff studio={studio} experimentId={experimentId} cell={cell} />
+      <CellTranscript studio={studio} experimentId={experimentId} cell={cell} />
+    </>
   );
 }
 
