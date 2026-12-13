@@ -67,6 +67,7 @@ function claudeChecksScript(options: { writeFile?: string; setupExitOne?: boolea
   const errorBranch = options.errorModel
     ? [`  *${options.errorModel}*) printf 'Please run /login%s' '${NEWLINE}' >&2; exit 1 ;;`]
     : [];
+  const steps = [writeStep, breakSetup, `printf '%s%s' '${okLine}' '${NEWLINE}'`].filter(Boolean).join("; ");
 
   return [
     "#!/bin/sh",
@@ -74,7 +75,7 @@ function claudeChecksScript(options: { writeFile?: string; setupExitOne?: boolea
     `printf 'draft%s' '${NEWLINE}' > draft.md`,
     'case "$*" in',
     ...errorBranch,
-    `  *) ${writeStep}; ${breakSetup}; printf '%s%s' '${okLine}' '${NEWLINE}' ;;`,
+    `  *) ${steps} ;;`,
     "esac",
     "",
   ].join(NEWLINE);
@@ -179,25 +180,27 @@ describe("experiment checks scoring", () => {
     });
     writeExperimentSetup(dir, "without-checks", experimentSpec(repo, startSha, { arms: [{ model: "claude-haiku-5-5" }] }));
 
+    const expectedChecks = {
+      checks: [
+        { name: "sees-agent-file", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) },
+        {
+          name: "long-fail",
+          passed: false,
+          timed_out: false,
+          exit_code: 1,
+          tail: `${"a".repeat(KEPT_PREFIX_LENGTH)}${"b".repeat(HALF_LONG_OUTPUT)}`,
+          wall_ms: expect.any(Number),
+        },
+        { name: "deletes-in-copy", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) },
+      ],
+    };
+
     expect(await collectChecksOutcome({ client, dir, cacheDir: env.cacheDir, copyPathFile })).toEqual({
       hasSetupKey: false,
-      storedChecks: {
-        checks: [
-          { name: "sees-agent-file", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) },
-          {
-            name: "long-fail",
-            passed: false,
-            timed_out: false,
-            exit_code: 1,
-            tail: `${"a".repeat(KEPT_PREFIX_LENGTH)}${"b".repeat(HALF_LONG_OUTPUT)}`,
-            wall_ms: expect.any(Number),
-          },
-          { name: "deletes-in-copy", passed: true, timed_out: false, exit_code: 0, tail: "", wall_ms: expect.any(Number) },
-        ],
-      },
+      storedChecks: expectedChecks,
       copyRemoved: true,
       trackedKeptInCheckout: `keep${NEWLINE}`,
-      doneResultChecks: storedChecks,
+      doneResultChecks: expectedChecks,
       errorState: "error",
       errorHasChecksFile: false,
       errorResultHasChecks: false,
