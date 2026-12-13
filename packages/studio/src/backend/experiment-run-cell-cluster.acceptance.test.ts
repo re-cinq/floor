@@ -136,8 +136,8 @@ describe("Experiment cluster execution acceptance", () => {
   it("writes the arm model, effort, cluster tag, and push paragraph onto the agent copy while keeping the pack file and station version unchanged", async () => {
     const rig = await openClusterRig(scratches, cleanups);
 
-    writeClusterExperiment(rig.dir, { arms: [{ model: "Claude/Sonnet.4.5", effort: "high" }] });
-    const { claimed } = await runAndClaimClusterCell(rig, { id: "c2", experimentId: "alpha", task: "t-1", arm: "Claude/Sonnet.4.5-high" });
+    writeClusterExperiment(rig.dir, { arms: [{ model: "Claude.Sonnet.4_5", effort: "high" }] });
+    const { claimed } = await runAndClaimClusterCell(rig, { id: "c2", experimentId: "alpha", task: "t-1", arm: "Claude.Sonnet.4_5-high" });
 
     await reportVisit(rig.floorRig.client, claimed, { outcome: "success" });
     const inspected = await inspectCopyOnFloor(rig.floorRig.client, "worker--claude-sonnet-4-5--high");
@@ -159,7 +159,7 @@ describe("Experiment cluster execution acceptance", () => {
       packFileUnchanged: readFileSync(agentFile, "utf8") === clusterCollectionFiles().find((file) => file.path === "flow/agents/worker.md")?.text,
     }).toEqual({
       copyFound: true,
-      model: "Claude/Sonnet.4.5",
+      model: "Claude.Sonnet.4_5",
       effort: "high",
       tags: [`cluster:${CLUSTER_ID}`],
       endsWithPush: true,

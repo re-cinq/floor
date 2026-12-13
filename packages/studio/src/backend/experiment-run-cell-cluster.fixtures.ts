@@ -8,7 +8,7 @@ import { createFloorClient, serviceToken, type FloorClient } from "@re-cinq/floo
 import type { AgentDefinitionBody, LineBody, RunView, StationBody } from "@re-cinq/floor-contracts";
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { agentMarkdown } from "./collection-view.fixtures.js";
-import { NEWLINE, cellCollectionFiles, sendRequest } from "./experiment-run-cell.fixtures.js";
+import { CELL_LINE_YAML, NEWLINE, sendRequest } from "./experiment-run-cell.fixtures.js";
 import { vacantPort } from "./embedded-floor.fixtures.js";
 import type { FloorEntry } from "./floors-file.js";
 import { collectionOnDisk, openClient, startedStudio, type Client } from "./studio.fixtures.js";
@@ -48,8 +48,15 @@ export interface ClusterRig {
   floorRig: ClusterFloorRig;
 }
 
+const CLUSTER_LINE_YAML = CELL_LINE_YAML.replace(`    repo:${NEWLINE}      kind: git`, `    repo:${NEWLINE}      kind: git${NEWLINE}      subject: true`);
+
 export function clusterCollectionFiles(extra: CollectionFile[] = []): CollectionFile[] {
-  return [...cellCollectionFiles(), ...extra];
+  return [
+    { path: "flow/assembly-line.yaml", text: CLUSTER_LINE_YAML },
+    { path: "flow/agents/worker.md", text: agentMarkdown("Work {ticket_path} in {repo_path} with {note}.", ["model: claude-sonnet-5-5", ""].join(NEWLINE)) },
+    { path: "flow/agents/polisher.md", text: agentMarkdown("Polish {draft_path}.", ["model: claude-sonnet-5-5", ""].join(NEWLINE)) },
+    ...extra,
+  ];
 }
 
 export function singleNodeLineFiles(lineId: string, agentName = "spare", prompt = "Unused prompt."): CollectionFile[] {
@@ -178,16 +185,17 @@ export async function claimNextVisit(floorClient: FloorClient, clusterId = CLUST
     const claimed = await floorClient.events.claim({ tags: ["kind:agent", `cluster:${clusterId}`], limit: 1 });
     const event = claimed.find(({ name }) => name === "station_run.dispatch");
 
-    if (event) {
-      const { visitId } = event.payload as { visitId: string };
-      const visit = await floorClient.stationRuns.get(visitId);
-
-      await floorClient.events.ack(event.id);
-
-      return { eventId: event.id, runId: visit?.runId ?? "", visitId };
+    if (!event) {
+      await new Promise((resolve) => setTimeout(resolve, CLAIM_POLL_MS));
+      continue;
     }
 
-    await new Promise((resolve) => setTimeout(resolve, CLAIM_POLL_MS));
+    const { visitId } = event.payload as { visitId: string };
+    const visit = await floorClient.stationRuns.get(visitId);
+
+    await floorClient.events.ack(event.id);
+
+    return { eventId: event.id, runId: visit?.runId ?? "", visitId };
   }
 
   throw new Error(`no station_run.dispatched event for cluster:${clusterId} within ${CLAIM_WAIT_MS} ms`);
