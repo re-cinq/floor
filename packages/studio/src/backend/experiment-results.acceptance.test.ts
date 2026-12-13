@@ -153,6 +153,7 @@ describe("experiment.results and experiment.list station state", () => {
         versions: [{ version: baselineVersion, cells: 1, latest_at: cell.started_at }],
         cells: [cell],
         judge_cost_usd: 0,
+        summary: expect.any(Object),
       },
       listCurrent: { id: "alpha", line: "flow", station: "work", state: "current" },
       afterOtherSameVersion: true,
@@ -166,6 +167,7 @@ describe("experiment.results and experiment.list station state", () => {
         versions: [{ version: baselineVersion, cells: 1, latest_at: cell.started_at }],
         cells: [cell],
         judge_cost_usd: 0,
+        summary: expect.any(Object),
       },
     });
   });
@@ -187,8 +189,8 @@ describe("experiment.results and experiment.list station state", () => {
     ];
 
     expect({ latestResults, olderResults, unknownReply }).toEqual({
-      latestResults: { current: secondBatch.version, shown: secondBatch.version, versions, cells: secondBatch.cells, judge_cost_usd: 0 },
-      olderResults: { current: secondBatch.version, shown: firstBatch.version, versions, cells: firstBatch.cells, judge_cost_usd: 0 },
+      latestResults: { current: secondBatch.version, shown: secondBatch.version, versions, cells: secondBatch.cells, judge_cost_usd: 0, summary: expect.any(Object) },
+      olderResults: { current: secondBatch.version, shown: firstBatch.version, versions, cells: firstBatch.cells, judge_cost_usd: 0, summary: expect.any(Object) },
       unknownReply: { id: "res-unknown", type: "refused", reason: "alpha has no results for version no-such-version" },
     });
   });
@@ -210,6 +212,7 @@ describe("experiment.results and experiment.list station state", () => {
         versions: [],
         cells: [],
         judge_cost_usd: 0,
+        summary: expect.any(Object),
       },
       withBroken: {
         current: version,
@@ -217,6 +220,7 @@ describe("experiment.results and experiment.list station state", () => {
         versions: [{ version, cells: 2, latest_at: sonnet.cell.started_at }],
         cells: [haiku.cell, sonnet.cell],
         judge_cost_usd: 0,
+        summary: expect.any(Object),
       },
     });
   });

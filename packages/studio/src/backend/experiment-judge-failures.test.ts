@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupAcceptance, isRunning } from "./experiment-acceptance.fixtures.js";
@@ -95,11 +95,42 @@ it("answers experiment.results at once without the missing judge of a done cell,
   const second = await read("read-2");
   const pushed = await nextJudgeCellPush(client);
 
-  expect({ first: "judge" in first, second: "judge" in second, pushed: pushed.judge, stored: existsSync(judgeFile), calls: env.readJudgeCalls().length }).toEqual({
+  expect({ first: "judge" in first, second: "judge" in second, pushed: pushed.judge, stored: existsSync(judgeFile), calls: env.readJudgeCalls().length, summaryJudgeMean: summaryJudgeMeanOf(dir, "judged") }).toEqual({
     first: false,
     second: false,
     pushed: { model: JUDGE_MODEL, correctness: 4, completeness: 4, closeness: 4, rationale: "Fine.", cost_usd: JUDGE_COST_USD },
     stored: true,
     calls: 2,
+    summaryJudgeMean: 4,
   });
 });
+
+it("rewrites summary.json with the grade of a judge that experiment.judge_cell ran again", async () => {
+  const { env, dir, client } = await openJudged("normal", [{ result: "not json", totalCostUsd: JUDGE_COST_USD }]);
+
+  await runJudgeCell(client, { experimentId: "judged", task: "t-1", reqId: "run" });
+  env.setJudgeSteps([{ result: GRADED, totalCostUsd: JUDGE_COST_USD }]);
+  await sendRequest(client, { id: "again", type: "experiment.judge_cell", experiment_id: "judged", task: "t-1", arm: "claude-haiku-5-5", replicate: 1 });
+  await nextJudgeCellPush(client);
+
+  expect(summaryJudgeMeanOf(dir, "judged")).toBe(4);
+});
+
+it("still pushes the cell that experiment.judge_cell judged again when summary.json cannot be written", async () => {
+  const { env, dir, client } = await openJudged("normal", [{ result: "not json", totalCostUsd: JUDGE_COST_USD }]);
+  const summaryFile = join(dir, "experiments", "judged", "summary.json");
+
+  await runJudgeCell(client, { experimentId: "judged", task: "t-1", reqId: "run" });
+  rmSync(summaryFile, { force: true });
+  mkdirSync(summaryFile);
+  env.setJudgeSteps([{ result: GRADED, totalCostUsd: JUDGE_COST_USD }]);
+  await sendRequest(client, { id: "again", type: "experiment.judge_cell", experiment_id: "judged", task: "t-1", arm: "claude-haiku-5-5", replicate: 1 });
+
+  expect((await nextJudgeCellPush(client)).judge).toEqual({ model: JUDGE_MODEL, correctness: 4, completeness: 4, closeness: 4, rationale: "Fine.", cost_usd: JUDGE_COST_USD });
+});
+
+function summaryJudgeMeanOf(dir: string, id: string): unknown {
+  const { arms } = JSON.parse(readFileSync(join(dir, "experiments", id, "summary.json"), "utf8")) as { arms: Record<string, unknown>[] };
+
+  return arms[0]?.judge_mean;
+}

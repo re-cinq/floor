@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CellResult, CollectionView, ExperimentResults as Results } from "@protocol";
+import type { ArmSummary, CellResult, CollectionView, ExperimentResults as Results, Summary } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import styles from "./experiment.module.css";
 import { parseFragment, selectionOf, withExactSelection } from "@/socket/fragment";
@@ -42,6 +42,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
         </select>
       </label>
       {results.shown !== results.current && <p>These results are for an older version of {station}. The station has changed since.</p>}
+      <RankingTable summary={results.summary} />
       <CellsTable cells={results.cells} expected={expected} studio={studio} experimentId={experimentId} onJudged={() => setRejudged((count) => count + 1)} />
       <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>
     </div>
@@ -49,6 +50,63 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
 }
 
 const labelOf = ({ version, cells, latest_at: latest }: Results["versions"][number], current: string) => `${version} · ${cells} cells · ${new Date(latest).toLocaleDateString()}${version === current ? " (current)" : ""}`;
+
+/** The arms of the version in rank order, and the weights that ranked them. */
+function RankingTable({ summary }: { summary: Summary }) {
+  const { weights } = summary;
+
+  return (
+    <>
+      <table className={styles.cells}>
+        <thead>
+          <tr><th>Rank</th><th>Model</th><th>Cells</th><th>Worked</th><th>Judge</th><th>Cost</th><th>Time</th><th>Cost per working result</th><th>Score</th></tr>
+        </thead>
+        <tbody>
+          {[...summary.arms].sort((first, second) => first.rank - second.rank).map((arm) => <ArmRow key={arm.arm} arm={arm} />)}
+        </tbody>
+      </table>
+      <p>{`Weights: quality ${weights.quality}, cost ${weights.cost}, time ${weights.time}`}</p>
+    </>
+  );
+}
+
+function ArmRow({ arm }: { arm: ArmSummary }) {
+  return (
+    <tr>
+      <td>{arm.rank}</td>
+      <td>{arm.few ? `${arm.arm} few cells` : arm.arm}</td>
+      <td>{cellsOf(arm)}</td>
+      <td>{workedOf(arm)}</td>
+      <td>{arm.judge_mean === null ? "–" : arm.judge_mean.toFixed(1)}</td>
+      <td>{arm.cost_usd === null ? "unpriced" : spreadOf(arm.cost_usd, dollars)}</td>
+      <td>{spreadOf(arm.wall_ms, seconds)}</td>
+      <td>{costPerWorkingOf(arm)}</td>
+      <td>{arm.score.toFixed(2)}</td>
+    </tr>
+  );
+}
+
+const cellsOf = ({ cells, errors }: ArmSummary) => (errors > 0 ? `${cells} · ${errors} ${errors === 1 ? "error" : "errors"}` : String(cells));
+const workedOf = ({ cells, working }: ArmSummary) => (cells === 0 ? "–" : `${Math.round((working / cells) * PERCENT)}%`);
+const dollars = (usd: number) => `$${usd.toFixed(2)}`;
+const seconds = (millis: number) => `${(millis / MS_PER_SECOND).toFixed(1)}s`;
+
+/** The median with the quartiles under it. */
+function spreadOf({ p25, median, p75 }: { p25: number; median: number; p75: number }, format: (value: number) => string) {
+  return (
+    <>
+      {format(median)}
+      <br />
+      <small>{format(p25)}–{format(p75)}</small>
+    </>
+  );
+}
+
+function costPerWorkingOf({ cost_usd: cost, cost_per_working_usd: perWorking }: ArmSummary): string {
+  if (cost === null) return "unpriced";
+
+  return perWorking === null ? "–" : dollars(perWorking);
+}
 
 interface TableProps {
   cells: CellResult[];

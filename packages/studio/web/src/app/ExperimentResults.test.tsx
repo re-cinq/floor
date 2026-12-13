@@ -8,7 +8,7 @@ import ExperimentResults from "./ExperimentResults";
 import { EXPERIMENTS_COLLECTION } from "./experiments-acceptance.fixtures";
 
 const COLLECTION = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
-const OLDER: Results = { current: "v2", shown: "v1", versions: [{ version: "v1", cells: 0, latest_at: "2026-12-12T00:00:00.000Z" }], cells: [], judge_cost_usd: 0 };
+const OLDER: Results = { current: "v2", shown: "v1", versions: [{ version: "v1", cells: 0, latest_at: "2026-12-12T00:00:00.000Z" }], cells: [], judge_cost_usd: 0, summary: { version: "v1", weights: { quality: 6, cost: 2, time: 2 }, arms: [], judge_cost_usd: 0 } };
 const CELL = { task: "t-1", arm: "claude-haiku-5-5", permission: "acceptEdits" as const, fingerprint: { station_version: "v1", prompt_sha256: "", model: "", cli_version: "", start_sha: "" }, produced: [], exit_code: 0, wall_ms: 1000, started_at: "2026-12-12T00:00:00.000Z" };
 
 afterEach(() => window.history.replaceState(null, "", "#"));
@@ -80,11 +80,42 @@ describe("ExperimentResults", () => {
         }),
       ),
     );
-    const rows = (await screen.findAllByRole("row")).slice(1);
+    const cellsTable = (await screen.findAllByRole("table")).at(-1) as HTMLElement;
+    const rows = within(cellsTable).getAllByRole("row").slice(1);
 
     expect(rows.map((row) => within(row).getAllByRole("cell").map(({ textContent }) => textContent))).toEqual([
       ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not scored: setup failed", "–", "not stated", "1.0s", "–"],
       ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "–", "–", "not stated", "1.0s", "–"],
+    ]);
+  });
+
+  it("reads 0 · 2 errors and a dash in Worked for an arm with no finished cell, and a dash in Cost per working result for a priced arm where nothing worked", async () => {
+    const spread = (value: number) => ({ p25: value, median: value, p75: value });
+    const arm = { judge_mean: null, success_rate: 0, quality: 0, working: 0, cost_per_working_usd: null, score: 0 };
+    render(
+      resultsOn(
+        studioOf({
+          experimentResults: () =>
+            Promise.resolve({
+              ...OLDER,
+              summary: {
+                ...OLDER.summary,
+                arms: [
+                  { ...arm, arm: "claude-sonnet-5-5", cells: 2, errors: 0, cost_usd: spread(0.1), wall_ms: spread(1000), few: false, rank: 1 },
+                  { ...arm, arm: "claude-haiku-5-5", cells: 0, errors: 2, cost_usd: null, wall_ms: spread(0), few: true, rank: 2 },
+                ],
+              },
+            }),
+          readExperiment: () => Promise.resolve({ experiment: { station: "draft" } }),
+        }),
+      ),
+    );
+    const rankingTable = (await screen.findAllByRole("table"))[0] as HTMLElement;
+    const rows = within(rankingTable).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map(({ textContent }) => textContent));
+
+    expect(rows.map((row) => [row[2], row[3], row[7]])).toEqual([
+      ["2", "0%", "–"],
+      ["0 · 2 errors", "–", "unpriced"],
     ]);
   });
 

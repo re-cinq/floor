@@ -200,7 +200,7 @@ describe("experiment.results", () => {
     writeFileSync(join(folder, "cell.json"), JSON.stringify({ state: "done", injected: "<script>" }));
     const answer = await experimentResultsHandler.handle(contextOf(collectionDir), { id: "c1", type: "experiment.results", experiment_id: "alpha" });
 
-    expect(answer).toEqual({ current: version, shown: version, versions: [], cells: [], judge_cost_usd: 0 });
+    expect(answer).toEqual({ current: version, shown: version, versions: [], cells: [], judge_cost_usd: 0, summary: expect.any(Object) });
   });
 });
 

@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { enforce } from "@re-cinq/floor-assembly-lines";
-import { cellsOf, type Experiment } from "@re-cinq/floor-pipeline";
-import { cellResultSchema, type CellResult, type ExperimentResults, type Request } from "../protocol.js";
+import { cellsOf, summaryOf, type Experiment } from "@re-cinq/floor-pipeline";
+import { cellResultSchema, type CellResult, type ExperimentResults, type Request, type Summary } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
@@ -24,13 +24,34 @@ export type ExperimentResultsRequest = Extract<Request, { type: "experiment.resu
 export const experimentResultsHandler: Handler<ExperimentResultsRequest> = {
   type: "experiment.results",
   handle: async (context, { experiment_id: id, version }) => {
-    const { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost } = await experimentResultsOf(context, id, version);
+    const { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost, summary } = await experimentResultsOf(context, id, version);
 
-    if (shown === current) scoreLeftOvers(context, experiment, { version: current, cells });
+    if (shown === current) {
+      writeSummary(context, experiment.id, summary);
+      scoreLeftOvers(context, experiment, { version: current, cells });
+    }
 
-    return { current, shown, versions, cells, judge_cost_usd: judgeCost };
+    return { current, shown, versions, cells, judge_cost_usd: judgeCost, summary };
   },
 };
+
+/** Stores the summary of the version now beside the experiment, so the page and the next reader find it. */
+function writeSummary(context: StudioContext, id: string, summary: Summary): void {
+  writeFileSync(join(context.collectionDir, "experiments", id, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+}
+
+/** Rewrites `summary.json`, then pushes the cell; a summary that cannot be written is warned of and never holds the cell back. */
+export async function pushScoredCell(context: StudioContext, id: string, cell: CellResult): Promise<void> {
+  await refreshSummary(context, id).catch((cause: Error) => context.warn(`the summary of ${id} was not written: ${cause.message}`));
+  context.broadcast({ type: "experiment.cell", experiment_id: id, cell });
+}
+
+/** Rewrites `summary.json` when a cell of the version now finished or was scored; an older version's cell leaves it alone. */
+async function refreshSummary(context: StudioContext, id: string): Promise<void> {
+  const { current, shown, summary } = await experimentResultsOf(context, id);
+
+  if (shown === current) writeSummary(context, id, summary);
+}
 
 /** The results of experiment `id`, of `version` when given. */
 export async function experimentResultsOf(context: StudioContext, id: string, version?: string): Promise<ExperimentResults & { experiment: Experiment }> {
@@ -51,13 +72,13 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   });
   const judgeCost = Number(cells.reduce((sum, { judge }) => sum + (judge?.cost_usd ?? 0), 0).toFixed(COST_DECIMALS));
 
-  return { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost };
+  return { current, shown, versions, cells, experiment, judge_cost_usd: judgeCost, summary: summaryOf(experiment, cells) };
 }
 
 /** Scores in the background each done cell of the version now that Studio stopped before scoring, and pushes it once it is. */
 function scoreLeftOvers(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): void {
   const place = { ...experimentPlaceOf(context, experiment), version };
-  const push = (cell: CellResult) => context.broadcast({ type: "experiment.cell", experiment_id: experiment.id, cell });
+  const push = (cell: CellResult) => void pushScoredCell(context, experiment.id, cell);
 
   for (const cell of cells) {
     const resultFolder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
