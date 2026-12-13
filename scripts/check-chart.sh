@@ -335,4 +335,10 @@ for scenario in both api-only cluster-agent-only seeded; do
   fi
 done
 
+for acceptance in scripts/*.acceptance.test.sh; do
+  [ -e "${acceptance}" ] || continue
+  say "acceptance: ${acceptance}"
+  bash "${acceptance}"
+done
+
 say "all checks passed"
