@@ -1,39 +1,36 @@
 # Definition of Done
 
-> After this ticket a model reads each finished cell and grades it, for the part of quality that checks cannot see.
+> Per-cluster token: a cluster agent authenticates as its own cluster, not with the service token
 
-**Strategy: `direct`** — Studio already has the WebSocket request seams (`experiment.validate`, `experiment.run_cell`, `experiment.results`) and the Results tab UI, so the acceptance tests call those entry points directly and fail because judge scoring, `judge.json`, `experiment.judge_cell`, and the Judge UI are not built yet.
+**Strategy: `direct`** — The HTTP auth plugin (`apps/api/src/auth.ts`), route handlers (`apps/api/src/routes/clusters.ts`, `apps/api/src/routes/events.ts`), and Postgres-backed route fixture (`setupTestServer`) already exist, so the acceptance tests hit the real endpoints and Postgres directly and fail until cluster token minting, `CLUSTERS_TOO` scoping, and cluster-bound handlers are implemented.
+
+The red bar is CI's to show (`test @floor/api` in `.github/workflows/ci.yml`), because this pod carries neither Postgres nor built workspace `dist` artifacts.
 
 ## Done when these pass
 
-- [ ] **judges a done cell via agentCommand in a removed empty temp dir, skips run records, includes required prompt parts without the arm model, writes judge.json, and keeps cell cost apart** — covers `judge` with `effort`, `agentCommand` with `acceptEdits` in an empty removed temp folder, no run record, prompt contents (station description, file/value/named git needs, outcome, answer, file produces, agent diff, reference diff, no arm model), `judge.json` beside `cell.json`, `cell.json` `cost_usd` untouched, and `judge_cost_usd` in `experiment.results`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
+- [ ] **POST /clusters answers a token once, stores only its SHA-256 hash, and refuses a duplicate id with 409** — service caller creates a cluster row via `POST /clusters` `{id, tags}`, receives `{token}`, `clusters.token_hash` holds only its SHA-256 hex digest, and a second `POST /clusters` for the same id returns `409`.
+  `apps/api/src/routes/cluster-tokens.acceptance.test.ts`
 
-- [ ] **omits closeness without reference_sha, cuts diffs over 100 000 chars, retries once summing cost on bad or fenced replies, and records error on two bad replies or grade 7** — covers tasks without `reference_sha` (no reference prompt section or `closeness`), 100 000 char diff truncation with notice, retry once with refusal reason and fenced JSON parsing via `mockAnswerOf`-style extraction, summed `cost_usd`, grade `7` rejected as invalid, and two bad replies writing `error` to `judge.json` without changing `cell.json`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
+- [ ] **refuses a cluster token on starting or cancelling a run, putting an agent definition, creating a cluster, foreign posts, and every route outside the cluster scope** — a cluster token receives `403` on run start/cancel, `PUT /agent-definitions/{id}`, `POST /clusters`, non-`agent_definition.reported` or foreign-cluster `POST /events`, and every guarded route other than the six cluster-scoped routes.
+  `apps/api/src/routes/cluster-tokens.acceptance.test.ts`
 
-- [ ] **runs no judge when judge is omitted or cell errors, records errors on non-zero exit or 10-minute timeout, and validates judge model availability** — covers optional `judge` in `experimentSchema`, skipping judge on missing `judge` or `error` cells, `validateExperiment` / `experiment.validate` reporting `the judge <model> cannot run here: <reason>`, and non-zero exit or 10-minute timeout (`600_000` ms via `setTimeout`) stopping the judge and writing `error` to `judge.json`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
+- [ ] **refuses a cluster token registering another id or tags beyond its own, and accepts its own id and allowed tags** — `PUT /clusters/{id}` returns `403` for another cluster id or any tag outside the cluster's created tags plus `cluster:<id>`, and `204` for its own id with allowed tags.
+  `apps/api/src/routes/cluster-tokens.acceptance.test.ts`
 
-- [ ] **re-judges an errored cell on experiment.judge_cell, replaces judge.json, keeps cell.json byte-for-byte identical, and updates experiment.results** — covers `experiment.judge_cell` replacing an `error` `judge.json` with grades, leaving `cell.json` byte-for-byte unchanged, pushing `experiment.cell`, and updating `experiment.results`.
-  `packages/studio/src/backend/experiment-judge.acceptance.test.ts`
+- [ ] **cuts claim tags to the cluster's own, stamps claimed_by as cluster:<id>, and refuses ack or fail for another cluster's or waiting event** — `POST /events/claim` with a cluster token ignores spoofed extra tags and `x-worker-id`, records `claimed_by = cluster:<id>`, and `POST /events/{id}/ack` and `/fail` return `403` when the event is unclaimed or claimed by another cluster.
+  `apps/api/src/routes/cluster-tokens.acceptance.test.ts`
 
-- [ ] **shows Judge mean, error, and dash in Results, total judge cost on its own line, cell grades and rationale or error when opened, and replaces error with grades on Judge again** — covers the Results table `Judge` column, total judge cost line, opening a cell to view individual grades, rationale or error, and judge cost, and clicking "Judge again" to send `experiment.judge_cell` and persist the updated grades.
-  `packages/studio/web/src/app/App.experiment-judge.acceptance.test.tsx`
+- [ ] **runs the cluster agent happy path (register, claim, recipes, report holding, ack) with a cluster token while keeping the service token working** — end-to-end cluster agent loop using only its cluster token plus backward-compatible registration/claim/ack with `SERVICE_TOKEN`.
+  `apps/api/src/routes/cluster-tokens.acceptance.test.ts`
 
 ## Facets
 
-- [x] Make `judge` optional with optional `effort` in `experimentSchema` (`packages/pipeline/src/experiment.ts`) and add judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts`.
-- [x] Judge model availability validation (`the judge <model> cannot run here: <reason>`) in `experiment-problems.ts` (split from the schema facet).
-- [x] Add pure `judgePromptOf(input)` building the grading prompt (station description, needs with git needs named only, outcome, final answer, file produces, agent diff and optional reference diff each cut to 100 000 chars with notice, never naming the arm model, requesting one JSON object).
-- [x] Add judge runner and reply parser (`correctness`, `completeness`, optional `closeness` 1..5, `rationale`; fenced/unfenced JSON; retry once with refusal reason summing `cost_usd`; 10-minute timeout via `setTimeout` cancelling the process; empty temp cwd removed afterwards; no run record; non-zero/start/timeout/parse failures written as `error` in `judge.json`).
-- [x] Wire judge scoring into `experiment.run_cell` for `done` cells (and leftover `done` cells missing `judge.json` on `experiment.results`), add `judge` to `CellResult` and `judge_cost_usd` to `experiment.results` in `protocol.ts` and `experiment-results-request.ts`, and add `experiment.judge_cell` handler without ever mutating `cell.json`.
-- [ ] Judge `done` cells that Studio stopped before judging (no `judge.json`) when `experiment.results` is next read, as `scoreLater` does for acceptance.
-- [x] Update `ExperimentResults.tsx` with the `Judge` column (mean to 1 decimal, `error`, `–`), total judge cost line, expandable/opened cell details (grades, rationale/error, judge cost), and "Judge again" action on errored cells.
-- [ ] Update `packages/studio/README.md` and `docs/experiments.md` to link built judge claims to tests.
+- [ ] Add migration `0013_cluster_token_hash.sql` (and store support in `ClusterStore` / `MemoryClusterStore`) for `clusters.token_hash` and creating a cluster before it is first seen, returning `409` on duplicate id and checking tag bounds on register.
+- [ ] Extend `apps/api/src/auth.ts` with `{kind: "cluster", clusterId, scope: ["cluster"]}` looked up by SHA-256 token hash, and export `CLUSTERS_TOO` (and multi-scope support for `POST /events`).
+- [ ] Add `POST /clusters` (service only) and scope `PUT /clusters/{id}` and `GET /agent-definitions/{id}/recipes` in `apps/api/src/routes/clusters.ts` to `CLUSTERS_TOO`, enforcing own `clusterId` and tag subset (+ `cluster:<id>`) on `PUT /clusters/{id}`.
+- [ ] Scope `POST /events/claim`, `POST /events/{id}/ack`, and `POST /events/{id}/fail` in `apps/api/src/routes/events.ts` to `CLUSTERS_TOO`, cut claim tags to the cluster's own, force `claimed_by = cluster:<id>`, require `claimedBy === cluster:<id>` on ack/fail, and restrict cluster `POST /events` to `agent_definition.reported` for its own `clusterId`.
 
 ## Out of scope
 
-- Budget cap across cells and judge runs (belongs to #376).
-- Running all cells or waves in a loop (#376).
-- Editing `judge` inside `ExperimentEditor.tsx` (not requested in this ticket).
+- Rotating or revoking an existing cluster token after creation.
+- Updating `apps/cluster-agent` or `GET /station-runs/{id}/brief` scope (not among the routes opened to a cluster token by this ticket).
