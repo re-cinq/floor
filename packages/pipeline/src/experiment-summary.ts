@@ -165,19 +165,19 @@ function percentile(sorted: number[], fraction: number): number {
 
 function scoreOf(arms: Measured[], weights: Summary["weights"]): Omit<ArmSummary, "rank">[] {
   const total = weights.quality + weights.cost + weights.time;
-  const quality = linearScores(arms.map((arm) => arm.quality));
-  const time = logScores(arms.map((arm) => arm.wall_ms.median));
-  const cost = costScoresOf(arms);
+  const quality = scoresAmong(arms, (arm) => (arm.cells === 0 ? null : arm.quality), linearScores);
+  const time = scoresAmong(arms, (arm) => (arm.cells === 0 ? null : arm.wall_ms.median), logScores);
+  const cost = scoresAmong(arms, (arm) => (arm.cells === 0 ? null : (arm.cost_usd?.median ?? null)), logScores);
 
   return arms.map((arm, index) => ({ ...arm, score: (total === 0 ? 0 : (weights.quality * quality[index] + weights.cost * cost[index] + weights.time * time[index]) / total) }));
 }
 
-function costScoresOf(arms: Measured[]): number[] {
-  const medians = arms.flatMap((arm) => (arm.cost_usd === null ? [] : [arm.cost_usd.median]));
-  const scores = logScores(medians);
+function scoresAmong(arms: Measured[], valueOf: (arm: Measured) => number | null, scorer: (values: number[]) => number[]): number[] {
+  const values = arms.flatMap((arm) => valueOf(arm) ?? []);
+  const scores = scorer(values);
   let next = 0;
 
-  return arms.map((arm) => (arm.cost_usd === null ? 0 : scores[next++]));
+  return arms.map((arm) => (valueOf(arm) === null ? 0 : scores[next++]));
 }
 
 function logScores(values: number[]): number[] {
