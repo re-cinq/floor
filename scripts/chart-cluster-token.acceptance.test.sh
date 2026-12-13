@@ -72,6 +72,12 @@ if render --set version=test --set api.enabled=false --set clusterAgent.enabled=
   fail "expected refusal when clusterAgent.enabled=true and neither clusterAgent.existingSecret nor api.existingSecret is set"
 fi
 
+say "api.enabled=true refuses clusterAgent.existingSecret in place of api.existingSecret"
+if api_err="$(render --set version=test --set api.enabled=true --set api.baseUrl=http://floor.example.com --set postgres.existingSecret=floor-postgres-secret --set clusterAgent.enabled=true --set clusterAgent.existingSecret=floor-cluster-secret 2>&1)"; then
+  fail "expected refusal when api.enabled=true has clusterAgent.existingSecret but no api.existingSecret"
+fi
+grep -qF 'api.existingSecret is required' <<<"${api_err}" || fail "unexpected refusal message when api.enabled=true without api.existingSecret: ${api_err}"
+
 say "default install (api.enabled=true) still uses api.existingSecret, runs migrations, and requires postgres"
 default_render="$(render -f "${CHART}/ci/values-both.yaml")" || fail "helm template failed for default ci/values-both.yaml"
 default_token_env="$(extract_token_env <<<"${default_render}")"
@@ -87,5 +93,11 @@ if pg_err="$(render --set version=test --set api.enabled=true --set api.baseUrl=
   fail "expected postgres refusal when api.enabled=true and no postgres values are set"
 fi
 grep -qF 'postgres: set postgres.existingSecret' <<<"${pg_err}" || fail "unexpected refusal message when api.enabled=true without postgres: ${pg_err}"
+
+say "satellite install refuses an empty clusterAgent.tokenKey"
+if key_err="$(render "${satellite_args[@]}" --set clusterAgent.tokenKey= 2>&1)"; then
+  fail "expected refusal when clusterAgent.existingSecret is set with an empty clusterAgent.tokenKey (FLOOR_CLUSTER_AGENT_TOKEN would read key \"\")"
+fi
+grep -qF 'clusterAgent.tokenKey' <<<"${key_err}" || fail "unexpected refusal message for an empty clusterAgent.tokenKey: ${key_err}"
 
 say "all chart cluster-token acceptance checks passed"
