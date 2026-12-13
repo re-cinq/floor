@@ -82,6 +82,20 @@ describe("experiment.results refuses without touching summary.json", () => {
   });
 });
 
+describe("experiment.results reads no judge grade outside 1-5", () => {
+  it("leaves out of judge_mean a judge.json whose grades are not on the 1-5 scale", async () => {
+    const { dir } = packWith();
+    const folder = join(dir, "experiments", "alpha", "cells", CURRENT, "t-1", "claude-haiku-5-5", "rep-1");
+
+    writeFileSync(join(folder, "judge.json"), JSON.stringify({ model: "claude-opus-5-5", correctness: 50, completeness: 50, rationale: "Graded.", cost_usd: 0.1 }));
+    const {
+      summary: { arms },
+    } = await experimentResultsHandler.handle({ ...IDLE_CONTEXT, readCollection: async () => VIEW, collectionDir: dir }, { id: "r1", type: "experiment.results", experiment_id: "alpha" });
+
+    expect(arms.find(({ arm }) => arm === "claude-haiku-5-5")?.judge_mean).toBeNull();
+  });
+});
+
 describe("experiment.validate refuses a ranking that is not one", () => {
   const problemsOf = async (ranking: unknown): Promise<string[]> => {
     const frame = (await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: { id: "alpha", ...experimentSpec("/nonexistent-repo", "a".repeat(40), { ranking }) } }), IDLE_CONTEXT)) as {
