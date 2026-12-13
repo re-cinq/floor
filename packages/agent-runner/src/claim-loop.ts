@@ -219,7 +219,7 @@ async function claimed(deps: ClaimLoopDeps, claimLimit: number): Promise<Claimed
   try {
     const { events } = deps.floor;
 
-    return await events.claim({ tags: deps.tags, limit: claimLimit });
+    return await events.claim({ tags: deps.tags, limit: claimLimit }, deps.clusterId);
   } catch (error) {
     deps.onError?.(error);
 

@@ -127,7 +127,7 @@ describe("runLocalAgents", () => {
 
     expect({ registered: callsOf(floor.register), claimed: callsOf(floor.claim) }).toEqual({
       registered: [["local", { tags, build: "dev", subsystem: null, models: null }]],
-      claimed: [[{ tags, limit: 10 }]],
+      claimed: [[{ tags, limit: 10 }, "local"]],
     });
   });
 

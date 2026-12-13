@@ -113,18 +113,38 @@ async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
   if (!parsed.success) return badRequest(toolkit, "invalid claim request", parsed.errors);
   const credentials = request.auth.credentials as Credentials;
-  const workerHeader = request.headers["x-worker-id"];
-  const claimedBy = credentials.kind === "cluster" ? `cluster:${credentials.clusterId}` : typeof workerHeader === "string" ? workerHeader : request.info.remoteAddress;
-  const offered = parsed.value.tags;
-  const tags = credentials.kind === "cluster" ? offered.filter((tag) => ownTagsOf(credentials).has(tag)) : offered;
+
+  if (await pausedClusterOf(deps, request, credentials)) return toolkit.response().code(HTTP_NO_CONTENT);
+  const { claimedBy, tags } = claimScopeOf(request, credentials, parsed.value.tags);
   await deps.workerClaims.record({ tags, claimedBy });
   const claimed = await deps.events.claim({ names: WORKER_EVENT_NAMES, tags, limit: parsed.value.limit, claimedBy });
 
   return claimed.length > 0 ? claimed : toolkit.response().code(HTTP_NO_CONTENT);
 }
 
-function ownTagsOf(credentials: Extract<Credentials, { kind: "cluster" }>): Set<string> {
-  return new Set([...credentials.tags, `cluster:${credentials.clusterId}`]);
+// A cluster token names its own cluster; a service-token claim names it in x-floor-cluster, and a paused cluster's claim answers nothing.
+async function pausedClusterOf(deps: Deps, request: Request, credentials: Credentials): Promise<boolean> {
+  if (credentials.kind === "cluster") return deps.clusters.isPaused(credentials.clusterId);
+  const named = request.headers["x-floor-cluster"];
+
+  if (named === undefined) return false;
+  // A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster is refused.
+  const names = (Array.isArray(named) ? named : [named]).flatMap((value) => value.split(",")).map((value) => value.trim());
+  const verdicts = await Promise.all(names.filter((name) => name !== "").map((name) => deps.clusters.isPaused(name)));
+
+  return verdicts.some(Boolean);
+}
+
+function claimScopeOf(request: Request, credentials: Credentials, offered: string[]): { claimedBy: string; tags: string[] } {
+  if (credentials.kind === "cluster") {
+    const allowed = new Set([...credentials.tags, `cluster:${credentials.clusterId}`]);
+
+    return { claimedBy: `cluster:${credentials.clusterId}`, tags: offered.filter((tag) => allowed.has(tag)) };
+  }
+
+  const workerHeader = request.headers["x-worker-id"];
+
+  return { claimedBy: typeof workerHeader === "string" ? workerHeader : request.info.remoteAddress, tags: offered };
 }
 
 async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {

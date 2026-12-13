@@ -70,6 +70,10 @@ api:
 
 clusterAgent:
   enabled: true
+  # The Secret holding this cluster's own token (the one POST /clusters returned), under tokenKey.
+  # Empty: the agent reads the api's `serviceToken` from api.existingSecret.
+  existingSecret: ""
+  tokenKey: token
   nodeSelector: {}
   tolerations: []
   resources:
