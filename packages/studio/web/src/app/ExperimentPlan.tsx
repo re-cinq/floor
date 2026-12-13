@@ -76,7 +76,7 @@ function PlannedCells({ plan, cells, run, onOpen }: { plan: Plan; cells: Experim
       <RunControls run={run} permission={permission} total={plan.count} />
       {refusal && <p role="alert">{refusal}</p>}
       <table className={styles.cells}>
-        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th><th></th></tr></thead>
+        <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th><th>Note</th><th></th></tr></thead>
         <tbody>
           {plan.cells.map((cell) => {
             const key = cellKeyOf(cell);
@@ -113,8 +113,8 @@ function CellRow({ cell, progress, result, running, onOpen, onRun }: CellRowProp
       <td>{cell.arm}</td>
       <td>{cell.replicate}</td>
       <td data-state={state}>{finished ? <button type="button" className={styles.state} title="Open the diff and the transcript" onClick={onOpen}>{text}</button> : text}</td>
+      <td>{state === "waiting" ? "not run" : null}</td>
       <td>
-        {state === "waiting" && <span>not run</span>}
         <button type="button" className={styles.quiet} disabled={state !== "waiting"} onClick={onRun}>Run</button>
       </td>
     </tr>
