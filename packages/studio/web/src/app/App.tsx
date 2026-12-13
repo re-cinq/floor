@@ -59,22 +59,23 @@ export default function App() {
       />
       <main className={shell.main}>
         <TopBar crumbs={trailOf(snapshot.collection, { line: lineId, test: selection.test }, allTestRuns)} actionsRef={setBarActions} />
-        {address ? experimentScreen(connection, snapshot.collection, { selection, select, onChanged: experiments.reload }) ?? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, collection: snapshot.collection, experiments, test, testRuns, barActions })) : <AddressNeeded />}
+        {address ? experimentScreen(connection, snapshot.collection, { selection, onChanged: experiments.reload }) ?? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, collection: snapshot.collection, experiments, test, testRuns, barActions })) : <AddressNeeded />}
       </main>
     </div>
   );
 }
 
-function experimentScreen(connection: StudioConnection | undefined, collection: CollectionView | null, { selection, select, onChanged }: { selection: Selection; select: Select; onChanged: () => void }): ReactElement | undefined {
+function experimentScreen(connection: StudioConnection | undefined, collection: CollectionView | null, { selection, onChanged }: { selection: Selection; onChanged: () => void }): ReactElement | undefined {
   if (!connection || !collection || !selection.experiment) return undefined;
-  const tabChoice = { tab: selection.tab, choose: (tab: string) => select({ ...selection, tab }) };
 
-  return <ExperimentScreen connection={connection} collection={collection} experimentId={selection.experiment} tabChoice={tabChoice} onDuplicated={onChanged} />;
+  return <ExperimentScreen connection={connection} collection={collection} experimentId={selection.experiment} openedTab={selection.tab} onDuplicated={onChanged} />;
 }
 
 /** The editor steps aside (hidden, edits kept) while Duplicate asks for an id, so one primary action shows. */
-function ExperimentScreen({ connection, collection, experimentId, tabChoice, onDuplicated }: { connection: StudioConnection; collection: CollectionView; experimentId: string; tabChoice: TabChoice; onDuplicated: () => void }) {
+function ExperimentScreen({ connection, collection, experimentId, openedTab, onDuplicated }: { connection: StudioConnection; collection: CollectionView; experimentId: string; openedTab: string | undefined; onDuplicated: () => void }) {
   const [duplicating, setDuplicating] = useState(false);
+  const [pressedTab, setPressedTab] = useState<string>();
+  const tabChoice: TabChoice = { tab: pressedTab ?? openedTab, choose: setPressedTab };
 
   return (
     <section className={experimentStyles.experiment}>
