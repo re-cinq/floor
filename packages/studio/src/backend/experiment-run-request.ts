@@ -1,14 +1,213 @@
-import { Refusal } from "@re-cinq/floor-assembly-lines";
-import type { Request } from "../protocol.js";
-import type { Handler } from "./requests.js";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { enforce } from "@re-cinq/floor-assembly-lines";
+import { vendorOf } from "@floor/agent-runner/vendor";
+import { runOrderOf, type Cell, type Experiment } from "@re-cinq/floor-pipeline";
+import type { CellResult, Progress, Request } from "../protocol.js";
+import { cellFolderOf } from "./experiment-cell-folder.js";
+import { readStoredExperiment } from "./experiment-file.js";
+import { parsedExperiment } from "./experiment-problems.js";
+import { checkoutOf, enforceCellsStartable, plannedCellFor, soundExperimentOf, startCell, type PlannedCell } from "./experiment-run-cell-request.js";
+import { storedCellOf } from "./experiment-results-request.js";
+import { stationVersionOf } from "./experiments/station-version.js";
+import type { Handler, StudioContext } from "./requests.js";
+import { cancelRun } from "./run-cancel-request.js";
 
 export type ExperimentStartRequest = Extract<Request, { type: "experiment.start" }>;
 export type ExperimentCancelRequest = Extract<Request, { type: "experiment.cancel" }>;
 export type ExperimentProgressRequest = Extract<Request, { type: "experiment.progress" }>;
 
-const NOT_BUILT = "running experiments is not built yet";
+/** What one start of an experiment is doing, in memory only: the files say what was done. */
+interface Drive {
+  version: string;
+  state: "running" | "cancelled" | "budget_reached" | "finished";
+  cancelled: boolean;
+  /** The cells being run, by name, with the run of each once its agent has started. */
+  active: Map<string, { vendor: string; run?: string }>;
+  settled: Promise<void>;
+}
 
-// Placeholders until the runner lands: the request types are in the protocol, so each has a handler that refuses.
-export const experimentStartHandler: Handler<ExperimentStartRequest> = { type: "experiment.start", handle: () => Promise.reject(new Refusal(NOT_BUILT)) };
-export const experimentCancelHandler: Handler<ExperimentCancelRequest> = { type: "experiment.cancel", handle: () => Promise.reject(new Refusal(NOT_BUILT)) };
-export const experimentProgressHandler: Handler<ExperimentProgressRequest> = { type: "experiment.progress", handle: () => Promise.reject(new Refusal(NOT_BUILT)) };
+/** The drives of each studio, by experiment id. */
+const drives = new WeakMap<object, Map<string, Drive>>();
+
+function drivesOf(context: StudioContext): Map<string, Drive> {
+  const found = drives.get(context.runs) ?? new Map<string, Drive>();
+
+  drives.set(context.runs, found);
+
+  return found;
+}
+
+const nameOf = ({ task, arm, replicate }: Cell): string => `${task}/${arm}/rep-${replicate}`;
+
+/** Runs the cells of the plan that have no results, at most `parallel` at once, and answers with how many there are. */
+export const experimentStartHandler: Handler<ExperimentStartRequest> = {
+  type: "experiment.start",
+  handle: async (context, { experiment_id: id, permission, rerun_errors: rerunErrors = false }) => {
+    const all = drivesOf(context);
+
+    enforce(all.get(id)?.state !== "running", `${id} is already running`);
+    const before = all.get(id);
+    const drive: Drive = { version: "", state: "running", cancelled: false, active: new Map(), settled: Promise.resolve() };
+
+    all.set(id, drive);
+
+    try {
+      return await begin(context, { id, permission, rerunErrors }, drive);
+    } catch (error) {
+      if (before) all.set(id, before);
+      else all.delete(id);
+      throw error;
+    }
+  },
+};
+
+interface Begin {
+  id: string;
+  permission: CellResult["permission"];
+  rerunErrors: boolean;
+}
+
+async function begin(context: StudioContext, { id, permission, rerunErrors }: Begin, drive: Drive): Promise<{ started: string; cells: number }> {
+  const experiment = await soundExperimentOf(context, id);
+  const version = stationVersionOf(await context.readCollection(), experiment.line, experiment.station);
+  const progress = progressFor(context, experiment, version, undefined);
+  const wanted = progress.cells.filter(({ state }) => (rerunErrors ? state === "error" : state === "waiting"));
+
+  enforce(wanted.length > 0, `${id} has nothing left to run`);
+  enforce(progress.spent_usd < experiment.budget_usd, `${id} has reached its budget of $${experiment.budget_usd}`);
+  const order = runOrderOf(experiment).filter((cell) => wanted.some((each) => nameOf(each) === nameOf(cell)));
+  const planned = order.map((cell) => plannedCellFor(context, experiment, version, cell, permission));
+
+  enforceCellsStartable(context, experiment);
+  await checkTasksPrepared(context, planned);
+  if (rerunErrors) for (const { resultFolder } of planned) rmSync(resultFolder, { recursive: true, force: true });
+
+  drive.version = version;
+  for (const cell of planned) cell.abandoned = () => drive.cancelled;
+  drive.settled = runCells(context, experiment, planned, drive).catch((cause: Error) => {
+    context.warn(`${id} stopped: ${cause.message}`);
+    drive.state = "finished";
+  });
+  broadcastProgress(context, experiment, drive);
+
+  return { started: id, cells: planned.length };
+}
+
+/** Makes the first checkout of each task, so that a repository, a setup or a file above the cells that fails stops the start before any agent runs. */
+async function checkTasksPrepared(context: StudioContext, planned: PlannedCell[]): Promise<void> {
+  const firsts = [...new Map(planned.map((cell) => [cell.task.id, cell])).values()];
+
+  for (const cell of firsts) await checkoutOf(context, cell);
+}
+
+/** Starts cells as slots free up, then settles the drive's state once the last agent has stopped. */
+async function runCells(context: StudioContext, experiment: Experiment, planned: PlannedCell[], drive: Drive): Promise<void> {
+  const waiting = [...planned];
+  const inFlight = new Set<Promise<void>>();
+  const slots = Math.max(1, experiment.parallel);
+  const overBudget = () => progressFor(context, experiment, drive.version, drive).spent_usd >= experiment.budget_usd;
+
+  while (!drive.cancelled && waiting.length > 0 && !overBudget()) {
+    while (!drive.cancelled && waiting.length > 0 && inFlight.size < slots) {
+      const [cell] = waiting.splice(nextIndexOf(waiting, drive), 1);
+      const running: Promise<void> = launch(context, experiment, cell!, drive).finally(() => inFlight.delete(running));
+
+      inFlight.add(running);
+    }
+    if (inFlight.size === 0) break;
+    await Promise.race(inFlight);
+  }
+  await Promise.all(inFlight);
+  drive.state = drive.cancelled ? "cancelled" : waiting.length > 0 ? "budget_reached" : "finished";
+  broadcastProgress(context, experiment, drive);
+}
+
+/** The first cell in order whose vendor has the fewest cells running, so that one slow vendor does not hold the rest back. */
+function nextIndexOf(waiting: PlannedCell[], drive: Drive): number {
+  const running = [...drive.active.values()].map(({ vendor }) => vendor);
+  const countOf = (cell: PlannedCell) => running.filter((vendor) => vendor === vendorOf(cell.arm.model)).length;
+  const fewest = Math.min(...waiting.map(countOf));
+
+  return waiting.findIndex((cell) => countOf(cell) === fewest);
+}
+
+async function launch(context: StudioContext, experiment: Experiment, cell: PlannedCell, drive: Drive): Promise<void> {
+  const active: { vendor: string; run?: string } = { vendor: vendorOf(cell.arm.model) };
+
+  drive.active.set(cell.name, active);
+  broadcastProgress(context, experiment, drive);
+
+  try {
+    const { run, stored } = await startCell(context, cell);
+
+    active.run = run;
+    if (drive.cancelled) cancelRun(context.runs, run);
+    broadcastProgress(context, experiment, drive);
+    await stored.catch((cause: Error) => context.warn(`the results of ${cell.name} were not written: ${cause.message}`));
+  } catch (cause) {
+    context.warn(`${cell.name} did not start: ${cause instanceof Error ? cause.message : String(cause)}`);
+  } finally {
+    drive.active.delete(cell.name);
+    broadcastProgress(context, experiment, drive);
+  }
+}
+
+/** Stops the agents of a running experiment, and answers once they have. */
+export const experimentCancelHandler: Handler<ExperimentCancelRequest> = {
+  type: "experiment.cancel",
+  handle: async (context, { experiment_id: id }) => {
+    const drive = drivesOf(context).get(id);
+
+    enforce(drive?.state === "running", `${id} is not running`);
+    drive.cancelled = true;
+    for (const { run } of drive.active.values()) if (run !== undefined) cancelRun(context.runs, run);
+    await drive.settled;
+
+    return { cancelled: id };
+  },
+};
+
+/** How far the experiment has got, worked out from the files and from what this studio is running. */
+export const experimentProgressHandler: Handler<ExperimentProgressRequest> = {
+  type: "experiment.progress",
+  handle: async (context, { experiment_id: id }) => {
+    const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
+
+    return progressFor(context, experiment, await versionOf(context, experiment), drivesOf(context).get(id));
+  },
+};
+
+async function versionOf(context: StudioContext, { line, station }: Experiment): Promise<string> {
+  return stationVersionOf(await context.readCollection(), line, station);
+}
+
+function broadcastProgress(context: StudioContext, experiment: Experiment, drive: Drive): void {
+  context.broadcast({ type: "experiment.progress", progress: progressFor(context, experiment, drive.version, drive) });
+}
+
+function progressFor(context: StudioContext, experiment: Experiment, version: string, drive: Drive | undefined): Progress {
+  const current = drive?.version === version ? drive : undefined;
+  const cells = runOrderOf(experiment).map((cell) => {
+    const [stored] = storedCellOf(join(cellFolderOf(context.collectionDir, experiment.id, version, cell), "cell.json"));
+
+    return { cell, stored, active: current?.active.get(nameOf(cell)) };
+  });
+  const finished = cells.flatMap(({ stored }) => (stored ? [stored] : []));
+
+  return {
+    experiment_id: experiment.id,
+    state: current?.state ?? "idle",
+    version,
+    cells: cells.map(({ cell, stored, active }) => cellProgressOf(cell, stored, active)),
+    spent_usd: finished.reduce((sum, { cost_usd = 0 }) => sum + cost_usd, 0),
+    uncosted: finished.filter(({ cost_usd }) => cost_usd === undefined).length,
+  };
+}
+
+function cellProgressOf(cell: Cell, stored: CellResult | undefined, active: { run?: string } | undefined): Progress["cells"][number] {
+  if (stored) return { ...cell, state: stored.state, ...(stored.outcome === undefined ? {} : { outcome: stored.outcome }), ...(stored.reason === undefined ? {} : { reason: stored.reason }) };
+  if (active) return { ...cell, state: "running", ...(active.run === undefined ? {} : { run: active.run }) };
+
+  return { ...cell, state: "waiting" };
+}

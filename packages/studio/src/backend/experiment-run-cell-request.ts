@@ -5,7 +5,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { vendorOf } from "@floor/agent-runner/vendor";
-import { armKeyOf, type Experiment } from "@re-cinq/floor-pipeline";
+import { armKeyOf, type Cell, type Experiment } from "@re-cinq/floor-pipeline";
 import type { CellResult, Effort, Request, RunLine } from "../protocol.js";
 import { startAgentRun, type AgentRun } from "./agent-run.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
@@ -35,7 +35,7 @@ type Task = Experiment["tasks"][number];
 type Need = Partial<Record<"file" | "value" | "git", string>>;
 
 /** One cell that may run: what the experiment says of it, and where its results and its checkout go. */
-interface PlannedCell {
+export interface PlannedCell {
   name: string;
   experiment: Experiment;
   task: Task;
@@ -45,6 +45,8 @@ interface PlannedCell {
   version: string;
   experimentFolder: string;
   resultFolder: string;
+  /** Asked once the agent has ended: true when the results are to be dropped, as when the experiment was cancelled. */
+  abandoned?: () => boolean;
 }
 
 /** Runs one cell: refuses one that cannot run, else starts the agent in its own checkout and answers with its run. */
@@ -93,7 +95,38 @@ async function plannedCellOf(context: StudioContext, request: ExperimentRunCellR
   return { name, experiment, task, arm, replicate, permission, version, experimentFolder, resultFolder };
 }
 
-async function soundExperimentOf(context: StudioContext, id: string): Promise<Experiment> {
+/** A cell of the plan of a sound experiment, ready to start. */
+export function plannedCellFor(context: StudioContext, experiment: Experiment, version: string, cell: Cell, permission: CellResult["permission"]): PlannedCell {
+  const task = experiment.tasks.find((candidate) => candidate.id === cell.task);
+  const arm = experiment.arms.find((candidate) => armKeyOf(candidate) === cell.arm);
+
+  enforce(task && arm, `${cell.task}/${cell.arm}/rep-${cell.replicate} is not a cell of ${experiment.id}`);
+
+  return {
+    name: `${cell.task}/${cell.arm}/rep-${cell.replicate}`,
+    experiment,
+    task,
+    arm,
+    replicate: cell.replicate,
+    permission,
+    version,
+    experimentFolder: join(experimentsDirOf(context.collectionDir), experiment.id),
+    resultFolder: cellFolderOf(context.collectionDir, experiment.id, version, cell),
+  };
+}
+
+/** Refuses an experiment whose tasks or arms could not be cells, or whose needs leave its folder. */
+export function enforceCellsStartable(context: StudioContext, experiment: Experiment): void {
+  const experimentFolder = join(experimentsDirOf(context.collectionDir), experiment.id);
+
+  for (const task of experiment.tasks) {
+    enforceCellSegment("task", task.id);
+    enforceNeedsInside(experimentFolder, task);
+  }
+  for (const arm of experiment.arms) enforceCellSegment("arm", armKeyOf(arm));
+}
+
+export async function soundExperimentOf(context: StudioContext, id: string): Promise<Experiment> {
   const experiment = { ...parsedExperiment(readStoredExperiment(context.collectionDir, id)), id };
   const problems = await problemsOf(context, experiment);
 
@@ -123,7 +156,7 @@ function leaves(folder: string, file: string): boolean {
 }
 
 /** The agent's run, and `stored`, which settles once the cell's results are on disk and sent to the pages. */
-async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ run: string; stored: Promise<void> }> {
+export async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ run: string; stored: Promise<void> }> {
   const checkout = await checkoutOf(context, cell);
   const folder = cellRunFolderOf(checkout);
   const previewed = await previewOf(await context.readCollection(), {
@@ -164,6 +197,8 @@ interface StartedCell {
 async function storeCell(context: StudioContext, started: StartedCell): Promise<void> {
   const { cell, agent, previewed, startedAt } = started;
   const ending = await agent.ended;
+
+  if (cell.abandoned?.()) return;
   const record = context.runs.get(agent.run);
   const lines = record?.lines ?? [];
   const { task, arm, replicate, permission } = cell;
@@ -252,7 +287,7 @@ function writeCell(folder: string, result: CellResult, lines: RunLine[]): void {
   renameSync(join(folder, "cell.json.tmp"), join(folder, "cell.json"));
 }
 
-function checkoutOf(context: StudioContext, { experiment, task, arm, replicate, version }: PlannedCell): Promise<string> {
+export function checkoutOf(context: StudioContext, { experiment, task, arm, replicate, version }: PlannedCell): Promise<string> {
   const root = cellsRootOf(context.collectionDir);
   const place = { root, experiment: experiment.id, version, task: task.id, arm: armKeyOf(arm), replicate };
   const above = instructionFileAboveOf(cellCheckoutFolderOf(place));

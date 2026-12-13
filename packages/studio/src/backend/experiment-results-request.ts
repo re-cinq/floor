@@ -95,7 +95,7 @@ function currentVersionOf(collection: Parameters<typeof stationVersionOf>[0], { 
 }
 
 /** The cell result the file holds, or nothing when it is missing or not one. */
-function storedCellOf(file: string): CellResult[] {
+export function storedCellOf(file: string): CellResult[] {
   try {
     const parsed = cellResultSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
 
