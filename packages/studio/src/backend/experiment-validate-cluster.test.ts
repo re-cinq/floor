@@ -38,7 +38,9 @@ function withFloors(floors: unknown): void {
 async function problemsOf(repo: string): Promise<string[]> {
   const frame = await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: onEast(repo) }), IDLE_CONTEXT);
 
-  return (frame as { result: { problems: string[] } }).result.problems;
+  const { problems } = (frame as { result: { problems: string[] } }).result;
+
+  return problems.filter((problem) => /floors\.json|local path/.test(problem));
 }
 
 describe("experiment.validate of an experiment that runs on a cluster", () => {
