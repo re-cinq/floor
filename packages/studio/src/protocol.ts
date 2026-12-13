@@ -209,6 +209,14 @@ export const collectionViewSchema: z.ZodType<CollectionView> = z.looseObject({
 /** What the acceptance tests of `reference_sha` said of a cell: red at the start, green on the agent's tree. */
 export const acceptanceSchema = z.strictObject({ red_on_base: z.boolean(), green_after: z.boolean(), passed: z.boolean(), tail: z.string(), timed_out: z.boolean() });
 
+/** What the subject's own checks said of a cell, as `checks.json` holds it. */
+export const checksScoreSchema = z.strictObject({
+  setup: z.strictObject({ passed: z.boolean(), tail: z.string(), wall_ms: z.number() }).optional(),
+  checks: z.array(z.strictObject({ name: z.string(), passed: z.boolean(), timed_out: z.boolean(), exit_code: z.number().nullable(), tail: z.string(), wall_ms: z.number() })),
+});
+
+export type ChecksScore = z.infer<typeof checksScoreSchema>;
+
 export const cellResultSchema = z.strictObject({
   task: z.string(),
   arm: z.string(),
@@ -229,6 +237,7 @@ export const cellResultSchema = z.strictObject({
   wall_ms: z.number(),
   started_at: z.string(),
   acceptance: acceptanceSchema.optional(),
+  checks: checksScoreSchema.optional(),
   /** Why the acceptance tests could not run; sent to the page, never stored. */
   acceptance_error: z.string().optional(),
 });
