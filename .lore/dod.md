@@ -26,6 +26,7 @@ The red bar is CI's to show (`test @re-cinq/floor-studio 1/3`, `test @re-cinq/fl
 - [x] Wire URL `tab` selection into `ExperimentTabs` (`packages/studio/web/src/app/ExperimentTabs.tsx` / `App.tsx`) so opening `#...&experiment=<id>&tab=Results` selects the `Results` tab.
 - [x] Pass `line` id, station `experiments`, and navigation/creation callbacks into `StationPanel` (`packages/studio/web/src/app/StationPanel.tsx` via `LineScreen.tsx` / `Inspector.tsx` / `App.tsx`) and support initial `line` and `station` in `NewExperiment.tsx`, opening the created experiment's `Edit` tab on create.
 - [x] Update `packages/studio/README.md` and the last paragraph of "The report" in `docs/experiments.md` to move what is now built out of the "not built yet" text and link each claim to the test that proves it.
+- [x] `experiment.list` reads `latest_at` and `state` from every `cell.json` under `cells/`, including cells of arms outside the plan.
 
 ## Out of scope
 

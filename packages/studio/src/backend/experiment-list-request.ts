@@ -1,8 +1,8 @@
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { ExperimentListing, Request } from "../protocol.js";
 import { experimentFileOf, experimentsDirOf } from "./experiment-file.js";
-import { experimentResultsOf } from "./experiment-results-request.js";
+import { experimentResultsOf, storedCellOf } from "./experiment-results-request.js";
 import type { Handler, StudioContext } from "./requests.js";
 
 export type ExperimentListRequest = Extract<Request, { type: "experiment.list" }>;
@@ -27,17 +27,25 @@ export async function experimentListings(context: StudioContext): Promise<Experi
 /** The station, when the newest cell started, the arm ranked first and whether the newest results are of the station now; a line that left the pack has no state. */
 async function stateOf(context: StudioContext, id: string): Promise<Omit<ExperimentListing, "id" | "line">> {
   try {
-    const { experiment: { station }, current, versions } = await experimentResultsOf(context, id);
-    const newest = versions[0];
-
+    const { experiment: { station }, current } = await experimentResultsOf(context, id);
+    const newest = newestCellOf(context.collectionDir, id);
     const best = bestArmOf(context.collectionDir, id, current);
 
-    if (versions.length === 0) return { station, ...best };
+    if (newest === undefined) return { station, ...best };
 
-    return { station, latest_at: newest.latest_at, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...best };
+    return { station, latest_at: newest.at, ...(current === "" ? {} : { state: newest.version === current ? "current" : "older" }), ...best };
   } catch {
     return {};
   }
+}
+
+/** The version and `started_at` of the newest `cell.json` under `cells/`, whatever arm or task it belongs to; nothing with no cell. */
+function newestCellOf(collectionDir: string, id: string): { version: string; at: string } | undefined {
+  const cells = join(experimentsDirOf(collectionDir), id, "cells");
+  const found = existsSync(cells) ? readdirSync(cells, { withFileTypes: true, recursive: true }).filter((entry) => entry.isFile() && entry.name === "cell.json") : [];
+  const started = found.flatMap((entry) => storedCellOf(join(entry.parentPath, entry.name)).map(({ started_at: at }) => ({ at, version: relative(cells, entry.parentPath).split(sep)[0] })));
+
+  return started.sort((first, second) => second.at.localeCompare(first.at))[0];
 }
 
 /** The arm ranked 1 in the `summary.json` of the version now; nothing when the file is missing, unreadable or of another version. */
