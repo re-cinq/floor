@@ -1,19 +1,14 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { EarlierCell } from "@re-cinq/floor-pipeline";
-import { cellResultSchema } from "../../protocol.js";
 import { experimentsDirOf } from "../experiment-file.js";
+import { storedCellOf } from "../experiment-results-request.js";
 
-/** The costed cells of any experiment of the pack, at any version: their model, effort and `cost_usd`. */
+/** The costed cells of any experiment of the pack, at any version: their model, effort and `cost_usd`. A `cell.json` that cannot be read is left out. */
 export function earlierCellsOf(collectionDir: string): EarlierCell[] {
-  return cellFilesOf(experimentsDirOf(collectionDir)).flatMap((file) => {
-    const parsed = cellResultSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
-
-    if (!parsed.success || parsed.data.cost_usd === undefined) return [];
-    const { model, effort } = parsed.data.fingerprint;
-
-    return [{ model, ...(effort === undefined ? {} : { effort }), costUsd: parsed.data.cost_usd }];
-  });
+  return cellFilesOf(experimentsDirOf(collectionDir))
+    .flatMap(storedCellOf)
+    .flatMap(({ fingerprint: { model, effort }, cost_usd: costUsd }) => (costUsd === undefined ? [] : [{ model, ...(effort === undefined ? {} : { effort }), costUsd }]));
 }
 
 /** Every `<experiment>/cells/<version>/<task>/<arm>/rep-<n>/cell.json` under `experiments/`. */

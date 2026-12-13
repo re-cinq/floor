@@ -81,6 +81,19 @@ describe("experiment.plan", () => {
     expect({ costUsd: Number(costUsd.toFixed(4)), noEstimate }).toEqual({ costUsd: 1.2, noEstimate: ["opus-high"] });
   });
 
+  it("estimates 0.6 dollars for 4 sonnet cells from an earlier cell of 0.15 and leaves out a cell.json that is not JSON", async () => {
+    const collectionDir = packWithExperiment();
+    const broken = join(collectionDir, "experiments", "old", "cells", "v1", "t-2", "sonnet", "rep-1");
+
+    writeEarlierCell(collectionDir, 1, 0.15);
+    mkdirSync(broken, { recursive: true });
+    writeFileSync(join(broken, "cell.json"), "{ half written");
+
+    const { estimate } = await experimentPlanHandler.handle({ ...IDLE_CONTEXT, collectionDir }, { id: "r1", type: "experiment.plan", experiment_id: "alpha" });
+
+    expect(Number((estimate.costUsd ?? 0).toFixed(4))).toBe(0.6);
+  });
+
   it("refuses the plan of experiment ghost, which has no folder, and creates none", async () => {
     const collectionDir = packWithExperiment();
 
