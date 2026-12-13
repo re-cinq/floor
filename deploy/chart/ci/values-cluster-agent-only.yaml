@@ -3,12 +3,8 @@ version: "test"
 
 api:
   enabled: false
-  existingSecret: floor-api-secret
 
 clusterAgent:
   enabled: true
+  existingSecret: floor-cluster-token
   floorUrl: http://floor.example.com
-
-postgres:
-  existingSecret: floor-postgres-secret
-  secretKey: connectionString

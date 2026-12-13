@@ -39,8 +39,13 @@ spec:
             - name: FLOOR_CLUSTER_AGENT_TOKEN
               valueFrom:
                 secretKeyRef:
+                  {{- if .Values.clusterAgent.existingSecret }}
+                  name: {{ .Values.clusterAgent.existingSecret }}
+                  key: {{ .Values.clusterAgent.tokenKey }}
+                  {{- else }}
                   name: {{ .Values.api.existingSecret }}
                   key: serviceToken
+                  {{- end }}
             - name: FLOOR_CLUSTER_ID
               value: {{ required "clusterAgent.clusterId names this cluster to the floor" .Values.clusterAgent.clusterId | quote }}
             - name: FLOOR_CLUSTER_AGENT_TAGS

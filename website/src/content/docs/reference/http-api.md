@@ -10,10 +10,11 @@ Every route below is on the api, at `$FLOOR_API_URL`. Bodies are JSON in `camelC
 
 ## Authentication
 
-Send `authorization: Bearer <token>` with every call but the health routes and the key set. There are two tokens.
+Send `authorization: Bearer <token>` with every call but the health routes, the key set, and `/skills/settings.json`. There are three tokens.
 
 | Token | Who holds it | What it reaches |
 | --- | --- | --- |
+| A cluster token | The cluster agent of one cluster, from `POST /clusters` | Only the routes the cluster agent calls |
 | The service token | You, a worker, the cluster agent, the CLI | Every route |
 | A visit token | The agent pod of one visit, or the service station working it | Only the routes marked "visit" below, and only for its own visit. It expires at the visit's deadline |
 

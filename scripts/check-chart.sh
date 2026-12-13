@@ -79,7 +79,7 @@ ${out}"
 
 assert_refusal "postgres incomplete" \
   "postgres: set postgres.existingSecret" \
-  --set version=t --set api.enabled=false --set clusterAgent.enabled=false
+  --set version=t --set api.enabled=true --set api.baseUrl=http://x --set api.existingSecret=s --set clusterAgent.enabled=false
 
 assert_refusal "api.enabled without api.baseUrl" \
   "api.baseUrl is required" \
@@ -333,6 +333,12 @@ for scenario in both api-only cluster-agent-only seeded; do
   if [ -n "${configmaps}" ] && grep -qiE 'password|secret' <<<"${configmaps}"; then
     fail "a rendered ConfigMap (${scenario}) names a password or secret"
   fi
+done
+
+for acceptance in scripts/*.acceptance.test.sh; do
+  [ -e "${acceptance}" ] || continue
+  say "acceptance: ${acceptance}"
+  bash "${acceptance}"
 done
 
 say "all checks passed"
