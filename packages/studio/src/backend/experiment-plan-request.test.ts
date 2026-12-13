@@ -42,6 +42,17 @@ function subjectRepo(): { repo: string; sha: string } {
   return { repo, sha: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim() };
 }
 
+function writeEarlierCell(pack: string, replicate: number, cost?: number): void {
+  const folder = join(pack, "experiments", "old", "cells", "v1", "t-1", "sonnet", `rep-${replicate}`);
+  const fingerprint = { station_version: "v1", prompt_sha256: "x", model: "sonnet", cli_version: "1", start_sha: "x" };
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, "cell.json"),
+    JSON.stringify({ task: "t-1", arm: "sonnet", replicate, permission: "bypass", state: "done", fingerprint, produced: [], exit_code: 0, ...(cost === undefined ? {} : { cost_usd: cost }), wall_ms: 1, started_at: "2026-01-01T00:00:00Z" }),
+  );
+}
+
 describe("experiment.plan", () => {
   it("answers the 8 cells of a 2 task, 2 arm, 2 replicate experiment and writes them to plan.json", async () => {
     const collectionDir = packWithExperiment();
@@ -50,9 +61,24 @@ describe("experiment.plan", () => {
     const written = JSON.parse(readFileSync(join(collectionDir, "experiments", "alpha", "plan.json"), "utf8"));
 
     expect({ answer, written }).toEqual({
-      answer: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10, unpriced: ["sonnet", "opus"] } },
-      written: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10, unpriced: ["sonnet", "opus"] } },
+      answer: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10, unpriced: ["sonnet", "opus"], noEstimate: ["sonnet", "opus-high"] } },
+      written: { id: "alpha", count: 8, cells: expect.any(Array), estimate: { waves: 2, maxCostUsd: 10, unpriced: ["sonnet", "opus"], noEstimate: ["sonnet", "opus-high"] } },
     });
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#estimate
+  it("estimates about 1.2 dollars for 4 sonnet cells after earlier sonnet cells of another experiment cost 0.2 and 0.4, and lists opus-high as having no estimate", async () => {
+    const collectionDir = packWithExperiment();
+
+    writeEarlierCell(collectionDir, 1, 0.2);
+    writeEarlierCell(collectionDir, 2, 0.4);
+    writeEarlierCell(collectionDir, 3);
+
+    const { estimate } = await experimentPlanHandler.handle({ ...IDLE_CONTEXT, collectionDir }, { id: "r1", type: "experiment.plan", experiment_id: "alpha" });
+    const { costUsd = 0, noEstimate } = estimate;
+
+    expect({ costUsd: Number(costUsd.toFixed(4)), noEstimate }).toEqual({ costUsd: 1.2, noEstimate: ["opus-high"] });
   });
 
   it("refuses the plan of experiment ghost, which has no folder, and creates none", async () => {

@@ -4,6 +4,7 @@ import type { Request } from "../protocol.js";
 import { pricesOf } from "./agent-prices.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
+import { earlierCellsOf } from "./experiments/earlier-cells.js";
 import type { Handler } from "./requests.js";
 
 export type ExperimentPlanRequest = Extract<Request, { type: "experiment.plan" }>;
@@ -23,6 +24,6 @@ export const experimentPlanHandler: Handler<ExperimentPlanRequest> = {
 
     writePlan(collectionDir, experiment, priced);
 
-    return planOf(experiment, priced);
+    return planOf(experiment, priced, earlierCellsOf(collectionDir));
   },
 };
