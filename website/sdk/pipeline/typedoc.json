@@ -12,7 +12,6 @@
     "shape.d.ts:Spelling",
     "shape.d.ts:Named",
     "shape.d.ts:Archive",
-    "lint-directory.d.ts:LintOutput",
-    "experiment.d.ts:StationShape"
+    "lint-directory.d.ts:LintOutput"
   ]
 }
