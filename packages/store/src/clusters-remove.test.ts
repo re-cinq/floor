@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-import { AGENT_DEFINITION_CHANGED } from "./clusters.js";
-import { describeOnEachStore, type StoreHarnessWith } from "./store-harness.fixtures.js";
+import { describeOnEachStore, drainChanged, type StoreHarnessWith } from "./store-harness.fixtures.js";
 
 type ClusterStores = StoreHarnessWith<"clusters" | "definitions">;
 
@@ -16,15 +15,6 @@ async function removeEast(harness: ClusterStores): Promise<void> {
   await clusters.putAgentDefinition("reviewer", reviewer);
   await clusters.recordHolding("east", "reviewer", reviewer);
   await clusters.remove("east");
-}
-
-async function claimChangedTags(harness: ClusterStores): Promise<string[][]> {
-  const events = harness.events();
-  const claimed = await events.claim({ names: [AGENT_DEFINITION_CHANGED], tags: ["cluster:east", "cluster:west"], limit: 50, claimedBy: "test" });
-
-  await Promise.all(claimed.map((event) => events.ack(event.id)));
-
-  return claimed.map(({ tags }) => tags);
 }
 
 describeOnEachStore("ClusterStore.remove", (harness) => {
@@ -50,9 +40,9 @@ describeOnEachStore("ClusterStore.remove", (harness) => {
 
   it("drops its pending changed events and queues none on a new version", async () => {
     await removeEast(harness);
-    await claimChangedTags(harness);
+    await drainChanged(harness);
     await harness.clusters().putAgentDefinition("reviewer", reviewerReworded);
 
-    expect(await claimChangedTags(harness)).toEqual([["cluster:west"]]);
+    expect((await drainChanged(harness)).map((event) => event.tags)).toEqual([["cluster:west"]]);
   });
 }, needs);
