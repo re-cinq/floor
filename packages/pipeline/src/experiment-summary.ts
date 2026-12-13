@@ -118,7 +118,11 @@ function checksFailed(cell: SummaryCell): boolean {
 }
 
 function successRateOf(done: SummaryCell[]): number {
-  const byTask = Map.groupBy(done, (cell) => cell.task);
+  const byTask = new Map<string, SummaryCell[]>();
+
+  for (const cell of done) {
+    byTask.set(cell.task, [...(byTask.get(cell.task) ?? []), cell]);
+  }
 
   return mean([...byTask.values()].map((cells) => cells.filter(isWorking).length / cells.length));
 }
