@@ -15,9 +15,10 @@ import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf,
 import { cellsRootOf } from "./experiments/cells-root.js";
 import { cellResultOf } from "./experiments/cell-result.js";
 import { homeExpanded } from "./expand-home.js";
-import { experimentPlaceOf } from "./experiments/experiment-place.js";
+import { experimentPlaceOf, scoreInputOf } from "./experiments/experiment-place.js";
 import { acceptanceScoreOf } from "./experiments/score-acceptance.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
+import { storedChecksOf } from "./experiments/score-checks.js";
 import { scoreCell } from "./experiments/score-cell.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
@@ -217,27 +218,25 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   writeCell(cell.resultFolder, result, lines);
   const score = await acceptanceScoreOf(result, { ...experimentPlaceOf(context, cell.experiment), version: cell.version, resultFolder: cell.resultFolder });
 
-  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: { ...result, ...score } });
+  context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: { ...result, ...score, ...storedChecksOf(cell.resultFolder) } });
 }
 
 /** What a finished cell's change and its task say of it. A cell that cannot be scored, as when the agent broke its checkout, keeps its result and says why. */
 async function scoresOf(context: StudioContext, started: StartedCell, outcome: string | undefined): Promise<Pick<CellResult, "reference" | "outcome_matches" | "score_error">> {
   const { expected_outcome: expected } = started.cell.task;
-  const scored = await referenceScoreOf(context, started).then(
-    (reference) => (reference === undefined ? {} : { reference }),
-    (cause: Error) => ({ score_error: cause.message.trim() }),
-  );
+  const { reference, scoreError } = await scorersOf(context, started);
+  const scored = { ...(reference === undefined ? {} : { reference }), ...(scoreError === undefined ? {} : { score_error: scoreError }) };
 
   return { ...scored, ...(expected === undefined ? {} : { outcome_matches: outcome === expected }) };
 }
 
-/** Writes the patch and the reference of a finished cell; what the reference says, when the task has one. */
-async function referenceScoreOf(context: StudioContext, { cell, checkout }: StartedCell) {
+/** Runs the scorers of a finished cell: the patch and reference, and the subject's checks when it has any. */
+async function scorersOf(context: StudioContext, { cell, checkout }: StartedCell) {
   const { experiment, task, resultFolder } = cell;
 
   mkdirSync(resultFolder, { recursive: true });
 
-  return scoreCell({ checkout, startSha: task.start_sha, subjectRepo: homeExpanded(experiment.subject.repo), referenceSha: task.reference_sha, folder: resultFolder, env: envOf(context) });
+  return scoreCell(scoreInputOf(experimentPlaceOf(context, experiment), { task, checkout, resultFolder }));
 }
 
 function fingerprintOf({ cell, previewed, cliVersion }: StartedCell): CellResult["fingerprint"] {

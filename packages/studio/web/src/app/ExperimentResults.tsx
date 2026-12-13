@@ -52,7 +52,7 @@ function CellsTable({ cells, expected }: { cells: CellResult[]; expected: Expect
   return (
     <table className={styles.cells}>
       <thead>
-        <tr><th>Task</th><th>Model</th><th>Replicate</th><th>Outcome</th><th>Files</th><th>Acceptance</th><th>Cost</th><th>Time</th></tr>
+        <tr><th>Task</th><th>Model</th><th>Replicate</th><th>Outcome</th><th>Files</th><th>Acceptance</th><th>Checks</th><th>Cost</th><th>Time</th></tr>
       </thead>
       <tbody>
         {cells.map((cell) => (
@@ -63,6 +63,7 @@ function CellsTable({ cells, expected }: { cells: CellResult[]; expected: Expect
             <td>{outcomeOf(cell, expected[cell.task])}</td>
             <td>{filesOf(cell)}</td>
             <td>{acceptanceOf(cell)}</td>
+            <td>{checksOf(cell)}</td>
             <td>{cell.cost_usd === undefined ? "not stated" : `$${cell.cost_usd.toFixed(2)}`}</td>
             <td>{(cell.wall_ms / MS_PER_SECOND).toFixed(1)}s</td>
           </tr>
@@ -98,6 +99,16 @@ function acceptanceOf({ acceptance, acceptance_error: error }: CellResult): stri
   if (!acceptance.red_on_base) return "task not valid";
 
   return acceptance.passed ? "passed" : "failed";
+}
+
+/** How many of the subject's checks the cell passed, or that its install failed. */
+function checksOf({ checks }: CellResult): string {
+  if (!checks) return "–";
+  if (checks.setup?.passed === false) return "install failed";
+
+  const { checks: ran } = checks;
+
+  return `${ran.filter((check) => check.passed).length} of ${ran.length}`;
 }
 
 function useStoredVersion(studio: StudioConnection, experimentId: string, version: string | undefined, { collection, saves, cells }: ResultsStamp) {

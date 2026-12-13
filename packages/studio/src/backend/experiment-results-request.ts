@@ -6,8 +6,11 @@ import { cellResultSchema, type CellResult, type ExperimentResults, type Request
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
-import { experimentPlaceOf } from "./experiments/experiment-place.js";
+import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
+import { scoreCellLater } from "./experiments/score-cell.js";
+import { experimentPlaceOf, scoreInputOf, type ExperimentPlace } from "./experiments/experiment-place.js";
 import { scoreLater, storedAcceptanceScoreOf } from "./experiments/score-acceptance.js";
+import { storedChecksOf } from "./experiments/score-checks.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
 
@@ -36,19 +39,34 @@ export async function experimentResultsOf(context: StudioContext, id: string, ve
   const shown = version ?? shownOf(current, versions);
 
   const found = stored.find((each) => each.version === shown)?.found ?? [];
-  const cells = found.map((cell) => ({ ...cell, ...storedAcceptanceScoreOf(cellFolderOf(context.collectionDir, id, shown, cell)) }));
+  const cells = found.map((cell) => ({ ...cell, ...storedAcceptanceScoreOf(cellFolderOf(context.collectionDir, id, shown, cell)), ...storedChecksOf(cellFolderOf(context.collectionDir, id, shown, cell)) }));
 
   return { current, shown, versions, cells, experiment };
 }
 
+/** Scores in the background each done cell of the version now that Studio stopped before scoring, and pushes it once it is. */
 function scoreLeftOvers(context: StudioContext, experiment: Experiment, { version, cells }: { version: string; cells: CellResult[] }): void {
   const place = { ...experimentPlaceOf(context, experiment), version };
+  const push = (cell: CellResult) => context.broadcast({ type: "experiment.cell", experiment_id: experiment.id, cell });
 
   for (const cell of cells) {
     const resultFolder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
 
-    scoreLater(cell, { ...place, resultFolder }, (score) => context.broadcast({ type: "experiment.cell", experiment_id: experiment.id, cell: { ...cell, ...score } }));
+    scoreLater(cell, { ...place, resultFolder }, (score) => push({ ...cell, ...score }));
+    rescoreLater(cell, { ...place, resultFolder }, () => push({ ...cell, ...storedAcceptanceScoreOf(resultFolder), ...storedChecksOf(resultFolder) }));
   }
+}
+
+/** Queues the scorers again for a done cell of a subject with checks whose `checks.json` is missing while its checkout is still there. */
+function rescoreLater(cell: CellResult, place: ExperimentPlace & { version: string; resultFolder: string }, onScored: () => void): void {
+  const { experiment, root, version, resultFolder } = place;
+  const task = experiment.tasks.find(({ id }) => id === cell.task);
+  const checkout = cellCheckoutFolderOf({ root, experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
+  const { checks } = experiment.subject;
+  const lacksChecks = checks.length > 0 && !existsSync(join(resultFolder, "checks.json")) && existsSync(checkout);
+
+  if (cell.state !== "done" || task === undefined || !lacksChecks) return;
+  scoreCellLater(scoreInputOf(place, { task, checkout, resultFolder }), onScored);
 }
 
 type StoredVersion = { version: string; found: CellResult[] };

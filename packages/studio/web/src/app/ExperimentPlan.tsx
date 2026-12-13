@@ -35,13 +35,35 @@ export default function ExperimentPlan({ studio, experimentId, cells, run, unsav
       <PlanSummary plan={plan} />
       <CheckTasks studio={studio} experimentId={experimentId} />
       <PlannedCells plan={plan} cells={cells} run={run} onOpen={setOpened} />
-      {opened && cells.results[cellKeyOf(opened)] && (
-        <>
-          <CellDiff studio={studio} experimentId={experimentId} cell={opened} />
-          <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />
-        </>
-      )}
+      {opened && <OpenedCell studio={studio} experimentId={experimentId} cells={cells} cell={opened} />}
     </div>
+  );
+}
+
+function OpenedCell({ studio, experimentId, cells, cell }: { studio: StudioConnection; experimentId: string; cells: ExperimentCells; cell: CellKey }) {
+  const result = cells.results[cellKeyOf(cell)];
+
+  if (!result) return null;
+
+  return (
+    <>
+      <CellChecks checks={result.checks} />
+      <CellDiff studio={studio} experimentId={experimentId} cell={cell} />
+      <CellTranscript studio={studio} experimentId={experimentId} cell={cell} />
+    </>
+  );
+}
+
+function CellChecks({ checks }: { checks: CellResult["checks"] }) {
+  if (!checks) return null;
+
+  return (
+    <ul>
+      {checks.setup && <li>setup: {checks.setup.passed ? "passed" : "failed"} <pre>{checks.setup.tail}</pre></li>}
+      {checks.checks.map((check) => (
+        <li key={check.name}>{check.name}: {check.passed ? "passed" : "failed"} <pre>{check.tail}</pre></li>
+      ))}
+    </ul>
   );
 }
 
