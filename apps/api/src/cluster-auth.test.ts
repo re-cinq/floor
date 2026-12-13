@@ -12,10 +12,10 @@ async function serverWithCluster(): Promise<Hapi.Server> {
   registerAuth(server, {
     serviceToken: "service-secret",
     visitTokenSecret: "visit-secret",
-    now: () => new Date(),
+    now: () => new Date("2026-01-01T00:00:00Z"),
     clusters: { byTokenHash: async (hash) => (hash === hashOf(TOKEN) ? { id: "east", tags: ["kind:agent"] } : null) },
   });
-  server.route({ method: "GET", path: "/open", options: CLUSTERS_TOO, handler: (request) => request.auth.credentials });
+  server.route({ method: "GET", path: "/open", options: { auth: CLUSTERS_TOO }, handler: (request) => request.auth.credentials });
   server.route({ method: "GET", path: "/closed", handler: () => "closed" });
   await server.initialize();
 
