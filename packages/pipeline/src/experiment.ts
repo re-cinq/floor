@@ -9,13 +9,13 @@ const QUALITY_WEIGHT = 6;
 const SUCCESS_SHARE = 0.7;
 const JUDGE_SHARE = 0.3;
 
-const rankingSchema = z.strictObject({
-  weights: z.strictObject({ quality: z.number().optional(), cost: z.number().optional(), time: z.number().optional() }).optional(),
-  quality: z.strictObject({ success: z.number().optional(), judge: z.number().optional() }).optional(),
-});
-
 const DEFAULT_WEIGHTS = { quality: QUALITY_WEIGHT, cost: 2, time: 2 };
 const DEFAULT_SHARES = { success: SUCCESS_SHARE, judge: JUDGE_SHARE };
+
+const rankingSchema = z.strictObject({
+  weights: z.strictObject({ quality: z.number().default(DEFAULT_WEIGHTS.quality), cost: z.number().default(DEFAULT_WEIGHTS.cost), time: z.number().default(DEFAULT_WEIGHTS.time) }).default(DEFAULT_WEIGHTS),
+  quality: z.strictObject({ success: z.number().default(DEFAULT_SHARES.success), judge: z.number().default(DEFAULT_SHARES.judge) }).default(DEFAULT_SHARES),
+});
 
 /** The experiment's ranking weights and quality shares, each part it left out at its default. */
 export function rankingOf({ ranking }: Pick<Experiment, "ranking">): { weights: typeof DEFAULT_WEIGHTS; quality: typeof DEFAULT_SHARES } {

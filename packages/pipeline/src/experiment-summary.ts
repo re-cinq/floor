@@ -1,3 +1,5 @@
+// snake_case mirrors the stored cell.json and summary.json keys, a file shape rather than ours to rename.
+/* eslint-disable @typescript-eslint/naming-convention */
 import { rankingOf, type Experiment } from "./experiment.js";
 
 interface Spread {
