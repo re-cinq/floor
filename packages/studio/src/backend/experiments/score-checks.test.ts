@@ -4,16 +4,17 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { scoreChecks } from "./score-checks.js";
 
-const scratches: string[] = [];
+const folders = new Set<string>();
 
 afterEach(() => {
-  for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
+  folders.forEach((folder) => rmSync(folder, { recursive: true, force: true }));
+  folders.clear();
 });
 
 function scratch(): string {
   const folder = mkdtempSync(join(tmpdir(), "score-checks-"));
 
-  scratches.push(folder);
+  folders.add(folder);
 
   return folder;
 }
