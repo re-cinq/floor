@@ -27,7 +27,7 @@
 - [x] Refuse `experiment.run_cell` on cluster experiments with `"running on a cluster is not built yet"`.
 - [x] Disable Plan tab Run buttons (`Start` and per-cell `Run`) when `runs_on` is a cluster.
 - [x] Add Edit tab "Runs on" select (`This machine`, `<floor> / <cluster>`, disabled `<floor> / <cluster> · last seen <time>`, `<floor> / <cluster> · not found`), floor problem lines, model refresh preserving ticked arms, and `Save` writing `runs_on`.
-- [ ] Update `packages/studio/README.md` and `docs/experiments.md` to document `clusters.list`, `models.list` `runs_on`, and Edit/Plan screen changes, linking built claims to the passing tests.
+- [x] Update `packages/studio/README.md` and `docs/experiments.md` to document `clusters.list`, `models.list` `runs_on`, and Edit/Plan screen changes, linking built claims to the passing tests.
 
 - [x] `experiment.start` refuses a cluster experiment with `running on a cluster is not built yet` before any checkout (test-gaps item 1).
 
