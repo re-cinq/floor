@@ -51,7 +51,7 @@ async function storeClusterCell(client: FloorClient, start: ClusterCellStart, ru
   const { report } = visit;
   const { agents } = start.overlay;
   const [agent] = [...agents.values()];
-  const prompt = agent.settings.prompt;
+  const prompt = agent.settings.prompt ?? "";
   const result: CellResult = {
     ...start.cell,
     fingerprint: { ...start.fingerprint, prompt_sha256: createHash("sha256").update(prompt).digest("hex"), cli_version: `cluster:${start.clusterId}` },
