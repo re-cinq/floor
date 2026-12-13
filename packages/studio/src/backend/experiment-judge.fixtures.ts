@@ -96,6 +96,7 @@ function armBranchLines(): string[] {
     '  const cwd = process.cwd();',
     '  const checkout = cwd.endsWith(".run") ? cwd.slice(0, -4) : cwd;',
     '  if (prompt.includes("arm-error")) process.exit(1);',
+    '  if (prompt.includes("slow-arm")) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);',
     '  writeFileSync(join(process.cwd(), "draft.md"), "Draft text produced by agent.\\n");',
     '  if (existsSync(join(checkout, ".git"))) {',
     '    if (prompt.includes("big-diff")) {',

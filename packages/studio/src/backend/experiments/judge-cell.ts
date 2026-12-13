@@ -26,6 +26,7 @@ export interface JudgeCellInput {
   /** Where the experiment's own files are, for the file needs. */
   experimentFolder: string;
   env: NodeJS.ProcessEnv;
+  stopping?: AbortSignal;
 }
 
 /** Whether the experiment asks for a judge and the cell is one it grades. */
@@ -38,11 +39,19 @@ export async function judgeCellOf(input: JudgeCellInput): Promise<JudgeResult | 
   const { judge } = input.experiment;
 
   if (judge === undefined || !isJudged(input)) return undefined;
-  const result = await judgeOf({ model: judge.model, effort: judge.effort, prompt: await promptOf(input), reference: referenceShaOf(input) !== undefined, env: input.env });
+  const result = await gradeOf(input, judge).catch((cause: Error) => ({ model: judge.model, error: cause.message.trim() }));
 
+  if (input.stopping?.aborted === true) return undefined;
   await writeFile(join(input.resultFolder, "judge.json"), `${JSON.stringify(result, null, 2)}\n`);
 
   return result;
+}
+
+/** What the judge says of the cell; throws when it cannot be asked, as when a need's file or the subject repository is gone. */
+async function gradeOf(input: JudgeCellInput, { model, effort }: NonNullable<Experiment["judge"]>): Promise<JudgeResult> {
+  const { env, stopping } = input;
+
+  return judgeOf({ model, effort, prompt: await promptOf(input), reference: referenceShaOf(input) !== undefined, env, ...(stopping === undefined ? {} : { stopping }) });
 }
 
 /** The judge a cell's folder holds. */

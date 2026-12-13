@@ -27,6 +27,8 @@ export interface JudgeInput {
   reference: boolean;
   env: NodeJS.ProcessEnv;
   timeoutMs?: number;
+  /** Aborted when Studio closes: the judge is stopped, and judging throws the signal's reason. */
+  stopping?: AbortSignal;
 }
 
 /** Grades one cell: the judge answers in an empty temporary folder, once more when its reply does not fit; the cost adds up both tries. A judge that cannot grade gives an `error`. */
@@ -78,7 +80,7 @@ interface JudgeRun {
   timedOut: boolean;
 }
 
-async function runJudge({ model, effort, env, timeoutMs = JUDGE_TIMEOUT_MS }: JudgeInput, prompt: string, folder: string): Promise<JudgeRun> {
+async function runJudge({ model, effort, env, stopping, timeoutMs = JUDGE_TIMEOUT_MS }: JudgeInput, prompt: string, folder: string): Promise<JudgeRun> {
   const settings: AgentCommandSettings = { model, ...(effort === undefined ? {} : { effort: effort as AgentCommandSettings["effort"] }) };
   const lines: RunLine[] = [];
   const running = runProcess({ command: agentCommand({ vendor: vendorOf(model), settings, permission: "acceptEdits" }), input: prompt, folder, env: env as Record<string, string> }, (line) => lines.push(line));
@@ -87,7 +89,13 @@ async function runJudge({ model, effort, env, timeoutMs = JUDGE_TIMEOUT_MS }: Ju
     stopped.timedOut = true;
     running.cancel();
   }, timeoutMs);
+  const stop = () => running.cancel();
+
+  stopping?.addEventListener("abort", stop);
   const ending = await running.done.finally(() => clearTimeout(timer));
+
+  stopping?.removeEventListener("abort", stop);
+  stopping?.throwIfAborted();
 
   return { lines, ending, timedOut: stopped.timedOut };
 }

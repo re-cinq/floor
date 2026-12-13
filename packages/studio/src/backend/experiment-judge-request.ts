@@ -45,7 +45,7 @@ export async function judgedCellOf(context: StudioContext, { experiment, cell, v
   const resultFolder = cellFolderOf(context.collectionDir, experiment.id, version, cell);
   const checkout = cellCheckoutFolderOf({ root: cellsRootOf(context.collectionDir), experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
   const node = nodeOf(await context.readCollection(), experiment.line, experiment.station);
-  const judge = await judgeCellOf({ experiment, cell, node, resultFolder, runFolder: cellRunFolderOf(checkout), experimentFolder: join(experimentsDirOf(context.collectionDir), experiment.id), env: { ...process.env, ...context.runEnv } });
+  const judge = await judgeCellOf({ experiment, cell, node, resultFolder, runFolder: cellRunFolderOf(checkout), experimentFolder: join(experimentsDirOf(context.collectionDir), experiment.id), env: { ...process.env, ...context.runEnv }, ...(context.stopping === undefined ? {} : { stopping: context.stopping }) });
 
   return judge === undefined ? cell : { ...cell, judge };
 }
