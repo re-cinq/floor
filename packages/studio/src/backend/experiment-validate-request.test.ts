@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { answerFrame } from "./requests.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
@@ -17,8 +20,14 @@ const experiment = (changes: Record<string, unknown>) => ({
   ...changes,
 });
 
+const binDir = mkdtempSync(join(tmpdir(), "validate-bin-"));
+
+writeFileSync(join(binDir, "claude"), "#!/bin/sh\n");
+chmodSync(join(binDir, "claude"), 0o755);
+afterAll(() => rmSync(binDir, { recursive: true, force: true }));
+
 const validate = async (body: Record<string, unknown>) => {
-  const frame = await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: body }), IDLE_CONTEXT);
+  const frame = await answerFrame(JSON.stringify({ id: "v1", type: "experiment.validate", experiment: body }), { ...IDLE_CONTEXT, runEnv: { PATH: binDir } });
 
   return frame as { type: string; result?: { problems: string[] } };
 };

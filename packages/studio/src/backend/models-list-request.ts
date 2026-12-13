@@ -1,21 +1,18 @@
 // The models this machine can run, built afresh from the CLIs, the agent files and the saved experiments.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
 import { runProcess } from "@floor/agent-runner";
 import { modelRowOf } from "../model-row.js";
 import type { ModelRow, Request } from "../protocol.js";
 import type { AgentView } from "../view.js";
 import { isRecord, pricesOf } from "./agent-prices.js";
 import { experimentFileOf, experimentsDirOf } from "./experiment-file.js";
-import { hostPathOf, isExecutable } from "./host-cli.js";
+import { cliStatesOf } from "./host-cli.js";
 import type { Handler, StudioContext } from "./requests.js";
 
 export type ModelsListRequest = Extract<Request, { type: "models.list" }>;
 
 type Source = ModelRow["sources"][number];
-type CliName = "claude" | "codex" | "gemini";
 
-const CLI_NAMES: CliName[] = ["claude", "codex", "gemini"];
 const CODEX_LIST_TIMEOUT_MS = 10_000;
 const SOURCE_ORDER: Source[] = ["cli", "agent", "prices", "experiment"];
 
@@ -24,8 +21,7 @@ type Notes = Map<string, Set<Source>>;
 export const modelsListHandler: Handler<ModelsListRequest> = {
   type: "models.list",
   handle: async (context) => {
-    const directories = hostPathOf(context).split(delimiter).filter((directory) => directory !== "");
-    const clis = CLI_NAMES.map((name) => ({ name, found: directories.some((directory) => isExecutable(join(directory, name))) }));
+    const clis = cliStatesOf(context);
     const agents = [...(await context.readCollection()).agents].sort((left, right) => left.name.localeCompare(right.name));
     const prices = firstPrices(agents);
     const slugs = clis.some((cli) => cli.name === "codex" && cli.found) ? await codexSlugs(context) : [];
