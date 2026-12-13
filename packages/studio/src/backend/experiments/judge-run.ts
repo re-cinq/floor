@@ -81,7 +81,7 @@ interface JudgeRun {
 async function runJudge({ model, effort, env, timeoutMs = JUDGE_TIMEOUT_MS }: JudgeInput, prompt: string, folder: string): Promise<JudgeRun> {
   const settings: AgentCommandSettings = { model, ...(effort === undefined ? {} : { effort: effort as AgentCommandSettings["effort"] }) };
   const lines: RunLine[] = [];
-  const running = runProcess({ command: agentCommand({ vendor: vendorOf(model), settings, permission: "acceptEdits" }), input: prompt, folder, env }, (line) => lines.push(line));
+  const running = runProcess({ command: agentCommand({ vendor: vendorOf(model), settings, permission: "acceptEdits" }), input: prompt, folder, env: env as Record<string, string> }, (line) => lines.push(line));
   const stopped = { timedOut: false };
   const timer = setTimeout(() => {
     stopped.timedOut = true;
