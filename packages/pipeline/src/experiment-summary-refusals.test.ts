@@ -32,3 +32,19 @@ describe("summaryOf leaves out what is not a result", () => {
     expect(scoresOf([...working, cellOf("arm-broken", "error", 0), cellOf("arm-broken", "error", 0)])).toEqual(scoresOf(working));
   });
 });
+
+describe("summaryOf scores no arm outside 0-1", () => {
+  it("never gives a score outside 0-1 for an experiment file with a negative ranking weight", () => {
+    const negative = experimentSchema.parse({ ...EXPERIMENT, ranking: { weights: { quality: 6, cost: -10, time: 2 } } });
+    const cells = [cellOf("arm-fast", "done", 100), cellOf("arm-fast", "done", 100), cellOf("arm-slow", "done", 400), cellOf("arm-slow", "done", 400)];
+    const scores = (() => {
+      try {
+        return summaryOf(negative, cells).arms.map(({ score }) => score);
+      } catch {
+        return "refused";
+      }
+    })();
+
+    expect(scores === "refused" || scores.every((score) => score >= 0 && score <= 1)).toBe(true);
+  });
+});
