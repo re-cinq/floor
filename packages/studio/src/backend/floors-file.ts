@@ -12,13 +12,28 @@ export interface FloorEntry {
 
 /** The floors of `$XDG_CONFIG_HOME/floor-studio/floors.json`; a missing, unreadable or malformed file lists none. */
 export function floorsOf(): FloorEntry[] {
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(floorsFile(), "utf8"));
+  return readFloors().floors;
+}
 
-    return Array.isArray(parsed) ? parsed.filter(isFloorEntry) : [];
+/** The floors with why the file could not be read as a list: a missing file is no floors and no problem. */
+export function readFloors(): { floors: FloorEntry[]; problem?: string } {
+  let text: string;
+
+  try {
+    text = readFileSync(floorsFile(), "utf8");
   } catch {
-    return [];
+    return { floors: [] };
   }
+
+  try {
+    const parsed: unknown = JSON.parse(text);
+
+    if (Array.isArray(parsed) && parsed.every(isFloorEntry)) return { floors: parsed };
+  } catch {
+    // falls through to the problem below
+  }
+
+  return { floors: [], problem: "floors.json is not a list of { name, url, token_env }" };
 }
 
 function isFloorEntry(value: unknown): value is FloorEntry {
