@@ -20,7 +20,7 @@ export default function ExperimentTabs({ studio, collection, experimentId }: { s
       tabs={["Edit", "Plan", "Results"]}
       panels={{
         Edit: <ExperimentEditor collection={collection} edit={edit} />,
-        Plan: <ExperimentPlan key={edit.saves} studio={studio} experimentId={experimentId} cells={cells} run={run} unsaved={edit.dirty} onCluster={edit.runsOn !== "local"} />,
+        Plan: <ExperimentPlan key={edit.saves} studio={studio} experimentId={experimentId} cells={cells} run={run} unsaved={edit.dirty} />,
         Results: <ExperimentResults studio={studio} experimentId={experimentId} stamp={{ collection, saves: edit.saves, cells: cells.results }} />,
       }}
     />

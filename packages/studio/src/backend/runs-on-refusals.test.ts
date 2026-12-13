@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -6,10 +6,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestSchema } from "../protocol.js";
 import { clustersListHandler } from "./clusters-list-request.js";
-import { collectionView } from "./collection-view.js";
-import { experimentStartHandler } from "./experiment-run-request.js";
 import { experimentSaveHandler } from "./experiment-save-request.js";
-import { cellCollectionFiles, experimentSpec, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
+import { experimentSpec, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 
 const HTTP_OK = 200;
@@ -18,7 +16,6 @@ const HTTP_UNAUTHORIZED = 401;
 const SCHEMA_VERSION = 12;
 const SEEN = "2026-12-13T10:00:00.000Z";
 const FLOOR_TIMEOUT_TEST_MS = 15_000;
-const VIEW = collectionView(cellCollectionFiles(), { hostKeys: [], groups: [] });
 
 const folders: string[] = [];
 const stops: (() => Promise<void>)[] = [];
@@ -71,22 +68,6 @@ function refusalOf(pending: Promise<unknown>): Promise<string> {
     (error: Error) => error.message,
   );
 }
-
-describe("experiment.start on a cluster", () => {
-  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
-  // lore:validates docs/experiments.md#runs-on
-  it("is refused as running on a cluster is not built yet, and writes no cell", async () => {
-    const collectionDir = scratch("runs-on-refusals-collection-");
-
-    knownFloor("http://127.0.0.1:1");
-    vi.stubEnv("GIT_TERMINAL_PROMPT", "0");
-    writeExperimentSetup(collectionDir, "alpha", experimentSpec("https://127.0.0.1:1/sample-repo.git", "abc1234", { runs_on: { floor: "prod", cluster: "east" } }));
-
-    const refusal = await refusalOf(experimentStartHandler.handle({ ...IDLE_CONTEXT, runs: new Map(), readCollection: async () => VIEW, collectionDir }, { id: "s1", type: "experiment.start", experiment_id: "alpha", permission: "acceptEdits" }));
-
-    expect({ refusal, cellsWritten: existsSync(join(collectionDir, "experiments", "alpha", "cells")) }).toEqual({ refusal: "running on a cluster is not built yet", cellsWritten: false });
-  });
-});
 
 describe("clusters.list with a floor that does not answer as a floor", () => {
   it("reports a floor whose /workers fails as one that cannot be reached", async () => {

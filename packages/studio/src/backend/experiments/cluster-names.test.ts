@@ -20,7 +20,7 @@ describe("clusterNameProblemsOf", () => {
   });
 
   it("names a generated agent id the pack already has, slugging the model and adding the effort", async () => {
-    expect(await clusterNameProblemsOf(experiment("GPT 6.1", "high"), collection(["review"], ["coder--gpt-6-1--high"]))).toEqual(["coder--gpt-6-1--high is already in the pack"]);
+    expect(await clusterNameProblemsOf(experiment("GPT-6.1", "high"), collection(["review"], ["coder--gpt-6-1--high"]))).toEqual(["coder--gpt-6-1--high is already in the pack"]);
   });
 
   it("names an arm whose branch git refuses", async () => {

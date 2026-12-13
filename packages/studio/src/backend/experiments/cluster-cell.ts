@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { enforce } from "@re-cinq/floor-assembly-lines";
 import { applyCollection, type CollectionOverlay } from "@re-cinq/floor-pipeline";
-import type { FloorClient } from "@re-cinq/floor-client";
+import type { FloorClient, RunWatch } from "@re-cinq/floor-client";
 import type { Item, RecordKind, StationRunRecordView, TokenCounts } from "@re-cinq/floor-contracts";
 import type { CellResult } from "../../protocol.js";
 import { floorClientOf } from "../floor-client.js";
@@ -13,6 +12,8 @@ type Narrowed = Pick<CollectionOverlay, "agents" | "pipelines">;
 
 const RECORD_KINDS: RecordKind[] = ["log", "turn", "llm_call"];
 const RECORDS_PER_PAGE = 500;
+const CLAIM_LIMIT_MS = 600_000;
+const CLAIM_LIMIT_TEXT = "10 minutes";
 
 /** One cell to run on a cluster: what to apply, what to start the run with, and where its results go. */
 export interface ClusterCellStart {
@@ -26,35 +27,138 @@ export interface ClusterCellStart {
   cell: Pick<CellResult, "task" | "arm" | "replicate" | "permission">;
   fingerprint: Omit<CellResult["fingerprint"], "prompt_sha256" | "cli_version">;
   resultFolder: string;
+  /** Asked once the run has ended: true when the results are to be dropped, as when the experiment was cancelled. */
+  abandoned?: () => boolean;
+}
+
+/** A cell started on its floor: its run, a way to cancel it, and `stored`, which settles with the cell written, or with nothing when the results were dropped. */
+export interface StartedClusterCell {
+  run: string;
+  cancel: (reason: string) => Promise<void>;
+  stored: Promise<CellResult | undefined>;
 }
 
 /** Applies the overlay and starts the cell's run on the floor; `stored` settles once the run has ended and `cell.json` and `transcript.jsonl` are written. */
-export async function startClusterCell(start: ClusterCellStart): Promise<{ run: string; stored: Promise<void> }> {
+export async function startClusterCell(start: ClusterCellStart): Promise<StartedClusterCell> {
   const client = floorClientOf(start.floor);
   const startItems = await withFilesStored(client, start.asked);
 
   await applyCollection(start.floor, start.overlay);
-  const { run } = await client.lines.start(start.lineId, { startItems });
+  const repo = repoOf(start.asked);
+  const { run } = await client.lines.start(start.lineId, { startItems, ...(repo === undefined ? {} : { repo }) });
 
-  return { run: run.id, stored: storeClusterCell(client, start, run.id) };
+  const cancel = async (reason: string): Promise<void> => {
+    await client.runs.cancel(run.id, reason);
+  };
+
+  return { run: run.id, cancel, stored: storeClusterCell(client, start, run.id) };
 }
 
-async function storeClusterCell(client: FloorClient, start: ClusterCellStart, runId: string): Promise<void> {
+/** Writes the cell of a start that never ran, or that came to no report, as an `error` with Studio's words for it. */
+export function writeClusterError(start: ClusterCellStart, reason: string, startedAt = new Date()): CellResult {
+  const result: CellResult = {
+    ...start.cell,
+    fingerprint: fingerprintOf(start),
+    state: "error",
+    reason,
+    produced: [],
+    exit_code: null,
+    wall_ms: Date.now() - startedAt.getTime(),
+    started_at: startedAt.toISOString(),
+  };
+
+  writeCellFiles(start.resultFolder, result, []);
+
+  return result;
+}
+
+function fingerprintOf(start: ClusterCellStart): CellResult["fingerprint"] {
+  const { agents } = start.overlay;
+  const [agent] = [...agents.values()];
+
+  return { ...start.fingerprint, prompt_sha256: createHash("sha256").update(agent?.settings.prompt ?? "").digest("hex"), cli_version: `cluster:${start.clusterId}` };
+}
+
+/** The run's repository: the subject git item's `<host>/<owner>/<name>`, without its `@<branch>`. */
+function repoOf(asked: Record<string, Item>): string | undefined {
+  const git = Object.values(asked).find(({ kind }) => kind === "git");
+
+  const [repo] = (git?.ref ?? "").split("@");
+
+  return git === undefined ? undefined : repo;
+}
+
+async function storeClusterCell(client: FloorClient, start: ClusterCellStart, runId: string): Promise<CellResult | undefined> {
+  const startedAt = new Date();
   const watch = client.runs.watch(runId);
 
-  await watch.ended;
+  try {
+    return await settled(client, watch, start, { runId, startedAt });
+  } catch (cause) {
+    return start.abandoned?.() ? undefined : writeClusterError(start, `floor ${start.floorName} failed while the cell ran: ${messageOf(cause)}`, startedAt);
+  } finally {
+    watch.stop();
+  }
+}
+
+async function settled(client: FloorClient, watch: RunWatch, start: ClusterCellStart, { runId, startedAt }: { runId: string; startedAt: Date }): Promise<CellResult | undefined> {
+  const lost = await endOfRun(client, watch, runId, start);
+
+  if (start.abandoned?.()) return undefined;
+  if (lost !== undefined) return writeClusterError(start, lost, startedAt);
+
+  return storeVisit(client, start, runId, startedAt);
+}
+
+function messageOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+/** Waits for the run to end; answers why it will not, when no worker claimed its visit in time or the watch was refused. */
+async function endOfRun(client: FloorClient, watch: RunWatch, runId: string, start: ClusterCellStart): Promise<string | undefined> {
+  const limit = after(CLAIM_LIMIT_MS);
+  const first = await Promise.race([watch.ended, limit.passed]);
+
+  limit.stop();
+
+  if (first === "passed" && (await unclaimed(client, runId))) {
+    const { runs } = client;
+
+    await runs.cancel(runId, `no worker claimed the visit within ${CLAIM_LIMIT_TEXT}`).catch(() => undefined);
+
+    return `no worker on cluster ${start.clusterId} of floor ${start.floorName} claimed the visit within ${CLAIM_LIMIT_TEXT}`;
+  }
+
+  const ended = first === "passed" ? await watch.ended : first;
+
+  return ended.reason === "refused" ? `floor ${start.floorName} refused to show the run: ${ended.detail}` : undefined;
+}
+
+function after(milliseconds: number): { passed: Promise<"passed">; stop: () => void } {
+  let timer: NodeJS.Timeout | undefined;
+  const passed = new Promise<"passed">((resolve) => {
+    timer = setTimeout(() => resolve("passed"), milliseconds);
+  });
+
+  return { passed, stop: () => clearTimeout(timer) };
+}
+
+async function unclaimed(client: FloorClient, runId: string): Promise<boolean> {
+  const visits = await client.stationRuns.list({ run: runId });
+
+  return visits.every(({ worker }) => worker === null);
+}
+
+async function storeVisit(client: FloorClient, start: ClusterCellStart, runId: string, startedAt: Date): Promise<CellResult> {
   const [visit] = await client.stationRuns.list({ run: runId });
 
-  enforce(visit.report, `run ${runId} ended without a report`);
+  if (!visit?.report) return writeClusterError(start, `the run on floor ${start.floorName} ended without a report`, startedAt);
   const records = await recordsOf(client, visit.id);
   const calls = records.filter(({ kind }) => kind === "llm_call").map(({ body }) => body as LlmCall);
   const { report } = visit;
-  const { agents } = start.overlay;
-  const [agent] = [...agents.values()];
-  const prompt = agent.settings.prompt ?? "";
   const result: CellResult = {
     ...start.cell,
-    fingerprint: { ...start.fingerprint, prompt_sha256: createHash("sha256").update(prompt).digest("hex"), cli_version: `cluster:${start.clusterId}` },
+    fingerprint: fingerprintOf(start),
     state: "done",
     outcome: report.outcome,
     produced: Object.keys(report.produced ?? {}).map((name) => ({ name, found: true })),
@@ -68,6 +172,8 @@ async function storeClusterCell(client: FloorClient, start: ClusterCellStart, ru
   };
 
   writeCellFiles(start.resultFolder, result, records);
+
+  return result;
 }
 
 interface LlmCall {

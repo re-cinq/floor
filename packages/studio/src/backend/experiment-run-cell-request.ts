@@ -12,6 +12,7 @@ import { cellFolderOf } from "./experiment-cell-folder.js";
 import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
+import { startClusterCellOf } from "./experiments/cluster-run.js";
 import { cellsRootOf } from "./experiments/cells-root.js";
 import { cellResultOf } from "./experiments/cell-result.js";
 import { homeExpanded } from "./expand-home.js";
@@ -78,7 +79,6 @@ export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
 
 async function plannedCellOf(context: StudioContext, request: ExperimentRunCellRequest): Promise<PlannedCell> {
   const { experiment_id: id, replicate, permission } = request;
-  enforce(parsedExperiment(readStoredExperiment(context.collectionDir, id)).runs_on === "local", "running on a cluster is not built yet");
   const experiment = await soundExperimentOf(context, id);
 
   enforceCellSegment("task", request.task);
@@ -161,7 +161,8 @@ function leaves(folder: string, file: string): boolean {
 }
 
 /** The agent's run, and `stored`, which settles once the cell's results are on disk and sent to the pages. */
-export async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ run: string; stored: Promise<void> }> {
+export async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ run: string; stored: Promise<unknown>; cancel?: (reason: string) => Promise<void> }> {
+  if (cell.experiment.runs_on !== "local") return startClusterCellOf(context, cell);
   const checkout = await checkoutOf(context, cell);
   const folder = cellRunFolderOf(checkout);
   const previewed = await previewOf(await context.readCollection(), {

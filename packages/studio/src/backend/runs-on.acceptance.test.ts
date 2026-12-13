@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -92,7 +92,7 @@ describe("Runs on backend acceptance", () => {
     });
   });
 
-  it("saves local or floor/cluster runs_on, refuses invalid text, validates cluster floor and remote repo URL, and refuses experiment.run_cell on a cluster without writing cells", async () => {
+  it("saves local or floor/cluster runs_on, refuses invalid text, validates cluster floor and remote repo URL", async () => {
     const configDir = createConfigFolder();
     const dir = collectionWithAgentModel("claude-b");
     const floor = await startHttpFloor({ clusters: [{ id: "east", build: "b1", subsystem: null, models: null, lastSeenAt: EAST_SEEN }], workers: [] });
@@ -104,9 +104,8 @@ describe("Runs on backend acceptance", () => {
     const { client, frames } = await openTrackedClient(dir);
     const saved = await exerciseSaveAndRead(client, join(expFolder, "experiment.json"));
     const validated = await exerciseValidation(client);
-    const runCellRefusal = await ask(client, { id: "run-cluster", type: "experiment.run_cell", experiment_id: "alpha", task: "t-1", arm: "claude-b", replicate: 1, permission: "acceptEdits" });
 
-    expect({ ...saved, ...validated, runCellRefusal, cellsWritten: existsSync(join(expFolder, "cells")), tokenLeaked: frames.some((raw) => raw.includes(SECRET_TOKEN)) }).toEqual({
+    expect({ ...saved, ...validated, tokenLeaked: frames.some((raw) => raw.includes(SECRET_TOKEN)) }).toEqual({
       badSaveType: "refused",
       badSaveUnchanged: true,
       localSave: { id: "s-local", type: "result", result: { saved: "alpha" } },
@@ -116,8 +115,6 @@ describe("Runs on backend acceptance", () => {
       validateLocalRepo: { id: "v-local", type: "result", result: { problems: expect.arrayContaining(["~/src/sample-repo is a local path: a cluster needs a repository it can clone"]) } },
       validateRemoteRepo: { id: "v-remote", type: "result", result: { problems: [] } },
       validateMissingFloor: { id: "v-floor", type: "result", result: { problems: expect.arrayContaining(["floor ghost is not in floors.json"]) } },
-      runCellRefusal: { id: "run-cluster", type: "refused", reason: "running on a cluster is not built yet" },
-      cellsWritten: false,
       tokenLeaked: false,
     });
   });
