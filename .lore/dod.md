@@ -30,7 +30,7 @@
 - [x] Render the Ranking table and `Weights:` line above the cells table in `packages/studio/web/src/app/ExperimentResults.tsx` and update existing Results tests if needed for the new `summary` field and second table.
 - [x] Update `docs/experiments.md`, `packages/studio/README.md`, and `docs/decisions.md` (loop-bench ranking formula ported and why a working cell is defined as above).
 - [x] Score cost, time and quality without arms that have no done cells (test gap 1).
-- [ ] Bound `judgeSchema` grades to 1..5 so `judge_mean` ignores out-of-scale judge.json (test gap 2, Studio test).
+- [x] Bound `judgeSchema` grades to 1..5 so `judge_mean` ignores out-of-scale judge.json (test gap 2, Studio test).
 
 ## Out of scope
 

@@ -220,7 +220,7 @@ export type ChecksScore = z.infer<typeof checksScoreSchema>;
 
 /** What the judge said of a cell, as `judge.json` holds it: grades, or why it could not grade. */
 export const judgeSchema = z.union([
-  z.strictObject({ model: z.string(), correctness: z.number().int(), completeness: z.number().int(), closeness: z.number().int().optional(), rationale: z.string(), cost_usd: z.number().optional() }),
+  z.strictObject({ model: z.string(), correctness: z.number().int().min(1).max(5), completeness: z.number().int().min(1).max(5), closeness: z.number().int().min(1).max(5).optional(), rationale: z.string(), cost_usd: z.number().optional() }),
   z.strictObject({ model: z.string(), error: z.string(), cost_usd: z.number().optional() }),
 ]);
 
