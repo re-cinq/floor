@@ -204,7 +204,7 @@ describe("App experiment model picker", () => {
     const stored = JSON.parse(readFileSync(experimentFile, "utf8")) as Record<string, unknown>;
     const ranking = { weights: { quality: 6, cost: 2, time: 2 } };
 
-    writeFileSync(experimentFile, JSON.stringify({ ...stored, parallel: 2, budget_usd: 42, ranking }, null, 2));
+    writeFileSync(experimentFile, JSON.stringify({ ...stored, parallel: 2, budget_usd: 42, ranking, judge: { model: "claude-opus-5-5" } }, null, 2));
 
     await openPage(collectionFiles, { dir, runEnv: cliRunEnv() });
     await userEvent.click(await screen.findByText("alpha"));
