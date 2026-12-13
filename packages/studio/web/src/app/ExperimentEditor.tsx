@@ -1,10 +1,10 @@
 import { useId, type ReactNode } from "react";
-import type { CollectionView, LineView } from "@protocol";
+import type { ClusterListing, CollectionView, LineView } from "@protocol";
 import styles from "./experiment.module.css";
 import fieldStyles from "./labelled-field.module.css";
 import ModelPicker from "./ModelPicker";
 import SaveButton from "./SaveButton";
-import { agentModelOf, useExperimentEdit } from "./use-experiment-edit";
+import { agentModelOf, useExperimentEdit, type RunsOn } from "./use-experiment-edit";
 
 type Edit = ReturnType<typeof useExperimentEdit>;
 
@@ -17,6 +17,7 @@ export default function ExperimentEditor({ collection, edit }: { collection: Col
   return (
     <div className={styles.editor}>
       <LineAndStation collection={collection} edit={edit} />
+      <RunsOnSelect runsOn={edit.runsOn} clusters={edit.clusters} onChange={edit.setRunsOn} />
       <ModelPicker
         rows={rows} clis={clis} refusal={refusal} added={added} arms={arms} agentModel={agentModelOf(collection, line, station)} onArms={edit.setArms} onAdd={(model) => edit.setAdded([...added, model])} onRefresh={edit.refresh}
         summary={cellsOf(experiment, arms.length)}
@@ -51,6 +52,45 @@ function LineAndStation({ collection, edit }: { collection: CollectionView; edit
       </SelectField>
     </div>
   );
+}
+
+const LOCAL = "local";
+
+const valueOf = (runsOn: RunsOn): string => (runsOn === LOCAL ? LOCAL : JSON.stringify(runsOn));
+
+function RunsOnSelect({ runsOn, clusters, onChange }: { runsOn: RunsOn; clusters: ClusterListing | undefined; onChange: (runsOn: RunsOn) => void }) {
+  const choices = (clusters?.floors ?? []).flatMap((floor) => floor.clusters.map((cluster) => ({ floor: floor.name, ...cluster })));
+  const chosen = valueOf(runsOn);
+  const known = choices.some((choice) => valueOf({ floor: choice.floor, cluster: choice.id }) === chosen);
+
+  return (
+    <>
+      <SelectField label="Runs on" value={chosen} onChange={(value) => onChange(value === LOCAL ? LOCAL : (JSON.parse(value) as RunsOn))}>
+        <option value={LOCAL}>This machine</option>
+        {choices.map((choice) => <ClusterOption key={choice.floor + choice.id} floor={choice.floor} cluster={choice} />)}
+        <UnlistedOption runsOn={runsOn} known={known} />
+      </SelectField>
+      <FloorProblems clusters={clusters} />
+    </>
+  );
+}
+
+function ClusterOption({ floor, cluster }: { floor: string; cluster: ClusterListing["floors"][number]["clusters"][number] }) {
+  const seen = cluster.live ? "" : ` · last seen ${new Date(cluster.last_seen_at).toLocaleString()}`;
+
+  return <option value={valueOf({ floor, cluster: cluster.id })} disabled={!cluster.live}>{floor} / {cluster.id}{seen}</option>;
+}
+
+function UnlistedOption({ runsOn, known }: { runsOn: RunsOn; known: boolean }) {
+  if (runsOn === LOCAL || known) return null;
+
+  return <option value={valueOf(runsOn)}>{runsOn.floor} / {runsOn.cluster} · not found</option>;
+}
+
+function FloorProblems({ clusters }: { clusters: ClusterListing | undefined }) {
+  const problems = [...(clusters?.problem ? [clusters.problem] : []), ...(clusters?.floors ?? []).flatMap((floor) => (floor.problem ? [floor.problem] : []))];
+
+  return <>{problems.map((problem) => <p key={problem} className={fieldStyles.error}>{problem}</p>)}</>;
 }
 
 function MissingOption({ value, known }: { value: string; known: string[] }) {

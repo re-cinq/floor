@@ -26,7 +26,7 @@ export const experimentSchema = z.strictObject({
   id: z.string().min(1),
   line: z.string().min(1),
   station: z.string().min(1),
-  runs_on: z.string().min(1),
+  runs_on: z.union([z.literal("local"), z.strictObject({ floor: z.string().min(1), cluster: z.string().min(1) })]),
   subject: z.strictObject({
     repo: z.string().min(1),
     setup: z.string().optional(),

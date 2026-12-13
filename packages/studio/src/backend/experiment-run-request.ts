@@ -74,6 +74,7 @@ interface Begin {
 }
 
 async function begin(context: StudioContext, { id, permission, rerunErrors }: Begin, drive: Drive): Promise<{ started: string; cells: number }> {
+  enforce(parsedExperiment(readStoredExperiment(context.collectionDir, id)).runs_on === "local", "running on a cluster is not built yet");
   const experiment = await soundExperimentOf(context, id);
   const version = await versionOf(context, experiment);
   const planned = plannedCellsOf(context, experiment, { version, permission, rerunErrors });

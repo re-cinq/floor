@@ -78,6 +78,7 @@ export const experimentRunCellHandler: Handler<ExperimentRunCellRequest> = {
 
 async function plannedCellOf(context: StudioContext, request: ExperimentRunCellRequest): Promise<PlannedCell> {
   const { experiment_id: id, replicate, permission } = request;
+  enforce(parsedExperiment(readStoredExperiment(context.collectionDir, id)).runs_on === "local", "running on a cluster is not built yet");
   const experiment = await soundExperimentOf(context, id);
 
   enforceCellSegment("task", request.task);

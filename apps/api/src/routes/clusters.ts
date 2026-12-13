@@ -1,18 +1,36 @@
 // The clusters a floor drives (docs/assembly_run_storage.md, "Distribution and presence"): a cluster-agent registers on start and every minute after, and a reader asks which clusters hold an agent definition's latest version.
+import { createHash, randomBytes } from "node:crypto";
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { mergeAgentSettings, type AgentDefinitionBody } from "@floor/store";
 import { dispatchSettings, modelSecretKeyOf } from "../agent-config.js";
+import { CLUSTERS_TOO, refusalForCluster, type Credentials } from "../auth.js";
 import type { Deps } from "../deps.js";
-import { HTTP_NO_CONTENT } from "../http-status.js";
+import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
-import { badRequest, notFound } from "../problem.js";
-import { registerClusterSchema } from "../schemas.js";
+import { badRequest, conflict, forbidden, notFound } from "../problem.js";
+import { createClusterSchema, registerClusterSchema } from "../schemas.js";
+
+const TOKEN_BYTES = 32;
 
 export function registerClusterRoutes(server: Server, deps: Deps): void {
-  server.route({ method: "PUT", path: "/clusters/{id}", handler: (request, toolkit) => register(deps, request, toolkit) });
+  server.route({ method: "POST", path: "/clusters", handler: (request, toolkit) => create(deps, request, toolkit) });
+  server.route({ method: "PUT", path: "/clusters/{id}", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => register(deps, request, toolkit) });
   server.route({ method: "GET", path: "/agent-definitions/presence", handler: () => deps.clusters.presence() });
   server.route({ method: "GET", path: "/agent-definitions/{id}/clusters", handler: (request) => holdings(deps, request) });
-  server.route({ method: "GET", path: "/agent-definitions/{id}/recipes", handler: (request, toolkit) => recipes(deps, request, toolkit) });
+  server.route({ method: "GET", path: "/agent-definitions/{id}/recipes", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => recipes(deps, request, toolkit) });
+}
+
+// The token is answered once; only its SHA-256 is kept.
+async function create(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const parsed = parseBody(createClusterSchema, request.payload);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid cluster", parsed.errors);
+  const { id, tags } = parsed.value;
+  const token = randomBytes(TOKEN_BYTES).toString("hex");
+
+  if (!(await deps.clusters.create(id, tags, createHash("sha256").update(token).digest("hex")))) return conflict(toolkit, `cluster "${id}" exists`);
+
+  return toolkit.response({ token }).code(HTTP_CREATED);
 }
 
 async function register(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -21,6 +39,9 @@ async function register(deps: Deps, request: Request, toolkit: ResponseToolkit) 
   if (!parsed.success) return badRequest(toolkit, "invalid cluster", parsed.errors);
   const { tags, build, subsystem, models } = parsed.value;
 
+  const refusal = refusalForCluster(request.auth.credentials as Credentials, request.params.id as string, tags);
+
+  if (refusal) return forbidden(toolkit, refusal);
   await deps.clusters.register(request.params.id as string, tags, { build, subsystem, models });
 
   return toolkit.response().code(HTTP_NO_CONTENT);
