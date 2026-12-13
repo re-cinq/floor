@@ -10,6 +10,9 @@ import type { FixtureStore, PreviewRun, RunControls } from "./RunPanel";
 import type { SavePrompt } from "./PromptEditor";
 import type { SaveSettings } from "./SettingsEditor";
 import type { InspectorActions } from "./Inspector";
+import type { TabChoice } from "./InspectorTabs";
+import type { StationExperiments } from "./StationPanel";
+import type { Experiments } from "./use-experiments";
 import { resolveSelection, type ResolvedSelection } from "./resolve-selection";
 import { AddressNeeded, CannotConnect, ChooseLine, Connecting, EmptyCollection, MissingLine, Refused, Unreadable } from "./Screens";
 import TestRunScreen from "./TestRunScreen";
@@ -56,27 +59,28 @@ export default function App() {
       />
       <main className={shell.main}>
         <TopBar crumbs={trailOf(snapshot.collection, { line: lineId, test: selection.test }, allTestRuns)} actionsRef={setBarActions} />
-        {address ? experimentScreen(connection, snapshot.collection, selection.experiment, experiments.reload) ?? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns, barActions })) : <AddressNeeded />}
+        {address ? experimentScreen(connection, snapshot.collection, { selection, select, onChanged: experiments.reload }) ?? screenFor(snapshot, placeOf({ connection, selection, select, resolved, nodeRuns, collection: snapshot.collection, experiments, test, testRuns, barActions })) : <AddressNeeded />}
       </main>
     </div>
   );
 }
 
-function experimentScreen(connection: StudioConnection | undefined, collection: CollectionView | null, experimentId: string | undefined, onDuplicated: () => void): ReactElement | undefined {
-  if (!connection || !collection || !experimentId) return undefined;
+function experimentScreen(connection: StudioConnection | undefined, collection: CollectionView | null, { selection, select, onChanged }: { selection: Selection; select: Select; onChanged: () => void }): ReactElement | undefined {
+  if (!connection || !collection || !selection.experiment) return undefined;
+  const tabChoice = { tab: selection.tab, choose: (tab: string) => select({ ...selection, tab }) };
 
-  return <ExperimentScreen connection={connection} collection={collection} experimentId={experimentId} onDuplicated={onDuplicated} />;
+  return <ExperimentScreen connection={connection} collection={collection} experimentId={selection.experiment} tabChoice={tabChoice} onDuplicated={onChanged} />;
 }
 
 /** The editor steps aside (hidden, edits kept) while Duplicate asks for an id, so one primary action shows. */
-function ExperimentScreen({ connection, collection, experimentId, onDuplicated }: { connection: StudioConnection; collection: CollectionView; experimentId: string; onDuplicated: () => void }) {
+function ExperimentScreen({ connection, collection, experimentId, tabChoice, onDuplicated }: { connection: StudioConnection; collection: CollectionView; experimentId: string; tabChoice: TabChoice; onDuplicated: () => void }) {
   const [duplicating, setDuplicating] = useState(false);
 
   return (
     <section className={experimentStyles.experiment}>
       <h2>{experimentId}</h2>
       <div hidden={duplicating}>
-        <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} />
+        <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} tabChoice={tabChoice} />
       </div>
       <NewExperiment key={experimentId} studio={connection} collection={collection} onCreated={onDuplicated} copyOf={experimentId} onAsking={(state) => setDuplicating(state === "asking")} />
     </section>
@@ -102,17 +106,19 @@ interface PlaceInput {
   select: Select;
   resolved: ResolvedSelection;
   nodeRuns: ReturnType<typeof useNodeRuns>;
+  collection: CollectionView | null;
+  experiments: Experiments;
   test: ReturnType<typeof useTestControls>;
   testRuns: TestRunListings;
   barActions: HTMLElement | null;
 }
 
-function placeOf({ connection, selection, select, resolved, nodeRuns, test, testRuns, barActions }: PlaceInput): Place {
+function placeOf({ connection, selection, select, resolved, nodeRuns, collection, experiments, test, testRuns, barActions }: PlaceInput): Place {
   const line = resolved.line?.id;
 
   return {
     requestedLine: selection.line,
-    inspector: inspectorActions({ connection, selection, select, resolved, nodeRuns }),
+    inspector: inspectorActions({ connection, selection, select, resolved, nodeRuns, collection, experiments }),
     resolved,
     takenEdge: nodeRuns.takenEdge,
     testStart: test.controls,
@@ -131,7 +137,7 @@ function placeOf({ connection, selection, select, resolved, nodeRuns, test, test
   };
 }
 
-function inspectorActions({ connection, selection, select, resolved, nodeRuns }: Omit<PlaceInput, "test" | "testRuns" | "barActions">): InspectorActions {
+function inspectorActions({ connection, selection, select, resolved, nodeRuns, collection, experiments }: Omit<PlaceInput, "test" | "testRuns" | "barActions">): InspectorActions {
   const line = resolved.line?.id;
   const node = resolved.node;
 
@@ -140,9 +146,27 @@ function inspectorActions({ connection, selection, select, resolved, nodeRuns }:
     saveExtra: extraSaver(connection, line, node),
     saveSettings: settingsSaver(connection, line, node),
     previewRun: runPreviewer(connection, line, node),
+    experiments: stationExperiments({ connection, collection, line, experiments, select }),
     runs: nodeRuns.runs,
     fixtures: nodeRuns.fixtures,
     tabChoice: { tab: selection.tab, choose: (tab) => select({ line, node: node?.id, tab, run: selection.run }) },
+  };
+}
+
+/** What a station shows of its experiments: the listings, and how to open one on its Results tab or open a new one on its Edit tab. */
+function stationExperiments({ connection, collection, line, experiments, select }: { connection: StudioConnection | undefined; collection: CollectionView | null; line: string | undefined; experiments: Experiments; select: Select }): StationExperiments | undefined {
+  if (!connection || !collection || !line) return undefined;
+
+  return {
+    studio: connection,
+    collection,
+    line,
+    listings: experiments.experiments,
+    onOpen: (experiment) => select({ experiment, tab: "Results" }),
+    onCreated: (experiment) => {
+      experiments.reload();
+      select({ experiment, tab: "Edit" });
+    },
   };
 }
 

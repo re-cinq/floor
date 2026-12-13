@@ -1,17 +1,69 @@
-import type { NodeView } from "@protocol";
+import { useState } from "react";
+import type { CollectionView, NodeView } from "@protocol";
+import type { StudioConnection, ExperimentListings } from "@/socket/studio-connection";
 import LabelledList from "./LabelledList";
+import NewExperiment from "./NewExperiment";
 import { coverageSentence } from "./need-coverage-wording";
+import styles from "./experiment.module.css";
 
-/** The inspector's Station panel: the description, each need with how it is covered, each produce with its readers, and the outcomes. */
-export default function StationPanel({ node }: { node: NodeView }) {
+/** What an agent station needs to show its experiments: the page's listings and the ways to open one or start one. */
+export interface StationExperiments {
+  studio: StudioConnection;
+  collection: CollectionView;
+  line: string;
+  listings: ExperimentListings;
+  onOpen: (experimentId: string) => void;
+  onCreated: (experimentId: string) => void;
+}
+
+/** The inspector's Station panel: for an agent station its experiments, then the description, each need with how it is covered, each produce with its readers, and the outcomes. */
+export default function StationPanel({ node, experiments }: { node: NodeView; experiments?: StationExperiments }) {
   return (
     <>
+      {experiments && node.kind === "agent" && node.station && <StationExperimentsControl experiments={experiments} station={node.station} />}
       {node.description && <p>{node.description}</p>}
       <LabelledList label="Needs" entries={node.needs.map((need) => `${need.name}: ${coverageSentence(need.coverage)}`)} />
       <LabelledList label="Produces" entries={node.produces.map(produceEntry)} />
       <LabelledList label="Outcomes" entries={node.outcomes.map((outcome) => described(outcome, node.outcomeDescriptions?.[outcome]))} />
     </>
   );
+}
+
+function StationExperimentsControl({ experiments, station }: { experiments: StationExperiments; station: string }) {
+  const [open, setOpen] = useState(false);
+  const here = experimentsOf(experiments.listings, experiments.line, station);
+
+  if (here.length === 0) return <NewExperiment studio={experiments.studio} collection={experiments.collection} start={{ line: experiments.line, station }} onCreated={experiments.onCreated} />;
+
+  return (
+    <div>
+      <button type="button" className={styles.quiet} aria-expanded={open} onClick={() => setOpen(!open)}>{`Experiments · ${here.length}`}</button>
+      {open && (
+        <ul aria-label="Experiments">
+          {here.map((listing) => (
+            <li key={listing.id}>
+              <button type="button" className={styles.quiet} onClick={() => experiments.onOpen(listing.id)}>{rowText(listing)}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+type Listing = ExperimentListings[number];
+
+/** The listings of this line and station whose line is still in the pack, the newest run first and those with no cell by id. */
+function experimentsOf(listings: ExperimentListings, line: string, station: string): Listing[] {
+  const here = listings.filter((listing) => listing.line === line && listing.station === station && listing.state);
+
+  return here.sort((left, right) => (right.latest_at ?? "").localeCompare(left.latest_at ?? "") || left.id.localeCompare(right.id));
+}
+
+function rowText(listing: Listing): string {
+  const date = listing.latest_at ? new Date(listing.latest_at).toLocaleDateString() : "no runs";
+
+  return [listing.id, date, listing.best_arm ?? "–", listing.state === "current" ? "current" : "older version"].join(" · ");
 }
 
 function produceEntry({ name, readBy, description }: NodeView["produces"][number]): string {
@@ -21,4 +73,3 @@ function produceEntry({ name, readBy, description }: NodeView["produces"][number
 function described(text: string, description: string | undefined): string {
   return description ? `${text} — ${description}` : text;
 }
-

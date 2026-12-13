@@ -5,7 +5,7 @@ import styles from "./experiment.module.css";
 import LabelledTextField from "./LabelledTextField";
 
 /** Asks for an id and creates `experiments/<id>/`, starting from `copyOf` when given; a refusal never overwrites a folder. */
-export default function NewExperiment({ studio, collection, onCreated, copyOf, onAsking }: { studio: StudioConnection; collection: CollectionView; onCreated: () => void; copyOf?: string; onAsking?: (state: "asking" | "idle") => void }) {
+export default function NewExperiment({ studio, collection, onCreated, copyOf, onAsking, start }: { studio: StudioConnection; collection: CollectionView; onCreated: (id: string) => void; copyOf?: string; onAsking?: (state: "asking" | "idle") => void; start?: { line: string; station: string } }) {
   const [state, setState] = useState<"idle" | "asking">("idle");
   const [id, setId] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -27,10 +27,10 @@ export default function NewExperiment({ studio, collection, onCreated, copyOf, o
   const create = () => {
     const done = () => {
       close();
-      onCreated();
+      onCreated(id);
     };
 
-    createExperiment(studio, collection, id, copyOf).then(done, (reason: Error) => setRefusal(reason.message));
+    createExperiment(studio, collection, id, { copyOf, start }).then(done, (reason: Error) => setRefusal(reason.message));
   };
 
   return <AskingForm verb={copyOf ? "Duplicate" : "Create"} id={id} refusal={refusal} onId={setId} onCreate={create} onCancel={close} />;
@@ -51,12 +51,12 @@ function AskingForm({ verb, id, refusal, onId, onCreate, onCancel }: AskingFormP
   );
 }
 
-function createExperiment(studio: StudioConnection, collection: CollectionView, id: string, copyOf?: string): Promise<unknown> {
-  return startingPointOf(studio, collection, copyOf).then((experiment) => studio.request("experiment.create", { experiment_id: id, experiment }));
+function createExperiment(studio: StudioConnection, collection: CollectionView, id: string, from: { copyOf?: string; start?: { line: string; station: string } }): Promise<unknown> {
+  return startingPointOf(studio, collection, from).then((experiment) => studio.request("experiment.create", { experiment_id: id, experiment }));
 }
 
-function startingPointOf(studio: StudioConnection, collection: CollectionView, copyOf?: string): Promise<Record<string, unknown>> {
-  if (!copyOf) return Promise.resolve(skeletonOf(collection));
+function startingPointOf(studio: StudioConnection, collection: CollectionView, { copyOf, start }: { copyOf?: string; start?: { line: string; station: string } }): Promise<Record<string, unknown>> {
+  if (!copyOf) return Promise.resolve({ ...skeletonOf(collection), ...start });
 
   return studio.request("experiment.read", { experiment_id: copyOf }).then((read) => (read as { experiment: Record<string, unknown> }).experiment);
 }
