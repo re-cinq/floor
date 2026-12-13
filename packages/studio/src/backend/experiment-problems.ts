@@ -4,11 +4,32 @@ import type { ZodError } from "zod";
 import type { CollectionView, NodeView } from "../view.js";
 import { modelRowOf } from "../model-row.js";
 import { cliStatesOf } from "./host-cli.js";
+import { floorsOf } from "./floors-file.js";
 import type { StudioContext } from "./requests.js";
 
 /** The ways a well-formed experiment disagrees with the open collection or its subject repository. */
 export async function problemsOf(context: StudioContext, experiment: Experiment): Promise<string[]> {
-  return [...validateExperiment(experiment, shapeOf(await context.readCollection())), ...shaProblemsOf(experiment), ...judgeProblemsOf(context, experiment)];
+  const { runs_on: runsOn, subject } = experiment;
+  const remote = runsOn !== "local" && REMOTE_REPO.test(subject.repo);
+
+  return [
+    ...validateExperiment(experiment, shapeOf(await context.readCollection())),
+    ...clusterProblemsOf(experiment),
+    ...(remote ? [] : shaProblemsOf(experiment)),
+    ...judgeProblemsOf(context, experiment),
+  ];
+}
+
+const REMOTE_REPO = /^(https:\/\/|ssh:\/\/|git@)/;
+
+/** What keeps an experiment from running on its cluster: a floor Studio does not know, or a repository a cluster cannot clone. */
+function clusterProblemsOf({ runs_on: runsOn, subject }: Experiment): string[] {
+  if (runsOn === "local") return [];
+
+  const floorProblem = floorsOf().some(({ name }) => name === runsOn.floor) ? [] : [`floor ${runsOn.floor} is not in floors.json`];
+  const repoProblem = REMOTE_REPO.test(subject.repo) ? [] : [`${subject.repo} is a local path: a cluster needs a repository it can clone`];
+
+  return [...floorProblem, ...repoProblem];
 }
 
 function judgeProblemsOf(context: StudioContext, { judge }: Experiment): string[] {
