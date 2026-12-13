@@ -1,57 +1,54 @@
-import { z } from "zod";
-import type { Experiment } from "./experiment.js";
+import { rankingOf, type Experiment } from "./experiment.js";
 
-const spreadSchema = z.strictObject({ p25: z.number(), median: z.number(), p75: z.number() });
+interface Spread {
+  p25: number;
+  median: number;
+  p75: number;
+}
 
-export const armSummarySchema = z.strictObject({
-  arm: z.string(),
-  cells: z.number(),
-  errors: z.number(),
-  working: z.number(),
-  success_rate: z.number(),
-  judge_mean: z.number().nullable(),
-  quality: z.number(),
-  cost_usd: spreadSchema.nullable(),
-  wall_ms: spreadSchema,
-  cost_per_working_usd: z.number().nullable(),
-  few: z.boolean(),
-  score: z.number(),
-  rank: z.number(),
-});
+export interface ArmSummary {
+  arm: string;
+  cells: number;
+  errors: number;
+  working: number;
+  success_rate: number;
+  judge_mean: number | null;
+  quality: number;
+  cost_usd: Spread | null;
+  wall_ms: Spread;
+  cost_per_working_usd: number | null;
+  few: boolean;
+  score: number;
+  rank: number;
+}
 
-export const summarySchema = z.strictObject({
-  version: z.string(),
-  weights: z.strictObject({ quality: z.number(), cost: z.number(), time: z.number() }),
-  arms: z.array(armSummarySchema),
-  judge_cost_usd: z.number(),
-});
+export interface Summary {
+  version: string;
+  weights: { quality: number; cost: number; time: number };
+  arms: ArmSummary[];
+  judge_cost_usd: number;
+}
 
 /** The parts of a cell result the summary reads; Studio's `CellResult` satisfies it. */
-export const summaryCellSchema = z.looseObject({
-  task: z.string(),
-  arm: z.string(),
-  state: z.enum(["done", "error"]),
-  fingerprint: z.looseObject({ station_version: z.string() }),
-  cost_usd: z.number().optional(),
-  wall_ms: z.number(),
-  outcome_matches: z.boolean().optional(),
-  acceptance: z.looseObject({ passed: z.boolean() }).optional(),
-  checks: z.looseObject({ setup: z.looseObject({ passed: z.boolean() }).optional(), checks: z.array(z.looseObject({ passed: z.boolean() })) }).optional(),
-  judge: z.looseObject({ cost_usd: z.number().optional(), correctness: z.number().optional(), completeness: z.number().optional(), closeness: z.number().optional() }).optional(),
-});
+export interface SummaryCell {
+  task: string;
+  arm: string;
+  state: "done" | "error";
+  fingerprint: { station_version: string };
+  cost_usd?: number;
+  wall_ms: number;
+  outcome_matches?: boolean;
+  acceptance?: { passed: boolean };
+  checks?: { setup?: { passed: boolean }; checks: { passed: boolean }[] };
+  judge?: { cost_usd?: number; correctness?: number; completeness?: number; closeness?: number };
+}
 
-export type ArmSummary = z.infer<typeof armSummarySchema>;
-export type Summary = z.infer<typeof summarySchema>;
-export type SummaryCell = z.infer<typeof summaryCellSchema>;
-type Spread = z.infer<typeof spreadSchema>;
 type Measured = Omit<ArmSummary, "score" | "rank">;
 interface Shares {
   success: number;
   judge: number;
 }
 
-const DEFAULT_WEIGHTS = { quality: 6, cost: 2, time: 2 };
-const DEFAULT_SHARES = { success: 0.7, judge: 0.3 };
 const GRADE_SPAN = 4;
 const LOWER_QUARTILE = 0.25;
 const MIDDLE = 0.5;
@@ -69,10 +66,6 @@ export function summaryOf(experiment: Experiment, cells: readonly SummaryCell[])
     arms: rankOf(scoreOf(measured, weights)),
     judge_cost_usd: cells.reduce((sum, cell) => sum + judgeCostOf(cell), 0),
   };
-}
-
-function rankingOf(experiment: Experiment): { weights: Summary["weights"]; quality: Shares } {
-  return { weights: experiment.ranking?.weights ?? DEFAULT_WEIGHTS, quality: experiment.ranking?.quality ?? DEFAULT_SHARES };
 }
 
 function versionOf(cells: readonly SummaryCell[]): string {

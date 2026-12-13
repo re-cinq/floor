@@ -85,7 +85,8 @@ async function waitUntil(condition: () => boolean, reason: string) {
 
 async function readResultsSummary(panel: HTMLElement) {
   const versionSelect = (await within(panel).findByRole("combobox", { name: /version/i })) as HTMLSelectElement;
-  const rows = within(panel).getAllByRole("row").slice(1);
+  const cellsTable = (await within(panel).findAllByRole("table")).at(-1) as HTMLElement;
+  const rows = within(cellsTable).getAllByRole("row").slice(1);
 
   return {
     selectedVersion: versionSelect.value,

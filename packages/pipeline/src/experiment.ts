@@ -10,9 +10,17 @@ const SUCCESS_SHARE = 0.7;
 const JUDGE_SHARE = 0.3;
 
 const rankingSchema = z.strictObject({
-  weights: z.strictObject({ quality: z.number().default(QUALITY_WEIGHT), cost: z.number().default(2), time: z.number().default(2) }).default({ quality: QUALITY_WEIGHT, cost: 2, time: 2 }),
-  quality: z.strictObject({ success: z.number().default(SUCCESS_SHARE), judge: z.number().default(JUDGE_SHARE) }).default({ success: SUCCESS_SHARE, judge: JUDGE_SHARE }),
+  weights: z.strictObject({ quality: z.number().optional(), cost: z.number().optional(), time: z.number().optional() }).optional(),
+  quality: z.strictObject({ success: z.number().optional(), judge: z.number().optional() }).optional(),
 });
+
+const DEFAULT_WEIGHTS = { quality: QUALITY_WEIGHT, cost: 2, time: 2 };
+const DEFAULT_SHARES = { success: SUCCESS_SHARE, judge: JUDGE_SHARE };
+
+/** The experiment's ranking weights and quality shares, each part it left out at its default. */
+export function rankingOf({ ranking }: Pick<Experiment, "ranking">): { weights: typeof DEFAULT_WEIGHTS; quality: typeof DEFAULT_SHARES } {
+  return { weights: { ...DEFAULT_WEIGHTS, ...ranking?.weights }, quality: { ...DEFAULT_SHARES, ...ranking?.quality } };
+}
 
 export const experimentSchema = z.strictObject({
   id: z.string().min(1),
@@ -150,11 +158,11 @@ export function validateExperiment(experiment: Experiment, collection: Collectio
   const replicateProblems = experiment.replicates < 1 ? ["replicates must be at least 1"] : [];
   const duplicateProblems = duplicateIdsOf(experiment.tasks).map((id) => `task id ${id} is used twice`);
 
-  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...taskProblems, ...acceptanceProblemsOf(experiment), ...rankingProblemsOf(experiment.ranking)];
+  return [...stationProblemsOf(experiment, collection), ...replicateProblems, ...duplicateProblems, ...armProblemsOf(experiment.arms), ...taskProblems, ...acceptanceProblemsOf(experiment), ...rankingProblemsOf(experiment)];
 }
 
-function rankingProblemsOf(ranking: Experiment["ranking"]): string[] {
-  if (!ranking) return [];
+function rankingProblemsOf(experiment: Experiment): string[] {
+  const ranking = rankingOf(experiment);
 
   return [...shareProblemsOf(Object.values(ranking.weights), "weights"), ...shareProblemsOf(Object.values(ranking.quality), "quality shares")];
 }

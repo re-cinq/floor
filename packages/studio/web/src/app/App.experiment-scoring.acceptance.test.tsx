@@ -115,7 +115,8 @@ describe("App experiment reference diff and expected outcome", () => {
     const diff = (await screen.findByRole("region", { name: "Diff" })).textContent;
 
     await userEvent.click(screen.getByRole("tab", { name: /^results$/i }));
-    const results = within(await screen.findByRole("tabpanel", { name: /^results$/i }));
+    const panel = within(await screen.findByRole("tabpanel", { name: /^results$/i }));
+    const results = within((await panel.findAllByRole("table")).at(-1) as HTMLElement);
     const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent);
     const rowOf = async (name: RegExp) => cellsOf(await results.findByRole("row", { name })).slice(0, 5);
 

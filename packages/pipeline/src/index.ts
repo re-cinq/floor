@@ -26,5 +26,5 @@ export { placeholdersIn, withEnvironment, settingsWithEnvironment, type Environm
 export { PIPELINE_RULES, pipelineProblems, type PipelineProblem, type PipelineRule } from "./collection/lint-rules.js";
 export { agentFileOf, isCollectionFile, isReadPath, lineFolderPathOf, pipelineFolderOf } from "./collection/paths.js";
 export { extendedPrompt } from "./collection/agents.js";
-export { armSummarySchema, summaryCellSchema, summaryOf, summarySchema, type ArmSummary, type Summary, type SummaryCell } from "./experiment-summary.js";
-export { EXPERIMENT_GITIGNORE, armKeyOf, cellsOf, experimentSchema, planOf, runOrderOf, shaProblemsOf, validateExperiment, writePlan, type Cell, type EarlierCell, type CollectionShape, type Experiment, type Plan } from "./experiment.js";
+export { summaryOf, type ArmSummary, type Summary, type SummaryCell } from "./experiment-summary.js";
+export { EXPERIMENT_GITIGNORE, armKeyOf, cellsOf, experimentSchema, planOf, rankingOf, runOrderOf, shaProblemsOf, validateExperiment, writePlan, type Cell, type EarlierCell, type CollectionShape, type Experiment, type Plan } from "./experiment.js";
