@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Server } from "@hapi/hapi";
+import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import { describe, expect, it } from "vitest";
 import { workStarted } from "../test-fixtures.js";
 import { SERVICE_TOKEN, authHeaders, injectJson, setupTestServer } from "../test-server.js";
