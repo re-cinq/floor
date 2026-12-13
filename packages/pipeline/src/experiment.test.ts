@@ -60,6 +60,28 @@ describe("planOf", () => {
 
     expect(plan.estimate.unpriced).toEqual(["gpt-6", "claude-sonnet-5-5"]);
   });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#cell
+  it("estimates each arm as the mean cost of earlier cells with its model and effort times its cells, and names the arms without any", () => {
+    const arms = [{ model: "haiku" }, { model: "gpt-6", effort: "low" }, { model: "gpt-6", effort: "high" }];
+    const earlier = [
+      { model: "haiku", costUsd: 0.2 },
+      { model: "haiku", costUsd: 0.4 },
+      { model: "gpt-6", effort: "low", costUsd: 1 },
+    ];
+    const { estimate } = planOf(experimentSchema.parse({ ...FILE, arms, replicates: 2 }), new Set(), earlier);
+
+    expect({ costUsd: estimate.costUsd, noEstimate: estimate.noEstimate }).toEqual({ costUsd: 0.3 * 4 + 1 * 4, noEstimate: ["gpt-6-high"] });
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#cell
+  it("leaves costUsd out when no arm has an earlier cell", () => {
+    const { estimate } = planOf(experimentSchema.parse(FILE), new Set(), []);
+
+    expect(estimate).toEqual({ waves: 8, maxCostUsd: 10, unpriced: ["claude-sonnet-5-5", "gpt-6"], noEstimate: ["claude-sonnet-5-5", "gpt-6-high"] });
+  });
 });
 
 describe("writePlan", () => {

@@ -71,11 +71,18 @@ export interface Plan {
   count: number;
   cells: Cell[];
   /** `waves` is how many rounds of `parallel` cells it takes; `maxCostUsd` is the budget cap. */
-  estimate: { waves: number; maxCostUsd: number; unpriced: string[] };
+  estimate: { waves: number; maxCostUsd: number; unpriced: string[]; costUsd?: number; noEstimate?: string[] };
+}
+
+/** A finished cell of the pack: the model and effort of its arm, and what it cost. */
+export interface EarlierCell {
+  model: string;
+  effort?: string;
+  costUsd: number;
 }
 
 /** `priced` holds the models some agent gives a price; the arms' other models come back as `estimate.unpriced`. */
-export function planOf(experiment: Experiment, priced: ReadonlySet<string> = new Set()): Plan {
+export function planOf(experiment: Experiment, priced: ReadonlySet<string> = new Set(), earlier?: readonly EarlierCell[]): Plan {
   const cells = cellsOf(experiment);
   const unpriced = [...new Set(experiment.arms.map(({ model }) => model))].filter((model) => !priced.has(model));
 
@@ -83,8 +90,27 @@ export function planOf(experiment: Experiment, priced: ReadonlySet<string> = new
     id: experiment.id,
     count: cells.length,
     cells,
-    estimate: { waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)), maxCostUsd: experiment.budget_usd, unpriced },
+    estimate: {
+      waves: Math.ceil(cells.length / Math.max(1, experiment.parallel)),
+      maxCostUsd: experiment.budget_usd,
+      unpriced,
+      ...(earlier && costEstimateOf(experiment, earlier)),
+    },
   };
+}
+
+/** For each arm, the mean cost of the earlier cells with its model and effort, times its cells; `costUsd` is left out when no arm has one. */
+function costEstimateOf(experiment: Experiment, earlier: readonly EarlierCell[]): { costUsd?: number; noEstimate: string[] } {
+  const cellsPerArm = experiment.tasks.length * Math.max(0, experiment.replicates);
+  const means = experiment.arms.map((arm) => {
+    const costs = earlier.filter((cell) => cell.model === arm.model && cell.effort === arm.effort).map((cell) => cell.costUsd);
+
+    return { key: armKeyOf(arm), mean: costs.length > 0 ? costs.reduce((sum, cost) => sum + cost, 0) / costs.length : undefined };
+  });
+  const known = means.flatMap(({ mean }) => (mean === undefined ? [] : [mean * cellsPerArm]));
+  const noEstimate = means.filter(({ mean }) => mean === undefined).map(({ key }) => key);
+
+  return known.length > 0 ? { costUsd: known.reduce((sum, cost) => sum + cost, 0), noEstimate } : { noEstimate };
 }
 
 /** Writes `experiments/<id>/plan.json` and `.gitignore` into the pack, and leaves the rest of the folder alone. */
