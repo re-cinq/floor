@@ -177,7 +177,7 @@ export class StudioConnection {
   readExperiment(experimentId: string) { return this.ask("experiment.read", { experiment_id: experimentId }); }
 
   /** Asks for the models this machine can run, with the CLIs found. */
-  listModels(): Promise<ModelListings> { return this.ask("models.list"); }
+  listModels(runsOn?: FieldsOf<"models.list">["runs_on"]): Promise<ModelListings> { return this.ask("models.list", runsOn === undefined ? undefined : { runs_on: runsOn }); }
 
   /** Asks every floor in floors.json for its clusters, and whether each is live. */
   listClusters(): Promise<ClusterListings> { return this.ask("clusters.list"); }

@@ -26,7 +26,7 @@
 - [x] Extend `models.list` protocol schema, backend handler, and `ModelRow` (`"cluster"` source first, catalog availability and null/vendor-error fallback) to accept optional `runs_on`.
 - [x] Refuse `experiment.run_cell` on cluster experiments with `"running on a cluster is not built yet"`.
 - [ ] Disable Plan tab Run buttons (`Start` and per-cell `Run`) when `runs_on` is a cluster.
-- [ ] Add Edit tab "Runs on" select (`This machine`, `<floor> / <cluster>`, disabled `<floor> / <cluster> · last seen <time>`, `<floor> / <cluster> · not found`), floor problem lines, model refresh preserving ticked arms, and `Save` writing `runs_on`.
+- [x] Add Edit tab "Runs on" select (`This machine`, `<floor> / <cluster>`, disabled `<floor> / <cluster> · last seen <time>`, `<floor> / <cluster> · not found`), floor problem lines, model refresh preserving ticked arms, and `Save` writing `runs_on`.
 - [ ] Update `packages/studio/README.md` and `docs/experiments.md` to document `clusters.list`, `models.list` `runs_on`, and Edit/Plan screen changes, linking built claims to the passing tests.
 
 ## Out of scope
