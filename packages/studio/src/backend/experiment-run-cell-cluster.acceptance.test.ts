@@ -4,7 +4,9 @@ import { join } from "node:path";
 import type { FloorClient } from "@re-cinq/floor-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CellResult } from "../protocol.js";
+import { collectionView } from "./collection-view.js";
 import { NEWLINE, sendRequest } from "./experiment-run-cell.fixtures.js";
+import { stationVersionOf } from "./experiments/station-version.js";
 import {
   CLUSTER_FLOOR_NAME,
   CLUSTER_ID,
@@ -143,8 +145,7 @@ describe("Experiment cluster execution acceptance", () => {
     const inspected = await inspectCopyOnFloor(rig.floorRig.client, "worker--claude-sonnet-4-5--high");
     const cell = await waitForCellFrame(rig.client, "alpha");
     const fingerprint = cell.fingerprint as CellResult["fingerprint"];
-    const planReply = await sendRequest(rig.client, { id: "p1", type: "experiment.plan", experiment_id: "alpha" });
-    const planVersion = (planReply.result as { version?: string }).version;
+    const localVersion = stationVersionOf(collectionView(clusterCollectionFiles(), { hostKeys: [], groups: [] }), "flow", "work");
     const agentFile = join(rig.dir, "flow", "agents", "worker.md");
 
     expect({
@@ -154,7 +155,7 @@ describe("Experiment cluster execution acceptance", () => {
       tags: inspected.tags,
       endsWithPush: inspected.endsWithPush,
       promptShaMatchesCopy: fingerprint.prompt_sha256 === inspected.promptHash,
-      stationVersionUnchanged: planVersion === undefined || fingerprint.station_version === planVersion,
+      stationVersion: fingerprint.station_version,
       cliVersion: fingerprint.cli_version,
       packFileUnchanged: readFileSync(agentFile, "utf8") === clusterCollectionFiles().find((file) => file.path === "flow/agents/worker.md")?.text,
     }).toEqual({
@@ -164,7 +165,7 @@ describe("Experiment cluster execution acceptance", () => {
       tags: [`cluster:${CLUSTER_ID}`],
       endsWithPush: true,
       promptShaMatchesCopy: true,
-      stationVersionUnchanged: true,
+      stationVersion: localVersion,
       cliVersion: `cluster:${CLUSTER_ID}`,
       packFileUnchanged: true,
     });
