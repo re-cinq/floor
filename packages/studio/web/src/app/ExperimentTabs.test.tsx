@@ -21,6 +21,7 @@ async function renderTabs(stored: CellResult[] = [], runExperimentCell: StudioCo
   studio.experimentResults = () => Promise.resolve(resultsOf(shown, stored.splice(0)));
   studio.runExperimentCell = runExperimentCell;
   studio.experimentTranscript = () => Promise.resolve({ lines: [{ stream: "stdout", text: "Working." }] });
+  studio.experimentDiff = () => Promise.resolve({ patch: "" });
   const collection = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
   const view = render(<ExperimentTabs studio={studio} collection={collection} experimentId="alpha" />);
 
@@ -79,7 +80,7 @@ describe("ExperimentTabs", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Plan" }));
     const row = await screen.findByRole("row", { name: /t-1/ });
 
-    expect({ state: within(row).queryByTitle("Open the transcript")?.textContent, runDisabled: (within(row).getByRole("button", { name: "Run" }) as HTMLButtonElement).disabled }).toEqual({ state: "error: rate limit", runDisabled: true });
+    expect({ state: within(row).queryByTitle("Open the diff and the transcript")?.textContent, runDisabled: (within(row).getByRole("button", { name: "Run" }) as HTMLButtonElement).disabled }).toEqual({ state: "error: rate limit", runDisabled: true });
   });
 
   it("closes the open transcript when its cell goes back to not run", async () => {
@@ -92,6 +93,14 @@ describe("ExperimentTabs", () => {
     await changeCollection();
 
     expect({ opened, left: screen.queryAllByRole("region", { name: "Transcript" }).length }).toEqual({ opened: 1, left: 0 });
+  });
+
+  it("says No changes in the Diff of a cell whose agent left an empty patch", async () => {
+    await renderTabs([DONE]);
+    await userEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    await userEvent.click(await screen.findByRole("button", { name: "done: success" }));
+
+    expect(within(await screen.findByRole("region", { name: "Diff" })).getByText("No changes").tagName).toBe("PRE");
   });
 
   it("shows why a cell was refused and enables its Run again", async () => {

@@ -14,6 +14,8 @@ import { enforceCellSegment, experimentsDirOf, readStoredExperiment } from "./ex
 import { parsedExperiment, problemsOf } from "./experiment-problems.js";
 import { cellCheckoutFolderOf, cellCheckoutOf, cellCodexHomeOf, cellRunFolderOf, instructionFileAboveOf } from "./experiments/cell-checkout.js";
 import { cellResultOf } from "./experiments/cell-result.js";
+import { homeExpanded } from "./expand-home.js";
+import { scoreCell } from "./experiments/score-cell.js";
 import { makeCodexHome } from "./experiments/codex-home.js";
 import { stationVersionOf } from "./experiments/station-version.js";
 import type { Handler, StudioContext } from "./requests.js";
@@ -136,7 +138,7 @@ async function startCell(context: StudioContext, cell: PlannedCell): Promise<{ r
   const startedAt = new Date();
   const agent = await startAgentRun(context, await withCodexHome(previewed, cellCodexHomeOf(checkout), envOf(context)), { node: cell.experiment.station, folder });
 
-  return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt }) };
+  return { run: agent.run, stored: storeCell(context, { cell, agent, previewed, cliVersion, startedAt, checkout }) };
 }
 
 /** The station as previewed, with a codex home of its own when codex runs it. */
@@ -155,6 +157,7 @@ interface StartedCell {
   previewed: PreviewedNode;
   cliVersion: string;
   startedAt: Date;
+  checkout: string;
 }
 
 async function storeCell(context: StudioContext, started: StartedCell): Promise<void> {
@@ -163,7 +166,7 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
   const record = context.runs.get(agent.run);
   const lines = record?.lines ?? [];
   const { task, arm, replicate, permission } = cell;
-  const result = cellResultOf({
+  const ended = cellResultOf({
     cell: { task: task.id, arm: armKeyOf(arm), replicate, permission, fingerprint: fingerprintOf(started) },
     ending,
     lines,
@@ -172,8 +175,30 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
     startedAt: startedAt.toISOString(),
   });
 
+  const result = ended.state === "done" ? { ...ended, ...(await scoresOf(context, started, ended.outcome)) } : ended;
+
   writeCell(cell.resultFolder, result, lines);
   context.broadcast({ type: "experiment.cell", experiment_id: cell.experiment.id, cell: result });
+}
+
+/** What a finished cell's change and its task say of it. A cell that cannot be scored, as when the agent broke its checkout, keeps its result and says why. */
+async function scoresOf(context: StudioContext, started: StartedCell, outcome: string | undefined): Promise<Pick<CellResult, "reference" | "outcome_matches" | "score_error">> {
+  const { expected_outcome: expected } = started.cell.task;
+  const scored = await referenceScoreOf(context, started).then(
+    (reference) => (reference === undefined ? {} : { reference }),
+    (cause: Error) => ({ score_error: cause.message.trim() }),
+  );
+
+  return { ...scored, ...(expected === undefined ? {} : { outcome_matches: outcome === expected }) };
+}
+
+/** Writes the patch and the reference of a finished cell; what the reference says, when the task has one. */
+async function referenceScoreOf(context: StudioContext, { cell, checkout }: StartedCell) {
+  const { experiment, task, resultFolder } = cell;
+
+  mkdirSync(resultFolder, { recursive: true });
+
+  return scoreCell({ checkout, startSha: task.start_sha, subjectRepo: homeExpanded(experiment.subject.repo), referenceSha: task.reference_sha, folder: resultFolder, env: envOf(context) });
 }
 
 function fingerprintOf({ cell, previewed, cliVersion }: StartedCell): CellResult["fingerprint"] {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { CellResult } from "@protocol";
+import CellDiff from "./CellDiff";
 import CellTranscript from "./CellTranscript";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
 import styles from "./experiment.module.css";
@@ -29,7 +30,12 @@ export default function ExperimentPlan({ studio, experimentId, cells, unsaved }:
     <div className={styles.editor}>
       <PlanSummary plan={plan} />
       <PlannedCells plan={plan} cells={cells} onOpen={setOpened} />
-      {opened && cells.results[cellKeyOf(opened)] && <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />}
+      {opened && cells.results[cellKeyOf(opened)] && (
+        <>
+          <CellDiff studio={studio} experimentId={experimentId} cell={opened} />
+          <CellTranscript studio={studio} experimentId={experimentId} cell={opened} />
+        </>
+      )}
     </div>
   );
 }
@@ -82,7 +88,7 @@ function CellRow({ cell, result, status, onOpen, onRun }: CellRowProps) {
       <td>{cell.task}</td>
       <td>{cell.arm}</td>
       <td>{cell.replicate}</td>
-      <td>{result ? <button type="button" className={styles.state} title="Open the transcript" onClick={onOpen}>{endOf(result)}</button> : status}</td>
+      <td>{result ? <button type="button" className={styles.state} title="Open the diff and the transcript" onClick={onOpen}>{endOf(result)}</button> : status}</td>
       <td><button type="button" className={styles.quiet} disabled={status === "running" || result !== undefined} onClick={onRun}>Run</button></td>
     </tr>
   );

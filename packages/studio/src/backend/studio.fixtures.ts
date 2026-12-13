@@ -25,7 +25,7 @@ export interface Client {
   socket: WebSocket;
   send(frame: unknown): void;
   /** The next frame the backend sends, or a rejection when none comes in time. */
-  next(): Promise<ServerFrame>;
+  next(): Promise<ServerFrame & Record<string, unknown>>;
   /** The next frame of this type, the ones before it passed over. */
   nextOfType<Type extends ServerFrame["type"]>(type: Type): Promise<Extract<ServerFrame, { type: Type }>>;
 }
@@ -48,16 +48,16 @@ export function openClient(url: string, options: ClientOptions): Promise<Client>
   });
 
   const next = () =>
-    new Promise<ServerFrame>((resolve, reject) => {
+    new Promise<ServerFrame & Record<string, unknown>>((resolve, reject) => {
       const queued = received.shift();
 
-      if (queued) return resolve(queued);
+      if (queued) return resolve(queued as ServerFrame & Record<string, unknown>);
       const timer = setTimeout(() => reject(new Error("no frame came in time")), WAIT_MS);
 
       waiting = (frame) => {
         clearTimeout(timer);
         waiting = undefined;
-        resolve(frame);
+        resolve(frame as ServerFrame & Record<string, unknown>);
       };
     });
 

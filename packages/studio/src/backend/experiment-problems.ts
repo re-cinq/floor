@@ -35,5 +35,5 @@ function shapeOf(view: CollectionView): CollectionShape {
 function stationsOf(nodes: NodeView[]) {
   const stationNodes = nodes.filter((node) => node.kind);
 
-  return Object.fromEntries(stationNodes.map((node) => [node.id, { kind: node.kind, needs: node.needs.map(({ name, optional }) => ({ name, optional })) }]));
+  return Object.fromEntries(stationNodes.map((node) => [node.id, { kind: node.kind, outcomes: node.outcomes, needs: node.needs.map(({ name, optional }) => ({ name, optional })) }]));
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { collectionView } from "../../../src/backend/collection-view";
 import type { ExperimentResults as Results } from "@protocol";
@@ -9,6 +9,7 @@ import { EXPERIMENTS_COLLECTION } from "./experiments-acceptance.fixtures";
 
 const COLLECTION = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
 const OLDER: Results = { current: "v2", shown: "v1", versions: [{ version: "v1", cells: 0, latest_at: "2026-12-12T00:00:00.000Z" }], cells: [] };
+const CELL = { task: "t-1", arm: "claude-haiku-5-5", permission: "acceptEdits" as const, fingerprint: { station_version: "v1", prompt_sha256: "", model: "", cli_version: "", start_sha: "" }, produced: [], exit_code: 0, wall_ms: 1000, started_at: "2026-12-12T00:00:00.000Z" };
 
 afterEach(() => window.history.replaceState(null, "", "#"));
 
@@ -61,5 +62,42 @@ describe("ExperimentResults", () => {
       before: "These results are for an older version of draft. The station has changed since.",
       after: "These results are for an older version of review. The station has changed since.",
     });
+  });
+
+  it("says in Files why a cell could not be scored, and in Outcome why a cell ended in an error", async () => {
+    render(
+      resultsOn(
+        studioOf({
+          experimentResults: () =>
+            Promise.resolve({
+              ...OLDER,
+              cells: [
+                { ...CELL, replicate: 1, state: "done", outcome: "success", score_error: "not a git repository" },
+                { ...CELL, replicate: 2, state: "error", reason: "rate limit" },
+              ],
+            }),
+          readExperiment: () => Promise.resolve({ experiment: { station: "draft" } }),
+        }),
+      ),
+    );
+    const rows = (await screen.findAllByRole("row")).slice(1);
+
+    expect(rows.map((row) => within(row).getAllByRole("cell").map(({ textContent }) => textContent))).toEqual([
+      ["t-1", "claude-haiku-5-5", "1", "success", "not scored: not a git repository", "not stated", "1.0s"],
+      ["t-1", "claude-haiku-5-5", "2", "error: rate limit", "–", "not stated", "1.0s"],
+    ]);
+  });
+
+  it("says expected another outcome when the cell missed one its task no longer names", async () => {
+    render(
+      resultsOn(
+        studioOf({
+          experimentResults: () => Promise.resolve({ ...OLDER, cells: [{ ...CELL, replicate: 1, state: "done", outcome: "success", outcome_matches: false }] }),
+          readExperiment: () => Promise.resolve({ experiment: { station: "draft", tasks: [{ id: "t-1" }] } }),
+        }),
+      ),
+    );
+
+    expect((await screen.findByRole("cell", { name: /success/ })).textContent).toBe("success, expected another outcome");
   });
 });
