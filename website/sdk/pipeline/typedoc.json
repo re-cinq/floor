@@ -12,6 +12,8 @@
     "shape.d.ts:Spelling",
     "shape.d.ts:Named",
     "shape.d.ts:Archive",
-    "lint-directory.d.ts:LintOutput"
+    "command-output.d.ts:CommandOutput",
+    "experiment-summary.d.ts:Spread",
+    "experiment.d.ts:rankingSchema"
   ]
 }
