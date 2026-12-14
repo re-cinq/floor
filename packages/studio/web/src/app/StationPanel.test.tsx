@@ -60,10 +60,11 @@ describe("StationPanel experiments", () => {
     expect(screen.queryByRole("button", { name: /^(Experiments|New experiment)/ })).toBeNull();
   });
 
-  it("shows the reason in an alert when the experiment list is refused", () => {
-    render(<StationPanel node={draftNode} experiments={experimentsOf([], "experiments unreadable")} />);
+  it("shows the reason experiments unreadable in an alert at the top of the Station panel when the experiment list is refused", () => {
+    const { container } = render(<StationPanel node={draftNode} experiments={experimentsOf([], "experiments unreadable")} />);
+    const first = container.firstElementChild;
 
-    expect(screen.getByRole("alert").textContent).toBe("experiments unreadable");
+    expect({ role: first?.getAttribute("role"), text: first?.textContent }).toEqual({ role: "alert", text: "experiments unreadable" });
   });
 
   it("puts the Experiments button before the description in the Station panel", () => {
