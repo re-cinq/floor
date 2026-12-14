@@ -299,6 +299,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **The graph's tokens moved from Studio's theme into `graph-theme.css` in the graph package.** Studio's view and the SVG read one file. They are the lore family's values, because Studio always renders that family, so Studio's lore blocks no longer define them and Studio renders the same as before.
 
+**The graph has one look, the lore family's, and ships its font.** The stylesheet's rules gated on the lore family became its defaults, because Studio always renders that family and its computed styles did not change. IBM Plex Sans moved from Studio into the graph package, and every SVG embeds weights 400 to 700 as woff2, so it renders as Studio does in any viewer, at about 125 KB a file.
+
 **The SVG comes in a light and a dark form, chosen with `--color-scheme`.** One explicit file per scheme works in any viewer and pairs with `<picture>`. A single file that switched on `prefers-color-scheme` would follow the operating system and not a site's own theme setting.
 
 ## Agents on a developer's machine

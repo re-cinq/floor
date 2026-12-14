@@ -16,7 +16,7 @@ import { RunGraphView, type AssemblyLineDefinition } from "@re-cinq/floor-graph"
 
 `@re-cinq/floor-graph/svg` exports `lineSvgOf(definition, { width?, height? }, { colorScheme? })`, which resolves to the line as a standalone SVG string, and the `AssemblyLineDefinition` types. It draws what the view draws and imports no React, so React and react-dom are optional peers.
 
-`@re-cinq/floor-graph/graph-theme.css` holds the tokens the graph's stylesheet reads, light and dark, the look Studio shows. `colorScheme: "dark"` selects the dark block. Import it before your own theme. Every SVG embeds it with `run-graph.module.css`.
+`@re-cinq/floor-graph/graph-theme.css` holds the tokens the graph's stylesheet reads, light and dark, the look Studio shows. `colorScheme: "dark"` selects the dark block. Import it before your own theme. Every SVG embeds it with `run-graph.module.css`. `@re-cinq/floor-graph/graph-fonts.css` holds IBM Plex Sans, so import it with `graph-theme.css`. Every SVG embeds weights 400 to 700 of it, so it renders in Studio's font in any viewer.
 
 ## Controls
 

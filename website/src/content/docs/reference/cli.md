@@ -17,7 +17,7 @@ sidebar:
 | `import <file>...` | Pipeline files | Puts each file to the floor. The same file twice changes nothing |
 | `migrate <dir>` | A folder of `.yaml` files | Runs the files in the order of their names, each once. The floor remembers which ran |
 | `lint <dir>` | A [collection](/floor/specs/collection/) | Checks it against the collection rules. Needs no floor and no token |
-| `svg <file>` | A pipeline or collection line file | Draws its assembly line as an SVG, as Studio's graph view draws it. Needs no floor and no token. It does not lint the line |
+| `svg <file>` | A pipeline or collection line file | Draws its assembly line as an SVG, as Studio's graph view draws it, with its font embedded. Needs no floor and no token. It does not lint the line |
 | `apply <dir>` | A collection | Puts its agents, then each line with its stations. Puts nothing when a file is refused |
 
 ## Options

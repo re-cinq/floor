@@ -166,7 +166,7 @@ collection ok: 1 agents, 1 pipelines, 0 extensions
 
 ### svg
 
-`svg` draws the assembly line of a pipeline or collection line file as Studio's graph view draws it, with no floor and no token. Give `--width`, `--height` or both, in pixels. It draws the line and does not lint it, so run `lint` for the checks. `--color-scheme dark` draws the dark form, and `light` is the default.
+`svg` draws the assembly line of a pipeline or collection line file as Studio's graph view draws it, in Studio's embedded font, with no floor and no token. Give `--width`, `--height` or both, in pixels. It draws the line and does not lint it, so run `lint` for the checks. `--color-scheme dark` draws the dark form, and `light` is the default.
 
 ```
 floor-pipeline svg code-review/assembly-line.yaml --out code-review.svg --width 1200
