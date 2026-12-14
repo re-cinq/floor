@@ -43,3 +43,4 @@
 - [x] (non-fetched outcomes wired) Wire `fetchClusterCellOf` into `startClusterCellOf` (cluster-run.ts): rewrite `cell.json` for the non-fetched outcomes, then score with the subject repo replaced by the mirror (`<root>/<id>/subject.git`) in the experiment passed to the scorers and judge.
 
 - [x] For a fetched branch in `fetchedOf` (cluster-run.ts): score with the subject repo replaced by the mirror, run acceptance and judge, delete the remote branch (`cleanup_error` on failure), then the late retry in `scoreLeftOvers`.
+- [x] Late scoring (`rescoreLater`) skips cluster cells, so a refused or failed-fetch branch is never scored from a stale checkout (test-gaps item 1).

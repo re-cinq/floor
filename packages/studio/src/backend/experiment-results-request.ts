@@ -99,7 +99,7 @@ function scoreBranchLater(context: StudioContext, { experiment, version, cell }:
   scoreClusterCellLater(context, { experiment, version, task, arm: cell.arm, replicate: cell.replicate }, cell, push);
 }
 
-/** Queues the scorers again for a done cell of a subject with checks whose `checks.json` is missing while its checkout is still there. */
+/** Queues the scorers again for a done cell of a local experiment (a cluster cell is scored from its branch, by `scoreClusterCellLater`) of a subject with checks whose `checks.json` is missing while its checkout is still there. */
 function rescoreLater(cell: CellResult, place: ExperimentPlace & { version: string; resultFolder: string }, onScored: () => void): void {
   const { experiment, root, version, resultFolder } = place;
   const task = experiment.tasks.find(({ id }) => id === cell.task);
@@ -107,7 +107,7 @@ function rescoreLater(cell: CellResult, place: ExperimentPlace & { version: stri
   const { checks } = experiment.subject;
   const lacksChecks = checks.length > 0 && !existsSync(join(resultFolder, "checks.json")) && existsSync(checkout);
 
-  if (cell.state !== "done" || task === undefined || !lacksChecks) return;
+  if (experiment.runs_on !== "local" || cell.state !== "done" || task === undefined || !lacksChecks) return;
   scoreCellLater(scoreInputOf(place, { task, checkout, resultFolder }), onScored);
 }
 
