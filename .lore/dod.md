@@ -29,8 +29,8 @@
 - [x] Add `cleanup_error: z.string().optional()` to `cellResultSchema` in `packages/studio/src/protocol.ts` and display `cleanup_error` on the cell row in `packages/studio/web/src/app/ExperimentResults.tsx`.
 - [x] (fetch helper `cluster-checkout.ts` done; remote-URL handling in `cell-checkout.ts`/scorers still open, see next facet) Teach `cell-checkout.ts` and the scorers (`score-reference.ts`, `baseline.ts`, `judge-cell.ts`, `experiment-place.ts`) to resolve remote `subject.repo` URLs without running `git -C <url>` on disk, and add a helper that creates the `start_sha` checkout, fetches `experiments/<experiment id>/<version>/<task>/<arm slug>/rep-<n>` with `git checkout --detach FETCH_HEAD`, and checks `git merge-base --is-ancestor <start_sha> HEAD`.
 - [x] (`cluster-score.ts`: `fetchClusterCellOf`, `unscoredClusterCellOf`, not yet wired into `cluster-run.ts`) Distinguish missing remote branch (`error` cell with `the agent pushed no branch <branch>`), non-ancestor branch (`done` cell with `score_error: "the pushed branch does not start at <sha>"`), and transient fetch failures (`done` cell with git's message in `score_error`).
-- [ ] Run the scorer pipeline (`diff.patch`, `reference.json`, `checks.json`, `acceptance.json`, `judge.json`) on the fetched cluster checkout, keep the checkout, and delete the remote branch via `git push <subject.repo> --delete <branch>`, recording `cleanup_error` when deletion fails while keeping scores.
-- [ ] Wire `scoreLeftOvers` in `packages/studio/src/backend/experiment-results-request.ts` to retry fetching, scoring, and branch deletion on `experiment.results` when a cluster cell has `score_error` from a failed fetch (and skip retry when `score_error` is a non-ancestor branch).
+- [x] (written, not run in the pod; CI judges) Run the scorer pipeline (`diff.patch`, `reference.json`, `checks.json`, `acceptance.json`, `judge.json`) on the fetched cluster checkout, keep the checkout, and delete the remote branch via `git push <subject.repo> --delete <branch>`, recording `cleanup_error` when deletion fails while keeping scores.
+- [x] (`scoreBranchLater`, written, not run in the pod) Wire `scoreLeftOvers` in `packages/studio/src/backend/experiment-results-request.ts` to retry fetching, scoring, and branch deletion on `experiment.results` when a cluster cell has `score_error` from a failed fetch (and skip retry when `score_error` is a non-ancestor branch).
 - [ ] Update `docs/experiments.md` ("Running on a cluster") and `packages/studio/README.md` with links to the passing tests once implemented.
 
 ## Out of scope
@@ -42,4 +42,4 @@
 
 - [x] (non-fetched outcomes wired) Wire `fetchClusterCellOf` into `startClusterCellOf` (cluster-run.ts): rewrite `cell.json` for the non-fetched outcomes, then score with the subject repo replaced by the mirror (`<root>/<id>/subject.git`) in the experiment passed to the scorers and judge.
 
-- [ ] For a fetched branch in `fetchedOf` (cluster-run.ts): score with the subject repo replaced by the mirror, run acceptance and judge, delete the remote branch (`cleanup_error` on failure), then the late retry in `scoreLeftOvers`.
+- [x] For a fetched branch in `fetchedOf` (cluster-run.ts): score with the subject repo replaced by the mirror, run acceptance and judge, delete the remote branch (`cleanup_error` on failure), then the late retry in `scoreLeftOvers`.

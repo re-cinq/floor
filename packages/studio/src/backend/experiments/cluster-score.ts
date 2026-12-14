@@ -33,9 +33,14 @@ export async function fetchClusterCellOf(input: ClusterFetchInput): Promise<{ ch
   }
 }
 
+/** The bare repository of the experiment that holds the subject's commits the scorers read. */
+export function mirrorFolderOf(root: string, experiment: string): string {
+  return join(root, experiment, "subject.git");
+}
+
 /** The subject repository's commits the scorers need, in a bare repository of the experiment, so they run `git -C` on a folder whatever `repo` is. */
 async function mirrorOf({ root, experiment, repo, startSha, referenceShas, env }: ClusterFetchInput): Promise<string> {
-  const folder = join(root, experiment, "subject.git");
+  const folder = mirrorFolderOf(root, experiment);
 
   await mkdir(folder, { recursive: true });
   await run("git", ["init", "--bare", "-q", folder], { env });

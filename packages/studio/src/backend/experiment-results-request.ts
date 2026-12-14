@@ -8,6 +8,7 @@ import { readStoredExperiment } from "./experiment-file.js";
 import { parsedExperiment } from "./experiment-problems.js";
 import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
 import { scoreCellLater } from "./experiments/score-cell.js";
+import { scoreClusterCellLater } from "./experiments/cluster-run.js";
 import { judgeLater } from "./experiment-judge-request.js";
 import { experimentPlaceOf, scoreInputOf, type ExperimentPlace } from "./experiments/experiment-place.js";
 import { storedJudgeOf } from "./experiments/judge-cell.js";
@@ -86,7 +87,16 @@ function scoreLeftOvers(context: StudioContext, experiment: Experiment, { versio
     scoreLater(cell, { ...place, resultFolder }, (score) => push({ ...cell, ...score }));
     rescoreLater(cell, { ...place, resultFolder }, () => push({ ...cell, ...storedAcceptanceScoreOf(resultFolder), ...storedChecksOf(resultFolder) }));
     judgeLater(context, { experiment, cell, version }, push);
+    scoreBranchLater(context, { experiment, version, cell }, push);
   }
+}
+
+/** Fetches and scores again the branch of a cluster cell whose fetch failed. */
+function scoreBranchLater(context: StudioContext, { experiment, version, cell }: { experiment: Experiment; version: string; cell: CellResult }, push: (cell: CellResult) => void): void {
+  const task = experiment.tasks.find(({ id }) => id === cell.task);
+
+  if (task === undefined) return;
+  scoreClusterCellLater(context, { experiment, version, task, arm: cell.arm, replicate: cell.replicate }, cell, push);
 }
 
 /** Queues the scorers again for a done cell of a subject with checks whose `checks.json` is missing while its checkout is still there. */
