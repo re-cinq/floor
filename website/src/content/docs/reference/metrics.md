@@ -49,7 +49,7 @@ The api serves its metrics at `GET /metrics` in the Prometheus text format (`tex
 
 ## Reading the numbers
 
-Every number is a fresh query against the database at scrape time, so each api replica answers the same. A metric ending in `_total` is a gauge that counts the rows still stored, not a counter. When old runs are pruned it goes down, and Prometheus reads that as a reset. The histograms are counted from the same rows on each scrape and behave the same way.
+Each api pod reads the numbers from the database at most once a minute and answers every scrape in that time from them, so two replicas can differ by up to a minute. `floor_metrics_age_seconds` says how many seconds old the numbers are at this scrape; `floor_loop_holds_lease` is read at each scrape. A metric ending in `_total` is a gauge that counts the rows still stored, not a counter. When old runs are pruned it goes down, and Prometheus reads that as a reset. The histograms are counted from the same rows on each scrape and behave the same way.
 
 ## Missing a metric?
 
