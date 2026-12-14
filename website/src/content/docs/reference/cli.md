@@ -17,7 +17,7 @@ sidebar:
 | `import <file>...` | Pipeline files | Puts each file to the floor. The same file twice changes nothing |
 | `migrate <dir>` | A folder of `.yaml` files | Runs the files in the order of their names, each once. The floor remembers which ran |
 | `lint <dir>` | A [collection](/floor/specs/collection/) | Checks it against the collection rules. Needs no floor and no token |
-| `svg <file>` | A pipeline or collection line file | Draws its assembly line as an SVG, as Studio's graph view draws it, with its font embedded. Needs no floor and no token. It does not lint the line |
+| `svg <file>` | A pipeline or collection line file | Draws its assembly line as an SVG, as Studio's graph view draws it. Needs no floor and no token. [How it draws](/floor/reference/svg/) |
 | `apply <dir>` | A collection | Puts its agents, then each line with its stations. Puts nothing when a file is refused |
 
 ## Options
@@ -50,7 +50,7 @@ sidebar:
 | Code | Meaning |
 | --- | --- |
 | `0` | Done |
-| `1` | A file was refused, the floor refused a call, a line does not exist, or an argument is missing. For `svg`: the file cannot be read, is not a pipeline file, holds no line or names no entry or exit, a size is not a number above 0, `--color-scheme` is not `light` or `dark`, or the file cannot be written |
+| `1` | A file was refused, the floor refused a call, a line does not exist, or an argument is missing. For `svg`: a flag value is invalid, the file cannot be read or drawn, or the write fails. It prints the reason and writes nothing |
 | `2` | `svg` was called with no file, no `--out`, no size, or two files. It prints the usage |
 
 ## Examples
@@ -120,4 +120,4 @@ A README shows both files with `<picture>`:
 </picture>
 ```
 
-With only `--width`, the layout cuts its bands to read in that width and the height follows the drawing. With only `--height`, the default layout is scaled to that height. With both, the layout aims at that shape and the drawing is centred in exactly that box.
+The sizes and the color schemes are explained in [How floor-pipeline svg draws a line](/floor/reference/svg/).
