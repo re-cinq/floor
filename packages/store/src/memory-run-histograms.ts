@@ -34,8 +34,9 @@ export function visitDurations(runs: Run[], visits: StoredVisit[]): HistogramSer
   return histogramOf(finished, VISIT_LABELS, VISIT_DURATION_BOUNDS);
 }
 
-export function claimLatencies(events: FloorEvent[]): HistogramSeries[] {
-  const acked = events.flatMap((event) => (event.claimedAt && event.ackedAt ? [{ labels: {}, seconds: secondsBetween(event.availableAt, event.claimedAt) }] : []));
+export function claimLatencies(events: FloorEvent[], now: Date): HistogramSeries[] {
+  const since = now.getTime() - CLAIM_WINDOW_MS;
+  const acked = events.flatMap((event) => (event.claimedAt && event.ackedAt && event.claimedAt.getTime() > since ? [{ labels: {}, seconds: secondsBetween(event.availableAt, event.claimedAt) }] : []));
 
   return histogramOf(acked, [], CLAIM_LATENCY_BOUNDS);
 }
