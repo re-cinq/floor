@@ -137,14 +137,14 @@ async function fetchedBranchOf(context: StudioContext, place: ClusterCellPlace) 
 async function scoredBranchOf(context: StudioContext, place: ClusterCellPlace, result: CellResult, { checkout, root, env, branch, repo }: FetchedBranch): Promise<CellResult> {
   const { experiment, resultFolder } = place;
   const mirrored: Experiment = { ...experiment, subject: { ...experiment.subject, repo: mirrorFolderOf(root, experiment.id) } };
-  const cells = await scoredFetchedOf(context, { ...place, experiment: mirrored }, result, checkout);
+  const cells = await scoredCheckoutOf(context, { ...place, experiment: mirrored }, result, checkout);
   const cleanup = await deletedBranchOf(repo, branch, env);
 
   return cleanup === undefined ? cells.judged : keptWithCleanupError(resultFolder, cells, cleanup);
 }
 
 /** The fetched cell with the scores of a local one: reference, checks, acceptance and judge; `cell.json` has the reference. */
-async function scoredFetchedOf(context: StudioContext, place: ClusterCellPlace, result: CellResult, checkout: string): Promise<{ scored: CellResult; judged: CellResult }> {
+async function scoredCheckoutOf(context: StudioContext, place: ClusterCellPlace, result: CellResult, checkout: string): Promise<{ scored: CellResult; judged: CellResult }> {
   const { experiment, task, version, resultFolder } = place;
   const { reference, scoreError } = await scoreCell(scoreInputOf(experimentPlaceOf(context, experiment), { task, checkout, resultFolder }));
   const clean = { ...result };
