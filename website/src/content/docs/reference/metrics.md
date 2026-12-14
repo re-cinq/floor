@@ -15,8 +15,10 @@ The api serves its metrics at `GET /metrics` in the Prometheus text format (`tex
 | `floor_runs_open` | | Runs not finished yet |
 | `floor_runs_settled_total` | `outcome` | Settled runs |
 | `floor_runs_started_total` | `line_id`, `repo` | Every run ever started |
-| `floor_runs_settled_by_line_total` | `line_id`, `outcome` | Settled runs per assembly line |
-| `floor_run_duration_seconds` | `line_id`, `outcome` | Histogram of `finished_at - created_at` over settled runs |
+| `floor_runs_settled_by_line_total` | `line_id`, `pipeline_version`, `outcome` | Settled runs per assembly line |
+| `floor_run_duration_seconds` | `line_id`, `pipeline_version`, `outcome` | Histogram of `finished_at - created_at` over settled runs |
+
+`pipeline_version` is the first 12 hex characters of the hash of the line as the run started, so values before and after a change of the line compare.
 
 ## Visits
 
@@ -36,8 +38,8 @@ The api serves its metrics at `GET /metrics` in the Prometheus text format (`tex
 
 | Metric | Labels | What it counts |
 | --- | --- | --- |
-| `floor_cost_usd_total` | `line_id`, `node_id`, `model`, `repo` | Model spend in US dollars, the same rollup as `GET /costs` |
-| `floor_tokens_total` | `line_id`, `node_id`, `model`, `repo`, `kind` | Tokens. `kind` is `in`, `cache_read` for the part of `in` read from the cache, or `out` |
+| `floor_cost_usd_total` | `line_id`, `pipeline_version`, `node_id`, `model`, `repo` | Model spend in US dollars, the same rollup as `GET /costs` |
+| `floor_tokens_total` | `line_id`, `pipeline_version`, `node_id`, `model`, `repo`, `kind` | Tokens. `kind` is `in`, `cache_read` for the part of `in` read from the cache, or `out` |
 | `floor_visits_missing_cost` | `line_id` | Agent visits that called a model and stated no price |
 
 ## Events and the loop
