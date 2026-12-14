@@ -157,7 +157,7 @@ function inspectScore(scoreSection: HTMLElement) {
 }
 
 function inspectSpreadAndTasks(sections: ChartSections) {
-  const chartImgs = Object.values(sections).flatMap((section) => Array.from(section.querySelectorAll('[role="img"]')));
+  const chartImgs = [sections.cost, sections.time, sections.score, sections.spread, sections.tasks].flatMap((section) => Array.from(section.querySelectorAll('[role="img"]')));
   const spreadSvgs = svgListOf(sections.spread);
   const timeStripSvg = spreadSvgs[0] as SVGElement;
   const costStripSvg = spreadSvgs.at(1);
@@ -252,7 +252,7 @@ function directXAttrOf(mark: Element): string | null {
 function barSegmentsForArm(svg: Element, arm: string): Element[] {
   const titles = Array.from(svg.querySelectorAll("title")).filter((title) => title.textContent.includes(arm));
 
-  return titles.flatMap((title) => {
+  return titles.flatMap((title): Element[] => {
     const parent = title.parentElement;
 
     if (!parent) return [];
