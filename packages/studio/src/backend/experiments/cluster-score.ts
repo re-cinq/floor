@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -54,4 +55,16 @@ export function unscoredClusterCellOf(cell: CellResult, pushed: Exclude<PushedBr
   }
 
   return { ...cell, score_error: pushed.kind === "not-descended" ? `the pushed branch does not start at ${startSha}` : pushed.message };
+}
+
+/** `unscoredClusterCellOf`, written to `cell.json` beside the transcript; a fetched branch leaves the cell and its folder as they are. */
+export function storedUnscoredClusterCellOf(folder: string, cell: CellResult, pushed: PushedBranch, place: { startSha: string; branch: string }): CellResult {
+  if (pushed.kind === "fetched") return cell;
+  const result = unscoredClusterCellOf(cell, pushed, place);
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "cell.json.tmp"), JSON.stringify(result, null, 2));
+  renameSync(join(folder, "cell.json.tmp"), join(folder, "cell.json"));
+
+  return result;
 }

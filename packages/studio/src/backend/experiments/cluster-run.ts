@@ -11,6 +11,9 @@ import type { StudioContext } from "../requests.js";
 import { startClusterCell, writeClusterError, type ClusterCellStart, type StartedClusterCell } from "./cluster-cell.js";
 import { clusterLineIdOf } from "./cluster-names.js";
 import { clusterOverlayOf } from "./cluster-overlay.js";
+import { fetchClusterCellOf, storedUnscoredClusterCellOf } from "./cluster-score.js";
+import { experimentPlaceOf } from "./experiment-place.js";
+import { homeExpanded } from "../expand-home.js";
 
 const STUDIO = "studio";
 
@@ -30,9 +33,11 @@ export async function startClusterCellOf(context: StudioContext, cell: PlannedCe
     const started = await startClusterCell(start);
 
     return { ...started, stored: started.stored.then(async (result) => {
-      if (result) await pushed(context, cell, result);
+      const settled = result?.state === "done" ? await fetchedOf(context, cell, result) : result;
 
-      return result;
+      if (settled) await pushed(context, cell, settled);
+
+      return settled;
     }) };
   } catch (cause) {
     const reason = `floor ${runsOn.floor} did not start ${cell.name}: ${cause instanceof Error ? cause.message : String(cause)}`;
@@ -40,6 +45,30 @@ export async function startClusterCellOf(context: StudioContext, cell: PlannedCe
 
     return { run: "", cancel: async () => undefined, stored: pushed(context, cell, result).then(() => result) };
   }
+}
+
+/** A done cell once the branch its agent pushed is fetched into its checkout; a branch that is missing, does not start at `start_sha` or could not be fetched is written to `cell.json` as the cell. */
+async function fetchedOf(context: StudioContext, cell: PlannedCell, result: CellResult): Promise<CellResult> {
+  const { experiment, task, version, arm, replicate } = cell;
+  const { root, env } = experimentPlaceOf(context, experiment);
+  const branch = cellBranchOf(cell);
+  const startSha = task.start_sha;
+  const { pushed: outcome } = await fetchClusterCellOf({
+    root,
+    experiment: experiment.id,
+    version,
+    task: task.id,
+    arm: armKeyOf(arm),
+    replicate,
+    startSha,
+    referenceShas: task.reference_sha === undefined ? [] : [task.reference_sha],
+    repo: homeExpanded(experiment.subject.repo),
+    setup: experiment.subject.setup,
+    env,
+    branch,
+  });
+
+  return storedUnscoredClusterCellOf(cell.resultFolder, result, outcome, { startSha, branch });
 }
 
 async function pushed(context: StudioContext, { experiment }: PlannedCell, result: CellResult): Promise<void> {

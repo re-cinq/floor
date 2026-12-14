@@ -40,4 +40,6 @@
 - Updating `docs/experiments.md` or `packages/studio/README.md` before the implementation passes.
 
 
-- [ ] Wire `fetchClusterCellOf` into `startClusterCellOf` (cluster-run.ts): rewrite `cell.json` for the non-fetched outcomes, then score with the subject repo replaced by the mirror (`<root>/<id>/subject.git`) in the experiment passed to the scorers and judge.
+- [x] (non-fetched outcomes wired) Wire `fetchClusterCellOf` into `startClusterCellOf` (cluster-run.ts): rewrite `cell.json` for the non-fetched outcomes, then score with the subject repo replaced by the mirror (`<root>/<id>/subject.git`) in the experiment passed to the scorers and judge.
+
+- [ ] For a fetched branch in `fetchedOf` (cluster-run.ts): score with the subject repo replaced by the mirror, run acceptance and judge, delete the remote branch (`cleanup_error` on failure), then the late retry in `scoreLeftOvers`.

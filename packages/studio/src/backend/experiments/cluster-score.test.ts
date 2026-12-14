@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CellResult } from "../../protocol.js";
 import { cellCheckoutFolderOf } from "./cell-checkout.js";
-import { fetchClusterCellOf, unscoredClusterCellOf } from "./cluster-score.js";
+import { fetchClusterCellOf, storedUnscoredClusterCellOf, unscoredClusterCellOf } from "./cluster-score.js";
 
 const scratches: string[] = [];
 const AUTHOR = ["-c", "user.name=Author", "-c", "user.email=author@example.com"];
@@ -64,6 +64,30 @@ describe("fetchClusterCellOf", () => {
       noBranch: { ...DONE, outcome: undefined, state: "error", reason: `the agent pushed no branch ${BRANCH}` },
       unrelated: { ...DONE, score_error: `the pushed branch does not start at ${startSha}` },
       transient: { ...DONE, score_error: "fatal: nope" },
+    });
+  });
+});
+
+describe("storedUnscoredClusterCellOf", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#running-on-a-cluster
+  it("rewrites cell.json for a branch that was not fetched and leaves a fetched one alone", () => {
+    const folder = scratch("studio-cluster-cell-");
+    const place = { startSha: "abc", branch: BRANCH };
+    const read = () => JSON.parse(readFileSync(join(folder, "cell.json"), "utf8")) as CellResult;
+    const fetched = storedUnscoredClusterCellOf(folder, DONE, { kind: "fetched" }, place);
+    const exists = existsSync(join(folder, "cell.json"));
+    const unrelated = storedUnscoredClusterCellOf(folder, DONE, { kind: "not-descended" }, place);
+    const afterUnrelated = read();
+    const missing = storedUnscoredClusterCellOf(folder, DONE, { kind: "missing" }, place);
+
+    expect({ fetched, exists, unrelated: afterUnrelated, returned: unrelated, missing: read().reason, missingState: missing.state }).toEqual({
+      fetched: DONE,
+      exists: false,
+      unrelated: { ...DONE, score_error: "the pushed branch does not start at abc" },
+      returned: { ...DONE, score_error: "the pushed branch does not start at abc" },
+      missing: `the agent pushed no branch ${BRANCH}`,
+      missingState: "error",
     });
   });
 });
