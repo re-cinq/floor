@@ -51,19 +51,23 @@ export function doublingBounds(first: number, steps: number): number[] {
   return [...Array(steps).keys()].map((step) => first * 2 ** step);
 }
 
-const MINUTE_SECONDS = 60;
 const RUN_BUCKETS = 8;
 const SHORTEST_VISIT_SECONDS = 10;
 const VISIT_BUCKETS = 9;
 const QUICKEST_CLAIM_SECONDS = 0.1;
 const CLAIM_BUCKETS = 10;
 
+const MINUTE_SECONDS = 60;
+
 export const RUN_DURATION_BOUNDS = doublingBounds(MINUTE_SECONDS, RUN_BUCKETS);
 export const VISIT_DURATION_BOUNDS = doublingBounds(SHORTEST_VISIT_SECONDS, VISIT_BUCKETS);
 export const CLAIM_LATENCY_BOUNDS = doublingBounds(QUICKEST_CLAIM_SECONDS, CLAIM_BUCKETS);
 
+/** The claim-latency histogram covers events claimed within this window, so a scrape reads an index range, not the table. */
+export const CLAIM_WINDOW_MS = 3_600_000;
+
 export async function runMetricsSnapshot(client: Queryable, now: Date): Promise<RunMetrics> {
-  const [counts, series] = await Promise.all([countSnapshot(client, now), seriesSnapshot(client)]);
+  const [counts, series] = await Promise.all([countSnapshot(client, now), seriesSnapshot(client, now)]);
 
   return { ...counts, ...series };
 }
@@ -83,7 +87,7 @@ async function countSnapshot(client: Queryable, now: Date): Promise<CountSnapsho
 
 type SeriesSnapshot = Omit<RunMetrics, keyof CountSnapshot>;
 
-async function seriesSnapshot(client: Queryable): Promise<SeriesSnapshot> {
+async function seriesSnapshot(client: Queryable, now: Date): Promise<SeriesSnapshot> {
   const [runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, visitModelEscalations, claimLatencies, costs, missingCost] = await Promise.all([
     countSeries(client, `select line_id, coalesce(repo, '') as repo, count(*)::text as count from assembly_runs group by line_id, repo order by line_id collate "C", repo collate "C"`, ["line_id", "repo"]),
     countSeries(client, `select line_id, outcome, count(*)::text as count from assembly_runs where outcome is not null group by line_id, outcome order by line_id collate "C", outcome collate "C"`, ["line_id", "outcome"]),
@@ -93,7 +97,7 @@ async function seriesSnapshot(client: Queryable): Promise<SeriesSnapshot> {
     histogram(client, FINISHED_VISITS, ["line_id", "node_id", "outcome"], VISIT_DURATION_BOUNDS),
     countSeries(client, REVISITS, ["line_id", "node_id"]),
     countSeries(client, MODEL_ESCALATIONS, ESCALATION_LABELS),
-    histogram(client, ACKED_EVENTS, [], CLAIM_LATENCY_BOUNDS),
+    histogram(client, { sql: ACKED_EVENTS, params: [new Date(now.getTime() - CLAIM_WINDOW_MS)] }, [], CLAIM_LATENCY_BOUNDS),
     costSeries(client),
     missingCostByLine(client),
   ]);
@@ -148,7 +152,7 @@ const MODEL_ESCALATIONS = `select line_id, node_id, from_model, to_model, count(
   group by line_id, node_id, from_model, to_model order by ${byCodePoint(ESCALATION_LABELS)}`;
 
 const ACKED_EVENTS = `select extract(epoch from claimed_at - not_before)::float8 as seconds
-  from events where acked_at is not null and claimed_at is not null`;
+  from events where acked_at is not null and claimed_at is not null and claimed_at > $3`;
 
 async function settledRunCounts(client: Queryable): Promise<OutcomeCount[]> {
   const { rows } = await client.query<{ outcome: string; count: string }>(
@@ -179,17 +183,24 @@ export interface HistogramRow extends Record<string, string | number> {
   sum: number;
 }
 
+/** A sample's select, with the parameters it binds after the histogram's own two. */
+export interface SampleQuery {
+  sql: string;
+  params: unknown[];
+}
+
 // One pass over the sample: each row's bucket comes from width_bucket over the negated bounds in reverse, which counts the bounds at or above the value, so `seconds <= bound` holds as Prometheus's `le` means it. Joining every row to every bound made a scrape read the sample once per bound.
-export async function histogram(client: Queryable, sample: string, labelNames: string[], bounds: number[]): Promise<HistogramSeries[]> {
+export async function histogram(client: Queryable, sample: string | SampleQuery, labelNames: string[], bounds: number[]): Promise<HistogramSeries[]> {
+  const { sql, params } = typeof sample === "string" ? { sql: sample, params: [] } : sample;
   const labels = labelNames.length ? `${labelNames.join(", ")},` : "";
   const grouping = labelNames.length ? `${labelNames.join(", ")}, bucket` : "bucket";
   const ordering = [byCodePoint(labelNames), "bucket"].filter(Boolean).join(", ");
   const { rows } = await client.query<HistogramRow>(
-    `with sample as (${sample})
+    `with sample as (${sql})
      select ${labels} ($1::int - width_bucket(-seconds, $2::float8[])) as bucket, count(*)::text as count, sum(seconds)::float8 as sum
        from sample
       group by ${grouping} order by ${ordering}`,
-    [bounds.length, bounds.map((bound) => -bound).reverse()],
+    [bounds.length, bounds.map((bound) => -bound).reverse(), ...params],
   );
 
   return foldHistogramRows(rows, labelNames, bounds);

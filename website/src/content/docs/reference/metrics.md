@@ -44,7 +44,7 @@ The api serves its metrics at `GET /metrics` in the Prometheus text format (`tex
 | --- | --- | --- |
 | `floor_events_queue_depth` | | Events not yet acked, dead or dropped |
 | `floor_events_dead_total` | | Dead events |
-| `floor_events_claim_latency_seconds` | | Histogram of `claimed_at - not_before` over acked events |
+| `floor_events_claim_latency_seconds` | | Histogram of `claimed_at - not_before` over events claimed and acked in the last hour |
 | `floor_loop_holds_lease` | | 1 if this replica runs the floor's loop, else 0 |
 
 ## Reading the numbers

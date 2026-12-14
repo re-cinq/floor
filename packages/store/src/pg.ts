@@ -8,8 +8,11 @@ import { withAdvisoryLock } from "./lease.js";
 
 export type { Pool as PgPool, PoolClient } from "pg";
 
+// Server-side cap, no longer than the caller's own 30 s request timeout, so an abandoned query stops on the database.
+const DEFAULT_STATEMENT_TIMEOUT_MS = 30_000;
+
 export function createPool(connectionString: string, options: postgres.PoolConfig = {}): postgres.Pool {
-  return new postgres.Pool({ ...options, connectionString });
+  return new postgres.Pool({ statement_timeout: DEFAULT_STATEMENT_TIMEOUT_MS, ...options, connectionString });
 }
 
 // Distinct from the floor lease key and the test lease key, so migrating never waits on a floor.
