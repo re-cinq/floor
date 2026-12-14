@@ -95,6 +95,8 @@ function visitLines(runs: RunMetrics): string[] {
     countLines("floor_loop_backs_total", "Station runs that looped back to a station already run, by line, the station left and the station entered, as of this scrape.", runs.loopBacks),
     countLines("floor_loop_limit_hits_total", "Runs that settled as iteration_max, by line and the station of their last finished visit, as of this scrape.", runs.loopLimitHits),
     escalationLines(runs.visitModelEscalations),
+    histogramLines("floor_human_wait_seconds", "Seconds a human gate waited for its answer, by line and station (cancelled visits left out).", runs.humanWaits),
+    countLines("floor_human_verdicts_total", "Answers given at human gates, by line, station and the outcome reported (cancelled visits left out), as of this scrape.", runs.humanVerdicts),
   ];
 }
 
