@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { setupTestServer } from "../test-server.js";
-import { SERVICE_STATION, WORK_LINE, tickDispatcherUntilIdle, workStarted } from "../test-fixtures.js";
+import { SERVICE_STATION, WORK_LINE, freshMetricsResponse, tickDispatcherUntilIdle, workStarted } from "../test-fixtures.js";
 
-const { server, deps, pool } = setupTestServer();
+const { server, deps, loop, pool } = setupTestServer();
 
 async function settledRunId(): Promise<string> {
   await deps().definitions.put("station", "work", SERVICE_STATION);
@@ -19,7 +19,7 @@ async function settledRunId(): Promise<string> {
 }
 
 async function metricsText(): Promise<string> {
-  const response = await server().inject({ method: "GET", url: "/metrics" });
+  const response = await freshMetricsResponse(deps(), () => loop().holdsLease());
 
   return response.payload;
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { freshMetricsResponse } from "../test-fixtures.js";
 import { setupTestServer } from "../test-server.js";
 import { JUDGE_LINE, judgeStation, visitAfterSink } from "./sink-fixtures.js";
 
 const floor = setupTestServer();
-const { server } = floor;
+const { deps, loop } = floor;
 
 const TIMEOUT_MINUTES = 20;
 const EXPECTED_DOUBLE_COUNT = 2;
@@ -17,7 +18,7 @@ interface MetricSample {
 }
 
 async function metricsText(): Promise<string> {
-  const response = await server().inject({ method: "GET", url: "/metrics" });
+  const response = await freshMetricsResponse(deps(), () => loop().holdsLease());
 
   expect(response.statusCode).toBe(200);
 

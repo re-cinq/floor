@@ -2,6 +2,7 @@
 import type { LineBody, StationBody } from "@floor/store";
 import type { Deps } from "./deps.js";
 import { Dispatcher } from "./engine/dispatcher.js";
+import { buildServer } from "./server.js";
 
 const MAX_DISPATCH_TICKS = 20;
 
@@ -33,4 +34,11 @@ export async function tickDispatcherUntilIdle(deps: Pick<Deps, "runs" | "events"
   for (let tick = 0; tick < MAX_DISPATCH_TICKS; tick++) {
     if ((await dispatcher.tick()) === 0) return;
   }
+}
+
+/** Scrapes /metrics through a new server, whose kept numbers are empty, so the scrape reads the store. */
+export async function freshMetricsResponse(deps: Deps, holdsLease: () => boolean): Promise<{ statusCode: number; payload: string }> {
+  const response = await (await buildServer(deps, holdsLease)).inject({ method: "GET", url: "/metrics" });
+
+  return { statusCode: response.statusCode, payload: response.payload };
 }

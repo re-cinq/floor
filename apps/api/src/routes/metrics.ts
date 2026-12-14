@@ -1,10 +1,12 @@
-// GET /metrics (website/src/content/docs/reference/metrics.md): unauthenticated, for Prometheus to scrape. Every number comes from a fresh query against the shared tables, never a per-process counter — two api replicas would each only see their own traffic.
+// GET /metrics (website/src/content/docs/reference/metrics.md): unauthenticated, for Prometheus to scrape. Every number comes from a query against the shared tables, never a per-process counter — two api replicas would each only see their own traffic. Each api pod keeps what it read for 60 s, so the numbers are read at most once a minute per pod and two replicas can differ by up to a minute; `floor_metrics_age_seconds` says how old they are.
 import type { Server } from "@hapi/hapi";
 import type { CostSeriesRow, CountSeries, HistogramSeries, MetricLabels, OutcomeCount, RunMetrics } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { sharedRead } from "./shared-read.js";
 
 const METRICS_CONTENT_TYPE = "text/plain; version=0.0.4";
+const SNAPSHOT_TTL_MS = 60_000;
+const MS_PER_SECOND = 1_000;
 
 export interface MetricsReadiness {
   holdsLease: () => boolean;
@@ -14,37 +16,62 @@ export interface MetricsSnapshot {
   runs: RunMetrics;
   eventsQueueDepth: number;
   eventsDeadTotal: number;
+}
+
+/** The kept snapshot with what is read or worked out at each scrape. */
+export interface MetricsPage extends MetricsSnapshot {
+  ageSeconds: number;
   holdsLease: boolean;
 }
 
+interface KeptSnapshot {
+  snapshot: MetricsSnapshot;
+  readAt: number;
+}
+
 export function registerMetricsRoutes(server: Server, deps: Deps, readiness: MetricsReadiness): void {
-  const snapshotOnce = sharedRead(() => metricsSnapshot(deps, readiness));
+  let kept: KeptSnapshot | null = null;
+  const readOnce = sharedRead(async () => {
+    const readAt = deps.now().getTime();
+    const snapshot = await metricsSnapshot(deps);
+
+    kept = { snapshot, readAt };
+  });
+
+  const keptSnapshot = async (): Promise<KeptSnapshot> => {
+    if (!kept || deps.now().getTime() - kept.readAt >= SNAPSHOT_TTL_MS) {
+      await readOnce();
+    }
+
+    return kept!;
+  };
 
   server.route({
     method: "GET",
     path: "/metrics",
     options: { auth: false },
     handler: async (request, toolkit) => {
-      const snapshot = await snapshotOnce();
+      const { snapshot, readAt } = await keptSnapshot();
+      const ageSeconds = Math.max(0, Math.floor((deps.now().getTime() - readAt) / MS_PER_SECOND));
 
-      return toolkit.response(renderMetrics(snapshot)).type(METRICS_CONTENT_TYPE);
+      return toolkit.response(renderMetrics({ ...snapshot, ageSeconds, holdsLease: readiness.holdsLease() })).type(METRICS_CONTENT_TYPE);
     },
   });
 }
 
-async function metricsSnapshot(deps: Deps, readiness: MetricsReadiness): Promise<MetricsSnapshot> {
+async function metricsSnapshot(deps: Deps): Promise<MetricsSnapshot> {
   const [runs, eventsQueueDepth, eventsDeadTotal] = await Promise.all([
     deps.runs.metrics(deps.now()),
     deps.events.claimableCount(),
     deps.events.deadCount(),
   ]);
 
-  return { runs, eventsQueueDepth, eventsDeadTotal, holdsLease: readiness.holdsLease() };
+  return { runs, eventsQueueDepth, eventsDeadTotal };
 }
 
 /** Prometheus text exposition format (`# HELP`, `# TYPE`, then `name{labels} value`): no in-process shape of our own to invent. */
-export function renderMetrics(snapshot: MetricsSnapshot): string {
-  return [...runLines(snapshot.runs), ...visitLines(snapshot.runs), ...costLines(snapshot.runs), ...busLines(snapshot)].join("");
+export function renderMetrics(page: MetricsPage): string {
+  return [...runLines(page.runs), ...visitLines(page.runs), ...costLines(page.runs), ...busLines(page), gaugeLines("floor_metrics_age_seconds", "Seconds old the numbers on this page are, as read from the database by this replica.", page.ageSeconds)].join("");
 }
 
 function runLines(runs: RunMetrics): string[] {
@@ -99,7 +126,7 @@ function costLabels(row: CostSeriesRow): MetricLabels {
   return { line_id: row.lineId, node_id: row.nodeId, model: row.model, repo: row.repo };
 }
 
-function busLines(snapshot: MetricsSnapshot): string[] {
+function busLines(snapshot: MetricsPage): string[] {
   return [
     gaugeLines("floor_events_queue_depth", "Events not yet acked, dead, or dropped.", snapshot.eventsQueueDepth),
     gaugeLines("floor_events_dead_total", "Events that gave up rather than being retried.", snapshot.eventsDeadTotal),
@@ -112,7 +139,7 @@ function gaugeLines(name: string, help: string, value: number): string {
   return `# HELP ${name} ${help}\n# TYPE ${name} gauge\n${name} ${value}\n`;
 }
 
-// A gauge snapshot of a total, not a monotonic counter: computed fresh from assembly_runs on every scrape, so it can drop as well as rise (website/src/content/docs/reference/metrics.md).
+// A gauge snapshot of a total, not a monotonic counter: computed from assembly_runs when this pod last read it, so it can drop as well as rise (website/src/content/docs/reference/metrics.md).
 function settledRunLines(counts: OutcomeCount[]): string {
   const samples = counts.map((count) => ({ labels: { outcome: count.outcome }, value: count.count }));
 
