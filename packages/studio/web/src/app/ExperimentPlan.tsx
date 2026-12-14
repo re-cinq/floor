@@ -19,12 +19,10 @@ interface ExperimentPlanProps {
   cells: ExperimentCells;
   run: ExperimentRun;
   unsaved?: boolean;
-  /** Whether the experiment runs on a cluster, which cannot run cells yet. */
-  onCluster?: boolean;
 }
 
 /** The cells an experiment would run, how many, the most it could cost, and what each one came to. */
-export default function ExperimentPlan({ studio, experimentId, cells, run, unsaved, onCluster }: ExperimentPlanProps) {
+export default function ExperimentPlan({ studio, experimentId, cells, run, unsaved }: ExperimentPlanProps) {
   const { plan, refusal } = useExperimentPlan(studio, experimentId);
   const [opened, setOpened] = useState<CellKey>();
 
@@ -36,7 +34,7 @@ export default function ExperimentPlan({ studio, experimentId, cells, run, unsav
     <div className={styles.editor}>
       <PlanSummary plan={plan} />
       <CheckTasks studio={studio} experimentId={experimentId} />
-      <PlannedCells plan={plan} cells={cells} run={run} locked={onCluster === true} onOpen={setOpened} />
+      <PlannedCells plan={plan} cells={cells} run={run} onOpen={setOpened} />
       {opened && <OpenedCell studio={studio} experimentId={experimentId} cells={cells} cell={opened} />}
     </div>
   );
@@ -89,7 +87,7 @@ function estimateOf({ waves, maxCostUsd, costUsd }: Plan["estimate"]): string {
   return `Estimate: about $${costUsd.toFixed(2)}, at most $${most}`;
 }
 
-function PlannedCells({ plan, cells, run, locked, onOpen }: { plan: Plan; cells: ExperimentCells; run: ExperimentRun; locked: boolean; onOpen: (cell: CellKey) => void }) {
+function PlannedCells({ plan, cells, run, onOpen }: { plan: Plan; cells: ExperimentCells; run: ExperimentRun; onOpen: (cell: CellKey) => void }) {
   const [permission, setPermission] = useState<Permission>("acceptEdits");
   const states = new Map((run.progress?.cells ?? []).map((cell) => [cellKeyOf(cell), cell]));
   const refusal = run.refusal ?? cells.refusal;
@@ -97,14 +95,14 @@ function PlannedCells({ plan, cells, run, locked, onOpen }: { plan: Plan; cells:
   return (
     <>
       <PermissionChoice value={permission} onChange={setPermission} />
-      <RunControls run={run} permission={permission} total={plan.count} locked={locked} />
+      <RunControls run={run} permission={permission} total={plan.count} />
       {refusal && <p role="alert">{refusal}</p>}
       <table className={styles.cells}>
         <thead><tr><th>Task</th><th>Model</th><th>Replicate</th><th>State</th><th>Note</th><th></th></tr></thead>
         <tbody>
           {plan.cells.map((cell) => {
             const key = cellKeyOf(cell);
-            const own = { locked, result: cells.results[key], running: cells.running.includes(key) };
+            const own = { result: cells.results[key], running: cells.running.includes(key) };
 
             return <CellRow key={key} cell={cell} progress={states.get(key)} {...own} onOpen={() => onOpen(cell)} onRun={() => cells.run(cell, permission)} />;
           })}
@@ -122,12 +120,11 @@ interface CellRowProps {
   result: CellResult | undefined;
   /** Whether this cell was started on its own from its Run button. */
   running: boolean;
-  locked: boolean;
   onOpen: () => void;
   onRun: () => void;
 }
 
-function CellRow({ cell, progress, result, running, locked, onOpen, onRun }: CellRowProps) {
+function CellRow({ cell, progress, result, running, onOpen, onRun }: CellRowProps) {
   const state = stateOf(progress, { result, running });
   const text = textOf(progress, result, state);
   const finished = state === "done" || state === "error";
@@ -140,7 +137,7 @@ function CellRow({ cell, progress, result, running, locked, onOpen, onRun }: Cel
       <td data-state={state}>{finished ? <button type="button" className={styles.state} title="Open the diff and the transcript" onClick={onOpen}>{text}</button> : text}</td>
       <td>{state === "waiting" ? "not run" : null}</td>
       <td>
-        <button type="button" className={styles.quiet} disabled={locked || state !== "waiting"} onClick={onRun}>Run</button>
+        <button type="button" className={styles.quiet} disabled={state !== "waiting"} onClick={onRun}>Run</button>
       </td>
     </tr>
   );
