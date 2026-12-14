@@ -1,1 +1,1 @@
-IBM Plex Sans (300 to 700) and JetBrains Mono (variable), latin subsets from fontsource as lore ships them, under the SIL Open Font License 1.1. The page loads no font from the network.
+JetBrains Mono (variable), a latin subset from fontsource as lore ships it, under the SIL Open Font License 1.1. IBM Plex Sans lives in the graph package (`packages/graph/src/fonts`). The page loads no font from the network.

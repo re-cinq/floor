@@ -84,4 +84,14 @@ describe("run-graph.module.css", () => {
   it("sets fill var(--bg) on .drawingBackground so a standalone drawing sits on Studio's page background", () => {
     expect(declarationValue(readSource("run-graph.module.css"), ".drawingBackground", "fill")).toEqual("var(--bg)");
   });
+
+  it("has no selector naming a theme family so it draws the same wherever it is used", () => {
+    const gatedSelectors: string[] = [];
+
+    postcss.parse(readSource("run-graph.module.css")).walkRules((rule) => {
+      if (rule.selector.includes("data-theme-family")) gatedSelectors.push(rule.selector);
+    });
+
+    expect(gatedSelectors).toEqual([]);
+  });
 });

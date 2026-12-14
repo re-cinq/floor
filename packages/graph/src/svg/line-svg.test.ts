@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import postcss from "postcss";
 import { describe, expect, it } from "vitest";
 import { codeReviewDefinition, singleReviewDefinition } from "../definition.fixtures";
 import type { AssemblyLineDefinition } from "../assembly-line-definition";
@@ -26,6 +27,26 @@ interface Centre {
 }
 
 const svgRootOf = (svg: string): Element => new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+
+const fontFacesOf = (css: string): Record<string, string> => {
+  const sources: Record<string, string> = {};
+
+  postcss.parse(css).walkAtRules("font-face", (fontFace) => {
+    const declarations: Record<string, string> = {};
+    fontFace.walkDecls((declaration) => {
+      declarations[declaration.prop] = declaration.value;
+    });
+    if (declarations["font-family"].replace(/["']/g, "") === "IBM Plex Sans") sources[declarations["font-weight"]] = declarations.src;
+  });
+
+  return sources;
+};
+
+const plexSourceOf = (weight: number): string => {
+  const base64 = readFileSync(sourceUrlOf(`../fonts/ibm-plex-sans-latin-${weight}.woff2`)).toString("base64");
+
+  return `url("data:font/woff2;base64,${base64}")`;
+};
 
 const viewBoxOf = (root: Element) => {
   const [originX, originY, width, height] = (root.getAttribute("viewBox") ?? "").split(" ").map(Number);
@@ -150,11 +171,23 @@ describe("lineSvgOf", () => {
     expect(attributesOf(openingTagOf(svg))).toMatchObject({ width: "600", height: "900", preserveAspectRatio: "xMidYMid meet" });
   });
 
-  it("carries one style element with graph-theme.css then run-graph.module.css, escaped", async () => {
+  it("carries one style element of font faces, then graph-theme.css, then run-graph.module.css, escaped", async () => {
     const svg = await lineSvgOf(singleReviewDefinition, { width: 800 });
 
     const styleElements = [...svg.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(([, text]) => text);
-    expect(styleElements).toEqual([escapeXml(sourceText("graph-theme.css") + sourceText("run-graph.module.css"))]);
+    const sheets = escapeXml(sourceText("graph-theme.css") + sourceText("run-graph.module.css"));
+    expect({ count: styleElements.length, opensWithFontFace: styleElements[0].startsWith("@font-face"), endsWithSheets: styleElements[0].endsWith(sheets) }).toEqual({
+      count: 1,
+      opensWithFontFace: true,
+      endsWithSheets: true,
+    });
+  });
+
+  it("embeds IBM Plex Sans weights 400, 500, 600 and 700 as woff2 data URIs of the graph package's font files", async () => {
+    const svg = await lineSvgOf(singleReviewDefinition, { width: 800 });
+
+    const styleText = svgRootOf(svg).querySelector("style")?.textContent ?? "";
+    expect(fontFacesOf(styleText)).toEqual({ "400": plexSourceOf(400), "500": plexSourceOf(500), "600": plexSourceOf(600), "700": plexSourceOf(700) });
   });
 
   it("marks the root data-color-scheme dark for the dark form and leaves it off for the default light form", async () => {

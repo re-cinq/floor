@@ -30,6 +30,7 @@
       "types": "./dist/svg/index.d.ts",
       "default": "./dist/svg/index.js"
     },
+    "./graph-fonts.css": "./dist/graph-fonts.css",
     "./graph-theme.css": "./dist/graph-theme.css"
   },
   "files": [
