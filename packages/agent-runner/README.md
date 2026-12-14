@@ -57,7 +57,7 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 - it is failed once per visit per process;
 - it is forgotten when the launcher no longer lists it.
 
-The loop then posts the failure with the visit's own token. Why it is always a failure, and why there is no report without a token, is in [the cluster agent's README](../../apps/cluster-agent/README.md) under the same heading.
+The failure names the Agent's `failureReason` and exit code when the subsystem gives them, as in `the agent ended (Failed: DeadlineExceeded: Job was active longer than specified deadline, exit code 137) and its report never arrived` ([validated by fails Failed agents with reason DeadlineExceeded and exit code 137, with BackoffLimitExceeded only, with exit code 137 only, and with neither, each with what it has](src/claim-loop-launcher.test.ts#L89)); an exit code of 0 is left out. The loop then posts the failure with the visit's own token. Why it is always a failure, and why there is no report without a token, is in [the cluster agent's README](../../apps/cluster-agent/README.md) under the same heading.
 
 ## Tests
 
