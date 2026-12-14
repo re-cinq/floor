@@ -1,6 +1,6 @@
 // The count quantities of GET /metrics over the runs in memory, as pure functions: what the queries of metrics-sql.ts count, in the same order (by code point, as collate "C" sorts).
 
-import { ESCALATION_LABELS, FINISHED_LABELS, NO_STATION_KIND, STARTED_LABELS, type CountSeries, type MetricLabels, type OutcomeCount, type RunMetrics } from "./metrics-sql.js";
+import { ESCALATION_LABELS, FINISHED_LABELS, LOOP_BACK_LABELS, LOOP_LIMIT_LABELS, NO_STATION_KIND, STARTED_LABELS, type CountSeries, type MetricLabels, type OutcomeCount, type RunMetrics } from "./metrics-sql.js";
 import { compareByLabels } from "./memory-collation.js";
 import { isOverdue, type StoredVisit } from "./memory-open-visit.js";
 import { runForVisit, runsById } from "./memory-run-state.js";
@@ -17,7 +17,7 @@ export interface MetricsScene {
   trails: Map<string, StationRunRecord[]>;
 }
 
-type CountQuantities = Pick<RunMetrics, "openRuns" | "settledByOutcome" | "openVisits" | "overdueVisits" | "runsStarted" | "runsSettledByLine" | "visitsStarted" | "visitsFinished" | "visitRetries" | "visitModelEscalations">;
+type CountQuantities = Pick<RunMetrics, "openRuns" | "settledByOutcome" | "openVisits" | "overdueVisits" | "runsStarted" | "runsSettledByLine" | "visitsStarted" | "visitsFinished" | "visitRetries" | "loopBacks" | "loopLimitHits" | "visitModelEscalations">;
 
 interface CountedVisit {
   lineId: string;
@@ -44,8 +44,43 @@ export function countQuantities(scene: MetricsScene): CountQuantities {
     visitsStarted: countSeries(counted.map(visitLabels), STARTED_LABELS),
     visitsFinished: countSeries(counted.filter((visit) => visit.isFinished).map(visitLabels), FINISHED_LABELS),
     visitRetries: countSeries(counted.filter((visit) => visit.iteration > 1).map((visit) => ({ line_id: visit.lineId, node_id: visit.nodeId })), ["line_id", "node_id"]),
+    loopBacks: countSeries(loopBacks(scene), LOOP_BACK_LABELS),
+    loopLimitHits: countSeries(loopLimitHits(scene), LOOP_LIMIT_LABELS),
     visitModelEscalations: countSeries(escalations(scene), ESCALATION_LABELS),
   };
+}
+
+/** One row per reported revisit that is not cancelled and has a visit of its run finished before it opened. */
+function loopBacks({ runs, visits }: MetricsScene): MetricLabels[] {
+  const byId = runsById(runs);
+
+  return visits.flatMap((visit) => {
+    const from = visit.iteration > 1 && visit.report !== null && visit.report.outcome !== "cancelled" ? latestFinished(visits.filter((other) => other.runId === visit.runId), visit, visit.openedAt) : undefined;
+
+    return from ? [{ line_id: runForVisit(byId, visit).lineId, from_node_id: from.nodeId, to_node_id: visit.nodeId }] : [];
+  });
+}
+
+/** One row per run settled as iteration_max, at the node of its last finished visit. */
+function loopLimitHits({ runs, visits }: MetricsScene): MetricLabels[] {
+  return runs
+    .filter((run) => run.outcome === "iteration_max")
+    .flatMap((run) => {
+      const last = latestFinished(visits.filter((visit) => visit.runId === run.id), null, null);
+
+      return last ? [{ line_id: run.lineId, node_id: last.nodeId }] : [];
+    });
+}
+
+/** The visit of the same run that finished latest, no later than `before`; another visit than `except`. */
+function latestFinished(visits: StoredVisit[], except: StoredVisit | null, before: Date | null): StoredVisit | undefined {
+  const finished = visits.filter((visit) => visit !== except && visit.finishedAt !== null && (before === null || visit.finishedAt <= before));
+
+  return finished.sort(byLatestFinish)[0];
+}
+
+function byLatestFinish(left: StoredVisit, right: StoredVisit): number {
+  return right.finishedAt!.getTime() - left.finishedAt!.getTime() || right.openedAt.getTime() - left.openedAt.getTime() || (right.id < left.id ? -1 : right.id > left.id ? 1 : 0);
 }
 
 /** One row per `fallback` record: the visit's line and node, the model that failed and the one tried next. */
