@@ -8,7 +8,7 @@ import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, forbidden, notFound } from "../problem.js";
-import { createClusterSchema, pauseClusterSchema, registerClusterSchema } from "../schemas.js";
+import { createClusterSchema, pauseClusterSchema, registerClusterSchema, rotateClusterTokenSchema } from "../schemas.js";
 
 const TOKEN_BYTES = 32;
 
@@ -18,6 +18,7 @@ export function registerClusterRoutes(server: Server, deps: Deps): void {
   server.route({ method: "DELETE", path: "/clusters/{id}", handler: (request, toolkit) => remove(deps, request, toolkit) });
   server.route({ method: "GET", path: "/clusters", handler: () => deps.clusters.list() });
   server.route({ method: "PUT", path: "/clusters/{id}/paused", handler: (request, toolkit) => setPaused(deps, request, toolkit) });
+  server.route({ method: "POST", path: "/clusters/{id}/token", handler: (request, toolkit) => rotateToken(deps, request, toolkit) });
   server.route({ method: "GET", path: "/agent-definitions/presence", handler: () => deps.clusters.presence() });
   server.route({ method: "GET", path: "/agent-definitions/{id}/clusters", handler: (request) => holdings(deps, request) });
   server.route({ method: "GET", path: "/agent-definitions/{id}/recipes", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => recipes(deps, request, toolkit) });
@@ -29,11 +30,23 @@ async function create(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
   if (!parsed.success) return badRequest(toolkit, "invalid cluster", parsed.errors);
   const { id, tags } = parsed.value;
-  const token = randomBytes(TOKEN_BYTES).toString("hex");
+  const { token, hash } = mintToken();
 
-  if (!(await deps.clusters.create(id, tags, createHash("sha256").update(token).digest("hex")))) return conflict(toolkit, `cluster "${id}" exists`);
+  if (!(await deps.clusters.create(id, tags, hash))) return conflict(toolkit, `cluster "${id}" exists`);
 
   return toolkit.response({ token }).code(HTTP_CREATED);
+}
+
+async function rotateToken(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const parsed = parseBody(rotateClusterTokenSchema, request.payload);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid token request", parsed.errors);
+  const id = request.params.id as string;
+  const { token, hash } = mintToken();
+
+  if (!(await deps.clusters.rotateToken(id, hash, { revokePrevious: parsed.value.revokePrevious === true }))) return notFound(toolkit, `no cluster "${id}"`);
+
+  return { token };
 }
 
 async function register(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -68,6 +81,12 @@ async function setPaused(deps: Deps, request: Request, toolkit: ResponseToolkit)
   if (!known) return notFound(toolkit, `no cluster "${id}"`);
 
   return toolkit.response().code(HTTP_NO_CONTENT);
+}
+
+function mintToken(): { token: string; hash: string } {
+  const token = randomBytes(TOKEN_BYTES).toString("hex");
+
+  return { token, hash: createHash("sha256").update(token).digest("hex") };
 }
 
 async function holdings(deps: Deps, request: Request) {

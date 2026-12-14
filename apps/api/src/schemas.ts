@@ -22,6 +22,8 @@ const modelCatalogStatusSchema = z.object({
 
 export const pauseClusterSchema = z.object({ paused: z.boolean() });
 
+export const rotateClusterTokenSchema = z.preprocess((payload) => payload ?? {}, z.object({ revokePrevious: z.boolean().optional() }).strict());
+
 export const registerClusterSchema = z.object({
   tags: z.array(z.string()),
   build: z.string().optional(),
