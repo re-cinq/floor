@@ -1,8 +1,8 @@
 // Which stations the entry never reaches, and which edges point at a node that does not exist.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { declaredIdsOf } from "./declared-ids";
-import { edgeKeyOf } from "./edge-key";
-import { outgoingEdgesOf } from "./node-edges";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { declaredIdsOf } from "./declared-ids.js";
+import { edgeKeyOf } from "./edge-key.js";
+import { outgoingEdgesOf } from "./node-edges.js";
 
 /** Stations nothing leads to, and the `edgeKeyOf` keys of edges with an undeclared source or target. */
 export interface Reachability {

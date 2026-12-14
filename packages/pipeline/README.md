@@ -23,6 +23,7 @@ floor-pipeline migrate pipelines/ --floor http://floor-api:8080 --wait-ready 180
 | `export --all --dir <dir>` | One file per assembly line, named after it: a backup |
 | `import <file>...` | Puts each file to the floor. The same file twice changes nothing, because a version is its content |
 | `migrate <dir>` | Runs the folder's files in the order of their names, each once |
+| `svg <file> --out <svg>` | Draws a pipeline file's assembly line as Studio's graph view does. Needs no floor and no token |
 | `--wait-ready <seconds>` | First polls the floor's `/readyz` until it answers 200. If it does not in time, it fails, naming the floor and the seconds. For a job that starts with the floor, such as the chart's seed Job |
 
 ## Where this fits
@@ -162,6 +163,17 @@ A clean collection prints a summary and the exit code is 0.
 ```
 collection ok: 1 agents, 1 pipelines, 0 extensions
 ```
+
+### svg
+
+`svg` draws the assembly line of a pipeline or collection line file as Studio's graph view draws it, in Studio's embedded font, with no floor and no token. Give `--width`, `--height` or both, in pixels. It draws the line and does not lint it, so run `lint` for the checks. `--color-scheme dark` draws the dark form, and `light` is the default.
+
+```
+floor-pipeline svg code-review/assembly-line.yaml --out code-review.svg --width 1200
+floor-pipeline svg code-review/assembly-line.yaml --out code-review-dark.svg --width 1200 --color-scheme dark
+```
+
+With one size the other follows the drawing. With both, the drawing is centred in exactly that box. A call missing the file, `--out` or both sizes, or giving two files, prints the usage and exits 2. An invalid flag value, or a file it cannot draw, prints the reason and exits 1, writing nothing. See [how it draws](https://re-cinq.github.io/floor/reference/svg/).
 
 ### apply
 

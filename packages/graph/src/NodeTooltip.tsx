@@ -1,8 +1,8 @@
 // The card a hovered or focused node shows (run-viz FR4.1h): its name and kind in the family's colour, and what its station does. Fixed to the viewport so the graph's scroll box cannot clip it; above the node, or below it when the node sits near the top of the screen.
 import { useLayoutEffect, useRef } from "react";
-import type { NodeTooltip as Tooltip } from "./node-tooltip";
-import type { TooltipAnchor } from "./use-node-tooltip";
-import { FAMILY_CLASS } from "./TypeGlyph";
+import type { NodeTooltip as Tooltip } from "./node-tooltip.js";
+import type { TooltipAnchor } from "./use-node-tooltip.js";
+import { FAMILY_CLASS } from "./TypeGlyph.js";
 import styles from "./run-graph.module.css";
 
 // Room the card needs above a node before it flips below it.

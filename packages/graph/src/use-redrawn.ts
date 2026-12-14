@@ -1,7 +1,7 @@
 // Tells the viewport each new size of the drawing, so it can fit the new drawing.
 import { useEffect, type Dispatch } from "react";
-import type { Size } from "./viewport";
-import type { ViewportAction } from "./viewport-state";
+import type { Size } from "./viewport.js";
+import type { ViewportAction } from "./viewport-state.js";
 
 export function useRedrawn({ width, height }: Size, dispatch: Dispatch<ViewportAction>): void {
   useEffect(() => {

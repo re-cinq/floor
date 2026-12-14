@@ -1,7 +1,7 @@
 // The part of a line a run walked: the stations it visited and the lines it took.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { edgeKeyOf } from "./edge-key";
-import { takenLinesOf, type Visit } from "./taken-lines";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { edgeKeyOf } from "./edge-key.js";
+import { takenLinesOf, type Visit } from "./taken-lines.js";
 
 /** The visited stations, the lines the run took and the stations those lines reach. A run always starts at the entry, so the entry counts as visited even when the run records no visit for it. */
 export function visitedPartOf(

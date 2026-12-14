@@ -1,4 +1,6 @@
 // What a station card says: its title, and under it its subtitle.
+import { cardSubtitleYOf, cardTitleYOf } from "./node-geometry.js";
+import { UNREACHABLE_SUBTITLE } from "./station-subtitle.js";
 import styles from "./run-graph.module.css";
 
 export interface NodeTitleProps {
@@ -21,7 +23,7 @@ export default function NodeTitle({
       <text
         className={styles.nodeId}
         x={centerX}
-        y={centerY - 2}
+        y={cardTitleYOf(centerY)}
         textAnchor="middle"
       >
         {title}
@@ -29,10 +31,10 @@ export default function NodeTitle({
       <text
         className={isUnreachable ? styles.nodeUnreachable : styles.nodeKind}
         x={centerX}
-        y={centerY + 12}
+        y={cardSubtitleYOf(centerY)}
         textAnchor="middle"
       >
-        {isUnreachable ? "unreachable" : subtitle}
+        {isUnreachable ? UNREACHABLE_SUBTITLE : subtitle}
       </text>
     </>
   );

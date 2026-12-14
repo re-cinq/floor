@@ -1,13 +1,13 @@
 // Turns placed stations, routed hops and label spots into the layout the drawing shows.
-import type { DefinitionEdge } from "../assembly-line-definition";
-import { centreOf, type Box as TitleBox, type GraphLayout, type LaidOutEdge, type LaidOutNode } from "../layout";
-import { boxOf, type BandStation } from "./band-station";
-import { boundsOf, type Box, type Point } from "./box";
-import type { EdgeKind } from "./edge-kinds";
-import type { RoutedLine } from "./grid-router";
-import type { LabelSpot } from "./line-labels";
-import { stubWarningRoomsOf } from "./stub-warning-room";
-import { titleBoxOf, titleRoomsOf } from "./title-box";
+import type { DefinitionEdge } from "../assembly-line-definition.js";
+import { centreOf, type Box as TitleBox, type GraphLayout, type LaidOutEdge, type LaidOutNode } from "../layout.js";
+import { boxOf, type BandStation } from "./band-station.js";
+import { boundsOf, type Box, type Point } from "./box.js";
+import type { EdgeKind } from "./edge-kinds.js";
+import type { RoutedLine } from "./grid-router.js";
+import type { LabelSpot } from "./line-labels.js";
+import { stubWarningRoomsOf } from "./stub-warning-room.js";
+import { titleBoxOf, titleRoomsOf } from "./title-box.js";
 
 /** A hop with the grid line routed for it, and the stations it was routed between (stubs for undeclared ends). */
 export interface RoutedHop {

@@ -1,4 +1,4 @@
-import type { Point } from "./box";
+import type { Point } from "./box.js";
 
 /** The function with its result kept per points array, so a routed line is walked once however many later lines meet it. */
 export function keptPerPoints<Context extends unknown[], Kept>(walk: (points: readonly Point[], ...context: Context) => Kept): (points: readonly Point[], ...context: Context) => Kept {

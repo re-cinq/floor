@@ -1,11 +1,11 @@
 // A line from a card to itself leaves one border and comes back into it, its ends at least 24 px apart and its far stretch at least 24 px out, past the tracks of the lines drawn before it.
 
-import { isWithin, type Box, type Point } from "./box";
-import { isVertical, move, type Grid, type Heading } from "./grid-cell";
-import { lineBoxesOf, spotClearOf, type LabelRequest } from "./line-labels";
-import { cellsOfPath, crossingKeysOf } from "./line-tracks";
-import { borderPortsOf, offMiddleCost, stubCellsOf, type Port } from "./ports";
-import { isOpen, type Terrain } from "./grid-search";
+import { isWithin, type Box, type Point } from "./box.js";
+import { isVertical, move, type Grid, type Heading } from "./grid-cell.js";
+import { lineBoxesOf, spotClearOf, type LabelRequest } from "./line-labels.js";
+import { cellsOfPath, crossingKeysOf } from "./line-tracks.js";
+import { borderPortsOf, offMiddleCost, stubCellsOf, type Port } from "./ports.js";
+import { isOpen, type Terrain } from "./grid-search.js";
 
 /** A loop as its four points, the ports it leaves and enters by, and the box kept for its label when it has room for one. */
 export interface Loop { points: Point[]; ports: [Port, Port]; labelBox?: Box }

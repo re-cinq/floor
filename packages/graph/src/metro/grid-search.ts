@@ -4,13 +4,13 @@
 
 // Crossing an earlier line and running alongside one are costs, not walls, and running alongside costs more than crossing ten lines.
 
-import { isStrictlyInside, type Box, type Point } from "./box";
-import { cellKey, cellOfState, headingOfState, HEADINGS, neighbourCell, oppositeIndex, pointOfCell, stateAt, stateCount, stateKey, stateOfCell, type Grid, type Heading, type HeadingIndex } from "./grid-cell";
-import { TURN_COST } from "./grid-costs";
-import { stepCostsOf } from "./grid-step-costs";
-import { goalRowsOf, lowestRemainingCost, type Arrival } from "./grid-estimate";
-import { trackOfCell } from "./line-tracks";
-import { createCandidateQueue, type Candidate, type CandidateQueue } from "./candidate-queue";
+import { isStrictlyInside, type Box, type Point } from "./box.js";
+import { cellKey, cellOfState, headingOfState, HEADINGS, neighbourCell, oppositeIndex, pointOfCell, stateAt, stateCount, stateKey, stateOfCell, type Grid, type Heading, type HeadingIndex } from "./grid-cell.js";
+import { TURN_COST } from "./grid-costs.js";
+import { stepCostsOf } from "./grid-step-costs.js";
+import { goalRowsOf, lowestRemainingCost, type Arrival } from "./grid-estimate.js";
+import { trackOfCell } from "./line-tracks.js";
+import { createCandidateQueue, type Candidate, type CandidateQueue } from "./candidate-queue.js";
 
 /** One step of the search: a cell, the heading it was reached in, the cost so far, the position of the start it came from and the state before it. */
 export interface SearchState { point: Point; heading: Heading; cost: number; start: number; previous: SearchState | undefined }

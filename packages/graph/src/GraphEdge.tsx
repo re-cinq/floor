@@ -1,10 +1,12 @@
 // One connector between two steps; its tone carries the branch's meaning, and a hop that branches or loops says its outcome in a label beside it (EdgeLabel), so colour is never the only signal. The selected node's outgoing hops draw bold and the others step back.
-import type { LaidOutEdge } from "./layout";
-import { COUNT_GAP, countTextOf, countWidthOf } from "./metro/taken-count";
-import type { VisibleEdge } from "./graph-view-model";
-import { ARROW_MARKER_URL } from "./ArrowMarkerDefs";
-import { edgeKeyOf } from "./metro/edge-key";
-import { classes, edgeStrokeClass, textFillClass } from "./run-graph-tone-classes";
+import type { LaidOutEdge } from "./layout.js";
+import { COUNT_GAP, countTextOf } from "./metro/taken-count.js";
+import type { VisibleEdge } from "./graph-view-model.js";
+import { ARROW_MARKER_URL } from "./ArrowMarkerDefs.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
+import { edgeLabelXOf, verticalRotationOf } from "./edge-label-placement.js";
+import { edgePathClassNamesOf } from "./tone-class-names.js";
+import { classes, textFillClass } from "./run-graph-tone-classes.js";
 import styles from "./run-graph.module.css";
 
 export type EdgeEmphasis = "outgoing" | "other" | undefined;
@@ -50,7 +52,7 @@ export default function GraphEdge(props: GraphEdgeProps) {
 
 /** Ends at the right edge of the box the layout reserved for the label, so it never lands under the line. */
 function TakenCount({ edge, model, count }: { edge: LaidOutEdge; model: VisibleEdge | undefined; count: number }) {
-  const { y: midY, vertical } = edge.mid;
+  const midY = edge.mid.y;
   const countX = edge.labelBox.maxX - COUNT_GAP;
 
   return (
@@ -60,7 +62,7 @@ function TakenCount({ edge, model, count }: { edge: LaidOutEdge; model: VisibleE
       x={countX}
       y={midY}
       textAnchor="end"
-      transform={vertical ? `rotate(-90 ${countX} ${midY})` : undefined}
+      transform={verticalRotationOf(edge.mid, countX)}
     >
       {countTextOf(count)}
     </text>
@@ -68,20 +70,13 @@ function TakenCount({ edge, model, count }: { edge: LaidOutEdge; model: VisibleE
 }
 
 function pathClassOf(edge: LaidOutEdge, { tone, emphasis, taken }: { tone: VisibleEdge["tone"]; emphasis: EdgeEmphasis; taken: boolean | undefined }) {
-  return classes(
-    styles.edge,
-    styles[edge.kind],
-    edgeStrokeClass(tone),
-    emphasis === "outgoing" ? styles.outgoing : undefined,
-    emphasis === "other" ? styles.dim : undefined,
-    taken ? styles.taken : undefined,
-  );
+  return classes(...edgePathClassNamesOf(edge.kind, { tone, emphasis, taken }).map((name) => styles[name]));
 }
 
 /** Drawn after the nodes, so a label in the narrow air between two columns is not hidden behind them. */
 export function EdgeLabel({ edge, model, emphasis, dimmed, offPath, selected, takenCount = 0, onSelectLine }: GraphEdgeProps) {
   if (!model) return null;
-  const labelX = edge.mid.x - countWidthOf(takenCount) / 2;
+  const labelX = edgeLabelXOf(edge, takenCount);
 
   return (
     <text
@@ -92,7 +87,7 @@ export function EdgeLabel({ edge, model, emphasis, dimmed, offPath, selected, ta
       x={labelX}
       y={edge.mid.y}
       textAnchor="middle"
-      transform={edge.mid.vertical ? `rotate(-90 ${labelX} ${edge.mid.y})` : undefined}
+      transform={verticalRotationOf(edge.mid, labelX)}
     >
       {model.label}
     </text>

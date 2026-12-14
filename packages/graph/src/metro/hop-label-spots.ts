@@ -1,8 +1,8 @@
 // Where each hop's label goes on the drawing, and which lines have no room for theirs.
-import { enforce } from "../enforce";
-import type { Box } from "./box";
-import type { RoutedHop } from "./drawing-layout";
-import { lineBoxesOf, spotClearOf, type LabelSize, type LabelSpot } from "./line-labels";
+import { enforce } from "../enforce.js";
+import type { Box } from "./box.js";
+import type { RoutedHop } from "./drawing-layout.js";
+import { lineBoxesOf, spotClearOf, type LabelSize, type LabelSpot } from "./line-labels.js";
 
 /** The spots found for the hops' labels, and the keys of the lines with no room for theirs. */
 export interface HopLabelSpots {

@@ -1,6 +1,6 @@
-import type { Point } from "./box";
-import type { Grid } from "./grid-cell";
-import { crossingKeysOf } from "./line-tracks";
+import type { Point } from "./box.js";
+import type { Grid } from "./grid-cell.js";
+import { crossingKeysOf } from "./line-tracks.js";
 
 /** A drawn line as the points it passes through. */
 interface Drawn { points: Point[] }

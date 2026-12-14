@@ -4,17 +4,17 @@
 
 // A line meets each card at the border grid point that suits it best (see ports.ts), routed past the earlier lines (see grid-search.ts); two ends opposite each other on one card never read as one line.
 
-import { enforce } from "../enforce";
-import { boundsOf, centreLeft, centreTop, grow, sameBox, type Box, type Point } from "./box";
-import { coveredCellsOf, GRID, gridOf, type Grid, isOnGrid, isVertical, opposite, stateKey } from "./grid-cell";
-import { borderPortsOf, CLEARANCE, offMiddleCost, stubCellsOf, type Port } from "./ports";
-import { withFewerCrossings } from "./line-crossings";
-import { crossingKeysOf, tracksOf } from "./line-tracks";
-import type { LabelSize } from "./line-labels";
-import { loopOn, type LoopLabel } from "./self-loop";
-import { searchGrid, type Route, type SearchState, type Terrain } from "./grid-search";
+import { enforce } from "../enforce.js";
+import { boundsOf, centreLeft, centreTop, grow, sameBox, type Box, type Point } from "./box.js";
+import { coveredCellsOf, GRID, gridOf, type Grid, isOnGrid, isVertical, opposite, stateKey } from "./grid-cell.js";
+import { borderPortsOf, CLEARANCE, offMiddleCost, stubCellsOf, type Port } from "./ports.js";
+import { withFewerCrossings } from "./line-crossings.js";
+import { crossingKeysOf, tracksOf } from "./line-tracks.js";
+import type { LabelSize } from "./line-labels.js";
+import { loopOn, type LoopLabel } from "./self-loop.js";
+import { searchGrid, type Route, type SearchState, type Terrain } from "./grid-search.js";
 
-export type { Box } from "./box";
+export type { Box } from "./box.js";
 /** One line to draw, from one card to another. */
 export interface LineRequest { key: string; from: Box; to: Box;
   /** A hop of the line's main path, which reads straight through its stations. */

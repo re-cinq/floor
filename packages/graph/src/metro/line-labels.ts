@@ -1,6 +1,6 @@
 // Where a name sits beside the stretch of line it labels.
-import { keptPerPoints } from "./kept-per-points";
-import { overlaps, type Box, type Point } from "./box";
+import { keptPerPoints } from "./kept-per-points.js";
+import { overlaps, type Box, type Point } from "./box.js";
 
 export const LINE_GAP = 3;
 const SLIDE_STEP = 12;

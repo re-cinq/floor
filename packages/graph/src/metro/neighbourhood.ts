@@ -1,8 +1,8 @@
 // The stations and edges connected to one station, in either direction.
-import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition";
-import { declaredIdsOf } from "./declared-ids";
-import { edgeKeyOf } from "./edge-key";
-import { incomingEdgesOf, outgoingEdgesOf } from "./node-edges";
+import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition.js";
+import { declaredIdsOf } from "./declared-ids.js";
+import { edgeKeyOf } from "./edge-key.js";
+import { incomingEdgesOf, outgoingEdgesOf } from "./node-edges.js";
 
 export interface Neighbourhood {
   nodes: ReadonlySet<string>;

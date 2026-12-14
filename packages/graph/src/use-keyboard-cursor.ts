@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent } from "react";
-import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import { edgeKeyOf } from "./metro/edge-key";
-import { outgoingEdgesOf } from "./metro/node-edges";
-import { stepAlong, type Cursor, type Direction } from "./metro/step-along";
+import type { AssemblyLineDefinition } from "./assembly-line-definition.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
+import { outgoingEdgesOf } from "./metro/node-edges.js";
+import { stepAlong, type Cursor, type Direction } from "./metro/step-along.js";
 
 export interface KeyboardCursor {
   /** The key of the line the cursor is on, or null before any station is focused. */

@@ -1,7 +1,7 @@
 // A lower bound on what is left to pay, from a state to the nearest goal, as if the grid were empty: every turn and every step that no route can avoid.
 
-import { isVerticalIndex, oppositeIndex, unitStepOfIndex, type Grid, type HeadingIndex } from "./grid-cell";
-import { STEP_COST, TURN_COST } from "./grid-costs";
+import { isVerticalIndex, oppositeIndex, unitStepOfIndex, type Grid, type HeadingIndex } from "./grid-cell.js";
+import { STEP_COST, TURN_COST } from "./grid-costs.js";
 
 /** A cell, as its column and row, and the heading a route reaches it in. */
 export interface Arrival { column: number; row: number; heading: HeadingIndex }

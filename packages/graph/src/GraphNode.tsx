@@ -1,21 +1,23 @@
 // One step in the graph: the box, its type mark, its badges, selection, and its title over its kind — the aria-label says the same in words.
 import type { KeyboardEvent } from "react";
-import type { KeyboardCursor } from "./use-keyboard-cursor";
-import type { LaidOutNode } from "./layout";
-import { STOP_PORT_Y } from "./cards";
-import type { ConnectorTone, VisibleNode } from "./graph-view-model";
-import NodeBadges from "./NodeBadges";
-import NodeBox from "./NodeBox";
-import NodeTitle from "./NodeTitle";
-import TypeGlyph, { FAMILY_CLASS } from "./TypeGlyph";
-import { badgesOf } from "./node-badges";
-import { nodeAriaLabel } from "./node-aria-label";
-import { typeFamilyOf } from "./node-type-family";
-import { nodeTitle } from "./node-tooltip";
-import type { StationVisits } from "./metro/station-visits";
-import type { NodeOffset } from "./metro/layout-diff";
-import { subtitleOf } from "./station-subtitle";
-import { classes, portFillClass } from "./run-graph-tone-classes";
+import type { KeyboardCursor } from "./use-keyboard-cursor.js";
+import type { LaidOutNode } from "./layout.js";
+import { STOP_PORT_Y } from "./cards.js";
+import type { ConnectorTone, VisibleNode } from "./graph-view-model.js";
+import NodeBadges from "./NodeBadges.js";
+import NodeBox from "./NodeBox.js";
+import NodeTitle from "./NodeTitle.js";
+import TypeGlyph, { FAMILY_CLASS } from "./TypeGlyph.js";
+import { badgesOf } from "./node-badges.js";
+import { nodeAriaLabel } from "./node-aria-label.js";
+import { typeFamilyOf } from "./node-type-family.js";
+import { nodeTitle } from "./node-tooltip.js";
+import type { StationVisits } from "./metro/station-visits.js";
+import type { NodeOffset } from "./metro/layout-diff.js";
+import { subtitleOf } from "./station-subtitle.js";
+import { classes, portFillClass } from "./run-graph-tone-classes.js";
+import { portToneOf } from "./tone-class-names.js";
+import { GLYPH_INSET, PORT_RADIUS, TERMINAL_CORE_RADIUS, TERMINAL_RING_RADIUS, boxOf, terminalTitleYOf } from "./node-geometry.js";
 import styles from "./run-graph.module.css";
 
 export interface GraphNodeProps {
@@ -55,9 +57,6 @@ export interface GraphNodeProps {
   /** The tone of each out-port's line, by edge key; a port with no line draws neutral. */
   toneByEdge?: ReadonlyMap<string, ConnectorTone>;
 }
-
-// The type mark's centre from the box's top-left: inside the corner, clear of the text to its right.
-const GLYPH_INSET = 11;
 
 const NO_TONES: ReadonlyMap<string, ConnectorTone> = new Map();
 
@@ -194,15 +193,13 @@ function CardBody({
   );
 }
 
-const TITLE_BASELINE_INSET = 4;
-
 function TerminalBody({ node }: NodeBodyProps) {
-  const titleY = node.titleBox ? node.titleBox.maxY - TITLE_BASELINE_INSET : node.y + 24;
+  const titleY = terminalTitleYOf(node);
 
   return (
     <>
-      <circle className={styles.terminalRing} cx={node.x} cy={node.y} r={11} />
-      <circle className={styles.terminalCore} cx={node.x} cy={node.y} r={5} />
+      <circle className={styles.terminalRing} cx={node.x} cy={node.y} r={TERMINAL_RING_RADIUS} />
+      <circle className={styles.terminalCore} cx={node.x} cy={node.y} r={TERMINAL_CORE_RADIUS} />
       <text
         className={styles.nodeId}
         x={node.x}
@@ -257,8 +254,7 @@ function NodePorts({
   toneByEdge?: ReadonlyMap<string, ConnectorTone>;
 }) {
   return ports.map((port) => {
-    const tone =
-      port.side === "in" ? "in" : (toneByEdge.get(port.edge) ?? "neutral");
+    const tone = portToneOf(port, toneByEdge);
 
     return (
       <circle
@@ -268,19 +264,10 @@ function NodePorts({
         className={portFillClass(tone)}
         cx={port.x}
         cy={port.y}
-        r={4}
+        r={PORT_RADIUS}
       />
     );
   });
-}
-
-/** The box's top-left, from the layout's CENTRE point. The layout places node centres so edges can aim at them; SVG rects are drawn from a corner. */
-function boxOf(node: GraphNodeProps["node"], height: number) {
-  return {
-    top: node.y - height / 2,
-    leftEdge: node.x - node.width / 2,
-    width: node.width,
-  };
 }
 
 /** Marks the node dimmed, and reports pointer and focus entering and leaving it so the graph can light its neighbourhood. */

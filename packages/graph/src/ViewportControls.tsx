@@ -1,9 +1,9 @@
 // The buttons that zoom the viewport and fit the drawing back on screen, each by the action it dispatches, and the ones that fade the stations off the main line and compact the stops.
 import type { Dispatch } from "react";
-import ControlIcon from "./ControlIcon";
-import ToggleButton from "./ToggleButton";
-import { viewportControls } from "./viewport-input";
-import type { ViewportAction } from "./viewport-state";
+import ControlIcon from "./ControlIcon.js";
+import ToggleButton from "./ToggleButton.js";
+import { viewportControls } from "./viewport-input.js";
+import type { ViewportAction } from "./viewport-state.js";
 
 interface ViewportControlsProps {
   dispatch: Dispatch<ViewportAction>;

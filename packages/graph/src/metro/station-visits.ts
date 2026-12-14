@@ -1,5 +1,5 @@
 // What a run did at each station: how often it came, and how its last closed visit ended.
-import type { Visit } from "./taken-lines";
+import type { Visit } from "./taken-lines.js";
 
 export interface StationVisits {
   count: number;
