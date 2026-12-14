@@ -1,9 +1,10 @@
 // The histograms of GET /metrics over the runs and events in memory, as pure functions: the samples of metrics-sql.ts, bucketed into the same rows its query returns and folded by the same foldHistogramRows.
 
 import type { FloorEvent } from "./events.js";
-import { CLAIM_LATENCY_BOUNDS, CLAIM_WINDOW_MS, RUN_DURATION_BOUNDS, VISIT_DURATION_BOUNDS, foldHistogramRows, type HistogramRow, type HistogramSeries, type MetricLabels } from "./metrics-sql.js";
+import { CLAIM_LATENCY_BOUNDS, CLAIM_WINDOW_MS, RUN_DURATION_BOUNDS, SETTLED_RUN_LABELS, VISIT_DURATION_BOUNDS, foldHistogramRows, type HistogramRow, type HistogramSeries, type MetricLabels } from "./metrics-sql.js";
 import type { StoredVisit } from "./memory-open-visit.js";
 import { compareByLabels } from "./memory-collation.js";
+import { pipelineVersionOf } from "./pipeline-version.js";
 import type { Run } from "./types.js";
 
 export interface Measurement {
@@ -13,13 +14,12 @@ export interface Measurement {
 
 const MS_PER_SECOND = 1000;
 
-const RUN_LABELS = ["line_id", "outcome"];
 const VISIT_LABELS = ["line_id", "node_id", "outcome"];
 
 export function runDurations(runs: Run[]): HistogramSeries[] {
-  const settled = runs.flatMap((run) => (run.finishedAt && run.outcome ? [{ labels: { line_id: run.lineId, outcome: run.outcome }, seconds: secondsBetween(run.createdAt, run.finishedAt) }] : []));
+  const settled = runs.flatMap((run) => (run.finishedAt && run.outcome ? [{ labels: { line_id: run.lineId, pipeline_version: pipelineVersionOf(run.lineHash), outcome: run.outcome }, seconds: secondsBetween(run.createdAt, run.finishedAt) }] : []));
 
-  return histogramOf(settled, RUN_LABELS, RUN_DURATION_BOUNDS);
+  return histogramOf(settled, SETTLED_RUN_LABELS, RUN_DURATION_BOUNDS);
 }
 
 export function visitDurations(runs: Run[], visits: StoredVisit[]): HistogramSeries[] {

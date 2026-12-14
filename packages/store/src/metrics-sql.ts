@@ -1,6 +1,7 @@
 // The numbers behind GET /metrics (website/src/content/docs/reference/metrics.md): every one a query over the stored rows, read at most once a minute per api pod, never a per-process counter. A histogram is `count(*) where seconds <= bound` per bucket, cumulative for as long as the rows stay.
 
 import { costSeries, missingCostByLine, type CostSeriesRow, type MissingCostCount } from "./costs.js";
+import { pipelineVersionSql } from "./pipeline-version.js";
 import { HUMAN_VERDICT_LABELS, HUMAN_VERDICTS, HUMAN_WAIT_BOUNDS, HUMAN_WAIT_LABELS, HUMAN_WAITS, STATION_KIND_BY_HASH } from "./metrics-human-sql.js";
 import type { Queryable } from "./rows.js";
 
@@ -95,10 +96,10 @@ type SeriesSnapshot = Omit<RunMetrics, keyof CountSnapshot>;
 async function seriesSnapshot(client: Queryable, now: Date): Promise<SeriesSnapshot> {
   const [runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, humanWaits, humanVerdicts, claimLatencies, costs, missingCost] = await Promise.all([
     countSeries(client, `select line_id, coalesce(repo, '') as repo, count(*)::text as count from assembly_runs group by line_id, repo order by line_id collate "C", repo collate "C"`, ["line_id", "repo"]),
-    countSeries(client, `select line_id, outcome, count(*)::text as count from assembly_runs where outcome is not null group by line_id, outcome order by line_id collate "C", outcome collate "C"`, ["line_id", "outcome"]),
+    countSeries(client, `select ${SETTLED_RUN_LABELS.join(", ")}, count(*)::text as count from (select line_id, ${pipelineVersionSql("line_hash")}, outcome from assembly_runs where outcome is not null) settled group by ${SETTLED_RUN_LABELS.join(", ")} order by ${byCodePoint(SETTLED_RUN_LABELS)}`, SETTLED_RUN_LABELS),
     countSeries(client, visitCounts(STARTED_LABELS, ""), STARTED_LABELS),
     countSeries(client, visitCounts(FINISHED_LABELS, "where sr.finished_at is not null and sr.outcome is not null"), FINISHED_LABELS),
-    histogram(client, SETTLED_RUNS, ["line_id", "outcome"], RUN_DURATION_BOUNDS),
+    histogram(client, SETTLED_RUNS, SETTLED_RUN_LABELS, RUN_DURATION_BOUNDS),
     histogram(client, FINISHED_VISITS, ["line_id", "node_id", "outcome"], VISIT_DURATION_BOUNDS),
     countSeries(client, REVISITS, ["line_id", "node_id"]),
     countSeries(client, LOOP_BACKS, LOOP_BACK_LABELS),
@@ -114,7 +115,10 @@ async function seriesSnapshot(client: Queryable, now: Date): Promise<SeriesSnaps
   return { runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, humanWaits, humanVerdicts, claimLatencies, costs, missingCost };
 }
 
-const SETTLED_RUNS = `select line_id, outcome, extract(epoch from finished_at - created_at)::float8 as seconds
+/** Settled runs are told apart by line, the version of the line they started under, and outcome. */
+export const SETTLED_RUN_LABELS = ["line_id", "pipeline_version", "outcome"];
+
+const SETTLED_RUNS = `select line_id, ${pipelineVersionSql("line_hash")}, outcome, extract(epoch from finished_at - created_at)::float8 as seconds
   from assembly_runs where finished_at is not null and outcome is not null`;
 
 const FINISHED_VISITS = `select ar.line_id, sr.node_id, sr.outcome, extract(epoch from sr.finished_at - sr.opened_at)::float8 as seconds

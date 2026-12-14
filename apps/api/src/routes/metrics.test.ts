@@ -18,6 +18,10 @@ async function settledRunId(): Promise<string> {
   return run.id;
 }
 
+async function pipelineVersionOf(runId: string): Promise<string> {
+  return (await deps().runs.get(runId))!.lineHash.slice(0, 12);
+}
+
 async function metricsText(): Promise<string> {
   const response = await freshMetricsResponse(deps(), () => loop().holdsLease());
 
@@ -79,15 +83,15 @@ describe("GET /metrics", () => {
   });
 
   it("counts the settled run of line on repository r once, by line and by line and outcome, with its duration under +Inf", async () => {
-    await settledRunId();
+    const version = await pipelineVersionOf(await settledRunId());
 
     const text = await metricsText();
 
     expect({
       started: metricValue(text, 'floor_runs_started_total{line_id="line",repo="r"}'),
-      settled: metricValue(text, 'floor_runs_settled_by_line_total{line_id="line",outcome="success"}'),
-      durationCount: metricValue(text, 'floor_run_duration_seconds_count{line_id="line",outcome="success"}'),
-      lastBucket: metricValue(text, 'floor_run_duration_seconds_bucket{line_id="line",outcome="success",le="+Inf"}'),
+      settled: metricValue(text, `floor_runs_settled_by_line_total{line_id="line",pipeline_version="${version}",outcome="success"}`),
+      durationCount: metricValue(text, `floor_run_duration_seconds_count{line_id="line",pipeline_version="${version}",outcome="success"}`),
+      lastBucket: metricValue(text, `floor_run_duration_seconds_bucket{line_id="line",pipeline_version="${version}",outcome="success",le="+Inf"}`),
     }).toEqual({ started: 1, settled: 1, durationCount: 1, lastBucket: 1 });
   });
 
@@ -105,6 +109,7 @@ describe("GET /metrics", () => {
 
   it("sums a 0.25 usd llm_call of 100 in, 80 of them read from the cache, and 20 out tokens under line, station work, model sonnet and repository r, the cache reads counted in and apart", async () => {
     const runId = await settledRunId();
+    const version = await pipelineVersionOf(runId);
     const [visit] = await deps().runs.visits(runId);
     const models = { sonnet: { cost_usd: 0.25, input_tokens: 20, cache_read_input_tokens: 80, output_tokens: 20 } };
 
@@ -112,10 +117,10 @@ describe("GET /metrics", () => {
     const text = await metricsText();
 
     expect({
-      cost: metricValue(text, 'floor_cost_usd_total{line_id="line",node_id="work",model="sonnet",repo="r"}'),
-      tokensIn: metricValue(text, 'floor_tokens_total{line_id="line",node_id="work",model="sonnet",repo="r",kind="in"}'),
-      cacheRead: metricValue(text, 'floor_tokens_total{line_id="line",node_id="work",model="sonnet",repo="r",kind="cache_read"}'),
-      tokensOut: metricValue(text, 'floor_tokens_total{line_id="line",node_id="work",model="sonnet",repo="r",kind="out"}'),
+      cost: metricValue(text, `floor_cost_usd_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r"}`),
+      tokensIn: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r",kind="in"}`),
+      cacheRead: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r",kind="cache_read"}`),
+      tokensOut: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r",kind="out"}`),
     }).toEqual({ cost: 0.25, tokensIn: 100, cacheRead: 80, tokensOut: 20 });
   });
 
