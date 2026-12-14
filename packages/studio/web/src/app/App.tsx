@@ -20,7 +20,7 @@ import TestStartScreen from "./TestStartScreen";
 import type { TestStartControls } from "./use-test-start";
 import type { TestRunControls } from "./use-test-run";
 import Breadcrumbs from "./Breadcrumbs";
-import { crumbsOf, folderNameOfRun, type Crumb } from "./breadcrumbs";
+import { crumbsOf, folderNameOfRun, type Crumb } from "./crumbs";
 import Sidebar from "./Sidebar";
 import experimentStyles from "./experiment.module.css";
 import ExperimentTabs from "./ExperimentTabs";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crumbsOf } from "./breadcrumbs";
+import { crumbsOf } from "./crumbs";
 
 describe("crumbsOf", () => {
   it("labels the last crumb run-1 when the run folder of run-1 is unknown", () => {

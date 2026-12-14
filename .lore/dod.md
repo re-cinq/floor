@@ -6,24 +6,24 @@
 
 ## Done when these pass
 
-- [ ] **crumbsOf (`breadcrumbs.test.ts` → `crumbs.test.ts`)** — pins `crumbsOf` output for a test run with an unknown run folder; passes today in this pod and must stay green under the renamed module.
+- [x] **crumbsOf (`breadcrumbs.test.ts` → `crumbs.test.ts`)** — pins `crumbsOf` output for a test run with an unknown run folder; passes today in this pod and must stay green under the renamed module.
   `packages/studio/web/src/app/breadcrumbs.test.ts`
 
-- [ ] **App breadcrumbs** — pins `App` rendering `Breadcrumbs` with `crumbsOf` and `folderNameOfRun` across collection, line, start screen, and test-run screens (runs in CI `test @re-cinq/floor-studio` after `npm run build`, since `@re-cinq/floor-client` `dist/` is not built in this pod).
+- [x] **App breadcrumbs** — pins `App` rendering `Breadcrumbs` with `crumbsOf` and `folderNameOfRun` across collection, line, start screen, and test-run screens (runs in CI `test @re-cinq/floor-studio` after `npm run build`, since `@re-cinq/floor-client` `dist/` is not built in this pod).
   `packages/studio/web/src/app/App.breadcrumbs.test.tsx`
 
-- [ ] **Open run folder beside breadcrumbs** — pins the top bar rendering `Breadcrumbs` navigation alongside the Open run folder button (runs in CI `test @re-cinq/floor-studio` after `npm run build`).
+- [x] **Open run folder beside breadcrumbs** — pins the top bar rendering `Breadcrumbs` navigation alongside the Open run folder button (runs in CI `test @re-cinq/floor-studio` after `npm run build`).
   `packages/studio/web/src/app/App.test-run-status.test.tsx`
 
 ## Facets
 
-- [ ] Rename `packages/studio/web/src/app/breadcrumbs.ts` so its stem differs from `Breadcrumbs.tsx` by more than case (for example `crumbs.ts`, matching the kebab-case helper convention).
+- [x] Rename `packages/studio/web/src/app/breadcrumbs.ts` so its stem differs from `Breadcrumbs.tsx` by more than case (for example `crumbs.ts`, matching the kebab-case helper convention).
 
-- [ ] Rename `packages/studio/web/src/app/breadcrumbs.test.ts` to match (for example `crumbs.test.ts`) and update its import.
+- [x] Rename `packages/studio/web/src/app/breadcrumbs.test.ts` to match (for example `crumbs.test.ts`) and update its import.
 
-- [ ] Update the `./breadcrumbs` imports in `packages/studio/web/src/app/Breadcrumbs.tsx` and `packages/studio/web/src/app/App.tsx` to point to the renamed module.
+- [x] Update the `./breadcrumbs` imports in `packages/studio/web/src/app/Breadcrumbs.tsx` and `packages/studio/web/src/app/App.tsx` to point to the renamed module.
 
-- [ ] Verify `@re-cinq/floor-studio` builds (`npm run build`), typechecks (`npm run typecheck`), lints (`npm run lint`), and passes all existing breadcrumb and studio tests.
+- [x] Verify `@re-cinq/floor-studio` builds (`npm run build`), typechecks (`npm run typecheck`), lints (`npm run lint`), and passes all existing breadcrumb and studio tests.
 
 ## Out of scope
 

@@ -1,4 +1,4 @@
-import type { Crumb } from "./breadcrumbs";
+import type { Crumb } from "./crumbs";
 import { withExactSelection } from "@/socket/fragment";
 import shell from "./shell.module.css";
 
