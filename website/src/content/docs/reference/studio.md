@@ -63,7 +63,7 @@ reviewer:
 
 ![A finished test run](../../../assets/studio/settled.png)
 
-Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the bag. A row or node opens the Inspector's tabs: what went in (needs, prompt, transcript) and what came out (outcome, produces, next), following to the next waiting visit. Cancel stops it. Runs lists past runs; the sidebar counts live ones.
+Under the graph, the run screen lists visits with outcome and cost, marks the current one, and shows the bag. A row or node opens the Inspector's tabs: what went in (needs, prompt, transcript) and what came out (outcome, error, produces, next), following to the next waiting visit. Cancel stops it. Runs lists past runs; the sidebar counts live ones.
 
 An ended run's header sets the replays' permission; its Inspector offers Run again from here: a new run from that visit, earlier visits copied, definitions as saved. Edit the answer or Edit inputs replays with your changes.
 
