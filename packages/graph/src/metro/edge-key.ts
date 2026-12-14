@@ -1,4 +1,4 @@
-import type { DefinitionEdge } from "../assembly-line-definition";
+import type { DefinitionEdge } from "../assembly-line-definition.js";
 
 /** The one identity of an edge on the metro map: "<from>|<to>|<on>". */
 export function edgeKeyOf({ from, to, on }: Pick<DefinitionEdge, "from" | "to" | "on">): string {

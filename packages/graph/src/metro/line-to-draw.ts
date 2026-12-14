@@ -1,12 +1,12 @@
 // What a metro map draws: the line with its stubs, its main path, and the size of every card, title and label.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { cardsOf, labelSizesOf, type Card, type LayoutOptions, type NodeSize } from "../cards";
-import type { Box as TitleBox } from "../layout";
-import type { CardSize } from "./band-station";
-import type { LabelSize } from "./line-labels";
-import { mainPathOf, type MainPath } from "./main-path";
-import { isPassThrough } from "./pass-through";
-import { titleOffsetsOf } from "./title-box";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { cardsOf, labelSizesOf, type Card, type LayoutOptions, type NodeSize } from "../cards.js";
+import type { Box as TitleBox } from "../layout.js";
+import type { CardSize } from "./band-station.js";
+import type { LabelSize } from "./line-labels.js";
+import { mainPathOf, type MainPath } from "./main-path.js";
+import { isPassThrough } from "./pass-through.js";
+import { titleOffsetsOf } from "./title-box.js";
 
 /** What is drawn: the line, the same line with a stub station as the target of each line to an undeclared station, its main path in order and by edge, each card's and label's size, each title's box relative to its card's centre, the stops, and the stations off the main path. */
 export interface LineToDraw {

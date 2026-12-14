@@ -1,7 +1,7 @@
 // A line may meet a card at any grid point of its borders, away from the corners; the nearer the middle, the cheaper.
 
-import { centreLeft, centreTop, type Box, type Point } from "./box";
-import { cellKey, GRID, isVertical, move, type Grid, type Heading } from "./grid-cell";
+import { centreLeft, centreTop, type Box, type Point } from "./box.js";
+import { cellKey, GRID, isVertical, move, type Grid, type Heading } from "./grid-cell.js";
 
 /** Where a line meets a card, and the heading that leads away from the card. */
 export interface Port { point: Point; outward: Heading }

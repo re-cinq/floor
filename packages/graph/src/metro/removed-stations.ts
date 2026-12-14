@@ -1,6 +1,6 @@
-import type { GraphLayout, LaidOutNode } from "../layout";
-import type { VisibleGraph, VisibleNode } from "../graph-view-model";
-import { diffLayouts } from "./layout-diff";
+import type { GraphLayout, LaidOutNode } from "../layout.js";
+import type { VisibleGraph, VisibleNode } from "../graph-view-model.js";
+import { diffLayouts } from "./layout-diff.js";
 
 export interface RemovedStation {
   node: LaidOutNode;

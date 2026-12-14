@@ -1,7 +1,7 @@
 // Keyboard navigation over an assembly line definition: follow an edge right, back left, or cycle lines up and down.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { declaredIdsOf } from "./declared-ids";
-import { incomingEdgesOf, outgoingEdgesOf } from "./node-edges";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { declaredIdsOf } from "./declared-ids.js";
+import { incomingEdgesOf, outgoingEdgesOf } from "./node-edges.js";
 
 export type Direction = "right" | "left" | "up" | "down";
 

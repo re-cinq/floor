@@ -4,8 +4,8 @@ import type {
   AssemblyLineDefinition,
   DefinitionEdge,
   DefinitionNode,
-} from "./assembly-line-definition";
-import { limitTextsOf } from "./edge-limit-texts";
+} from "./assembly-line-definition.js";
+import { limitTextsOf } from "./edge-limit-texts.js";
 
 export type ConnectorTone = "ok" | "warn" | "err" | "neutral";
 

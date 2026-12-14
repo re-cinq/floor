@@ -18,8 +18,13 @@
   margin-bottom: var(--space-3);
 }
 .svg {
+  font-family: var(--font-ui);
   display: block;
   overflow: visible;
+}
+/* Only the standalone SVG draws this rect; Studio's page paints its own background. */
+.drawingBackground {
+  fill: var(--bg);
 }
 
 /* Step type (run-viz FR4.1h): a colour per family from the categorical palette, never a status colour. */

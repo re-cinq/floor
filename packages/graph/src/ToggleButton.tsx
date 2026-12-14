@@ -1,4 +1,4 @@
-import ControlIcon from "./ControlIcon";
+import ControlIcon from "./ControlIcon.js";
 
 interface ToggleButtonProps {
   label: string;

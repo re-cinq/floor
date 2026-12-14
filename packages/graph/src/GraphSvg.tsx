@@ -1,16 +1,16 @@
-import type { LaidOutEdge, LaidOutNode } from "./layout";
-import type { Drawing } from "./run-graph-drawing";
-import type { MainPath } from "./metro/main-path";
-import { edgeKeyOf } from "./metro/edge-key";
-import type { StationVisits } from "./metro/station-visits";
-import type { NodeOffset } from "./metro/layout-diff";
-import type { Neighbourhood } from "./metro/neighbourhood";
-import ArrowMarkerDefs from "./ArrowMarkerDefs";
-import GraphEdge, { EdgeLabel, type EdgeEmphasis } from "./GraphEdge";
-import { markerOf } from "./graph-markers";
-import type { KeyboardCursor } from "./use-keyboard-cursor";
-import GraphNode from "./GraphNode";
-import type { RemovedStation } from "./metro/removed-stations";
+import type { LaidOutEdge, LaidOutNode } from "./layout.js";
+import type { Drawing } from "./run-graph-drawing.js";
+import type { MainPath } from "./metro/main-path.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
+import type { StationVisits } from "./metro/station-visits.js";
+import type { NodeOffset } from "./metro/layout-diff.js";
+import type { Neighbourhood } from "./metro/neighbourhood.js";
+import ArrowMarkerDefs from "./ArrowMarkerDefs.js";
+import GraphEdge, { EdgeLabel, type EdgeEmphasis } from "./GraphEdge.js";
+import { markerOf } from "./graph-markers.js";
+import type { KeyboardCursor } from "./use-keyboard-cursor.js";
+import GraphNode from "./GraphNode.js";
+import type { RemovedStation } from "./metro/removed-stations.js";
 import styles from "./run-graph.module.css";
 
 export interface DescribedNode {

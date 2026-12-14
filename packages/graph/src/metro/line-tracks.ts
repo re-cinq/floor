@@ -1,6 +1,6 @@
-import { keptPerPoints } from "./kept-per-points";
-import { isWithin, type Point } from "./box";
-import { cellKey, GRID, headingIndexOf, isVerticalIndex, type Grid, type Heading, type HeadingIndex } from "./grid-cell";
+import { keptPerPoints } from "./kept-per-points.js";
+import { isWithin, type Point } from "./box.js";
+import { cellKey, GRID, headingIndexOf, isVerticalIndex, type Grid, type Heading, type HeadingIndex } from "./grid-cell.js";
 
 /** The identity of a cell as a track of lines running along the axis of the heading. */
 export function trackKey(grid: Grid, point: Point, heading: Heading): number {

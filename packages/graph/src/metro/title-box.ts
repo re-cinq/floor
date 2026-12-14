@@ -1,8 +1,8 @@
 // Where each station's title sits on the drawing, shared by routing, labelling and the drawn nodes.
-import type { Card } from "../cards";
-import type { Box as TitleBox } from "../layout";
-import type { BandStation } from "./band-station";
-import type { Box } from "./box";
+import type { Card } from "../cards.js";
+import type { Box as TitleBox } from "../layout.js";
+import type { BandStation } from "./band-station.js";
+import type { Box } from "./box.js";
 
 /** A title's box moved from its offset to the centre of its station. */
 export function titleBoxOf({ x: centreX, y: centreY }: Pick<BandStation, "x" | "y">, offset: TitleBox): TitleBox {

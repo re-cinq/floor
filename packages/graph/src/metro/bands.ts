@@ -1,13 +1,13 @@
 // Where each station of the metro map sits when the main line snakes through bands.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { edgeLabelOf } from "../cards";
-import { enforce } from "../enforce";
-import type { LabelSize } from "./line-labels";
-import { edgeKeyOf, pairKeyOf } from "./edge-key";
-import { forwardEdgeFrom } from "./main-path";
-import { cardSizeOf, snapToGrid, tallestOf, type BandStation, type Bands, type CardSize } from "./band-station";
-import { placeSideRows, sideIdsOf } from "./side-row";
-import { labelRoomFor, sideRowGap } from "./side-row-gap";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { edgeLabelOf } from "../cards.js";
+import { enforce } from "../enforce.js";
+import type { LabelSize } from "./line-labels.js";
+import { edgeKeyOf, pairKeyOf } from "./edge-key.js";
+import { forwardEdgeFrom } from "./main-path.js";
+import { cardSizeOf, snapToGrid, tallestOf, type BandStation, type Bands, type CardSize } from "./band-station.js";
+import { placeSideRows, sideIdsOf } from "./side-row.js";
+import { labelRoomFor, sideRowGap } from "./side-row-gap.js";
 
 /** What to place: the line, its main path in order, each card's size, how many bands, and the band of each side station. */
 export interface BandRequest {

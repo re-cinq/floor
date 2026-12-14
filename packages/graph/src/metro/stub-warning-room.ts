@@ -1,7 +1,7 @@
 // The room east of a target stub station that the view's warning text needs.
-import { isTargetStubId } from "../cards";
-import { boxOf, type BandStation } from "./band-station";
-import type { Box } from "./box";
+import { isTargetStubId } from "../cards.js";
+import { boxOf, type BandStation } from "./band-station.js";
+import type { Box } from "./box.js";
 
 /** The space between a stub's centre and its warning text, in px. */
 const WARNING_GAP = 8;

@@ -1,5 +1,5 @@
 // Translates browser input on the viewport box into viewport actions.
-import type { ViewportAction } from "./viewport-state";
+import type { ViewportAction } from "./viewport-state.js";
 
 export type ViewportWheel = Pick<WheelEvent, "ctrlKey" | "metaKey" | "deltaX" | "deltaY" | "clientX" | "clientY">;
 
