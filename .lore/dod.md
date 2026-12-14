@@ -8,17 +8,17 @@ The red bar is CI's to show because this pod has no Postgres server or Docker da
 
 ## Done when these pass
 
-- [ ] **reads recent acked claim latencies without sequentially scanning older rows in events** — ensures `runMetricsSnapshot` computes `claimLatencies` without performing a sequential scan over older `events` rows (e.g., via a partial index on `claimed_at` and a recent window on `ACKED_EVENTS`, or a rollup/cached snapshot).
+- [x] **reads recent acked claim latencies without sequentially scanning older rows in events** — ensures `runMetricsSnapshot` computes `claimLatencies` without performing a sequential scan over older `events` rows (e.g., via a partial index on `claimed_at` and a recent window on `ACKED_EVENTS`, or a rollup/cached snapshot).
   `packages/store/src/metrics-sql.claim-latency.acceptance.test.ts`
 
-- [ ] **sets a Postgres statement_timeout no longer than 30 seconds by default** — ensures `createPool` configures a server-side `statement_timeout` on Postgres connections no longer than the client's 30s request timeout (`REQUEST_TIMEOUT_MS`), so abandoned or slow queries stop on the database instead of running indefinitely.
+- [x] **sets a Postgres statement_timeout no longer than 30 seconds by default** — ensures `createPool` configures a server-side `statement_timeout` on Postgres connections no longer than the client's 30s request timeout (`REQUEST_TIMEOUT_MS`), so abandoned or slow queries stop on the database instead of running indefinitely.
   `packages/store/src/pg.statement-timeout.acceptance.test.ts`
 
 ## Facets
 
-- [ ] Add a Postgres migration adding an index on `events (claimed_at)` (for example a partial index `where acked_at is not null and claimed_at is not null`) and bound `ACKED_EVENTS` in `packages/store/src/metrics-sql.ts` to a recent window relative to `now` (and mirror the window in `packages/store/src/memory-run-histograms.ts` if needed by parity).
+- [x] Add a Postgres migration adding an index on `events (claimed_at)` (for example a partial index `where acked_at is not null and claimed_at is not null`) and bound `ACKED_EVENTS` in `packages/store/src/metrics-sql.ts` to a recent window relative to `now` (and mirror the window in `packages/store/src/memory-run-histograms.ts` if needed by parity).
 - [x] Set a default `statement_timeout` (greater than `0` and at most `30_000` ms, overridable via `options`) in `createPool` (`packages/store/src/pg.ts`) so reads terminate on Postgres when they exceed the caller's timeout.
-- [ ] Verify existing metrics and retention tests stay green and update `website/src/content/docs/reference/metrics.md` if `floor_events_claim_latency_seconds` changes to a recent window.
+- [x] Verify existing metrics and retention tests stay green and update `website/src/content/docs/reference/metrics.md` if `floor_events_claim_latency_seconds` changes to a recent window.
 
 ## Out of scope
 
