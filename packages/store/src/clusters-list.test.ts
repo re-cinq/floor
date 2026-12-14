@@ -52,4 +52,20 @@ describeOnEachStore("ClusterStore.list", (harness) => {
       live: ["east"],
     });
   });
+  it("keeps east's registeredAt at its first register an hour ago, and its created north's, while a later register moves lastSeenAt", async () => {
+    const anHourAgo = new Date(FIXED_NOW.getTime() - MINUTES_PER_HOUR * MS_PER_MINUTE);
+    const earlier = harness.clusters(() => anHourAgo);
+    await earlier.register("east", ["kind:agent"]);
+    await earlier.create("north", ["kind:agent"], "hash-north");
+    const clusters = harness.clusters();
+    await clusters.register("east", ["kind:agent"]);
+    await clusters.register("north", ["kind:agent"]);
+
+    const times = (await clusters.list()).map(({ id, registeredAt, lastSeenAt }) => ({ id, registeredAt, lastSeenAt }));
+
+    expect(times).toEqual([
+      { id: "east", registeredAt: anHourAgo, lastSeenAt: FIXED_NOW },
+      { id: "north", registeredAt: anHourAgo, lastSeenAt: FIXED_NOW },
+    ]);
+  });
 }, needs);
