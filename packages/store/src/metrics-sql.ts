@@ -40,6 +40,8 @@ export interface RunMetrics {
   runDurations: HistogramSeries[];
   visitDurations: HistogramSeries[];
   visitRetries: CountSeries[];
+  loopBacks: CountSeries[];
+  loopLimitHits: CountSeries[];
   visitModelEscalations: CountSeries[];
   claimLatencies: HistogramSeries[];
   costs: CostSeriesRow[];
@@ -88,7 +90,7 @@ async function countSnapshot(client: Queryable, now: Date): Promise<CountSnapsho
 type SeriesSnapshot = Omit<RunMetrics, keyof CountSnapshot>;
 
 async function seriesSnapshot(client: Queryable, now: Date): Promise<SeriesSnapshot> {
-  const [runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, visitModelEscalations, claimLatencies, costs, missingCost] = await Promise.all([
+  const [runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, claimLatencies, costs, missingCost] = await Promise.all([
     countSeries(client, `select line_id, coalesce(repo, '') as repo, count(*)::text as count from assembly_runs group by line_id, repo order by line_id collate "C", repo collate "C"`, ["line_id", "repo"]),
     countSeries(client, `select line_id, outcome, count(*)::text as count from assembly_runs where outcome is not null group by line_id, outcome order by line_id collate "C", outcome collate "C"`, ["line_id", "outcome"]),
     countSeries(client, visitCounts(STARTED_LABELS, ""), STARTED_LABELS),
@@ -96,13 +98,15 @@ async function seriesSnapshot(client: Queryable, now: Date): Promise<SeriesSnaps
     histogram(client, SETTLED_RUNS, ["line_id", "outcome"], RUN_DURATION_BOUNDS),
     histogram(client, FINISHED_VISITS, ["line_id", "node_id", "outcome"], VISIT_DURATION_BOUNDS),
     countSeries(client, REVISITS, ["line_id", "node_id"]),
+    countSeries(client, LOOP_BACKS, LOOP_BACK_LABELS),
+    countSeries(client, LOOP_LIMIT_HITS, LOOP_LIMIT_LABELS),
     countSeries(client, MODEL_ESCALATIONS, ESCALATION_LABELS),
     histogram(client, { sql: ACKED_EVENTS, params: [new Date(now.getTime() - CLAIM_WINDOW_MS)] }, [], CLAIM_LATENCY_BOUNDS),
     costSeries(client),
     missingCostByLine(client),
   ]);
 
-  return { runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, visitModelEscalations, claimLatencies, costs, missingCost };
+  return { runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, claimLatencies, costs, missingCost };
 }
 
 const SETTLED_RUNS = `select line_id, outcome, extract(epoch from finished_at - created_at)::float8 as seconds
@@ -138,6 +142,34 @@ function byCodePoint(columns: string[]): string {
 const REVISITS = `select ar.line_id, sr.node_id, count(*)::text as count
   from station_runs sr join assembly_runs ar on ar.id = sr.assembly_run_id
   where sr.iteration > 1 group by ar.line_id, sr.node_id order by ar.line_id collate "C", sr.node_id collate "C"`;
+
+export const LOOP_BACK_LABELS = ["line_id", "from_node_id", "to_node_id"];
+export const LOOP_LIMIT_LABELS = ["line_id", "node_id"];
+
+/** Revisits by the node the loop came from: the visit of the same run with the latest finish at or before this one opened. Cancelled visits are left out as revisits. */
+const LOOP_BACKS = `select line_id, from_node_id, to_node_id, count(*)::text as count from (
+    select ar.line_id, sr.node_id as to_node_id, (
+      select prev.node_id from station_runs prev
+      where prev.assembly_run_id = sr.assembly_run_id and prev.station_run_id <> sr.station_run_id and prev.finished_at <= sr.opened_at
+      order by prev.finished_at desc, prev.opened_at desc, prev.station_run_id desc limit 1
+    ) as from_node_id
+    from station_runs sr join assembly_runs ar on ar.id = sr.assembly_run_id
+    where sr.iteration > 1 and sr.outcome is distinct from 'cancelled'
+  ) loops
+  where from_node_id is not null
+  group by line_id, from_node_id, to_node_id order by ${byCodePoint(LOOP_BACK_LABELS)}`;
+
+/** Runs that settled as iteration_max, by the node of their last finished visit. */
+const LOOP_LIMIT_HITS = `select line_id, node_id, count(*)::text as count from (
+    select ar.line_id, (
+      select last.node_id from station_runs last
+      where last.assembly_run_id = ar.id and last.finished_at is not null
+      order by last.finished_at desc, last.opened_at desc, last.station_run_id desc limit 1
+    ) as node_id
+    from assembly_runs ar where ar.outcome = 'iteration_max'
+  ) hits
+  where node_id is not null
+  group by line_id, node_id order by ${byCodePoint(LOOP_LIMIT_LABELS)}`;
 
 export const ESCALATION_LABELS = ["line_id", "node_id", "from_model", "to_model"];
 

@@ -18,8 +18,8 @@
 
 ## Facets
 
-- [ ] Add `loopBacks: CountSeries[]` and `loopLimitHits: CountSeries[]` to `RunMetrics`, and implement one grouped SQL query per series in `seriesSnapshot` (`packages/store/src/metrics-sql.ts`) leaving out cancelled visits (`outcome = 'cancelled'`)
-- [ ] Implement the pure in-memory counterparts for `loopBacks` and `loopLimitHits` in `countQuantities` (`packages/store/src/memory-run-metrics.ts`), sorted by code point to match Postgres `collate "C"`
+- [x] Add `loopBacks: CountSeries[]` and `loopLimitHits: CountSeries[]` to `RunMetrics`, and implement one grouped SQL query per series in `seriesSnapshot` (`packages/store/src/metrics-sql.ts`) leaving out cancelled visits (`outcome = 'cancelled'`)
+- [x] Implement the pure in-memory counterparts for `loopBacks` and `loopLimitHits` in `countQuantities` (`packages/store/src/memory-run-metrics.ts`), sorted by code point to match Postgres `collate "C"`
 - [ ] Render `floor_loop_backs_total` and `floor_loop_limit_hits_total` as `gauge` series in `apps/api/src/routes/metrics.ts`
 - [ ] List `floor_loop_backs_total` and `floor_loop_limit_hits_total` with their labels on `website/src/content/docs/reference/metrics.md`
 
