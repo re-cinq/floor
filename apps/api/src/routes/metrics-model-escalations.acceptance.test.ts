@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildServer } from "../server.js";
+import { freshMetricsResponse } from "../test-fixtures.js";
 import { setupTestServer } from "../test-server.js";
 import { JUDGE_LINE, judgeStation, visitAfterSink } from "./sink-fixtures.js";
 
@@ -18,8 +18,7 @@ interface MetricSample {
 }
 
 async function metricsText(): Promise<string> {
-  // A new server per scrape: each api pod keeps its metrics for 60 s, and the shared test clock never moves.
-  const response = await (await buildServer(deps(), () => loop().holdsLease())).inject({ method: "GET", url: "/metrics" });
+  const response = await freshMetricsResponse(deps(), () => loop().holdsLease());
 
   expect(response.statusCode).toBe(200);
 
