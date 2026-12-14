@@ -16,7 +16,7 @@ export function registerClusterRoutes(server: Server, deps: Deps): void {
   server.route({ method: "POST", path: "/clusters", handler: (request, toolkit) => create(deps, request, toolkit) });
   server.route({ method: "PUT", path: "/clusters/{id}", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => register(deps, request, toolkit) });
   server.route({ method: "DELETE", path: "/clusters/{id}", handler: (request, toolkit) => remove(deps, request, toolkit) });
-  server.route({ method: "GET", path: "/clusters", handler: () => deps.clusters.liveVersions() });
+  server.route({ method: "GET", path: "/clusters", handler: () => deps.clusters.list() });
   server.route({ method: "PUT", path: "/clusters/{id}/paused", handler: (request, toolkit) => setPaused(deps, request, toolkit) });
   server.route({ method: "GET", path: "/agent-definitions/presence", handler: () => deps.clusters.presence() });
   server.route({ method: "GET", path: "/agent-definitions/{id}/clusters", handler: (request) => holdings(deps, request) });

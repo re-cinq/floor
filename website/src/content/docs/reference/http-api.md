@@ -148,7 +148,11 @@ A report from station `reviewer`, whose `review_mode` has `enum: [links_only, wh
 
 | Route | What it does | Who |
 | --- | --- | --- |
-| `PUT /clusters/{id}` | Registers a cluster with its `tags`, its build, its subsystem and its model catalog (`models`). The cluster agent calls it | service |
+| `POST /clusters` | Creates a cluster with its `id` and `tags` and returns its own token once | service |
+| `GET /clusters` | Every cluster, offline and never seen ones too: `tags`, `registeredAt`, `lastSeenAt` (null until it first registers), `live`, `paused`, build, subsystem and models | service |
+| `PUT /clusters/{id}` | Registers a cluster with its `tags`, its build, its subsystem and its model catalog (`models`). The cluster agent calls it, and a cluster token may register only its own id within its tags | service, cluster |
+| `PUT /clusters/{id}/paused` | `{paused: true}` takes a cluster out of rotation, `{paused: false}` puts it back. A paused cluster still registers, and its claims answer nothing | service |
+| `DELETE /clusters/{id}` | Removes a cluster with what it holds. Its token stops working | service |
 | `GET /agent-definitions/presence` | Which clusters hold which agent definitions, and whether their model catalogs can run each one's model (`modelAvailable`) | service |
 | `GET /agent-definitions/{id}/clusters` | The clusters that hold one | service |
 | `GET /agent-definitions/{id}/recipes` | The settings a visit of its latest version gets | service |

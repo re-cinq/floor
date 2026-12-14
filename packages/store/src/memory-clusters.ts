@@ -10,23 +10,27 @@ import {
   type ClusterBuild,
   type ClusterHoldingRow,
   type ClusterIdentity,
+  type ClusterListRow,
   type ClusterRegistry,
   type ClusterSnapshot,
   type ClusterVersionsRow,
   type DefinitionHolding,
   type RecordedHolding,
 } from "./clusters.js";
-import { liveSince, type AgentPresence } from "./agent-presence.js";
+import { isLive, type AgentPresence } from "./agent-presence.js";
 import type { DefinitionCatalog, PutResult } from "./definitions.js";
 import type { EventQueue } from "./events.js";
 import { toJsonForm } from "./json-form.js";
 import { compareText } from "./memory-collation.js";
 import type { MemoryEventState } from "./memory-events.js";
 
-export interface MemoryCluster extends ClusterVersionsRow, ClusterSnapshot {
+export interface MemoryCluster extends Omit<ClusterVersionsRow, "lastSeenAt">, ClusterSnapshot {
   tokenHash?: string;
   pausedAt: Date | null;
+  registeredAt: Date;
 }
+
+export type SeenCluster = MemoryCluster & { lastSeenAt: Date };
 
 export interface MemoryHolding extends ClusterHoldingRow, DefinitionHolding {}
 
@@ -40,8 +44,8 @@ export function createMemoryClusterState(): MemoryClusterState {
 }
 
 /** The clusters seen within the live window at the moment given. */
-export function liveClusters(state: MemoryClusterState, now: Date): MemoryCluster[] {
-  return state.clusters.filter((cluster) => cluster.lastSeenAt >= liveSince(now));
+export function liveClusters(state: MemoryClusterState, now: Date): SeenCluster[] {
+  return state.clusters.filter((cluster): cluster is SeenCluster => isLive(cluster.lastSeenAt, now));
 }
 
 export interface MemoryClusterStoreDeps {
@@ -57,8 +61,10 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
     const pausedAt = this.pausedAtOf(id);
+    const existing = this.deps.state.clusters.find((cluster) => cluster.id === id);
     const registered: MemoryCluster = {
-      ...this.deps.state.clusters.find((cluster) => cluster.id === id),
+      registeredAt: this.deps.now(),
+      ...existing,
       id,
       tags: [...tags],
       build: running.build ?? null,
@@ -76,7 +82,7 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     if (this.deps.state.clusters.some((cluster) => cluster.id === id)) return false;
-    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, lastSeenAt: this.deps.now(), tokenHash });
+    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, registeredAt: this.deps.now(), lastSeenAt: null, tokenHash });
 
     return true;
   }
@@ -136,6 +142,22 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async liveVersions(): Promise<ClusterVersionsRow[]> {
     return structuredClone(sortedById(liveClusters(this.deps.state, this.deps.now()))).map(({ id, build, subsystem, models, paused, lastSeenAt }) => ({ id, build, subsystem, models, paused, lastSeenAt }));
+  }
+
+  async list(): Promise<ClusterListRow[]> {
+    const now = this.deps.now();
+
+    return structuredClone(sortedById(this.deps.state.clusters)).map(({ id, tags, registeredAt, lastSeenAt, paused, build, subsystem, models }) => ({
+      id,
+      tags,
+      registeredAt,
+      lastSeenAt,
+      live: isLive(lastSeenAt, now),
+      paused,
+      build,
+      subsystem,
+      models,
+    }));
   }
 
   async isPaused(id: string): Promise<boolean> {
