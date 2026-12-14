@@ -131,4 +131,17 @@ describe("ExperimentResults", () => {
 
     expect((await screen.findByRole("cell", { name: /success/ })).textContent).toBe("success, expected another outcome");
   });
+
+  it("paints each Ranking row with the colour of its arm's place in the file, not its rank", async () => {
+    const arm = (name: string, rank: number) => ({ arm: name, cells: 0, errors: 0, working: 0, success_rate: 0, judge_mean: null, quality: 0, cost_usd: null, wall_ms: { p25: 0, median: 0, p75: 0 }, cost_per_working_usd: null, few: false, score: 0, rank });
+    const results = { ...OLDER, summary: { ...OLDER.summary, arms: [arm("claude-haiku-5-5", 2), arm("gpt-6", 1)] } };
+    const experiment = { station: "draft", arms: [{ model: "claude-haiku-5-5" }, { model: "gpt-6" }] };
+    render(resultsOn(studioOf({ experimentResults: () => Promise.resolve(results), readExperiment: () => Promise.resolve({ experiment }) })));
+
+    await screen.findByText(/gpt-6/);
+    await screen.findAllByRole("row", { name: /claude-haiku-5-5/ });
+    const fillOf = (name: string) => screen.getByText(name, { exact: false }).closest("tr")?.querySelector("circle")?.getAttribute("fill");
+
+    expect({ haiku: fillOf("claude-haiku-5-5"), gpt: fillOf("gpt-6") }).toEqual({ haiku: "var(--chart-arm-1)", gpt: "var(--chart-arm-2)" });
+  });
 });

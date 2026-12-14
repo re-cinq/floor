@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ArmSummary, CellResult, CollectionView, ExperimentResults as Results, Summary } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import styles from "./experiment.module.css";
+import { armColoursOf } from "./experiment-charts/arm-colour";
 import { parseFragment, selectionOf, withExactSelection } from "@/socket/fragment";
 
 const MS_PER_SECOND = 1000;
@@ -21,7 +22,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
   const [version, setVersion] = useState(() => parseFragment(window.location.hash).version);
   const [rejudged, setRejudged] = useState(0);
   const { results, refusal } = useStoredVersion(studio, experimentId, version, { ...stamp, rejudged });
-  const { station, expected } = useAsked(studio, experimentId, stamp.saves);
+  const { station, expected, arms } = useAsked(studio, experimentId, stamp.saves);
 
   if (refusal) return <p role="alert">{refusal}</p>;
   if (!results || results.versions.length === 0) return <p>No results yet</p>;
@@ -42,7 +43,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
         </select>
       </label>
       {results.shown !== results.current && <p>These results are for an older version of {station}. The station has changed since.</p>}
-      <RankingTable summary={results.summary} />
+      <RankingTable summary={results.summary} colours={armColoursOf(arms)} />
       <CellsTable cells={results.cells} expected={expected} studio={studio} experimentId={experimentId} onJudged={() => setRejudged((count) => count + 1)} />
       <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>
     </div>
@@ -52,7 +53,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
 const labelOf = ({ version, cells, latest_at: latest }: Results["versions"][number], current: string) => `${version} · ${cells} cells · ${new Date(latest).toLocaleDateString()}${version === current ? " (current)" : ""}`;
 
 /** The arms of the version in rank order, and the weights that ranked them. */
-function RankingTable({ summary }: { summary: Summary }) {
+function RankingTable({ summary, colours }: { summary: Summary; colours: Record<string, string> }) {
   const { weights } = summary;
 
   return (
@@ -62,7 +63,7 @@ function RankingTable({ summary }: { summary: Summary }) {
           <tr><th>Rank</th><th>Model</th><th>Cells</th><th>Worked</th><th>Judge</th><th>Cost</th><th>Time</th><th>Cost per working result</th><th>Score</th></tr>
         </thead>
         <tbody>
-          {[...summary.arms].sort((first, second) => first.rank - second.rank).map((arm) => <ArmRow key={arm.arm} arm={arm} />)}
+          {[...summary.arms].sort((first, second) => first.rank - second.rank).map((arm) => <ArmRow key={arm.arm} arm={arm} colour={colours[arm.arm]} />)}
         </tbody>
       </table>
       <p>{`Weights: quality ${weights.quality}, cost ${weights.cost}, time ${weights.time}`}</p>
@@ -70,11 +71,11 @@ function RankingTable({ summary }: { summary: Summary }) {
   );
 }
 
-function ArmRow({ arm }: { arm: ArmSummary }) {
+function ArmRow({ arm, colour }: { arm: ArmSummary; colour: string | undefined }) {
   return (
     <tr>
       <td>{arm.rank}</td>
-      <td>{arm.few ? `${arm.arm} few cells` : arm.arm}</td>
+      <td>{colour && <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill={colour} /></svg>} {arm.few ? `${arm.arm} few cells` : arm.arm}</td>
       <td>{cellsOf(arm)}</td>
       <td>{workedOf(arm)}</td>
       <td>{arm.judge_mean === null ? "–" : arm.judge_mean.toFixed(1)}</td>
@@ -251,12 +252,12 @@ function storedVersion(studio: StudioConnection, experimentId: string, version: 
 
 /** The station and the expected outcomes, as the saved experiment names them. */
 function useAsked(studio: StudioConnection, experimentId: string, saves: number) {
-  const [asked, setAsked] = useState<{ station: string; expected: Expected }>({ station: "", expected: {} });
+  const [asked, setAsked] = useState<{ station: string; expected: Expected; arms: string[] }>({ station: "", expected: {}, arms: [] });
 
   useEffect(() => {
     let current = true;
 
-    void studio.readExperiment(experimentId).then(({ experiment }) => current && setAsked({ station: String(experiment.station ?? ""), expected: expectedOf(experiment.tasks) }), () => undefined);
+    void studio.readExperiment(experimentId).then(({ experiment }) => current && setAsked({ station: String(experiment.station ?? ""), expected: expectedOf(experiment.tasks), arms: armNamesOf(experiment.arms) }), () => undefined);
 
     return () => {
       current = false;
@@ -270,4 +271,11 @@ function expectedOf(tasks: unknown): Expected {
   const named = Array.isArray(tasks) ? (tasks as Partial<Record<string, string>>[]) : [];
 
   return Object.fromEntries(named.map((task) => [task.id, task.expected_outcome]));
+}
+
+/** The models of the experiment's arms, in file order. */
+function armNamesOf(arms: unknown): string[] {
+  const named = Array.isArray(arms) ? (arms as Partial<Record<string, string>>[]) : [];
+
+  return named.flatMap((arm) => (arm.model === undefined ? [] : [arm.model]));
 }

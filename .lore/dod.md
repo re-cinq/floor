@@ -21,7 +21,7 @@
 ## Facets
 
 - [x] Implement `packages/studio/web/src/app/experiment-charts/chart-scale.ts` (`scale`, `extent` with 10% single-value widening, `ticks`, `separateLabels`) with pure unit tests
-- [ ] Assign Studio `--chart-*` CSS variables to arms in `experiment.arms` file order and show the arm's colour swatch in `RankingTable`
+- [x] Assign Studio `--chart-*` CSS variables to arms in `experiment.arms` file order and show the arm's colour swatch in `RankingTable`
 - [ ] Build the five inline SVG chart components under `packages/studio/web/src/app/experiment-charts/` with `role="img"`, `aria-label`, labelled axes, and mark `<title>`s
 - [ ] Mount the charts under `RankingTable` in `ExperimentResults.tsx`, handling no done cells, single done cell, unpriced exclusions, and all-unpriced replacement
 - [ ] Update `packages/studio/README.md` and `docs/experiments.md` to move Charts out of the unbuilt text
