@@ -16,6 +16,8 @@ const ONE_SECOND = 1;
 const TEN_SECONDS = 10;
 const FIFTY_ONE_SECONDS = 51;
 const EXPECTED_SECOND_READ = 2;
+const EXPECTED_THIRD_READ = 3;
+const SIXTY_ONE_SECONDS = 61;
 const IN_FLIGHT_SETTLE_MS = 20;
 const INITIAL_NOW = "2026-12-14T00:00:00Z";
 const FINISHED_WORK_METRIC = 'floor_visits_total{line_id="line",node_id="work",outcome="success",kind="service",repo="r"}';
@@ -113,6 +115,62 @@ describe("GET /metrics pod cache", () => {
     }).toEqual({
       firstStatus: HTTP_INTERNAL_ERROR,
       secondStatus: HTTP_OK,
+      secondAge: 0,
+      reads: EXPECTED_SECOND_READ,
+    });
+  });
+
+  it("answers the error rather than the stale numbers when the read 61 s after the first fails, and reads again on the next scrape", async () => {
+    const harness = await setupMetricsHarness();
+
+    const first = await scrapeMetrics(harness.server);
+
+    harness.advanceSeconds(SIXTY_ONE_SECONDS);
+    harness.failNextRead(new Error("store read failed"));
+    const stale = await scrapeMetrics(harness.server);
+
+    harness.advanceSeconds(ONE_SECOND);
+    const third = await scrapeMetrics(harness.server);
+
+    expect({
+      statuses: [first.statusCode, stale.statusCode, third.statusCode],
+      staleServesNumbers: stale.payload.includes("floor_metrics_age_seconds"),
+      thirdAge: metricValue(third.payload, "floor_metrics_age_seconds"),
+      reads: harness.readCount(),
+    }).toEqual({
+      statuses: [HTTP_OK, HTTP_INTERNAL_ERROR, HTTP_OK],
+      staleServesNumbers: false,
+      thirdAge: 0,
+      reads: EXPECTED_THIRD_READ,
+    });
+  });
+
+  it("answers the error when the events queue count fails and does not keep the partial read", async () => {
+    const harness = await setupMetricsHarness();
+    const { events } = harness.deps;
+    const originalClaimable = events.claimableCount.bind(events);
+    let failClaimable = true;
+
+    events.claimableCount = async () => {
+      if (failClaimable) {
+        failClaimable = false;
+        throw new Error("events count failed");
+      }
+
+      return originalClaimable();
+    };
+
+    const first = await scrapeMetrics(harness.server);
+
+    harness.advanceSeconds(ONE_SECOND);
+    const second = await scrapeMetrics(harness.server);
+
+    expect({
+      statuses: [first.statusCode, second.statusCode],
+      secondAge: metricValue(second.payload, "floor_metrics_age_seconds"),
+      reads: harness.readCount(),
+    }).toEqual({
+      statuses: [HTTP_INTERNAL_ERROR, HTTP_OK],
       secondAge: 0,
       reads: EXPECTED_SECOND_READ,
     });
