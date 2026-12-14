@@ -95,6 +95,8 @@ Built: running a cell on a cluster. Starting a cell applies one line and one age
 
 A floor that stays unreachable for 2 minutes after the run started gives an `error` cell naming the floor ([validated by writes an error cell naming the floor when the floor stays unreachable after the run started](../packages/studio/src/backend/experiments/cluster-cell.test.ts#L99)).
 
+Built: fetching what the agent pushed. Studio fetches the cell's branch from the subject repository into the cell's checkout and checks it out detached, and tells a branch that was never pushed, one that does not start at `start_sha` and a fetch that failed apart ([validated by fetches the pushed branch into the checkout and tells a missing, an unrelated and a failing branch apart](../packages/studio/src/backend/experiments/cluster-checkout.test.ts#L19)).
+
 Not built yet: a refused start reported with the floor's own words beyond the cell's reason.
 
 "Runs on" offers each cluster whose `cluster:<id>` tag claimed work on a known floor in the last 10 s. The floors are listed in `$XDG_CONFIG_HOME/floor-studio/floors.json`, as `{ name, url, token_env }`. With a cluster chosen, the model list follows that cluster's model catalog.
