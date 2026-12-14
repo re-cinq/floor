@@ -44,3 +44,4 @@
 
 - [x] For a fetched branch in `fetchedOf` (cluster-run.ts): score with the subject repo replaced by the mirror, run acceptance and judge, delete the remote branch (`cleanup_error` on failure), then the late retry in `scoreLeftOvers`.
 - [x] Late scoring (`rescoreLater`) skips cluster cells, so a refused or failed-fetch branch is never scored from a stale checkout (test-gaps item 1).
+- [x] A retry whose branch is gone leaves the kept checkout untouched (`branchGoneOf` before the checkout is rebuilt; test-gaps item 1).

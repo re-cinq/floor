@@ -103,9 +103,23 @@ export function scoreClusterCellLater(context: StudioContext, place: Omit<Cluste
 
 /** `scoredClusterCellOf` for a cell scored before, which a branch that is gone leaves as it is. */
 async function retriedClusterCellOf(context: StudioContext, place: ClusterCellPlace, result: CellResult): Promise<CellResult> {
+  if (await branchGoneOf(context, place)) return result;
   const fetched = await fetchedBranchOf(context, place);
 
   return fetched.pushed.kind === "missing" ? result : scoredFetchedOf(context, place, result, fetched);
+}
+
+/** Whether the remote answers that it has no `branch`, asked before the checkout is rebuilt so a kept checkout is not lost; a remote that does not answer is not "gone". */
+async function branchGoneOf(context: StudioContext, place: ClusterCellPlace): Promise<boolean> {
+  const { env } = experimentPlaceOf(context, place.experiment);
+
+  try {
+    const { stdout } = await run("git", ["ls-remote", "--heads", homeExpanded(place.experiment.subject.repo), branchOf(place)], { env });
+
+    return stdout.trim() === "";
+  } catch {
+    return false;
+  }
 }
 
 type FetchedBranch = Awaited<ReturnType<typeof fetchedBranchOf>>;
