@@ -147,6 +147,16 @@
   --chart-adr: #d97706;
   --chart-neutral: #94a3b8;
 
+  /* One colour per experiment arm, in file order. */
+  --chart-arm-1: #2563eb;
+  --chart-arm-2: #ea580c;
+  --chart-arm-3: #16a34a;
+  --chart-arm-4: #db2777;
+  --chart-arm-5: #7c3aed;
+  --chart-arm-6: #0891b2;
+  --chart-arm-7: #d97706;
+  --chart-arm-8: #64748b;
+
   /* Brand surfaces. The default reads them as plain accent and hover colors; lore paints them navy, lavender and the re:cinq headline gradient. */
   --primary: var(--accent);
   --primary-hover: var(--accent-hover);

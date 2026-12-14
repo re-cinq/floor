@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { extent, scale, separateLabels, ticks } from "./chart-scale";
+
+describe("chart-scale", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("scale maps a linear domain onto a range", () => {
+    expect(scale([0, 10], [200, 100])(5)).toBe(150);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("scale maps a log domain by its logarithm", () => {
+    expect(scale([1, 100], [0, 100], { log: true })(10)).toBeCloseTo(50);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("extent gives the smallest and largest value", () => {
+    expect(extent([3, 1, 2])).toEqual([1, 3]);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("extent widens one value by 10 % on each side", () => {
+    expect(extent([10]).map((bound) => Math.round(bound * 100) / 100)).toEqual([9, 11]);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("extent widens a single zero to plus and minus 0.1", () => {
+    expect(extent([0])).toEqual([-0.1, 0.1]);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("ticks gives round values inside the domain", () => {
+    expect([ticks(0, 1, 5), ticks(0, 100, 5), ticks(3, 3, 5)]).toEqual([[0, 0.2, 0.4, 0.6, 0.8, 1], [0, 20, 40, 60, 80, 100], [3]]);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("ticks gives none when no round value falls inside a narrow range", () => {
+    expect(ticks(0.91, 0.99, 1)).toEqual([]);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("separateLabels moves labels a gap apart and keeps the input order", () => {
+    expect(separateLabels([50, 10, 11], 10, 0, 100)).toEqual([50, 10, 20]);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
+  it("separateLabels keeps labels inside the bounds", () => {
+    expect(separateLabels([99, 100], 10, 0, 100)).toEqual([90, 100]);
+  });
+});
