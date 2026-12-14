@@ -213,6 +213,33 @@ describe("Cluster cell scoring and branch cleanup", () => {
     });
   });
 
+  it("leaves a branch that does not contain start_sha on the remote, unscored, after the next experiment.results", async () => {
+    const remote = createBareSubjectRemote(scratches);
+    const rig = await openScorableClusterRig(scratches, cleanups, remote.bareRepo);
+    const { branch, cell } = await runStandardClusterCell(rig, remote, { reqId: "cl-6", prepareBranch: (target) => pushUnrelatedCommit(scratches, remote.bareRepo, target) });
+    const { folder } = storedAlphaFolder(rig.dir, cell);
+
+    await sendRequest(rig.client, { id: "res-6", type: "experiment.results", experiment_id: "alpha" });
+    const afterRead = await sendRequest(rig.client, { id: "res-6b", type: "experiment.results", experiment_id: "alpha" });
+    const stored = readJson(join(folder, "cell.json"));
+
+    expect({
+      branchStillOnRemote: remoteBranchesOf(remote.bareRepo).includes(branch),
+      storedScoreError: stored.score_error,
+      cleanupError: stored.cleanup_error,
+      hasReference: stored.reference !== undefined,
+      scoreFiles: existingScoreFiles(folder),
+      cells: (afterRead.result as { cells: Array<Record<string, unknown>> }).cells.map((each) => ({ state: each.state, scoreError: each.score_error })),
+    }).toEqual({
+      branchStillOnRemote: true,
+      storedScoreError: `the pushed branch does not start at ${remote.startSha}`,
+      cleanupError: undefined,
+      hasReference: false,
+      scoreFiles: [],
+      cells: [{ state: "done", scoreError: `the pushed branch does not start at ${remote.startSha}` }],
+    });
+  });
+
   it("records score_error when fetch fails once, then scores the cell once and deletes the branch on the next experiment.results", async () => {
     const remote = createBareSubjectRemote(scratches);
     const failFetchFlag = join(mkdtempSync(join(tmpdir(), "floor-cluster-fail-")), "fail-once");
