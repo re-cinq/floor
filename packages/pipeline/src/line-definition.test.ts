@@ -5,6 +5,8 @@ import { lineDefinitionOf } from "./line-definition.js";
 
 const REVIEW_LOOP_PATH = new URL("../../../examples/cookbook/review-loop/assembly-line.yaml", import.meta.url);
 
+const FAN_OUT_PATH = new URL("../../../examples/cookbook/fan-out/assembly-line.yaml", import.meta.url);
+
 const HOST_STATION_LINE = `
 line:
   id: code-review
@@ -26,6 +28,27 @@ describe("lineDefinitionOf", () => {
       { id: "review", type: "marker", station: "reviewer" },
       { id: "done", type: "marker" },
     ]);
+  });
+
+  it("gives a node its own start event as outsideStart", () => {
+    const file = readPipelineFile(`
+line:
+  id: code-review
+  entry: review
+  exit: done
+  nodes:
+    - { id: review, station: reviewer }
+    - { id: check, station: checker, start: pr.opened }
+    - { id: done }
+  edges:
+    - { from: review, to: check, on: success }
+    - { from: check, to: done, on: success }
+stations: {}
+`);
+
+    const checkNode = lineDefinitionOf(file).nodes.find((node) => node.id === "check");
+
+    expect(checkNode?.outsideStart).toBe("pr.opened");
   });
 
   it("throws when the file holds no line", () => {
@@ -86,5 +109,33 @@ stations: {}
         ["review", "changes_requested", "write", 3],
       ],
     });
+  });
+
+  it("carries the station description and the fanout of the fan-out example, as Studio does", () => {
+    const definition = lineDefinitionOf(readPipelineFile(readFileSync(FAN_OUT_PATH, "utf8")));
+
+    expect(definition.nodes).toEqual([
+      {
+        id: "split",
+        type: "service",
+        station: "list-sections",
+        description: "A worker of yours lists the sections of the document as a JSON array of strings.",
+        fanout: { over: "sections", to: "summarize" },
+      },
+      {
+        id: "summarize",
+        type: "agent",
+        station: "summarize-section",
+        description: "An agent summarizes one section. It runs once for each entry of the list.",
+      },
+      {
+        id: "combine",
+        type: "service",
+        station: "join-summaries",
+        description: "A worker of yours joins the summaries of every section.",
+      },
+      { id: "done", type: "marker" },
+      { id: "stopped", type: "marker" },
+    ]);
   });
 });
