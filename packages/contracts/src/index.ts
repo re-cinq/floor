@@ -41,6 +41,7 @@ export type {
   ClusterPresence,
   ClusterRegistration,
   ClusterVersions,
+  ClusterView,
   DefinitionKind,
   ExecutorSettings,
   FileNeed,

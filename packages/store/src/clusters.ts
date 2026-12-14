@@ -52,7 +52,8 @@ export interface ClusterListRow {
   id: string;
   tags: string[];
   registeredAt: Date;
-  lastSeenAt: Date;
+  /** Null for a cluster made by create that has never registered. */
+  lastSeenAt: Date | null;
   live: boolean;
   paused: boolean;
   build: string | null;
@@ -113,7 +114,7 @@ function isUnsettled(event: FloorEvent): boolean {
 export interface ClusterSnapshot {
   id: string;
   tags: string[];
-  lastSeenAt: Date;
+  lastSeenAt: Date | null;
   models: ModelCatalogStatus | null;
 }
 
@@ -130,7 +131,7 @@ export interface PresenceScene {
 
 /** Every latest agent definition's presence on the live clusters, by id. */
 export function presenceByDefinition({ latest, clusters, holdings, now }: PresenceScene): Record<string, AgentPresence> {
-  const live = clusters.filter((cluster) => cluster.lastSeenAt >= liveSince(now));
+  const live = clusters.filter((cluster) => cluster.lastSeenAt !== null && cluster.lastSeenAt >= liveSince(now));
   const clusterSeen = clusters.map(({ id, lastSeenAt }) => ({ id, lastSeenAt }));
   const heldByDefinition = new Map<string, DefinitionHolding[]>();
 
@@ -166,7 +167,7 @@ export class ClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     const { rowCount } = await this.deps.pool.query(
-      `insert into clusters (id, tags, registered_at, last_seen_at, token_hash) values ($1, $2::text[], $3, $3, $4) on conflict (id) do nothing`,
+      `insert into clusters (id, tags, registered_at, last_seen_at, token_hash) values ($1, $2::text[], $3, null, $4) on conflict (id) do nothing`,
       [id, tags, this.now(), tokenHash],
     );
 
@@ -252,7 +253,7 @@ export class ClusterStore implements ClusterRegistry {
       tags: row.tags,
       registeredAt: row.registered_at,
       lastSeenAt: row.last_seen_at,
-      live: row.last_seen_at >= since,
+      live: row.last_seen_at !== null && row.last_seen_at >= since,
       paused: row.paused_at !== null,
       build: row.build,
       subsystem: row.subsystem,

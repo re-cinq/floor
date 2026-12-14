@@ -24,11 +24,13 @@ import { toJsonForm } from "./json-form.js";
 import { compareText } from "./memory-collation.js";
 import type { MemoryEventState } from "./memory-events.js";
 
-export interface MemoryCluster extends ClusterVersionsRow, ClusterSnapshot {
+export interface MemoryCluster extends Omit<ClusterVersionsRow, "lastSeenAt">, ClusterSnapshot {
   tokenHash?: string;
   pausedAt: Date | null;
   registeredAt: Date;
 }
+
+export type SeenCluster = MemoryCluster & { lastSeenAt: Date };
 
 export interface MemoryHolding extends ClusterHoldingRow, DefinitionHolding {}
 
@@ -42,8 +44,8 @@ export function createMemoryClusterState(): MemoryClusterState {
 }
 
 /** The clusters seen within the live window at the moment given. */
-export function liveClusters(state: MemoryClusterState, now: Date): MemoryCluster[] {
-  return state.clusters.filter((cluster) => cluster.lastSeenAt >= liveSince(now));
+export function liveClusters(state: MemoryClusterState, now: Date): SeenCluster[] {
+  return state.clusters.filter((cluster): cluster is SeenCluster => cluster.lastSeenAt !== null && cluster.lastSeenAt >= liveSince(now));
 }
 
 export interface MemoryClusterStoreDeps {
@@ -80,7 +82,7 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     if (this.deps.state.clusters.some((cluster) => cluster.id === id)) return false;
-    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, registeredAt: this.deps.now(), lastSeenAt: this.deps.now(), tokenHash });
+    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, registeredAt: this.deps.now(), lastSeenAt: null, tokenHash });
 
     return true;
   }
@@ -150,7 +152,7 @@ export class MemoryClusterStore implements ClusterRegistry {
       tags,
       registeredAt,
       lastSeenAt,
-      live: lastSeenAt >= since,
+      live: lastSeenAt !== null && lastSeenAt >= since,
       paused,
       build,
       subsystem,

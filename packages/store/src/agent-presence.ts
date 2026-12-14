@@ -5,7 +5,8 @@ export type PresenceState = "all" | "some" | "none";
 
 export interface ClusterSeen {
   id: string;
-  lastSeenAt: Date;
+  /** Null for a cluster never seen, which is not live. */
+  lastSeenAt: Date | null;
 }
 
 export interface ClusterHolding {
@@ -47,7 +48,7 @@ export function presenceState(input: PresenceInput): Omit<AgentPresence, "modelA
   const held = new Map(input.holdings.map((holding) => [holding.clusterId, holding.hash]));
   const { clusters: seen } = input;
   const clusters = seen
-    .filter((cluster) => cluster.lastSeenAt.getTime() >= cutoff)
+    .filter((cluster) => cluster.lastSeenAt !== null && cluster.lastSeenAt.getTime() >= cutoff)
     .map((cluster) => {
       const hash = held.get(cluster.id) ?? null;
 

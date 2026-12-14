@@ -38,4 +38,18 @@ describeOnEachStore("ClusterStore.list", (harness) => {
       },
     ]);
   });
+
+  it("lists north, created and never seen, with lastSeenAt null and not live, and leaves it out of liveVersions", async () => {
+    const clusters = harness.clusters();
+    await clusters.register("east", ["kind:agent"]);
+    await clusters.create("north", ["kind:agent"], "hash-north");
+
+    expect({ listed: await clusters.list(), live: (await clusters.liveVersions()).map(({ id }) => id) }).toEqual({
+      listed: [
+        { id: "east", tags: ["kind:agent"], registeredAt: FIXED_NOW, lastSeenAt: FIXED_NOW, live: true, paused: false, build: null, subsystem: null, models: null },
+        { id: "north", tags: ["kind:agent"], registeredAt: FIXED_NOW, lastSeenAt: null, live: false, paused: false, build: null, subsystem: null, models: null },
+      ],
+      live: ["east"],
+    });
+  });
 }, needs);

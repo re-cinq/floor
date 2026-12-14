@@ -187,6 +187,22 @@ export interface ClusterVersions {
   lastSeenAt: string;
 }
 
+/** `GET /clusters`: one cluster the floor knows, live, offline or never seen. */
+export interface ClusterView {
+  id: string;
+  tags: string[];
+  registeredAt: string;
+  /** Null for a cluster created and never seen. */
+  lastSeenAt: string | null;
+  /** Seen within the last few minutes. */
+  live: boolean;
+  /** Out of rotation: it registers, but its claims answer nothing. */
+  paused: boolean;
+  build: string | null;
+  subsystem: SubsystemVersions | null;
+  models: ModelCatalogStatus | null;
+}
+
 /** `GET /agent-definitions/{id}/clusters`: what one cluster read back out of its kube. */
 export interface ClusterHolding<Body = unknown> {
   clusterId: string;
