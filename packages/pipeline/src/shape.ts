@@ -164,6 +164,6 @@ export function fieldsOf(held: unknown): Fields {
   return typeof held === "object" && held !== null && !Array.isArray(held) ? (held as Fields) : {};
 }
 
-function listOf(held: unknown): Fields[] {
+export function listOf(held: unknown): Fields[] {
   return Array.isArray(held) ? held.map(fieldsOf) : [];
 }

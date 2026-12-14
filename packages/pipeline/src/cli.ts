@@ -3,6 +3,7 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { messageOf } from "./command-output.js";
 import { exportPipeline, lineIds } from "./export.js";
 import { readPipelineFile, writePipelineFile } from "./file.js";
 import type { Floor } from "./floor.js";
@@ -14,6 +15,8 @@ import { lintCommand, readCollectionDirectory } from "./collection/lint-director
 import { lintCommandGiven } from "./lint-command-given.js";
 import { waitUntilReady } from "./ready.js";
 import { fileOf, pipelineOf } from "./shape.js";
+import { svgCommand } from "./svg-command.js";
+import { svgCommandGiven } from "./svg-command-given.js";
 
 const USAGE = `floor-pipeline <what to do> --floor <url>      with FLOOR_SERVICE_TOKEN
                                --floor may be left out when FLOOR_API_URL names the floor
@@ -34,10 +37,14 @@ const USAGE = `floor-pipeline <what to do> --floor <url>      with FLOOR_SERVICE
                              mermaid graphs, of the assembly lines that differ from <base-dir>;
                              lint's own lines then go to stderr
 
+  svg <assembly-line.yaml>   draws the file's assembly line as the graph view draws it, into --out <file.svg>.
+                             Give --width, --height or both, in pixels. Needs no floor and no token
+                             --color-scheme light|dark, light by default
+
   --wait-ready <seconds>     first waits up to that long for the floor's /readyz to answer 200,
                              for a job that starts with the floor`;
 
-const OPTIONS = { floor: { type: "string" }, out: { type: "string" }, dir: { type: "string" }, all: { type: "boolean" }, "wait-ready": { type: "string" }, "host-key": { type: "string", multiple: true }, shipped: { type: "string" }, "graph-against": { type: "string" } } as const;
+const OPTIONS = { floor: { type: "string" }, out: { type: "string" }, dir: { type: "string" }, all: { type: "boolean" }, "wait-ready": { type: "string" }, "host-key": { type: "string", multiple: true }, shipped: { type: "string" }, "graph-against": { type: "string" }, width: { type: "string" }, height: { type: "string" }, "color-scheme": { type: "string" } } as const;
 
 type Given = ReturnType<typeof given>;
 
@@ -50,6 +57,7 @@ async function main(): Promise<void> {
   const [command = ""] = told.positionals;
 
   if (command === "lint") return linted(told);
+  if (command === "svg") return drawn(told);
   const commands: Partial<Record<string, (floor: Floor, told: Given) => Promise<void>>> = { export: exported, import: imported, migrate: migrated, apply: applied };
   const run = commands[command];
 
@@ -122,12 +130,16 @@ async function linted(told: Given): Promise<void> {
   process.exitCode = await lintCommand(lintCommandGiven(told.positionals, told.values), USAGE, { out: console.log, err: console.error });
 }
 
+async function drawn(told: Given): Promise<void> {
+  process.exitCode = await svgCommand(svgCommandGiven(told.positionals, told.values), USAGE, { out: console.log, err: console.error });
+}
+
 function said(file: string, put: Put[]): void {
   console.log(`${file}:`);
   put.forEach((each) => console.log(`  ${each.kind}/${each.id}: ${each.changed ? "changed" : "as it was"}`));
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(messageOf(error));
   process.exitCode = 1;
 });
