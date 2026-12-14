@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import TestRunScreen from "./TestRunScreen";
 import type { TestRunControls } from "./use-test-run";
-import { bagRowsOf } from "./test-run-page.fixtures";
-import type { TestReadResult } from "@/socket/studio-connection";
+import { bagRowsOf, cellsOf } from "./test-run-page.fixtures";
+import { testStartControls } from "./test-start-controls.fixtures";
+import type { TestPreviewResult, TestReadResult } from "@/socket/studio-connection";
 import type { LineView } from "@protocol";
 
 afterEach(cleanup);
@@ -79,5 +80,42 @@ describe("TestRunScreen Bag", () => {
 
   it("shows file as the value of the file item draft of unknown size", async () => {
     expect(await bagRowsWith(undefined)).toEqual([{ name: "draft", kind: "file", value: "file", by: "001-write-1" }]);
+  });
+});
+
+const runningWithWrite: TestReadResult = {
+  folder: "/w/review-loop-1",
+  lineId: "review-loop",
+  status: "running",
+  visits: [{ id: "visit-1", label: "001-write-1", nodeId: "write", iteration: 1, station: "writer", kind: "agent", needs: {}, report: null, openedAt: "2026-12-05T10:00:00.000Z", folder: "/w/review-loop-1/visit-1" }],
+  actions: {},
+};
+
+const writeWhoAnswers: TestPreviewResult = {
+  asked: [],
+  missing: [],
+  blockers: [],
+  startItems: {},
+  definitions: [],
+  whoAnswers: [{ nodeId: "write", stationId: "writer", answeredBy: { kind: "agent", vendor: "claude", model: "claude-sonnet-5-5", launcher: "on this machine" } }],
+};
+
+describe("TestRunScreen Visits", () => {
+  it("waits for preview before showing 001-write-1 so Who answers is filled on first render", async () => {
+    let settlePreview: (preview: TestPreviewResult) => void = () => undefined;
+    const preview = () => new Promise<TestPreviewResult>((resolve) => {
+      settlePreview = resolve;
+    });
+
+    render(<TestRunScreen line={line} run="run-1" controls={{ ...controls, read: () => Promise.resolve(runningWithWrite) }} previewControls={testStartControls({ preview })} barActions={null} selectedVisit={undefined} onSelectVisit={() => undefined} onReplayed={() => undefined} onOpenRun={() => undefined} />);
+    await screen.findByRole("button", { name: "Cancel" });
+    const rowBeforePreview = screen.queryByRole("row", { name: /001-write-1/ });
+    settlePreview(writeWhoAnswers);
+    const row = await screen.findByRole("row", { name: /001-write-1.*running/ });
+
+    expect({ rowBeforePreview, cells: cellsOf(row) }).toEqual({
+      rowBeforePreview: null,
+      cells: ["001-write-1", "write", "running", "", "not stated", "Open", "claude, model claude-sonnet-5-5, on this machine"],
+    });
   });
 });
