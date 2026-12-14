@@ -5,6 +5,7 @@ import styles from "./experiment.module.css";
 import { armColoursOf } from "./experiment-charts/arm-colour";
 import ScoreChart from "./experiment-charts/ScoreChart";
 import SpreadChart from "./experiment-charts/SpreadChart";
+import TaskChart from "./experiment-charts/TaskChart";
 import QualityChart from "./experiment-charts/QualityChart";
 import { parseFragment, selectionOf, withExactSelection } from "@/socket/fragment";
 
@@ -56,6 +57,8 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
   );
 }
 
+const armNamesOf = ({ summary }: Results) => summary.arms.map((arm) => arm.arm);
+
 /** The pictures of the ranking; none while no cell is done. */
 function Charts({ results, colours }: { results: Results; colours: Record<string, string> }) {
   if (!results.cells.some((cell) => cell.state === "done")) return null;
@@ -66,6 +69,7 @@ function Charts({ results, colours }: { results: Results; colours: Record<string
       <QualityChart arms={results.summary.arms} colours={colours} axis="time" />
       <ScoreChart summary={results.summary} colours={colours} />
       <SpreadChart arms={results.summary.arms} cells={results.cells} colours={colours} />
+      <TaskChart arms={armNamesOf(results)} cells={results.cells} colours={colours} />
     </>
   );
 }

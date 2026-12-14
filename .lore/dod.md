@@ -25,9 +25,9 @@
 - [x] Quality against cost and time charts (`QualityChart`, mounted below Ranking when a done cell exists)
 - [x] Score by part (`ScoreChart`, stacked bars in rank order)
 - [x] Spread across replicates (time strip, cost strip, all-unpriced notice, unpriced line)
-- [ ] Results per task grid (`working/cells`, `N error`)
-- [ ] Build the five inline SVG chart components under `packages/studio/web/src/app/experiment-charts/` with `role="img"`, `aria-label`, labelled axes, and mark `<title>`s
-- [ ] Mount the charts under `RankingTable` in `ExperimentResults.tsx`, handling no done cells, single done cell, unpriced exclusions, and all-unpriced replacement
+- [x] Results per task grid (`working/cells`, `N error`)
+- [x] Build the five inline SVG chart components under `packages/studio/web/src/app/experiment-charts/` with `role="img"`, `aria-label`, labelled axes, and mark `<title>`s
+- [x] Mount the charts under `RankingTable` in `ExperimentResults.tsx`, handling no done cells, single done cell, unpriced exclusions, and all-unpriced replacement
 - [ ] Update `packages/studio/README.md` and `docs/experiments.md` to move Charts out of the unbuilt text
 
 ## Out of scope
