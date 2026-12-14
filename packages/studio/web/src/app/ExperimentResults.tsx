@@ -3,6 +3,7 @@ import type { ArmSummary, CellResult, CollectionView, ExperimentResults as Resul
 import type { StudioConnection } from "@/socket/studio-connection";
 import styles from "./experiment.module.css";
 import { armColoursOf } from "./experiment-charts/arm-colour";
+import QualityChart from "./experiment-charts/QualityChart";
 import { parseFragment, selectionOf, withExactSelection } from "@/socket/fragment";
 
 const MS_PER_SECOND = 1000;
@@ -24,6 +25,8 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
   const { results, refusal } = useStoredVersion(studio, experimentId, version, { ...stamp, rejudged });
   const { station, expected, arms } = useAsked(studio, experimentId, stamp.saves);
 
+  const colours = armColoursOf(arms);
+
   if (refusal) return <p role="alert">{refusal}</p>;
   if (!results || results.versions.length === 0) return <p>No results yet</p>;
 
@@ -43,10 +46,23 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
         </select>
       </label>
       {results.shown !== results.current && <p>These results are for an older version of {station}. The station has changed since.</p>}
-      <RankingTable summary={results.summary} colours={armColoursOf(arms)} />
+      <RankingTable summary={results.summary} colours={colours} />
+      <Charts results={results} colours={colours} />
       <CellsTable cells={results.cells} expected={expected} studio={studio} experimentId={experimentId} onJudged={() => setRejudged((count) => count + 1)} />
       <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>
     </div>
+  );
+}
+
+/** The pictures of the ranking; none while no cell is done. */
+function Charts({ results, colours }: { results: Results; colours: Record<string, string> }) {
+  if (!results.cells.some((cell) => cell.state === "done")) return null;
+
+  return (
+    <>
+      <QualityChart arms={results.summary.arms} colours={colours} axis="cost" />
+      <QualityChart arms={results.summary.arms} colours={colours} axis="time" />
+    </>
   );
 }
 
@@ -75,7 +91,7 @@ function ArmRow({ arm, colour }: { arm: ArmSummary; colour: string | undefined }
   return (
     <tr>
       <td>{arm.rank}</td>
-      <td>{colour && <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill={colour} /></svg>} {arm.few ? `${arm.arm} few cells` : arm.arm}</td>
+      <td>{colour && <span className={styles.swatch} style={{ backgroundColor: colour }} />}{arm.few ? `${arm.arm} few cells` : arm.arm}</td>
       <td>{cellsOf(arm)}</td>
       <td>{workedOf(arm)}</td>
       <td>{arm.judge_mean === null ? "–" : arm.judge_mean.toFixed(1)}</td>

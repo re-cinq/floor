@@ -140,8 +140,8 @@ describe("ExperimentResults", () => {
 
     await screen.findByText(/gpt-6/);
     await screen.findAllByRole("row", { name: /claude-haiku-5-5/ });
-    const fillOf = (name: string) => screen.getByText(name, { exact: false }).closest("tr")?.querySelector("circle")?.getAttribute("fill");
+    const fillOf = (name: string) => screen.getByText(name, { exact: false }).closest("tr")?.querySelector("span")?.getAttribute("style");
 
-    expect({ haiku: fillOf("claude-haiku-5-5"), gpt: fillOf("gpt-6") }).toEqual({ haiku: "var(--chart-arm-1)", gpt: "var(--chart-arm-2)" });
+    expect({ haiku: fillOf("claude-haiku-5-5"), gpt: fillOf("gpt-6") }).toEqual({ haiku: "background-color: var(--chart-arm-1);", gpt: "background-color: var(--chart-arm-2);" });
   });
 });
