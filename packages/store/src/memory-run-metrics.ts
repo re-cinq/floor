@@ -1,9 +1,10 @@
 // The count quantities of GET /metrics over the runs in memory, as pure functions: what the queries of metrics-sql.ts count, in the same order (by code point, as collate "C" sorts).
 
-import { ESCALATION_LABELS, FINISHED_LABELS, LOOP_BACK_LABELS, LOOP_LIMIT_LABELS, NO_STATION_KIND, STARTED_LABELS, type CountSeries, type MetricLabels, type OutcomeCount, type RunMetrics } from "./metrics-sql.js";
+import { ESCALATION_LABELS, FINISHED_LABELS, LOOP_BACK_LABELS, LOOP_LIMIT_LABELS, NO_STATION_KIND, SETTLED_RUN_LABELS, STARTED_LABELS, type CountSeries, type MetricLabels, type OutcomeCount, type RunMetrics } from "./metrics-sql.js";
 import { compareByLabels } from "./memory-collation.js";
 import { isOverdue, type StoredVisit } from "./memory-open-visit.js";
 import { runForVisit, runsById } from "./memory-run-state.js";
+import { pipelineVersionOf } from "./pipeline-version.js";
 import type { StationRunRecord } from "./records.js";
 import type { Run } from "./types.js";
 
@@ -40,7 +41,7 @@ export function countQuantities(scene: MetricsScene): CountQuantities {
     openVisits: visits.filter((visit) => visit.report === null).length,
     overdueVisits: visits.filter((visit) => isOverdue(visit, now)).length,
     runsStarted: countSeries(runs.map((run) => ({ line_id: run.lineId, repo: repoLabel(run) })), ["line_id", "repo"]),
-    runsSettledByLine: countSeries(settledRuns.map((run) => ({ line_id: run.lineId, outcome: run.outcome! })), ["line_id", "outcome"]),
+    runsSettledByLine: countSeries(settledRuns.map((run) => ({ line_id: run.lineId, pipeline_version: pipelineVersionOf(run.lineHash), outcome: run.outcome! })), SETTLED_RUN_LABELS),
     visitsStarted: countSeries(counted.map(visitLabels), STARTED_LABELS),
     visitsFinished: countSeries(counted.filter((visit) => visit.isFinished).map(visitLabels), FINISHED_LABELS),
     visitRetries: countSeries(counted.filter((visit) => visit.iteration > 1).map((visit) => ({ line_id: visit.lineId, node_id: visit.nodeId })), ["line_id", "node_id"]),
