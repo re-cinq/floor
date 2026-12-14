@@ -146,6 +146,14 @@ describe("lineSvgOf parity with RunGraphView", () => {
     expect({ nodes: nodeTreesOf(drawn), ...chromeOf(drawn) }).toEqual({ nodes: nodeTreesOf(container), ...chromeOf(container) });
   });
 
+  it("draws a station with an outside start and a station with a problem with the same subtree", async () => {
+    const startedLine = markerLine({ kind: "agent", entry: "a", nodeIds: ["a", "b", "done"], edges: [["a", "b", "success"], ["b", "done", "success"]], outsideStarts: { b: "pr.opened" } });
+    const definition = { ...startedLine, nodes: startedLine.nodes.map((node) => (node.id === "a" ? { ...node, hasProblem: true } : node)) };
+    const { container } = await renderGraph(<RunGraphView definition={definition} />);
+
+    expect(nodeTreesOf(await drawnByWriterOf(definition))).toEqual(nodeTreesOf(container));
+  });
+
   it("names the root svg of single-review as one image by its title", async () => {
     const { container } = await renderGraph(<RunGraphView definition={singleReviewDefinition} />);
 

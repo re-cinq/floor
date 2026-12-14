@@ -173,7 +173,7 @@ floor-pipeline svg code-review/assembly-line.yaml --out code-review.svg --width 
 floor-pipeline svg code-review/assembly-line.yaml --out code-review-dark.svg --width 1200 --color-scheme dark
 ```
 
-With one size the other follows the drawing. With both, the drawing is centred in exactly that box. A bad call prints the usage and exits 2, and a file it cannot draw prints the reason and exits 1, writing nothing.
+With one size the other follows the drawing. With both, the drawing is centred in exactly that box. A call missing the file, `--out` or both sizes, or giving two files, prints the usage and exits 2. An invalid flag value, or a file it cannot draw, prints the reason and exits 1, writing nothing. See [how it draws](https://re-cinq.github.io/floor/reference/svg/).
 
 ### apply
 

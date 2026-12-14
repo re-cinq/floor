@@ -105,6 +105,17 @@ describe("svgCommand", () => {
     });
   });
 
+  it("writes the line svg at --out and returns 0 for the review-loop line with only --height 600", async () => {
+    const outPath = join(makeFolder(), "line.svg");
+    const { output } = capturedOutput();
+    const given = svgCommandGiven(["svg", reviewLoopPath], { out: outPath, height: "600" });
+
+    const code = await svgCommand(given, "the usage", output);
+
+    const expectedSvg = await lineSvgOf(lineDefinitionOf(readPipelineFile(readFileSync(reviewLoopPath, "utf8"))), { height: 600 }, { colorScheme: "light" });
+    expect({ code, svg: readFileSync(outPath, "utf8") }).toEqual({ code: 0, svg: expectedSvg });
+  });
+
   it("writes the dark line svg and returns 0 for the review-loop line with --color-scheme dark", async () => {
     const outPath = join(makeFolder(), "line.svg");
     const { output } = capturedOutput();

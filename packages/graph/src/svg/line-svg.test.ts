@@ -240,6 +240,15 @@ describe("lineSvgOf", () => {
     expect(svg).toMatch(/<text data-edge-label="[^"]*" [^>]*>a&lt;b&amp;c<\/text>/);
   });
 
+  it("escapes the label text of an edge whose outcome holds > as a&gt;b and stays well-formed", async () => {
+    const svg = await lineSvgOf(lineWithOutcome("a>b"), { width: 800 });
+
+    expect({ labelText: svg.match(/<text data-edge-label="[^"]*" [^>]*>([^<]*)<\/text>/)?.[1], problem: wellFormedProblemOf(svg) }).toEqual({
+      labelText: "a&gt;b",
+      problem: undefined,
+    });
+  });
+
   it("rejects with the layout's own message when a line of 12 stations each wired to all the others has no room for a label", async () => {
     const stationIds = [...Array(12).keys()].map((index) => `n${index}`);
     const crowdedLine: AssemblyLineDefinition = {

@@ -27,6 +27,12 @@ describe("svgFrameOf", () => {
     );
   });
 
+  it("throws when the height is 0 although the width is 800", () => {
+    expect(() => svgFrameOf(view, { width: 800, height: 0 })).toThrow(
+      new Error("the SVG's height is a number of pixels above 0, and not 0"),
+    );
+  });
+
   it("returns height 712 for width 1312, keeping the view's shape", () => {
     expect(svgFrameOf(view, { width: 1312 })).toEqual({ width: 1312, height: 712, viewBox: "-28 -28 656 356" });
   });
