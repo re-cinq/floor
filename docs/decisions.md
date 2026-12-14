@@ -295,6 +295,12 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **Two rules pinned in the geometry test were confirmed on 2026-12-04.** Two lines ending at one port of a station may merge into it when its borders have no room at 24 px (feature-planning's Done). A main-line drop that leaves a compact stop goes round the stop's title.
 
+**The SVG is written as a string from the shared drawing model, and not by server-rendering the React view.** The view imports CSS modules only a bundler resolves and takes its colours from the host page. A parity test against the React view fails when the two draw a line differently. The graph package's relative imports carry `.js` so plain Node can load the `/svg` subpath, and React became an optional peer so the CLI does not install it.
+
+**The graph's tokens moved from Studio's theme into `graph-theme.css` in the graph package.** Studio's view and the SVG read one file. They are the lore family's values, because Studio always renders that family, so Studio's lore blocks no longer define them and Studio renders the same as before.
+
+**The SVG comes in a light and a dark form, chosen with `--color-scheme`.** One explicit file per scheme works in any viewer and pairs with `<picture>`. A single file that switched on `prefers-color-scheme` would follow the operating system and not a site's own theme setting.
+
 ## Agents on a developer's machine
 
 **An agent visit may run as a CLI on the host, behind the same claim loop.** Decided 2026-12-04, beside the 2026-09-27 call that a dev machine runs minikube: the pod path stays the one that matches production, and `FLOOR_AGENTS=local` is the quick one. The loop does not know which it has: it hands each visit to an `AgentLauncher`, and the local one reports through the visit's sink exactly as a pod's supervisor does, so the floor's report path stays single.
