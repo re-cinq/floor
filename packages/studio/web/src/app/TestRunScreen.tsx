@@ -173,12 +173,14 @@ function OpenRunFolder({ slot, visible, onOpen }: { slot: HTMLElement | null; vi
 
 function RunVisits({ state, previewControls, openVisitFolder, selectedVisit, onSelectVisit }: { previewControls: TestStartControls | undefined; state: TestReadResult | undefined; openVisitFolder: (folder: string) => unknown; selectedVisit: string | undefined; onSelectVisit: (visit: string) => void }) {
   const answers = useAnswers(previewControls);
+  const visits = answers ? (state?.visits ?? []) : [];
 
-  return <VisitTable answers={answers} visits={state?.visits ?? []} runStatus={state?.status} ending={state?.ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
+  return <VisitTable answers={answers} visits={visits} runStatus={state?.status} ending={state?.ending} openVisitFolder={openVisitFolder} selectedVisit={selectedVisit} onSelectVisit={onSelectVisit} />;
 }
 
-function useAnswers(previewControls: TestStartControls | undefined) {
-  const { preview } = useTestPreview(previewControls, NOTHING_ENTERED);
+function useAnswers(previewControls: TestStartControls | undefined): Record<string, string> | undefined {
+  const { preview, refusal } = useTestPreview(previewControls, NOTHING_ENTERED);
+  if (previewControls && !preview && refusal === undefined) return undefined;
 
   return Object.fromEntries((preview?.whoAnswers ?? []).map(({ nodeId, answeredBy }) => [nodeId, rowAnswerText(answeredBy)]));
 }

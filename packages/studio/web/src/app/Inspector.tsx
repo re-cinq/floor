@@ -12,7 +12,7 @@ import type { SaveSettings } from "./SettingsEditor";
 import SettingsPanel from "./SettingsPanel";
 import { SETTINGS_SECTIONS, type SettingsSection } from "./settings-sections";
 import { useSettingsDraft } from "./use-settings-draft";
-import StationPanel from "./StationPanel";
+import StationPanel, { type StationExperiments } from "./StationPanel";
 
 /** What the page lets the inspector change: the chosen tab and, for a saveable agent, its prompt. */
 export interface InspectorActions {
@@ -24,6 +24,7 @@ export interface InspectorActions {
   runs?: RunControls;
   fixtures?: FixtureStore;
   skillNames?: string[];
+  experiments?: StationExperiments;
 }
 
 /** The node inspector's place. It names the selected node and its station and offers its tabs. */
@@ -60,7 +61,7 @@ function NodeTabs({ node, actions, tabChoice }: { node: NodeView; actions: Inspe
       tabChoice={tabChoice}
       tabs={tabsFor(node)}
       panels={{
-        Station: <StationPanel node={node} />,
+        Station: <StationPanel node={node} experiments={actions.experiments} />,
         Events: <EventsPanel node={node} />,
         Prompt: <PromptPanel node={node} onSave={actions.savePrompt} onSaveExtra={actions.saveExtra} />,
         Run: <RunPanel node={node} onPreview={actions.previewRun} runs={actions.runs} fixtures={actions.fixtures} />,

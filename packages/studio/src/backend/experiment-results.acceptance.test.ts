@@ -155,10 +155,10 @@ describe("experiment.results and experiment.list station state", () => {
         judge_cost_usd: 0,
         summary: expect.any(Object),
       },
-      listCurrent: { id: "alpha", line: "flow", station: "work", state: "current" },
+      listCurrent: { id: "alpha", line: "flow", station: "work", latest_at: cell.started_at, best_arm: cell.arm, state: "current" },
       afterOtherSameVersion: true,
-      listAfterOther: { id: "alpha", line: "flow", station: "work", state: "current" },
-      listAfterPrompt: { id: "alpha", line: "flow", station: "work", state: "older" },
+      listAfterOther: { id: "alpha", line: "flow", station: "work", latest_at: cell.started_at, best_arm: cell.arm, state: "current" },
+      listAfterPrompt: { id: "alpha", line: "flow", station: "work", latest_at: cell.started_at, state: "older" },
       shownStaysBaseline: true,
       uniqueVersions: 7,
       resultsAfterRemoval: {
