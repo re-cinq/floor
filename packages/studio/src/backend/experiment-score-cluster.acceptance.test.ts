@@ -240,6 +240,30 @@ describe("Cluster cell scoring and branch cleanup", () => {
     });
   });
 
+  it("keeps the fetched checkout of a scored cell whose branch is gone when experiment.results finds a score_error on it", async () => {
+    const remote = createBareSubjectRemote(scratches);
+    const rig = await openScorableClusterRig(scratches, cleanups, remote.bareRepo);
+    const { branch, cell } = await runStandardClusterCell(rig, remote, { reqId: "cl-7", prepareBranch: (target) => pushFixCommit(remote, target) });
+    const { folder, stored } = storedAlphaFolder(rig.dir, cell);
+    const checkout = cellCheckoutFolderOf({ root: cellsRootOf(rig.dir), experiment: "alpha", version: versionOf(cell), task: "t-1", arm: ARM_MODEL, replicate: 1 });
+
+    writeFileSync(join(folder, "cell.json"), JSON.stringify({ ...stored, score_error: "a scorer failed after the fetch" }, null, 2));
+    const { client } = rig;
+
+    await sendRequest(client, { id: "res-7", type: "experiment.results", experiment_id: "alpha" });
+    await client.nextOfType("experiment.cell").catch(() => undefined);
+
+    expect({
+      branchOnRemote: remoteBranchesOf(remote.bareRepo).includes(branch),
+      checkoutApp: readFileSync(join(checkout, "app.txt"), "utf8"),
+      checkoutHead: gitWithEnv(checkout, ["rev-parse", "HEAD"]) === remote.startSha,
+    }).toEqual({
+      branchOnRemote: false,
+      checkoutApp: `fixed${NEWLINE}`,
+      checkoutHead: false,
+    });
+  });
+
   it("records score_error when fetch fails once, then scores the cell once and deletes the branch on the next experiment.results", async () => {
     const remote = createBareSubjectRemote(scratches);
     const failFetchFlag = join(mkdtempSync(join(tmpdir(), "floor-cluster-fail-")), "fail-once");
