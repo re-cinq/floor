@@ -228,7 +228,14 @@ function JudgeDetail({ cell, studio, experimentId, onJudged }: { cell: CellResul
 
 /** What the cell came to, against the outcome its task expects when it names one. */
 function outcomeOf(cell: CellResult, expected: string | undefined): string {
-  return cell.state === "error" ? `error: ${cell.reason ?? ""}` : `${cell.outcome ?? ""}${expectationOf(cell, expected)}`;
+  if (cell.state === "error") return `error: ${cell.reason ?? ""}`;
+
+  return `${cell.outcome ?? ""}${expectationOf(cell, expected)}${cleanupOf(cell)}`;
+}
+
+/** That the cluster branch of a scored cell stayed on the remote, and why. */
+function cleanupOf({ cleanup_error: error }: CellResult): string {
+  return error ? `, branch not deleted: ${error}` : "";
 }
 
 function expectationOf({ outcome_matches: matches }: CellResult, expected = "another outcome"): string {

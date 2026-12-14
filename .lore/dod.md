@@ -26,7 +26,7 @@
 
 ## Facets
 
-- [ ] Add `cleanup_error: z.string().optional()` to `cellResultSchema` in `packages/studio/src/protocol.ts` and display `cleanup_error` on the cell row in `packages/studio/web/src/app/ExperimentResults.tsx`.
+- [x] Add `cleanup_error: z.string().optional()` to `cellResultSchema` in `packages/studio/src/protocol.ts` and display `cleanup_error` on the cell row in `packages/studio/web/src/app/ExperimentResults.tsx`.
 - [ ] Teach `cell-checkout.ts` and the scorers (`score-reference.ts`, `baseline.ts`, `judge-cell.ts`, `experiment-place.ts`) to resolve remote `subject.repo` URLs without running `git -C <url>` on disk, and add a helper that creates the `start_sha` checkout, fetches `experiments/<experiment id>/<version>/<task>/<arm slug>/rep-<n>` with `git checkout --detach FETCH_HEAD`, and checks `git merge-base --is-ancestor <start_sha> HEAD`.
 - [ ] Distinguish missing remote branch (`error` cell with `the agent pushed no branch <branch>`), non-ancestor branch (`done` cell with `score_error: "the pushed branch does not start at <sha>"`), and transient fetch failures (`done` cell with git's message in `score_error`).
 - [ ] Run the scorer pipeline (`diff.patch`, `reference.json`, `checks.json`, `acceptance.json`, `judge.json`) on the fetched cluster checkout, keep the checkout, and delete the remote branch via `git push <subject.repo> --delete <branch>`, recording `cleanup_error` when deletion fails while keeping scores.
