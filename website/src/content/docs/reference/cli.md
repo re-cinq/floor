@@ -42,7 +42,7 @@ sidebar:
 | Variable | What it holds |
 | --- | --- |
 | `FLOOR_API_URL` | The floor to talk to, when `--floor` is not given. A station's worker reads the same name |
-| `FLOOR_SERVICE_TOKEN` | The service token. Every command but `lint` needs it |
+| `FLOOR_SERVICE_TOKEN` | The service token. Every command but `lint` and `svg` needs it |
 | `${NAME}` | In the files of a collection, filled from the environment by `apply` |
 
 ## Exit codes
