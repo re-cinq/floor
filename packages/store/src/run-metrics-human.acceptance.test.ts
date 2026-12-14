@@ -36,13 +36,19 @@ function createGate(harness: HumanMetricsStores) {
     clock = FIXED_NOW;
   }
 
+  async function visitMarkerByHand(lineId: string): Promise<void> {
+    const runId = (await runs().start({ lineId, repo: null, startItems: {} })).run.id;
+
+    await runs().openVisitByHand(runId, "done", "ana");
+  }
+
   async function cancelOpen(lineId: string): Promise<void> {
     const { runId } = await open(lineId);
 
     await runs().cancel(runId, "stopped");
   }
 
-  return { seed, open, answerAfter, cancelOpen, metrics: () => runs().metrics(new Date(FIXED_NOW.getTime() + HOUR_MS)) };
+  return { seed, open, answerAfter, visitMarkerByHand, cancelOpen, metrics: () => runs().metrics(new Date(FIXED_NOW.getTime() + HOUR_MS)) };
 }
 
 function bucketCounts(counts: number[]) {
@@ -96,6 +102,15 @@ describeOnEachStore("RunStore.metrics human gate metrics", (harness) => {
 
     await gate.seed();
     await gate.open("review-loop");
+
+    expect(await gate.metrics()).toMatchObject({ humanWaits: [], humanVerdicts: [] });
+  });
+
+  it("adds nothing from a finished visit of a node with no station", async () => {
+    const gate = createGate(harness);
+
+    await gate.seed();
+    await gate.visitMarkerByHand("review-loop");
 
     expect(await gate.metrics()).toMatchObject({ humanWaits: [], humanVerdicts: [] });
   });
