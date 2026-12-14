@@ -43,12 +43,16 @@ export function liveSince(now: Date): Date {
   return new Date(now.getTime() - CLUSTER_LIVE_MINUTES * MS_PER_MINUTE);
 }
 
+/** Whether a cluster last seen at this instant (null: never seen) is live at `now`. */
+export function isLive(lastSeenAt: Date | null, now: Date): lastSeenAt is Date {
+  return lastSeenAt !== null && lastSeenAt >= liveSince(now);
+}
+
 export function presenceState(input: PresenceInput): Omit<AgentPresence, "modelAvailable"> {
-  const cutoff = liveSince(input.now).getTime();
   const held = new Map(input.holdings.map((holding) => [holding.clusterId, holding.hash]));
   const { clusters: seen } = input;
   const clusters = seen
-    .filter((cluster) => cluster.lastSeenAt !== null && cluster.lastSeenAt.getTime() >= cutoff)
+    .filter((cluster) => isLive(cluster.lastSeenAt, input.now))
     .map((cluster) => {
       const hash = held.get(cluster.id) ?? null;
 

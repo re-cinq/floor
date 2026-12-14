@@ -3,7 +3,7 @@
 import type { Pool, PoolClient } from "pg";
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import type { ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
-import { liveSince, presenceState, type AgentPresence, type ClusterHolding } from "./agent-presence.js";
+import { isLive, liveSince, presenceState, type AgentPresence, type ClusterHolding } from "./agent-presence.js";
 import { DefinitionsStore, type DefinitionRow, type PutResult } from "./definitions.js";
 import { EventStore, type EnqueueInput, type FloorEvent } from "./events.js";
 import { modelAvailability } from "./model-availability.js";
@@ -131,7 +131,7 @@ export interface PresenceScene {
 
 /** Every latest agent definition's presence on the live clusters, by id. */
 export function presenceByDefinition({ latest, clusters, holdings, now }: PresenceScene): Record<string, AgentPresence> {
-  const live = clusters.filter((cluster) => cluster.lastSeenAt !== null && cluster.lastSeenAt >= liveSince(now));
+  const live = clusters.filter((cluster) => isLive(cluster.lastSeenAt, now));
   const clusterSeen = clusters.map(({ id, lastSeenAt }) => ({ id, lastSeenAt }));
   const heldByDefinition = new Map<string, DefinitionHolding[]>();
 
@@ -246,14 +246,14 @@ export class ClusterStore implements ClusterRegistry {
 
   async list(): Promise<ClusterListRow[]> {
     const { rows } = await this.deps.pool.query(`select id, tags, registered_at, last_seen_at, paused_at, build, subsystem, models from clusters order by id`);
-    const since = liveSince(this.now());
+    const now = this.now();
 
     return rows.map((row) => ({
       id: row.id,
       tags: row.tags,
       registeredAt: row.registered_at,
       lastSeenAt: row.last_seen_at,
-      live: row.last_seen_at !== null && row.last_seen_at >= since,
+      live: isLive(row.last_seen_at, now),
       paused: row.paused_at !== null,
       build: row.build,
       subsystem: row.subsystem,

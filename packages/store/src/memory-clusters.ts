@@ -17,7 +17,7 @@ import {
   type DefinitionHolding,
   type RecordedHolding,
 } from "./clusters.js";
-import { liveSince, type AgentPresence } from "./agent-presence.js";
+import { isLive, type AgentPresence } from "./agent-presence.js";
 import type { DefinitionCatalog, PutResult } from "./definitions.js";
 import type { EventQueue } from "./events.js";
 import { toJsonForm } from "./json-form.js";
@@ -45,7 +45,7 @@ export function createMemoryClusterState(): MemoryClusterState {
 
 /** The clusters seen within the live window at the moment given. */
 export function liveClusters(state: MemoryClusterState, now: Date): SeenCluster[] {
-  return state.clusters.filter((cluster): cluster is SeenCluster => cluster.lastSeenAt !== null && cluster.lastSeenAt >= liveSince(now));
+  return state.clusters.filter((cluster): cluster is SeenCluster => isLive(cluster.lastSeenAt, now));
 }
 
 export interface MemoryClusterStoreDeps {
@@ -145,14 +145,14 @@ export class MemoryClusterStore implements ClusterRegistry {
   }
 
   async list(): Promise<ClusterListRow[]> {
-    const since = liveSince(this.deps.now());
+    const now = this.deps.now();
 
     return structuredClone(sortedById(this.deps.state.clusters)).map(({ id, tags, registeredAt, lastSeenAt, paused, build, subsystem, models }) => ({
       id,
       tags,
       registeredAt,
       lastSeenAt,
-      live: lastSeenAt !== null && lastSeenAt >= since,
+      live: isLive(lastSeenAt, now),
       paused,
       build,
       subsystem,
