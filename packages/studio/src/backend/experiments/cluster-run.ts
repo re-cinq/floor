@@ -111,10 +111,12 @@ async function retriedClusterCellOf(context: StudioContext, place: ClusterCellPl
 
 /** Whether the remote answers that it has no `branch`, asked before the checkout is rebuilt so a kept checkout is not lost; a remote that does not answer is not "gone". */
 async function branchGoneOf(context: StudioContext, place: ClusterCellPlace): Promise<boolean> {
-  const { env } = experimentPlaceOf(context, place.experiment);
+  const { experiment } = place;
+  const { env } = experimentPlaceOf(context, experiment);
+  const { repo } = experiment.subject;
 
   try {
-    const { stdout } = await run("git", ["ls-remote", "--heads", homeExpanded(place.experiment.subject.repo), branchOf(place)], { env });
+    const { stdout } = await run("git", ["ls-remote", "--heads", homeExpanded(repo), branchOf(place)], { env });
 
     return stdout.trim() === "";
   } catch {
