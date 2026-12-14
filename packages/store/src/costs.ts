@@ -1,5 +1,6 @@
 // Cost rollups (docs/assembly_run_storage.md, "Costs"): sums over station_run_records' llm_call rows, grouped in SQL, never in JavaScript.
 import type { Pool, PoolClient } from "pg";
+import { pipelineVersionSql } from "./pipeline-version.js";
 import { addCondition, addRepoCondition, type Queryable } from "./rows.js";
 
 export interface CostsFilter {
@@ -209,9 +210,10 @@ function tokensCacheRead(counts: string): string {
   return `coalesce((${counts}->>'cache_read_input_tokens')::numeric, 0)`;
 }
 
-/** What one line's station spent on one model in one repository, for GET /metrics: the BY_MODEL rollup grouped four ways at once. A visit that named no model is attributed to the model in its run input's agentSettings. */
+/** What one line version's station spent on one model in one repository, for GET /metrics: the BY_MODEL rollup grouped five ways at once. A visit that named no model is attributed to the model in its run input's agentSettings. */
 export interface CostSeriesRow {
   lineId: string;
+  pipelineVersion: string;
   nodeId: string;
   model: string;
   repo: string;
@@ -227,7 +229,7 @@ const BY_MODEL = byModel("");
 const SERIES_SQL = `
   with ${BY_MODEL}
   select * from (
-    select ar.line_id, sr.node_id, coalesce(lt.model, sr.input->'agentSettings'->>'model', '') as model, coalesce(ar.repo, '') as repo,
+    select ar.line_id, ${pipelineVersionSql("ar.line_hash")}, sr.node_id, coalesce(lt.model, sr.input->'agentSettings'->>'model', '') as model, coalesce(ar.repo, '') as repo,
       round(coalesce(sum(lt.cost_usd), 0), ${COST_DECIMALS}) as cost_usd,
       coalesce(sum(lt.tokens_in), 0) as tokens_in,
       coalesce(sum(lt.tokens_cache_read), 0) as tokens_cache_read,
@@ -235,9 +237,9 @@ const SERIES_SQL = `
     from station_runs sr
     join assembly_runs ar on ar.id = sr.assembly_run_id
     join totals lt on lt.station_run_id = sr.station_run_id
-    group by 1, 2, 3, 4
+    group by 1, 2, 3, 4, 5
   ) series
-  order by line_id collate "C", node_id collate "C", model collate "C", repo collate "C"
+  order by line_id collate "C", pipeline_version collate "C", node_id collate "C", model collate "C", repo collate "C"
 `;
 
 export async function costSeries(client: Queryable): Promise<CostSeriesRow[]> {
@@ -245,6 +247,7 @@ export async function costSeries(client: Queryable): Promise<CostSeriesRow[]> {
 
   return rows.map((row) => ({
     lineId: row.line_id!,
+    pipelineVersion: row.pipeline_version!,
     nodeId: row.node_id!,
     model: row.model!,
     repo: row.repo!,

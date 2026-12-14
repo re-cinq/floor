@@ -61,6 +61,7 @@ function seedingOn(harness: MetricsStores) {
 }
 
 const MS_PER_SECOND = 1000;
+const PIPELINE_VERSION = expect.stringMatching(/^[0-9a-f]{12}$/);
 const RUN_BOUNDS = [60, 120, 240, 480, 960, 1920, 3840, 7680];
 const VISIT_BOUNDS = [10, 20, 40, 80, 160, 320, 640, 1280, 2560];
 const CLAIM_BOUNDS = [0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4, 12.8, 25.6, 51.2];
@@ -197,7 +198,7 @@ describeOnEachStore("RunStore.metrics", (harness) => {
         { labels: { line_id: "alpha", repo: REPO }, count: 1 },
         { labels: { line_id: "beta", repo: "" }, count: 1 },
       ],
-      runsSettledByLine: [{ labels: { line_id: "beta", outcome: "error" }, count: 1 }],
+      runsSettledByLine: [{ labels: { line_id: "beta", pipeline_version: PIPELINE_VERSION, outcome: "error" }, count: 1 }],
       visitsStarted: [
         { labels: { line_id: "alpha", node_id: "approve", kind: "human", repo: REPO }, count: 1 },
         { labels: { line_id: "alpha", node_id: "work", kind: "agent", repo: REPO }, count: 2 },
@@ -284,7 +285,7 @@ describeOnEachStore("RunStore.metrics", (harness) => {
     await runLasting("review", 61);
 
     expect((await runs().metrics(FIXED_NOW)).runDurations).toEqual([
-      { labels: { line_id: "review", outcome: "error" }, buckets: cumulative(RUN_BOUNDS, [1, 1]), sum: 121, count: 2 },
+      { labels: { line_id: "review", pipeline_version: PIPELINE_VERSION, outcome: "error" }, buckets: cumulative(RUN_BOUNDS, [1, 1]), sum: 121, count: 2 },
     ]);
   });
 
@@ -320,7 +321,7 @@ describeOnEachStore("RunStore.metrics", (harness) => {
     ]);
 
     expect((await runs().metrics(FIXED_NOW)).costs).toEqual([
-      { lineId: "review", nodeId: "work", model: "claude-x", repo: REPO, costUsd: 1.75, tokensIn: 350, tokensCacheRead: 50, tokensOut: 30 },
+      { lineId: "review", pipelineVersion: PIPELINE_VERSION, nodeId: "work", model: "claude-x", repo: REPO, costUsd: 1.75, tokensIn: 350, tokensCacheRead: 50, tokensOut: 30 },
     ]);
   });
 
@@ -346,7 +347,7 @@ describeOnEachStore("RunStore.metrics", (harness) => {
     await recordCalls(visit.id, [{ costUsd: 1, usage: { input_tokens: 1, output_tokens: 1 } }]);
 
     expect((await runs().metrics(FIXED_NOW)).costs).toEqual([
-      { lineId: "review", nodeId: "approve", model: "", repo: "", costUsd: 1, tokensIn: 1, tokensCacheRead: 0, tokensOut: 1 },
+      { lineId: "review", pipelineVersion: PIPELINE_VERSION, nodeId: "approve", model: "", repo: "", costUsd: 1, tokensIn: 1, tokensCacheRead: 0, tokensOut: 1 },
     ]);
   });
 

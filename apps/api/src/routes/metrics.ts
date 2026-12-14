@@ -79,8 +79,8 @@ function runLines(runs: RunMetrics): string[] {
     gaugeLines("floor_runs_open", "Assembly runs with no finished_at yet.", runs.openRuns),
     settledRunLines(runs.settledByOutcome),
     countLines("floor_runs_started_total", "Assembly runs ever started, by line and repository, as of this scrape.", runs.runsStarted),
-    countLines("floor_runs_settled_by_line_total", "Assembly runs that have finished, by line and outcome, as of this scrape.", runs.runsSettledByLine),
-    histogramLines("floor_run_duration_seconds", "Seconds from a run's start to its settling, by line and outcome.", runs.runDurations),
+    countLines("floor_runs_settled_by_line_total", "Assembly runs that have finished, by line, pipeline version (the first 12 hex characters of the line hash the run started under) and outcome, as of this scrape.", runs.runsSettledByLine),
+    histogramLines("floor_run_duration_seconds", "Seconds from a run's start to its settling, by line, pipeline version (the first 12 hex characters of the line hash the run started under) and outcome.", runs.runDurations),
   ];
 }
 
@@ -118,14 +118,14 @@ function costLines(runs: RunMetrics): string[] {
   const missing = runs.missingCost.map((row) => ({ labels: { line_id: row.lineId }, value: row.count }));
 
   return [
-    valueLines("floor_cost_usd_total", "Cost in USD of every llm_call record, by line, station, model and repository, as of this scrape.", runs.costs.map((row) => ({ labels: costLabels(row), value: row.costUsd }))),
-    valueLines("floor_tokens_total", "Tokens of every llm_call record, by line, station, model, repository and kind, as of this scrape: in, the cache reads among them (cache_read), and out.", tokens),
+    valueLines("floor_cost_usd_total", "Cost in USD of every llm_call record, by line, pipeline version (the first 12 hex characters of the line hash its run started under), station, model and repository, as of this scrape.", runs.costs.map((row) => ({ labels: costLabels(row), value: row.costUsd }))),
+    valueLines("floor_tokens_total", "Tokens of every llm_call record, by line, pipeline version, station, model, repository and kind, as of this scrape: in, the cache reads among them (cache_read), and out.", tokens),
     valueLines("floor_visits_missing_cost", "Agent visits that reported and stated no price, by line.", missing),
   ];
 }
 
 function costLabels(row: CostSeriesRow): MetricLabels {
-  return { line_id: row.lineId, node_id: row.nodeId, model: row.model, repo: row.repo };
+  return { line_id: row.lineId, pipeline_version: row.pipelineVersion, node_id: row.nodeId, model: row.model, repo: row.repo };
 }
 
 function busLines(snapshot: MetricsPage): string[] {
