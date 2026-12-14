@@ -6,9 +6,8 @@ import { loadGatewayKeys } from "../gateway-keys.js";
 import { buildServer } from "../server.js";
 import { SERVICE_TOKEN, VISIT_TOKEN_SECRET } from "../test-server.js";
 
-const STEP_MS = 1000;
+export const STEP_MS = 1000;
 export const BASE_TIME_MS = Date.parse("2026-01-01T00:00:00Z");
-export const HTTP_OK = 200;
 
 const TRUNCATE_TABLES = "truncate definitions, assembly_runs, station_runs, station_run_records, events, blobs, clusters, worker_claims restart identity cascade";
 
@@ -16,46 +15,49 @@ export interface FloorHarness {
   deps: Deps;
   server: Server;
   advance: () => void;
+  setTime: (offsetMs: number) => void;
   close: () => Promise<void>;
 }
 
 export async function openMemoryFloor(): Promise<FloorHarness> {
-  let timeMs = BASE_TIME_MS;
-  const stores = createMemoryStores({ now: () => new Date(timeMs) });
-  const deps = memoryDeps(stores, testConfig("memory"));
+  const { now, ...clock } = createClock();
+  const deps = memoryDeps(createMemoryStores({ now }), testConfig("memory"));
   const server = await buildServer(deps, () => false);
 
-  return {
-    deps,
-    server,
-    advance: () => {
-      timeMs += STEP_MS;
-    },
-    close: async () => {
-      await server.stop();
-    },
-  };
+  return { deps, server, ...clock, close: () => server.stop() };
 }
 
 export async function openPostgresFloor(): Promise<FloorHarness> {
-  let timeMs = BASE_TIME_MS;
+  const { now, ...clock } = createClock();
   const pool: PgPool = await openTestPool();
 
   await pool.query(TRUNCATE_TABLES);
-  const deps = buildDeps(pool, testConfig(testDatabaseUrl()), () => new Date(timeMs));
+  const deps = buildDeps(pool, testConfig(testDatabaseUrl()), now);
   const server = await buildServer(deps, () => false);
 
   return {
     deps,
     server,
-    advance: () => {
-      timeMs += STEP_MS;
-    },
+    ...clock,
     close: async () => {
       await server.stop();
       await deps.notifier.close();
       await deps.databaseProbe.close();
       await pool.end();
+    },
+  };
+}
+
+function createClock() {
+  let timeMs = BASE_TIME_MS;
+
+  return {
+    now: () => new Date(timeMs),
+    advance: () => {
+      timeMs += STEP_MS;
+    },
+    setTime: (offsetMs: number) => {
+      timeMs = BASE_TIME_MS + offsetMs;
     },
   };
 }
@@ -67,7 +69,7 @@ export function seriesBlock(text: string, metricName: string): { typeLine: strin
   if (helpIndex === -1) return { typeLine: undefined, sampleLines: [] };
 
   const typeLine = lines[helpIndex + 1];
-  const sampleLines = lines.slice(helpIndex + 2).filter((line) => line.startsWith(`${metricName}{`));
+  const sampleLines = lines.slice(helpIndex + 2).filter((line) => line.startsWith(`${metricName}{`) || line.startsWith(`${metricName}_`));
 
   return { typeLine, sampleLines };
 }

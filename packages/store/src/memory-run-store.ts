@@ -29,6 +29,7 @@ import type { RecordTrail } from "./records.js";
 import { runReportEffects } from "./report-effects.js";
 import { applyReport } from "./visit-report.js";
 import { countQuantities } from "./memory-run-metrics.js";
+import { humanWaits } from "./memory-human-metrics.js";
 import { claimLatencies, runDurations, visitDurations } from "./memory-run-histograms.js";
 import { costSeriesOf, missingCostOf } from "./memory-run-costs.js";
 import { trailsByVisit } from "./memory-costs.js";
@@ -319,6 +320,7 @@ export class MemoryRunStore implements RunStore {
       ...counts,
       runDurations: runDurations(runs),
       visitDurations: visitDurations(runs, state.visits),
+      humanWaits: humanWaits({ runs, visits: state.visits, stationKinds }),
       claimLatencies: claimLatencies(this.deps.eventState.events, now),
       costs: costSeriesOf(costScene),
       missingCost: missingCostOf(costScene),

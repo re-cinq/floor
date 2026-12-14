@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { LineBody, StationBody } from "@floor/store";
-import { BASE_TIME_MS, HTTP_OK, openMemoryFloor, openPostgresFloor, seriesBlock, type FloorHarness } from "./metrics-floor.fixtures.js";
+import { BASE_TIME_MS, openMemoryFloor, openPostgresFloor, seriesBlock, type FloorHarness } from "./metrics-floor.fixtures.js";
 
+const HTTP_OK = 200;
 const PIPELINE_VERSION_LENGTH = 12;
 
 const SERVICE: StationBody = {

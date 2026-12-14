@@ -7,7 +7,7 @@ import { compareByLabels } from "./memory-collation.js";
 import { pipelineVersionOf } from "./pipeline-version.js";
 import type { Run } from "./types.js";
 
-interface Measurement {
+export interface Measurement {
   labels: MetricLabels;
   seconds: number;
 }
@@ -41,11 +41,11 @@ export function claimLatencies(events: FloorEvent[], now: Date): HistogramSeries
   return histogramOf(acked, [], CLAIM_LATENCY_BOUNDS);
 }
 
-function secondsBetween(from: Date, to: Date): number {
+export function secondsBetween(from: Date, to: Date): number {
   return (to.getTime() - from.getTime()) / MS_PER_SECOND;
 }
 
-function histogramOf(measurements: Measurement[], labelNames: string[], bounds: number[]): HistogramSeries[] {
+export function histogramOf(measurements: Measurement[], labelNames: string[], bounds: number[]): HistogramSeries[] {
   const rows = new Map<string, MeasurementRow>();
 
   for (const { labels, seconds } of measurements) {

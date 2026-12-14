@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { LineBody, StationBody } from "@floor/store";
-import { HTTP_OK, openMemoryFloor, openPostgresFloor, seriesBlock, type FloorHarness } from "./metrics-floor.fixtures.js";
+import { openMemoryFloor, openPostgresFloor, seriesBlock, type FloorHarness } from "./metrics-floor.fixtures.js";
 
 const SELF_LOOP_BUDGET = 2;
 const FINAL_FIX_ITERATION = 3;
+const HTTP_OK = 200;
 
 const SERVICE: StationBody = {
   kind: "service",
