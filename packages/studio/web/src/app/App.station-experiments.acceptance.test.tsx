@@ -204,4 +204,48 @@ describe("App station experiments link", () => {
       urlExperiment: "draft-2",
     });
   });
+
+  it("shows neither Experiments nor New experiment on a service station", async () => {
+    const serviceCollection = EXPERIMENTS_COLLECTION.map((file) => (file.path === "review-loop/assembly-line.yaml" ? { ...file, text: file.text.replace("kind: human", "kind: service") } : file));
+    const dir = collectionOnDisk(serviceCollection);
+    const repo = createGitSubjectRepo();
+
+    writeExperimentFile(dir, { id: "alpha", line: "review-loop", station: "draft", ...repo });
+    await openPage(serviceCollection, { dir, hash: "&line=review-loop&node=review" });
+    const servicePanel = await screen.findByRole("tabpanel", { name: "Station" });
+
+    await within(servicePanel).findByText("A human reviews the draft.");
+
+    expect({
+      experimentsButton: within(servicePanel).queryByRole("button", { name: /^Experiments/ }),
+      newExperimentButton: within(servicePanel).queryByRole("button", { name: /^New experiment$/ }),
+    }).toEqual({ experimentsButton: null, newExperimentButton: null });
+  });
+
+  it("lists draft-2 in the Experiments sidebar after it is created from the Station panel", async () => {
+    const dir = collectionOnDisk(EXPERIMENTS_COLLECTION);
+
+    await openPage(EXPERIMENTS_COLLECTION, { dir, hash: "&line=review-loop&node=polish" });
+    await createDraftFromPolish(dir);
+    const sidebar = within(await screen.findByRole("navigation", { name: "Experiments" }));
+
+    expect((await sidebar.findAllByRole("listitem")).map((listing) => listing.textContent)).toEqual(["draft-2"]);
+  });
+
+  it("shows the date of the later cell for an experiment of two cells started at different times", async () => {
+    const dir = collectionOnDisk(EXPERIMENTS_COLLECTION);
+    const repo = createGitSubjectRepo();
+    const earlierDate = "2026-12-01T12:00:00.000Z";
+    const laterDate = "2026-12-05T12:00:00.000Z";
+
+    writeExperimentFile(dir, { id: "alpha", line: "review-loop", station: "draft", ...repo });
+    writeCell(dir, "alpha", { version: DRAFT_VERSION, arm: "claude-haiku-5-5", startedAt: earlierDate });
+    writeCell(dir, "alpha", { version: DRAFT_VERSION, arm: "claude-sonnet-5-5", startedAt: laterDate });
+    await openPage(EXPERIMENTS_COLLECTION, { dir, hash: "&line=review-loop&node=draft" });
+    const panel = await screen.findByRole("tabpanel", { name: "Station" });
+
+    await userEvent.click(await within(panel).findByRole("button", { name: "Experiments · 1" }));
+
+    expect(menuRowElements(panel, ["alpha"]).map((row) => row.textContent)).toEqual([expect.stringMatching(new RegExp(`^alpha · ${datePattern(laterDate)} · – · current$`))]);
+  });
 });

@@ -163,6 +163,7 @@ function stationExperiments({ connection, collection, line, experiments, select 
     collection,
     line,
     listings: experiments.experiments,
+    problem: experiments.problem,
     onOpen: (experiment) => select({ experiment, tab: "Results" }),
     onCreated: (experiment) => {
       experiments.reload();

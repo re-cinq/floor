@@ -12,6 +12,7 @@ export interface StationExperiments {
   collection: CollectionView;
   line: string;
   listings: ExperimentListings;
+  problem?: string;
   onOpen: (experimentId: string) => void;
   onCreated: (experimentId: string) => void;
 }
@@ -32,11 +33,13 @@ export default function StationPanel({ node, experiments }: { node: NodeView; ex
 function StationExperimentsControl({ experiments, station }: { experiments: StationExperiments; station: string }) {
   const [open, setOpen] = useState(false);
   const here = experimentsOf(experiments.listings, experiments.line, station);
+  const alert = experiments.problem && <p role="alert">{experiments.problem}</p>;
 
-  if (here.length === 0) return <NewExperiment studio={experiments.studio} collection={experiments.collection} start={{ line: experiments.line, station }} onCreated={experiments.onCreated} />;
+  if (here.length === 0) return <>{alert}<NewExperiment studio={experiments.studio} collection={experiments.collection} start={{ line: experiments.line, station }} onCreated={experiments.onCreated} /></>;
 
   return (
     <div>
+      {alert}
       <button type="button" className={styles.quiet} aria-expanded={open} onClick={() => setOpen(!open)}>{`Experiments · ${here.length}`}</button>
       {open && (
         <ul role="menu" aria-label="Experiments">
@@ -55,15 +58,22 @@ type Listing = ExperimentListings[number];
 
 /** The listings of this line and station whose line is still in the pack, the newest run first and those with no cell by id. */
 function experimentsOf(listings: ExperimentListings, line: string, station: string): Listing[] {
-  const here = listings.filter((listing) => listing.line === line && listing.station === station && listing.state);
+  const here = listings.filter((listing) => listing.line === line && listing.station === station);
 
   return here.sort((left, right) => (right.latest_at ?? "").localeCompare(left.latest_at ?? "") || left.id.localeCompare(right.id));
 }
 
 function rowText(listing: Listing): string {
-  const date = listing.latest_at ? new Date(listing.latest_at).toLocaleDateString() : "no runs";
+  const chip = listing.state && (listing.state === "current" ? "current" : "older version");
 
-  return [listing.id, date, listing.best_arm ?? "–", listing.state === "current" ? "current" : "older version"].join(" · ");
+  return [listing.id, dayOf(listing.latest_at), listing.best_arm ?? "–", chip].filter((part) => part !== undefined).join(" · ");
+}
+
+function dayOf(latestAt: string | undefined): string {
+  if (!latestAt) return "no runs";
+  const date = new Date(latestAt);
+
+  return Number.isNaN(date.getTime()) ? latestAt : date.toLocaleDateString();
 }
 
 function produceEntry({ name, readBy, description }: NodeView["produces"][number]): string {
