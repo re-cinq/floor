@@ -28,7 +28,7 @@
 - [x] Results per task grid (`working/cells`, `N error`)
 - [x] Build the five inline SVG chart components under `packages/studio/web/src/app/experiment-charts/` with `role="img"`, `aria-label`, labelled axes, and mark `<title>`s
 - [x] Mount the charts under `RankingTable` in `ExperimentResults.tsx`, handling no done cells, single done cell, unpriced exclusions, and all-unpriced replacement
-- [ ] Update `packages/studio/README.md` and `docs/experiments.md` to move Charts out of the unbuilt text
+- [x] Update `packages/studio/README.md` and `docs/experiments.md` to move Charts out of the unbuilt text
 
 ## Out of scope
 

@@ -57,7 +57,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
   );
 }
 
-const armNamesOf = ({ summary }: Results) => summary.arms.map((arm) => arm.arm);
+const summaryArmNames = ({ summary }: Results) => summary.arms.map((arm) => arm.arm);
 
 /** The pictures of the ranking; none while no cell is done. */
 function Charts({ results, colours }: { results: Results; colours: Record<string, string> }) {
@@ -69,7 +69,7 @@ function Charts({ results, colours }: { results: Results; colours: Record<string
       <QualityChart arms={results.summary.arms} colours={colours} axis="time" />
       <ScoreChart summary={results.summary} colours={colours} />
       <SpreadChart arms={results.summary.arms} cells={results.cells} colours={colours} />
-      <TaskChart arms={armNamesOf(results)} cells={results.cells} colours={colours} />
+      <TaskChart arms={summaryArmNames(results)} cells={results.cells} colours={colours} />
     </>
   );
 }
