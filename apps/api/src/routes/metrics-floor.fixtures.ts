@@ -69,7 +69,7 @@ export function seriesBlock(text: string, metricName: string): { typeLine: strin
   if (helpIndex === -1) return { typeLine: undefined, sampleLines: [] };
 
   const typeLine = lines[helpIndex + 1];
-  const sampleLines = lines.slice(helpIndex + 2).filter((line) => line.startsWith(`${metricName}{`));
+  const sampleLines = lines.slice(helpIndex + 2).filter((line) => line.startsWith(`${metricName}{`) || line.startsWith(`${metricName}_`));
 
   return { typeLine, sampleLines };
 }
