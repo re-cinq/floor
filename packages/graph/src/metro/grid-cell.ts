@@ -1,4 +1,4 @@
-import { isStrictlyInside, type Box, type Point } from "./box";
+import { isStrictlyInside, type Box, type Point } from "./box.js";
 
 /** A way to leave a cell on the grid. */
 export type Heading = "east" | "south" | "west" | "north";

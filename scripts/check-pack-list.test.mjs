@@ -32,6 +32,12 @@ describe("check-pack-list.mjs", () => {
     assert.equal(checked(directory).status, 0);
   });
 
+  it("passes a package whose ./theme.css export is a plain string target that is packed", () => {
+    const directory = packageWith({ exports: { "./theme.css": "./dist/theme.css" } }, ["dist/theme.css"]);
+
+    assert.deepEqual([checked(directory).status, checked(directory).stderr.trim()], [0, ""]);
+  });
+
   it("names dist/backend/index.js as missing when the ./backend export is not packed", () => {
     const directory = packageWith({ exports: { "./backend": { types: "./dist/backend/index.d.ts", default: "./dist/backend/index.js" } } }, ["dist/backend/index.d.ts"]);
 

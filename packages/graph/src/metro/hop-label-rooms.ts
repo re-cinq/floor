@@ -1,11 +1,11 @@
 // The room each main-path hop's name needs above the hop.
-import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition";
-import { enforce } from "../enforce";
-import { boxOf, type BandStation } from "./band-station";
-import type { Box } from "./box";
-import { edgeKeyOf } from "./edge-key";
-import { LINE_GAP, type LabelSize } from "./line-labels";
-import { mainPathOf } from "./main-path";
+import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition.js";
+import { enforce } from "../enforce.js";
+import { boxOf, type BandStation } from "./band-station.js";
+import type { Box } from "./box.js";
+import { edgeKeyOf } from "./edge-key.js";
+import { LINE_GAP, type LabelSize } from "./line-labels.js";
+import { mainPathOf } from "./main-path.js";
 
 /** The label box of each main-path hop, centred between the two cards' facing borders and `LINE_GAP` above the hop. */
 export function hopLabelRoomsOf(

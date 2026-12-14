@@ -1,8 +1,8 @@
 // The stations and edges of the metro map's main line, from the entry towards the exit.
-import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition";
-import { declaredIdsOf } from "./declared-ids";
-import { edgeKeyOf } from "./edge-key";
-import { outgoingEdgesOf } from "./node-edges";
+import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition.js";
+import { declaredIdsOf } from "./declared-ids.js";
+import { edgeKeyOf } from "./edge-key.js";
+import { outgoingEdgesOf } from "./node-edges.js";
 
 /** The station ids and `edgeKeyOf` keys that make up the main line. */
 export interface MainPath {

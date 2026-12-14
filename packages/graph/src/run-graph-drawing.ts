@@ -1,7 +1,7 @@
-import type { GraphLayout } from "./layout";
-import { edgeKeyOf } from "./metro/edge-key";
-import type { VisibleGraph } from "./graph-view-model";
-import { fitView } from "./run-graph-geometry";
+import type { GraphLayout } from "./layout.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
+import type { VisibleGraph } from "./graph-view-model.js";
+import { fitView } from "./run-graph-geometry.js";
 
 export type Drawing = ReturnType<typeof drawingOf>;
 

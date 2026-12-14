@@ -1,7 +1,7 @@
 // Turns wheel turns on the viewport box into pan and zoom actions, keeping the page from scrolling.
 import { useEffect, type Dispatch, type RefObject } from "react";
-import { wheelAction } from "./viewport-input";
-import type { ViewportAction } from "./viewport-state";
+import { wheelAction } from "./viewport-input.js";
+import type { ViewportAction } from "./viewport-state.js";
 
 export function useWheelNavigation(boxRef: RefObject<SVGSVGElement | null>, dispatch: Dispatch<ViewportAction>) {
   useEffect(() => {

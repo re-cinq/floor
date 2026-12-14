@@ -1,25 +1,25 @@
 // Lays out a line as a metro map: stations in snaking bands, hops drawn on a grid.
-import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import type { LayoutOptions, NodeSize } from "./cards";
-import type { GraphLayout } from "./layout";
-import { enforce } from "./enforce";
-import { bentEdgesOf, crossingsOf, linesThroughStations, uselessTurnsOf } from "./layout-geometry";
-import { boxOf, placedAt, type BandStation } from "./metro/band-station";
-import { placeBands } from "./metro/bands";
-import { labelBlockersOf, lineRoomsOf } from "./metro/clear-rooms";
-import { bandCountFor, type BandEstimate } from "./metro/band-count";
-import { boundsOf, grow, type Box } from "./metro/box";
-import { drawingLayoutOf, type RoutedHop } from "./metro/drawing-layout";
-import { edgeKeyOf } from "./metro/edge-key";
-import { edgeKindsOf } from "./metro/edge-kinds";
-import { routeFirstPass, type FirstPass, type LineRequest, type RoutedLine } from "./metro/grid-router";
-import { hopLabelSpotsOf } from "./metro/hop-label-spots";
-import { lineToDrawOf, type LineToDraw } from "./metro/line-to-draw";
-import { bestPlacementOf, rankedPlacementsOf, type PlacementScore } from "./metro/placement-rank";
-import { limitedSideBandsOf } from "./metro/side-bands";
-import { stopCardOf, stopDrawnOf, withStops } from "./metro/stop-card";
-import { stubbedDefinitionOf } from "./metro/stubbed-line";
-import { wireLengthOf } from "./metro/wire-length";
+import type { AssemblyLineDefinition } from "./assembly-line-definition.js";
+import type { LayoutOptions, NodeSize } from "./cards.js";
+import type { GraphLayout } from "./layout.js";
+import { enforce } from "./enforce.js";
+import { bentEdgesOf, crossingsOf, linesThroughStations, uselessTurnsOf } from "./layout-geometry.js";
+import { boxOf, placedAt, type BandStation } from "./metro/band-station.js";
+import { placeBands } from "./metro/bands.js";
+import { labelBlockersOf, lineRoomsOf } from "./metro/clear-rooms.js";
+import { bandCountFor, type BandEstimate } from "./metro/band-count.js";
+import { boundsOf, grow, type Box } from "./metro/box.js";
+import { drawingLayoutOf, type RoutedHop } from "./metro/drawing-layout.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
+import { edgeKindsOf } from "./metro/edge-kinds.js";
+import { routeFirstPass, type FirstPass, type LineRequest, type RoutedLine } from "./metro/grid-router.js";
+import { hopLabelSpotsOf } from "./metro/hop-label-spots.js";
+import { lineToDrawOf, type LineToDraw } from "./metro/line-to-draw.js";
+import { bestPlacementOf, rankedPlacementsOf, type PlacementScore } from "./metro/placement-rank.js";
+import { limitedSideBandsOf } from "./metro/side-bands.js";
+import { stopCardOf, stopDrawnOf, withStops } from "./metro/stop-card.js";
+import { stubbedDefinitionOf } from "./metro/stubbed-line.js";
+import { wireLengthOf } from "./metro/wire-length.js";
 
 /** Lays out a line as a metro map: the stations, one grid-routed path per hop, and the canvas box. */
 export async function layoutMetro(definition: AssemblyLineDefinition, size?: NodeSize, options: LayoutOptions = {}): Promise<GraphLayout> {

@@ -1,5 +1,5 @@
 // The family a node's kind belongs to, which the graph shows as a glyph and a stripe (run-viz FR4.1h). Outcome keeps the edge colour, so kind needs a channel of its own.
-import type { DefinitionNodeKind } from "./assembly-line-definition";
+import type { DefinitionNodeKind } from "./assembly-line-definition.js";
 
 export type NodeTypeFamily = "agent" | "service" | "person" | "marker";
 

@@ -1,10 +1,10 @@
 // What a node's tooltip says on the graph: its name, its kind, and what its station does in a sentence or two. A marker has no station, so its end of the line says what it means.
-import type { AssemblyLineDefinition } from "./assembly-line-definition";
+import type { AssemblyLineDefinition } from "./assembly-line-definition.js";
 import {
   FAMILY_LABEL,
   typeFamilyOf,
   type NodeTypeFamily,
-} from "./node-type-family";
+} from "./node-type-family.js";
 
 export interface NodeTooltip {
   title: string;

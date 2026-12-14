@@ -1,9 +1,9 @@
 // Where the side stations sit: in a row under their band, centred on the main stations they join, clear of the drop to the next band and of each other.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { cardSizeOf, placedAt, snapToGrid, tallestOf, type BandStation, type Bands, type CardSize } from "./band-station";
-import { GRID } from "./grid-cell";
-import { sideRowGap } from "./side-row-gap";
-import { footprintRightOf } from "./stub-warning-room";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { cardSizeOf, placedAt, snapToGrid, tallestOf, type BandStation, type Bands, type CardSize } from "./band-station.js";
+import { GRID } from "./grid-cell.js";
+import { sideRowGap } from "./side-row-gap.js";
+import { footprintRightOf } from "./stub-warning-room.js";
 
 /** What placing the side rows needs: the line, the main stations already placed, the bands' main stations and tops, the card sizes, and the band of each side station. */
 export interface SideRowsRequest {

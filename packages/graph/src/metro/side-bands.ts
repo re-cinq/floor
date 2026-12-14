@@ -1,6 +1,6 @@
 // Which band each side station of the metro map is assigned to, for every way of assigning them.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { splitEvenly } from "./bands";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { splitEvenly } from "./bands.js";
 
 /** Every assignment of the side stations to bands. */
 export function sideBandsOf(sideIds: readonly string[], bandCount: number): Map<string, number>[] {

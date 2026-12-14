@@ -1,4 +1,5 @@
 // Boxes and paths of a metro layout as the metro layout tests measure them.
+import { isTargetStubId } from "./cards";
 import type { Box, GraphLayout, LaidOutNode } from "./layout";
 import { edgeKeyOf } from "./metro/edge-key";
 
@@ -35,5 +36,5 @@ export function drawnKeysOf({ edges }: GraphLayout): string[] {
 
 /** Whether the node is the stub standing for an undeclared target. */
 export function isTargetStub({ id }: LaidOutNode): boolean {
-  return id.endsWith(":stub");
+  return isTargetStubId(id);
 }

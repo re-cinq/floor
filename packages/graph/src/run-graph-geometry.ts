@@ -1,5 +1,5 @@
 // Pure geometry for the graph (box height, viewBox, layout-shaped definition) — no React, no styles, only WHERE things sit.
-import type { Box } from "./layout";
+import type { Box } from "./layout.js";
 
 // Station card size, the same for every card; the layout is given the same size.
 export const NODE_WIDTH = 216;

@@ -1,6 +1,6 @@
 // Geometry checks on a laid-out line: edges running through stations they do not connect, and over labels of other edges.
-import type { Box, GraphLayout } from "./layout";
-import { edgeKeyOf } from "./metro/edge-key";
+import type { Box, GraphLayout } from "./layout.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
 
 const STATION_MARGIN = 2;
 

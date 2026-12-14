@@ -1,12 +1,12 @@
 // The size of every card a line is drawn with, and of its labels.
-import type { AssemblyLineDefinition, DefinitionEdge, DefinitionNode } from "./assembly-line-definition";
-import { limitTextsOf } from "./edge-limit-texts";
-import { declaredIdsOf } from "./metro/declared-ids";
-import { edgeKeyOf } from "./metro/edge-key";
-import { isPassThrough } from "./metro/pass-through";
-import { countWidthOf } from "./metro/taken-count";
-import { nodeTitle } from "./node-tooltip";
-import { typeFamilyOf } from "./node-type-family";
+import type { AssemblyLineDefinition, DefinitionEdge, DefinitionNode } from "./assembly-line-definition.js";
+import { limitTextsOf } from "./edge-limit-texts.js";
+import { declaredIdsOf } from "./metro/declared-ids.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
+import { isPassThrough } from "./metro/pass-through.js";
+import { countWidthOf } from "./metro/taken-count.js";
+import { nodeTitle } from "./node-tooltip.js";
+import { typeFamilyOf } from "./node-type-family.js";
 
 const NODE_SIZE = { width: 140, height: 60 };
 const MARKER_SIZE = { width: 22, height: NODE_SIZE.height };
@@ -109,6 +109,11 @@ export function sourceStubIdOf(edge: DefinitionEdge): string {
 /** Whether the id is that of a stub card a line gets whose target no station declares. */
 export function isTargetStubId(id: string): boolean {
   return id.endsWith(`:${TARGET_STUB_SUFFIX}`);
+}
+
+/** The key of the line a target stub card was made for. */
+export function edgeKeyOfTargetStubId(id: string): string {
+  return id.slice(0, -`:${TARGET_STUB_SUFFIX}`.length);
 }
 
 /** The room a line's label takes: its text, and the size that text needs. */

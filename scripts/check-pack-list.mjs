@@ -78,7 +78,7 @@ function packageNameOf(specifier) {
 
 // Every file an export points at, as a path in the pack list.
 function exportedFilesOf(manifest) {
-  return Object.values(manifest.exports ?? {}).flatMap((conditions) => Object.values(conditions)).map((path) => path.replace(/^\.\//, ""));
+  return Object.values(manifest.exports ?? {}).flatMap((target) => (typeof target === "string" ? [target] : Object.values(target))).map((path) => path.replace(/^\.\//, ""));
 }
 
 // `--ignore-scripts`: what is listed is what was built, and no second build of it.

@@ -1,0 +1,103 @@
+/* The custom properties the graph's stylesheet reads, shared by Studio's graph view and the SVG writer. */
+
+:root {
+  --transition: 160ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  --font-ui: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --fs-2xs: 10px;
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 18px;
+  --fs-lg: 20px;
+
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --lh-base: 1.5;
+
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+
+  --radius: 12px;
+
+  --z-popover: 60;
+
+  --bg: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-hover: #f1f2fe;
+  --bg-elevated: #ffffff;
+
+  --border: #e5e7ee;
+  --border-hover: #cbcfdb;
+  --focus-ring: rgba(0, 20, 235, 0.35);
+
+  --text: #000000;
+  --text-muted: #6b7385;
+  --text-on-accent: #ffffff;
+
+  --accent: #0014eb;
+
+  --success: #1d6b40;
+  --warning: #7a4f00;
+  --danger: #a12c2c;
+  --info: #0014eb;
+  --warning-bg: #fdf2dc;
+  /* Waiting on a person or a gate: violet. */
+  --wait: #8e2ee0;
+  --wait-bg: #f3e8fc;
+  --danger-bg: #fce8e8;
+  --info-bg: #e8eafe;
+
+  --shadow-lg: 0 20px 50px -12px rgba(0, 5, 60, 0.18), 0 4px 12px rgba(0, 5, 60, 0.08);
+
+  --chart-feature: #8e2ee0;
+  --chart-spec: #010967;
+  --chart-section: #2a9bb0;
+  --chart-neutral: #9aa1b5;
+
+  --pill-bg: #e6e8fd;
+  --pill-fg: #010967;
+  --heading-color: #010967;
+}
+
+[data-color-scheme="dark"] {
+  --bg: #03072e;
+  --bg-surface: #080d45;
+  --bg-hover: #111866;
+  --bg-elevated: #0e1463;
+
+  --border: rgba(201, 205, 251, 0.12);
+  --border-hover: rgba(201, 205, 251, 0.24);
+  --focus-ring: rgba(138, 147, 255, 0.5);
+
+  --text: #ffffff;
+  --text-muted: #9aa1b5;
+
+  --accent: #8a93ff;
+
+  --success: #8fe0ae;
+  --warning: #f6c76a;
+  --danger: #f49393;
+  --info: #b4baff;
+  --warning-bg: rgba(242, 181, 68, 0.14);
+  --wait: #c28eec;
+  --wait-bg: rgba(194, 142, 236, 0.16);
+  --danger-bg: rgba(232, 93, 93, 0.16);
+  --info-bg: rgba(138, 147, 255, 0.16);
+
+  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.6);
+
+  --chart-feature: #c28eec;
+  --chart-spec: #e6e8fd;
+  --chart-section: #7fd3e2;
+  --chart-neutral: #6b7385;
+
+  --pill-bg: rgba(138, 147, 255, 0.16);
+  --pill-fg: #e6e8fd;
+  --heading-color: #ffffff;
+}

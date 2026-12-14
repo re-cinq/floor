@@ -1,7 +1,7 @@
 // What a placed station is on the metro map and the cards it is placed from.
-import { enforce } from "../enforce";
-import type { Box } from "./box";
-import { GRID } from "./grid-cell";
+import { enforce } from "../enforce.js";
+import type { Box } from "./box.js";
+import { GRID } from "./grid-cell.js";
 
 /** A card's size on the drawing. */
 export interface CardSize {

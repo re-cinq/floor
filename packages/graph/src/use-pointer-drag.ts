@@ -1,7 +1,7 @@
 // Turns pointer presses and moves on the viewport box into drag actions.
 import { useRef, type Dispatch, type PointerEvent } from "react";
-import { dragAction, type PointerPosition } from "./viewport-input";
-import type { ViewportAction } from "./viewport-state";
+import { dragAction, type PointerPosition } from "./viewport-input.js";
+import type { ViewportAction } from "./viewport-state.js";
 
 export function usePointerDrag(dispatch: Dispatch<ViewportAction>) {
   const lastPointer = useRef<PointerPosition | null>(null);

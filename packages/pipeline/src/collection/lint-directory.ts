@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { agentsOverlay, type ShippedCatalog } from "./agents.js";
 import { collectionOverlay, type CollectionOverlay } from "./collection.js";
+import type { CommandOutput } from "../command-output.js";
 import { changeReportOf } from "./change-report.js";
 import { changedLines } from "./changed-lines.js";
 import { collectionSettingsIn } from "./collection-settings.js";
@@ -51,14 +52,8 @@ export interface LintCommand {
   graphAgainstDirectory?: string;
 }
 
-/** Where the lint command prints: out for what a caller reads, err for what a person reads. */
-export interface LintOutput {
-  out: (line: string) => void;
-  err: (line: string) => void;
-}
-
 /** The `lint` command: the exit code is 0 clean, 1 refused, 2 when the call is wrong. */
-export async function lintCommand(given: LintCommand, usage: string, output: LintOutput): Promise<number> {
+export async function lintCommand(given: LintCommand, usage: string, output: CommandOutput): Promise<number> {
   if (!given.directory) {
     output.err(usage);
 
@@ -80,7 +75,7 @@ export async function lintCommand(given: LintCommand, usage: string, output: Lin
 }
 
 /** Prints what a graph-against run adds to the head's lint: the change report, or why there is none. */
-function printChangeReport(head: CollectionOverlay, base: CollectionOverlay, output: LintOutput): void {
+function printChangeReport(head: CollectionOverlay, base: CollectionOverlay, output: CommandOutput): void {
   if (base.refused.length > 0) return output.err("no change report: the collection to compare with is refused");
 
   const report = changeReportOf(changedLines(base.pipelines, head.pipelines));

@@ -1,5 +1,5 @@
 // How many bands a line's drawing is cut into for the box it is shown in.
-import { enforce } from "../enforce";
+import { enforce } from "../enforce.js";
 
 /** One candidate cut of a line's drawing and the size it would take. */
 export interface BandEstimate {

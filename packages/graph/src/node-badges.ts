@@ -1,5 +1,5 @@
 // The small tags a node wears on its top edge: where the line starts and ends, a fan-out, an event from outside, a problem. Each says its meaning in words, so no colour has to be told apart.
-import type { VisibleNode } from "./graph-view-model";
+import type { VisibleNode } from "./graph-view-model.js";
 
 export type NodeBadgeKind = "entry" | "exit" | "fail" | "fanout" | "event" | "problem";
 

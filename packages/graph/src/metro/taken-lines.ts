@@ -1,7 +1,7 @@
 // Which lines of the metro map an assembly run took, counted from the stations it visited.
-import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition";
-import { edgeKeyOf } from "./edge-key";
-import { outgoingEdgesOf } from "./node-edges";
+import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition.js";
+import { edgeKeyOf } from "./edge-key.js";
+import { outgoingEdgesOf } from "./node-edges.js";
 
 /** One station run, as `docs/assembly_run_storage.md`, "The rows", describes it. */
 export interface Visit {

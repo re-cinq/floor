@@ -1,8 +1,8 @@
 // Tells the edges that turn back to a station already on the walk from the entry from the edges that go on.
-import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition";
-import { edgeKeyOf } from "./edge-key";
-import { forwardEdgeFrom } from "./main-path";
-import { outgoingEdgesOf } from "./node-edges";
+import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition.js";
+import { edgeKeyOf } from "./edge-key.js";
+import { forwardEdgeFrom } from "./main-path.js";
+import { outgoingEdgesOf } from "./node-edges.js";
 
 export type EdgeKind = "forward" | "back";
 

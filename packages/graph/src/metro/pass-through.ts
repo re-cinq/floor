@@ -1,6 +1,6 @@
 // Whether a station only relays the line onward and so needs no stop of its own on the metro map.
-import type { AssemblyLineDefinition } from "../assembly-line-definition";
-import { incomingEdgesOf, outgoingEdgesOf } from "./node-edges";
+import type { AssemblyLineDefinition } from "../assembly-line-definition.js";
+import { incomingEdgesOf, outgoingEdgesOf } from "./node-edges.js";
 
 /** True when the station `nodeId` of `definition` is a pass-through. */
 export function isPassThrough(definition: AssemblyLineDefinition, nodeId: string): boolean {

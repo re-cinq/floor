@@ -1,9 +1,9 @@
 // What the latest layout added, moved and dropped over the one before it, kept until the layout changes again.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { GraphLayout } from "./layout";
-import type { VisibleGraph } from "./graph-view-model";
-import { diffLayouts, offsetsOf, type NodeOffset } from "./metro/layout-diff";
-import { removedStationsOf, type Drawn, type RemovedStation } from "./metro/removed-stations";
+import type { GraphLayout } from "./layout.js";
+import type { VisibleGraph } from "./graph-view-model.js";
+import { diffLayouts, offsetsOf, type NodeOffset } from "./metro/layout-diff.js";
+import { removedStationsOf, type Drawn, type RemovedStation } from "./metro/removed-stations.js";
 
 export interface LayoutChanges {
   added: ReadonlySet<string>;

@@ -1,7 +1,7 @@
 // The node read aloud: whatever its box shows, in words.
-import type { VisibleNode } from "./graph-view-model";
-import { badgesOf } from "./node-badges";
-import { FAMILY_LABEL, typeFamilyOf } from "./node-type-family";
+import type { VisibleNode } from "./graph-view-model.js";
+import { badgesOf } from "./node-badges.js";
+import { FAMILY_LABEL, typeFamilyOf } from "./node-type-family.js";
 
 export interface LabelledNode {
   node: VisibleNode;

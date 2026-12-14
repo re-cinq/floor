@@ -1,8 +1,8 @@
 // Side-row gap rule: lines count when two or more join the same two stations, either direction, one a main station and the other a side station; the same rule widens the gap under a band's side row to the next band's main row.
-import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition";
-import { edgeLabelOf } from "../cards";
-import { pairKeyOf } from "./edge-key";
-import { GRID } from "./grid-cell";
+import type { AssemblyLineDefinition, DefinitionEdge } from "../assembly-line-definition.js";
+import { edgeLabelOf } from "../cards.js";
+import { pairKeyOf } from "./edge-key.js";
+import { GRID } from "./grid-cell.js";
 
 /** The space between one band's card bottoms and the next band's card tops, in px. */
 export const BAND_GAP = 96;

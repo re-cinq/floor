@@ -1,5 +1,5 @@
-import type { GraphLayout } from "../layout";
-import { edgeKeyOf } from "./edge-key";
+import type { GraphLayout } from "../layout.js";
+import { edgeKeyOf } from "./edge-key.js";
 
 export type LayoutDiff = { added: string[]; moved: string[]; removed: string[] };
 

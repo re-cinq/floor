@@ -1,16 +1,16 @@
 // Shows the drawing inside an <svg ref={svgRef}> box through the viewport transform: fit on screen, zoom and pan.
 import { useReducer, type ReactNode } from "react";
-import type { Box } from "./layout";
-import { svgTransformOf, type Size } from "./viewport";
-import { useMeasuredBox } from "./use-measured-box";
-import { usePointerDrag } from "./use-pointer-drag";
-import { useRedrawn } from "./use-redrawn";
-import { useRevealed } from "./use-revealed";
-import { useWheelNavigation } from "./use-wheel-navigation";
-import ViewportControls from "./ViewportControls";
+import type { Box } from "./layout.js";
+import { svgTransformOf, type Size } from "./viewport.js";
+import { useMeasuredBox } from "./use-measured-box.js";
+import { usePointerDrag } from "./use-pointer-drag.js";
+import { useRedrawn } from "./use-redrawn.js";
+import { useRevealed } from "./use-revealed.js";
+import { useWheelNavigation } from "./use-wheel-navigation.js";
+import ViewportControls from "./ViewportControls.js";
 import styles from "./viewport.module.css";
-import { keyAction } from "./viewport-input";
-import { initialViewport, viewportReducer } from "./viewport-state";
+import { keyAction } from "./viewport-input.js";
+import { initialViewport, viewportReducer } from "./viewport-state.js";
 
 export interface GraphViewportProps {
   drawing: Size;

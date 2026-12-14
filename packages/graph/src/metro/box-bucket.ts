@@ -1,11 +1,11 @@
 // Rounds the canvas box into buckets, so a resize lays the line out again only when the box really changed.
-import type { Size } from "../viewport";
+import type { Size } from "../viewport.js";
 
 const ASPECT_STEPS_PER_DOUBLING = 4;
 const WIDTH_STEP = 40;
 
 /** The box's width rounded down to 40 px, so a resize lays the line out again only past a step; undefined until it has a width. */
-export function widthBucketOf(box: Size | null): number | undefined {
+export function widthBucketOf(box: (Pick<Size, "width"> & Partial<Size>) | null): number | undefined {
   if (!box || box.width <= 0) return undefined;
 
   return Math.floor(box.width / WIDTH_STEP) * WIDTH_STEP;

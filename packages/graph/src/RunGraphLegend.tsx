@@ -1,6 +1,6 @@
 // Under the graph: what each step-type mark means, for the families this line has (run-viz FR4.1h).
-import { FAMILY_LABEL, type NodeTypeFamily } from "./node-type-family";
-import TypeGlyph, { FAMILY_CLASS } from "./TypeGlyph";
+import { FAMILY_LABEL, type NodeTypeFamily } from "./node-type-family.js";
+import TypeGlyph, { FAMILY_CLASS } from "./TypeGlyph.js";
 import styles from "./run-graph.module.css";
 
 const FAMILY_ORDER: readonly NodeTypeFamily[] = [

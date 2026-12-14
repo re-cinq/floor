@@ -11,6 +11,8 @@ The words MUST, MUST NOT, SHOULD and MAY are used as in [RFC 2119](https://www.r
 
 A JSON Schema of the file is at [`/floor/schemas/pipeline.schema.json`](/floor/schemas/pipeline.schema.json).
 
+To picture the line of a file, run the [`svg` command](/floor/reference/cli/).
+
 ## 1. The file
 
 The file MUST be YAML and its top level MUST be a map with only these keys.

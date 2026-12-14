@@ -1,5 +1,6 @@
 // The rectangle of a station card, drawn from its top-left corner.
-import { classes } from "./run-graph-tone-classes";
+import { classes } from "./run-graph-tone-classes.js";
+import { BOX_RADIUS } from "./node-geometry.js";
 import styles from "./run-graph.module.css";
 
 export interface NodeBoxProps {
@@ -27,7 +28,7 @@ export default function NodeBox({
       y={top}
       width={width}
       height={height}
-      rx={10}
+      rx={BOX_RADIUS}
     />
   );
 }

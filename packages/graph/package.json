@@ -25,7 +25,13 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./svg": {
+      "types": "./dist/svg/index.d.ts",
+      "default": "./dist/svg/index.js"
+    },
+    "./graph-fonts.css": "./dist/graph-fonts.css",
+    "./graph-theme.css": "./dist/graph-theme.css"
   },
   "files": [
     "dist",
@@ -66,5 +72,13 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
   }
 }

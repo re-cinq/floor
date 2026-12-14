@@ -1,36 +1,36 @@
 // Renders an assembly line — lays out the nodes/connectors from graph-view-model and hands drawing to its sibling files; every node also says its outcomes and badges as text, so meaning never rests on color alone.
 import { useCallback, useMemo, useState } from "react";
-import { useToggle } from "./use-toggle";
-import type { AssemblyLineDefinition } from "./assembly-line-definition";
-import { useLayout } from "./use-layout";
-import type { LayoutOptions } from "./cards";
-import type { GraphLayout } from "./layout";
-import { useElementSize } from "./use-element-size";
-import { aspectBucketOf, widthBucketOf } from "./metro/box-bucket";
-import { drawingOf, type Drawing } from "./run-graph-drawing";
-import { mainPathOf } from "./metro/main-path";
-import { reachabilityOf } from "./metro/reachability";
-import { isPassThrough } from "./metro/pass-through";
-import { neighbourhoodOf } from "./metro/neighbourhood";
-import { visitedPartOf } from "./metro/visited-part";
-import { typeFamilyOf } from "./node-type-family";
-import { deriveVisibleGraph, type VisibleGraph } from "./graph-view-model";
-import GraphSvg, { type DescribedNode, type LineMarks } from "./GraphSvg";
-import { useKeyboardCursor } from "./use-keyboard-cursor";
-import GraphViewport from "./GraphViewport";
-import { useLayoutChanges } from "./use-layout-changes";
+import { useToggle } from "./use-toggle.js";
+import type { AssemblyLineDefinition } from "./assembly-line-definition.js";
+import { useLayout } from "./use-layout.js";
+import type { LayoutOptions } from "./cards.js";
+import type { GraphLayout } from "./layout.js";
+import { useElementSize } from "./use-element-size.js";
+import { aspectBucketOf, widthBucketOf } from "./metro/box-bucket.js";
+import { drawingOf, type Drawing } from "./run-graph-drawing.js";
+import { mainPathOf } from "./metro/main-path.js";
+import { reachabilityOf } from "./metro/reachability.js";
+import { isPassThrough } from "./metro/pass-through.js";
+import { neighbourhoodOf } from "./metro/neighbourhood.js";
+import { visitedPartOf } from "./metro/visited-part.js";
+import { typeFamilyOf } from "./node-type-family.js";
+import { deriveVisibleGraph, type VisibleGraph } from "./graph-view-model.js";
+import GraphSvg, { type DescribedNode, type LineMarks } from "./GraphSvg.js";
+import { useKeyboardCursor } from "./use-keyboard-cursor.js";
+import GraphViewport from "./GraphViewport.js";
+import { useLayoutChanges } from "./use-layout-changes.js";
 import {
   useStationVisits,
   useTakenLines,
   type RunOverlay,
-} from "./use-run-overlay";
-import { edgeKeyOf } from "./metro/edge-key";
-import { useNodeTooltip } from "./use-node-tooltip";
-import NodeTooltip from "./NodeTooltip";
-import { nodeTooltipOf } from "./node-tooltip";
-import { useNodeSize } from "./use-node-size";
-import RunGraphLegend from "./RunGraphLegend";
-import { revealBoxOf } from "./run-graph-geometry";
+} from "./use-run-overlay.js";
+import { edgeKeyOf } from "./metro/edge-key.js";
+import { useNodeTooltip } from "./use-node-tooltip.js";
+import NodeTooltip from "./NodeTooltip.js";
+import { nodeTooltipOf } from "./node-tooltip.js";
+import { useNodeSize } from "./use-node-size.js";
+import RunGraphLegend from "./RunGraphLegend.js";
+import { revealBoxOf } from "./run-graph-geometry.js";
 import styles from "./run-graph.module.css";
 
 export interface RunGraphViewProps {
