@@ -65,6 +65,8 @@ function visitLines(runs: RunMetrics): string[] {
     countLines("floor_visits_total", "Finished station runs, by line, station, outcome, station kind and repository, as of this scrape.", runs.visitsFinished),
     histogramLines("floor_visit_duration_seconds", "Seconds a visit stayed open, by line, station and outcome.", runs.visitDurations),
     countLines("floor_visit_retries_total", "Station runs that revisited their node (iteration above 1), by line and station.", runs.visitRetries),
+    countLines("floor_loop_backs_total", "Station runs that looped back to a station already run, by line, the station left and the station entered, as of this scrape.", runs.loopBacks),
+    countLines("floor_loop_limit_hits_total", "Runs that settled as iteration_max, by line and the station of their last finished visit, as of this scrape.", runs.loopLimitHits),
     escalationLines(runs.visitModelEscalations),
   ];
 }
