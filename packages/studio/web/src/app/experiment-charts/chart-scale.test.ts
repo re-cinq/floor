@@ -40,6 +40,12 @@ describe("chart-scale", () => {
 
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
   // lore:validates docs/experiments.md#charts
+  it("ticks gives none when no round value falls inside a narrow range", () => {
+    expect(ticks(0.91, 0.99, 1)).toEqual([]);
+  });
+
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates docs/experiments.md#charts
   it("separateLabels moves labels a gap apart and keeps the input order", () => {
     expect(separateLabels([50, 10, 11], 10, 0, 100)).toEqual([50, 10, 20]);
   });

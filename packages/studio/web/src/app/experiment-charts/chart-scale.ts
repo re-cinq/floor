@@ -38,7 +38,7 @@ export function ticks(low: number, high: number, count = DEFAULT_TICK_COUNT): nu
   const first = Math.ceil(low / step - EDGE_TOLERANCE);
   const last = Math.floor(high / step + EDGE_TOLERANCE);
 
-  return [...Array(last - first + 1).keys()].map((index) => Number(((first + index) * step).toPrecision(FLOAT_DIGITS)));
+  return [...Array(Math.max(0, last - first + 1)).keys()].map((index) => Number(((first + index) * step).toPrecision(FLOAT_DIGITS)));
 }
 
 /** Moves label positions at least `gap` apart inside `[low, high]`; the result keeps the input order. */
