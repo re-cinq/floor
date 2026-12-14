@@ -104,11 +104,16 @@ function rescoreLater(cell: CellResult, place: ExperimentPlace & { version: stri
   const { experiment, root, version, resultFolder } = place;
   const task = experiment.tasks.find(({ id }) => id === cell.task);
   const checkout = cellCheckoutFolderOf({ root, experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
+
+  if (task === undefined || !isLocalDoneLackingChecks(cell, { experiment, resultFolder, checkout })) return;
+  scoreCellLater(scoreInputOf(place, { task, checkout, resultFolder }), onScored);
+}
+
+function isLocalDoneLackingChecks(cell: CellResult, { experiment, resultFolder, checkout }: { experiment: Experiment; resultFolder: string; checkout: string }): boolean {
   const { checks } = experiment.subject;
   const lacksChecks = checks.length > 0 && !existsSync(join(resultFolder, "checks.json")) && existsSync(checkout);
 
-  if (experiment.runs_on !== "local" || cell.state !== "done" || task === undefined || !lacksChecks) return;
-  scoreCellLater(scoreInputOf(place, { task, checkout, resultFolder }), onScored);
+  return experiment.runs_on === "local" && cell.state === "done" && lacksChecks;
 }
 
 type StoredVersion = { version: string; found: CellResult[] };
