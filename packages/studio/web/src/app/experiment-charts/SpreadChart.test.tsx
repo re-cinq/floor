@@ -37,4 +37,10 @@ describe("SpreadChart", () => {
     expect({ svgs: container.querySelectorAll("svg").length, dots: container.querySelectorAll("circle").length, notice: container.textContent.includes("No arm has a cost yet"), finite: Array.from(container.querySelectorAll("circle")).every((dot) => Number.isFinite(Number(dot.getAttribute("cx")))) })
       .toEqual({ svgs: 1, dots: 1, notice: true, finite: true });
   });
+
+  it("draws no strip and throws nothing when no arm has a done cell to plot", () => {
+    const { container } = render(<SpreadChart arms={[]} cells={[doneCell("ghost", 1, 60000)]} colours={{}} />);
+
+    expect(container.querySelectorAll("svg").length).toBe(0);
+  });
 });

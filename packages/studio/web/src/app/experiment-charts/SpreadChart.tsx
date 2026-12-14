@@ -42,7 +42,7 @@ export default function SpreadChart({ arms, cells, colours }: { arms: readonly A
   return (
     <section>
       <h3>Spread across replicates</h3>
-      <Strip rows={timeRows} kind={TIME} colours={colours} />
+      {timeRows.length > 0 && <Strip rows={timeRows} kind={TIME} colours={colours} />}
       {costRows.length === 0 ? <p>No arm has a cost yet</p> : <Strip rows={costRows} kind={COST} colours={colours} />}
       {unpriced.length > 0 && <p>{`Not drawn, unpriced: ${unpriced.join(", ")}`}</p>}
     </section>
