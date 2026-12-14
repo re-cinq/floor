@@ -59,6 +59,8 @@ export interface ClusterListRow {
   build: string | null;
   subsystem: SubsystemVersions | null;
   models: ModelCatalogStatus | null;
+  /** Whether a token of its own was issued; false for a cluster on the service token. */
+  ownToken: boolean;
 }
 
 /** The cluster a token's hash names. */
@@ -77,7 +79,10 @@ export interface ClusterRegistry {
   register(id: string, tags: string[], running?: ClusterBuild): Promise<void>;
   /** Creates a cluster before it is ever seen, known by the SHA-256 of its token; false when the id exists. */
   create(id: string, tags: string[], tokenHash: string): Promise<boolean>;
+  /** The cluster either of whose tokens has this hash; a match on the current token retires the previous one. */
   byTokenHash(tokenHash: string): Promise<ClusterIdentity | null>;
+  /** Gives a cluster a new token, known by its SHA-256; the one it replaces keeps working until the new one is first used, unless revokePrevious. False when the id is unknown. */
+  rotateToken(id: string, tokenHash: string, options?: { revokePrevious?: boolean }): Promise<boolean>;
   /** Deletes a cluster with its holdings and its unsettled changed events; false when no such cluster. */
   remove(id: string): Promise<boolean>;
   putAgentDefinition(id: string, body: unknown, createdBy?: string): Promise<PutResult>;
@@ -175,9 +180,21 @@ export class ClusterStore implements ClusterRegistry {
   }
 
   async byTokenHash(tokenHash: string): Promise<ClusterIdentity | null> {
-    const { rows } = await this.deps.pool.query(`select id, tags from clusters where token_hash = $1`, [tokenHash]);
+    await this.deps.pool.query(`update clusters set previous_token_hash = null where token_hash = $1 and previous_token_hash is not null`, [tokenHash]);
+    const { rows } = await this.deps.pool.query(`select id, tags from clusters where token_hash = $1 or previous_token_hash = $1`, [tokenHash]);
 
     return rows[0] ? { id: rows[0].id, tags: rows[0].tags } : null;
+  }
+
+  async rotateToken(id: string, tokenHash: string, options: { revokePrevious?: boolean } = {}): Promise<boolean> {
+    const { rowCount } = await this.deps.pool.query(
+      `update clusters set token_hash = $2,
+         previous_token_hash = case when $3 then null when previous_token_hash is not null then previous_token_hash else token_hash end
+       where id = $1`,
+      [id, tokenHash, options.revokePrevious ?? false],
+    );
+
+    return rowCount === 1;
   }
 
   async remove(id: string): Promise<boolean> {
@@ -245,7 +262,7 @@ export class ClusterStore implements ClusterRegistry {
   }
 
   async list(): Promise<ClusterListRow[]> {
-    const { rows } = await this.deps.pool.query(`select id, tags, registered_at, last_seen_at, paused_at, build, subsystem, models from clusters order by id`);
+    const { rows } = await this.deps.pool.query(`select id, tags, registered_at, last_seen_at, paused_at, build, subsystem, models, token_hash is not null as own_token from clusters order by id`);
     const now = this.now();
 
     return rows.map((row) => ({
@@ -258,6 +275,7 @@ export class ClusterStore implements ClusterRegistry {
       build: row.build,
       subsystem: row.subsystem,
       models: row.models,
+      ownToken: row.own_token,
     }));
   }
 

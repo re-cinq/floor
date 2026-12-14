@@ -26,6 +26,7 @@ import type { MemoryEventState } from "./memory-events.js";
 
 export interface MemoryCluster extends Omit<ClusterVersionsRow, "lastSeenAt">, ClusterSnapshot {
   tokenHash?: string;
+  previousTokenHash?: string;
   pausedAt: Date | null;
   registeredAt: Date;
 }
@@ -88,9 +89,24 @@ export class MemoryClusterStore implements ClusterRegistry {
   }
 
   async byTokenHash(tokenHash: string): Promise<ClusterIdentity | null> {
-    const found = this.deps.state.clusters.find((cluster) => cluster.tokenHash === tokenHash);
+    const current = this.deps.state.clusters.find((cluster) => cluster.tokenHash === tokenHash);
+
+    if (current) delete current.previousTokenHash;
+    const found = current ?? this.deps.state.clusters.find((cluster) => cluster.previousTokenHash === tokenHash);
 
     return found ? { id: found.id, tags: [...found.tags] } : null;
+  }
+
+  async rotateToken(id: string, tokenHash: string, options: { revokePrevious?: boolean } = {}): Promise<boolean> {
+    const cluster = this.deps.state.clusters.find((candidate) => candidate.id === id);
+
+    if (!cluster) return false;
+    const previous = options.revokePrevious ? undefined : (cluster.previousTokenHash ?? cluster.tokenHash);
+
+    cluster.tokenHash = tokenHash;
+    cluster.previousTokenHash = previous;
+
+    return true;
   }
 
   async remove(id: string): Promise<boolean> {
@@ -147,7 +163,7 @@ export class MemoryClusterStore implements ClusterRegistry {
   async list(): Promise<ClusterListRow[]> {
     const now = this.deps.now();
 
-    return structuredClone(sortedById(this.deps.state.clusters)).map(({ id, tags, registeredAt, lastSeenAt, paused, build, subsystem, models }) => ({
+    return structuredClone(sortedById(this.deps.state.clusters)).map(({ id, tags, registeredAt, lastSeenAt, paused, build, subsystem, models, tokenHash }) => ({
       id,
       tags,
       registeredAt,
@@ -157,6 +173,7 @@ export class MemoryClusterStore implements ClusterRegistry {
       build,
       subsystem,
       models,
+      ownToken: tokenHash !== undefined,
     }));
   }
 

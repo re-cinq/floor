@@ -24,9 +24,9 @@ describe("GET /clusters", () => {
 
     expect({ clusters, versionIds: version.clusters.map(({ id }) => id) }).toEqual({
       clusters: [
-        { id: "east", tags: EAST_TAGS, registeredAt: SERVER_NOW, lastSeenAt: SERVER_NOW, live: true, paused: false, build: null, subsystem: null, models: null },
-        { id: "north", tags: AGENT_TAGS, registeredAt: SERVER_NOW, lastSeenAt: null, live: false, paused: false, build: null, subsystem: null, models: null },
-        { id: "west", tags: AGENT_TAGS, registeredAt: SERVER_NOW, lastSeenAt: STALE_SEEN.toISOString(), live: false, paused: false, build: null, subsystem: null, models: null },
+        { id: "east", tags: EAST_TAGS, registeredAt: SERVER_NOW, lastSeenAt: SERVER_NOW, live: true, paused: false, build: null, subsystem: null, models: null, ownToken: false },
+        { id: "north", tags: AGENT_TAGS, registeredAt: SERVER_NOW, lastSeenAt: null, live: false, paused: false, build: null, subsystem: null, models: null, ownToken: true },
+        { id: "west", tags: AGENT_TAGS, registeredAt: SERVER_NOW, lastSeenAt: STALE_SEEN.toISOString(), live: false, paused: false, build: null, subsystem: null, models: null, ownToken: false },
       ],
       versionIds: ["east"],
     });

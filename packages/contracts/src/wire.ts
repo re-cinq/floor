@@ -201,6 +201,8 @@ export interface ClusterView {
   build: string | null;
   subsystem: SubsystemVersions | null;
   models: ModelCatalogStatus | null;
+  /** Whether a token of its own was issued; false for a cluster on the service token. */
+  ownToken: boolean;
 }
 
 /** `GET /agent-definitions/{id}/clusters`: what one cluster read back out of its kube. */

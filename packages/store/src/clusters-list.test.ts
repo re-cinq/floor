@@ -24,6 +24,7 @@ describeOnEachStore("ClusterStore.list", (harness) => {
         build: "b-east",
         subsystem: null,
         models: null,
+        ownToken: false,
       },
       {
         id: "west",
@@ -35,6 +36,7 @@ describeOnEachStore("ClusterStore.list", (harness) => {
         build: "b-west",
         subsystem: null,
         models: null,
+        ownToken: false,
       },
     ]);
   });
@@ -46,8 +48,8 @@ describeOnEachStore("ClusterStore.list", (harness) => {
 
     expect({ listed: await clusters.list(), live: (await clusters.liveVersions()).map(({ id }) => id) }).toEqual({
       listed: [
-        { id: "east", tags: ["kind:agent"], registeredAt: FIXED_NOW, lastSeenAt: FIXED_NOW, live: true, paused: false, build: null, subsystem: null, models: null },
-        { id: "north", tags: ["kind:agent"], registeredAt: FIXED_NOW, lastSeenAt: null, live: false, paused: false, build: null, subsystem: null, models: null },
+        { id: "east", tags: ["kind:agent"], registeredAt: FIXED_NOW, lastSeenAt: FIXED_NOW, live: true, paused: false, build: null, subsystem: null, models: null, ownToken: false },
+        { id: "north", tags: ["kind:agent"], registeredAt: FIXED_NOW, lastSeenAt: null, live: false, paused: false, build: null, subsystem: null, models: null, ownToken: true },
       ],
       live: ["east"],
     });
