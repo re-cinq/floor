@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ArmSummary, CellResult, CollectionView, ExperimentResults as Results, Summary } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import styles from "./experiment.module.css";
+import ReportHeader, { type TaskShas } from "./ReportHeader";
 import { armColoursOf } from "./experiment-charts/arm-colour";
 import ScoreChart from "./experiment-charts/ScoreChart";
 import SpreadChart from "./experiment-charts/SpreadChart";
@@ -26,7 +27,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
   const [version, setVersion] = useState(() => parseFragment(window.location.hash).version);
   const [rejudged, setRejudged] = useState(0);
   const { results, refusal } = useStoredVersion(studio, experimentId, version, { ...stamp, rejudged });
-  const { station, expected, arms } = useAsked(studio, experimentId, stamp.saves);
+  const { station, line, expected, arms, tasks } = useAsked(studio, experimentId, stamp.saves);
 
   const colours = armColoursOf(arms);
 
@@ -40,19 +41,32 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
 
   return (
     <div>
-      <label>
-        Version
-        <select value={results.shown} onChange={(event) => choose(event.target.value)}>
-          {results.versions.map((entry) => (
-            <option key={entry.version} value={entry.version}>{labelOf(entry, results.current)}</option>
-          ))}
-        </select>
-      </label>
+      <Controls results={results} onChoose={choose} />
+      <ReportHeader subject={{ experimentId, line, station, arms, tasks }} results={results} />
       {results.shown !== results.current && <p>These results are for an older version of {station}. The station has changed since.</p>}
       <RankingTable summary={results.summary} colours={colours} />
       <Charts results={results} colours={colours} />
       <CellsTable cells={results.cells} expected={expected} studio={studio} experimentId={experimentId} onJudged={() => setRejudged((count) => count + 1)} />
       <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>
+    </div>
+  );
+}
+
+/** The Version dropdown and the means to print the report; there is nothing to print before a cell is done. */
+function Controls({ results, onChoose }: { results: Results; onChoose: (version: string) => void }) {
+  const printable = results.cells.some((cell) => cell.state === "done");
+
+  return (
+    <div className={styles.controls}>
+      <label>
+        Version
+        <select value={results.shown} onChange={(event) => onChoose(event.target.value)}>
+          {results.versions.map((entry) => (
+            <option key={entry.version} value={entry.version}>{labelOf(entry, results.current)}</option>
+          ))}
+        </select>
+      </label>
+      <button type="button" className={styles.quiet} disabled={!printable} title={printable ? undefined : "Nothing to export yet"} onClick={() => window.print()}>Export PDF</button>
     </div>
   );
 }
@@ -194,7 +208,7 @@ function JudgeDetail({ cell, studio, experimentId, onJudged }: { cell: CellResul
   if (!judge) return <p>{cell.task} was not judged.</p>;
 
   return (
-    <section>
+    <section className={styles.judge}>
       <h3>Judge of {cell.task}</h3>
       {"error" in judge ? (
         <>
@@ -274,14 +288,27 @@ function storedVersion(studio: StudioConnection, experimentId: string, version: 
   return studio.experimentResults(experimentId, version).catch((error: Error) => (version === undefined ? Promise.reject(error) : studio.experimentResults(experimentId)));
 }
 
-/** The station and the expected outcomes, as the saved experiment names them. */
+interface Asked {
+  station: string;
+  line: string;
+  expected: Expected;
+  arms: string[];
+  tasks: TaskShas[];
+}
+
+const NOT_ASKED: Asked = { station: "", line: "", expected: {}, arms: [], tasks: [] };
+
+/** The line, station, arms, tasks and expected outcomes, as the saved experiment names them. */
 function useAsked(studio: StudioConnection, experimentId: string, saves: number) {
-  const [asked, setAsked] = useState<{ station: string; expected: Expected; arms: string[] }>({ station: "", expected: {}, arms: [] });
+  const [asked, setAsked] = useState<Asked>(NOT_ASKED);
 
   useEffect(() => {
     let current = true;
 
-    void studio.readExperiment(experimentId).then(({ experiment }) => current && setAsked({ station: String(experiment.station ?? ""), expected: expectedOf(experiment.tasks), arms: armNamesOf(experiment.arms) }), () => undefined);
+    void studio.readExperiment(experimentId).then(
+      ({ experiment }) => current && setAsked({ station: String(experiment.station ?? ""), line: String(experiment.line ?? ""), expected: expectedOf(experiment.tasks), arms: armNamesOf(experiment.arms), tasks: taskShasOf(experiment.tasks) }),
+      () => undefined,
+    );
 
     return () => {
       current = false;
@@ -289,6 +316,13 @@ function useAsked(studio: StudioConnection, experimentId: string, saves: number)
   }, [studio, experimentId, saves]);
 
   return asked;
+}
+
+/** The commits each task starts from and is compared with, in file order. */
+function taskShasOf(tasks: unknown): TaskShas[] {
+  const named = Array.isArray(tasks) ? (tasks as Partial<Record<string, string>>[]) : [];
+
+  return named.flatMap((task) => (task.id === undefined ? [] : [{ id: task.id, startSha: task.start_sha, referenceSha: task.reference_sha }]));
 }
 
 function expectedOf(tasks: unknown): Expected {

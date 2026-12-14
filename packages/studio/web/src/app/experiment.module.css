@@ -201,3 +201,55 @@
   margin-right: 6px;
   border-radius: 50%;
 }
+
+/* The header and fingerprint of a printed report; the screen has the tabs and the dropdown instead. */
+.reportHeader {
+  display: none;
+}
+
+.controls {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+@media print {
+  .reportHeader {
+    display: block;
+    break-inside: avoid;
+  }
+
+  .controls,
+  .judge,
+  .experiment [role="tablist"],
+  .experiment button {
+    display: none;
+  }
+
+  /* A task's name is a button on screen; on paper it is its name. */
+  .experiment button.state {
+    display: inline;
+  }
+
+  .experiment {
+    margin-top: 0;
+  }
+
+  .cells {
+    width: 100%;
+  }
+
+  .cells th,
+  .cells td {
+    white-space: normal;
+  }
+
+  .cells tr,
+  .experiment section {
+    break-inside: avoid;
+  }
+
+  .cells thead {
+    display: table-header-group;
+  }
+}
