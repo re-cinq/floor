@@ -28,3 +28,4 @@ The red bar is CI's to show (this pod has no built workspace `dist/` artifacts a
 - Per-run loops or per-process counters outside `seriesSnapshot`
 
 - Note: the implementation landed on main via #429; this branch keeps only its own tests.
+- [x] CI repair: type the store test's harness via `needs`, dedupe fixture, docs link as GitHub URL

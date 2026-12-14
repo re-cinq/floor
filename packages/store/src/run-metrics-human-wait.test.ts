@@ -11,11 +11,12 @@ const CUMULATIVE = [0, 0, 1, 1, 1, 2];
 
 const AGENT_STATION: StationBody = { kind: "agent", agentDefinition: "worker-agent", outcomes: ["success"], needs: [], produces: [] };
 const HUMAN_STATION: StationBody = { kind: "human", outcomes: ["approved"], needs: [], produces: [] };
+const STATIONS: Record<string, string> = { work: "worker", approve: "approver" };
 const REVIEW_LOOP: LineBody = {
   entry: "work",
   exit: "done",
   args: {},
-  nodes: [{ id: "work", station: "worker" }, { id: "approve", station: "approver" }, { id: "done" }],
+  nodes: [...Object.entries(STATIONS).map(([id, station]) => ({ id, station })), { id: "done" }],
   edges: [
     { from: "work", to: "approve", on: "success" },
     { from: "approve", to: "done", on: "approved" },
@@ -60,4 +61,4 @@ describeOnEachStore("RunStore.metrics human waits", (harness) => {
       },
     ]);
   });
-});
+}, { needs: ["runs", "definitions"] });
