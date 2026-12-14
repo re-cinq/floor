@@ -4,6 +4,7 @@ import type { StudioConnection } from "@/socket/studio-connection";
 import styles from "./experiment.module.css";
 import { armColoursOf } from "./experiment-charts/arm-colour";
 import ScoreChart from "./experiment-charts/ScoreChart";
+import SpreadChart from "./experiment-charts/SpreadChart";
 import QualityChart from "./experiment-charts/QualityChart";
 import { parseFragment, selectionOf, withExactSelection } from "@/socket/fragment";
 
@@ -64,6 +65,7 @@ function Charts({ results, colours }: { results: Results; colours: Record<string
       <QualityChart arms={results.summary.arms} colours={colours} axis="cost" />
       <QualityChart arms={results.summary.arms} colours={colours} axis="time" />
       <ScoreChart summary={results.summary} colours={colours} />
+      <SpreadChart arms={results.summary.arms} cells={results.cells} colours={colours} />
     </>
   );
 }
