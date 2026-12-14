@@ -118,4 +118,13 @@ describe("TestRunScreen Visits", () => {
       cells: ["001-write-1", "write", "running", "", "not stated", "Open", "claude, model claude-sonnet-5-5, on this machine"],
     });
   });
+
+  it("shows 001-write-1 with an empty Who answers when test.preview is refused", async () => {
+    const preview = () => Promise.reject(new Error("the line cannot run locally"));
+
+    render(<TestRunScreen line={line} run="run-1" controls={{ ...controls, read: () => Promise.resolve(runningWithWrite) }} previewControls={testStartControls({ preview })} barActions={null} selectedVisit={undefined} onSelectVisit={() => undefined} onReplayed={() => undefined} onOpenRun={() => undefined} />);
+    const row = await screen.findByRole("row", { name: /001-write-1.*running/ });
+
+    expect(cellsOf(row)).toEqual(["001-write-1", "write", "running", "", "not stated", "Open", ""]);
+  });
 });

@@ -29,6 +29,20 @@ async function openMenuRows(): Promise<(string | null)[]> {
 }
 
 describe("StationPanel experiments", () => {
+  it("lists zeta and alpha, both with no cell, as alpha then zeta", async () => {
+    render(
+      <StationPanel
+        node={draftNode}
+        experiments={experimentsOf([
+          { id: "zeta", line: "review-loop", station: "draft" },
+          { id: "alpha", line: "review-loop", station: "draft" },
+        ])}
+      />,
+    );
+
+    expect(await openMenuRows()).toEqual(["alpha · no runs · –", "zeta · no runs · –"]);
+  });
+
   it("counts 2 and lists the experiment with no cell as no runs without a chip after the dated one", async () => {
     render(
       <StationPanel
