@@ -22,7 +22,7 @@ interface ScenedVisit {
   trail: StationRunRecord[];
 }
 
-const COST_LABELS = ["line_id", "pipeline_version", "node_id", "model", "repo"];
+const COST_LABELS = ["line_id", "pipeline_version", "outcome", "node_id", "model", "repo"];
 
 export function costSeriesOf(scene: CostScene): CostSeriesRow[] {
   const groups = new Map<string, CostSeriesRow>();
@@ -54,6 +54,7 @@ function costRowsOf({ run, visit, trail }: ScenedVisit): CostSeriesRow[] {
   return modelCostRows(trail).map((row) => ({
     lineId: run.lineId,
     pipelineVersion: pipelineVersionOf(run.lineHash),
+    outcome: run.outcome ?? "",
     nodeId: visit.nodeId,
     model: row.model ?? visit.agentSettings?.model ?? "",
     repo: run.repo ?? "",
@@ -89,6 +90,6 @@ function byCostLabels(left: CostSeriesRow, right: CostSeriesRow): number {
   return compareByLabels(costLabels(left), costLabels(right), COST_LABELS);
 }
 
-function costLabels({ lineId, pipelineVersion, nodeId, model, repo }: CostSeriesRow): Record<string, string> {
-  return { line_id: lineId, pipeline_version: pipelineVersion, node_id: nodeId, model, repo };
+function costLabels({ lineId, pipelineVersion, outcome, nodeId, model, repo }: CostSeriesRow): Record<string, string> {
+  return { line_id: lineId, pipeline_version: pipelineVersion, outcome, node_id: nodeId, model, repo };
 }
