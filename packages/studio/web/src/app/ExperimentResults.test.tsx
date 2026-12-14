@@ -64,7 +64,6 @@ describe("ExperimentResults", () => {
     });
   });
 
-  // lore:validates docs/experiments.md#running-on-a-cluster
   it("says in Outcome that the remote branch of a scored cluster cell could not be deleted", async () => {
     render(
       resultsOn(
@@ -77,7 +76,9 @@ describe("ExperimentResults", () => {
     const cellsTable = (await screen.findAllByRole("table")).at(-1) as HTMLElement;
     const row = within(cellsTable).getAllByRole("row").at(1) as HTMLElement;
 
-    expect(within(row).getAllByRole("cell").at(3)?.textContent).toBe("success, branch not deleted: remote refused");
+    const cells = within(row).getAllByRole("cell");
+
+    expect(cells.at(3)?.textContent).toBe("success, branch not deleted: remote refused");
   });
 
   it("says in Files and Acceptance why a cell could not be scored, and in Outcome why a cell ended in an error", async () => {
