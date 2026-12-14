@@ -5,7 +5,7 @@ import { cellsOf, summaryOf, type Experiment } from "@re-cinq/floor-pipeline";
 import { cellResultSchema, type CellResult, type ExperimentResults, type Request, type Summary } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
-import { parsedExperiment } from "./experiment-problems.js";
+import { isRemoteRepo, parsedExperiment } from "./experiment-problems.js";
 import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
 import { scoreCellLater } from "./experiments/score-cell.js";
 import { scoreClusterCellLater } from "./experiments/cluster-run.js";
@@ -91,11 +91,11 @@ function scoreLeftOvers(context: StudioContext, experiment: Experiment, { versio
   }
 }
 
-/** Fetches and scores again the branch of a cluster cell whose fetch failed. */
+/** Fetches and scores again the branch of a cluster cell whose fetch failed, only from a repository experiment.run_cell would accept: the file may have changed since the cell ran. */
 function scoreBranchLater(context: StudioContext, { experiment, version, cell }: { experiment: Experiment; version: string; cell: CellResult }, push: (cell: CellResult) => void): void {
   const task = experiment.tasks.find(({ id }) => id === cell.task);
 
-  if (task === undefined) return;
+  if (task === undefined || !isRemoteRepo(experiment.subject.repo)) return;
   scoreClusterCellLater(context, { experiment, version, task, arm: cell.arm, replicate: cell.replicate }, cell, push);
 }
 

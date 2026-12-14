@@ -97,6 +97,8 @@ function repointSubjectRepo(dir: string, remote: BareRemote, repo: string): void
   });
 }
 
-async function nextCellWithin(rig: ScorableClusterRig): Promise<void> {
-  await Promise.race([rig.client.nextOfType("experiment.cell"), new Promise((resolve) => setTimeout(resolve, RETRY_WAIT_MS))]);
+async function nextCellWithin({ client }: ScorableClusterRig): Promise<void> {
+  const cell = client.nextOfType("experiment.cell");
+
+  await Promise.race([cell.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, RETRY_WAIT_MS))]);
 }
