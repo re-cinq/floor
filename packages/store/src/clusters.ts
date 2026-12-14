@@ -47,6 +47,19 @@ export interface ClusterVersionsRow {
   lastSeenAt: Date;
 }
 
+/** One cluster as the list shows it, offline or live, with the time it first registered. */
+export interface ClusterListRow {
+  id: string;
+  tags: string[];
+  registeredAt: Date;
+  lastSeenAt: Date;
+  live: boolean;
+  paused: boolean;
+  build: string | null;
+  subsystem: SubsystemVersions | null;
+  models: ModelCatalogStatus | null;
+}
+
 /** The cluster a token's hash names. */
 export interface ClusterIdentity {
   id: string;
@@ -70,6 +83,8 @@ export interface ClusterRegistry {
   recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding>;
   holdings(definitionId: string): Promise<ClusterHoldingRow[]>;
   liveVersions(): Promise<ClusterVersionsRow[]>;
+  /** Every cluster the floor knows, offline ones included, ordered by id. */
+  list(): Promise<ClusterListRow[]>;
   /** Takes a registered cluster out of rotation; false when the id is unknown. */
   pause(id: string): Promise<boolean>;
   /** Puts a registered cluster back in rotation; false when the id is unknown. */
@@ -151,7 +166,7 @@ export class ClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     const { rowCount } = await this.deps.pool.query(
-      `insert into clusters (id, tags, last_seen_at, token_hash) values ($1, $2::text[], $3, $4) on conflict (id) do nothing`,
+      `insert into clusters (id, tags, registered_at, last_seen_at, token_hash) values ($1, $2::text[], $3, $3, $4) on conflict (id) do nothing`,
       [id, tags, this.now(), tokenHash],
     );
 
@@ -181,7 +196,7 @@ export class ClusterStore implements ClusterRegistry {
   async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
     await withTransaction(this.deps.pool, async (client) => {
       await client.query(
-        `insert into clusters (id, tags, last_seen_at, build, subsystem, models) values ($1, $2::text[], $3, $4, $5::jsonb, $6::jsonb)
+        `insert into clusters (id, tags, registered_at, last_seen_at, build, subsystem, models) values ($1, $2::text[], $3, $3, $4, $5::jsonb, $6::jsonb)
          on conflict (id) do update set tags = excluded.tags, last_seen_at = excluded.last_seen_at, build = excluded.build, subsystem = excluded.subsystem, models = excluded.models`,
         [id, tags, this.now(), running.build ?? null, running.subsystem ? JSON.stringify(running.subsystem) : null, running.models ? JSON.stringify(running.models) : null],
       );
@@ -226,6 +241,23 @@ export class ClusterStore implements ClusterRegistry {
     const { rows } = await this.deps.pool.query(`select id, build, subsystem, models, paused_at, last_seen_at from clusters where last_seen_at >= $1 order by id`, [liveSince(this.now())]);
 
     return rows.map((row) => ({ id: row.id, build: row.build, subsystem: row.subsystem, models: row.models, paused: row.paused_at !== null, lastSeenAt: row.last_seen_at }));
+  }
+
+  async list(): Promise<ClusterListRow[]> {
+    const { rows } = await this.deps.pool.query(`select id, tags, registered_at, last_seen_at, paused_at, build, subsystem, models from clusters order by id`);
+    const since = liveSince(this.now());
+
+    return rows.map((row) => ({
+      id: row.id,
+      tags: row.tags,
+      registeredAt: row.registered_at,
+      lastSeenAt: row.last_seen_at,
+      live: row.last_seen_at >= since,
+      paused: row.paused_at !== null,
+      build: row.build,
+      subsystem: row.subsystem,
+      models: row.models,
+    }));
   }
 
   async isPaused(id: string): Promise<boolean> {

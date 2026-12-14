@@ -10,6 +10,7 @@ import {
   type ClusterBuild,
   type ClusterHoldingRow,
   type ClusterIdentity,
+  type ClusterListRow,
   type ClusterRegistry,
   type ClusterSnapshot,
   type ClusterVersionsRow,
@@ -26,6 +27,7 @@ import type { MemoryEventState } from "./memory-events.js";
 export interface MemoryCluster extends ClusterVersionsRow, ClusterSnapshot {
   tokenHash?: string;
   pausedAt: Date | null;
+  registeredAt: Date;
 }
 
 export interface MemoryHolding extends ClusterHoldingRow, DefinitionHolding {}
@@ -57,8 +59,10 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
     const pausedAt = this.pausedAtOf(id);
+    const existing = this.deps.state.clusters.find((cluster) => cluster.id === id);
     const registered: MemoryCluster = {
-      ...this.deps.state.clusters.find((cluster) => cluster.id === id),
+      registeredAt: this.deps.now(),
+      ...existing,
       id,
       tags: [...tags],
       build: running.build ?? null,
@@ -76,7 +80,7 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     if (this.deps.state.clusters.some((cluster) => cluster.id === id)) return false;
-    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, lastSeenAt: this.deps.now(), tokenHash });
+    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, registeredAt: this.deps.now(), lastSeenAt: this.deps.now(), tokenHash });
 
     return true;
   }
@@ -136,6 +140,22 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async liveVersions(): Promise<ClusterVersionsRow[]> {
     return structuredClone(sortedById(liveClusters(this.deps.state, this.deps.now()))).map(({ id, build, subsystem, models, paused, lastSeenAt }) => ({ id, build, subsystem, models, paused, lastSeenAt }));
+  }
+
+  async list(): Promise<ClusterListRow[]> {
+    const since = liveSince(this.deps.now());
+
+    return structuredClone(sortedById(this.deps.state.clusters)).map(({ id, tags, registeredAt, lastSeenAt, paused, build, subsystem, models }) => ({
+      id,
+      tags,
+      registeredAt,
+      lastSeenAt,
+      live: lastSeenAt >= since,
+      paused,
+      build,
+      subsystem,
+      models,
+    }));
   }
 
   async isPaused(id: string): Promise<boolean> {
