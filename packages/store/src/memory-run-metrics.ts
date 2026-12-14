@@ -1,6 +1,7 @@
 // The count quantities of GET /metrics over the runs in memory, as pure functions: what the queries of metrics-sql.ts count, in the same order (by code point, as collate "C" sorts).
 
 import { ESCALATION_LABELS, FINISHED_LABELS, LOOP_BACK_LABELS, LOOP_LIMIT_LABELS, NO_STATION_KIND, STARTED_LABELS, type CountSeries, type MetricLabels, type OutcomeCount, type RunMetrics } from "./metrics-sql.js";
+import { humanVerdicts } from "./memory-human-metrics.js";
 import { compareByLabels } from "./memory-collation.js";
 import { isOverdue, type StoredVisit } from "./memory-open-visit.js";
 import { runForVisit, runsById } from "./memory-run-state.js";
@@ -17,7 +18,7 @@ export interface MetricsScene {
   trails: Map<string, StationRunRecord[]>;
 }
 
-type CountQuantities = Pick<RunMetrics, "openRuns" | "settledByOutcome" | "openVisits" | "overdueVisits" | "runsStarted" | "runsSettledByLine" | "visitsStarted" | "visitsFinished" | "visitRetries" | "loopBacks" | "loopLimitHits" | "visitModelEscalations">;
+type CountQuantities = Pick<RunMetrics, "openRuns" | "settledByOutcome" | "openVisits" | "overdueVisits" | "runsStarted" | "runsSettledByLine" | "visitsStarted" | "visitsFinished" | "visitRetries" | "loopBacks" | "loopLimitHits" | "visitModelEscalations" | "humanVerdicts">;
 
 interface CountedVisit {
   lineId: string;
@@ -47,6 +48,7 @@ export function countQuantities(scene: MetricsScene): CountQuantities {
     loopBacks: countSeries(loopBacks(scene), LOOP_BACK_LABELS),
     loopLimitHits: countSeries(loopLimitHits(scene), LOOP_LIMIT_LABELS),
     visitModelEscalations: countSeries(escalations(scene), ESCALATION_LABELS),
+    humanVerdicts: humanVerdicts(scene),
   };
 }
 
