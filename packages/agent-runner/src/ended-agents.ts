@@ -10,7 +10,15 @@ export interface EndedMemory {
   told: ReadonlySet<string>;
 }
 
-export type EndedVisit = Pick<EndedAgent, "visitId" | "phase">;
+export type EndedVisit = Pick<EndedAgent, "visitId" | "phase" | "failureReason" | "exitCode">;
+
+/** `Failed: <failureReason>, exit code <n>`, each part only when the launcher gave it; an exit code of 0 says nothing went wrong in the container, so it is left out. */
+export function describeEnded({ phase, failureReason, exitCode }: Omit<EndedVisit, "visitId">): string {
+  const exit = exitCode ? `exit code ${exitCode}` : "";
+  const cause = [failureReason, exit].filter(Boolean).join(", ");
+
+  return cause ? `${phase}${failureReason ? ": " : ", "}${cause}` : phase;
+}
 
 export const NOTHING_REMEMBERED: EndedMemory = { seenAt: new Map(), told: new Set() };
 
@@ -20,7 +28,7 @@ export function unreportedEnded(ended: readonly Omit<EndedAgent, "token">[], mem
   const told = new Set(ended.map((agent) => agent.visitId).filter((visitId) => memory.told.has(visitId)));
   const overdue = ended.filter((agent) => !told.has(agent.visitId) && when.now - endedAt(agent, seenAt.get(agent.visitId)!) >= when.graceMs);
 
-  return { due: overdue.map((agent) => ({ visitId: agent.visitId, phase: agent.phase })), memory: { seenAt, told } };
+  return { due: overdue.map(({ visitId, phase, failureReason, exitCode }) => ({ visitId, phase, failureReason, exitCode })), memory: { seenAt, told } };
 }
 
 /** The same memory, with these visits told. */

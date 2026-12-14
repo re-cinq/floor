@@ -25,6 +25,10 @@ export interface ListedAgent {
   createdAt: string;
   /** When the subsystem says the run ended (`status.completedAt`); absent while it runs, and from a status that carries none. */
   completedAt?: string;
+  /** The Job's failure reason the subsystem wrote to `status.failureReason`, such as `DeadlineExceeded: ...`. */
+  failureReason?: string;
+  /** The agent container's own exit code (`status.exitCode`), such as 137 after an OOM kill. */
+  exitCode?: number;
 }
 
 export interface Unused {

@@ -6,7 +6,7 @@ import type { BriefOutcome, EndedOutcome, FloorClient } from "@re-cinq/floor-cli
 import type { AgentDefinitionBody, ClaimedEvent, ClusterRegistration, ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { backoffDelay, runPollLoop, type PollLoopDeps } from "./poll-loop.js";
 import { describeClaimTick, dueForLivenessLog, type ClaimTickOutcome } from "./liveness.js";
-import { NOTHING_REMEMBERED, toldOf, unreportedEnded, type EndedMemory, type EndedVisit } from "./ended-agents.js";
+import { NOTHING_REMEMBERED, describeEnded, toldOf, unreportedEnded, type EndedMemory, type EndedVisit } from "./ended-agents.js";
 
 export interface ClaimLoopDeps {
   floor: FloorClient;
@@ -184,9 +184,9 @@ async function failEnded(deps: EndedDeps, visit: EndedVisit, token: string | nul
   if (token === null) return true;
 
   try {
-    const outcome = await deps.endedVisits.failEnded({ visitId: visit.visitId, token, reason: `the agent ended (${visit.phase}) and its report never arrived` });
+    const outcome = await deps.endedVisits.failEnded({ visitId: visit.visitId, token, reason: `the agent ended (${describeEnded(visit)}) and its report never arrived` });
 
-    if (outcome !== "settled") console.warn(`[${logNameOf(deps)}] visit ${visit.visitId}: its agent ended (${visit.phase}) and never reported; ${outcome === "failed" ? "failed it" : "the floor refused its token"}`);
+    if (outcome !== "settled") console.warn(`[${logNameOf(deps)}] visit ${visit.visitId}: its agent ended (${describeEnded(visit)}) and never reported; ${outcome === "failed" ? "failed it" : "the floor refused its token"}`);
 
     return true;
   } catch (error) {

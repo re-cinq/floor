@@ -86,6 +86,30 @@ describe("claim loop with a launcher", () => {
     expect(callsOf(failEnded)[0]?.[0]).toMatchObject({ visitId: "v9", token: "tok-9", reason: "the agent ended (Failed) and its report never arrived" });
   });
 
+  it("fails Failed agents with reason DeadlineExceeded and exit code 137, with BackoffLimitExceeded only, with exit code 137 only, and with neither, each with what it has", async () => {
+    const failEnded = vi.fn<EndedVisits["failEnded"]>(() => Promise.resolve("failed"));
+    const endedAt = "2026-11-28T11:50:00Z";
+    const failed = (visitId: string, cause: Partial<EndedAgent>): EndedAgent => ({ visitId, phase: "Failed", completedAt: endedAt, token: () => Promise.resolve(`tok-${visitId}`), ...cause });
+    const endedAgents = [
+      failed("both", { failureReason: "DeadlineExceeded: Job was active longer than specified deadline", exitCode: 137 }),
+      failed("reason", { failureReason: "BackoffLimitExceeded" }),
+      failed("code", { exitCode: 137 }),
+      failed("neither", { exitCode: 0 }),
+    ];
+    const launcher: AgentLauncher = { ...launcherThat(() => Promise.resolve()), ended: () => Promise.resolve(endedAgents) };
+
+    await runLauncherLoop(fakeFloor(), { launcher, endedVisits: { failEnded }, now: () => Date.parse("2026-11-28T12:00:00Z") });
+
+    const { calls } = failEnded.mock;
+
+    expect(calls.map(([call]) => call.reason)).toEqual([
+      "the agent ended (Failed: DeadlineExceeded: Job was active longer than specified deadline, exit code 137) and its report never arrived",
+      "the agent ended (Failed: BackoffLimitExceeded) and its report never arrived",
+      "the agent ended (Failed, exit code 137) and its report never arrived",
+      "the agent ended (Failed) and its report never arrived",
+    ]);
+  });
+
   it("hands the floor's latest recipes of def-1 to the recipe holder and reports the body it holds when agent_definition.changed", async () => {
     const body: AgentDefinitionBody = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 } };
     const latest: AgentRecipes<AgentDefinitionBody> = { id: "def-1", hash: "h1", body, floorBaseUrl: "http://floor", recipes: [{ variant: null, settings: body.settings }] };
