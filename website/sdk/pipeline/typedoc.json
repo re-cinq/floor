@@ -7,11 +7,13 @@
   "out": "../../.generated/pipeline",
   "intentionallyNotExported": [
     "agent-file.d.ts:Frontmatter",
+    "command-output.d.ts:CommandOutput",
+    "experiment-summary.d.ts:Spread",
     "experiment.d.ts:StationShape",
+    "experiment.d.ts:rankingSchema",
     "paths.d.ts:LineFilePlace",
     "shape.d.ts:Spelling",
     "shape.d.ts:Named",
-    "shape.d.ts:Archive",
-    "lint-directory.d.ts:LintOutput"
+    "shape.d.ts:Archive"
   ]
 }
