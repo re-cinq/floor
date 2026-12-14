@@ -105,6 +105,18 @@ describeOnEachStore("RunStore.metrics loop metrics", (harness) => {
     });
   });
 
+  it("leaves out an open revisit that has not reported yet from loopBacks", async () => {
+    const { timedRuns, seedDefinitions, visitAndReport, now } = createRunner(harness);
+
+    await seedDefinitions();
+    const inFlightRun = (await timedRuns().start({ lineId: "build", repo: null, startItems: {} })).run.id;
+    await visitAndReport(inFlightRun, "implement", 1, "success");
+    await visitAndReport(inFlightRun, "validate", 1, "failed");
+    await timedRuns().openVisit(inFlightRun, "implement", 2);
+
+    expect((await timedRuns().metrics(now())).loopBacks).toEqual([]);
+  });
+
   it("counts floor_loop_limit_hits_total once per run settled as iteration_max, keyed by its last finished visit node", async () => {
     const { timedRuns, seedDefinitions, visitAndReport, now } = createRunner(harness);
 

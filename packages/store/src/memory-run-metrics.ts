@@ -50,12 +50,12 @@ export function countQuantities(scene: MetricsScene): CountQuantities {
   };
 }
 
-/** One row per revisit that is not cancelled and has a visit of its run finished before it opened. */
+/** One row per reported revisit that is not cancelled and has a visit of its run finished before it opened. */
 function loopBacks({ runs, visits }: MetricsScene): MetricLabels[] {
   const byId = runsById(runs);
 
   return visits.flatMap((visit) => {
-    const from = visit.iteration > 1 && visit.report?.outcome !== "cancelled" ? latestFinished(visits.filter((other) => other.runId === visit.runId), visit, visit.openedAt) : undefined;
+    const from = visit.iteration > 1 && visit.report !== null && visit.report.outcome !== "cancelled" ? latestFinished(visits.filter((other) => other.runId === visit.runId), visit, visit.openedAt) : undefined;
 
     return from ? [{ line_id: runForVisit(byId, visit).lineId, from_node_id: from.nodeId, to_node_id: visit.nodeId }] : [];
   });

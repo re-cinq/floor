@@ -146,7 +146,7 @@ const REVISITS = `select ar.line_id, sr.node_id, count(*)::text as count
 export const LOOP_BACK_LABELS = ["line_id", "from_node_id", "to_node_id"];
 export const LOOP_LIMIT_LABELS = ["line_id", "node_id"];
 
-/** Revisits by the node the loop came from: the visit of the same run with the latest finish at or before this one opened. Cancelled visits are left out as revisits. */
+/** Reported revisits by the node the loop came from: the visit of the same run with the latest finish at or before this one opened. Cancelled visits are left out as revisits. */
 const LOOP_BACKS = `select line_id, from_node_id, to_node_id, count(*)::text as count from (
     select ar.line_id, sr.node_id as to_node_id, (
       select prev.node_id from station_runs prev
@@ -154,7 +154,7 @@ const LOOP_BACKS = `select line_id, from_node_id, to_node_id, count(*)::text as 
       order by prev.finished_at desc, prev.opened_at desc, prev.station_run_id desc limit 1
     ) as from_node_id
     from station_runs sr join assembly_runs ar on ar.id = sr.assembly_run_id
-    where sr.iteration > 1 and sr.outcome is distinct from 'cancelled'
+    where sr.iteration > 1 and sr.outcome is not null and sr.outcome <> 'cancelled'
   ) loops
   where from_node_id is not null
   group by line_id, from_node_id, to_node_id order by ${byCodePoint(LOOP_BACK_LABELS)}`;
