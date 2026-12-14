@@ -43,7 +43,7 @@ afterEach(async () => {
 });
 
 describe("App experiment Runs on", () => {
-  it("lists clusters with live/stale states and floor problems, updates models while keeping ticks, saves runs_on across reloads, disables Plan runs, shows not found when unlisted, and sends no floor tokens to the page", async () => {
+  it("lists clusters with live/stale states and floor problems, updates models while keeping ticks, saves runs_on across reloads, enables Plan runs, shows not found when unlisted, and sends no floor tokens to the page", async () => {
     const { floorsFile, dir, experimentFile, tap } = await openRunsOnExperiment();
     const initial = await pickClusterAndInspectModels(experimentFile);
     const planState = await inspectPlanTabDisabledRuns();
@@ -59,7 +59,7 @@ describe("App experiment Runs on", () => {
       clusterModelDisabled: false,
       keptSonnetTick: true,
       savedRunsOn: { floor: "prod", cluster: "east" },
-      planState: { startDisabled: true, cellRunDisabled: true },
+      planState: { startDisabled: false, cellRunDisabled: false },
       selectedAfterReload: "prod / east",
       selectedWhenUnlisted: "prod / east · not found",
       tokenLeaked: false,

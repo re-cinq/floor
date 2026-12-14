@@ -254,6 +254,8 @@ export const cellResultSchema = z.strictObject({
   tokens: z.strictObject({ input: z.number(), output: z.number() }).optional(),
   wall_ms: z.number(),
   started_at: z.string(),
+  /** Where a cluster cell ran: the floor, its cluster, the floor run and the visit. */
+  runs_on: z.strictObject({ floor: z.string(), cluster: z.string(), run: z.string(), visit: z.string() }).optional(),
   acceptance: acceptanceSchema.optional(),
   checks: checksScoreSchema.optional(),
   /** Why the acceptance tests could not run; sent to the page, never stored. */

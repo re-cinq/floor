@@ -24,7 +24,7 @@ interface Drive {
   state: "running" | "cancelled" | "budget_reached" | "finished";
   cancelled: boolean;
   /** The cells being run, by name, with the run of each once its agent has started. */
-  active: Map<string, { vendor: string; run?: string }>;
+  active: Map<string, { vendor: string; run?: string; cancel?: (reason: string) => Promise<void> }>;
   settled: Promise<void>;
 }
 
@@ -74,7 +74,6 @@ interface Begin {
 }
 
 async function begin(context: StudioContext, { id, permission, rerunErrors }: Begin, drive: Drive): Promise<{ started: string; cells: number }> {
-  enforce(parsedExperiment(readStoredExperiment(context.collectionDir, id)).runs_on === "local", "running on a cluster is not built yet");
   const experiment = await soundExperimentOf(context, id);
   const version = await versionOf(context, experiment);
   const planned = plannedCellsOf(context, experiment, { version, permission, rerunErrors });
@@ -115,7 +114,7 @@ function namesInState({ cells }: Progress, state: Progress["cells"][number]["sta
 async function checkTasksPrepared(context: StudioContext, planned: PlannedCell[]): Promise<void> {
   const firsts = [...new Map(planned.map((cell) => [cell.task.id, cell])).values()];
 
-  for (const cell of firsts) await checkoutOf(context, cell);
+  for (const cell of firsts) if (cell.experiment.runs_on === "local") await checkoutOf(context, cell);
 }
 
 /** Starts cells as slots free up, then settles the drive's state once the last agent has stopped. */
@@ -166,23 +165,40 @@ function fillSlots(context: StudioContext, experiment: Experiment, { waiting, in
 /** The first cell in order whose vendor has the fewest cells running, so that one slow vendor does not hold the rest back. */
 function nextIndexOf(waiting: PlannedCell[], drive: Drive): number {
   const running = [...drive.active.values()].map(({ vendor }) => vendor);
-  const countOf = (cell: PlannedCell) => running.filter((vendor) => vendor === vendorOf(cell.arm.model)).length;
+  const countOf = (cell: PlannedCell) => running.filter((vendor) => vendor === laneOf(cell)).length;
   const fewest = Math.min(...waiting.map(countOf));
 
   return waiting.findIndex((cell) => countOf(cell) === fewest);
 }
 
+/** The vendor lane of a cell: a cluster has its own capacity, so its cells all share one lane and wait on none. */
+function laneOf({ experiment, arm }: PlannedCell): string {
+  return experiment.runs_on === "local" ? vendorOf(arm.model) : "cluster";
+}
+
+/** Stops a cell's agent, on the floor for a cell of a cluster. */
+async function cancelCell(context: StudioContext, { run, cancel }: { run?: string; cancel?: (reason: string) => Promise<void> }): Promise<void> {
+  if (cancel) {
+    await cancel("experiment cancelled").catch(() => undefined);
+
+    return;
+  }
+
+  if (run !== undefined) cancelRun(context.runs, run);
+}
+
 async function launch(context: StudioContext, experiment: Experiment, cell: PlannedCell, drive: Drive): Promise<void> {
-  const active: { vendor: string; run?: string } = { vendor: vendorOf(cell.arm.model) };
+  const active: { vendor: string; run?: string; cancel?: (reason: string) => Promise<void> } = { vendor: laneOf(cell) };
 
   drive.active.set(cell.name, active);
   broadcastProgress(context, experiment, drive);
 
   try {
-    const { run, stored } = await startCell(context, cell);
+    const { run, stored, cancel } = await startCell(context, cell);
 
     active.run = run;
-    if (drive.cancelled) cancelRun(context.runs, run);
+    if (cancel) active.cancel = cancel;
+    if (drive.cancelled) await cancelCell(context, active);
     broadcastProgress(context, experiment, drive);
     await stored.catch((cause: Error) => context.warn(`the results of ${cell.name} were not written: ${cause.message}`));
   } catch (cause) {
@@ -201,7 +217,7 @@ export const experimentCancelHandler: Handler<ExperimentCancelRequest> = {
 
     enforce(drive?.state === "running", `${id} is not running`);
     drive.cancelled = true;
-    for (const { run } of drive.active.values()) if (run !== undefined) cancelRun(context.runs, run);
+    await Promise.all([...drive.active.values()].map((active) => cancelCell(context, active)));
     await drive.settled;
 
     return { cancelled: id };

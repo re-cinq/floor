@@ -177,7 +177,7 @@ interface ListedObject {
     deadlineMinutes?: number;
     template?: { spec?: { containers?: { name?: string; image?: string }[] } };
   };
-  status?: { phase?: string; completedAt?: string };
+  status?: { phase?: string; completedAt?: string; failureReason?: string; exitCode?: number };
 }
 
 // What the recipe's two resources say now, beside the version and body it was pushed with: a person's edit shows as a difference between them.
@@ -209,9 +209,9 @@ function stationFields(spec: ListedObject["spec"] = {}): HeldRecipe["spec"] {
 }
 
 function listedAgent(agent: ListedObject): ListedAgent {
-  const { phase, completedAt } = agent.status ?? {};
+  const { phase, completedAt, failureReason, exitCode } = agent.status ?? {};
 
-  return { name: nameOf(agent), phase, createdAt: agent.metadata?.creationTimestamp ?? "", completedAt };
+  return { name: nameOf(agent), phase, createdAt: agent.metadata?.creationTimestamp ?? "", completedAt, failureReason, exitCode };
 }
 
 function nameOf(object: ListedObject): string {

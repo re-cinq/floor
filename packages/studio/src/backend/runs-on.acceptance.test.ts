@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -65,34 +65,41 @@ describe("Runs on backend acceptance", () => {
     });
   });
 
-  it("builds models.list for a cluster from its catalog with cluster source first, marks unoffered models unavailable regardless of PATH, and keeps models available when catalog is null or vendor errors", async () => {
+  it("builds models.list for a cluster sorted by vendor and model with cluster first in sources, marks unoffered models unavailable regardless of PATH, and keeps models available when catalog is null or vendor errors", async () => {
     const configDir = createConfigFolder();
     const floor = await startCatalogFloor();
 
     vi.stubEnv("FLOOR_PROD_TOKEN", SECRET_TOKEN);
     writeFloorsFile(configDir, [{ name: "prod", url: floor.url, token_env: "FLOOR_PROD_TOKEN" }]);
 
-    const { client } = await openTrackedClient(collectionWithAgentModel("claude-b"), { PATH: pathWithoutAgentClis() });
+    const { client } = await openTrackedClient(collectionWithAgentModel("claude-a", "claude-b"), { PATH: pathWithoutAgentClis() });
     const eastReply = await ask(client, { id: "m-east", type: "models.list", runs_on: { floor: "prod", cluster: "east" } });
     const nullReply = await ask(client, { id: "m-null", type: "models.list", runs_on: { floor: "prod", cluster: "null-cat" } });
     const errReply = await ask(client, { id: "m-err", type: "models.list", runs_on: { floor: "prod", cluster: "err-cat" } });
+    const unlockedAgentRows = [
+      { model: "claude-a", vendor: "claude", sources: ["agent"], efforts: ["low", "medium", "high"] },
+      { model: "claude-b", vendor: "claude", sources: ["agent"], efforts: ["low", "medium", "high"] },
+    ];
 
-    expect({
-      eastReplyType: eastReply.type,
-      claudeAOnEast: modelNamed(eastReply, "claude-a"),
-      claudeBOnEast: modelNamed(eastReply, "claude-b"),
-      claudeBOnNull: modelNamed(nullReply, "claude-b"),
-      claudeBOnErr: modelNamed(errReply, "claude-b"),
-    }).toEqual({
-      eastReplyType: "result",
-      claudeAOnEast: expect.objectContaining({ model: "claude-a", sources: ["cluster"] }),
-      claudeBOnEast: expect.objectContaining({ model: "claude-b", sources: ["agent"], unavailable: "east does not offer it" }),
-      claudeBOnNull: { model: "claude-b", vendor: "claude", sources: ["agent"], efforts: ["low", "medium", "high"] },
-      claudeBOnErr: { model: "claude-b", vendor: "claude", sources: ["agent"], efforts: ["low", "medium", "high"] },
+    expect({ eastReply, nullReply, errReply }).toEqual({
+      eastReply: {
+        id: "m-east",
+        type: "result",
+        result: expect.objectContaining({
+          models: [
+            { model: "claude-a", vendor: "claude", sources: ["agent"], efforts: ["low", "medium", "high"], unavailable: "east does not offer it" },
+            { model: "claude-b", vendor: "claude", sources: ["cluster", "agent"], efforts: ["low", "medium", "high"] },
+            { model: "claude-c", vendor: "claude", sources: ["cluster"], efforts: ["low", "medium", "high"] },
+            { model: "gpt-a", vendor: "codex", sources: ["cluster"], efforts: ["low", "medium", "high"] },
+          ],
+        }),
+      },
+      nullReply: { id: "m-null", type: "result", result: expect.objectContaining({ models: unlockedAgentRows }) },
+      errReply: { id: "m-err", type: "result", result: expect.objectContaining({ models: unlockedAgentRows }) },
     });
   });
 
-  it("saves local or floor/cluster runs_on, refuses invalid text, validates cluster floor and remote repo URL, and refuses experiment.run_cell on a cluster without writing cells", async () => {
+  it("saves local or floor/cluster runs_on, refuses invalid text, validates cluster floor and remote repo URL", async () => {
     const configDir = createConfigFolder();
     const dir = collectionWithAgentModel("claude-b");
     const floor = await startHttpFloor({ clusters: [{ id: "east", build: "b1", subsystem: null, models: null, lastSeenAt: EAST_SEEN }], workers: [] });
@@ -104,9 +111,8 @@ describe("Runs on backend acceptance", () => {
     const { client, frames } = await openTrackedClient(dir);
     const saved = await exerciseSaveAndRead(client, join(expFolder, "experiment.json"));
     const validated = await exerciseValidation(client);
-    const runCellRefusal = await ask(client, { id: "run-cluster", type: "experiment.run_cell", experiment_id: "alpha", task: "t-1", arm: "claude-b", replicate: 1, permission: "acceptEdits" });
 
-    expect({ ...saved, ...validated, runCellRefusal, cellsWritten: existsSync(join(expFolder, "cells")), tokenLeaked: frames.some((raw) => raw.includes(SECRET_TOKEN)) }).toEqual({
+    expect({ ...saved, ...validated, tokenLeaked: frames.some((raw) => raw.includes(SECRET_TOKEN)) }).toEqual({
       badSaveType: "refused",
       badSaveUnchanged: true,
       localSave: { id: "s-local", type: "result", result: { saved: "alpha" } },
@@ -116,8 +122,6 @@ describe("Runs on backend acceptance", () => {
       validateLocalRepo: { id: "v-local", type: "result", result: { problems: expect.arrayContaining(["~/src/sample-repo is a local path: a cluster needs a repository it can clone"]) } },
       validateRemoteRepo: { id: "v-remote", type: "result", result: { problems: [] } },
       validateMissingFloor: { id: "v-floor", type: "result", result: { problems: expect.arrayContaining(["floor ghost is not in floors.json"]) } },
-      runCellRefusal: { id: "run-cluster", type: "refused", reason: "running on a cluster is not built yet" },
-      cellsWritten: false,
       tokenLeaked: false,
     });
   });
@@ -164,18 +168,24 @@ async function probeThreeFloors(client: Client, configDir: string) {
 function startCatalogFloor() {
   return startHttpFloor({
     clusters: [
-      { id: "east", build: "b1", subsystem: null, models: { refreshedAt: EAST_SEEN, vendors: [{ vendor: "claude", provider: "anthropic", secretRefs: [], error: "", models: [{ id: "claude-a", displayName: "Claude A" }] }] }, lastSeenAt: EAST_SEEN },
+      {
+        id: "east",
+        build: "b1",
+        subsystem: null,
+        models: {
+          refreshedAt: EAST_SEEN,
+          vendors: [
+            { vendor: "codex", provider: "openai", secretRefs: [], error: "", models: [{ id: "gpt-a", displayName: "GPT A" }] },
+            { vendor: "claude", provider: "anthropic", secretRefs: [], error: "", models: [{ id: "claude-c", displayName: "Claude C" }, { id: "claude-b", displayName: "Claude B" }] },
+          ],
+        },
+        lastSeenAt: EAST_SEEN,
+      },
       { id: "null-cat", build: "b1", subsystem: null, models: null, lastSeenAt: EAST_SEEN },
       { id: "err-cat", build: "b1", subsystem: null, models: { refreshedAt: EAST_SEEN, vendors: [{ vendor: "claude", provider: "anthropic", secretRefs: [], error: "api key expired", models: [] }] }, lastSeenAt: EAST_SEEN },
     ],
     workers: [],
   });
-}
-
-function modelNamed(reply: Record<string, unknown>, name: string) {
-  const result = reply.result as { models?: Record<string, unknown>[] } | undefined;
-
-  return result?.models?.find((row) => row.model === name);
 }
 
 function seedExperiment(dir: string, id: string): string {
@@ -315,10 +325,11 @@ function baseExperiment(repo: string, runsOn: unknown) {
   return { id: "alpha", line: "flow", station: "work", runs_on: runsOn, subject: { repo, checks: [] }, tasks: [{ id: "t-1", start_sha: "abc1234", needs: { ticket: { value: "hi" } } }], arms: [{ model: "claude-b" }], replicates: 1, parallel: 1, budget_usd: BUDGET_USD, judge: { model: "claude-opus-5-5" } };
 }
 
-function collectionWithAgentModel(model: string): string {
+function collectionWithAgentModel(model: string, fallback?: string): string {
+  const settings = fallback === undefined ? [`model: ${model}`, ""] : [`model: ${model}`, `model_fallback: ${fallback}`, ""];
   const dir = collectionOnDisk([
     { path: "flow/assembly-line.yaml", text: lineYaml("flow", "worker") },
-    { path: "flow/agents/worker.md", text: agentMarkdown("Work {ticket}.", [`model: ${model}`, ""].join(NEWLINE)) },
+    { path: "flow/agents/worker.md", text: agentMarkdown("Work {ticket}.", settings.join(NEWLINE)) },
   ]);
 
   scratches.push(dir);

@@ -6,17 +6,16 @@ interface RunControlsProps {
   run: ExperimentRun;
   permission: Permission;
   total: number;
-  locked?: boolean;
 }
 
 /** The count done, what was spent, the one primary button and the quiet one that reruns errors. */
-export default function RunControls({ run, permission, total, locked }: RunControlsProps) {
+export default function RunControls({ run, permission, total }: RunControlsProps) {
   const tally = tallyOf(run);
 
   return (
     <>
       <p>{tally.done} of {total} done, {tally.spent.toFixed(2)} USD spent</p>
-      <button type="button" disabled={locked} onClick={() => (tally.running ? run.cancel() : run.start(permission))}>{primaryLabel(tally)}</button>
+      <button type="button" onClick={() => (tally.running ? run.cancel() : run.start(permission))}>{primaryLabel(tally)}</button>
       {tally.errors > 0 && !tally.running && <button type="button" className={styles.quiet} onClick={() => run.rerunErrors(permission)}>Rerun errors</button>}
     </>
   );

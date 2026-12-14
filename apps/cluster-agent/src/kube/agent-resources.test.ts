@@ -181,6 +181,15 @@ describe("KubeAgentResourcesApi.agents", () => {
       { name: "floor-1c1f8b43-6d66-4f3f-8b75-1a5f7a2e3d4c", phase: "Running", createdAt: "2026-11-28T11:30:00Z", completedAt: undefined },
     ]);
   });
+
+  it("lists an Agent whose status has failureReason DeadlineExceeded and exitCode 137 with both", async () => {
+    const failureReason = "DeadlineExceeded: Job was active longer than specified deadline";
+    const byKind = { agents: [{ metadata: { name: "floor-0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b" }, status: { phase: "Failed", failureReason, exitCode: 137 } }] };
+
+    const agents = await new KubeAgentResourcesApi(() => listingApi(byKind, []), "floor-agents").agents();
+
+    expect(agents).toMatchObject([{ phase: "Failed", failureReason, exitCode: 137 }]);
+  });
 });
 
 describe("KubeAgentResourcesApi.heldRecipes", () => {

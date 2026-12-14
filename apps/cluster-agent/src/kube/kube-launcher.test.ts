@@ -89,6 +89,12 @@ describe("KubeLauncher.ended", () => {
     expect(ended).toMatchObject([{ visitId: VISIT, phase: "Succeeded", completedAt: "2026-11-28T11:30:00Z" }]);
   });
 
+  it("lists a Failed visit Agent with its failureReason BackoffLimitExceeded and exitCode 137", async () => {
+    const ended = await launcherListing([listed({ phase: "Failed", failureReason: "BackoffLimitExceeded", exitCode: 137 })]).ended();
+
+    expect(ended).toMatchObject([{ visitId: VISIT, phase: "Failed", failureReason: "BackoffLimitExceeded", exitCode: 137 }]);
+  });
+
   it("reads the secret once for two tokens, and not before one is asked for", async () => {
     const otherVisit = "1c1f8b43-6d66-4f3f-8b75-1a5f7a2e3d4c";
     const keys = {

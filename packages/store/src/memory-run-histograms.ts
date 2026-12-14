@@ -1,7 +1,7 @@
 // The histograms of GET /metrics over the runs and events in memory, as pure functions: the samples of metrics-sql.ts, bucketed into the same rows its query returns and folded by the same foldHistogramRows.
 
 import type { FloorEvent } from "./events.js";
-import { CLAIM_LATENCY_BOUNDS, RUN_DURATION_BOUNDS, VISIT_DURATION_BOUNDS, foldHistogramRows, type HistogramRow, type HistogramSeries, type MetricLabels } from "./metrics-sql.js";
+import { CLAIM_LATENCY_BOUNDS, CLAIM_WINDOW_MS, RUN_DURATION_BOUNDS, VISIT_DURATION_BOUNDS, foldHistogramRows, type HistogramRow, type HistogramSeries, type MetricLabels } from "./metrics-sql.js";
 import type { StoredVisit } from "./memory-open-visit.js";
 import { compareByLabels } from "./memory-collation.js";
 import type { Run } from "./types.js";
@@ -34,8 +34,9 @@ export function visitDurations(runs: Run[], visits: StoredVisit[]): HistogramSer
   return histogramOf(finished, VISIT_LABELS, VISIT_DURATION_BOUNDS);
 }
 
-export function claimLatencies(events: FloorEvent[]): HistogramSeries[] {
-  const acked = events.flatMap((event) => (event.claimedAt && event.ackedAt ? [{ labels: {}, seconds: secondsBetween(event.availableAt, event.claimedAt) }] : []));
+export function claimLatencies(events: FloorEvent[], now: Date): HistogramSeries[] {
+  const since = now.getTime() - CLAIM_WINDOW_MS;
+  const acked = events.flatMap((event) => (event.claimedAt && event.ackedAt && event.claimedAt.getTime() > since ? [{ labels: {}, seconds: secondsBetween(event.availableAt, event.claimedAt) }] : []));
 
   return histogramOf(acked, [], CLAIM_LATENCY_BOUNDS);
 }

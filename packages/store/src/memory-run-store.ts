@@ -319,7 +319,7 @@ export class MemoryRunStore implements RunStore {
       ...counts,
       runDurations: runDurations(runs),
       visitDurations: visitDurations(runs, state.visits),
-      claimLatencies: claimLatencies(this.deps.eventState.events),
+      claimLatencies: claimLatencies(this.deps.eventState.events, now),
       costs: costSeriesOf(costScene),
       missingCost: missingCostOf(costScene),
     };

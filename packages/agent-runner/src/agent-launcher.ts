@@ -7,6 +7,10 @@ export interface EndedAgent {
   phase: string;
   /** When it finished, as the launcher reports it; absent when unknown. */
   completedAt?: string;
+  /** Why the Job failed, as the launcher reports it (such as `DeadlineExceeded: ...`); absent when unknown. */
+  failureReason?: string;
+  /** The agent container's own exit code, such as 137 after an OOM kill; absent when unknown. */
+  exitCode?: number;
   /** The visit token it was launched with; null when unknown. */
   token(): Promise<string | null>;
 }
