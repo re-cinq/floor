@@ -1,7 +1,7 @@
 // The histograms of GET /metrics over the runs and events in memory, as pure functions: the samples of metrics-sql.ts, bucketed into the same rows its query returns and folded by the same foldHistogramRows.
 
 import type { FloorEvent } from "./events.js";
-import { CLAIM_LATENCY_BOUNDS, RUN_DURATION_BOUNDS, VISIT_DURATION_BOUNDS, foldHistogramRows, type HistogramRow, type HistogramSeries, type MetricLabels } from "./metrics-sql.js";
+import { CLAIM_LATENCY_BOUNDS, CLAIM_WINDOW_MS, RUN_DURATION_BOUNDS, VISIT_DURATION_BOUNDS, foldHistogramRows, type HistogramRow, type HistogramSeries, type MetricLabels } from "./metrics-sql.js";
 import type { StoredVisit } from "./memory-open-visit.js";
 import { compareByLabels } from "./memory-collation.js";
 import type { Run } from "./types.js";
