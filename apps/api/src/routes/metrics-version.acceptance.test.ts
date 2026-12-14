@@ -73,7 +73,7 @@ describe("GET /metrics pipeline_version", () => {
         durationCounts: "# TYPE floor_run_duration_seconds histogram",
         durationLines: [lower!, higher!].map((version) => `floor_run_duration_seconds_count{line_id="review-loop",pipeline_version="${version}",outcome="success"} 1`),
         costType: "# TYPE floor_cost_usd_total gauge",
-        cost: [lower!, higher!].map((version) => `floor_cost_usd_total{line_id="review-loop",pipeline_version="${version}",node_id="work",model="sonnet",repo=""} 0.5`),
+        cost: [lower!, higher!].map((version) => `floor_cost_usd_total{line_id="review-loop",pipeline_version="${version}",outcome="success",node_id="work",model="sonnet",repo=""} 0.5`),
       });
     } finally {
       await harness.close();

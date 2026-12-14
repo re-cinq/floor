@@ -214,6 +214,7 @@ function tokensCacheRead(counts: string): string {
 export interface CostSeriesRow {
   lineId: string;
   pipelineVersion: string;
+  outcome: string;
   nodeId: string;
   model: string;
   repo: string;
@@ -229,7 +230,7 @@ const BY_MODEL = byModel("");
 const SERIES_SQL = `
   with ${BY_MODEL}
   select * from (
-    select ar.line_id, ${pipelineVersionSql("ar.line_hash")}, sr.node_id, coalesce(lt.model, sr.input->'agentSettings'->>'model', '') as model, coalesce(ar.repo, '') as repo,
+    select ar.line_id, ${pipelineVersionSql("ar.line_hash")}, coalesce(ar.outcome, '') as outcome, sr.node_id, coalesce(lt.model, sr.input->'agentSettings'->>'model', '') as model, coalesce(ar.repo, '') as repo,
       round(coalesce(sum(lt.cost_usd), 0), ${COST_DECIMALS}) as cost_usd,
       coalesce(sum(lt.tokens_in), 0) as tokens_in,
       coalesce(sum(lt.tokens_cache_read), 0) as tokens_cache_read,
@@ -237,9 +238,9 @@ const SERIES_SQL = `
     from station_runs sr
     join assembly_runs ar on ar.id = sr.assembly_run_id
     join totals lt on lt.station_run_id = sr.station_run_id
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4, 5, 6
   ) series
-  order by line_id collate "C", pipeline_version collate "C", node_id collate "C", model collate "C", repo collate "C"
+  order by line_id collate "C", pipeline_version collate "C", outcome collate "C", node_id collate "C", model collate "C", repo collate "C"
 `;
 
 export async function costSeries(client: Queryable): Promise<CostSeriesRow[]> {
@@ -248,6 +249,7 @@ export async function costSeries(client: Queryable): Promise<CostSeriesRow[]> {
   return rows.map((row) => ({
     lineId: row.line_id!,
     pipelineVersion: row.pipeline_version!,
+    outcome: row.outcome!,
     nodeId: row.node_id!,
     model: row.model!,
     repo: row.repo!,

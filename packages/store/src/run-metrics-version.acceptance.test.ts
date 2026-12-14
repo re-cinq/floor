@@ -51,8 +51,8 @@ function durationSeries(pipelineVersion: string, count: number) {
   return { labels: { line_id: "review-loop", pipeline_version: pipelineVersion, outcome: "error" }, sum: RUN_SECONDS * count, count };
 }
 
-function costRow(pipelineVersion: string, runs: number) {
-  return { lineId: "review-loop", pipelineVersion, nodeId: "work", model: "claude-x", repo: "", costUsd: runs, tokensIn: 10 * runs, tokensCacheRead: 0, tokensOut: runs };
+function costRow(pipelineVersion: string, runs: number, outcome = "error") {
+  return { lineId: "review-loop", pipelineVersion, outcome, nodeId: "work", model: "claude-x", repo: "", costUsd: runs, tokensIn: 10 * runs, tokensCacheRead: 0, tokensOut: runs };
 }
 
 describeOnEachStore("RunStore.metrics pipeline_version", (harness) => {
@@ -93,6 +93,6 @@ describeOnEachStore("RunStore.metrics pipeline_version", (harness) => {
     await putReviewLoop(0);
     const version = await runWithOneCall({ settles: false });
 
-    expect(await harness.runs().metrics(FIXED_NOW)).toMatchObject({ runsSettledByLine: [], runDurations: [], costs: [costRow(version, 1)] });
+    expect(await harness.runs().metrics(FIXED_NOW)).toMatchObject({ runsSettledByLine: [], runDurations: [], costs: [costRow(version, 1, "")] });
   });
 }, { needs: ["runs", "definitions", "records"] });

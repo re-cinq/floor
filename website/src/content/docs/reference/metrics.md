@@ -40,8 +40,8 @@ The api serves its metrics at `GET /metrics` in the Prometheus text format (`tex
 
 | Metric | Labels | What it counts |
 | --- | --- | --- |
-| `floor_cost_usd_total` | `line_id`, `pipeline_version`, `node_id`, `model`, `repo` | Model spend in US dollars, the same rollup as `GET /costs` |
-| `floor_tokens_total` | `line_id`, `pipeline_version`, `node_id`, `model`, `repo`, `kind` | Tokens. `kind` is `in`, `cache_read` for the part of `in` read from the cache, or `out` |
+| `floor_cost_usd_total` | `line_id`, `pipeline_version`, `outcome`, `node_id`, `model`, `repo` | Model spend in US dollars, the same rollup as `GET /costs` |
+| `floor_tokens_total` | `line_id`, `pipeline_version`, `outcome`, `node_id`, `model`, `repo`, `kind` | Tokens. `kind` is `in`, `cache_read` for the part of `in` read from the cache, or `out` |
 | `floor_visits_missing_cost` | `line_id` | Agent visits that called a model and stated no price |
 
 ## Events and the loop

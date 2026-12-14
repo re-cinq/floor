@@ -117,10 +117,10 @@ describe("GET /metrics", () => {
     const text = await metricsText();
 
     expect({
-      cost: metricValue(text, `floor_cost_usd_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r"}`),
-      tokensIn: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r",kind="in"}`),
-      cacheRead: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r",kind="cache_read"}`),
-      tokensOut: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",node_id="work",model="sonnet",repo="r",kind="out"}`),
+      cost: metricValue(text, `floor_cost_usd_total{line_id="line",pipeline_version="${version}",outcome="success",node_id="work",model="sonnet",repo="r"}`),
+      tokensIn: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",outcome="success",node_id="work",model="sonnet",repo="r",kind="in"}`),
+      cacheRead: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",outcome="success",node_id="work",model="sonnet",repo="r",kind="cache_read"}`),
+      tokensOut: metricValue(text, `floor_tokens_total{line_id="line",pipeline_version="${version}",outcome="success",node_id="work",model="sonnet",repo="r",kind="out"}`),
     }).toEqual({ cost: 0.25, tokensIn: 100, cacheRead: 80, tokensOut: 20 });
   });
 

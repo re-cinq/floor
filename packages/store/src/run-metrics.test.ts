@@ -321,7 +321,7 @@ describeOnEachStore("RunStore.metrics", (harness) => {
     ]);
 
     expect((await runs().metrics(FIXED_NOW)).costs).toEqual([
-      { lineId: "review", pipelineVersion: PIPELINE_VERSION, nodeId: "work", model: "claude-x", repo: REPO, costUsd: 1.75, tokensIn: 350, tokensCacheRead: 50, tokensOut: 30 },
+      { lineId: "review", pipelineVersion: PIPELINE_VERSION, outcome: "", nodeId: "work", model: "claude-x", repo: REPO, costUsd: 1.75, tokensIn: 350, tokensCacheRead: 50, tokensOut: 30 },
     ]);
   });
 
@@ -347,7 +347,7 @@ describeOnEachStore("RunStore.metrics", (harness) => {
     await recordCalls(visit.id, [{ costUsd: 1, usage: { input_tokens: 1, output_tokens: 1 } }]);
 
     expect((await runs().metrics(FIXED_NOW)).costs).toEqual([
-      { lineId: "review", pipelineVersion: PIPELINE_VERSION, nodeId: "approve", model: "", repo: "", costUsd: 1, tokensIn: 1, tokensCacheRead: 0, tokensOut: 1 },
+      { lineId: "review", pipelineVersion: PIPELINE_VERSION, outcome: "", nodeId: "approve", model: "", repo: "", costUsd: 1, tokensIn: 1, tokensCacheRead: 0, tokensOut: 1 },
     ]);
   });
 
