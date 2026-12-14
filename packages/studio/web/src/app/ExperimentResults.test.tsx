@@ -58,7 +58,7 @@ describe("ExperimentResults", () => {
 
     await act(async () => rerender(resultsOn(studio, 1)));
 
-    expect({ before, after: screen.getByText(/older version/).textContent }).toEqual({
+    expect({ before, after: screen.getByText(/older version of/).textContent }).toEqual({
       before: "These results are for an older version of draft. The station has changed since.",
       after: "These results are for an older version of review. The station has changed since.",
     });
@@ -138,9 +138,8 @@ describe("ExperimentResults", () => {
     const experiment = { station: "draft", arms: [{ model: "claude-haiku-5-5" }, { model: "gpt-6" }] };
     render(resultsOn(studioOf({ experimentResults: () => Promise.resolve(results), readExperiment: () => Promise.resolve({ experiment }) })));
 
-    await screen.findByText(/gpt-6/);
     await screen.findAllByRole("row", { name: /claude-haiku-5-5/ });
-    const fillOf = (name: string) => screen.getByText(name, { exact: false }).closest("tr")?.querySelector("span")?.getAttribute("style");
+    const fillOf = (name: string) => screen.getByRole("row", { name: new RegExp(name) }).querySelector("span")?.getAttribute("style");
 
     expect({ haiku: fillOf("claude-haiku-5-5"), gpt: fillOf("gpt-6") }).toEqual({ haiku: "background-color: var(--chart-arm-1);", gpt: "background-color: var(--chart-arm-2);" });
   });

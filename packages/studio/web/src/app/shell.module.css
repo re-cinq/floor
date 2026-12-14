@@ -305,3 +305,23 @@
 .breadcrumbs [aria-current="page"] {
   color: var(--text);
 }
+
+@media print {
+  .sidebar,
+  .topBar,
+  .breadcrumbs {
+    display: none;
+  }
+
+  .shell {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .main {
+    display: block;
+    overflow: visible;
+    padding: 0;
+  }
+}
