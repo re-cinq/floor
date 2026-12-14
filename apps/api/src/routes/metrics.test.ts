@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { buildServer } from "../server.js";
 import { setupTestServer } from "../test-server.js";
 import { SERVICE_STATION, WORK_LINE, tickDispatcherUntilIdle, workStarted } from "../test-fixtures.js";
 
-const { server, deps, pool } = setupTestServer();
+const { server, deps, loop, pool } = setupTestServer();
 
 async function settledRunId(): Promise<string> {
   await deps().definitions.put("station", "work", SERVICE_STATION);
@@ -19,7 +20,8 @@ async function settledRunId(): Promise<string> {
 }
 
 async function metricsText(): Promise<string> {
-  const response = await server().inject({ method: "GET", url: "/metrics" });
+  // A new server per scrape: each api pod keeps its metrics for 60 s, and the shared test clock never moves.
+  const response = await (await buildServer(deps(), () => loop().holdsLease())).inject({ method: "GET", url: "/metrics" });
 
   return response.payload;
 }
