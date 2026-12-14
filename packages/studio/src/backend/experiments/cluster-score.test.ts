@@ -1,25 +1,18 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CellResult } from "../../protocol.js";
 import { cellCheckoutFolderOf } from "./cell-checkout.js";
 import { fetchClusterCellOf, storedUnscoredClusterCellOf, unscoredClusterCellOf } from "./cluster-score.js";
+import { BRANCH, commit, gitIn, removeScratches, scratch } from "./scratch-git.js";
 
-const scratches: string[] = [];
-const AUTHOR = ["-c", "user.name=Author", "-c", "user.email=author@example.com"];
-const BRANCH = "experiments/alpha/v1/t-1/haiku/rep-1";
-
-afterEach(() => {
-  for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
-});
+afterEach(removeScratches);
 
 const DONE: CellResult = {
   task: "t-1",
   arm: "haiku",
   replicate: 1,
-  permission: "edit",
+  permission: "acceptEdits",
   fingerprint: { station_version: "v1", prompt_sha256: "p", model: "haiku", cli_version: "cluster:c", start_sha: "s" },
   state: "done",
   outcome: "success",
@@ -45,7 +38,7 @@ describe("fetchClusterCellOf", () => {
     expect({
       missing: missing.pushed,
       fetched: fetched.pushed,
-      head: execFileSync("git", ["-C", fetched.checkout, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+      head: gitIn(fetched.checkout, ["rev-parse", "HEAD"]),
       checkoutIsTheCells: fetched.checkout === cellCheckoutFolderOf({ root, experiment: "alpha", version: "v1", task: "t-1", arm: "haiku", replicate: 1 }),
       failed: failed.pushed.kind,
       mirrorKept: existsSync(join(root, "alpha", "subject.git")),
@@ -118,22 +111,3 @@ function pushBranch(work: string, bare: string): string {
   return sha;
 }
 
-function commit(repo: string, file: string, text: string): string {
-  writeFileSync(join(repo, file), text);
-  gitIn(repo, ["add", file]);
-  gitIn(repo, [...AUTHOR, "commit", "-q", "-m", file]);
-
-  return gitIn(repo, ["rev-parse", "HEAD"]);
-}
-
-function scratch(prefix: string): string {
-  const folder = mkdtempSync(join(tmpdir(), prefix));
-
-  scratches.push(folder);
-
-  return folder;
-}
-
-function gitIn(cwd: string, args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-}

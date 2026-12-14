@@ -81,8 +81,10 @@ const START_ERROR = "the pushed branch does not start at";
 const fetching = new Set<string>();
 
 async function scoredClusterCellOf(context: StudioContext, place: ClusterCellPlace, result: CellResult): Promise<CellResult> {
-  const fetched = await fetchedBranchOf(context, place);
+  return scoredFetchedOf(context, place, result, await fetchedBranchOf(context, place));
+}
 
+async function scoredFetchedOf(context: StudioContext, place: ClusterCellPlace, result: CellResult, fetched: FetchedBranch): Promise<CellResult> {
   if (fetched.pushed.kind !== "fetched") return storedUnscoredClusterCellOf(place.resultFolder, result, fetched.pushed, { startSha: place.task.start_sha, branch: fetched.branch });
 
   return scoredBranchOf(context, place, result, fetched);
@@ -103,10 +105,7 @@ export function scoreClusterCellLater(context: StudioContext, place: Omit<Cluste
 async function retriedClusterCellOf(context: StudioContext, place: ClusterCellPlace, result: CellResult): Promise<CellResult> {
   const fetched = await fetchedBranchOf(context, place);
 
-  if (fetched.pushed.kind === "missing") return result;
-  if (fetched.pushed.kind !== "fetched") return storedUnscoredClusterCellOf(place.resultFolder, result, fetched.pushed, { startSha: place.task.start_sha, branch: fetched.branch });
-
-  return scoredBranchOf(context, place, result, fetched);
+  return fetched.pushed.kind === "missing" ? result : scoredFetchedOf(context, place, result, fetched);
 }
 
 type FetchedBranch = Awaited<ReturnType<typeof fetchedBranchOf>>;

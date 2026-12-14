@@ -1,17 +1,10 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { fetchPushedBranchOf } from "./cluster-checkout.js";
+import { BRANCH, commit, gitIn, removeScratches, scratch } from "./scratch-git.js";
 
-const scratches: string[] = [];
-const AUTHOR = ["-c", "user.name=Author", "-c", "user.email=author@example.com"];
-const BRANCH = "experiments/alpha/v1/t-1/haiku/rep-1";
-
-afterEach(() => {
-  for (const folder of scratches.splice(0)) rmSync(folder, { recursive: true, force: true });
-});
+afterEach(removeScratches);
 
 describe("fetchPushedBranchOf", () => {
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
@@ -82,22 +75,3 @@ function pushOrphan(bare: string): void {
   gitIn(orphan, ["push", "-q", "--force", bare, `HEAD:refs/heads/${BRANCH}`]);
 }
 
-function commit(repo: string, file: string, text: string): string {
-  writeFileSync(join(repo, file), text);
-  gitIn(repo, ["add", file]);
-  gitIn(repo, [...AUTHOR, "commit", "-q", "-m", file]);
-
-  return gitIn(repo, ["rev-parse", "HEAD"]);
-}
-
-function scratch(prefix: string): string {
-  const folder = mkdtempSync(join(tmpdir(), prefix));
-
-  scratches.push(folder);
-
-  return folder;
-}
-
-function gitIn(cwd: string, args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-}

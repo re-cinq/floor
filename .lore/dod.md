@@ -31,7 +31,7 @@
 - [x] (`cluster-score.ts`: `fetchClusterCellOf`, `unscoredClusterCellOf`, not yet wired into `cluster-run.ts`) Distinguish missing remote branch (`error` cell with `the agent pushed no branch <branch>`), non-ancestor branch (`done` cell with `score_error: "the pushed branch does not start at <sha>"`), and transient fetch failures (`done` cell with git's message in `score_error`).
 - [x] (written, not run in the pod; CI judges) Run the scorer pipeline (`diff.patch`, `reference.json`, `checks.json`, `acceptance.json`, `judge.json`) on the fetched cluster checkout, keep the checkout, and delete the remote branch via `git push <subject.repo> --delete <branch>`, recording `cleanup_error` when deletion fails while keeping scores.
 - [x] (`scoreBranchLater`, written, not run in the pod) Wire `scoreLeftOvers` in `packages/studio/src/backend/experiment-results-request.ts` to retry fetching, scoring, and branch deletion on `experiment.results` when a cluster cell has `score_error` from a failed fetch (and skip retry when `score_error` is a non-ancestor branch).
-- [ ] Update `docs/experiments.md` ("Running on a cluster") and `packages/studio/README.md` with links to the passing tests once implemented.
+- [x] Update `docs/experiments.md` ("Running on a cluster") and `packages/studio/README.md` with links to the passing tests once implemented.
 
 ## Out of scope
 
