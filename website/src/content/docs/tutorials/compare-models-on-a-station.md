@@ -19,15 +19,15 @@ git -C ~/sample-subject rev-parse HEAD
 npx @re-cinq/floor-studio floor/examples/cookbook
 ```
 
-## 2. Pick the line, station, and models
+## 2. Create the experiment
 
 Pick `review-loop` in the sidebar, select the `write` node on the graph, and press **New experiment** in the Station panel. Enter `draft-models` for **Experiment id** and press **Create**.
 
-Studio opens **Edit** with **Line** set to `review-loop`, **Station** set to `write` (human stations like `review` are disabled), and **Runs on** set to **This machine**. Under **Models**, tick two models your CLI can run — such as `claude-sonnet-5-5` and `claude-haiku-4-5` — and press **Save**.
+Studio writes `experiments/draft-models/experiment.json` (and `.gitignore`) and opens **Edit** with **Line** set to `review-loop`, **Station** set to `write` (human stations like `review` are disabled), and **Runs on** set to **This machine**. A new experiment seeds empty `subject.repo` and `judge.model`, so **Save** refuses until `experiment.json` is filled in.
 
-## 3. Add the subject, one task, and 2 replicates
+## 3. Add the subject, task, and models
 
-Edit `floor/examples/cookbook/experiments/draft-models/experiment.json`. Point `subject.repo` at `~/sample-subject`, add one task at `<start-sha>` with the `topic` need `write` requires, set `replicates` to `2`, raise `budget_usd` above `0`, and set a `judge` model (or omit `judge` to rank on success rate alone):
+Edit `floor/examples/cookbook/experiments/draft-models/experiment.json`. Point `subject.repo` at `~/sample-subject`, add one task at `<start-sha>` with the `topic` need `write` requires, list two `arms` and a `judge` model your CLI can run (or omit `judge` to rank on success rate alone), set `replicates` to `2`, and raise `budget_usd` above `0`:
 
 ```json title="experiments/draft-models/experiment.json"
 {
@@ -59,6 +59,8 @@ Edit `floor/examples/cookbook/experiments/draft-models/experiment.json`. Point `
   "judge": { "model": "claude-sonnet-5-5" }
 }
 ```
+
+Reload Studio so **Edit** reads `experiment.json` (`1 task × 2 models × 2 replicates = 4 cells`). You can then tick **Models** or **Add a model** on **Edit** and press **Save** without overwriting the other fields in `experiment.json`.
 
 ## 4. Run the experiment
 
