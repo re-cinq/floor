@@ -133,21 +133,24 @@ describe("the clusters api", () => {
     ]);
   });
 
-  it("issues east a token over POST /clusters/east/token with an empty body", async () => {
+  it("issues east a token over POST /clusters/east/token with an empty body and answers next-token", async () => {
     const { asked, client } = floorAnswering({
       status: 200,
       body: { token: "next-token" },
     });
 
-    await client.clusters.issueToken("east");
+    const issued = await client.clusters.issueToken("east");
 
-    expect(asked).toEqual([
-      {
-        method: "POST",
-        url: "http://floor.test/clusters/east/token",
-        body: "{}",
-      },
-    ]);
+    expect({ issued, asked }).toEqual({
+      issued: { token: "next-token" },
+      asked: [
+        {
+          method: "POST",
+          url: "http://floor.test/clusters/east/token",
+          body: "{}",
+        },
+      ],
+    });
   });
 
   it("issues east a token with revokePrevious true when asked", async () => {
