@@ -163,7 +163,7 @@ kubectl -n <agents namespace> create secret generic agent-secrets-acme-shop-c566
 
 The secrets are on the visit's `Agent`, not on the recipe, so visits of two repositories that run the same settings still share one recipe. ([validated by `agent-triple-secrets.test.ts:25`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/agent-triple-secrets.test.ts#L25))
 
-This needs an ai-agent-subsystem that reads `secret` on a secrets entry, which is every release after v0.22.0. An older one ignores it and reads the key from `agent-secrets`.
+This needs an ai-agent-subsystem that reads `secret` on a secrets entry, which is v0.23.0 or later. An older one ignores it and reads the key from `agent-secrets`.
 
 An agent can print what is in its environment. Give it only the secrets its work needs, and prefer a token that can do little.
 
