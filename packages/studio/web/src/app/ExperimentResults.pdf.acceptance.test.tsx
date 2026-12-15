@@ -4,6 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CellResult, ExperimentResults as Results } from "@protocol";
 import ExperimentResults from "./ExperimentResults";
+import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
+import { closeStudios, openPage } from "./app-page.fixtures";
+import { cleanScratchRepos, createGitSubjectRepo, EXPERIMENTS_COLLECTION, writeExperimentFile } from "./experiments-acceptance.fixtures";
 import { EMPTY_COLLECTION, armSummaryOf, doneCellOf, errorCellOf, resultsOf, studioOf } from "./ExperimentResults.charts.acceptance.fixtures";
 import {
   CHART_COUNT,
@@ -38,7 +41,9 @@ import {
 const FIXED_NOW_ISO = "2026-12-14T15:30:00.000Z";
 const FIXED_YEAR = "2026";
 
-afterEach(() => {
+afterEach(async () => {
+  await closeStudios();
+  cleanScratchRepos();
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -140,6 +145,7 @@ describe("ExperimentResults PDF export", () => {
       judgeButtonHiddenInPrint: isHiddenInPrint(within(judgeSection).getByRole("button", { name: "Judge again" }), container, sheets),
       versionSelectHiddenInPrint: isHiddenInPrint(screen.getByRole("combobox", { name: /version/i }), container, sheets),
       openCellPanelHiddenInPrint: isHiddenInPrint(judgeSection, container, sheets),
+      producedHiddenInPrint: isHiddenInPrint(await screen.findByRole("region", { name: "Produced" }), container, sheets),
       reportHeaderHiddenOnScreen: isHiddenInRules(reportHeader, container, sheets.screen),
       reportHeaderShownInPrint: isShownInPrint(reportHeader, sheets),
       rankingVisibleInPrint: !isHiddenInPrint(findRankingTable(container), container, sheets),
@@ -153,11 +159,23 @@ describe("ExperimentResults PDF export", () => {
       judgeButtonHiddenInPrint: true,
       versionSelectHiddenInPrint: true,
       openCellPanelHiddenInPrint: true,
+      producedHiddenInPrint: true,
       reportHeaderHiddenOnScreen: true,
       reportHeaderShownInPrint: true,
       rankingVisibleInPrint: true,
       cellsVisibleInPrint: true,
     });
+  });
+
+  it("hides the screen heading of experiment draft-models in print, so the id shows once in the report header", async () => {
+    const dir = collectionOnDisk(EXPERIMENTS_COLLECTION);
+
+    writeExperimentFile(dir, { id: "draft-models", ...createGitSubjectRepo() });
+    await openPage(EXPERIMENTS_COLLECTION, { dir });
+    await userEvent.click(await within(await screen.findByRole("navigation", { name: "Experiments" })).findByText("draft-models"));
+    const heading = await screen.findByRole("heading", { name: "draft-models", level: 2 });
+
+    expect(isHiddenInPrint(heading, document.body, await loadBuiltStylesheets())).toEqual(true);
   });
 
   it("sets break-inside: avoid on table rows, charts, and ReportHeader, and display: table-header-group on thead in @media print", async () => {

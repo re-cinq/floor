@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decadesOf, dropRepeatedLabels, extent, scale, separateLabels, ticks } from "./chart-scale";
+import { decadesOf, dropRepeatedLabels, extent, scale, placeLabels, separateLabels, ticks } from "./chart-scale";
 
 describe("chart-scale", () => {
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
@@ -70,5 +70,31 @@ describe("decadesOf", () => {
     [-0.1, 0.1, []],
   ])("lists the powers of ten between %s and %s as %j", (low, high, expected) => {
     expect(decadesOf(low, high)).toEqual(expected);
+  });
+});
+
+describe("placeLabels", () => {
+  const OPTIONS = { offset: 9, gap: 14 };
+
+  it("puts a label right of its point when nothing is in the way", () => {
+    expect(placeLabels([{ across: 100, down: 50, text: "abc" }], [50], OPTIONS)).toEqual([{ across: 109, down: 50, anchor: "start" }]);
+  });
+
+  it("puts a label left of its point when another point sits inside the right box", () => {
+    const marks = [{ across: 100, down: 50, text: "abcd" }, { across: 120, down: 50, text: "e" }];
+
+    expect(placeLabels(marks, [50, 64], OPTIONS)[0]).toEqual({ across: 91, down: 50, anchor: "end" });
+  });
+
+  it("moves a label down by the gap when points block both sides", () => {
+    const marks = [{ across: 100, down: 50, text: "abcd" }, { across: 120, down: 50, text: "e" }, { across: 80, down: 50, text: "f" }];
+
+    expect(placeLabels(marks, [50, 64, 78], OPTIONS)[0]).toEqual({ across: 109, down: 64, anchor: "start" });
+  });
+
+  it("moves a label down when the box on both sides meets an earlier label", () => {
+    const marks = [{ across: 100, down: 50, text: "abcdefghijklmnopqrstuvwx" }, { across: 200, down: 200, text: "w" }];
+
+    expect(placeLabels(marks, [50, 50], OPTIONS)[1]).toEqual({ across: 209, down: 64, anchor: "start" });
   });
 });

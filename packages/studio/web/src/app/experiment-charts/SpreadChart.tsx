@@ -37,8 +37,9 @@ export default function SpreadChart({ arms, cells, colours }: { arms: readonly A
   const ranked = [...arms].sort((first, second) => first.rank - second.rank);
   const unit = timeUnitOf(Math.max(...done.map((cell) => cell.wall_ms), ...ranked.map((arm) => arm.wall_ms.median)));
   const timeRows = rowsOf(ranked, done, (cell) => cell.wall_ms / unit.millis, (arm) => arm.wall_ms.median / unit.millis);
-  const costRows = rowsOf(ranked, done, (cell) => cell.cost_usd, (arm) => arm.cost_usd?.median);
+  const costRows = rowsOf(ranked, done, (cell) => cell.cost_usd || undefined, (arm) => arm.cost_usd?.median || undefined);
   const unpriced = ranked.filter((arm) => arm.cost_usd === null).map((arm) => arm.arm);
+  const free = ranked.filter((arm) => arm.cost_usd?.median === 0).map((arm) => arm.arm);
 
   return (
     <section>
@@ -46,6 +47,7 @@ export default function SpreadChart({ arms, cells, colours }: { arms: readonly A
       {timeRows.length > 0 && <Strip rows={timeRows} kind={timeKindOf(unit)} colours={colours} />}
       {costRows.length === 0 ? <p>No arm has a cost yet</p> : <Strip rows={costRows} kind={COST} colours={colours} />}
       {unpriced.length > 0 && <p>{`Not drawn, unpriced: ${unpriced.join(", ")}`}</p>}
+      {free.length > 0 && <p>{`Not drawn, $0: ${free.join(", ")}`}</p>}
     </section>
   );
 }

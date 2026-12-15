@@ -64,3 +64,30 @@ describe("SpreadChart time axis", () => {
     expect({ minutes: tickLabelsOf(container).every((label) => label.endsWith(" min")), caption: container.textContent.includes("Time per cell (minutes)") }).toEqual({ minutes: true, caption: true });
   });
 });
+
+describe("SpreadChart cost of $0", () => {
+  const freeArm = (name: string, rank: number): ArmSummary => ({ ...pricedArm(name, rank), cost_usd: stats(0), cost_per_working_usd: 0 });
+
+  it("replaces the cost strip and names the arm when every arm costs $0", () => {
+    const { container } = render(<SpreadChart arms={[freeArm("free", 1)]} cells={[doneCell("free", 1, 60000, 0)]} colours={{}} />);
+
+    expect({ svgs: container.querySelectorAll("svg").length, notice: container.textContent.includes("No arm has a cost yet"), named: container.textContent.includes("Not drawn, $0: free") }).toEqual({ svgs: 1, notice: true, named: true });
+  });
+
+  it("draws the cost dots of the arm at $0.5 only, names the arm at $0, and prints no tick starting with $-", () => {
+    const cells = [doneCell("free", 1, 60000, 0), doneCell("priced", 1, 60000, 0.5)];
+    const { container } = render(<SpreadChart arms={[freeArm("free", 1), pricedArm("priced", 2)]} cells={cells} colours={{}} />);
+    const cost = container.querySelectorAll("svg")[1]!;
+    const labels = Array.from(cost.querySelectorAll("text")).map((text) => String(text.textContent));
+
+    expect({ dots: cost.querySelectorAll("circle").length, named: container.textContent.includes("Not drawn, $0: free"), negative: labels.filter((label) => label.startsWith("$-")) }).toEqual({ dots: 1, named: true, negative: [] });
+  });
+
+  it("leaves a $0 cell of an arm with a priced median out of its cost row", () => {
+    const arm = pricedArm("mixed", 1);
+    const { container } = render(<SpreadChart arms={[arm]} cells={[doneCell("mixed", 1, 60000, 0), doneCell("mixed", 2, 60000, 0.5)]} colours={{}} />);
+    const [, cost] = Array.from(container.querySelectorAll("svg"));
+
+    expect(cost!.querySelectorAll("circle").length).toEqual(1);
+  });
+});

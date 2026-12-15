@@ -219,7 +219,10 @@
     break-inside: avoid;
   }
 
+  /* The experiment's id; on paper the report header carries it. */
+  .title,
   .controls,
+  .openedCell,
   .judge,
   .experiment [role="tablist"],
   .experiment button {

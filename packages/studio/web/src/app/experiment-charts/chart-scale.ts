@@ -65,3 +65,75 @@ export function decadesOf(low: number, high: number): number[] {
 
   return [...Array(count > 0 ? count : 0).keys()].map((index) => DECADE ** (first + index));
 }
+
+export interface LabelMark {
+  across: number;
+  down: number;
+  text: string;
+}
+
+export interface LabelSpot {
+  across: number;
+  down: number;
+  anchor: "start" | "end";
+}
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+interface Spacing {
+  offset: number;
+  gap: number;
+}
+
+interface Obstacles {
+  others: LabelMark[];
+  placed: Box[];
+}
+
+const HALF = 2;
+const CHAR_WIDTH = 6;
+const LABEL_HEIGHT = 12;
+
+const boxOf = ({ across, down, anchor }: LabelSpot, text: string): Box => {
+  const width = text.length * CHAR_WIDTH;
+  const left = anchor === "end" ? across - width : across;
+
+  return { left, right: left + width, top: down - LABEL_HEIGHT / HALF, bottom: down + LABEL_HEIGHT / HALF };
+};
+
+const holds = (box: Box, point: LabelMark) => point.across >= box.left && point.across <= box.right && point.down >= box.top && point.down <= box.bottom;
+const intersect = (first: Box, second: Box) => first.left < second.right && second.left < first.right && first.top < second.bottom && second.top < first.bottom;
+
+/** Right of its point, else left of it, else lower by `gap` and again right, then left; `wanted` holds each label's height. */
+export function placeLabels(marks: readonly LabelMark[], wanted: readonly number[], spacing: Spacing): LabelSpot[] {
+  const placed: Box[] = [];
+
+  return marks.map((mark, index) => {
+    const others = marks.filter((candidate) => candidate !== mark);
+    const spot = clearSpot(mark, wanted[index]!, spacing, { others, placed });
+    placed.push(boxOf(spot, mark.text));
+
+    return spot;
+  });
+}
+
+function clearSpot(mark: LabelMark, wanted: number, { offset, gap }: Spacing, { others, placed }: Obstacles): LabelSpot {
+  for (let drop = 0; ; drop++) {
+    const down = wanted + drop * gap;
+    const candidates: LabelSpot[] = [
+      { across: mark.across + offset, down, anchor: "start" },
+      { across: mark.across - offset, down, anchor: "end" },
+    ];
+    const clear = candidates.find((spot) => {
+      const box = boxOf(spot, mark.text);
+
+      return !others.some((point) => holds(box, point)) && !placed.some((earlier) => intersect(box, earlier));
+    });
+    if (clear) return clear;
+  }
+}
