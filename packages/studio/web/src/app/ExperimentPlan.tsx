@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CellResult, Progress } from "@protocol";
 import CellDiff from "./CellDiff";
+import CellProduced from "./CellProduced";
 import CellTranscript from "./CellTranscript";
 import CheckTasks from "./CheckTasks";
 import PermissionChoice, { type Permission } from "./PermissionChoice";
@@ -49,6 +50,7 @@ function OpenedCell({ studio, experimentId, cells, cell }: { studio: StudioConne
     <>
       <CellChecks checks={result.checks} />
       <CellDiff studio={studio} experimentId={experimentId} cell={cell} />
+      <CellProduced studio={studio} experimentId={experimentId} cell={cell} />
       <CellTranscript studio={studio} experimentId={experimentId} cell={cell} />
     </>
   );

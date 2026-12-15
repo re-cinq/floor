@@ -414,6 +414,9 @@ create table events (
 create index events_claimable on events (not_before, id)
   where acked_at is null and dead_at is null and dropped_at is null;
 create index events_by_run on events (run_id, id);
+create index events_acked_claimed_at_idx on events (claimed_at)
+  where acked_at is not null and claimed_at is not null;  -- /metrics: claim latency of the last hour
+create index events_dead_idx on events (id) where dead_at is not null;  -- /metrics: dead events
 ```
 
 | name | posted by | claimed by |

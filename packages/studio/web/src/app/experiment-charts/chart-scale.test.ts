@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extent, scale, separateLabels, ticks } from "./chart-scale";
+import { decadesOf, dropRepeatedLabels, extent, scale, separateLabels, ticks } from "./chart-scale";
 
 describe("chart-scale", () => {
   // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
@@ -54,5 +54,21 @@ describe("chart-scale", () => {
   // lore:validates docs/experiments.md#charts
   it("separateLabels keeps labels inside the bounds", () => {
     expect(separateLabels([99, 100], 10, 0, 100)).toEqual([90, 100]);
+  });
+});
+
+describe("dropRepeatedLabels", () => {
+  it("drops a tick whose label repeats the one before it", () => {
+    expect(dropRepeatedLabels([1, 1.2, 2], (value) => `${Math.round(value)}`)).toEqual([1, 2]);
+  });
+});
+
+describe("decadesOf", () => {
+  it.each([
+    [0.5, 200, [1, 10, 100]],
+    [2, 5, []],
+    [-0.1, 0.1, []],
+  ])("lists the powers of ten between %s and %s as %j", (low, high, expected) => {
+    expect(decadesOf(low, high)).toEqual(expected);
   });
 });

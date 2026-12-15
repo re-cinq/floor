@@ -1,5 +1,6 @@
 import type { Summary } from "@protocol";
 import { scale, ticks } from "./chart-scale";
+import { naturalSize } from "./svg-size";
 import { scorePartsOf, type ScoreParts } from "./score-parts";
 
 const WIDTH = 480;
@@ -26,7 +27,7 @@ export default function ScoreChart({ summary, colours }: { summary: Summary; col
   return (
     <section>
       <h3>Score by part</h3>
-      <svg viewBox={`0 0 ${WIDTH} ${height}`} width="100%" role="img" aria-label="Score by part: a stacked bar for each arm in rank order, made of its weighted quality, cost and time scores">
+      <svg {...naturalSize(WIDTH, height)} role="img" aria-label="Score by part: a stacked bar for each arm in rank order, made of its weighted quality, cost and time scores">
         {ticks(0, 1, TICK_COUNT).map((tick) => (
           <text key={tick} x={across(tick)} y={height - MARGIN.bottom + TICK_DROP} textAnchor="middle" fontSize="10" fill="currentColor">{tick}</text>
         ))}

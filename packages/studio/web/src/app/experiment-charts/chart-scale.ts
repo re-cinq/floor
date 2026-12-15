@@ -52,3 +52,16 @@ export function separateLabels(positions: readonly number[], gap: number, low: n
 
   return result;
 }
+
+/** The values whose label differs from the label of the value kept before them. */
+export function dropRepeatedLabels(values: readonly number[], format: (value: number) => string): number[] {
+  return values.filter((value, index) => index === 0 || format(value) !== format(values[index - 1]!));
+}
+
+/** Powers of ten inside a log domain; none when the domain reaches zero or below. */
+export function decadesOf(low: number, high: number): number[] {
+  const count = Math.floor(Math.log10(high)) - Math.ceil(Math.log10(low)) + 1;
+  const first = Math.ceil(Math.log10(low));
+
+  return [...Array(count > 0 ? count : 0).keys()].map((index) => DECADE ** (first + index));
+}

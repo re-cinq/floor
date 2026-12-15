@@ -27,3 +27,26 @@ describe("TaskChart", () => {
     }).toEqual({ heading: "Results per task", role: "img", labelled: true, squares: 4, shares: ["2/3", "1/2", "1/1", "0/0"], errors: ["1 error"], firstTitle: "t-1, alpha: 2/3 working" });
   });
 });
+
+describe("TaskChart column width", () => {
+  const LONG_ARMS = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+  const CHARACTER_WIDTH = 6;
+  const render16 = () => render(<TaskChart arms={LONG_ARMS} cells={[worked("t-1", LONG_ARMS[0]!), worked("t-1", LONG_ARMS[1]!)]} colours={{}} />).container;
+
+  it("keeps the centres of two 16-character arm labels at least 96 pixels apart and widens the svg to hold them", () => {
+    const container = render16();
+    const [first, second] = LONG_ARMS.map((arm) => Array.from(container.querySelectorAll("text")).find((text) => text.textContent === arm));
+    const apart = Number(second?.getAttribute("x")) - Number(first?.getAttribute("x"));
+    const viewBoxWidth = Number(container.querySelector("svg")?.getAttribute("width"));
+
+    expect({ apart: apart >= 16 * CHARACTER_WIDTH, widened: viewBoxWidth >= 90 + 2 * 16 * CHARACTER_WIDTH }).toEqual({ apart: true, widened: true });
+  });
+
+  it("makes the left margin hold a 30-character task id", () => {
+    const task = "a-task-id-of-thirty-characters";
+    const { container } = render(<TaskChart arms={["alpha"]} cells={[worked(task, "alpha")]} colours={{}} />);
+    const label = Array.from(container.querySelectorAll("text")).find((text) => text.textContent === task);
+
+    expect(Number(label?.getAttribute("x"))).toBeGreaterThanOrEqual(task.length * CHARACTER_WIDTH);
+  });
+});

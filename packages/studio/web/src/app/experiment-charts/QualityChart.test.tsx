@@ -35,3 +35,31 @@ describe("QualityChart", () => {
     }).toEqual({ cheaperFurtherLeft: true, points: 2, unpricedLine: true, role: "img" });
   });
 });
+
+describe("QualityChart time axis", () => {
+  it("labels medians of 7.3 s and 8.1 s with different ticks that end in s, and names seconds", () => {
+    const { container } = render(<QualityChart arms={[arm("fast", 1, 7300), arm("slow", 1, 8100)]} colours={{}} axis="time" />);
+    const labels = Array.from(container.querySelectorAll("svg > text")).map((text) => String(text.textContent)).filter((text) => /^[\d.]+ (s|min)$/.test(text));
+
+    expect({ distinct: new Set(labels).size === labels.length, seconds: labels.every((label) => label.endsWith(" s")), caption: container.textContent.includes("Median time per cell (seconds)") }).toEqual({ distinct: true, seconds: true, caption: true });
+  });
+});
+
+describe("QualityChart time axis in minutes", () => {
+  it("labels medians of 90 s and 150 s in min and names minutes", () => {
+    const { container } = render(<QualityChart arms={[arm("fast", 1, 90_000), arm("slow", 1, 150_000)]} colours={{}} axis="time" />);
+    const labels = Array.from(container.querySelectorAll("svg > text")).map((text) => String(text.textContent)).filter((text) => /^[\d.]+ (s|min)$/.test(text));
+
+    expect({ some: labels.length > 0, minutes: labels.every((label) => label.endsWith(" min")), caption: container.textContent.includes("Median time per cell (minutes)") }).toEqual({ some: true, minutes: true, caption: true });
+  });
+});
+
+describe("QualityChart axis title", () => {
+  it("puts Quality at least 11 px above the tick 1, so the two never touch", () => {
+    const { container } = render(<QualityChart arms={[arm("a", 0.1)]} colours={{}} axis="cost" />);
+    const texts = Array.from(container.querySelectorAll("text"));
+    const yOf = (label: string) => Number(texts.find((text) => text.textContent === label)?.getAttribute("y"));
+
+    expect(yOf("1") - yOf("Quality") >= 11).toEqual(true);
+  });
+});
