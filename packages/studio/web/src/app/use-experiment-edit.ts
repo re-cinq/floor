@@ -20,7 +20,7 @@ export function useExperimentEdit(studio: StudioConnection, collection: Collecti
   const problems = useProblems(studio, text.parseError, edited);
   const saving = useSaving(studio, experimentId, document, problems.length === 0 ? edited : undefined);
 
-  return { experiment: document.experiment, ...fields, json: text.json, setJson: text.setJson, clusters, ...models, problems, ...saving };
+  return { experiment: document.experiment, edited, ...fields, json: text.json, setJson: text.setJson, clusters, ...models, problems, ...saving };
 }
 
 /** The experiment as read, the document being edited, the JSON text typed over it and the key of what was last saved. */

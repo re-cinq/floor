@@ -113,7 +113,7 @@ describe("App experiment New defaults and Edit JSON", () => {
     });
   });
 
-  it("saves subject, task, judge, and line edited in the JSON, syncs the Line dropdown, and plans 1 cell per arm", async () => {
+  it("saves subject, task, judge, and line edited in the JSON, syncs the Line dropdown and the cell count before Save, and plans 1 cell per arm", async () => {
     const dir = collectionOnDisk(TWO_LINE_COLLECTION);
 
     scratches.push(dir);
@@ -133,6 +133,7 @@ describe("App experiment New defaults and Edit JSON", () => {
 
     expect(await editJsonAndPlan(experimentFile, repoPath, commitSha)).toEqual({
       syncedLine: "beta",
+      cellsBeforeSave: "1 task × 1 model × 1 replicate = 1 cell",
       savedLine: "beta",
       savedStation: "work",
       savedRepo: repoPath,
@@ -256,12 +257,13 @@ async function editJsonAndPlan(experimentFile: string, repoPath: string, commitS
   });
 
   const syncedLine = lineSelect.value;
+  const cellsBeforeSave = (await screen.findByText(/= \d+ cells?$/)).textContent;
 
   await saveWhenReady(screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement);
   const saved = readSavedExperiment(experimentFile);
   const plan = await openPlanAndRead();
 
-  return { syncedLine, ...saved, ...plan };
+  return { syncedLine, cellsBeforeSave, ...saved, ...plan };
 }
 
 function readSavedExperiment(experimentFile: string) {

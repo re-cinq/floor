@@ -11,9 +11,9 @@ type Edit = ReturnType<typeof useExperimentEdit>;
 
 /** The Line and Station an opened experiment runs, as dropdowns over the open collection, and its models. */
 export default function ExperimentEditor({ collection, edit }: { collection: CollectionView; edit: Edit }) {
-  const { experiment, line, station, arms, rows, clis, refusal, added, problems, dirty } = edit;
+  const { edited, line, station, arms, rows, clis, refusal, added, problems, dirty } = edit;
 
-  if (!experiment) return null;
+  if (!edited) return null;
 
   return (
     <div className={styles.editor}>
@@ -21,7 +21,7 @@ export default function ExperimentEditor({ collection, edit }: { collection: Col
       <RunsOnSelect runsOn={edit.runsOn} clusters={edit.clusters} onChange={edit.setRunsOn} />
       <ModelPicker
         rows={rows} clis={clis} refusal={refusal} added={added} arms={arms} agentModel={agentModelOf(collection, line, station)} onArms={edit.setArms} onAdd={(model) => edit.setAdded([...added, model])} onRefresh={edit.refresh}
-        summary={cellsOf(experiment, arms.length)}
+        summary={cellsOf(edited, arms.length)}
       />
       <JsonEditor label="Experiment JSON" value={edit.json} onChange={edit.setJson} />
       <ProblemList problems={problems} />
