@@ -1,19 +1,26 @@
 import type { ArmSummary } from "@protocol";
-import { extent, scale, separateLabels, ticks } from "./chart-scale";
+import { decadesOf, dropRepeatedLabels, extent, scale, separateLabels, ticks } from "./chart-scale";
+import { naturalSize } from "./svg-size";
+import { formatTime, timeUnitOf, type TimeUnit } from "./time-axis";
 
 const WIDTH = 480;
 const HEIGHT = 280;
 const MARGIN = { left: 56, right: 120, top: 12, bottom: 44 };
 const RADIUS = 5;
 const LABEL_GAP = 14;
-const MS_PER_MINUTE = 60_000;
 const TICK_COUNT = 5;
 const LABEL_OFFSET = 9;
 const AXIS_LABEL_OFFSET = 8;
 const HALF = 2;
-const DECADE = 10;
 
 export type Axis = "cost" | "time";
+
+interface Copy {
+  heading: string;
+  xLabel: string;
+  shows: string;
+  format: (value: number) => string;
+}
 
 interface Point {
   arm: string;
@@ -21,44 +28,42 @@ interface Point {
   quality: number;
 }
 
-const VALUES: Record<Axis, (arm: ArmSummary) => number | undefined> = {
-  cost: (arm) => arm.cost_usd?.median,
-  time: (arm) => arm.wall_ms.median / MS_PER_MINUTE,
-};
+const valueOf = (axis: Axis, arm: ArmSummary, unit: TimeUnit) => (axis === "cost" ? arm.cost_usd?.median : arm.wall_ms.median / unit.millis);
 
-const COPY: Record<Axis, { heading: string; xLabel: string; shows: string; format: (value: number) => string }> = {
-  cost: { heading: "Quality against cost", xLabel: "Median cost per cell (USD, log scale)", shows: "Quality against median cost, one point for each priced arm", format: (value) => `$${Number(value.toPrecision(2))}` },
-  time: { heading: "Quality against time", xLabel: "Median time per cell (minutes)", shows: "Quality against median time, one point for each arm", format: (value) => `${Number(value.toPrecision(2))} min` },
-};
+const copyOf = (axis: Axis, unit: TimeUnit): Copy =>
+  axis === "cost"
+    ? { heading: "Quality against cost", xLabel: "Median cost per cell (USD, log scale)", shows: "Quality against median cost, one point for each priced arm", format: (value) => `$${Number(value.toPrecision(2))}` }
+    : { heading: "Quality against time", xLabel: `Median time per cell (${unit.name})`, shows: "Quality against median time, one point for each arm", format: (value) => formatTime(value, unit) };
 
 /** Quality of each arm against its median cost or time, one point for each arm that has the median. */
 export default function QualityChart({ arms, colours, axis }: { arms: readonly ArmSummary[]; colours: Record<string, string>; axis: Axis }) {
+  const unit = timeUnitOf(Math.max(...arms.map((arm) => arm.wall_ms.median)));
+  const copy = copyOf(axis, unit);
   const points: Point[] = arms.flatMap((arm) => {
-    const value = VALUES[axis](arm);
+    const value = valueOf(axis, arm, unit);
 
     return value === undefined ? [] : [{ arm: arm.arm, value, quality: arm.quality }];
   });
-  const unpriced = arms.filter((arm) => VALUES[axis](arm) === undefined).map((arm) => arm.arm);
+  const unpriced = arms.filter((arm) => valueOf(axis, arm, unit) === undefined).map((arm) => arm.arm);
 
   return (
     <section>
-      <h3>{COPY[axis].heading}</h3>
-      {points.length === 0 ? <p>No arm has a cost yet</p> : <Plot points={points} colours={colours} axis={axis} />}
+      <h3>{copy.heading}</h3>
+      {points.length === 0 ? <p>No arm has a cost yet</p> : <Plot points={points} colours={colours} axis={axis} copy={copy} />}
       {unpriced.length > 0 && <p>{`Not drawn, unpriced: ${unpriced.join(", ")}`}</p>}
     </section>
   );
 }
 
-function Plot({ points, colours, axis }: { points: Point[]; colours: Record<string, string>; axis: Axis }) {
-  const copy = COPY[axis];
-    const domain = extent(points.map((point) => point.value));
+function Plot({ points, colours, axis, copy }: { points: Point[]; colours: Record<string, string>; axis: Axis; copy: Copy }) {
+  const domain = extent(points.map((point) => point.value));
   const across = scale(domain, [MARGIN.left, WIDTH - MARGIN.right], { log: axis === "cost" });
   const vertical = scale([0, 1], [HEIGHT - MARGIN.bottom, MARGIN.top]);
   const labelY = separateLabels(points.map((point) => vertical(point.quality)), LABEL_GAP, MARGIN.top, HEIGHT - MARGIN.bottom);
 
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" role="img" aria-label={copy.shows}>
-      {ticksOf(domain, axis).map((tick) => (
+    <svg {...naturalSize(WIDTH, HEIGHT)} role="img" aria-label={copy.shows}>
+      {dropRepeatedLabels(ticksOf(domain, axis), copy.format).map((tick) => (
         <text key={tick} x={across(tick)} y={HEIGHT - MARGIN.bottom + LABEL_GAP + AXIS_LABEL_OFFSET / HALF} textAnchor="middle" fontSize="10" fill="currentColor">{copy.format(tick)}</text>
       ))}
       {ticks(0, 1, TICK_COUNT).map((tick) => (
@@ -82,11 +87,4 @@ function ticksOf([low, high]: [number, number], axis: Axis): number[] {
   const inside = axis === "cost" ? decadesOf(low, high) : ticks(low, high, TICK_COUNT);
 
   return inside.length >= 2 ? inside : [low, high];
-}
-
-function decadesOf(low: number, high: number): number[] {
-  const first = Math.ceil(Math.log10(low));
-  const last = Math.floor(Math.log10(high));
-
-  return [...Array(Math.max(0, last - first + 1)).keys()].map((index) => DECADE ** (first + index));
 }

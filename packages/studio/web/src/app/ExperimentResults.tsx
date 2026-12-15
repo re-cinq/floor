@@ -8,6 +8,7 @@ import ScoreChart from "./experiment-charts/ScoreChart";
 import SpreadChart from "./experiment-charts/SpreadChart";
 import TaskChart from "./experiment-charts/TaskChart";
 import QualityChart from "./experiment-charts/QualityChart";
+import { formatUsd } from "./format-usd";
 import { parseFragment, selectionOf, withExactSelection } from "@/socket/fragment";
 
 const MS_PER_SECOND = 1000;
@@ -47,7 +48,7 @@ export default function ExperimentResults({ studio, experimentId, stamp }: { stu
       <RankingTable summary={results.summary} colours={colours} />
       <Charts results={results} colours={colours} />
       <CellsTable cells={results.cells} expected={expected} studio={studio} experimentId={experimentId} onJudged={() => setRejudged((count) => count + 1)} />
-      <p>Judge cost: ${results.judge_cost_usd.toFixed(2)}</p>
+      <p>Judge cost: {formatUsd(results.judge_cost_usd)}</p>
     </div>
   );
 }
@@ -117,7 +118,7 @@ function ArmRow({ arm, colour }: { arm: ArmSummary; colour: string | undefined }
       <td>{cellsOf(arm)}</td>
       <td>{workedOf(arm)}</td>
       <td>{arm.judge_mean === null ? "–" : arm.judge_mean.toFixed(1)}</td>
-      <td>{arm.cost_usd === null ? "unpriced" : spreadOf(arm.cost_usd, dollars)}</td>
+      <td>{arm.cost_usd === null ? "unpriced" : spreadOf(arm.cost_usd, formatUsd)}</td>
       <td>{spreadOf(arm.wall_ms, seconds)}</td>
       <td>{costPerWorkingOf(arm)}</td>
       <td>{arm.score.toFixed(2)}</td>
@@ -127,7 +128,6 @@ function ArmRow({ arm, colour }: { arm: ArmSummary; colour: string | undefined }
 
 const cellsOf = ({ cells, errors }: ArmSummary) => (errors > 0 ? `${cells} · ${errors} ${errors === 1 ? "error" : "errors"}` : String(cells));
 const workedOf = ({ cells, working }: ArmSummary) => (cells === 0 ? "–" : `${Math.round((working / cells) * PERCENT)}%`);
-const dollars = (usd: number) => `$${usd.toFixed(2)}`;
 const seconds = (millis: number) => `${(millis / MS_PER_SECOND).toFixed(1)}s`;
 
 /** The median with the quartiles under it. */
@@ -144,7 +144,7 @@ function spreadOf({ p25, median, p75 }: { p25: number; median: number; p75: numb
 function costPerWorkingOf({ cost_usd: cost, cost_per_working_usd: perWorking }: ArmSummary): string {
   if (cost === null) return "unpriced";
 
-  return perWorking === null ? "–" : dollars(perWorking);
+  return perWorking === null ? "–" : formatUsd(perWorking);
 }
 
 interface TableProps {
@@ -177,7 +177,7 @@ function CellsTable({ cells, expected, studio, experimentId, onJudged }: TablePr
             <td>{filesOf(cell)}</td>
             <td>{acceptanceOf(cell)}</td>
             <td>{checksOf(cell)}</td>
-            <td>{cell.cost_usd === undefined ? "not stated" : `$${cell.cost_usd.toFixed(2)}`}</td>
+            <td>{cell.cost_usd === undefined ? "not stated" : formatUsd(cell.cost_usd)}</td>
             <td>{(cell.wall_ms / MS_PER_SECOND).toFixed(1)}s</td>
             <td>{judgeOf(cell)}</td>
           </tr>
@@ -221,7 +221,7 @@ function JudgeDetail({ cell, studio, experimentId, onJudged }: { cell: CellResul
           <p>{judge.rationale}</p>
         </>
       )}
-      {judge.cost_usd !== undefined && <p>Judge cost: ${judge.cost_usd.toFixed(2)}</p>}
+      {judge.cost_usd !== undefined && <p>Judge cost: {formatUsd(judge.cost_usd)}</p>}
     </section>
   );
 }

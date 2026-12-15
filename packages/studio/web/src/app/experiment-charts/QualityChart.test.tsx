@@ -35,3 +35,12 @@ describe("QualityChart", () => {
     }).toEqual({ cheaperFurtherLeft: true, points: 2, unpricedLine: true, role: "img" });
   });
 });
+
+describe("QualityChart time axis", () => {
+  it("labels medians of 7.3 s and 8.1 s with different ticks that end in s, and names seconds", () => {
+    const { container } = render(<QualityChart arms={[arm("fast", 1, 7300), arm("slow", 1, 8100)]} colours={{}} axis="time" />);
+    const labels = Array.from(container.querySelectorAll("svg > text")).map((text) => String(text.textContent)).filter((text) => /^[\d.]+ (s|min)$/.test(text));
+
+    expect({ distinct: new Set(labels).size === labels.length, seconds: labels.every((label) => label.endsWith(" s")), caption: container.textContent.includes("Median time per cell (seconds)") }).toEqual({ distinct: true, seconds: true, caption: true });
+  });
+});

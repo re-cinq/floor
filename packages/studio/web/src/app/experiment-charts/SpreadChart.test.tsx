@@ -44,3 +44,23 @@ describe("SpreadChart", () => {
     expect(container.querySelectorAll("svg").length).toBe(0);
   });
 });
+
+describe("SpreadChart time axis", () => {
+  const secondsArm = (name: string, seconds: number): ArmSummary => ({ ...pricedArm(name, 1), wall_ms: stats(seconds * 1000) });
+  const tickLabelsOf = (container: HTMLElement) => Array.from(container.querySelector("svg")?.querySelectorAll("text") ?? []).map((text) => String(text.textContent)).filter((text) => /^[\d.]+ (s|min)$/.test(text));
+
+  it("labels medians of 7.3 s and 8.1 s with different ticks that end in s", () => {
+    const arms = [secondsArm("fast", 7.3), { ...secondsArm("slow", 8.1), rank: 2 }];
+    const cells = [doneCell("fast", 1, 7300, 0.4), doneCell("slow", 1, 8100, 0.4)];
+    const { container } = render(<SpreadChart arms={arms} cells={cells} colours={{}} />);
+    const labels = tickLabelsOf(container);
+
+    expect({ distinct: new Set(labels).size === labels.length, seconds: labels.every((label) => label.endsWith(" s")), caption: container.textContent.includes("Time per cell (seconds)") }).toEqual({ distinct: true, seconds: true, caption: true });
+  });
+
+  it("labels medians of 2 minutes in minutes", () => {
+    const { container } = render(<SpreadChart arms={[pricedArm("a", 1)]} cells={[doneCell("a", 1, 120_000, 0.4)]} colours={{}} />);
+
+    expect({ minutes: tickLabelsOf(container).every((label) => label.endsWith(" min")), caption: container.textContent.includes("Time per cell (minutes)") }).toEqual({ minutes: true, caption: true });
+  });
+});
