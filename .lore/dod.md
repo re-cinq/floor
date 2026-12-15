@@ -18,9 +18,9 @@
 ## Facets
 
 - [x] Add a backend request (e.g. `experiment.produced`) and protocol schema/client method that resolves each file `produces` declared by the cell's station, checks `cell.json` / `<cells-root>/…/rep-<n>.run/`, and returns text contents (or binary size / missing status).
-- [ ] Render a `CellProduced` `<section aria-label="Produced">` under `CellDiff` in `OpenedCell` (`ExperimentPlan.tsx`) showing text contents, name and size for binary/other files, and `<path>: not written` for missing/unwritten files.
-- [ ] Render the same `CellProduced` section in the opened cell of `CellsTable` (`ExperimentResults.tsx`).
-- [ ] Document the Produced section in `docs/experiments.md` (with traceability links), `packages/studio/README.md`, and step 4 of `website/src/content/docs/tutorials/compare-models-on-a-station.md`.
+- [x] Render a `CellProduced` `<section aria-label="Produced">` under `CellDiff` in `OpenedCell` (`ExperimentPlan.tsx`) showing text contents, name and size for binary/other files, and `<path>: not written` for missing/unwritten files.
+- [x] Render the same `CellProduced` section in the opened cell of `CellsTable` (`ExperimentResults.tsx`).
+- [x] Document the Produced section in `docs/experiments.md` (with traceability links), `packages/studio/README.md`, and step 4 of `website/src/content/docs/tutorials/compare-models-on-a-station.md`.
 
 ## Out of scope
 

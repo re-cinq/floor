@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ArmSummary, CellResult, CollectionView, ExperimentResults as Results, Summary } from "@protocol";
 import type { StudioConnection } from "@/socket/studio-connection";
 import styles from "./experiment.module.css";
+import CellProduced from "./CellProduced";
 import ReportHeader, { type TaskShas } from "./ReportHeader";
 import { armColoursOf } from "./experiment-charts/arm-colour";
 import ScoreChart from "./experiment-charts/ScoreChart";
@@ -185,6 +186,7 @@ function CellsTable({ cells, expected, studio, experimentId, onJudged }: TablePr
       </tbody>
       </table>
       {openedCell && <JudgeDetail cell={openedCell} studio={studio} experimentId={experimentId} onJudged={onJudged} />}
+      {openedCell && <CellProduced studio={studio} experimentId={experimentId} cell={openedCell} />}
     </>
   );
 }
