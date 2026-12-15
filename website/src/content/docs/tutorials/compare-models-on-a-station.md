@@ -61,11 +61,13 @@ Under **Models**, tick two models (`claude-sonnet-5-5` and `claude-haiku-4-5`, o
 
 ## 4. Run the experiment
 
-Open **Plan**. It shows `4 cells` (1 task × 2 models × 2 replicates) and the cost cap. Leave the permission on `acceptEdits` and press **Start**.
+Open **Plan**. It shows `4 cells` (1 task × 2 models × 2 replicates) and the cost cap. Keep `acceptEdits` and press **Start**.
 
 Studio clones `~/sample-subject` at `<start-sha>` outside the collection per cell and runs replicate 1 across both models before replicate 2. Click a finished cell (`done: success`) for its diff, its transcript and the `draft.md` it produced; **Rerun errors** retries any `error` cells.
 
 ## 5. Read the report and export the PDF
+
+Codex states no cost, so its models read `unpriced` until the agent file prices them.
 
 Open **Results**. **Ranking** orders the models by weighted score (quality `6`, cost `2`, time `2` by default), with cells, worked share, judge mean, median cost and time (`p25–p75` below), and cost per working result. Five charts follow — **Quality against cost**, **Quality against time**, **Score by part**, **Spread across replicates**, and **Results per task** — above the cells table (click a task id for judge grades and rationale).
 

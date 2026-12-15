@@ -250,6 +250,8 @@ export const cellResultSchema = z.strictObject({
   produced: z.array(z.strictObject({ name: z.string(), found: z.boolean() })),
   exit_code: z.number().nullable(),
   cost_usd: z.number().optional(),
+  /** `prices` when the cost was worked out from the agent file's prices, because the CLI stated none. */
+  cost_source: z.literal("prices").optional(),
   turns: z.number().optional(),
   reference: z.strictObject({ files: z.array(z.string()), additions: z.number(), deletions: z.number(), reference_files: z.array(z.string()), jaccard_files: z.number() }).optional(),
   outcome_matches: z.boolean().optional(),

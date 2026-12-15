@@ -1,10 +1,7 @@
 // Pure: what a visit's agent cost in money. An agent that says what it cost is believed. One that only counts is priced from the prices its agent definition states; the floor holds no price of its own.
 import type { AgentSettings, ModelPrice } from "@floor/store";
+import { costOfTokens, roundedUsd } from "@re-cinq/floor-pipeline";
 import type { ModelCounts, ResultCost } from "./sink-event.js";
-
-const TOKENS_PER_MILLION = 1_000_000;
-/** A millionth of a dollar: past it is the arithmetic's noise, and no price. */
-const DECIMALS = 6;
 
 export interface Priced {
   costUsd?: number;
@@ -29,11 +26,11 @@ export function pricedBy(stated: Stated, cost: ResultCost): Priced {
 function costIn(counted: Counted, prices: Prices): Priced {
   const costs = counted.flatMap(([model, counts]) => costOf(prices[model], counts));
 
-  return costs.length > 0 ? { costUsd: rounded(sumOf(costs)) } : {};
+  return costs.length > 0 ? { costUsd: roundedUsd(sumOf(costs)) } : {};
 }
 
 function costedAt(prices: Prices, [model, counts]: Counted[number]): Counted[number] {
-  const costs = costOf(prices[model], counts).map((cost) => ({ ...counts, cost_usd: rounded(cost) }));
+  const costs = costOf(prices[model], counts).map((cost) => ({ ...counts, cost_usd: roundedUsd(cost) }));
 
   return [model, costs.at(0) ?? counts];
 }
@@ -62,27 +59,9 @@ function numbersOf(usage: Record<string, unknown>): ModelCounts {
 }
 
 function costOf(price: ModelPrice | undefined, counts: ModelCounts): number[] {
-  if (!price) return [];
-  const rates = ratesOf(price);
-  const costs = Object.entries(rates).map(([counted, rate]) => (counts[counted] ?? 0) * rate);
-
-  return [sumOf(costs) / TOKENS_PER_MILLION];
-}
-
-// By the name each count goes by. What was read from the cache, or written to it, is priced as any other reading unless the definition states otherwise.
-function ratesOf(price: ModelPrice): Record<string, number> {
-  return {
-    input_tokens: price.inputPerMillion,
-    cache_read_input_tokens: price.cacheReadPerMillion ?? price.inputPerMillion,
-    cache_creation_input_tokens: price.cacheWritePerMillion ?? price.inputPerMillion,
-    output_tokens: price.outputPerMillion,
-  };
+  return price ? [costOfTokens(price, counts)] : [];
 }
 
 function sumOf(costs: number[]): number {
   return costs.reduce((sum, cost) => sum + cost, 0);
-}
-
-function rounded(cost: number): number {
-  return Number(cost.toFixed(DECIMALS));
 }

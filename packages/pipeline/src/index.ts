@@ -28,3 +28,4 @@ export { agentFileOf, isCollectionFile, isReadPath, lineFolderPathOf, pipelineFo
 export { extendedPrompt } from "./collection/agents.js";
 export { summaryOf, type ArmSummary, type Summary, type SummaryCell } from "./experiment-summary.js";
 export { EXPERIMENT_GITIGNORE, armKeyOf, cellsOf, experimentSchema, planOf, rankingOf, runOrderOf, shaProblemsOf, validateExperiment, writePlan, type Cell, type EarlierCell, type CollectionShape, type Experiment, type Plan } from "./experiment.js";
+export { costOfTokens, roundedUsd, type TokenCounts } from "./token-cost.js";

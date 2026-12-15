@@ -93,9 +93,11 @@ Each finished cell writes `cell.json` last and atomically, with a `state` and op
 - `score_error`: set on a `done` `cell.json` when reference scoring failed (for example, a broken `.git`, a failed cluster fetch, or a pushed branch not starting at `start_sha`). The cell stays `done`.
 - `cleanup_error`: set on a `done` cluster `cell.json` when scoring succeeded but the remote refused to delete `experiments/<id>/<version>/<task>/<arm>/rep-<n>`. Scores stay intact and Results notes the leftover branch.
 
+A CLI that reports tokens but no cost, such as Codex, is priced from the `prices` of the station's agent file for the cell's model, and the cell says `cost_source: "prices"`; a model with no price there stays unpriced, and a cost the CLI reported is never replaced.
+
 | File | Written when | What it holds |
 | --- | --- | --- |
-| `cell.json` | Every finished cell | `state` (`"done"` or `"error"`), `outcome` or `reason`, `outcome_matches`, `produced` (`{ name, found }[]`), `permission`, `fingerprint` (`station_version`, `prompt_sha256`, `model`, `effort?`, `cli_version`, `start_sha`), `exit_code`, `cost_usd`, `tokens` (`{ input, output }`, cached input included), `turns`, `wall_ms`, `started_at`, cluster `runs_on` (`{ floor, cluster, run, visit }`), inline `reference`, `score_error`, and `cleanup_error`. |
+| `cell.json` | Every finished cell | `state` (`"done"` or `"error"`), `outcome` or `reason`, `outcome_matches`, `produced` (`{ name, found }[]`), `permission`, `fingerprint` (`station_version`, `prompt_sha256`, `model`, `effort?`, `cli_version`, `start_sha`), `exit_code`, `cost_usd`, `cost_source` (`"prices"` when the cost was worked out from the agent file's `prices`), `tokens` (`{ input, output }`, cached input included), `turns`, `wall_ms`, `started_at`, cluster `runs_on` (`{ floor, cluster, run, visit }`), inline `reference`, `score_error`, and `cleanup_error`. |
 | `checks.json` | Cell is `done` and `subject.checks` is non-empty | Optional `setup` (`{ passed, tail, wall_ms }`) and `checks` (`{ name, passed, timed_out, exit_code, tail, wall_ms }[]`, last 4000 chars of output), or `{ error }`. |
 | `acceptance.json` | Cell is `done` and the task lists `acceptance` | `{ red_on_base, green_after, passed, tail, timed_out }`; `passed` requires `red_on_base` and `green_after`. |
 | `reference.json` | Cell is `done` and the task sets `reference_sha` | `{ files, additions, deletions, reference_files, jaccard_files }`, or `{ error }`. |
