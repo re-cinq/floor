@@ -1,5 +1,7 @@
 import type { ArmSummary, CellResult } from "@protocol";
-import { extent, scale, ticks } from "./chart-scale";
+import { decadesOf, dropRepeatedLabels, extent, scale, ticks } from "./chart-scale";
+import { naturalSize } from "./svg-size";
+import { formatTime, timeUnitOf, type TimeUnit } from "./time-axis";
 
 const WIDTH = 480;
 const ROW = 26;
@@ -11,8 +13,6 @@ const LABEL_GAP = 8;
 const TICK_DROP = 14;
 const CAPTION_INSET = 6;
 const MARK_HEIGHT = 10;
-const MS_PER_MINUTE = 60_000;
-const DECADE = 10;
 
 interface Row {
   arm: string;
@@ -28,21 +28,22 @@ interface Kind {
   format: (value: number) => string;
 }
 
-const TIME: Kind = { heading: "Time", caption: "Time per cell (minutes)", shows: "Spread of time across replicates: a dot for each done cell and a mark at the median, one row for each arm", log: false, format: (value) => `${Number(value.toPrecision(2))} min` };
+const timeKindOf = (unit: TimeUnit): Kind => ({ heading: "Time", caption: `Time per cell (${unit.name})`, shows: "Spread of time across replicates: a dot for each done cell and a mark at the median, one row for each arm", log: false, format: (value) => formatTime(value, unit) });
 const COST: Kind = { heading: "Cost", caption: "Cost per cell (USD, log scale)", shows: "Spread of cost across replicates: a dot for each priced done cell and a mark at the median, one row for each priced arm", log: true, format: (value) => `$${Number(value.toPrecision(2))}` };
 
 /** One row for each arm: a dot for each done cell's time, and a mark at the median; a second strip for cost, for priced cells. */
 export default function SpreadChart({ arms, cells, colours }: { arms: readonly ArmSummary[]; cells: readonly CellResult[]; colours: Record<string, string> }) {
   const done = cells.filter((cell) => cell.state === "done");
   const ranked = [...arms].sort((first, second) => first.rank - second.rank);
-  const timeRows = rowsOf(ranked, done, (cell) => cell.wall_ms / MS_PER_MINUTE, (arm) => arm.wall_ms.median / MS_PER_MINUTE);
+  const unit = timeUnitOf(Math.max(...done.map((cell) => cell.wall_ms), ...ranked.map((arm) => arm.wall_ms.median)));
+  const timeRows = rowsOf(ranked, done, (cell) => cell.wall_ms / unit.millis, (arm) => arm.wall_ms.median / unit.millis);
   const costRows = rowsOf(ranked, done, (cell) => cell.cost_usd, (arm) => arm.cost_usd?.median);
   const unpriced = ranked.filter((arm) => arm.cost_usd === null).map((arm) => arm.arm);
 
   return (
     <section>
       <h3>Spread across replicates</h3>
-      {timeRows.length > 0 && <Strip rows={timeRows} kind={TIME} colours={colours} />}
+      {timeRows.length > 0 && <Strip rows={timeRows} kind={timeKindOf(unit)} colours={colours} />}
       {costRows.length === 0 ? <p>No arm has a cost yet</p> : <Strip rows={costRows} kind={COST} colours={colours} />}
       {unpriced.length > 0 && <p>{`Not drawn, unpriced: ${unpriced.join(", ")}`}</p>}
     </section>
@@ -66,8 +67,8 @@ function Strip({ rows, kind, colours }: { rows: Row[]; kind: Kind; colours: Reco
   const axisY = height - MARGIN.bottom;
 
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${height}`} width="100%" role="img" aria-label={kind.shows}>
-      {tickValuesOf(domain, kind).map((tick) => (
+    <svg {...naturalSize(WIDTH, height)} role="img" aria-label={kind.shows}>
+      {dropRepeatedLabels(tickValuesOf(domain, kind), kind.format).map((tick) => (
         <text key={tick} x={across(tick)} y={axisY + TICK_DROP} textAnchor="middle" fontSize="10" fill="currentColor">{kind.format(tick)}</text>
       ))}
       <text x={(MARGIN.left + WIDTH - MARGIN.right) / HALF} y={height - CAPTION_INSET} textAnchor="middle" fontSize="11" fill="currentColor">{kind.caption}</text>
@@ -99,11 +100,4 @@ function tickValuesOf([low, high]: [number, number], kind: Kind): number[] {
   const inside = kind.log ? decadesOf(low, high) : ticks(low, high, TICK_COUNT);
 
   return inside.length >= 2 ? inside : [low, high];
-}
-
-function decadesOf(low: number, high: number): number[] {
-  const first = Math.ceil(Math.log10(low));
-  const last = Math.floor(Math.log10(high));
-
-  return [...Array(Math.max(0, last - first + 1)).keys()].map((index) => DECADE ** (first + index));
 }
