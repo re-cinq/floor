@@ -66,6 +66,7 @@ function kubeSide(reporting: Parameters<typeof postHeldBody>[0]) {
     modelSecretKeys,
     skillsTokenServer,
     readKeys: (secretName) => secretReader.readKeys(secretName),
+    readSubsystem: subsystemReader(process.env.FLOOR_SUBSYSTEM_NAMESPACE || agentsNamespace()),
   });
 
   async function reportHeld(definitionId: string): Promise<void> {

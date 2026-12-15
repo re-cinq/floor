@@ -41,7 +41,10 @@ export class KubeAgentResourcesApi implements AgentResourcesApi {
     await this.create(STATION_PLURAL, "Station", triple.station);
     await this.create(AGENT_DEFINITION_PLURAL, "AgentDefinition", triple.agentDefinition);
 
-    return this.create(AGENT_PLURAL, "Agent", agent, name);
+    // An Agent that names secrets is created strictly: an apiserver whose CRD has no `secret` field would drop it, and the subsystem would then read the key from agent-secrets.
+    const secrets = agent.spec?.secrets ?? [];
+
+    return this.create(AGENT_PLURAL, "Agent", agent, { reportAs: name, fieldValidation: secrets.length > 0 ? "Strict" : undefined });
   }
 
   async delete(name: string): Promise<{ name: string; deleted: boolean }> {
@@ -115,9 +118,9 @@ export class KubeAgentResourcesApi implements AgentResourcesApi {
     plural: string,
     kind: string,
     body: { metadata?: { name?: string } },
-    reportAs?: string,
+    how: { reportAs?: string; fieldValidation?: "Strict" } = {},
   ): Promise<{ name: string; created: boolean }> {
-    const name = reportAs ?? body.metadata?.name ?? "";
+    const name = how.reportAs ?? nameOf(body);
 
     try {
       await this.customObjects().createNamespacedCustomObject({
@@ -126,6 +129,7 @@ export class KubeAgentResourcesApi implements AgentResourcesApi {
         namespace: this.namespace,
         plural,
         body: { apiVersion: `${GROUP}/${VERSION}`, kind, ...body },
+        fieldValidation: how.fieldValidation,
       });
 
       return { name, created: true };

@@ -1,11 +1,12 @@
 // The launcher of the deployed agent: a visit's Agent is a Kubernetes resource, and its tokens live in one Secret.
-import type { VisitBrief } from "@re-cinq/floor-contracts";
+import type { SubsystemVersions, VisitBrief } from "@re-cinq/floor-contracts";
 import type { AgentLauncher, EndedAgent } from "@floor/agent-runner";
 import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple.js";
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
 import { modelSecretKeyFor } from "../domain/model-secret.js";
 import { isFinishedVisitAgent } from "../domain/recipe-sweep.js";
-import { kubernetesSecretsProvider, type SecretsProvider } from "../domain/secrets-provider.js";
+import { kubernetesSecretsProvider, type AgentSecret, type SecretsProvider } from "../domain/secrets-provider.js";
+import { secretsSubsystemProblem } from "../domain/secrets-subsystem.js";
 import type { KubeRecipeHolderDeps } from "./kube-recipe-holder.js";
 import type { SecretKeyWriter } from "./secret-writer.js";
 
@@ -18,6 +19,8 @@ export interface KubeLauncherDeps extends KubeRecipeHolderDeps {
   readKeys?: (secretName: string) => Promise<Record<string, string>>;
   /** Where the secrets an agent definition names come from. Left out, they are keys of the repository's own Kubernetes Secret. */
   secretsProvider?: SecretsProvider;
+  /** The agent subsystem this cluster runs. A visit that names secrets is refused unless it answers a release that reads them from the Secret named. */
+  readSubsystem?: () => Promise<SubsystemVersions | null>;
 }
 
 export function tokenSecretKey(visitId: string): string {
@@ -51,6 +54,7 @@ export class KubeLauncher implements AgentLauncher {
     // Also before anything is written: a secret that cannot be provided.
     const agentSecrets = await secretsProvider.provide({ visitId, repositorySecret: brief.repositorySecret, secrets: settings.secrets ?? [] });
 
+    await this.refuseSecretsOnAnOlderSubsystem(visitId, agentSecrets);
     await secrets.setKey(secretName, tokenSecretKey(visitId), authorizationHeader(brief.token));
     await this.writeGatewayTokens(visitId, gatewayTokens.entries);
     const triple = buildAgentTriple({
@@ -68,6 +72,13 @@ export class KubeLauncher implements AgentLauncher {
     });
 
     await resources.apply(triple);
+  }
+
+  private async refuseSecretsOnAnOlderSubsystem(visitId: string, agentSecrets: AgentSecret[]): Promise<void> {
+    if (agentSecrets.length === 0) return;
+    const problem = secretsSubsystemProblem((await this.deps.readSubsystem?.()) ?? null);
+
+    if (problem) throw new Error(`station run "${visitId}" names the secret "${agentSecrets[0]!.name}", and ${problem}`);
   }
 
   async abort(visitId: string): Promise<void> {

@@ -163,7 +163,9 @@ kubectl -n <agents namespace> create secret generic agent-secrets-acme-shop-c566
 
 The secrets are on the visit's `Agent`, not on the recipe, so visits of two repositories that run the same settings still share one recipe. ([validated by `agent-triple-secrets.test.ts:25`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/agent-triple-secrets.test.ts#L25))
 
-This needs an ai-agent-subsystem that reads `secret` on a secrets entry, which is v0.23.0 or later. An older one ignores it and reads the key from `agent-secrets`.
+This needs an ai-agent-subsystem that reads `secret` on a secrets entry, which is v0.23.0 or later. An older one ignores it and would read the key from `agent-secrets`, so the cluster agent MUST refuse the visit, before it writes anything, on a cluster whose subsystem names an older version or none. ([validated by `kube-launcher.test.ts:70`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/kube-launcher.test.ts#L70), [validated by `kube-launcher.test.ts:80`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/kube-launcher.test.ts#L80), [validated by `secrets-subsystem.test.ts:13`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/secrets-subsystem.test.ts#L13))
+
+The cluster agent MUST create an Agent that names secrets with strict field validation, so a cluster whose CRDs are older than v0.23.0 and have no `secret` field refuses the Agent instead of storing it without one. ([validated by `agent-resources.test.ts:47`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/agent-resources.test.ts#L47))
 
 An agent can print what is in its environment. Give it only the secrets its work needs, and prefer a token that can do little.
 

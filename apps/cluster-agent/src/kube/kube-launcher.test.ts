@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { VisitBrief } from "@re-cinq/floor-contracts";
+import type { SubsystemVersions, VisitBrief } from "@re-cinq/floor-contracts";
 import { dispatchBrief } from "@floor/agent-runner/testing";
 import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
 import type { AgentTriple } from "../domain/agent-triple.js";
@@ -17,10 +17,12 @@ function listed(given: Partial<ListedAgent> = {}): ListedAgent {
   return { name: `floor-${VISIT}`, phase: "Succeeded", createdAt: "2026-11-28T11:00:00Z", ...given };
 }
 
-async function refusedLaunch(brief: VisitBrief) {
+const readSubsystem = () => Promise.resolve({ version: "0.23.0", clis: {} });
+
+async function refusedLaunch(brief: VisitBrief, subsystem?: () => Promise<SubsystemVersions | null>) {
   const setKey = vi.fn(() => Promise.resolve());
   const apply = vi.fn(() => Promise.resolve({ name: "x", created: true }));
-  const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets" });
+  const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets", readSubsystem: subsystem });
   const error = await launcher.launch(VISIT, brief).catch((failure: Error) => failure.message);
 
   return { error, setKeys: setKey.mock.calls, applied: apply.mock.calls };
@@ -41,7 +43,7 @@ describe("KubeLauncher.launch for a definition that names secrets", () => {
 
   it("applies an Agent that reads NPM_TOKEN from the Secret the brief names for the repository", async () => {
     const apply = vi.fn<(triple: AgentTriple) => Promise<{ name: string; created: boolean }>>(() => Promise.resolve({ name: "recipe", created: true }));
-    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets(), secretName: "agent-secrets" });
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets(), secretName: "agent-secrets", readSubsystem });
 
     await launcher.launch(VISIT, { ...dispatchBrief, settings, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd" });
 
@@ -53,7 +55,7 @@ describe("KubeLauncher.launch for a definition that names secrets", () => {
   it("applies an Agent with what its secrets provider answers, asked with the visit, the repository's Secret and the definition's secrets", async () => {
     const apply = vi.fn<(triple: AgentTriple) => Promise<{ name: string; created: boolean }>>(() => Promise.resolve({ name: "recipe", created: true }));
     const provide = vi.fn<SecretsProvider["provide"]>(() => Promise.resolve([{ name: "NPM_TOKEN", ref: "synced-npm-token", secret: "agent-secrets-synced" }]));
-    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets(), secretName: "agent-secrets", secretsProvider: { provide } });
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets(), secretName: "agent-secrets", secretsProvider: { provide }, readSubsystem });
 
     await launcher.launch(VISIT, { ...dispatchBrief, settings, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd" });
 
@@ -63,6 +65,22 @@ describe("KubeLauncher.launch for a definition that names secrets", () => {
       asked: [[{ visitId: VISIT, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd", secrets: settings.secrets }]],
       secrets: [{ name: "NPM_TOKEN", ref: "synced-npm-token", secret: "agent-secrets-synced" }],
     });
+  });
+
+  it("rejects a secret on a cluster that runs ai-agent-subsystem 0.22.0, and writes no secret key and no resource", async () => {
+    const brief = { ...dispatchBrief, settings, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd" };
+
+    expect(await refusedLaunch(brief, () => Promise.resolve({ version: "0.22.0", clis: {} }))).toEqual({
+      error: `station run "${VISIT}" names the secret "NPM_TOKEN", and this cluster runs ai-agent-subsystem 0.22.0, which reads every secret from agent-secrets; a secret of a repository needs v0.23.0 or later`,
+      setKeys: [],
+      applied: [],
+    });
+  });
+
+  it("rejects a secret when nothing reads the cluster's subsystem version", async () => {
+    const brief = { ...dispatchBrief, settings, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd" };
+
+    expect((await refusedLaunch(brief)).error).toBe(`station run "${VISIT}" names the secret "NPM_TOKEN", and this cluster's ai-agent-subsystem names no version, and one older than v0.23.0 reads every secret from agent-secrets`);
   });
 
   it("rejects a brief that names no Secret to read them from, and writes no secret key and no resource", async () => {
