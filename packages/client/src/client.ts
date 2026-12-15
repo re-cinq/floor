@@ -1,5 +1,5 @@
 // A floor, as a service reaches it. The namespaces are the floor's own route files, one for one.
-import type { AgentDefinitionBody, AgentPresence, AgentRecipes, ClusterHolding, ClusterRegistration, ClusterVersions, LineBody, MigrationBody, PutResult, ScheduleBody, StationBody, DefinitionRowView, FloorEventView, WorkerClaimView } from "@re-cinq/floor-contracts";
+import type { AgentDefinitionBody, AgentPresence, AgentRecipes, ClusterHolding, ClusterRegistration, ClusterVersions, ClusterView, LineBody, MigrationBody, PutResult, ScheduleBody, StationBody, DefinitionRowView, FloorEventView, WorkerClaimView } from "@re-cinq/floor-contracts";
 import { blobsApi, conversationApi, type BlobsApi, type ConversationApi } from "./blobs.js";
 import { definitionApi, type DefinitionApi } from "./definitions.js";
 import { eventsApi, type EventsApi } from "./events.js";
@@ -43,6 +43,18 @@ export interface AgentDefinitionsApi extends DefinitionApi<AgentDefinitionBody> 
 export interface ClustersApi {
   /** Registers this cluster, or tells the floor it is still there, with what it runs. */
   register(id: string, registration: ClusterRegistration): Promise<void>;
+  /** Creates a cluster before its agent ever connects; the token is answered once. A 409 when the id exists. */
+  create(id: string, tags: string[]): Promise<{ token: string }>;
+  /** Every cluster, offline and never seen ones too. */
+  list(): Promise<ClusterView[]>;
+  /** Takes the cluster out of rotation: it still registers, and its claims answer nothing. A 404 for an unknown id. */
+  pause(id: string): Promise<void>;
+  /** Puts the cluster back in rotation. A 404 for an unknown id. */
+  resume(id: string): Promise<void>;
+  /** Removes the cluster with what it holds; its tokens stop working. A 404 for an unknown id. */
+  remove(id: string): Promise<void>;
+  /** A new token for the cluster, answered once; the old one works until the new one is first used, unless revokePrevious. A 404 for an unknown id. */
+  issueToken(id: string, options?: { revokePrevious?: boolean }): Promise<{ token: string }>;
 }
 
 export interface SchedulesApi extends DefinitionApi<ScheduleBody> {
@@ -97,11 +109,7 @@ export function createFloorClient(access: FloorAccess): FloorClient {
     lines: { ...definitionApi<LineBody>(floor, "assembly-lines"), start: (lineId, starting) => startRun(floor, lineId, starting), forRepo: (repo) => repoLinesApi(floor, repo) },
     stations: definitionApi<StationBody>(floor, "stations"),
     agentDefinitions: agentDefinitionsApi(floor),
-    clusters: {
-      register: async (id, registration) => {
-        await done(floor, { method: "PUT", path: `/clusters/${id}`, body: registration });
-      },
-    },
+    clusters: clustersApi(floor),
     schedules: { ...definitionApi<ScheduleBody>(floor, "schedules"), trigger: (id) => asked<FloorEventView>(floor, { method: "POST", path: `/schedules/${id}/trigger` }, [HTTP_NOT_FOUND]) },
     migrations: migrationsApi(floor),
     runs: runsApi(floor),
@@ -129,6 +137,28 @@ function repoLinesApi(floor: Reachable, repo: string): RepoLinesApi {
 
 async function startRun(floor: Reachable, lineId: string, starting: StartRun): Promise<StartedRun> {
   return (await asked<StartedRun>(floor, { method: "POST", path: `/assembly-lines/${lineId}/start`, body: starting }))!;
+}
+
+// A refusal (404 for an unknown id, 409 for one that exists) throws the FloorProblem send raises.
+function clustersApi(floor: Reachable): ClustersApi {
+  return {
+    register: async (id, registration) => {
+      await done(floor, { method: "PUT", path: `/clusters/${id}`, body: registration });
+    },
+    create: async (id, tags) => (await asked<{ token: string }>(floor, { method: "POST", path: "/clusters", body: { id, tags } }))!,
+    list: async () => (await asked<ClusterView[]>(floor, { method: "GET", path: "/clusters" }))!,
+    pause: async (id) => {
+      await done(floor, { method: "PUT", path: `/clusters/${id}/paused`, body: { paused: true } });
+    },
+    resume: async (id) => {
+      await done(floor, { method: "PUT", path: `/clusters/${id}/paused`, body: { paused: false } });
+    },
+    remove: async (id) => {
+      await done(floor, { method: "DELETE", path: `/clusters/${id}` });
+    },
+    issueToken: async (id, options = {}) =>
+      (await asked<{ token: string }>(floor, { method: "POST", path: `/clusters/${id}/token`, body: options.revokePrevious ? { revokePrevious: true } : {} }))!,
+  };
 }
 
 function migrationsApi(floor: Reachable): MigrationsApi {
