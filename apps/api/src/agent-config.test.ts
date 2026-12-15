@@ -28,6 +28,26 @@ describe("dispatchSettings", () => {
     expect(() => dispatchSettings({ ...SETTINGS, config: { mcp_servers: [search] } })).toThrow(/mcp_servers\.0\.headers\.0\.ref/);
   });
 
+  it("carries the secret NPM_TOKEN and the key it reads", () => {
+    const secrets = [{ name: "NPM_TOKEN", ref: "npm-token" }];
+
+    expect(dispatchSettings({ ...SETTINGS, config: { secrets } }).secrets).toEqual(secrets);
+  });
+
+  it("refuses a secret whose name is no environment variable name, naming it", () => {
+    expect(() => dispatchSettings({ ...SETTINGS, config: { secrets: [{ name: "NPM-TOKEN", ref: "npm-token" }] } })).toThrow(/secrets\.0\.name/);
+  });
+
+  it("refuses a secret with no key, naming it", () => {
+    expect(() => dispatchSettings({ ...SETTINGS, config: { secrets: [{ name: "NPM_TOKEN" }] } })).toThrow(/secrets\.0\.ref/);
+  });
+
+  it("refuses two secrets of one name, naming the second", () => {
+    const secrets = [{ name: "NPM_TOKEN", ref: "npm-token" }, { name: "NPM_TOKEN", ref: "other" }];
+
+    expect(() => dispatchSettings({ ...SETTINGS, config: { secrets } })).toThrow(/secrets\.1\.name/);
+  });
+
   it("carries modelFallback gemini-3.1-flash-lite beside the model", () => {
     const settings = dispatchSettings({ ...SETTINGS, model: "claude-sonnet-5", modelFallback: "gemini-3.1-flash-lite" });
 

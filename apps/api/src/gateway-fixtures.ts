@@ -21,11 +21,16 @@ export const FILES_MCP = { name: "files", transport: "http", url: "http://files.
 
 /** A run on `repo` with one agent visit dispatched, its definition naming these MCP servers. */
 export async function askDispatched(floor: { deps: Deps; loop: FloorLoop }, repo: string, mcpServers: unknown[] = [SEARCH_MCP, FILES_MCP]): Promise<{ runId: string; visitId: string }> {
+  return dispatchedWith(floor, repo, { mcp_servers: mcpServers });
+}
+
+/** A run on `repo` with one agent visit dispatched, its definition carrying this `config`. */
+export async function dispatchedWith(floor: { deps: Deps; loop: FloorLoop }, repo: string, config: Record<string, unknown>): Promise<{ runId: string; visitId: string }> {
   const { definitions, runs } = floor.deps;
 
   await definitions.put("line", "ask", ASK_LINE);
   await definitions.put("station", "ask", ASK_STATION);
-  await definitions.put("agent_definition", "asker", { settings: { prompt: "Ask.", image: "img:1", timeoutMinutes: 20, config: { mcp_servers: mcpServers } } });
+  await definitions.put("agent_definition", "asker", { settings: { prompt: "Ask.", image: "img:1", timeoutMinutes: 20, config } });
   const { run } = await runs.start({ lineId: "ask", repo, startItems: {} });
 
   await floor.loop.pass();

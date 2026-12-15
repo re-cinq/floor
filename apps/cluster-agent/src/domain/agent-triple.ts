@@ -11,6 +11,7 @@ import type {
   Station,
 } from "@re-cinq/agent-contracts";
 import type { BriefConversation, BriefNeed, BriefSettings, FileNeed, GitNeed, McpServerSettings, PodResources, ProduceSpec, VisitBrief } from "@re-cinq/floor-contracts";
+import type { AgentSecret } from "./secrets-provider.js";
 import { environmentOf } from "./pod-environment.js";
 import { identityFor } from "./git-identity.js";
 import { unissuedGatewayTokenKey } from "./gateway-token-keys.js";
@@ -43,6 +44,8 @@ export type DispatchBrief = Pick<
   /** The MCP server whose gateway token the pod also sends the skills source, as the cluster is configured; none when left out. */
   skillsTokenServer?: string;
   secretName: string;
+  /** Where the pod reads the definition's own secrets, as the cluster's secrets provider answered; left out, the Agent gets none of them. */
+  agentSecrets?: AgentSecret[];
   settings: DispatchSettings;
 };
 
@@ -212,6 +215,8 @@ function buildAgent(recipe: string, input: DispatchBrief): Agent {
       conversation: conversationRef(input),
       output: runOutput(input),
       env: runEnvironment(input),
+      // On the Agent, never the recipe: the Secret is the repository's, and a recipe is shared by every visit of the same settings.
+      secrets: input.agentSecrets?.length ? input.agentSecrets : undefined,
     },
   };
 }

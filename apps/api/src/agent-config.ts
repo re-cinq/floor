@@ -12,6 +12,7 @@ export function executorSettings(config: AgentConfig): ExecutorSettings {
     skillsSource: config.skills_source,
     mcpServers: config.mcp_servers?.map(({ headers_secret: headersSecret, visit_token: visitToken, ...server }) => ({ ...server, headersSecret, visitToken })),
     env: config.env,
+    secrets: config.secrets,
     permissionMode: config.permission_mode,
     maxTurns: config.max_turns,
     podResources: config.pod_resources,

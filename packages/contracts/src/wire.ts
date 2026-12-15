@@ -74,6 +74,8 @@ export interface ExecutorSettings {
   skillsSource?: string;
   mcpServers?: McpServerSettings[];
   env?: Record<string, string>;
+  /** Environment variables of the agent, each valued from a key of the Secret `VisitBrief.repositorySecret` names. */
+  secrets?: SecretRef[];
   permissionMode?: "auto" | "bypass";
   maxTurns?: number;
   podResources?: PodResources;
@@ -106,6 +108,8 @@ export interface VisitBrief {
   produces: ProduceSpec[];
   conversation: BriefConversation;
   modelSecretKey?: string;
+  /** The Kubernetes Secret kept for the run's repository in the agents' namespace, which `settings.secrets` are read from. Absent when the definition names no secrets. */
+  repositorySecret?: string;
   /** One gateway token for each MCP server whose settings carry `visitToken`, by the server's name. Absent when none asks. */
   serverTokens?: Record<string, string>;
 }

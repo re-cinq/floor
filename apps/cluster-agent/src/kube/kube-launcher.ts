@@ -5,6 +5,7 @@ import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
 import { modelSecretKeyFor } from "../domain/model-secret.js";
 import { isFinishedVisitAgent } from "../domain/recipe-sweep.js";
+import { kubernetesSecretsProvider, type SecretsProvider } from "../domain/secrets-provider.js";
 import type { KubeRecipeHolderDeps } from "./kube-recipe-holder.js";
 import type { SecretKeyWriter } from "./secret-writer.js";
 
@@ -15,6 +16,8 @@ export interface KubeLauncherDeps extends KubeRecipeHolderDeps {
   secretName: string;
   /** The keys of the secret dispatches write visit tokens into, as it holds them now. Left out, an ended agent's token is unknown. */
   readKeys?: (secretName: string) => Promise<Record<string, string>>;
+  /** Where the secrets an agent definition names come from. Left out, they are keys of the repository's own Kubernetes Secret. */
+  secretsProvider?: SecretsProvider;
 }
 
 export function tokenSecretKey(visitId: string): string {
@@ -38,12 +41,15 @@ export class KubeLauncher implements AgentLauncher {
   constructor(private readonly deps: KubeLauncherDeps) {}
 
   async launch(visitId: string, brief: VisitBrief): Promise<void> {
-    const { resources, secrets, secretName, modelSecretKeys, skillsTokenServer } = this.deps;
+    const { resources, secrets, secretName, modelSecretKeys, skillsTokenServer, secretsProvider = kubernetesSecretsProvider } = this.deps;
 
     if (!brief.settings) throw new Error(`station run "${visitId}" dispatched an agent with no settings, so there is no image to run`);
     const settings = brief.settings;
     // Before anything is written: a server that asks for a gateway token the brief does not carry fails the dispatch here, with no secret key and no pod.
     const gatewayTokens = gatewayTokenKeys({ visitId, servers: settings.mcpServers, serverTokens: brief.serverTokens });
+
+    // Also before anything is written: a secret that cannot be provided.
+    const agentSecrets = await secretsProvider.provide({ visitId, repositorySecret: brief.repositorySecret, secrets: settings.secrets ?? [] });
 
     await secrets.setKey(secretName, tokenSecretKey(visitId), authorizationHeader(brief.token));
     await this.writeGatewayTokens(visitId, gatewayTokens.entries);
@@ -57,6 +63,7 @@ export class KubeLauncher implements AgentLauncher {
       modelSecretKey: brief.modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys),
       fallbackSecretKey: modelSecretKeyFor(settings.modelFallback, modelSecretKeys),
       secretName,
+      agentSecrets,
       settings,
     });
 

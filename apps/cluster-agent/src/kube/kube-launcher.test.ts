@@ -3,6 +3,7 @@ import { dispatchBrief } from "@floor/agent-runner/testing";
 import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
 import type { AgentTriple } from "../domain/agent-triple.js";
 import type { ListedAgent } from "../domain/recipe-sweep.js";
+import type { SecretsProvider } from "../domain/secrets-provider.js";
 import { authorizationHeader, KubeLauncher, tokenSecretKey } from "./kube-launcher.js";
 
 const VISIT = "0b0e7a32-5c55-4e2e-9a64-0f4e6f1d2c3b";
@@ -25,6 +26,50 @@ describe("KubeLauncher.launch", () => {
 
     expect({ error, setKeys: setKey.mock.calls, applied: apply.mock.calls }).toEqual({
       error: `station run "${VISIT}" dispatched an agent with no settings, so there is no image to run`,
+      setKeys: [],
+      applied: [],
+    });
+  });
+});
+
+describe("KubeLauncher.launch for a definition that names secrets", () => {
+  const settings = { ...dispatchBrief.settings!, secrets: [{ name: "NPM_TOKEN", ref: "npm-token" }] };
+
+  it("applies an Agent that reads NPM_TOKEN from the Secret the brief names for the repository", async () => {
+    const apply = vi.fn<(triple: AgentTriple) => Promise<{ name: string; created: boolean }>>(() => Promise.resolve({ name: "recipe", created: true }));
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets(), secretName: "agent-secrets" });
+
+    await launcher.launch(VISIT, { ...dispatchBrief, settings, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd" });
+
+    const [[{ agent }]] = apply.mock.calls as [[AgentTriple]];
+
+    expect(agent.spec?.secrets).toEqual([{ name: "NPM_TOKEN", ref: "npm-token", secret: "agent-secrets-acme-shop-c566806a55dcd4dd" }]);
+  });
+
+  it("applies an Agent with what its secrets provider answers, asked with the visit, the repository's Secret and the definition's secrets", async () => {
+    const apply = vi.fn<(triple: AgentTriple) => Promise<{ name: string; created: boolean }>>(() => Promise.resolve({ name: "recipe", created: true }));
+    const provide = vi.fn<SecretsProvider["provide"]>(() => Promise.resolve([{ name: "NPM_TOKEN", ref: "synced-npm-token", secret: "agent-secrets-synced" }]));
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets(), secretName: "agent-secrets", secretsProvider: { provide } });
+
+    await launcher.launch(VISIT, { ...dispatchBrief, settings, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd" });
+
+    const [[{ agent }]] = apply.mock.calls as [[AgentTriple]];
+
+    expect({ asked: provide.mock.calls, secrets: agent.spec?.secrets }).toEqual({
+      asked: [[{ visitId: VISIT, repositorySecret: "agent-secrets-acme-shop-c566806a55dcd4dd", secrets: settings.secrets }]],
+      secrets: [{ name: "NPM_TOKEN", ref: "synced-npm-token", secret: "agent-secrets-synced" }],
+    });
+  });
+
+  it("rejects a brief that names no Secret to read them from, and writes no secret key and no resource", async () => {
+    const setKey = vi.fn(() => Promise.resolve());
+    const apply = vi.fn(() => Promise.resolve({ name: "x", created: true }));
+    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets" });
+
+    const error = await launcher.launch(VISIT, { ...dispatchBrief, settings }).catch((failure: Error) => failure.message);
+
+    expect({ error, setKeys: setKey.mock.calls, applied: apply.mock.calls }).toEqual({
+      error: `station run "${VISIT}" names the secret "NPM_TOKEN", and its brief names no Secret of a repository to read it from`,
       setKeys: [],
       applied: [],
     });
