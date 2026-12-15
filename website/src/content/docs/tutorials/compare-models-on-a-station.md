@@ -1,16 +1,16 @@
 ---
 title: Compare models on a station
 description: Run an experiment in Studio across two models and two replicates, read the ranking and charts, export the PDF, and move it to a cluster.
-wordBudget: 500
+wordBudget: 650
 sidebar:
   order: 9
 ---
 
-Here you will compare two models on the `write` station of [`review-loop`](/floor/cookbook/review-loop/) in `examples/cookbook`, across one task and 2 replicates. You need Node 22, `git`, and at least one of `claude`, `codex`, or `gemini`, logged in.
+Here you will compare two Claude models on the `write` station of [`review-loop`](/floor/cookbook/review-loop/) in `examples/cookbook`, on one task with 2 replicates. You need Node 22, `git` and the `claude` CLI, logged in. The run takes about a minute and costs well under a dollar.
 
 ## 1. Open the pack and pin a subject repository
 
-Clone `floor`, create a local git repository pinned to one commit, print its SHA, and open `examples/cookbook` in Studio:
+Clone `floor`, make a small git repository for the station to work in, print its commit, and open `examples/cookbook` in Studio:
 
 ```sh
 git clone https://github.com/re-cinq/floor
@@ -21,35 +21,29 @@ npx @re-cinq/floor-studio floor/examples/cookbook
 
 ## 2. Create the experiment
 
-Pick `review-loop` in the sidebar, select the `write` node on the graph, and press **New experiment** in the Station panel. Enter `draft-models` for **Experiment id** and press **Create**.
+Pick `review-loop` in the sidebar and click the **Write** node. Press **New experiment** in the station panel, enter `draft-models` as the **Experiment id**, and press **Create**.
 
-Studio writes `experiments/draft-models/experiment.json` (and `.gitignore`) with no `judge` and opens **Edit** with **Line** set to `review-loop`, **Station** set to `write` (human stations like `review` are disabled), and **Runs on** set to **This machine**. Because `subject.repo` starts empty, **Save** stays disabled until the experiment is valid.
+![The write station's panel with its New experiment button](../../../assets/experiments/new-experiment.png)
 
-## 3. Add the subject, task, and models
+Studio writes `experiments/draft-models/experiment.json` and opens **Edit**, with **Line** `review-loop`, **Station** `write` and **Runs on** `This machine`.
 
-In **Experiment JSON** under **Models**, point `subject.repo` at `~/sample-subject`, add one task at `<start-sha>` with the `topic` need `write` requires, set `replicates` and `parallel` to `2`, raise `budget_usd` above `0`, and, if wanted, set `judge` to a model your CLI can run (omit `judge` to rank on success rate alone):
+## 3. Add the subject, the task and the models
 
-```json title="Experiment JSON"
+Under **Models**, the agent's own model, `claude-sonnet-5-5`, is already ticked. Type `claude-haiku-5-5` into **Add a model**, press **Add**, and tick it.
+
+In **Experiment JSON**, under the form, fill the subject, one task and the judge, using the commit you printed:
+
+```json title="Experiment JSON (the parts to change)"
 {
-  "id": "draft-models",
-  "line": "review-loop",
-  "station": "write",
-  "runs_on": "local",
-  "subject": {
-    "repo": "~/sample-subject",
-    "checks": []
-  },
+  "subject": { "repo": "~/sample-subject", "checks": [] },
   "tasks": [
     {
       "id": "retry-notes",
       "start_sha": "<start-sha>",
-      "needs": {
-        "topic": { "value": "Release notes for automatic retries on HTTP 502 errors" }
-      },
+      "needs": { "topic": { "value": "Release notes for automatic retries on HTTP 502 errors" } },
       "expected_outcome": "success"
     }
   ],
-  "arms": [],
   "replicates": 2,
   "parallel": 2,
   "budget_usd": 5,
@@ -57,21 +51,51 @@ In **Experiment JSON** under **Models**, point `subject.repo` at `~/sample-subje
 }
 ```
 
-Under **Models**, tick two models (`claude-sonnet-5-5` and `claude-haiku-4-5`, or **Add a model**); `arms` updates in step (`1 task × 2 models × 2 replicates = 4 cells`) and **Save** enables. Press **Save**.
+The line under the models follows your edits: `1 task × 2 models × 2 replicates = 4 cells`. Press **Save**.
 
-## 4. Run the experiment
+![Edit with two Claude models ticked](../../../assets/experiments/edit.png)
 
-Open **Plan**. It shows `4 cells` (1 task × 2 models × 2 replicates) and the cost cap. Keep `acceptEdits` and press **Start**.
+## 4. Run it
 
-Studio clones `~/sample-subject` at `<start-sha>` outside the collection per cell and runs replicate 1 across both models before replicate 2. Click a finished cell (`done: success`) for its diff, its transcript and the `draft.md` it produced; **Rerun errors** retries any `error` cells.
+Open **Plan**, which lists the 4 cells, and press **Start**.
 
-## 5. Read the report and export the PDF
+![Plan before the start: four cells waiting](../../../assets/experiments/plan.png)
+
+Studio clones `~/sample-subject` at the task's commit for each cell, outside the pack, and runs replicate 1 of both models before replicate 2.
+
+You can stop Studio at any time. When you open it again, finished cells keep their results and the button reads **Resume**: press it to run the rest.
+
+![Plan after a restart: two cells done, two waiting, and Resume](../../../assets/experiments/resume.png)
+
+When every cell is done, the button turns off and says `All cells are done`. Click a cell's `done: success` to see its diff, the `draft.md` it produced and its transcript.
+
+![An opened cell with the draft.md it produced](../../../assets/experiments/cell.png)
+
+## 5. Read the results
+
+Open **Results**. **Ranking** orders the models by a weighted score (quality `6`, cost `2`, time `2` by default), with the share of cells that worked, the judge's mean grade, the median cost and time with their spread, and the cost per working result. Each part is scored against the other models, so here `claude-haiku-5-5`, graded a little higher, cheaper and quicker, scores 1 and `claude-sonnet-5-5` scores 0.
+
+![The Ranking table](../../../assets/experiments/ranking.png)
+
+Five charts follow: **Quality against cost**, **Quality against time**, **Score by part**, **Spread across replicates** and **Results per task**.
+
+![The charts under the Ranking table](../../../assets/experiments/charts.png)
 
 Codex states no cost, so its models read `unpriced` until the agent file prices them.
 
-Open **Results**. **Ranking** orders the models by weighted score (quality `6`, cost `2`, time `2` by default), with cells, worked share, judge mean, median cost and time (`p25–p75` below), and cost per working result. Five charts follow — **Quality against cost**, **Quality against time**, **Score by part**, **Spread across replicates**, and **Results per task** — above the cells table (click a task id for judge grades and rationale).
+## 6. Export the PDF
 
-Press **Export PDF** beside **Version** to print the report with experiment metadata, weights, model and CLI fingerprints, and 12-character commit SHAs. Every field and score file is in [Experiments](/floor/reference/experiments/).
+Press **Export PDF** beside **Version** and save from the print dialog. The report opens with the line, the station, the version, the weights, the model and CLI versions and the task's commit, then the ranking and the charts.
+
+![The first page of the PDF report](../../../assets/experiments/report.png)
+
+## 7. Find it again
+
+The `write` station's panel now has an **Experiments · 1** button. It lists the station's experiments, newest first, with the date, the best model, and whether each ran on the station as it is now (`current`) or on an older version.
+
+![The Experiments menu on the write station](../../../assets/experiments/station-menu.png)
+
+Every field and score file is described in [Experiments](/floor/reference/experiments/).
 
 ## Run it on a cluster
 
