@@ -126,13 +126,16 @@ async function testVendorParallelism(repo: string, startSha: string) {
   );
   const waveOne = frames.at(-1)!;
 
-  // A cell reads as running before its CLI has started, so the gate opens only once both CLIs are inside it; otherwise the first can leave before the second arrives and each counts only itself.
-  await vi.waitFor(() => expect(readdirSync(activeDir)).toHaveLength(2), { timeout: 10_000, interval: 30 });
+  await untilBothCliProcessesWaitAtTheGate(activeDir);
   writeFileSync(gate, "go");
   const final = await waitForProgress(client, "vendors", (progress) => progress.state === "finished");
   const maxConcurrent = Math.max(...readFileSync(concLog, "utf8").trim().split(NEWLINE).map(Number));
 
   return { vendorArmsSorted: runningArmsOf(waveOne).sort(), maxConcurrent, vendorsFinalState: final.state };
+}
+
+async function untilBothCliProcessesWaitAtTheGate(activeDir: string): Promise<void> {
+  await vi.waitFor(() => expect(readdirSync(activeDir)).toHaveLength(2), { timeout: 10_000, interval: 30 });
 }
 
 function writeVendorBinaries(scratch: string, activeDir: string, concLog: string, gate: string): void {
