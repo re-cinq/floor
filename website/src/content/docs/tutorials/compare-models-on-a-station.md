@@ -67,7 +67,7 @@ You can stop Studio at any time. When you open it again, finished cells keep the
 
 ![Plan after a restart: two cells done, two waiting, and Resume](../../../assets/experiments/resume.png)
 
-When every cell is done, the button turns off and says `All cells are done`. Click a cell's `done: success` to see its diff, the `draft.md` it produced and its transcript.
+When every cell is done, the button turns off and says `All cells are done`. Click a cell's `done: success` to see its diff, the `draft.md` it produced and its transcript. **Rerun errors** runs again any cell that ended in `error`.
 
 ![An opened cell with the draft.md it produced](../../../assets/experiments/cell.png)
 
@@ -81,7 +81,7 @@ Five charts follow: **Quality against cost**, **Quality against time**, **Score 
 
 ![The charts under the Ranking table](../../../assets/experiments/charts.png)
 
-Codex states no cost, so its models read `unpriced` until the agent file prices them.
+To try a Codex model, tick it under **Models** too. Codex states no cost, so it reads `unpriced` until the agent file lists it under `prices`.
 
 ## 6. Export the PDF
 
