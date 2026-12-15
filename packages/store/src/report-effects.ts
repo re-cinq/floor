@@ -41,7 +41,7 @@ async function noteMissingCost({ events, records, visit }: ReportEffects): Promi
 
 // A worker that claimed the dispatch holds something for this visit (a pod, a secret); the visit being done, it is told to let go. Deduplicated, so a replayed report tells it once.
 async function releaseWorker({ events, visit }: ReportEffects): Promise<void> {
-  const tags = await events.claimedDispatchTags(visit.id);
+  const tags = await events.claimedDispatchTags(visit);
 
   if (!tags) return;
 
