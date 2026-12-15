@@ -17,6 +17,17 @@ function fakeApi(overrides: Partial<CustomObjectsApi> = {}): CustomObjectsApi {
   } as unknown as CustomObjectsApi;
 }
 
+function recordingApi() {
+  const created: { plural: string; fieldValidation?: string }[] = [];
+  const create = vi.fn((args: { plural: string; fieldValidation?: string }) => {
+    created.push(args);
+
+    return Promise.resolve({});
+  });
+
+  return { api: fakeApi({ createNamespacedCustomObject: create as unknown as CustomObjectsApi["createNamespacedCustomObject"] }), created };
+}
+
 describe("KubeAgentResourcesApi.apply", () => {
   it("creates the Station, then the AgentDefinition, then the Agent, in that order", async () => {
     const calls: string[] = [];
@@ -31,6 +42,27 @@ describe("KubeAgentResourcesApi.apply", () => {
     await new KubeAgentResourcesApi(() => api, "floor-agents").apply(triple);
 
     expect(calls).toEqual(["stations", "agentdefinitions", "agents"]);
+  });
+
+  it("creates an Agent that names secrets with strict field validation, so an apiserver whose CRD has no secret field refuses it", async () => {
+    const { api, created } = recordingApi();
+    const agent = { metadata: { name: "floor-v1" }, spec: { stationRef: "floor-v1", secrets: [{ name: "NPM_TOKEN", ref: "npm-token", secret: "agent-secrets-acme-shop-c566806a55dcd4dd" }] } };
+
+    await new KubeAgentResourcesApi(() => api, "floor-agents").apply({ ...triple, agent } as unknown as AgentTriple);
+
+    expect(created.map((args) => [args.plural, args.fieldValidation])).toEqual([
+      ["stations", undefined],
+      ["agentdefinitions", undefined],
+      ["agents", "Strict"],
+    ]);
+  });
+
+  it("creates an Agent that names no secret without strict field validation", async () => {
+    const { api, created } = recordingApi();
+
+    await new KubeAgentResourcesApi(() => api, "floor-agents").apply(triple);
+
+    expect(created.map((args) => args.fieldValidation)).toEqual([undefined, undefined, undefined]);
   });
 
   it("reports created:true when the apiserver accepts every resource", async () => {
