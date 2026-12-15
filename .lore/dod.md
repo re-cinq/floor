@@ -6,13 +6,13 @@
 
 ## Done when these pass
 
-- [ ] **Done cell of `write` shows Produced section under Diff on Plan and in Results** — opening a finished cell of `write` that wrote `draft.md` containing `# Retry notes` renders a `Produced` region after `Diff` on Plan and in the opened cell on Results containing `draft.md` and `# Retry notes`.
+- [x] **Done cell of `write` shows Produced section under Diff on Plan and in Results** — opening a finished cell of `write` that wrote `draft.md` containing `# Retry notes` renders a `Produced` region after `Diff` on Plan and in the opened cell on Results containing `draft.md` and `# Retry notes`.
   `packages/studio/web/src/app/App.experiment-produced.acceptance.test.tsx`
 
-- [ ] **Unwritten produced file shows `draft.md: not written`** — opening a cell whose `cell.json` has `produced: [{ name: "draft", found: false }]` renders `draft.md: not written` in the `Produced` region on both Plan and Results.
+- [x] **Unwritten produced file shows `draft.md: not written`** — opening a cell whose `cell.json` has `produced: [{ name: "draft", found: false }]` renders `draft.md: not written` in the `Produced` region on both Plan and Results.
   `packages/studio/web/src/app/App.experiment-produced.acceptance.test.tsx`
 
-- [ ] **Non-text produced file shows name and size** — opening a finished cell that wrote a 12-byte binary `preview.png` renders `preview.png` and its byte size without rendering raw binary bytes as text on both Plan and Results.
+- [x] **Non-text produced file shows name and size** — opening a finished cell that wrote a 12-byte binary `preview.png` renders `preview.png` and its byte size without rendering raw binary bytes as text on both Plan and Results.
   `packages/studio/web/src/app/App.experiment-produced.acceptance.test.tsx`
 
 ## Facets

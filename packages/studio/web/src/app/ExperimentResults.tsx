@@ -169,25 +169,29 @@ function CellsTable({ cells, expected, studio, experimentId, onJudged }: TablePr
           <tr><th>Task</th><th>Model</th><th>Replicate</th><th>Outcome</th><th>Files</th><th>Acceptance</th><th>Checks</th><th>Cost</th><th>Time</th><th>Judge</th></tr>
         </thead>
       <tbody>
-        {cells.map((cell) => (
-          <tr key={keyOf(cell)}>
-            <td><button type="button" className={styles.state} onClick={() => setOpened(keyOf(cell))}>{cell.task}</button></td>
-            <td>{cell.arm}</td>
-            <td>{cell.replicate}</td>
-            <td>{outcomeOf(cell, expected[cell.task])}</td>
-            <td>{filesOf(cell)}</td>
-            <td>{acceptanceOf(cell)}</td>
-            <td>{checksOf(cell)}</td>
-            <td>{cell.cost_usd === undefined ? "not stated" : `$${cell.cost_usd.toFixed(2)}`}</td>
-            <td>{(cell.wall_ms / MS_PER_SECOND).toFixed(1)}s</td>
-            <td>{judgeOf(cell)}</td>
-          </tr>
-        ))}
+        {cells.map((cell) => <CellRow key={keyOf(cell)} cell={cell} expected={expected} onOpen={() => setOpened(keyOf(cell))} />)}
       </tbody>
       </table>
       {openedCell && <JudgeDetail cell={openedCell} studio={studio} experimentId={experimentId} onJudged={onJudged} />}
       {openedCell && <CellProduced studio={studio} experimentId={experimentId} cell={openedCell} />}
     </>
+  );
+}
+
+function CellRow({ cell, expected, onOpen }: { cell: CellResult; expected: Expected; onOpen: () => void }) {
+  return (
+    <tr>
+      <td><button type="button" className={styles.state} onClick={onOpen}>{cell.task}</button></td>
+      <td>{cell.arm}</td>
+      <td>{cell.replicate}</td>
+      <td>{outcomeOf(cell, expected[cell.task])}</td>
+      <td>{filesOf(cell)}</td>
+      <td>{acceptanceOf(cell)}</td>
+      <td>{checksOf(cell)}</td>
+      <td>{cell.cost_usd === undefined ? "not stated" : `$${cell.cost_usd.toFixed(2)}`}</td>
+      <td>{(cell.wall_ms / MS_PER_SECOND).toFixed(1)}s</td>
+      <td>{judgeOf(cell)}</td>
+    </tr>
   );
 }
 
