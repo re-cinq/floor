@@ -6,7 +6,7 @@ sidebar:
   order: 9
 ---
 
-Here you will compare two Claude models on the `write` station of [`review-loop`](/floor/cookbook/review-loop/) in `examples/cookbook`, on one task with 2 replicates. You need Node 22, `git` and the `claude` CLI, logged in. The run takes about a minute and costs well under a dollar.
+Here you will compare two Claude models on the `write` station of [`review-loop`](/floor/cookbook/review-loop/) in `examples/cookbook`, on one task with 2 replicates. You need Node 22, `git` and the `claude` CLI, logged in. It takes a minute and costs cents.
 
 ## 1. Open the pack and pin a subject repository
 
@@ -67,7 +67,7 @@ You can stop Studio at any time. When you open it again, finished cells keep the
 
 ![Plan after a restart: two cells done, two waiting, and Resume](../../../assets/experiments/resume.png)
 
-When every cell is done, the button turns off and says `All cells are done`. Click a cell's `done: success` to see its diff, the `draft.md` it produced and its transcript. **Rerun errors** runs again any cell that ended in `error`.
+When every cell is done, the button turns off and says `All cells are done`. Click a cell's `done: success` to see its diff, the `draft.md` it produced and its transcript. **Rerun errors** reruns `error` cells.
 
 ![An opened cell with the draft.md it produced](../../../assets/experiments/cell.png)
 
