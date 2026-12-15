@@ -195,6 +195,7 @@ export class StudioConnection {
   /** Asks for the lines the agent printed in one finished cell. */
   experimentTranscript(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.transcript", { experiment_id: experimentId, ...cell }); }
   /** Asks for the patch the agent left in one finished cell. */
+  experimentProduced(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.produced", { experiment_id: experimentId, ...cell }); }
   experimentDiff(experimentId: string, cell: { task: string; arm: string; replicate: number }) { return this.ask("experiment.diff", { experiment_id: experimentId, ...cell }); }
   /** Starts the cells of an experiment that have no result yet; answered with the number still to run. */
   startExperiment(experimentId: string, permission: "acceptEdits" | "bypass") { return this.ask("experiment.start", { experiment_id: experimentId, permission }); }
