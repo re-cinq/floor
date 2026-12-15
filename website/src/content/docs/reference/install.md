@@ -136,6 +136,20 @@ helm install floor oci://ghcr.io/re-cinq/charts/floor --version <release> \
 
 The agent calls `PUT /clusters/{id}` on start and every minute, with its `clusterId`. Use `clusterAgent.tokenKey` when the Secret holds the token under another key than `token`. An [agent file](/floor/specs/agent-file/) reaches this cluster with the tag `cluster:acme`.
 
+### Replace a cluster's token
+
+`POST /clusters/{id}/token` mints a new token and returns it once. The old token keeps working until the agent first uses the new one, so the agent is never refused while it restarts.
+
+```bash
+curl -s -X POST -H "authorization: Bearer $FLOOR_SERVICE_TOKEN" \
+  https://floor.example.com/clusters/acme/token
+kubectl -n floor create secret generic floor-cluster-token --from-literal=token=<token> \
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n floor rollout restart deployment/floor-cluster-agent
+```
+
+For a leaked token, send the body `{"revokePrevious":true}`, and the old token stops at once. A cluster that still registers with the service token gets its first token of its own the same way, limited to the tags it holds. Store it and set `clusterAgent.existingSecret`. The service token keeps working for it in the meantime.
+
 ## Upgrade
 
 ```bash
