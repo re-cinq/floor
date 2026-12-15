@@ -1,6 +1,6 @@
 import { readAgentVerdict } from "@re-cinq/floor-assembly-lines";
 import type { ModelPrice } from "@re-cinq/floor-contracts";
-import { costOfTokens, roundedUsd } from "@re-cinq/floor-pipeline";
+import { costOfTokens, roundedUsd, type TokenCounts } from "@re-cinq/floor-pipeline";
 import type { CellResult, RunLine } from "../../protocol.js";
 import type { RunEnding } from "../../run/run-records.js";
 import { runEndOf, type RunEnd } from "../../run/run-end.js";
@@ -23,14 +23,15 @@ export function cellResultOf(input: CellResultInput): CellResult {
   const { cell, ending, lines, wallMs, startedAt } = input;
   const stated = runEndOf(lines);
   const reason = failureReasonOf(input, stated);
-  const tokens = tokensOf(stated?.usage);
+  const usage = stated?.usage;
+  const tokens = tokensOf(usage);
 
   return {
     ...cell,
     ...(reason === undefined ? { state: "done" as const, outcome: ending.outcome } : { state: "error" as const, reason }),
     produced: ending.produced ?? [],
     exit_code: ending.exitCode,
-    ...costOf(amountOf(stated?.costUsd), tokens, input.price),
+    ...costOf(amountOf(stated?.costUsd), countsOf(usage), input.price),
     ...optional("turns", amountOf(stated?.turns)),
     ...optional("tokens", tokens),
     wall_ms: wallMs,
@@ -38,12 +39,20 @@ export function cellResultOf(input: CellResultInput): CellResult {
   };
 }
 
-/** The cost the CLI stated, else what its tokens cost at the agent file's price. */
-function costOf(stated: number | undefined, tokens: Tokens | undefined, price: ModelPrice | undefined): Pick<CellResult, "cost_usd" | "cost_source"> {
+/** The cost the CLI stated, else what its counts cost at the agent file's price, worked out as the floor prices a visit (apps/api/src/engine/pricing.ts). */
+function costOf(stated: number | undefined, counts: TokenCounts | undefined, price: ModelPrice | undefined): Pick<CellResult, "cost_usd" | "cost_source"> {
   if (stated !== undefined) return { cost_usd: stated };
-  if (!tokens || !price) return {};
+  if (!counts || !price) return {};
 
-  return { cost_usd: roundedUsd(costOfTokens(price, { input_tokens: tokens.input, output_tokens: tokens.output })), cost_source: "prices" };
+  return { cost_usd: roundedUsd(costOfTokens(price, counts)), cost_source: "prices" };
+}
+
+/** The usage's counts as the CLI named them, when it counted both input and output. */
+function countsOf(usage: unknown): TokenCounts | undefined {
+  const entries = Object.entries((usage ?? {}) as Record<string, unknown>).filter((entry): entry is [string, number] => amountOf(entry[1]) !== undefined);
+  const counts = Object.fromEntries(entries);
+
+  return "input_tokens" in counts && "output_tokens" in counts ? counts : undefined;
 }
 
 /** Why the cell is an error, or undefined when the agent finished and stated an outcome. */

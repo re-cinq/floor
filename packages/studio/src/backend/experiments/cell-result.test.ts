@@ -89,6 +89,12 @@ describe("cellResultOf pricing a cell from the agent file's prices", () => {
     expect(priced({ price, lines })).toEqual({ costUsd: 0.13, costSource: undefined });
   });
 
+  it("prices 1000 fresh input and 1000000 cache-read tokens at 2 and 0.5 per million as 0.502, as the floor does", () => {
+    const lines = [stated({ usage: { input_tokens: 1000, cache_read_input_tokens: 1_000_000, output_tokens: 0 } })];
+
+    expect(priced({ price: { ...price, cacheReadPerMillion: 0.5 }, lines })).toEqual({ costUsd: 0.502, costSource: "prices" });
+  });
+
   it("leaves the cost out when no tokens were counted", () => {
     expect(priced({ price, lines: [stated({})] })).toEqual({ costUsd: undefined, costSource: undefined });
   });

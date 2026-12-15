@@ -67,6 +67,8 @@ Studio clones `~/sample-subject` at `<start-sha>` outside the collection per cel
 
 ## 5. Read the report and export the PDF
 
+Codex reports no cost: its models show `unpriced` until the agent file lists them under `prices`.
+
 Open **Results**. **Ranking** orders the models by weighted score (quality `6`, cost `2`, time `2` by default), with cells, worked share, judge mean, median cost and time (`p25–p75` below), and cost per working result. Five charts follow — **Quality against cost**, **Quality against time**, **Score by part**, **Spread across replicates**, and **Results per task** — above the cells table (click a task id for judge grades and rationale).
 
 Press **Export PDF** beside **Version** to print the report with experiment metadata, weights, model and CLI fingerprints, and 12-character commit SHAs. Every field and score file is in [Experiments](/floor/reference/experiments/).
