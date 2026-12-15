@@ -184,6 +184,21 @@
 }
 
 /* A patch can be thousands of lines; it scrolls by itself, not the page. */
+/* An opened cell's diff or produced file takes the column's width and may shrink below its longest line, so a long line scrolls in its own box instead of widening the page. */
+.wide {
+  align-self: stretch;
+  min-width: 0;
+}
+
+/* A produced file is read, not patched: its long lines wrap. */
+.document {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
 .patch {
   max-width: 100%;
   max-height: 24rem;
