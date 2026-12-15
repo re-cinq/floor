@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { VisitBrief } from "@re-cinq/floor-contracts";
 import { dispatchBrief } from "@floor/agent-runner/testing";
 import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
 import type { AgentTriple } from "../domain/agent-triple.js";
@@ -16,15 +17,18 @@ function listed(given: Partial<ListedAgent> = {}): ListedAgent {
   return { name: `floor-${VISIT}`, phase: "Succeeded", createdAt: "2026-11-28T11:00:00Z", ...given };
 }
 
+async function refusedLaunch(brief: VisitBrief) {
+  const setKey = vi.fn(() => Promise.resolve());
+  const apply = vi.fn(() => Promise.resolve({ name: "x", created: true }));
+  const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets" });
+  const error = await launcher.launch(VISIT, brief).catch((failure: Error) => failure.message);
+
+  return { error, setKeys: setKey.mock.calls, applied: apply.mock.calls };
+}
+
 describe("KubeLauncher.launch", () => {
   it("rejects a brief with no settings and writes no secret key and no resource", async () => {
-    const setKey = vi.fn(() => Promise.resolve());
-    const apply = vi.fn(() => Promise.resolve({ name: "x", created: true }));
-    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets" });
-
-    const error = await launcher.launch(VISIT, { ...dispatchBrief, settings: null }).catch((failure: Error) => failure.message);
-
-    expect({ error, setKeys: setKey.mock.calls, applied: apply.mock.calls }).toEqual({
+    expect(await refusedLaunch({ ...dispatchBrief, settings: null })).toEqual({
       error: `station run "${VISIT}" dispatched an agent with no settings, so there is no image to run`,
       setKeys: [],
       applied: [],
@@ -62,13 +66,7 @@ describe("KubeLauncher.launch for a definition that names secrets", () => {
   });
 
   it("rejects a brief that names no Secret to read them from, and writes no secret key and no resource", async () => {
-    const setKey = vi.fn(() => Promise.resolve());
-    const apply = vi.fn(() => Promise.resolve({ name: "x", created: true }));
-    const launcher = new KubeLauncher({ resources: fakeResources({ apply }), secrets: fakeSecrets({ setKey }), secretName: "agent-secrets" });
-
-    const error = await launcher.launch(VISIT, { ...dispatchBrief, settings }).catch((failure: Error) => failure.message);
-
-    expect({ error, setKeys: setKey.mock.calls, applied: apply.mock.calls }).toEqual({
+    expect(await refusedLaunch({ ...dispatchBrief, settings })).toEqual({
       error: `station run "${VISIT}" names the secret "NPM_TOKEN", and its brief names no Secret of a repository to read it from`,
       setKeys: [],
       applied: [],

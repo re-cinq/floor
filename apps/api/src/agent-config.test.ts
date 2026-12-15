@@ -42,6 +42,12 @@ describe("dispatchSettings", () => {
     expect(() => dispatchSettings({ ...SETTINGS, config: { secrets: [{ name: "NPM_TOKEN" }] } })).toThrow(/secrets\.0\.ref/);
   });
 
+  it("refuses a secret that names its own Secret, the floor alone naming it", () => {
+    const secrets = [{ name: "NPM_TOKEN", ref: "npm-token", secret: "agent-secrets" }];
+
+    expect(() => dispatchSettings({ ...SETTINGS, config: { secrets } })).toThrow(/secrets\.0/);
+  });
+
   it("refuses two secrets of one name, naming the second", () => {
     const secrets = [{ name: "NPM_TOKEN", ref: "npm-token" }, { name: "NPM_TOKEN", ref: "other" }];
 

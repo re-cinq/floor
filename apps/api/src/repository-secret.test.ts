@@ -29,6 +29,10 @@ describe("repositorySecretName", () => {
     expect({ length: name.length, shape: /^agent-secrets-acme-a+-[0-9a-f]{16}$/.test(name) }).toEqual({ length: 63, shape: true });
   });
 
+  it("reads the whole of a repository named with no host or owner, shop", () => {
+    expect(repositorySecretName("shop")).toMatch(/^agent-secrets-shop-[0-9a-f]{16}$/);
+  });
+
   it("names a repository of dots and underscores alone by its hash, with nothing readable to add", () => {
     expect(repositorySecretName("github.com/_/._")).toMatch(/^agent-secrets-[0-9a-f]{16}$/);
   });
