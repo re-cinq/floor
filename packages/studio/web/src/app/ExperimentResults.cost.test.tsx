@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExperimentResults as Results } from "@protocol";
 import { collectionView } from "../../../src/backend/collection-view";
@@ -14,18 +15,19 @@ const CELL = { task: "t-1", arm: "claude-haiku-5-5", replicate: 1, state: "done"
 
 afterEach(() => window.history.replaceState(null, "", "#"));
 
-async function tablesFor(cost: number, judgeCost = 0) {
+async function tablesFor(cost: number, judgeCost = 0, judge?: NonNullable<Results["cells"][number]["judge"]>) {
   const results: Results = {
     current: "v1",
     shown: "v1",
     versions: [{ version: "v1", cells: 1, latest_at: "2026-12-12T00:00:00.000Z" }],
-    cells: [{ ...CELL, cost_usd: cost }],
+    cells: [{ ...CELL, cost_usd: cost, ...(judge && { judge }) }],
     judge_cost_usd: judgeCost,
     summary: { version: "v1", weights: { quality: 6, cost: 2, time: 2 }, judge_cost_usd: judgeCost, arms: [{ ...ARM, cost_usd: spread(cost), cost_per_working_usd: cost }] },
   };
   const studio = Object.assign(new StudioConnection({ socket: "ws://unused", token: "unused" }), {
     experimentResults: () => Promise.resolve(results),
     readExperiment: () => Promise.resolve({ experiment: { station: "draft", tasks: [{ id: "t-1" }] } }),
+    experimentProduced: () => Promise.resolve({ files: [] }),
   });
   render(<ExperimentResults studio={studio} experimentId="alpha" stamp={{ collection: COLLECTION, saves: 0, cells: undefined }} />);
   const tables = await screen.findAllByRole("table");
@@ -53,5 +55,14 @@ describe("ExperimentResults judge cost", () => {
     await tablesFor(0.1328, 0.0021);
 
     expect(screen.getByText("Judge cost: $0.0021").textContent).toEqual("Judge cost: $0.0021");
+  });
+});
+
+describe("ExperimentResults opened cell judge cost", () => {
+  it("prints the opened cell's judge cost of 0.0012 as Judge cost: $0.0012", async () => {
+    await tablesFor(0.1328, 0, { model: "claude-sonnet-5-5", correctness: 4, completeness: 4, rationale: "Clear.", cost_usd: 0.0012 });
+    await userEvent.click(screen.getByRole("button", { name: "t-1" }));
+
+    expect((await screen.findByText("Judge cost: $0.0012")).textContent).toEqual("Judge cost: $0.0012");
   });
 });
