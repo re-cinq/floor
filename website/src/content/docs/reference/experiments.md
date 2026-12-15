@@ -6,7 +6,7 @@ sidebar:
   order: 8
 ---
 
-An experiment in [Studio](/floor/reference/studio/) runs one agent or service station across tasks, models, and replicates against a pinned git repository, scores each cell, and ranks the models by quality, cost, and time. For a walkthrough, see [Compare models on a station](/floor/tutorials/compare-models-on-a-station/); for the design and test links, see [`docs/experiments.md`](https://github.com/re-cinq/floor/blob/main/docs/experiments.md).
+An experiment in [Studio](/floor/reference/studio/) runs one agent station across tasks, models, and replicates against a pinned git repository, scores each cell, and ranks the models by quality, cost, and time. For a walkthrough, see [Compare models on a station](/floor/tutorials/compare-models-on-a-station/); for the design and test links, see [`docs/experiments.md`](https://github.com/re-cinq/floor/blob/main/docs/experiments.md).
 
 ## The `experiment.json` file
 
@@ -43,7 +43,7 @@ Studio stores each experiment at `experiments/<id>/experiment.json` in the colle
 }
 ```
 
-Unknown keys are refused anywhere in `experiment.json`. Creating an experiment in Studio seeds `runs_on: "local"`, `replicates: 1`, `parallel: 1`, and `budget_usd: 0` (set `budget_usd` above `0` before pressing **Start**).
+Unknown keys are refused on every structured object in `experiment.json` (except inside `tasks[].needs.<name>`). Creating an experiment in Studio seeds `runs_on: "local"`, `replicates: 1`, `parallel: 1`, and `budget_usd: 0` (set `budget_usd` above `0` before pressing **Start**).
 
 | Field | Default | Meaning |
 | --- | --- | --- |
