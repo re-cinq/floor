@@ -58,6 +58,7 @@ async function applyMigration(client: postgres.PoolClient, dir: string, file: st
 
   try {
     await client.query("begin");
+    await client.query("set local statement_timeout = 0");
     await client.query(sql);
     await client.query(`insert into schema_migrations (name) values ($1)`, [file]);
     await client.query("commit");

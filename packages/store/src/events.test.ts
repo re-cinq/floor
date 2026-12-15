@@ -396,3 +396,16 @@ describeOnEachStore("EventStore.listByRun", ({ events: store }) => {
     });
   });
 });
+
+describeOnEachStore("EventStore.claimedDispatchTags", ({ events: store }) => {
+  it("returns null for a claimed dispatch of the same visit id on another run", async () => {
+    const visitId = "visit-1";
+    const otherRunId = fakeRunId();
+    await store().enqueue({ name: "station_run.dispatch", payload: { visitId }, runId: otherRunId, tags: ["kind:agent"] });
+    await store().claim({ names: ["station_run.dispatch"], tags: ["kind:agent"], limit: 1, claimedBy: "worker-1" });
+
+    const tags = await store().claimedDispatchTags({ id: visitId, runId: fakeRunId() });
+
+    expect(tags).toBeNull();
+  });
+});
