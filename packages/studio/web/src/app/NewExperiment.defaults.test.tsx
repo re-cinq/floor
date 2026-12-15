@@ -19,14 +19,17 @@ describe("NewExperiment defaults", () => {
     }) as never;
     const collection = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
 
-    const created = Promise.withResolvers<string>();
+    let resolveCreated: (id: string) => void = () => undefined;
+    const created = new Promise<string>((resolve) => {
+      resolveCreated = resolve;
+    });
 
-    render(<NewExperiment studio={studio} collection={collection} onCreated={created.resolve} />);
+    render(<NewExperiment studio={studio} collection={collection} onCreated={resolveCreated} />);
     await userEvent.click(screen.getByRole("button", { name: "New experiment" }));
     await userEvent.type(screen.getByLabelText("Experiment id"), "alpha");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
-    await created.promise;
+    await created;
     const [{ nodes }] = collection.lines;
     const firstAgent = nodes.find((node) => node.kind === "agent")?.id;
     expect({ station: sent[0]?.station, hasJudge: "judge" in (sent[0] ?? {}) }).toEqual({ station: firstAgent, hasJudge: false });
