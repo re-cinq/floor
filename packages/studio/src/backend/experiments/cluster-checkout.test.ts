@@ -24,11 +24,13 @@ describe("fetchPushedBranchOf", () => {
     expect({
       ...found,
       head: gitIn(fetchedInput.checkout, ["rev-parse", "HEAD"]),
+      headRef: gitIn(fetchedInput.checkout, ["rev-parse", "--abbrev-ref", "HEAD"]),
       app: readFileSync(join(fetchedInput.checkout, "app.txt"), "utf8"),
     }).toEqual({
       missing: { kind: "missing" },
       fetched: { kind: "fetched" },
       head: pushed,
+      headRef: "HEAD",
       app: "fixed",
       unrelated: { kind: "not-descended" },
       failed: { kind: "failed", message: expect.stringContaining("gone") },
