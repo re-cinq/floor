@@ -3,6 +3,7 @@
 import { nextAttempt } from "./event-retry.js";
 import { toJsonForm } from "./json-form.js";
 import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
+import type { Visit } from "./types.js";
 
 export interface MemoryEventState {
   events: FloorEvent[];
@@ -109,8 +110,8 @@ function isOfVisit(event: FloorEvent, visitId: string | undefined): boolean {
 export class MemoryEventStore implements EventQueue {
   constructor(private readonly deps: MemoryEventStoreDeps) {}
 
-  async claimedDispatchTags(visitId: string): Promise<string[] | null> {
-    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && isOfVisit(event, visitId) && (event.claimedAt !== null || event.ackedAt !== null));
+  async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
+    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && event.runId === visit.runId && isOfVisit(event, visit.id) && (event.claimedAt !== null || event.ackedAt !== null));
 
     return claimed ? [...claimed.tags] : null;
   }

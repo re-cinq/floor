@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { addCondition } from "./rows.js";
 import { nextAttempt } from "./event-retry.js";
 import { reapSettledRunEvents } from "./events-retention.js";
+import type { Visit } from "./types.js";
 
 export interface EnqueueInput {
   name: string;
@@ -58,7 +59,7 @@ export interface EventQueue {
   unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
   dropByName(name: string): Promise<void>;
   pendingByName(name: string): Promise<FloorEvent | null>;
-  claimedDispatchTags(visitId: string): Promise<string[] | null>;
+  claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null>;
   deferPendingAgentDispatches(heldUntil: Date): Promise<void>;
   claimableCount(): Promise<number>;
   deadCount(): Promise<number>;
@@ -233,12 +234,12 @@ export class EventStore implements EventQueue {
   }
 
   /** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. */
-  async claimedDispatchTags(visitId: string): Promise<string[] | null> {
+  async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
     const { rows } = await this.deps.connection.query(
       `select tags from events
-       where name = 'station_run.dispatch' and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null)
+       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null)
        limit 1`,
-      [visitId],
+      [visit.id, visit.runId],
     );
 
     return rows[0] ? (rows[0].tags as string[]) : null;
