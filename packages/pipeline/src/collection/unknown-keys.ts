@@ -13,9 +13,23 @@ interface CheckedBody {
 }
 
 export function unknownKeys(pipeline: Pipeline): PipelineProblem[] {
-  return checkedBodies(pipeline)
-    .flatMap(unknownKeysIn)
-    .map(({ path, key }) => ({ line: pipeline.line?.id ?? "", rule: "unknown-key" as const, detail: `${path}: unknown key "${key}"` }));
+  const line = pipeline.line?.id ?? "";
+  const bodies = checkedBodies(pipeline);
+
+  return [
+    ...bodies.flatMap(unknownKeysIn).map(({ path, key }) => ({ line, rule: "unknown-key" as const, detail: `${path}: unknown key "${key}"` })),
+    ...bodies.flatMap(wrongTypesIn).map(({ path, message }) => ({ line, rule: "unknown-key" as const, detail: `${path}: ${message}` })),
+  ];
+}
+
+/** A field of the wrong type, such as `park: "yes"` on an edge, named by its path. */
+function wrongTypesIn({ place, schema, body }: CheckedBody): { path: string; message: string }[] {
+  const { error } = schema.safeParse(body);
+  const issues = error?.issues ?? [];
+
+  return issues
+    .filter((issue) => issue.code === "invalid_type" && !issue.message.endsWith("received undefined"))
+    .map((issue) => ({ path: `${place}${fieldPath(issue.path)}`, message: issue.message }));
 }
 
 function checkedBodies(pipeline: Pipeline): CheckedBody[] {

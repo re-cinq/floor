@@ -3,6 +3,7 @@
 import { costSeries, missingCostByLine, type CostSeriesRow, type MissingCostCount } from "./costs.js";
 import { pipelineVersionSql } from "./pipeline-version.js";
 import { HUMAN_VERDICT_LABELS, HUMAN_VERDICTS, HUMAN_WAIT_BOUNDS, HUMAN_WAIT_LABELS, HUMAN_WAITS, STATION_KIND_BY_HASH } from "./metrics-human-sql.js";
+import { PARK_LABELS, PARKS } from "./metrics-parks-sql.js";
 import type { Queryable } from "./rows.js";
 
 export type MetricLabels = Record<string, string>;
@@ -47,6 +48,7 @@ export interface RunMetrics {
   visitModelEscalations: CountSeries[];
   humanWaits: HistogramSeries[];
   humanVerdicts: CountSeries[];
+  parks: CountSeries[];
   claimLatencies: HistogramSeries[];
   costs: CostSeriesRow[];
   missingCost: MissingCostCount[];
@@ -94,7 +96,7 @@ async function countSnapshot(client: Queryable, now: Date): Promise<CountSnapsho
 type SeriesSnapshot = Omit<RunMetrics, keyof CountSnapshot>;
 
 async function seriesSnapshot(client: Queryable, now: Date): Promise<SeriesSnapshot> {
-  const [runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, humanWaits, humanVerdicts, claimLatencies, costs, missingCost] = await Promise.all([
+  const [runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, humanWaits, humanVerdicts, parks, claimLatencies, costs, missingCost] = await Promise.all([
     countSeries(client, `select line_id, coalesce(repo, '') as repo, count(*)::text as count from assembly_runs group by line_id, repo order by line_id collate "C", repo collate "C"`, ["line_id", "repo"]),
     countSeries(client, `select ${SETTLED_RUN_LABELS.join(", ")}, count(*)::text as count from (select line_id, ${pipelineVersionSql("line_hash")}, outcome from assembly_runs where outcome is not null) settled group by ${SETTLED_RUN_LABELS.join(", ")} order by ${byCodePoint(SETTLED_RUN_LABELS)}`, SETTLED_RUN_LABELS),
     countSeries(client, visitCounts(STARTED_LABELS, ""), STARTED_LABELS),
@@ -107,12 +109,13 @@ async function seriesSnapshot(client: Queryable, now: Date): Promise<SeriesSnaps
     countSeries(client, MODEL_ESCALATIONS, ESCALATION_LABELS),
     histogram(client, HUMAN_WAITS, HUMAN_WAIT_LABELS, HUMAN_WAIT_BOUNDS),
     countSeries(client, HUMAN_VERDICTS, HUMAN_VERDICT_LABELS),
+    countSeries(client, PARKS, PARK_LABELS),
     histogram(client, { sql: ACKED_EVENTS, params: [new Date(now.getTime() - CLAIM_WINDOW_MS)] }, [], CLAIM_LATENCY_BOUNDS),
     costSeries(client),
     missingCostByLine(client),
   ]);
 
-  return { runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, humanWaits, humanVerdicts, claimLatencies, costs, missingCost };
+  return { runsStarted, runsSettledByLine, visitsStarted, visitsFinished, runDurations, visitDurations, visitRetries, loopBacks, loopLimitHits, visitModelEscalations, humanWaits, humanVerdicts, parks, claimLatencies, costs, missingCost };
 }
 
 /** Settled runs are told apart by line, the version of the line they started under, and outcome. */

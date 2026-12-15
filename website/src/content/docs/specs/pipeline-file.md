@@ -129,6 +129,7 @@ An entry of `reports`:
 | `on` | string | yes | The outcome that takes this edge, or `always` for any outcome. An edge on the exact outcome wins over `always`. |
 | `iteration_max` | integer above 0 | no | How many times one run may take this edge. A run that needs it once more halts. |
 | `unattended_max` | integer above 0 | no | How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more halts. |
+| `park` | boolean | no | This edge stops the run for a person: a run that takes it counts as parked under `floor_parks_total`, with the outcome as the reason. |
 
 <!-- /generated -->
 

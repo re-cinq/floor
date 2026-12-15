@@ -12,6 +12,7 @@ import type { DefinitionCatalog } from "./definitions.js";
 import type { EventQueue } from "./events.js";
 import { appendToJournal, type EnteredListener, type JournalEvent, type MemoryJournalState } from "./memory-journal-feed.js";
 import { MemoryRunLock } from "./memory-run-lock.js";
+import { parkSeries } from "./memory-park-metrics.js";
 import { stationKindsOfVisits } from "./memory-station-kinds.js";
 import { findRun, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
@@ -320,6 +321,7 @@ export class MemoryRunStore implements RunStore {
       ...counts,
       runDurations: runDurations(runs),
       visitDurations: visitDurations(runs, state.visits),
+      parks: await parkSeries(definitions, runs, state.visits),
       humanWaits: humanWaits({ runs, visits: state.visits, stationKinds }),
       claimLatencies: claimLatencies(this.deps.eventState.events, now),
       costs: costSeriesOf(costScene),
