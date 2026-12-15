@@ -20,7 +20,7 @@ export default function CellDiff({ studio, experimentId, cell }: { studio: Studi
   }, [studio, experimentId, task, arm, replicate]);
 
   return patch === undefined ? null : (
-    <section aria-label="Diff">
+    <section aria-label="Diff" className={styles.wide}>
       <h3>Diff</h3>
       <pre className={styles.patch}>{patch || "No changes"}</pre>
     </section>

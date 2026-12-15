@@ -23,7 +23,7 @@ export default function CellProduced({ studio, experimentId, cell }: { studio: S
   if (files.length === 0) return null;
 
   return (
-    <section aria-label="Produced">
+    <section aria-label="Produced" className={styles.wide}>
       <h3>Produced</h3>
       {files.map((file) => <ProducedFile key={file.path} file={file} />)}
     </section>
@@ -36,7 +36,7 @@ function ProducedFile({ file: { path, found, size, text } }: { file: CellProduce
   return (
     <figure>
       <figcaption>{path}</figcaption>
-      <pre className={styles.patch}>{text}</pre>
+      <pre className={styles.document}>{text}</pre>
     </figure>
   );
 }
