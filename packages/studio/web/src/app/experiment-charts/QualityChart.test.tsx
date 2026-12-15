@@ -44,3 +44,13 @@ describe("QualityChart time axis", () => {
     expect({ distinct: new Set(labels).size === labels.length, seconds: labels.every((label) => label.endsWith(" s")), caption: container.textContent.includes("Median time per cell (seconds)") }).toEqual({ distinct: true, seconds: true, caption: true });
   });
 });
+
+describe("QualityChart axis title", () => {
+  it("puts Quality at least 11 px above the tick 1, so the two never touch", () => {
+    const { container } = render(<QualityChart arms={[arm("a", 0.1)]} colours={{}} axis="cost" />);
+    const texts = Array.from(container.querySelectorAll("text"));
+    const yOf = (label: string) => Number(texts.find((text) => text.textContent === label)?.getAttribute("y"));
+
+    expect(yOf("1") - yOf("Quality") >= 11).toEqual(true);
+  });
+});

@@ -5,7 +5,8 @@ import { formatTime, timeUnitOf, type TimeUnit } from "./time-axis";
 
 const WIDTH = 480;
 const HEIGHT = 280;
-const MARGIN = { left: 56, right: 120, top: 12, bottom: 44 };
+const MARGIN = { left: 56, right: 120, top: 28, bottom: 44 };
+const TITLE_RISE = 14;
 const RADIUS = 5;
 const LABEL_GAP = 14;
 const TICK_COUNT = 5;
@@ -70,7 +71,7 @@ function Plot({ points, colours, axis, copy }: { points: Point[]; colours: Recor
         <text key={tick} x={MARGIN.left - AXIS_LABEL_OFFSET} y={vertical(tick)} textAnchor="end" dominantBaseline="middle" fontSize="10" fill="currentColor">{tick}</text>
       ))}
       <text x={(MARGIN.left + WIDTH - MARGIN.right) / HALF} y={HEIGHT - AXIS_LABEL_OFFSET / HALF} textAnchor="middle" fontSize="11" fill="currentColor">{copy.xLabel}</text>
-      <text x={AXIS_LABEL_OFFSET} y={MARGIN.top} fontSize="11" fill="currentColor">Quality</text>
+      <text x={AXIS_LABEL_OFFSET} y={MARGIN.top - TITLE_RISE} fontSize="11" fill="currentColor">Quality</text>
       {points.map((point, index) => (
         <g key={point.arm}>
           <title>{`${point.arm}: quality ${point.quality.toFixed(2)}, ${copy.format(point.value)}`}</title>
