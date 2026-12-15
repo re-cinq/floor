@@ -1,7 +1,7 @@
 ---
 title: The floor-studio command
 description: A local page that draws a collection's assembly lines, runs one agent station on your machine, and tests a whole line locally.
-wordBudget: 415
+wordBudget: 440
 sidebar:
   order: 4
 ---
@@ -38,6 +38,8 @@ Exit codes: 0 on `--help`, 1 for a missing directory, 2 for a bad argument.
 The Run tab takes each need, a folder, a permission (`acceptEdits` or `bypass`) and optional Model and Effort (`low`, `medium`, `high`) overrides; the agent file stays untouched. Preview shows the prompt, command and blockers. The transcript streams live and ends with outcome, produces and lit edge.
 
 Runs and typed needs live in `.floor-studio/`, ignored by git.
+
+To compare models across tasks and replicates on one station, see [Experiments](/floor/reference/experiments/) and [Compare models on a station](/floor/tutorials/compare-models-on-a-station/).
 
 ## Testing a whole line
 
