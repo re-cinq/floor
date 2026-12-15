@@ -5,9 +5,10 @@ import { cellsOf, summaryOf, type Experiment } from "@re-cinq/floor-pipeline";
 import { cellResultSchema, type CellResult, type ExperimentResults, type Request, type Summary } from "../protocol.js";
 import { cellFolderOf } from "./experiment-cell-folder.js";
 import { readStoredExperiment } from "./experiment-file.js";
-import { parsedExperiment } from "./experiment-problems.js";
+import { isRemoteRepo, parsedExperiment } from "./experiment-problems.js";
 import { cellCheckoutFolderOf } from "./experiments/cell-checkout.js";
 import { scoreCellLater } from "./experiments/score-cell.js";
+import { scoreClusterCellLater } from "./experiments/cluster-run.js";
 import { judgeLater } from "./experiment-judge-request.js";
 import { experimentPlaceOf, scoreInputOf, type ExperimentPlace } from "./experiments/experiment-place.js";
 import { storedJudgeOf } from "./experiments/judge-cell.js";
@@ -86,19 +87,33 @@ function scoreLeftOvers(context: StudioContext, experiment: Experiment, { versio
     scoreLater(cell, { ...place, resultFolder }, (score) => push({ ...cell, ...score }));
     rescoreLater(cell, { ...place, resultFolder }, () => push({ ...cell, ...storedAcceptanceScoreOf(resultFolder), ...storedChecksOf(resultFolder) }));
     judgeLater(context, { experiment, cell, version }, push);
+    scoreBranchLater(context, { experiment, version, cell }, push);
   }
 }
 
-/** Queues the scorers again for a done cell of a subject with checks whose `checks.json` is missing while its checkout is still there. */
+/** Fetches and scores again the branch of a cluster cell whose fetch failed, only from a repository experiment.run_cell would accept: the file may have changed since the cell ran. */
+function scoreBranchLater(context: StudioContext, { experiment, version, cell }: { experiment: Experiment; version: string; cell: CellResult }, push: (cell: CellResult) => void): void {
+  const task = experiment.tasks.find(({ id }) => id === cell.task);
+
+  if (task === undefined || !isRemoteRepo(experiment.subject.repo)) return;
+  scoreClusterCellLater(context, { experiment, version, task, arm: cell.arm, replicate: cell.replicate }, cell, push);
+}
+
+/** Queues the scorers again for a done cell of a local experiment (a cluster cell is scored from its branch, by `scoreClusterCellLater`) of a subject with checks whose `checks.json` is missing while its checkout is still there. */
 function rescoreLater(cell: CellResult, place: ExperimentPlace & { version: string; resultFolder: string }, onScored: () => void): void {
   const { experiment, root, version, resultFolder } = place;
   const task = experiment.tasks.find(({ id }) => id === cell.task);
   const checkout = cellCheckoutFolderOf({ root, experiment: experiment.id, version, task: cell.task, arm: cell.arm, replicate: cell.replicate });
+
+  if (task === undefined || !isLocalDoneLackingChecks(cell, { experiment, resultFolder, checkout })) return;
+  scoreCellLater(scoreInputOf(place, { task, checkout, resultFolder }), onScored);
+}
+
+function isLocalDoneLackingChecks(cell: CellResult, { experiment, resultFolder, checkout }: { experiment: Experiment; resultFolder: string; checkout: string }): boolean {
   const { checks } = experiment.subject;
   const lacksChecks = checks.length > 0 && !existsSync(join(resultFolder, "checks.json")) && existsSync(checkout);
 
-  if (cell.state !== "done" || task === undefined || !lacksChecks) return;
-  scoreCellLater(scoreInputOf(place, { task, checkout, resultFolder }), onScored);
+  return experiment.runs_on === "local" && cell.state === "done" && lacksChecks;
 }
 
 type StoredVersion = { version: string; found: CellResult[] };

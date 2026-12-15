@@ -251,6 +251,7 @@ export const cellResultSchema = z.strictObject({
   reference: z.strictObject({ files: z.array(z.string()), additions: z.number(), deletions: z.number(), reference_files: z.array(z.string()), jaccard_files: z.number() }).optional(),
   outcome_matches: z.boolean().optional(),
   score_error: z.string().optional(),
+  cleanup_error: z.string().optional(),
   tokens: z.strictObject({ input: z.number(), output: z.number() }).optional(),
   wall_ms: z.number(),
   started_at: z.string(),

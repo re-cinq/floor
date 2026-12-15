@@ -64,6 +64,23 @@ describe("ExperimentResults", () => {
     });
   });
 
+  it("says in Outcome that the remote branch of a scored cluster cell could not be deleted", async () => {
+    render(
+      resultsOn(
+        studioOf({
+          experimentResults: () => Promise.resolve({ ...OLDER, cells: [{ ...CELL, replicate: 1, state: "done", outcome: "success", cleanup_error: "remote refused" }] }),
+          readExperiment: () => Promise.resolve({ experiment: { station: "draft" } }),
+        }),
+      ),
+    );
+    const cellsTable = (await screen.findAllByRole("table")).at(-1) as HTMLElement;
+    const row = within(cellsTable).getAllByRole("row").at(1) as HTMLElement;
+
+    const cells = within(row).getAllByRole("cell");
+
+    expect(cells.at(3)?.textContent).toBe("success, branch not deleted: remote refused");
+  });
+
   it("says in Files and Acceptance why a cell could not be scored, and in Outcome why a cell ended in an error", async () => {
     render(
       resultsOn(
