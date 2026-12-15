@@ -79,7 +79,7 @@ function ExperimentScreen({ connection, collection, experimentId, openedTab, onD
 
   return (
     <section className={experimentStyles.experiment}>
-      <h2>{experimentId}</h2>
+      <h2 className={experimentStyles.title}>{experimentId}</h2>
       <div hidden={duplicating}>
         <ExperimentTabs key={`edit-${experimentId}`} studio={connection} collection={collection} experimentId={experimentId} tabChoice={tabChoice} />
       </div>
