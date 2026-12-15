@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import type { ClusterListing, CollectionView, LineView } from "@protocol";
 import styles from "./experiment.module.css";
 import fieldStyles from "./labelled-field.module.css";
+import JsonEditor from "./JsonEditor";
 import ModelPicker from "./ModelPicker";
 import SaveButton from "./SaveButton";
 import { agentModelOf, useExperimentEdit, type RunsOn } from "./use-experiment-edit";
@@ -22,6 +23,7 @@ export default function ExperimentEditor({ collection, edit }: { collection: Col
         rows={rows} clis={clis} refusal={refusal} added={added} arms={arms} agentModel={agentModelOf(collection, line, station)} onArms={edit.setArms} onAdd={(model) => edit.setAdded([...added, model])} onRefresh={edit.refresh}
         summary={cellsOf(experiment, arms.length)}
       />
+      <JsonEditor label="Experiment JSON" value={edit.json} onChange={edit.setJson} />
       <ProblemList problems={problems} />
       <SaveButton label="Save" disabled={!dirty} primary onSave={edit.save} />
     </div>

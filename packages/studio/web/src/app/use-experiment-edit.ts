@@ -9,10 +9,8 @@ export type RunsOn = "local" | { floor: string; cluster: string };
 
 /** The edits of one experiment: Line, Station and the ticked arms, with what was last saved so unsaved edits show. */
 export function useExperimentEdit(studio: StudioConnection, collection: CollectionView, experimentId: string) {
-  const [line, setLine] = useState("");
-  const [station, setStation] = useState("");
-  const [arms, setArms] = useState<Arm[]>([]);
-  const [runsOn, setRunsOn] = useState<RunsOn>("local");
+  const [doc, setDoc] = useState<Record<string, unknown>>({});
+  const [typed, setTyped] = useState<string | undefined>(undefined);
   const [savedKey, setSavedKey] = useState("");
   const [saves, setSaves] = useState(0);
 
@@ -21,27 +19,68 @@ export function useExperimentEdit(studio: StudioConnection, collection: Collecti
     const agentModel = agentModelOf(collection, String(read.line), String(read.station));
     const startArms = readArms.length === 0 && agentModel ? [{ model: agentModel }] : readArms;
 
-    setLine(String(read.line));
-    setStation(String(read.station));
-    setArms(startArms);
-    setRunsOn(runsOnOf(read.runs_on));
-    setSavedKey(JSON.stringify({ line: read.line, station: read.station, arms: readArms, runsOn: runsOnOf(read.runs_on) }));
+    setDoc({ ...read, arms: startArms });
+    setTyped(undefined);
+    setSavedKey(JSON.stringify({ ...read, arms: readArms }));
   });
-  const edited = experiment && { ...experiment, line, station, arms, runs_on: runsOn };
-  const problems = useExperimentProblems(studio, edited);
+  const line = String(doc.line ?? "");
+  const station = String(doc.station ?? "");
+  const arms = armsOf(doc.arms);
+  const runsOn = runsOnOf(doc.runs_on);
+  const patch = (fields: Record<string, unknown>) => {
+    setDoc((earlier) => ({ ...earlier, ...fields }));
+    setTyped(undefined);
+  };
+  const setLine = (value: string) => patch({ line: value });
+  const setStation = (value: string) => patch({ station: value });
+  const setArms = (value: Arm[]) => patch({ arms: value });
+  const setRunsOn = (value: RunsOn) => patch({ runs_on: value });
+
+  const json = typed ?? JSON.stringify(doc, null, 2);
+  const parseError = typed === undefined ? undefined : parseProblem(typed);
+  const setJson = (text: string) => {
+    setTyped(text);
+    const parsed = parseObject(text);
+
+    if (parsed) setDoc(parsed);
+  };
+
+  const edited = experiment && { ...doc, line, station, arms, runs_on: runsOn };
+  const schemaProblems = useExperimentProblems(studio, parseError ? undefined : edited);
+  const problems = parseError ? [parseError] : schemaProblems;
 
   const models = useModelRows(studio, runsOn);
   const { clusters } = useClusters(studio);
 
-  const dirty = edited !== undefined && JSON.stringify({ line, station, arms, runsOn }) !== savedKey;
+  const dirty = edited !== undefined && problems.length === 0 && JSON.stringify(edited) !== savedKey;
 
   const save = async () => {
-    await studio.saveExperiment(experimentId, { ...experiment, line, station, arms, runs_on: runsOn });
-    setSavedKey(JSON.stringify({ line, station, arms, runsOn }));
+    await studio.saveExperiment(experimentId, edited ?? doc);
+    setSavedKey(JSON.stringify(edited));
     setSaves((count) => count + 1);
   };
 
-  return { experiment, line, setLine, station, setStation, arms, setArms, runsOn, setRunsOn, clusters, ...models, problems, dirty, save, saves };
+  return { experiment, line, setLine, station, setStation, arms, setArms, runsOn, setRunsOn, json, setJson, clusters, ...models, problems, dirty, save, saves };
+}
+
+function parseObject(text: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+
+    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseProblem(text: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+
+    return typeof value === "object" && value !== null && !Array.isArray(value) ? undefined : "experiment.json must be a JSON object";
+  } catch (error) {
+    return `experiment.json is not valid JSON: ${(error as Error).message}`;
+  }
 }
 
 /** The models this machine can run with the CLIs found, asked again on `refresh`, the reason a listing was refused, and the names added by hand. */

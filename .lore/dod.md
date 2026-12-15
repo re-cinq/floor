@@ -23,8 +23,8 @@
 ## Facets
 
 - [x] Update `skeletonOf` in `packages/studio/web/src/app/NewExperiment.tsx` to set `station` to the first line's first agent station (`""` if none) and omit `judge`.
-- [ ] Add editable JSON state to `useExperimentEdit` (`packages/studio/web/src/app/use-experiment-edit.ts`), keeping form fields (`line`, `station`, `arms`, `runs_on`) and JSON text in sync, tracking parse errors and schema refusals so Save stays disabled when invalid, and merging form fields into parsed JSON on Save.
-- [ ] Render `JsonEditor` under the form in `ExperimentEditor.tsx` above the `Problems` list and `Save` button.
+- [x] Add editable JSON state to `useExperimentEdit` (`packages/studio/web/src/app/use-experiment-edit.ts`), keeping form fields (`line`, `station`, `arms`, `runs_on`) and JSON text in sync, tracking parse errors and schema refusals so Save stays disabled when invalid, and merging form fields into parsed JSON on Save.
+- [x] Render `JsonEditor` under the form in `ExperimentEditor.tsx` above the `Problems` list and `Save` button.
 - [ ] Document and link the Edit tab's JSON editor and New defaults in `docs/experiments.md` and `packages/studio/README.md`, and verify the tutorial `website/src/content/docs/tutorials/compare-models-on-a-station.md` matches.
 
 ## Out of scope
