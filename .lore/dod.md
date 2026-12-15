@@ -28,7 +28,7 @@
 
 ## Facets
 
-- [ ] Add `park?: boolean` to `LineEdge` (`packages/contracts/src/definitions.ts`) and `park: z.boolean().describe(...).optional()` to `lineEdgeOf` (`packages/pipeline/src/definition-schemas.ts`), keeping `shape.ts` pass-through intact.
+- [x] Add `park?: boolean` to `LineEdge` (`packages/contracts/src/definitions.ts`) and `park: z.boolean().describe(...).optional()` to `lineEdgeOf` (`packages/pipeline/src/definition-schemas.ts`), keeping `shape.ts` pass-through intact.
 - [ ] Update `floor lint` (`packages/pipeline/src/collection/unknown-keys.ts` / `lint-shape.ts` / `lint-rules.ts`) so invalid types on line schema fields like `park: "yes"` are refused and name the edge and boolean type.
 - [ ] Add the `floor_parks_total` query to `seriesSnapshot` in `packages/store/src/metrics-sql.ts` (or a sibling module) using each run's `line_hash` version and `selectEdge` matching (`on = outcome`, falling back to `always`, leaving out `cancelled` visits), plus its pure twin in `packages/store/src/memory-run-metrics.ts`, and render it as a gauge in `apps/api/src/routes/metrics.ts`.
 - [ ] Update `website/src/content/docs/reference/metrics.md`, `packages/docs-reference/src/reference.test.ts` (if edge keys assertion lists edge properties), and run `npm run docs:generate` so `website/src/content/docs/specs/pipeline-file.md` and `website/public/schemas/` stay in sync.

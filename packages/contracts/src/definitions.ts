@@ -61,6 +61,8 @@ export interface LineEdge {
   iterationMax?: number;
   /** How many times a run may take this edge without a person acting. */
   unattendedMax?: number;
+  /** This edge stops the run for a person; counted under floor_parks_total. Changes no routing. */
+  park?: boolean;
 }
 
 export interface LineBody {
