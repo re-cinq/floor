@@ -29,3 +29,15 @@ describe("experiment cell frames", () => {
     expect(serverFrameSchema.safeParse({ type: "experiment.cell", experiment_id: "e", cell: { ...cell, state: "running" } }).success).toBe(false);
   });
 });
+
+describe("experiment.produced request", () => {
+  const asked = { id: "p1", type: "experiment.produced", experiment_id: "e", task: "t-1", arm: "claude-haiku-5-5", replicate: 1 };
+
+  it("reads the cell it names", () => {
+    expect(requestSchema.parse(asked)).toEqual(asked);
+  });
+
+  it("refuses a replicate that is not a whole number", () => {
+    expect(requestSchema.safeParse({ ...asked, replicate: "1" }).success).toBe(false);
+  });
+});
