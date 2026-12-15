@@ -23,13 +23,13 @@ npx @re-cinq/floor-studio floor/examples/cookbook
 
 Pick `review-loop` in the sidebar, select the `write` node on the graph, and press **New experiment** in the Station panel. Enter `draft-models` for **Experiment id** and press **Create**.
 
-Studio writes `experiments/draft-models/experiment.json` (and `.gitignore`) and opens **Edit** with **Line** set to `review-loop`, **Station** set to `write` (human stations like `review` are disabled), and **Runs on** set to **This machine**. A new experiment seeds empty `subject.repo` and `judge.model`, so **Save** refuses until `experiment.json` is filled in.
+Studio writes `experiments/draft-models/experiment.json` (and `.gitignore`) with no `judge` and opens **Edit** with **Line** set to `review-loop`, **Station** set to `write` (human stations like `review` are disabled), and **Runs on** set to **This machine**. Because `subject.repo` starts empty, **Save** stays disabled until the experiment is valid.
 
 ## 3. Add the subject, task, and models
 
-Edit `floor/examples/cookbook/experiments/draft-models/experiment.json`. Point `subject.repo` at `~/sample-subject`, add one task at `<start-sha>` with the `topic` need `write` requires, list two `arms` and a `judge` model your CLI can run (or omit `judge` to rank on success rate alone), set `replicates` to `2`, and raise `budget_usd` above `0`:
+In **Experiment JSON** under **Models**, point `subject.repo` at `~/sample-subject`, add one task at `<start-sha>` with the `topic` need `write` requires, set `replicates` and `parallel` to `2`, raise `budget_usd` above `0`, and, if wanted, set `judge` to a model your CLI can run (omit `judge` to rank on success rate alone):
 
-```json title="experiments/draft-models/experiment.json"
+```json title="Experiment JSON"
 {
   "id": "draft-models",
   "line": "review-loop",
@@ -49,10 +49,7 @@ Edit `floor/examples/cookbook/experiments/draft-models/experiment.json`. Point `
       "expected_outcome": "success"
     }
   ],
-  "arms": [
-    { "model": "claude-sonnet-5-5" },
-    { "model": "claude-haiku-4-5" }
-  ],
+  "arms": [],
   "replicates": 2,
   "parallel": 2,
   "budget_usd": 5,
@@ -60,7 +57,7 @@ Edit `floor/examples/cookbook/experiments/draft-models/experiment.json`. Point `
 }
 ```
 
-Reload Studio so **Edit** reads `experiment.json` (`1 task × 2 models × 2 replicates = 4 cells`). You can then tick **Models** or **Add a model** on **Edit** and press **Save** without overwriting the other fields in `experiment.json`.
+Under **Models**, tick two models (`claude-sonnet-5-5` and `claude-haiku-4-5`, or **Add a model**); `arms` updates in step (`1 task × 2 models × 2 replicates = 4 cells`) and **Save** enables. Press **Save**.
 
 ## 4. Run the experiment
 

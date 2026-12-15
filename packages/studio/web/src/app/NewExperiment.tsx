@@ -61,13 +61,13 @@ function startingPointOf(studio: StudioConnection, collection: CollectionView, {
   return studio.request("experiment.read", { experiment_id: copyOf }).then((read) => (read as { experiment: Record<string, unknown> }).experiment);
 }
 
-/** The experiment a New starts from: the first line of the pack, everything else for the editor to fill. */
+/** The experiment a New starts from: the first line and its first agent station, everything else for the editor to fill. No judge: it is optional. */
 function skeletonOf(collection: CollectionView): Record<string, unknown> {
   const firstLine = collection.lines.find(Boolean);
 
   return {
     line: firstLine?.id ?? "",
-    station: "",
+    station: firstAgentStationOf(firstLine),
     runs_on: "local",
     subject: { repo: "", checks: [] },
     tasks: [],
@@ -75,6 +75,11 @@ function skeletonOf(collection: CollectionView): Record<string, unknown> {
     replicates: 1,
     parallel: 1,
     budget_usd: 0,
-    judge: { model: "" },
   };
+}
+
+function firstAgentStationOf(line: CollectionView["lines"][number] | undefined): string {
+  const nodes = line?.nodes ?? [];
+
+  return nodes.find((node) => node.kind === "agent")?.id ?? "";
 }
