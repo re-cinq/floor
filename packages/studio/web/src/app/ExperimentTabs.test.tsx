@@ -22,6 +22,7 @@ async function renderTabs(stored: CellResult[] = [], runExperimentCell: StudioCo
   studio.runExperimentCell = runExperimentCell;
   studio.experimentTranscript = () => Promise.resolve({ lines: [{ stream: "stdout", text: "Working." }] });
   studio.experimentDiff = () => Promise.resolve({ patch: "" });
+  studio.experimentProduced = () => Promise.resolve({ files: [] });
   const collection = collectionView(EXPERIMENTS_COLLECTION, { hostKeys: [], groups: [] });
   const view = render(<ExperimentTabs studio={studio} collection={collection} experimentId="alpha" />);
 
