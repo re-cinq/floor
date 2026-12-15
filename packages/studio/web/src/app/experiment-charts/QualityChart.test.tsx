@@ -45,6 +45,15 @@ describe("QualityChart time axis", () => {
   });
 });
 
+describe("QualityChart time axis in minutes", () => {
+  it("labels medians of 90 s and 150 s in min and names minutes", () => {
+    const { container } = render(<QualityChart arms={[arm("fast", 1, 90_000), arm("slow", 1, 150_000)]} colours={{}} axis="time" />);
+    const labels = Array.from(container.querySelectorAll("svg > text")).map((text) => String(text.textContent)).filter((text) => /^[\d.]+ (s|min)$/.test(text));
+
+    expect({ some: labels.length > 0, minutes: labels.every((label) => label.endsWith(" min")), caption: container.textContent.includes("Median time per cell (minutes)") }).toEqual({ some: true, minutes: true, caption: true });
+  });
+});
+
 describe("QualityChart axis title", () => {
   it("puts Quality at least 11 px above the tick 1, so the two never touch", () => {
     const { container } = render(<QualityChart arms={[arm("a", 0.1)]} colours={{}} axis="cost" />);

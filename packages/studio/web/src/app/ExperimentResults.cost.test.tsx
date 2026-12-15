@@ -14,14 +14,14 @@ const CELL = { task: "t-1", arm: "claude-haiku-5-5", replicate: 1, state: "done"
 
 afterEach(() => window.history.replaceState(null, "", "#"));
 
-async function tablesFor(cost: number) {
+async function tablesFor(cost: number, judgeCost = 0) {
   const results: Results = {
     current: "v1",
     shown: "v1",
     versions: [{ version: "v1", cells: 1, latest_at: "2026-12-12T00:00:00.000Z" }],
     cells: [{ ...CELL, cost_usd: cost }],
-    judge_cost_usd: 0,
-    summary: { version: "v1", weights: { quality: 6, cost: 2, time: 2 }, judge_cost_usd: 0, arms: [{ ...ARM, cost_usd: spread(cost), cost_per_working_usd: cost }] },
+    judge_cost_usd: judgeCost,
+    summary: { version: "v1", weights: { quality: 6, cost: 2, time: 2 }, judge_cost_usd: judgeCost, arms: [{ ...ARM, cost_usd: spread(cost), cost_per_working_usd: cost }] },
   };
   const studio = Object.assign(new StudioConnection({ socket: "ws://unused", token: "unused" }), {
     experimentResults: () => Promise.resolve(results),
@@ -45,5 +45,13 @@ describe("ExperimentResults costs", () => {
     const printed = await tablesFor(cost);
 
     expect({ rankingCost: printed.rankingCost, perWorking: printed.perWorking, inCells: printed.cellsRow.includes(`${formatted}1.0s`) }).toEqual({ rankingCost, perWorking: formatted, inCells: true });
+  });
+});
+
+describe("ExperimentResults judge cost", () => {
+  it("prints a judge cost of 0.0021 as Judge cost: $0.0021", async () => {
+    await tablesFor(0.1328, 0.0021);
+
+    expect(screen.getByText("Judge cost: $0.0021").textContent).toEqual("Judge cost: $0.0021");
   });
 });
