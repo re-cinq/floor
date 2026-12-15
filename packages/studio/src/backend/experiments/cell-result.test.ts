@@ -95,6 +95,12 @@ describe("cellResultOf pricing a cell from the agent file's prices", () => {
     expect(priced({ price: { ...price, cacheReadPerMillion: 0.5 }, lines })).toEqual({ costUsd: 0.502, costSource: "prices" });
   });
 
+  it("prices 1000000 cache-write tokens at 3 per million as 3, as the floor does", () => {
+    const lines = [stated({ usage: { input_tokens: 0, cache_creation_input_tokens: 1_000_000, output_tokens: 0 } })];
+
+    expect(priced({ price: { ...price, cacheWritePerMillion: 3 }, lines })).toEqual({ costUsd: 3, costSource: "prices" });
+  });
+
   it("leaves the cost out when no tokens were counted", () => {
     expect(priced({ price, lines: [stated({})] })).toEqual({ costUsd: undefined, costSource: undefined });
   });
