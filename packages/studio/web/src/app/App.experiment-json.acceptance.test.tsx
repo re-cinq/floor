@@ -166,6 +166,35 @@ describe("App experiment New defaults and Edit JSON", () => {
       schemaState: { saveEnabled: false, text: expect.stringContaining("judge.model"), unchanged: true },
     });
   });
+
+  it.each([
+    { kind: "JSON that does not parse", typed: "{ not valid json", problem: /not valid JSON/ },
+    { kind: "JSON that is not an object", typed: "[1, 2]", problem: /must be a JSON object/ },
+  ])("keeps Save disabled and writes nothing when $kind is typed after an unsaved valid edit", async ({ typed, problem }) => {
+    const dir = collectionOnDisk(TWO_LINE_COLLECTION);
+
+    scratches.push(dir);
+    const { repoPath, commitSha } = createGitSubjectRepo();
+    const experimentFile = writeExperimentFile(dir, {
+      id: "alpha-exp",
+      line: "alpha",
+      station: "draft",
+      repoPath,
+      commitSha,
+      tasks: [{ id: "t-1", startSha: commitSha, needs: { ticket: { value: "Solve 1" } } }],
+      arms: [{ model: "claude-sonnet-5-5" }],
+    });
+
+    await openPage(TWO_LINE_COLLECTION, { dir, runEnv: claudeEnv() });
+    await userEvent.click(await screen.findByText("alpha-exp"));
+
+    expect(await probeTypedAfterValidEdit(experimentFile, typed)).toEqual({
+      saveEnabledAfterValidEdit: true,
+      saveEnabled: false,
+      text: expect.stringMatching(problem),
+      unchanged: true,
+    });
+  });
 });
 
 function claudeEnv(): Record<string, string> {
@@ -282,6 +311,24 @@ async function probeInvalidJsonStates(experimentFile: string) {
   const schemaState = { saveEnabled: !saveButton.disabled, text: screen.getByRole("list", { name: "Problems" }).textContent, unchanged: readFileSync(experimentFile, "utf8") === before };
 
   return { parseState, schemaState };
+}
+
+async function probeTypedAfterValidEdit(experimentFile: string, typed: string) {
+  const jsonEditor = (await screen.findByRole("textbox", { name: /json/i })) as HTMLTextAreaElement;
+  const saveButton = screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement;
+  const valid = JSON.parse(jsonEditor.value) as Record<string, unknown>;
+
+  setJson(jsonEditor, { ...valid, judge: { model: "claude-opus-5-5" } });
+  await waitForSaveEnabled(saveButton);
+  const saveEnabledAfterValidEdit = !saveButton.disabled;
+  const before = readFileSync(experimentFile, "utf8");
+
+  setJson(jsonEditor, typed);
+  const problems = await screen.findByRole("list", { name: "Problems" });
+
+  if (!saveButton.disabled) await userEvent.click(saveButton);
+
+  return { saveEnabledAfterValidEdit, saveEnabled: !saveButton.disabled, text: problems.textContent, unchanged: readFileSync(experimentFile, "utf8") === before };
 }
 
 async function saveWhenReady(saveButton: HTMLButtonElement): Promise<void> {
