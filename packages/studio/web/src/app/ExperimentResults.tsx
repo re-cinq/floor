@@ -193,10 +193,10 @@ function CellsTable({ cells, expected, studio, experimentId, onJudged }: TablePr
 /** What the opened cell came to beyond its row: the judge's verdict and the files its station produced. */
 function OpenedCell({ cell, studio, experimentId, onJudged }: { cell: CellResult; studio: StudioConnection; experimentId: string; onJudged: () => void }) {
   return (
-    <>
+    <div className={styles.openedCell}>
       <JudgeDetail cell={cell} studio={studio} experimentId={experimentId} onJudged={onJudged} />
       <CellProduced studio={studio} experimentId={experimentId} cell={cell} />
-    </>
+    </div>
   );
 }
 

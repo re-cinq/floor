@@ -122,7 +122,7 @@ function openedCellStudio() {
   const results = resultsOf([{ version: "v1", cells: 1, latest_at: "2026-12-12T00:00:00.000Z" }], cells, arms);
   const experiment = { id: "alpha", line: "flow", station: "work", arms: [{ model: "claude-haiku-5-5" }], tasks: [{ id: "t-1", start_sha: START_SHA_ONE }] };
 
-  return studioOf(results, experiment);
+  return Object.assign(studioOf(results, experiment), { experimentProduced: () => Promise.resolve({ files: [{ path: "draft.md", found: true, text: "# Retry notes" }] }) });
 }
 
 export function findRankingTable(container: HTMLElement): HTMLElement {
