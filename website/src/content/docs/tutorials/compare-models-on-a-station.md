@@ -63,7 +63,7 @@ Under **Models**, tick two models (`claude-sonnet-5-5` and `claude-haiku-4-5`, o
 
 Open **Plan**. It shows `4 cells` (1 task × 2 models × 2 replicates) and the cost cap. Leave the permission on `acceptEdits` and press **Start**.
 
-Studio clones `~/sample-subject` at `<start-sha>` outside the collection per cell and runs replicate 1 across both models before replicate 2. Click a finished cell (`done: success`) for its diff, the files its station produced (a text file shows its contents, any other its name and size, and one the cell did not write reads `not written`) and its transcript; **Rerun errors** retries any `error` cells.
+Studio clones `~/sample-subject` at `<start-sha>` outside the collection per cell and runs replicate 1 across both models before replicate 2. Click a finished cell (`done: success`) for its diff, the files it produced (text shows contents, others name and size, unwritten ones `not written`) and its transcript; **Rerun errors** retries any `error` cells.
 
 ## 5. Read the report and export the PDF
 
