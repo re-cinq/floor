@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -126,11 +126,16 @@ async function testVendorParallelism(repo: string, startSha: string) {
   );
   const waveOne = frames.at(-1)!;
 
+  await untilBothCliProcessesWaitAtTheGate(activeDir);
   writeFileSync(gate, "go");
   const final = await waitForProgress(client, "vendors", (progress) => progress.state === "finished");
   const maxConcurrent = Math.max(...readFileSync(concLog, "utf8").trim().split(NEWLINE).map(Number));
 
   return { vendorArmsSorted: runningArmsOf(waveOne).sort(), maxConcurrent, vendorsFinalState: final.state };
+}
+
+async function untilBothCliProcessesWaitAtTheGate(activeDir: string): Promise<void> {
+  await vi.waitFor(() => expect(readdirSync(activeDir)).toHaveLength(2), { timeout: 10_000, interval: 30 });
 }
 
 function writeVendorBinaries(scratch: string, activeDir: string, concLog: string, gate: string): void {
