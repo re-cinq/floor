@@ -148,6 +148,8 @@ On a cluster that already has the CRDs, installing them again is a field-ownersh
 
 **`agent-secrets`** is the Secret the cluster agent writes per-visit tokens and model API keys into. It is created empty (`helm.sh/resource-policy: keep`) only when it does not already exist. The check uses Helm's `lookup`, which has no cluster to ask offline, so this branch always renders under `helm template`. Once the Secret exists, this template renders nothing on later applies, so an upgrade never overwrites what the agent has since written to it.
 
+**`agent-secrets-<owner>-<name>-<hash>`** are the Secrets an agent's own secrets are read from, one for each repository whose agent definition names any (`config.secrets`, see the [agent file specification](../../website/src/content/docs/specs/agent-file.md)). The chart makes none of them and the cluster agent reads none: you create each in the agents' namespace, by hand or with whatever syncs Secrets into your cluster, and the pod reads its keys when it starts. No Role changes.
+
 ## A known image-tag caveat
 
 The vendoring comment in `deploy/agent-subsystem/controller.yaml` warns that the subsystem's `v0.11.6` tag has, in practice, pointed at `v0.11.3` images. `scripts/setup-minikube-agents.sh` pins by digest to work around it. This chart follows the spec and selects `subsystem.controllerImage`/`subsystem.agentImage` by `subsystem.version` as a tag, not a digest. If that mismatch still holds, verify the image before trusting the tag:

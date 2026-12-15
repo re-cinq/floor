@@ -12,6 +12,7 @@ import { Sink } from "../engine/sink.js";
 import { HTTP_NO_CONTENT } from "../http-status.js";
 import { conflict, notFound } from "../problem.js";
 import { forOwnVisit, isUuid } from "./own-visit.js";
+import { repositorySecretName } from "../repository-secret.js";
 import { mintVisitToken } from "../visit-token.js";
 
 const MS_PER_MINUTE = 60_000;
@@ -70,8 +71,19 @@ function briefResponse(deps: Deps, found: DispatchBrief): VisitBrief {
     produces: found.produces,
     conversation: conversation.mode === "continue" ? { mode: "continue", sessionRef: conversation.visitId } : conversation,
     modelSecretKey: modelSecretKeyOf(found.settings),
+    repositorySecret: repositorySecret(found, settings),
     serverTokens: serverTokens(deps, found, { settings, deadline, now }),
   };
+}
+
+// The Secret the definition's secrets are read from: the repository's, and none other. Undefined when the definition names no secrets, so the brief of every other visit is what it was.
+function repositorySecret(found: DispatchBrief, settings: BriefSettings | null): string | undefined {
+  const named = settings?.secrets ?? [];
+
+  if (named.length === 0) return undefined;
+  enforce(found.repo, `the agent definition names the secret "${named[0]!.name}", and run "${found.visit.runId}" has no repository whose Secret it could be read from`);
+
+  return repositorySecretName(found.repo);
 }
 
 // One gateway token for each MCP server that asks for one, by the server's name; undefined when none does, so the brief of every other visit is what it was.

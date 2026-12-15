@@ -66,6 +66,7 @@ Each entry of `prices` is the price of one model, by its name.
 | `mcp_servers` | list of object | no | The MCP servers the agent can call. |
 | `disallowed_tools` | list of string | no | Tools the agent may not use. |
 | `env` | map of string | no | Environment variables of the agent, as plain values. |
+| `secrets` | list of object | no | Secrets of the agent, each an environment variable valued from a key of the Kubernetes Secret kept for the run's repository: `agent-secrets-<owner>-<name>-<hash>` in the agents' namespace, which the floor names and no agent file can choose. A run with no repository cannot have any. |
 | `permission_mode` | `auto` or `bypass` | no | `bypass` (the default) lets the agent run any tool without asking. `auto` keeps the CLI's own permission checks, so in the pod, where nobody can answer, an action that needs approval is refused. |
 | `max_turns` | integer above 0 | no | The most turns the agent takes in one visit. |
 | `model_secret_key` | string | no | Which key in `agent-secrets`, the Kubernetes Secret in the agents' namespace, holds the model's API key. Without it, the key the install sets for the model's family is used. |
@@ -122,6 +123,49 @@ An entry of `headers` or of a server's `env`:
 | `ref` | string | yes | The key in `agent-secrets`, the Kubernetes Secret in the agents' namespace, whose value it gets. |
 
 <!-- /generated -->
+
+An entry of `secrets`:
+
+<!-- generated:fields:agent-secret -->
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | The environment variable the agent gets the secret as. |
+| `ref` | string | yes | The key holding the value, in the Kubernetes Secret kept for the run's repository in the agents' namespace. |
+
+<!-- /generated -->
+
+A secret reaches the agent as an environment variable of its container. Its value is never in the agent file, in the floor or in the cluster agent: the pod reads it from a Kubernetes Secret when it starts.
+
+That Secret is the one kept for the run's repository, in the agents' namespace. Its name is `agent-secrets-<owner>-<name>-<hash>` for the repository `host/owner/name`:
+
+1. `<owner>-<name>` is the owner and the name in lower case, with every run of characters other than letters and digits written as one `-`, and cut so the whole name is at most 63 characters. ([validated by `repository-secret.test.ts:5`](https://github.com/re-cinq/floor/blob/main/apps/api/src/repository-secret.test.ts#L5), [validated by `repository-secret.test.ts:26`](https://github.com/re-cinq/floor/blob/main/apps/api/src/repository-secret.test.ts#L26))
+2. `<hash>` is the first 16 hexadecimal characters of the SHA-256 of `host/owner/name` in lower case. It tells apart two repositories whose owner and name read the same, such as `acme/my_shop` and `acme/my-shop`. ([validated by `repository-secret.test.ts:13`](https://github.com/re-cinq/floor/blob/main/apps/api/src/repository-secret.test.ts#L13))
+
+For `github.com/acme/shop` the Secret is `agent-secrets-acme-shop-c566806a55dcd4dd`. This prints the hash of a repository:
+
+```sh
+printf %s 'github.com/acme/shop' | shasum -a 256 | cut -c1-16
+```
+
+The floor names the Secret, from the run's repository alone, and an agent file MUST NOT try to: an entry has a `name` and a `ref`, and the floor refuses a definition whose entry has any other field. So the agent file of one repository cannot read the Secret of another, and none can read `agent-secrets`, which holds the model's key and each visit's tokens. ([validated by `agent-config.test.ts:45`](https://github.com/re-cinq/floor/blob/main/apps/api/src/agent-config.test.ts#L45), [validated by `sink-repository-secret.test.ts:21`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink-repository-secret.test.ts#L21), [validated by `secrets-provider.test.ts:8`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/secrets-provider.test.ts#L8))
+
+Two entries MUST NOT have the same `name`, and a `name` MUST be an environment variable name: letters, digits and `_`, not starting with a digit. The floor refuses the definition otherwise. ([validated by `agent-config.test.ts:51`](https://github.com/re-cinq/floor/blob/main/apps/api/src/agent-config.test.ts#L51), [validated by `agent-config.test.ts:37`](https://github.com/re-cinq/floor/blob/main/apps/api/src/agent-config.test.ts#L37))
+
+A run with no repository has no such Secret. The floor gives no brief for a visit of it whose definition names secrets, and no pod starts. ([validated by `sink-repository-secret.test.ts:39`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink-repository-secret.test.ts#L39))
+
+The floor does not read the Secret, so it does not check that it exists. When the Secret or the key is missing, the pod cannot start and the visit fails. Make the Secret before the first run, in the namespace the agents run in:
+
+```sh
+kubectl -n <agents namespace> create secret generic agent-secrets-acme-shop-c566806a55dcd4dd \
+  --from-literal=npm-token=<value>
+```
+
+The secrets are on the visit's `Agent`, not on the recipe, so visits of two repositories that run the same settings still share one recipe. ([validated by `agent-triple-secrets.test.ts:25`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/agent-triple-secrets.test.ts#L25))
+
+This needs an ai-agent-subsystem that reads `secret` on a secrets entry, which is every release after v0.22.0. An older one ignores it and reads the key from `agent-secrets`.
+
+An agent can print what is in its environment. Give it only the secrets its work needs, and prefer a token that can do little.
 
 `pod_resources`:
 

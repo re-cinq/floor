@@ -54,6 +54,7 @@ export type {
   MigrationBody,
   Problem,
   PutResult,
+  SecretRef,
   SubsystemVersions,
   ModelCatalogStatus,
   CatalogVendor,

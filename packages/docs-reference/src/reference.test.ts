@@ -35,6 +35,6 @@ describe("reference", () => {
   });
 
   it("gives an agent's config the fields the floor reads", () => {
-    expect(Object.keys(tableAt(made.agent, ["config"]).properties ?? {})).toEqual(["skills", "skills_source", "mcp_servers", "disallowed_tools", "env", "permission_mode", "max_turns", "model_secret_key", "pod_resources"]);
+    expect(Object.keys(tableAt(made.agent, ["config"]).properties ?? {})).toEqual(["skills", "skills_source", "mcp_servers", "disallowed_tools", "env", "secrets", "permission_mode", "max_turns", "model_secret_key", "pod_resources"]);
   });
 });

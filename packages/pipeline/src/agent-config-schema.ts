@@ -1,5 +1,6 @@
 // The schema of an agent definition's `config`, under the names the agent file specification gives them (website/src/content/docs/specs/agent-file.md, "2.2 Config"), which are lore's own. Pure zod, so the browser can import it.
 import { z } from "zod";
+import { agentSecrets } from "./agent-secrets-schema.js";
 
 // A header or env var the server needs, valued from the key `ref` of the cluster's agent-secrets.
 const secretRef = z.object({
@@ -59,6 +60,7 @@ export const agentConfigSchema = z.looseObject({
   mcp_servers: z.array(mcpServer).describe("The MCP servers the agent can call.").optional(),
   disallowed_tools: z.array(z.string()).describe("Tools the agent may not use.").optional(),
   env: z.record(z.string(), z.string()).describe("Environment variables of the agent, as plain values.").optional(),
+  secrets: agentSecrets.describe("Secrets of the agent, each an environment variable valued from a key of the Kubernetes Secret kept for the run's repository: `agent-secrets-<owner>-<name>-<hash>` in the agents' namespace, which the floor names and no agent file can choose. A run with no repository cannot have any.").optional(),
   permission_mode: z.enum(["auto", "bypass"]).describe("`bypass` (the default) lets the agent run any tool without asking. `auto` keeps the CLI's own permission checks, so in the pod, where nobody can answer, an action that needs approval is refused.").optional(),
   max_turns: z.number().int().positive().describe("The most turns the agent takes in one visit.").optional(),
   model_secret_key: z.string().min(1).describe("Which key in `agent-secrets`, the Kubernetes Secret in the agents' namespace, holds the model's API key. Without it, the key the install sets for the model's family is used.").optional(),
