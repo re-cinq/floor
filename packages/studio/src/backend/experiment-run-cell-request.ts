@@ -215,6 +215,7 @@ async function storeCell(context: StudioContext, started: StartedCell): Promise<
     outcomes: previewed.station.outcomes,
     wallMs: Date.now() - startedAt.getTime(),
     startedAt: startedAt.toISOString(),
+    price: previewed.price,
   });
 
   const result = ended.state === "done" ? { ...ended, ...(await scoresOf(context, started, ended.outcome)) } : ended;

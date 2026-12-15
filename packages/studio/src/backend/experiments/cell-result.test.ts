@@ -61,3 +61,36 @@ describe("cellResultOf", () => {
     expect(cellResultOf({ ...base, ending, lines: [] })).toMatchObject({ state: "error", reason: "could not start claude: spawn claude ENOENT" });
   });
 });
+
+describe("cellResultOf pricing a cell from the agent file's prices", () => {
+  const codexTokens = [
+    { type: "item.completed", item: { type: "agent_message", text: "LORE_NODE_RESULT: success" } },
+    { type: "turn.completed", usage: { input_tokens: 45382, output_tokens: 251 } },
+  ].map((event) => stdout(JSON.stringify(event)));
+  const price = { inputPerMillion: 2, outputPerMillion: 8 };
+
+  const priced = (extra: Partial<Parameters<typeof cellResultOf>[0]>) => {
+    const { cost_usd: costUsd, cost_source: costSource } = cellResultOf({ ...base, ending: done, lines: codexTokens, ...extra });
+
+    return { costUsd, costSource };
+  };
+
+  it("prices 45382 input and 251 output tokens at 2 and 8 per million as 0.092772 from the prices", () => {
+    expect(priced({ price })).toEqual({ costUsd: 0.092772, costSource: "prices" });
+  });
+
+  it("leaves the cost out when the model has no price", () => {
+    expect(priced({})).toEqual({ costUsd: undefined, costSource: undefined });
+  });
+
+  it("keeps the 0.13 the CLI reported over the price, with no source", () => {
+    const lines = [stated({ total_cost_usd: 0.13, usage: { input_tokens: 45382, output_tokens: 251 } })];
+
+    expect(priced({ price, lines })).toEqual({ costUsd: 0.13, costSource: undefined });
+  });
+
+  it("leaves the cost out when no tokens were counted", () => {
+    expect(priced({ price, lines: [stated({})] })).toEqual({ costUsd: undefined, costSource: undefined });
+  });
+});
+
