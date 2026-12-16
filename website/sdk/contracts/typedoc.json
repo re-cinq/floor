@@ -6,7 +6,6 @@
   "tsconfig": "./tsconfig.json",
   "out": "../../.generated/contracts",
   "intentionallyNotExported": [
-    "wire.d.ts:ClaimedFields",
-    "wire.d.ts:SecretRef"
+    "wire.d.ts:ClaimedFields"
   ]
 }
