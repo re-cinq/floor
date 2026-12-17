@@ -123,7 +123,32 @@ describeOnEachStore(
       expect(pending.map((change) => change.key)).toEqual(["license-key"]);
     });
 
-    it("hands a cluster no change that has waited more than a day", async () => {
+    it("keeps cluster b's queued delete of npm-token when a later set of it is queued for cluster a alone", async () => {
+      const secrets = harness.repositorySecrets();
+
+      await secrets.queue([set("a", "npm-token"), { ...set("b", "npm-token"), action: "delete", sealed: null }]);
+      await secrets.queue([set("a", "npm-token")]);
+      const pending = await secrets.pending("b");
+
+      expect(pending.map(({ key, action }) => ({ key, action }))).toEqual([{ key: "npm-token", action: "delete" }]);
+    });
+
+    it.each([
+      { label: "still hands a cluster a delete that has waited more than a day", first: { ...set("a", "npm-token"), action: "delete" as const, sealed: null }, left: ["npm-token", "license-key"] },
+      { label: "forgets a set no cluster took within a day", first: set("a", "npm-token"), left: ["license-key"] },
+    ])("$label, once the next change is queued", async ({ first, left }) => {
+      let clock = FIXED_NOW;
+      const secrets = harness.repositorySecrets(() => clock);
+
+      await secrets.queue([first]);
+      clock = NEXT_DAY;
+      await secrets.queue([set("a", "license-key")]);
+      const pending = await secrets.pending("a");
+
+      expect(pending.map((change) => change.key)).toEqual(left);
+    });
+
+    it("hands a cluster no set that has waited more than a day", async () => {
       let clock = FIXED_NOW;
       const secrets = harness.repositorySecrets(() => clock);
 
@@ -169,18 +194,6 @@ describeOnEachStore(
 
     it("answers false to settling an id that is no id", async () => {
       expect(await harness.repositorySecrets().settle("a", "not-an-id")).toBe(false);
-    });
-
-    it("forgets a change no cluster took within a day when the next one is queued", async () => {
-      let clock = FIXED_NOW;
-      const secrets = harness.repositorySecrets(() => clock);
-
-      await secrets.queue([set("a", "npm-token")]);
-      clock = NEXT_DAY;
-      await secrets.queue([set("a", "license-key")]);
-      const pending = await secrets.pending("a");
-
-      expect(pending.map((change) => change.key)).toEqual(["license-key"]);
     });
   },
   { needs: ["repositorySecrets"] },

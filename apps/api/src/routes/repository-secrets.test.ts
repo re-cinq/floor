@@ -186,6 +186,16 @@ describe("a repository's secrets, as a service sees them", () => {
     expect({ removal: removal.clusters, set: changes.map((change) => change.clusterId), skipped }).toEqual({ removal: ["east", "west"], set: ["east"], skipped: ["west"] });
   });
 
+  it("queues a delete of npm-token for cluster west, which holds it and cannot take the new value, so the old one does not outlive the set", async () => {
+    await holding("east", "npm-token");
+    await holding("west", "npm-token");
+    await server().inject({ method: "POST", url: "/clusters/west/token", headers: authHeaders(), payload: { revokePrevious: true } });
+    const { result } = await setKey("npm-token");
+    const west = await changesOf("west");
+
+    expect({ skipped: result.skipped, west: west.map(({ key, action, sealed }) => ({ key, action, sealed })) }).toEqual({ skipped: ["west"], west: [{ key: "npm-token", action: "delete", sealed: null }] });
+  });
+
   it("forgets a removed cluster's keys and changes", async () => {
     await holding("east", "npm-token");
     await setKey("license-key");

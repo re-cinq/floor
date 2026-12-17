@@ -135,6 +135,11 @@ grep -qF 'kind: ValidatingAdmissionPolicyBinding' <<<"${secrets_render}" \
 grep -qF 'request.userInfo.username == \"system:serviceaccount:default:floor-cluster-agent\"' <<<"${secrets_render}" \
   || fail "the admission policy does not name the cluster agent's service account"
 
+grep -qF "object.type == 'Opaque'" <<<"${secrets_render}" \
+  || fail "the admission policy lets the cluster agent make a Secret that is not Opaque"
+grep -qF "kubernetes.io/service-account.name" <<<"${secrets_render}" \
+  || fail "the admission policy lets the cluster agent ask for a service account's token"
+
 say "with clusterAgent.manageRepositorySecrets off, the Role is agent-secrets alone and no policy renders"
 unmanaged_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set clusterAgent.manageRepositorySecrets=false)"
 if grep -qE 'ValidatingAdmissionPolicy|verbs: \["create", "patch"\]' <<<"${unmanaged_render}"; then

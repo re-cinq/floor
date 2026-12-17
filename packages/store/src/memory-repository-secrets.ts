@@ -41,9 +41,9 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
     const now = this.now();
     const oldest = now.getTime() - SECRET_CHANGE_KEPT_MS;
 
-    this.state.changes = this.state.changes.filter((change) => change.createdAt.getTime() >= oldest);
+    this.state.changes = this.state.changes.filter((change) => change.createdAt.getTime() >= oldest || (change.action === "delete" && change.settledAt === null));
 
-    this.state.changes = this.state.changes.filter((held) => !changes.some((change) => held.secret === change.secret && held.key === change.key));
+    this.state.changes = this.state.changes.filter((held) => !changes.some((change) => held.secret === change.secret && held.key === change.key && (held.clusterId === change.clusterId || held.action === "set" || held.settledAt !== null)));
 
     return changes.map((change) => {
       this.state.lastId += 1;
@@ -57,7 +57,7 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
 
   async pending(clusterId: string): Promise<PendingSecretChange[]> {
     return this.state.changes
-      .filter((change) => change.clusterId === clusterId && change.settledAt === null && change.createdAt.getTime() >= this.now().getTime() - SECRET_CHANGE_KEPT_MS)
+      .filter((change) => change.clusterId === clusterId && change.settledAt === null && (change.action === "delete" || change.createdAt.getTime() >= this.now().getTime() - SECRET_CHANGE_KEPT_MS))
       .map(({ id, secret, repo, key, action, sealed, createdAt }) => ({ id, clusterId, secret, repo, key, action, sealed: sealed ? { ...sealed } : null, createdAt: new Date(createdAt) }));
   }
 

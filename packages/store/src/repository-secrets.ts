@@ -45,9 +45,9 @@ export interface RepositorySecrets {
   observe(clusterId: string, sealingKey: string): Promise<void>;
   /** The sealing key of every cluster that reported one, by cluster id. */
   sealingKeys(): Promise<{ clusterId: string; sealingKey: string }[]>;
-  /** Queues the changes. Each replaces every earlier change of the same key of the same Secret, on every cluster, so no cluster applies an older value later. Forgets every change older than a day. */
+  /** Queues the changes. Each replaces the earlier changes of the same key of the same Secret on its own cluster, and the earlier sets of it on every other cluster, so no cluster applies an older value later; a delete waiting on another cluster stays. Forgets every set and every failed change older than a day. */
   queue(changes: SecretChange[]): Promise<{ clusterId: string; id: string }[]>;
-  /** The changes a cluster has not settled, oldest first, and none that has waited more than a day. */
+  /** The changes a cluster has not settled, oldest first. A set that has waited more than a day is not among them; a delete waits until it is settled or the cluster is removed, since a key someone removed must not stay readable. */
   pending(clusterId: string): Promise<PendingSecretChange[]>;
   /** Ends a change of this cluster. Made, when `error` is left out: the key is recorded as set or as gone, and the change forgotten. Failed otherwise: kept without its value. False when the cluster has no such unsettled change. */
   settle(clusterId: string, id: string, error?: string): Promise<boolean>;
@@ -89,9 +89,9 @@ export class PgRepositorySecrets implements RepositorySecrets {
       const now = this.deps.now();
       const queued: { clusterId: string; id: string }[] = [];
 
-      await client.query(`delete from repository_secret_changes where created_at < $1`, [new Date(now.getTime() - SECRET_CHANGE_KEPT_MS)]);
+      await client.query(`delete from repository_secret_changes where created_at < $1 and (action = 'set' or settled_at is not null)`, [new Date(now.getTime() - SECRET_CHANGE_KEPT_MS)]);
 
-      for (const change of changes) await client.query(`delete from repository_secret_changes where secret = $1 and key = $2`, [change.secret, change.key]);
+      for (const change of changes) await client.query(`delete from repository_secret_changes where secret = $1 and key = $2 and (cluster_id = $3 or action = 'set' or settled_at is not null)`, [change.secret, change.key, change.clusterId]);
 
       for (const change of changes) {
         const { rows } = await client.query(`insert into repository_secret_changes (cluster_id, secret, repo, key, action, sealed, created_at) values ($1, $2, $3, $4, $5, $6::jsonb, $7) returning id`, [
@@ -112,7 +112,7 @@ export class PgRepositorySecrets implements RepositorySecrets {
   }
 
   async pending(clusterId: string): Promise<PendingSecretChange[]> {
-    const { rows } = await this.deps.pool.query(`select id, cluster_id, secret, repo, key, action, sealed, created_at from repository_secret_changes where cluster_id = $1 and settled_at is null and created_at >= $2 order by id`, [
+    const { rows } = await this.deps.pool.query(`select id, cluster_id, secret, repo, key, action, sealed, created_at from repository_secret_changes where cluster_id = $1 and settled_at is null and (action = 'delete' or created_at >= $2) order by id`, [
       clusterId,
       new Date(this.deps.now().getTime() - SECRET_CHANGE_KEPT_MS),
     ]);
