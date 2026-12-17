@@ -11,6 +11,9 @@ const VECTOR = JSON.parse(readFileSync(new URL("../testdata/sealing-vector.json"
 const REPO = "github.com/acme/shop";
 const SECRET = "agent-secrets-acme-shop-c566806a55dcd4dd";
 const NOW = "2026-01-01T00:00:00.000Z";
+const LONGEST_KEY = 253;
+const LARGEST_VALUE = 65_536;
+const ACCEPTED = 202;
 const VISIT = { authorization: `Bearer ${mintVisitToken("visit-1", new Date("2026-01-01T01:00:00Z"), VISIT_TOKEN_SECRET)}` };
 
 async function register(cluster: string): Promise<void> {
@@ -250,6 +253,23 @@ describe("a repository's secrets, as a service sees them", () => {
     const seen = await view();
 
     expect(JSON.stringify(seen.result)).not.toContain("npm_s3cret");
+  });
+
+  it("never answers a value: neither the answer to a set, nor to a delete, nor the changes a cluster is handed hold it in the clear", async () => {
+    await ready("east");
+    const queued = await setKey("npm-token");
+    const handed = await changesOf("east");
+    const removed = await deleteKey("npm-token");
+
+    expect(JSON.stringify([queued.result, handed, removed.result])).not.toContain("npm_s3cret");
+  });
+
+  it("takes a key of 253 characters that uses every character a key may have, with a value of exactly 64 KiB", async () => {
+    await ready("east");
+    const longest = `Az09-_.${"k".repeat(LONGEST_KEY - "Az09-_.".length)}`;
+    const queued = await setKey(longest, { repo: REPO, value: "v".repeat(LARGEST_VALUE) });
+
+    expect(queued.statusCode).toBe(ACCEPTED);
   });
 });
 
