@@ -60,6 +60,8 @@ spec:
               value: {{ .Values.clusterAgent.modelSecretKeys | quote }}
             - name: FLOOR_SKILLS_TOKEN_SERVER
               value: {{ .Values.clusterAgent.skillsTokenServer | quote }}
+            - name: FLOOR_REPOSITORY_SECRETS
+              value: {{ ternary "1" "0" .Values.clusterAgent.manageRepositorySecrets | quote }}
             {{- if .Values.clusterAgent.claimIdleMs }}
             - name: FLOOR_CLAIM_IDLE_MS
               value: {{ include "floor.text" .Values.clusterAgent.claimIdleMs | quote }}

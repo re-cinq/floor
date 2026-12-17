@@ -32,3 +32,25 @@ export const registerClusterSchema = z.object({
 });
 
 export const createClusterSchema = z.object({ id: z.string().min(1), tags: z.array(z.string()) });
+
+/** A Secret's data key takes letters, digits, `-`, `_` and `.`, up to 253 characters. */
+export const SECRET_KEY_PATTERN = /^[-._a-zA-Z0-9]{1,253}$/;
+
+/** A value up to 64 KiB; a Secret holds 1 MiB in all. */
+export const MAX_SECRET_VALUE_BYTES = 65_536;
+
+export const setRepositorySecretSchema = z
+  .object({
+    repo: z.string().min(1),
+    value: z
+      .string()
+      .min(1)
+      .refine((value) => Buffer.byteLength(value, "utf8") <= MAX_SECRET_VALUE_BYTES, `a value takes at most ${MAX_SECRET_VALUE_BYTES} bytes`),
+  })
+  .strict();
+
+const heldRepositorySecretSchema = z.object({ name: z.string().min(1), keys: z.array(z.string()), managed: z.boolean() });
+
+export const repositorySecretReportSchema = z.object({ sealingKey: z.string().min(1), secrets: z.array(heldRepositorySecretSchema) });
+
+export const repositorySecretSettlementSchema = z.preprocess((payload) => payload ?? {}, z.object({ error: z.string().min(1).optional() }).strict());

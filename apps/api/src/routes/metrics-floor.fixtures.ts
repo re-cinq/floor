@@ -9,7 +9,8 @@ import { SERVICE_TOKEN, VISIT_TOKEN_SECRET } from "../test-server.js";
 export const STEP_MS = 1000;
 export const BASE_TIME_MS = Date.parse("2026-01-01T00:00:00Z");
 
-const TRUNCATE_TABLES = "truncate definitions, assembly_runs, station_runs, station_run_records, events, blobs, clusters, worker_claims restart identity cascade";
+const TRUNCATE_TABLES =
+  "truncate definitions, assembly_runs, station_runs, station_run_records, events, blobs, clusters, worker_claims, cluster_secret_reports, cluster_repository_secrets, repository_secret_changes restart identity cascade";
 
 export interface FloorHarness {
   deps: Deps;

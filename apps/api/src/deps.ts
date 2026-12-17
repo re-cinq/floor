@@ -19,6 +19,7 @@ import {
   PgJournalFeed,
   PgRunNotifier,
   PgVisitHistory,
+  PgRepositorySecrets,
   PgWorkerClaims,
   RecordsStore,
   type RunStore,
@@ -30,6 +31,7 @@ import {
   type PgPool,
   type ReadinessProbe,
   type RunNotifier,
+  type RepositorySecrets,
   type WorkerClaims,
 } from "@floor/store";
 import type { Config } from "./config.js";
@@ -42,6 +44,7 @@ export interface Deps {
   clusters: ClusterRegistry;
   events: EventQueue;
   workerClaims: WorkerClaims;
+  repositorySecrets: RepositorySecrets;
   blobs: BlobStorage;
   records: RecordTrail;
   briefs: BriefSource;
@@ -66,6 +69,7 @@ export function memoryDeps(stores: MemoryStores, config: Config): Deps {
     clusters: stores.clusters(),
     events: stores.events(),
     workerClaims: stores.workerClaims(stores.now),
+    repositorySecrets: stores.repositorySecrets(stores.now),
     blobs: stores.blobs(),
     records: stores.records(),
     briefs: stores.briefs(),
@@ -93,6 +97,7 @@ export function buildDeps(pool: PgPool, config: Config, now: () => Date = () => 
     outside: new OutsideEvents({ runs, definitions, events }),
     events,
     workerClaims: new PgWorkerClaims({ pool, now }),
+    repositorySecrets: new PgRepositorySecrets({ pool, now }),
     blobs: new BlobsStore({ connection: pool }),
     records: new RecordsStore({ pool }),
     briefs: new DispatchBriefs({ runs, definitions, history: new PgVisitHistory(pool) }),

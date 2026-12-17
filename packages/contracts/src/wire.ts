@@ -251,3 +251,70 @@ export interface GitCredential {
   username: string;
   password: string;
 }
+
+/** A value sealed for one cluster agent's key, which the floor queues and cannot read back: an ephemeral X25519 public key, an AES-256-GCM nonce and the ciphertext with its tag, each base64. */
+export interface SealedSecretValue {
+  /** The first 16 hex characters of the SHA-256 of the public key it was sealed for. */
+  keyId: string;
+  ephemeralKey: string;
+  nonce: string;
+  ciphertext: string;
+}
+
+export type RepositorySecretOp = "set" | "delete";
+
+/** One repository Secret as a cluster holds it: its name and keys, never a value. `managed` is false for a Secret the floor did not make. */
+export interface HeldRepositorySecret {
+  name: string;
+  keys: string[];
+  managed: boolean;
+}
+
+/** `PUT /clusters/{id}/repository-secrets`: what a cluster agent says of itself, at its start and every minute after. `sealingKey` is its raw X25519 public key, base64, made anew at every start. */
+export interface RepositorySecretReport {
+  sealingKey: string;
+  secrets: HeldRepositorySecret[];
+}
+
+/** `GET /clusters/{id}/repository-secret-changes`: one change this cluster has yet to make. `sealed` is null for a delete. */
+export interface RepositorySecretChange {
+  id: string;
+  secret: string;
+  repo: string;
+  key: string;
+  action: RepositorySecretOp;
+  sealed: SealedSecretValue | null;
+}
+
+/** `POST /clusters/{id}/repository-secret-changes/{changeId}/settled`: the change was made when `error` is left out. */
+export interface RepositorySecretSettlement {
+  error?: string;
+}
+
+/** A repository's Secret on one cluster. `ready` says a change can be sent there now: the cluster is live and reported a sealing key. */
+export interface RepositorySecretOnCluster {
+  clusterId: string;
+  live: boolean;
+  ready: boolean;
+  /** Whether the cluster holds the Secret at all. */
+  exists: boolean;
+  /** False for a Secret made outside the floor, which the floor shows and never changes. */
+  managed: boolean;
+  keys: string[];
+  observedAt: string;
+  pending: { id: string; key: string; action: RepositorySecretOp; createdAt: string }[];
+  failed: { id: string; key: string; action: RepositorySecretOp; error: string; settledAt: string }[];
+}
+
+/** `GET /repository-secrets?repo=`: the Secret the floor names for a repository, on every cluster that has reported. */
+export interface RepositorySecretView {
+  repo: string;
+  secret: string;
+  clusters: RepositorySecretOnCluster[];
+}
+
+/** `PUT` and `DELETE /repository-secrets/keys/{key}` answer 202 with the change queued for each cluster. */
+export interface RepositorySecretQueued {
+  secret: string;
+  changes: { clusterId: string; id: string }[];
+}

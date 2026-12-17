@@ -68,6 +68,7 @@ api:
     signingKey: gatewaySigningKey
     retiredKeys: gatewayRetiredKeys
 
+
 clusterAgent:
   enabled: true
   # The Secret holding this cluster's own token (the one POST /clusters returned), under tokenKey.
@@ -95,6 +96,12 @@ clusterAgent:
   # to each registered cluster, and reports which clusters hold it. Unique per cluster.
   clusterId: "default"
   tags: "kind:agent"
+  # Lets a repository's secrets be set through the floor's API: the cluster agent then makes and
+  # changes the Secret agent-secrets-<owner>-<name>-<hash> of each repository, and its Role
+  # reaches every Secret of the agents' namespace (get, list, create, update), since a Role
+  # cannot grant those by a name pattern. false keeps the Role to agent-secrets alone; you then
+  # make each repository's Secret yourself, and the floor refuses a secret set through it.
+  manageRepositorySecrets: true
   # FLOOR_CLAIM_IDLE_MS — optional: how long the agent rests after an ask to the floor that found
   # nothing, in milliseconds. Empty keeps the agent's own default of 5000.
   claimIdleMs: ""

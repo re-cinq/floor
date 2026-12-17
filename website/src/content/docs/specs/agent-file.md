@@ -135,7 +135,7 @@ An entry of `secrets`:
 
 <!-- /generated -->
 
-A secret reaches the agent as an environment variable of its container. Its value is never in the agent file, in the floor or in the cluster agent: the pod reads it from a Kubernetes Secret when it starts.
+A secret reaches the agent as an environment variable of its container. Its value is never in the agent file, and a run carries none: the pod reads it from a Kubernetes Secret when it starts.
 
 That Secret is the one kept for the run's repository, in the agents' namespace. Its name is `agent-secrets-<owner>-<name>-<hash>` for the repository `host/owner/name`:
 
@@ -154,7 +154,34 @@ Two entries MUST NOT have the same `name`, and a `name` MUST be an environment v
 
 A run with no repository has no such Secret. The floor gives no brief for a visit of it whose definition names secrets, and no pod starts. ([validated by `sink-repository-secret.test.ts:39`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink-repository-secret.test.ts#L39))
 
-The floor does not read the Secret, so it does not check that it exists. When the Secret or the key is missing, the pod cannot start and the visit fails. Make the Secret before the first run, in the namespace the agents run in:
+The floor does not read the Secret's values, and does not check that a key exists before a run. When the Secret or the key is missing, the pod cannot start and the visit fails. Set every key an agent names before its first run.
+
+#### Setting a repository's secrets
+
+A key of the Secret is set and removed through the floor's API, by whoever holds the floor's service token (Lore, for one, on a repository's Settings page):
+
+```sh
+curl -X PUT "$FLOOR_API_URL/repository-secrets/keys/npm-token" \
+  -H "Authorization: Bearer $FLOOR_SERVICE_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"repo": "github.com/acme/shop", "value": "<value>"}'
+```
+
+`GET /repository-secrets?repo=github.com/acme/shop` answers the Secret's name and, for each cluster, the keys it holds, the changes still on their way and the ones that failed. `DELETE /repository-secrets/keys/npm-token?repo=github.com/acme/shop` removes a key.
+
+1. The floor MUST NOT answer a value, on any route. ([validated by `repository-secrets.test.ts:182`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/repository-secrets.test.ts#L182))
+2. The floor MUST NOT store a value it can read. It seals the value for each cluster with a key that cluster's agent made when it started, whose private half never leaves the agent's memory, and it stores only what it sealed. ([validated by `repository-secrets.test.ts:104`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/repository-secrets.test.ts#L104), [validated by `sealing.test.ts:64`](https://github.com/re-cinq/floor/blob/main/apps/api/src/sealing.test.ts#L64))
+3. What is sealed for one cluster, Secret and key MUST NOT open as another. ([validated by `sealing.test.ts:55`](https://github.com/re-cinq/floor/blob/main/apps/api/src/sealing.test.ts#L55))
+4. The cluster agent makes the Secret when the namespace holds none, and marks it as the floor's with the label `app.kubernetes.io/managed-by: floor`. ([validated by `repository-secrets.test.ts:55`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/repository-secrets.test.ts#L55)) Setting a key keeps the Secret's other keys. ([validated by `repository-secrets.test.ts:66`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/repository-secrets.test.ts#L66))
+5. A Secret of that name that does not carry the label was made by someone else, by hand or by a tool that syncs Secrets from a store outside. The floor shows its keys and MUST NOT change it: a set or a delete answers `409`, and a cluster agent asked all the same refuses and writes nothing. ([validated by `repository-secrets.test.ts:156`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/repository-secrets.test.ts#L156), [validated by `repository-secrets.test.ts:74`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/repository-secrets.test.ts#L74))
+6. The cluster agent MUST NOT write a Secret whose name does not start with `agent-secrets-`, and never `agent-secrets` itself, whatever the floor asks. ([validated by `repository-secrets.test.ts:81`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/repository-secrets.test.ts#L81))
+7. A cluster agent tells the floor the keys of Secrets named `agent-secrets-…` only, and the floor keeps no other name a cluster sends. ([validated by `repository-secrets.test.ts:39`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/repository-secrets.test.ts#L39), [validated by `repository-secrets.test.ts:234`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/repository-secrets.test.ts#L234))
+8. A change reaches every cluster that is live and has reported a sealing key. With none, the floor answers `409` and queues nothing. ([validated by `repository-secrets.test.ts:149`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/repository-secrets.test.ts#L149))
+9. A change is tried once. A cluster agent that cannot make it says why, and the view shows it as failed on that cluster until the key is changed again. ([validated by `repository-secrets.test.ts:132`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/repository-secrets.test.ts#L132), [validated by `secret-sync.test.ts:130`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/secret-sync.test.ts#L130)) A value sealed before the agent restarted cannot be opened: the reason says to set the secret again. ([validated by `secret-sync.test.ts:122`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/secret-sync.test.ts#L122))
+10. A key takes letters, digits, `-`, `_` and `.`, and a value up to 64 KiB. ([validated by `repository-secrets.test.ts:175`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/repository-secrets.test.ts#L175))
+
+A change reaches a cluster within some seconds: the cluster agent asks the floor for its changes every 5 seconds.
+
+This needs the cluster agent's Role to reach the Secrets of the agents' namespace, which the chart grants unless `clusterAgent.manageRepositorySecrets` is `false`. With it off, the floor refuses every set, and you make the Secret yourself in the namespace the agents run in:
 
 ```sh
 kubectl -n <agents namespace> create secret generic agent-secrets-acme-shop-c566806a55dcd4dd \

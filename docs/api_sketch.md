@@ -266,6 +266,30 @@ PUT    /agent-definitions/:id            // new version
 DELETE /agent-definitions/:id            // archives; 409 while a station's latest version references it
 ```
 
+## Repository secrets - the Secret a repository's agents read, changed through the floor
+
+An agent's own secrets (`config.secrets`) are keys of one Kubernetes Secret for each repository, `agent-secrets-<owner>-<name>-<hash>` in the agents' namespace. These routes set and remove its keys without anyone reaching the cluster. The floor answers key names and never a value.
+
+```
+GET    /repository-secrets?repo=host/owner/name
+       // -> { repo, secret, clusters: [{ clusterId, live, ready, exists, managed, keys,
+       //                                  observedAt, pending: [...], failed: [...] }] }
+       // one entry for each cluster that has reported; `managed` false: made outside the floor
+PUT    /repository-secrets/keys/:key     // body: repo, value -> 202 { secret, changes: [{ clusterId, id }] }
+DELETE /repository-secrets/keys/:key?repo=host/owner/name   // -> 202, the same answer
+
+PUT    /clusters/:id/repository-secrets                      // a cluster agent: sealingKey, secrets [{ name, keys, managed }] -> 204
+GET    /clusters/:id/repository-secret-changes               // a cluster agent: its unsettled changes, oldest first
+POST   /clusters/:id/repository-secret-changes/:changeId/settled   // a cluster agent: body error? -> 204
+```
+
+- **A value is sealed, then queued.** The floor never calls a cluster, so a change waits in the store until the cluster agent asks for it. Each cluster agent makes an X25519 key pair when it starts and reports the public half. A `PUT` seals the value for each ready cluster's key (ephemeral X25519, HKDF-SHA256, AES-256-GCM, with the cluster, the Secret and the key authenticated) and stores only that. The agent opens it, writes the key and settles the change, which deletes it. The private half lives in the agent's memory alone: a value sealed before the agent restarted cannot be opened, settles as failed and is set again.
+- **Every ready cluster or none.** A cluster is ready when it is live and has reported a sealing key. A change is queued for every ready cluster. `409` when none is ready, and `409` when a ready cluster holds the Secret and the floor did not make it: such a Secret, an operator's or a sync's, is shown and never written.
+- **A change always settles.** As made, and then it is forgotten; or as failed with a reason, and then it stays in `failed` until the next change of that key or a day has passed. A later change of the same key on the same cluster replaces an earlier one.
+- **What a cluster reports is cut to repository Secrets.** Names that do not start with `agent-secrets-` are dropped, so the keys of another Secret of the namespace never reach the floor.
+- **Limits.** A key takes letters, digits, `-`, `_` and `.`, up to 253 characters; a value is 1 byte to 64 KiB. The three service routes take the service token alone; the three cluster routes also take a cluster's own token, for its own id.
+- **Off by a chart value.** With `clusterAgent.manageRepositorySecrets: false` the cluster agent keeps its Role on `agent-secrets` alone, reports no sealing key, and every `PUT` answers `409`.
+
 ## Migrations - the pipeline files that ran
 
 ```

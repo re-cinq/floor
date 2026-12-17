@@ -13,8 +13,18 @@ rules:
     # definition's recipes are pushed ahead of any visit and marked, and a hand edit to one is
     # seen and reported to the floor.
     verbs: ["create", "delete", "list", "watch", "patch"]
+  {{- if .Values.clusterAgent.manageRepositorySecrets }}
+  # A repository's own Secret (agent-secrets-<owner>-<name>-<hash>) is made and changed here when
+  # someone sets a secret through the floor. A Role cannot grant create or list by name, nor name
+  # a Secret that does not exist yet, so this reaches every Secret of the agents' namespace. The
+  # agent writes only names that start with agent-secrets- and only Secrets it made itself.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create", "update"]
+  {{- else }}
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: ["agent-secrets"]
     verbs: ["get", "update"]
+  {{- end }}
 {{- end }}

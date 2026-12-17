@@ -21,11 +21,14 @@ const REVIEWER = {
 
 const OPEN_TO_A_CLUSTER = [
   "GET /agent-definitions/{id}/recipes",
+  "GET /clusters/{id}/repository-secret-changes",
+  "POST /clusters/{id}/repository-secret-changes/{changeId}/settled",
   "POST /events",
   "POST /events/claim",
   "POST /events/{id}/ack",
   "POST /events/{id}/fail",
   "PUT /clusters/{id}",
+  "PUT /clusters/{id}/repository-secrets",
 ];
 
 interface ClaimedEvent {

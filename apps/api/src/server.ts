@@ -7,6 +7,7 @@ import { registerHealthRoutes } from "./routes/health.js";
 import { registerMetricsRoutes } from "./routes/metrics.js";
 import { registerWellKnownRoutes } from "./routes/well-known.js";
 import { registerClusterRoutes } from "./routes/clusters.js";
+import { registerRepositorySecretRoutes } from "./routes/repository-secrets.js";
 import { registerDefinitionRoutes } from "./routes/definitions.js";
 import { registerRunRoutes } from "./routes/runs.js";
 import { registerStationRunRoutes } from "./routes/station-runs.js";
@@ -23,6 +24,7 @@ import { registerWorkerRoutes } from "./routes/workers.js";
 
 const ROUTES = [
   registerClusterRoutes,
+  registerRepositorySecretRoutes,
   registerDefinitionRoutes,
   registerRunRoutes,
   registerStationRunRoutes,
