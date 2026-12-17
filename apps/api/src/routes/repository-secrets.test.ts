@@ -113,12 +113,6 @@ describe("a repository's secrets, as a service sees them", () => {
     expect({ status: response.statusCode, body: response.result }).toEqual({ status: 200, body: { repo: REPO, secret: SECRET, clusters: [] } });
   });
 
-  it("answers 400 to a view that names no repository", async () => {
-    const response = await server().inject({ method: "GET", url: "/repository-secrets", headers: authHeaders() });
-
-    expect(response.statusCode).toBe(400);
-  });
-
   it("shows the key cluster east settled as set, and that east can take another", async () => {
     await holding("east", "npm-token");
 
@@ -238,18 +232,13 @@ describe("a repository's secrets, as a service sees them", () => {
     expect({ again: again.statusCode, handed: handed.map((change) => change.key) }).toEqual({ again: ACCEPTED, handed: ["npm-token", "license-key"] });
   });
 
-  it("answers 409 to a set when no cluster is ready to take it", async () => {
+  it("answers 409 to a set when no cluster is ready to take it, and queues nothing", async () => {
     await register("east");
     const response = await setKey("npm-token");
 
-    expect({ status: response.statusCode, detail: response.result.detail }).toEqual({ status: 409, detail: "no live cluster has reported a sealing key, so none can take a secret" });
-  });
+    const queued = await storedText("select key as text from repository_secret_changes");
 
-  it("queues nothing for a set it answers 409 to", async () => {
-    await register("east");
-    await setKey("npm-token");
-
-    expect(await storedText("select key as text from repository_secret_changes")).toEqual([]);
+    expect({ status: response.statusCode, detail: response.result.detail, queued }).toEqual({ status: 409, detail: "no live cluster has reported a sealing key, so none can take a secret", queued: [] });
   });
 
   it("skips cluster west for a set, though it reported a sealing key, once it has not been seen for ten minutes, and tells it to drop the key", async () => {
@@ -299,29 +288,23 @@ describe("a repository's secrets, as a service sees them", () => {
   });
 
   it.each([
-    { label: "a key with a space", url: `/repository-secrets/keys/npm%20token?repo=${REPO}` },
-    { label: "no repository", url: "/repository-secrets/keys/npm-token" },
-  ])("answers 400 to a delete with $label", async ({ url }) => {
-    const response = await server().inject({ method: "DELETE", url, headers: authHeaders() });
+    { label: "a view that names no repository", method: "GET", url: "/repository-secrets" },
+    { label: "a delete with a space in the key", method: "DELETE", url: `/repository-secrets/keys/npm%20token?repo=${REPO}` },
+    { label: "a delete that names no repository", method: "DELETE", url: "/repository-secrets/keys/npm-token" },
+  ])("answers 400 to $label", async ({ method, url }) => {
+    const response = await server().inject({ method, url, headers: authHeaders() });
 
     expect(response.statusCode).toBe(BAD_REQUEST);
   });
 
-  it("never answers a value: the view of a Secret with a queued set holds none of it", async () => {
-    await ready("east");
-    await setKey("npm-token");
-    const seen = await view();
-
-    expect(JSON.stringify(seen.result)).not.toContain("npm_s3cret");
-  });
-
-  it("never answers a value: neither the answer to a set, nor to a delete, nor the changes a cluster is handed hold it in the clear", async () => {
+  it("never answers a value: neither the view, nor the answer to a set or a delete, nor the changes a cluster is handed hold it in the clear", async () => {
     await ready("east");
     const queued = await setKey("npm-token");
+    const seen = await view();
     const handed = await changesOf("east");
     const removed = await deleteKey("npm-token");
 
-    expect(JSON.stringify([queued.result, handed, removed.result])).not.toContain("npm_s3cret");
+    expect(JSON.stringify([seen.result, queued.result, handed, removed.result])).not.toContain("npm_s3cret");
   });
 
   it("takes a key of 253 characters that uses every character a key may have, with a value of exactly 64 KiB", async () => {
