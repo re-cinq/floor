@@ -11,6 +11,7 @@ const VECTOR = JSON.parse(readFileSync(new URL("../testdata/sealing-vector.json"
 const REPO = "github.com/acme/shop";
 const SECRET = "agent-secrets-acme-shop-c566806a55dcd4dd";
 const NOW = "2026-01-01T00:00:00.000Z";
+const STALE_SEEN = new Date("2025-12-31T23:50:00Z");
 const LONGEST_KEY = 253;
 const LARGEST_VALUE = 65_536;
 const ACCEPTED = 202;
@@ -233,6 +234,45 @@ describe("a repository's secrets, as a service sees them", () => {
     expect({ status: response.statusCode, detail: response.result.detail }).toEqual({ status: 409, detail: "no live cluster has reported a sealing key, so none can take a secret" });
   });
 
+  it("queues nothing for a set it answers 409 to", async () => {
+    await register("east");
+    await setKey("npm-token");
+
+    expect(await storedText("select key as text from repository_secret_changes")).toEqual([]);
+  });
+
+  it("skips cluster west for a set, though it reported a sealing key, once it has not been seen for ten minutes, and tells it to drop the key", async () => {
+    await ready("east");
+    await ready("west");
+    await pool().query("update clusters set last_seen_at = $1 where id = $2", [STALE_SEEN, "west"]);
+    const { result } = await setKey("npm-token");
+    const handed = await changesOf("west");
+
+    expect({ skipped: result.skipped, set: result.changes.map((change) => change.clusterId), west: handed.map((change) => change.action) }).toEqual({ skipped: ["west"], set: ["east"], west: ["delete"] });
+  });
+
+  it("keeps a delete waiting for cluster west while it is away, and hands it over when its agent asks again", async () => {
+    await holding("west", "npm-token");
+    await pool().query("update clusters set last_seen_at = $1 where id = $2", [STALE_SEEN, "west"]);
+    await deleteKey("npm-token");
+    const handed = await changesOf("west");
+
+    expect(handed.map((change) => `${change.action} ${change.key}`)).toEqual(["delete npm-token"]);
+  });
+
+  it("no longer shows a failed set once the key is set again and the cluster made that change", async () => {
+    await ready("east");
+    const failed = await queuedSet("npm-token");
+
+    await settle("east", failed.ids[0], { error: "sealed for a key this agent no longer holds" });
+    const again = await queuedSet("npm-token");
+
+    await settle("east", again.ids[0]);
+    const east = await onEast();
+
+    expect({ failed: east?.failed, keys: east?.keys }).toEqual({ failed: [], keys: ["npm-token"] });
+  });
+
   it.each([
     { label: "a key with a slash", key: "npm%2Ftoken", payload: { repo: REPO, value: "x" } },
     { label: "a key with a space", key: "npm%20token", payload: { repo: REPO, value: "x" } },
@@ -297,9 +337,10 @@ describe("a repository's secrets, as a cluster agent reaches them", () => {
       settle("east", ids[0], undefined, west),
       server().inject({ method: "GET", url: `/repository-secrets?repo=${REPO}`, headers: west }),
       server().inject({ method: "PUT", url: "/repository-secrets/keys/npm-token", headers: west, payload: { repo: REPO, value: "x" } }),
+      server().inject({ method: "DELETE", url: `/repository-secrets/keys/npm-token?repo=${REPO}`, headers: west }),
     ]);
 
-    expect(asked.map((response) => response.statusCode)).toEqual([403, 403, 403, 403, 403]);
+    expect(asked.map((response) => response.statusCode)).toEqual([403, 403, 403, 403, 403, 403]);
   });
 
   it.each([

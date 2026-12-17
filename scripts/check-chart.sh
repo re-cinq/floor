@@ -135,6 +135,8 @@ grep -qF 'kind: ValidatingAdmissionPolicyBinding' <<<"${secrets_render}" \
 grep -qF 'request.userInfo.username == \"system:serviceaccount:default:floor-cluster-agent\"' <<<"${secrets_render}" \
   || fail "the admission policy does not name the cluster agent's service account"
 
+[ "$(grep -cF "['app.kubernetes.io/managed-by'] == 'floor'" <<<"${secrets_render}")" = "2" ] \
+  || fail "the admission policy does not ask for the floor's label on the Secret as it was and as it will be"
 grep -qF "object.type == 'Opaque'" <<<"${secrets_render}" \
   || fail "the admission policy lets the cluster agent make a Secret that is not Opaque"
 grep -qF "kubernetes.io/service-account.name" <<<"${secrets_render}" \
