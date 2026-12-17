@@ -24,4 +24,8 @@ describe("readSubsystemVersions", () => {
   it("answers null for a ConfigMap with no version", async () => {
     expect(await readSubsystemVersions(holding({ "claude-cli": "2.1.311" }), "ai-agents")).toBeNull();
   });
+
+  it("reads version 0.24.0 and no CLI out of a ConfigMap that names the release alone", async () => {
+    expect(await readSubsystemVersions(holding({ version: "0.24.0" }), "ai-agents")).toEqual({ version: "0.24.0", clis: {} });
+  });
 });

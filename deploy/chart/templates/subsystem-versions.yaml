@@ -1,0 +1,22 @@
+{{/*
+Which subsystem release this install runs, and the agent CLI versions its runs install. The
+cluster agent reads it to report the release; a run pod's init container reads <vendor>-cli from
+its own namespace, and installs its release's own version where a key is absent.
+*/}}
+{{- if .Values.subsystem.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-subsystem-versions
+  namespace: {{ .Release.Namespace }}
+  labels:
+    agents.re-cinq.com/component: versions
+    {{- include "floor.labels" . | nindent 4 }}
+data:
+  version: {{ trimPrefix "v" .Values.subsystem.version | quote }}
+  {{- range $cli, $version := .Values.subsystem.cli }}
+  {{- if $version }}
+  {{ $cli }}-cli: {{ $version | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}
