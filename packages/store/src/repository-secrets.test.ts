@@ -53,6 +53,13 @@ describeOnEachStore(
       ]);
     });
 
+    it("lists a cluster that has only a change of the Secret on record, with no sealing key and no key", async () => {
+      const secrets = harness.repositorySecrets();
+      const [change] = await secrets.queue([set("a", "npm-token")]);
+
+      expect(await secrets.states(SECRET)).toEqual([{ clusterId: "a", observedAt: null, keys: [], pending: [{ id: change.id, key: "npm-token", action: "set", createdAt: FIXED_NOW }], failed: [] }]);
+    });
+
     it("records no key for a set its cluster could not make", async () => {
       const secrets = harness.repositorySecrets();
 

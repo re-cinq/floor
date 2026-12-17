@@ -83,7 +83,9 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
   async states(secret: string): Promise<ClusterSecretState[]> {
     const holding = [...this.state.held.keys()].filter((clusterId) => (this.keysOf(clusterId).get(secret) ?? []).length > 0);
 
-    return [...new Set([...this.state.reports.keys(), ...holding])].sort(compareText).map((clusterId) => {
+    const changed = this.state.changes.filter((change) => change.secret === secret).map((change) => change.clusterId);
+
+    return [...new Set([...this.state.reports.keys(), ...holding, ...changed])].sort(compareText).map((clusterId) => {
       const report = this.state.reports.get(clusterId);
       const changes = this.state.changes.filter((change) => change.clusterId === clusterId && change.secret === secret);
 

@@ -51,13 +51,24 @@ export interface RepositorySecrets {
   pending(clusterId: string): Promise<PendingSecretChange[]>;
   /** Ends a change of this cluster. Made, when `error` is left out: the key is recorded as set or as gone, and the change forgotten. Failed otherwise: kept without its value. False when the cluster has no such unsettled change. */
   settle(clusterId: string, id: string, error?: string): Promise<boolean>;
-  /** One Secret on every cluster that reported a sealing key or holds a key of it, by cluster id. */
+  /** One Secret on every cluster that reported a sealing key, holds a key of it or has a change of it on record, by cluster id. A cluster with only a failed set is among them: it may have written the key all the same. */
   states(secret: string): Promise<ClusterSecretState[]>;
   /** Forgets everything of a cluster that was removed. */
   forget(clusterId: string): Promise<void>;
   /** Drops a cluster's sealing key and settles every set waiting for it as failed, without its value, for a cluster whose token was revoked: nothing is sealed for it until its agent reports again. */
   unseal(clusterId: string): Promise<void>;
 }
+
+// Every cluster that reported a sealing key, holds a key of the Secret or has a change of it on record, with what is known of each.
+const CLUSTERS_OF_SECRET = `select known.cluster_id, report.observed_at, held.keys
+         from (
+           select cluster_id from cluster_secret_reports
+           union select cluster_id from cluster_repository_secrets where name = $1 and cardinality(keys) > 0
+           union select cluster_id from repository_secret_changes where secret = $1
+         ) known
+         left join cluster_secret_reports report on report.cluster_id = known.cluster_id
+         left join cluster_repository_secrets held on held.cluster_id = known.cluster_id and held.name = $1
+         order by known.cluster_id collate "C"`;
 
 /** What a set that no cluster agent took in time is shown as failed with. */
 export const SET_EXPIRED = "no cluster agent took this change within a day: set the secret again";
@@ -162,10 +173,7 @@ export class PgRepositorySecrets implements RepositorySecrets {
   async states(secret: string): Promise<ClusterSecretState[]> {
     const [clusters, changes] = await Promise.all([
       this.deps.pool.query(
-        `select coalesce(report.cluster_id, held.cluster_id) as cluster_id, report.observed_at, held.keys
-         from cluster_secret_reports report
-         full join (select cluster_id, keys from cluster_repository_secrets where name = $1 and cardinality(keys) > 0) held on held.cluster_id = report.cluster_id
-         order by coalesce(report.cluster_id, held.cluster_id) collate "C"`,
+        CLUSTERS_OF_SECRET,
         [secret],
       ),
       this.deps.pool.query(`select id, cluster_id, key, action, created_at, settled_at, error from repository_secret_changes where secret = $1 order by id`, [secret]),
