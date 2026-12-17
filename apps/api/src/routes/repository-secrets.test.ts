@@ -15,6 +15,7 @@ const STALE_SEEN = new Date("2025-12-31T23:50:00Z");
 const LONGEST_KEY = 253;
 const LARGEST_VALUE = 65_536;
 const ACCEPTED = 202;
+const BAD_REQUEST = 400;
 const VISIT = { authorization: `Bearer ${mintVisitToken("visit-1", new Date("2026-01-01T01:00:00Z"), VISIT_TOKEN_SECRET)}` };
 
 async function register(cluster: string): Promise<void> {
@@ -227,6 +228,16 @@ describe("a repository's secrets, as a service sees them", () => {
     expect({ left: await changesOf("east"), refused: refused.statusCode }).toEqual({ left: [], refused: 409 });
   });
 
+  it("keeps a cluster's sealing key and the sets sealed for it when its token is rotated and the previous one stays good", async () => {
+    await ready("east");
+    await setKey("npm-token");
+    await server().inject({ method: "POST", url: "/clusters/east/token", headers: authHeaders(), payload: {} });
+    const again = await setKey("license-key");
+    const handed = await changesOf("east");
+
+    expect({ again: again.statusCode, handed: handed.map((change) => change.key) }).toEqual({ again: ACCEPTED, handed: ["npm-token", "license-key"] });
+  });
+
   it("answers 409 to a set when no cluster is ready to take it", async () => {
     await register("east");
     const response = await setKey("npm-token");
@@ -285,6 +296,15 @@ describe("a repository's secrets, as a service sees them", () => {
     const response = await setKey(key, payload);
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it.each([
+    { label: "a key with a space", url: `/repository-secrets/keys/npm%20token?repo=${REPO}` },
+    { label: "no repository", url: "/repository-secrets/keys/npm-token" },
+  ])("answers 400 to a delete with $label", async ({ url }) => {
+    const response = await server().inject({ method: "DELETE", url, headers: authHeaders() });
+
+    expect(response.statusCode).toBe(BAD_REQUEST);
   });
 
   it("never answers a value: the view of a Secret with a queued set holds none of it", async () => {
@@ -359,6 +379,18 @@ describe("a repository's secrets, as a cluster agent reaches them", () => {
     const response = await server().inject({ method: "PUT", url: "/clusters/east/repository-secrets", headers: authHeaders(), payload: { sealingKey: VECTOR.sealingKey, secrets: [{ name: "ghcr-pull", keys: [".dockerconfigjson"] }] } });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it.each([
+    { label: "an empty error", payload: { error: "" } },
+    { label: "a field it does not know", payload: { error: "failed", extra: true } },
+  ])("answers 400 to a settlement with $label, and the change stays pending", async ({ payload }) => {
+    await ready("east");
+    const { ids } = await queuedSet("npm-token");
+    const response = await settle("east", ids[0], payload);
+    const handed = await changesOf("east");
+
+    expect({ status: response.statusCode, pending: handed.map((change) => change.id) }).toEqual({ status: BAD_REQUEST, pending: ids });
   });
 
   it("answers 404 to settling a change the cluster does not have", async () => {

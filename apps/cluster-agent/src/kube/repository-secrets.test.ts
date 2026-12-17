@@ -76,6 +76,13 @@ describe("KubeRepositorySecrets.setKey", () => {
     expect(refusal).toBe(`the cluster refused the change to ${SECRET}: it was made outside the floor, or the cluster's policy does not let the floor's agent write it`);
   });
 
+  it("says the same when the Secret is missing and the cluster's policy refuses to create it", async () => {
+    const { store } = cluster({ patchNamespacedSecret: refusedWith(404), createNamespacedSecret: refusedWith(403) });
+    const refusal = await store.setKey({ secret: SECRET, repo: REPO, key: "npm-token", value: "new" }).catch((err: Error) => err.message);
+
+    expect(refusal).toBe(`the cluster refused the change to ${SECRET}: it was made outside the floor, or the cluster's policy does not let the floor's agent write it`);
+  });
+
   it.each(["agent-secrets", "agent-secrets-", "ghcr-pull"])("refuses to write %j, which is no repository Secret, without asking the cluster", async (name) => {
     const { store, calls } = cluster();
     const refused = await store.setKey({ secret: name, repo: REPO, key: "ANTHROPIC_API_KEY", value: "stolen" }).then(
