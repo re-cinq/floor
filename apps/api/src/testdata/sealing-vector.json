@@ -1,0 +1,19 @@
+{
+  "note": "A test vector made for this file alone: neither key guards anything.",
+  "recipientPrivateKey": "qEB/52HCb2f9QvKz+6U1XT4VB+yKSGdqb6DaV2oilWI=",
+  "sealingKey": "ZIr4/XtXshbaNSqPP/WThspnrITh8xCbpSHD46PmEmY=",
+  "ephemeralPrivateKey": "UJafCUu5q0/RrgOnFWlU6j41N3AARkaJ8erHvWuWD0w=",
+  "nonce": "AAECAwQFBgcICQoL",
+  "context": {
+    "clusterId": "east",
+    "secret": "agent-secrets-acme-shop-c566806a55dcd4dd",
+    "key": "npm-token"
+  },
+  "value": "npm_vector_value",
+  "sealed": {
+    "keyId": "74f5cefa482ad2c1",
+    "ephemeralKey": "deVCS3nrLT57ZHj8H2/DewgKk/x9esLwtdQfsay+jy4=",
+    "nonce": "AAECAwQFBgcICQoL",
+    "ciphertext": "5qf+D93coAkoiy15w3yHCyGxhAMyZMC+sHYP4PO7RIw="
+  }
+}

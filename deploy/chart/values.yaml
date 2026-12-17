@@ -68,6 +68,7 @@ api:
     signingKey: gatewaySigningKey
     retiredKeys: gatewayRetiredKeys
 
+
 clusterAgent:
   enabled: true
   # The Secret holding this cluster's own token (the one POST /clusters returned), under tokenKey.
@@ -95,6 +96,14 @@ clusterAgent:
   # to each registered cluster, and reports which clusters hold it. Unique per cluster.
   clusterId: "default"
   tags: "kind:agent"
+  # Lets a repository's secrets be set through the floor's API: the cluster agent then makes and
+  # changes the Secret agent-secrets-<owner>-<name>-<hash> of each repository. Its Role gains
+  # create and patch on the Secrets of the agents' namespace (never get or list), and the chart
+  # installs a ValidatingAdmissionPolicy that lets its service account write only agent-secrets
+  # and the Secrets the floor made. That policy is cluster-scoped and needs Kubernetes 1.30.
+  # false keeps the Role on agent-secrets alone and installs no policy; you then make each
+  # repository's Secret yourself, and the floor refuses a secret set through it.
+  manageRepositorySecrets: true
   # FLOOR_CLAIM_IDLE_MS — optional: how long the agent rests after an ask to the floor that found
   # nothing, in milliseconds. Empty keeps the agent's own default of 5000.
   claimIdleMs: ""

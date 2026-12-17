@@ -42,7 +42,7 @@ describeOnPostgres("runMetricsSnapshot claim latency", () => {
   });
 
   beforeEach(async () => {
-    await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records, clusters, worker_claims restart identity cascade");
+    await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records, clusters, worker_claims, cluster_secret_reports, cluster_repository_secrets, repository_secret_changes restart identity cascade");
   });
 
   it("reads recent acked claim latencies without sequentially scanning older rows in events", async () => {

@@ -29,6 +29,8 @@ import { MemoryVisitHistory } from "./memory-visit-history.js";
 import type { RecordTrail } from "./records.js";
 import { createMemoryWorkerClaims } from "./memory-worker-claims.js";
 import type { WorkerClaims } from "./worker-claims.js";
+import { createMemoryRepositorySecrets } from "./memory-repository-secrets.js";
+import type { RepositorySecrets } from "./repository-secrets.js";
 
 /** All the data the in-memory stores hold, with Maps, Buffers and Dates inside; it is saved to disk through the snapshot codec, not bare JSON (the run lock lives outside it). */
 export interface MemoryState {
@@ -47,6 +49,7 @@ export interface MemoryStores {
   now: () => Date;
   clusters: (now?: () => Date) => ClusterRegistry;
   workerClaims: (now?: () => Date) => WorkerClaims;
+  repositorySecrets: (now?: () => Date) => RepositorySecrets;
   events: (now?: () => Date) => EventQueue;
   blobs: () => BlobStorage;
   records: () => RecordTrail;
@@ -99,5 +102,5 @@ export function createMemoryStores({
   const costs = () => new MemoryCostLedger({ runs: state.runs, records: state.records, definitions: state.definitions });
   const clusters = (now = defaultNow) => new MemoryClusterStore({ state: state.clusters, now, definitions: definitions(), events: events(now), eventState: state.events });
 
-  return { state, now: defaultNow, events, blobs, records, definitions, runs, briefs, journal, outside, schedules, costs, clusters, workerClaims: createMemoryWorkerClaims(defaultNow), notifier, acquireLease: createMemoryLeaseSlot(), probe: memoryProbe };
+  return { state, now: defaultNow, events, blobs, records, definitions, runs, briefs, journal, outside, schedules, costs, clusters, workerClaims: createMemoryWorkerClaims(defaultNow), repositorySecrets: createMemoryRepositorySecrets(defaultNow), notifier, acquireLease: createMemoryLeaseSlot(), probe: memoryProbe };
 }

@@ -17,4 +17,14 @@ rules:
     resources: ["secrets"]
     resourceNames: ["agent-secrets"]
     verbs: ["get", "update"]
+  {{- if .Values.clusterAgent.manageRepositorySecrets }}
+  # A repository's own Secret (agent-secrets-<owner>-<name>-<hash>) is made and changed here when
+  # someone sets a secret through the floor. A Role cannot grant create by name, nor patch on a
+  # Secret that does not exist yet, so these two verbs reach every Secret of this namespace; the
+  # admission policy in cluster-agent-secrets-policy.yaml cuts them down to Secrets the floor
+  # made. No get, list or watch: the agent can read no Secret but agent-secrets.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "patch"]
+  {{- end }}
 {{- end }}

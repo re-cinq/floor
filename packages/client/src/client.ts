@@ -1,4 +1,5 @@
 // A floor, as a service reaches it. The namespaces are the floor's own route files, one for one.
+import type { RepositorySecretChange, RepositorySecretQueued, RepositorySecretReport, RepositorySecretView } from "@re-cinq/floor-contracts";
 import type { AgentDefinitionBody, AgentPresence, AgentRecipes, ClusterHolding, ClusterRegistration, ClusterVersions, ClusterView, LineBody, MigrationBody, PutResult, ScheduleBody, StationBody, DefinitionRowView, FloorEventView, WorkerClaimView } from "@re-cinq/floor-contracts";
 import { blobsApi, conversationApi, type BlobsApi, type ConversationApi } from "./blobs.js";
 import { definitionApi, type DefinitionApi } from "./definitions.js";
@@ -57,6 +58,20 @@ export interface ClustersApi {
   issueToken(id: string, options?: { revokePrevious?: boolean }): Promise<{ token: string }>;
 }
 
+/** A repository's own Secret in the agents' namespace: its keys on every cluster, never a value. The last three are the cluster agent's half. */
+export interface RepositorySecretsApi {
+  /** The Secret the floor names for the repository (`host/owner/name`), on every cluster that has reported. */
+  get(repo: string): Promise<RepositorySecretView>;
+  /** Queues the value for every ready cluster, sealed for each, and names the clusters it skipped, which are told to remove the key. A 409 when no cluster can take it. */
+  setKey(repo: string, key: string, value: string): Promise<RepositorySecretQueued>;
+  /** Queues the key's removal on every cluster the floor has a record of, live or not. */
+  deleteKey(repo: string, key: string): Promise<RepositorySecretQueued>;
+  report(clusterId: string, report: RepositorySecretReport): Promise<void>;
+  changes(clusterId: string): Promise<RepositorySecretChange[]>;
+  /** The change was made when `error` is left out. */
+  settle(clusterId: string, changeId: string, error?: string): Promise<void>;
+}
+
 export interface SchedulesApi extends DefinitionApi<ScheduleBody> {
   /** Posts this schedule's event now, without waiting for its cron. */
   trigger(id: string): Promise<FloorEventView | null>;
@@ -90,6 +105,7 @@ export interface FloorClient {
   readonly stations: DefinitionApi<StationBody>;
   readonly agentDefinitions: AgentDefinitionsApi;
   readonly clusters: ClustersApi;
+  readonly repositorySecrets: RepositorySecretsApi;
   readonly schedules: SchedulesApi;
   readonly migrations: MigrationsApi;
   readonly runs: RunsApi;
@@ -110,6 +126,7 @@ export function createFloorClient(access: FloorAccess): FloorClient {
     stations: definitionApi<StationBody>(floor, "stations"),
     agentDefinitions: agentDefinitionsApi(floor),
     clusters: clustersApi(floor),
+    repositorySecrets: repositorySecretsApi(floor),
     schedules: { ...definitionApi<ScheduleBody>(floor, "schedules"), trigger: (id) => asked<FloorEventView>(floor, { method: "POST", path: `/schedules/${id}/trigger` }, [HTTP_NOT_FOUND]) },
     migrations: migrationsApi(floor),
     runs: runsApi(floor),
@@ -140,6 +157,21 @@ async function startRun(floor: Reachable, lineId: string, starting: StartRun): P
 }
 
 // A refusal (404 for an unknown id, 409 for one that exists) throws the FloorProblem send raises.
+function repositorySecretsApi(floor: Reachable): RepositorySecretsApi {
+  return {
+    get: async (repo) => (await asked<RepositorySecretView>(floor, { method: "GET", path: "/repository-secrets", query: { repo } }))!,
+    setKey: async (repo, key, value) => (await asked<RepositorySecretQueued>(floor, { method: "PUT", path: `/repository-secrets/keys/${encodeURIComponent(key)}`, body: { repo, value } }))!,
+    deleteKey: async (repo, key) => (await asked<RepositorySecretQueued>(floor, { method: "DELETE", path: `/repository-secrets/keys/${encodeURIComponent(key)}`, query: { repo } }))!,
+    report: async (clusterId, report) => {
+      await done(floor, { method: "PUT", path: `/clusters/${clusterId}/repository-secrets`, body: report });
+    },
+    changes: async (clusterId) => (await asked<RepositorySecretChange[]>(floor, { method: "GET", path: `/clusters/${clusterId}/repository-secret-changes` })) ?? [],
+    settle: async (clusterId, changeId, error) => {
+      await done(floor, { method: "POST", path: `/clusters/${clusterId}/repository-secret-changes/${changeId}/settled`, body: error === undefined ? {} : { error } });
+    },
+  };
+}
+
 function clustersApi(floor: Reachable): ClustersApi {
   return {
     register: async (id, registration) => {

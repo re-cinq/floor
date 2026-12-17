@@ -98,6 +98,18 @@ export { AGENT_DEFINITION_CHANGED, ClusterStore, clusterTag, type ClusterRegistr
 export { CLUSTER_LIVE_MINUTES, presenceState, type AgentPresence, type ClusterPresence, type PresenceState } from "./agent-presence.js";
 export { PgWorkerClaims, type WorkerClaim, type WorkerClaims, type PgWorkerClaimsDeps } from "./worker-claims.js";
 export { MemoryWorkerClaims } from "./memory-worker-claims.js";
+export {
+  PgRepositorySecrets,
+  SECRET_CHANGE_KEPT_MS,
+  type ClusterSecretState,
+  type PendingSecretChange,
+  type PgRepositorySecretsDeps,
+  type RepositorySecrets,
+  type SealedValue,
+  type SecretChange,
+  type SecretChangeOp,
+} from "./repository-secrets.js";
+export { MemoryRepositorySecrets } from "./memory-repository-secrets.js";
 export { mergeAgentSettings } from "./resolve.js";
 export { createMemoryStores, type MemoryState, type MemoryStores, type MemoryStoresDeps } from "./memory-stores.js";
 export { loadSnapshot, stopRunningAgents } from "./memory-snapshot.js";

@@ -44,7 +44,11 @@ async function rotateToken(deps: Deps, request: Request, toolkit: ResponseToolki
   const id = request.params.id as string;
   const { token, hash } = mintToken();
 
-  if (!(await deps.clusters.rotateToken(id, hash, { revokePrevious: parsed.value.revokePrevious === true }))) return notFound(toolkit, `no cluster "${id}"`);
+  const revokePrevious = parsed.value.revokePrevious === true;
+
+  if (!(await deps.clusters.rotateToken(id, hash, { revokePrevious }))) return notFound(toolkit, `no cluster "${id}"`);
+  // Whoever held the revoked token may have reported the sealing key: nothing is sealed for this cluster until its agent reports again with the new one.
+  if (revokePrevious) await deps.repositorySecrets.unseal(id);
 
   return { token };
 }
@@ -67,6 +71,7 @@ async function remove(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const id = request.params.id as string;
 
   if (!(await deps.clusters.remove(id))) return notFound(toolkit, `no cluster "${id}"`);
+  await deps.repositorySecrets.forget(id);
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }

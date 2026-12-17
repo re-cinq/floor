@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe } from "vitest";
 import { AssemblyRunStore, type RunStore } from "./assembly-run-store.js";
 import { BlobsStore, type BlobStorage } from "./blobs.js";
+import { PgRepositorySecrets, type RepositorySecrets } from "./repository-secrets.js";
 import { AGENT_DEFINITION_CHANGED, ClusterStore, type ClusterRegistry } from "./clusters.js";
 import { CostsStore, type CostLedger } from "./costs.js";
 import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
@@ -39,6 +40,7 @@ interface OptionalStores {
   costs: () => CostLedger;
   clusters: (now?: () => Date) => ClusterRegistry;
   workerClaims: (now?: () => Date) => WorkerClaims;
+  repositorySecrets: (now?: () => Date) => RepositorySecrets;
   notifier: () => RunNotifier;
 }
 
@@ -54,22 +56,21 @@ export interface StoreHarness extends Partial<OptionalStores> {
 
 export type StoreHarnessWith<Needs extends StoreName> = StoreHarness & Required<Pick<OptionalStores, Needs>>;
 
+const EVERY_TABLE = "events, assembly_runs, definitions, blobs, station_run_records, clusters, worker_claims, cluster_secret_reports, cluster_repository_secrets, repository_secret_changes";
+
 function createPostgresHarness(): StoreHarness {
   let pool: PgPool;
   const notifiers = trackedNotifiers();
   const runs = (now: () => Date = () => FIXED_NOW) => new AssemblyRunStore({ pool, now });
   const definitions = () => new DefinitionsStore({ connection: pool });
-  const events = () => new EventStore({ connection: pool, now: () => FIXED_NOW });
+  const events = (now: () => Date = () => FIXED_NOW) => new EventStore({ connection: pool, now });
 
   return {
     name: "postgres",
     open: async () => void (pool = await openTestPool()),
-    reset: async () => {
-      await notifiers.closeAll();
-      await pool.query("truncate events, assembly_runs, definitions, blobs, station_run_records, clusters, worker_claims restart identity cascade");
-    },
+    reset: async () => void (await notifiers.closeAll().then(() => pool.query(`truncate ${EVERY_TABLE} restart identity cascade`))),
     close: () => notifiers.closeAll().then(() => pool.end()),
-    events: (now = () => FIXED_NOW) => new EventStore({ connection: pool, now }),
+    events,
     runs,
     definitions,
     blobs: () => new BlobsStore({ connection: pool }),
@@ -82,6 +83,7 @@ function createPostgresHarness(): StoreHarness {
     costs: () => new CostsStore({ connection: pool }),
     clusters: (now = () => FIXED_NOW) => new ClusterStore({ pool, now }),
     workerClaims: (now = () => FIXED_NOW) => new PgWorkerClaims({ pool, now }),
+    repositorySecrets: (now = () => FIXED_NOW) => new PgRepositorySecrets({ pool, now }),
     notifier: notifiers.open,
   };
 }
@@ -128,6 +130,7 @@ function createMemoryHarness(): StoreHarness {
     costs: () => stores.costs(),
     clusters: (now) => stores.clusters(now),
     workerClaims: (now) => stores.workerClaims(now),
+    repositorySecrets: (now) => stores.repositorySecrets(now),
     notifier: () => stores.notifier,
   };
 }

@@ -13,6 +13,9 @@ import { catalogReader } from "./kube/model-catalog.js";
 import { subsystemReader } from "./kube/subsystem-versions.js";
 import { agentsNamespace } from "./kube/clients.js";
 import { parseKeyByFamily } from "./domain/model-secret.js";
+import { createSealingKeys } from "./domain/sealing.js";
+import { createSecretSync, runSecretSyncLoop } from "./domain/secret-sync.js";
+import { KubeRepositorySecrets } from "./kube/repository-secrets.js";
 
 const HTTP_OK = 200;
 const MS_PER_SECOND = 1000;
@@ -22,8 +25,8 @@ async function main(): Promise<void> {
 
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
-  const clusterId = env("FLOOR_CLUSTER_ID");
   const timings = loopTimingsFrom(process.env);
+  const clusterId = env("FLOOR_CLUSTER_ID");
   const floor = createFloorClient({
     url: env("FLOOR_API_URL"),
     token: serviceToken(env("FLOOR_CLUSTER_AGENT_TOKEN")),
@@ -32,20 +35,7 @@ async function main(): Promise<void> {
   const { launcher, recipes, reportHeld } = kubeSide({ floor, clusterId });
 
   watchRecipes({ report: reportHeld, onError: onWatchError, running });
-  await runClaimLoop({
-    floor,
-    clusterId,
-    recipes,
-    launcher,
-    tags: [...claimTags(), `cluster:${clusterId}`],
-    ...registration(),
-    endedVisits: endedVisits(),
-    ...timings,
-    running,
-    sleep,
-    onError,
-  });
-
+  await runLoops({ floor, clusterId, recipes, launcher, ...timings }, { running, sleep });
   healthServer.close();
   // A probe may hold its connection open, and close() alone waits for it.
   healthServer.closeAllConnections();
@@ -78,6 +68,25 @@ function kubeSide(reporting: Parameters<typeof postHeldBody>[0]) {
   return { launcher, recipes, reportHeld };
 }
 
+// The claim loop, and beside it, not inside it, the secret sync: a repository's Secret is changed whether or not a visit is waiting.
+async function runLoops(claiming: Pick<Parameters<typeof runClaimLoop>[0], "floor" | "clusterId" | "recipes" | "launcher" | keyof ReturnType<typeof loopTimingsFrom>>, { running, sleep }: Pick<ReturnType<typeof createStoppable>, "running" | "sleep">): Promise<void> {
+  const { floor, clusterId } = claiming;
+  const secrets = managesRepositorySecrets() ? runSecretSyncLoop({ sync: secretSync(floor.repositorySecrets, clusterId), running, sleep, onError: onSecretSyncError }) : Promise.resolve();
+
+  await runClaimLoop({ ...claiming, tags: [...claimTags(), `cluster:${clusterId}`], ...registration(), endedVisits: endedVisits(), running, sleep, onError });
+  await secrets;
+}
+
+// Only where the chart gave this agent the Role for it (clusterAgent.manageRepositorySecrets): without it the agent reports no sealing key, and the floor refuses a secret set through it.
+function managesRepositorySecrets(): boolean {
+  return process.env.FLOOR_REPOSITORY_SECRETS === "1";
+}
+
+// The key pair is made here, once for this process: a value the floor sealed for an earlier start is set again.
+function secretSync(floor: Parameters<typeof createSecretSync>[0]["floor"], clusterId: string) {
+  return createSecretSync({ clusterId, floor, keys: createSealingKeys(), store: new KubeRepositorySecrets(), now: Date.now });
+}
+
 // What this cluster registers with, from its environment: its build, subsystem and model catalog.
 function registration() {
   return {
@@ -96,6 +105,10 @@ function endedVisits(): EndedVisits {
 
 function onError(error: unknown): void {
   console.error("[cluster-agent] the floor could not be reached; trying again:", error instanceof Error ? error.message : error);
+}
+
+function onSecretSyncError(error: unknown): void {
+  console.error("[cluster-agent] the repository secrets could not be synced; trying again:", error instanceof Error ? error.message : error);
 }
 
 function onWatchError(error: unknown): void {

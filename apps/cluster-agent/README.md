@@ -42,9 +42,19 @@ The claim loop in `@floor/agent-runner` never touches Kubernetes. It calls an `A
 
 A secret is only ever read from the Secret named. The launcher refuses a visit that names secrets, before it writes anything, unless the cluster's `agent-subsystem-versions` ConfigMap names ai-agent-subsystem v0.23.0 or later: an older controller ignores the name and reads the key from `agent-secrets` (`domain/secrets-subsystem.ts`). And it creates such an Agent with strict field validation, so CRDs older than v0.23.0, which would drop the name, refuse the Agent (`kube/agent-resources.ts`).
 
-`kubernetesSecretsProvider` is the one provider, and the default. The secrets are already in the cluster: keys of the Secret the floor names for the run's repository (`repositorySecret` in the brief, `agent-secrets-<owner>-<name>-<hash>`), which an operator made, or a tool that syncs Secrets from a store outside. It answers those keys and reads nothing. The cluster's own access does the reading, so the cluster agent holds no credential for it and its Role is unchanged.
+`kubernetesSecretsProvider` is the one provider, and the default. The secrets are already in the cluster: keys of the Secret the floor names for the run's repository (`repositorySecret` in the brief, `agent-secrets-<owner>-<name>-<hash>`), which someone set through the floor, an operator made, or a tool syncs from a store outside. It answers those keys and reads nothing. The kubelet does the reading with the node's own access, so launching a visit needs no permission on that Secret.
 
 A provider for a store the cluster cannot sync from would fetch the values, write them into a Secret whose name starts with `agent-secrets-`, and answer that. The subsystem gives a pod keys of no other Secret. Pass it to `KubeLauncher` as `secretsProvider`. Nothing selects a provider from the environment yet, because there is one.
+
+### Making and changing a repository's Secret
+
+Beside the claim loop runs the secret sync (`domain/secret-sync.ts`), every 5 seconds, when the chart turned it on (`FLOOR_REPOSITORY_SECRETS=1`, from `clusterAgent.manageRepositorySecrets`). It is how a secret someone set through the floor's API reaches the cluster.
+
+- **It reports its sealing key.** At its first round and every minute after, it tells the floor the public key values are sealed for. The key pair is made when the process starts and the private half is held in memory alone (`domain/sealing.ts`).
+- **It makes the queued changes.** It reads its unsettled changes from the floor, opens each sealed value, and sets or removes the key (`kube/repository-secrets.ts`) with a merge patch that names that key alone. A Secret that is not there is made, labelled `app.kubernetes.io/managed-by: floor` and annotated with its repository.
+- **It reads no Secret.** Its Role grants `create` and `patch` on Secrets and no `get` or `list` beyond `agent-secrets`, so it cannot tell the floor what a Secret holds, and a fault in it cannot leak one. The floor keeps its own record of the keys it set.
+- **It settles every change,** as made or as failed with a reason for a person: the cluster refused the write because the Secret was made outside the floor, the value was sealed before this agent restarted, the apiserver failed. A change is never tried twice, and a failed open never puts the cipher's words in the floor's records.
+- **It writes two kinds of Secret only.** `agent-secrets`, as before, and a Secret named `agent-secrets-…` that the floor made. The agent refuses any other name before the cluster is asked, and the chart's admission policy refuses it again in the API server, whatever the agent does.
 
 ### The idle backoff and the liveness log
 

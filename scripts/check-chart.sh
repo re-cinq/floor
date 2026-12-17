@@ -120,6 +120,36 @@ for claim_rest in claimIdleMs claimMaxIdleMs; do
   done
 done
 
+say "the cluster agent can write a repository's Secret and read none"
+secrets_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml")"
+role="$(awk '/^kind: Role$/,/^---$/' <<<"${secrets_render}")"
+grep -qF 'verbs: ["create", "patch"]' <<<"${role}" \
+  || fail "the cluster agent's Role does not grant create and patch on Secrets"
+if grep -qE 'verbs: \[.*"(list|watch|delete)".*\]' <<<"$(grep -A3 'resources: \["secrets"\]' <<<"${role}")"; then
+  fail "the cluster agent's Role lets it list, watch or delete Secrets"
+fi
+[ "$(grep -cF '"get"' <<<"$(grep -A3 'resources: \["secrets"\]' <<<"${role}")")" = "1" ] \
+  || fail "the cluster agent's Role lets it get a Secret other than agent-secrets"
+grep -qF 'kind: ValidatingAdmissionPolicyBinding' <<<"${secrets_render}" \
+  || fail "no admission policy cuts the cluster agent's Secret writes down to the floor's own"
+grep -qF 'request.userInfo.username == \"system:serviceaccount:default:floor-cluster-agent\"' <<<"${secrets_render}" \
+  || fail "the admission policy does not name the cluster agent's service account"
+
+[ "$(grep -cF "['app.kubernetes.io/managed-by'] == 'floor'" <<<"${secrets_render}")" = "2" ] \
+  || fail "the admission policy does not ask for the floor's label on the Secret as it was and as it will be"
+grep -qF "object.type == 'Opaque'" <<<"${secrets_render}" \
+  || fail "the admission policy lets the cluster agent make a Secret that is not Opaque"
+grep -qF "kubernetes.io/service-account.name" <<<"${secrets_render}" \
+  || fail "the admission policy lets the cluster agent ask for a service account's token"
+
+say "with clusterAgent.manageRepositorySecrets off, the Role is agent-secrets alone and no policy renders"
+unmanaged_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set clusterAgent.manageRepositorySecrets=false)"
+if grep -qE 'ValidatingAdmissionPolicy|verbs: \["create", "patch"\]' <<<"${unmanaged_render}"; then
+  fail "manageRepositorySecrets=false still grants create and patch, or renders the policy"
+fi
+grep -qF 'value: "0"' <<<"$(grep -A1 FLOOR_REPOSITORY_SECRETS <<<"${unmanaged_render}")" \
+  || fail "the cluster agent is not told that it does not manage repository Secrets"
+
 say "the cluster agent keeps its own rest unless told one, and only it is told"
 if helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" | grep -qF FLOOR_CLAIM_; then
   fail "a FLOOR_CLAIM_ variable is set though no rest was given"

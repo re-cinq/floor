@@ -1,7 +1,9 @@
 // The Kubernetes Secret an agent's own secrets are read from: one for each repository, named by the floor alone, so an agent file of one repository cannot reach the Secret of another. The rule is public (website/src/content/docs/specs/agent-file.md, "Secrets"): an operator makes the Secret under this name.
 import { createHash } from "node:crypto";
 
-const PREFIX = "agent-secrets-";
+/** What every repository Secret's name starts with, and `agent-secrets`, which holds the model keys, does not. */
+export const REPOSITORY_SECRET_PREFIX = "agent-secrets-";
+const PREFIX = REPOSITORY_SECRET_PREFIX;
 const HASH_LENGTH = 16;
 /** What a Kubernetes label value takes; a Secret's name may be longer, and this one never is. */
 const MAX_LENGTH = 63;
