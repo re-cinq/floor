@@ -45,9 +45,9 @@ export interface RepositorySecrets {
   observe(clusterId: string, sealingKey: string): Promise<void>;
   /** The sealing key of every cluster that reported one, by cluster id. */
   sealingKeys(): Promise<{ clusterId: string; sealingKey: string }[]>;
-  /** Queues the changes. Each replaces the earlier changes of the same key of the same Secret on its own cluster, and the earlier sets of it on every other cluster, so no cluster applies an older value later; a delete waiting on another cluster stays. Forgets every set and every failed change older than a day. */
+  /** Queues the changes. Each replaces the earlier changes of the same key of the same Secret on its own cluster, and the earlier sets of it on every other cluster, so no cluster applies an older value later; a delete still waiting stays, and is handed out before the set that followed it. A set that has waited a day is settled as failed. */
   queue(changes: SecretChange[]): Promise<{ clusterId: string; id: string }[]>;
-  /** The changes a cluster has not settled, oldest first. A set that has waited more than a day is not among them; a delete waits until it is settled or the cluster is removed, since a key someone removed must not stay readable. */
+  /** The changes a cluster has not settled, oldest first. A set that has waited more than a day is not among them: it is settled as failed. A delete waits until it is settled or the cluster is removed, since a key someone removed must not stay readable. */
   pending(clusterId: string): Promise<PendingSecretChange[]>;
   /** Ends a change of this cluster. Made, when `error` is left out: the key is recorded as set or as gone, and the change forgotten. Failed otherwise: kept without its value. False when the cluster has no such unsettled change. */
   settle(clusterId: string, id: string, error?: string): Promise<boolean>;
@@ -55,11 +55,22 @@ export interface RepositorySecrets {
   states(secret: string): Promise<ClusterSecretState[]>;
   /** Forgets everything of a cluster that was removed. */
   forget(clusterId: string): Promise<void>;
-  /** Drops a cluster's sealing key and every value sealed for it, for a cluster whose token was revoked: nothing is sealed for it until its agent reports again. */
+  /** Drops a cluster's sealing key and settles every set waiting for it as failed, without its value, for a cluster whose token was revoked: nothing is sealed for it until its agent reports again. */
   unseal(clusterId: string): Promise<void>;
 }
 
-/** How long a change waits for its cluster before it is forgotten. */
+/** What a set that no cluster agent took in time is shown as failed with. */
+export const SET_EXPIRED = "no cluster agent took this change within a day: set the secret again";
+/** What a set sealed for a cluster whose token was then revoked is shown as failed with. */
+export const SET_UNSEALED = "the cluster's token was revoked before its agent took this change: set the secret again";
+
+// A set that waited too long is settled as failed, never dropped: dropped, the key would read as set while its cluster still held the older value.
+const EXPIRE_SETS = `update repository_secret_changes set settled_at = $1, error = $2, sealed = null where settled_at is null and action = 'set' and created_at < $3`;
+
+// What a new change of a key replaces: every earlier set of it and every settled change of it, on every cluster, and an earlier delete on its own cluster when it is itself a delete. A delete still waiting is otherwise kept and handed out first, so a key someone removed is gone even if the set that followed never arrives.
+const SUPERSEDE = `delete from repository_secret_changes where secret = $1 and key = $2 and (action = 'set' or settled_at is not null or (cluster_id = $3 and $4 = 'delete'))`;
+
+/** How long a set waits for its cluster before it is shown as failed. */
 export const SECRET_CHANGE_KEPT_MS = 86_400_000;
 
 export interface PgRepositorySecretsDeps {
@@ -89,9 +100,9 @@ export class PgRepositorySecrets implements RepositorySecrets {
       const now = this.deps.now();
       const queued: { clusterId: string; id: string }[] = [];
 
-      await client.query(`delete from repository_secret_changes where created_at < $1 and (action = 'set' or settled_at is not null)`, [new Date(now.getTime() - SECRET_CHANGE_KEPT_MS)]);
+      await client.query(EXPIRE_SETS, [now, SET_EXPIRED, new Date(now.getTime() - SECRET_CHANGE_KEPT_MS)]);
 
-      for (const change of changes) await client.query(`delete from repository_secret_changes where secret = $1 and key = $2 and (cluster_id = $3 or action = 'set' or settled_at is not null)`, [change.secret, change.key, change.clusterId]);
+      for (const change of changes) await client.query(SUPERSEDE, [change.secret, change.key, change.clusterId, change.action]);
 
       for (const change of changes) {
         const { rows } = await client.query(`insert into repository_secret_changes (cluster_id, secret, repo, key, action, sealed, created_at) values ($1, $2, $3, $4, $5, $6::jsonb, $7) returning id`, [
@@ -112,10 +123,10 @@ export class PgRepositorySecrets implements RepositorySecrets {
   }
 
   async pending(clusterId: string): Promise<PendingSecretChange[]> {
-    const { rows } = await this.deps.pool.query(`select id, cluster_id, secret, repo, key, action, sealed, created_at from repository_secret_changes where cluster_id = $1 and settled_at is null and (action = 'delete' or created_at >= $2) order by id`, [
-      clusterId,
-      new Date(this.deps.now().getTime() - SECRET_CHANGE_KEPT_MS),
-    ]);
+    const now = this.deps.now();
+
+    await this.deps.pool.query(EXPIRE_SETS, [now, SET_EXPIRED, new Date(now.getTime() - SECRET_CHANGE_KEPT_MS)]);
+    const { rows } = await this.deps.pool.query(`select id, cluster_id, secret, repo, key, action, sealed, created_at from repository_secret_changes where cluster_id = $1 and settled_at is null order by id`, [clusterId]);
 
     return rows.map((row) => ({ id: String(row.id), clusterId: row.cluster_id, secret: row.secret, repo: row.repo, key: row.key, action: row.action, sealed: row.sealed, createdAt: row.created_at }));
   }
@@ -187,7 +198,7 @@ export class PgRepositorySecrets implements RepositorySecrets {
   async unseal(clusterId: string): Promise<void> {
     await withTransaction(this.deps.pool, async (client) => {
       await client.query(`delete from cluster_secret_reports where cluster_id = $1`, [clusterId]);
-      await client.query(`delete from repository_secret_changes where cluster_id = $1 and sealed is not null`, [clusterId]);
+      await client.query(`update repository_secret_changes set settled_at = $2, error = $3, sealed = null where cluster_id = $1 and settled_at is null and action = 'set'`, [clusterId, this.deps.now(), SET_UNSEALED]);
     });
   }
 }

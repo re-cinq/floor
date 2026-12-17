@@ -80,7 +80,7 @@ interface AskedChange {
   value?: string;
 }
 
-// A set goes to every cluster that can take one now, and the answer names the rest. A delete carries no value, so it goes to every registered cluster the floor has a record of, live or not: a key someone removed must not stay readable on the cluster that happened to be away. For the same reason a cluster that cannot take a new value and holds the old one is told to remove it.
+// A set goes to every cluster that can take one now, and the answer names the rest. A delete carries no value, so it goes to every registered cluster the floor has a record of, live or not: a key someone removed must not stay readable on the cluster that happened to be away. For the same reason a cluster that cannot take a new value is told to remove the key.
 async function queue(deps: Deps, toolkit: ResponseToolkit, asked: AskedChange) {
   const secret = repositorySecretName(asked.repo);
   const known = await knownClusters(deps, secret);
@@ -88,7 +88,8 @@ async function queue(deps: Deps, toolkit: ResponseToolkit, asked: AskedChange) {
   const skipped = known.filter((cluster) => !targets.includes(cluster));
 
   if (asked.action === "set" && targets.length === 0) return conflict(toolkit, "no live cluster has reported a sealing key, so none can take a secret");
-  const removals = skipped.filter((cluster) => cluster.keys.includes(asked.key)).map((cluster) => changeFor(cluster, secret, { repo: asked.repo, key: asked.key, action: "delete" }));
+  // Every skipped cluster, not only one on record as holding the key: a set it was sent and never settled may have been written all the same, and removing a key that is not there costs nothing.
+  const removals = skipped.map((cluster) => changeFor(cluster, secret, { repo: asked.repo, key: asked.key, action: "delete" }));
   const queued = await deps.repositorySecrets.queue([...targets.map((target) => changeFor(target, secret, asked)), ...removals]);
   const body: RepositorySecretQueued = { secret, changes: queued.slice(0, targets.length), skipped: skipped.map((cluster) => cluster.clusterId) };
 
@@ -99,8 +100,6 @@ interface KnownCluster {
   clusterId: string;
   /** Null unless the cluster is live and its agent reported one. */
   sealingKey: string | null;
-  /** The keys of this Secret the floor has set there. */
-  keys: string[];
 }
 
 // A registered cluster with a sealing key on record or a key of this Secret, by id.
@@ -110,7 +109,7 @@ async function knownClusters(deps: Deps, secret: string): Promise<KnownCluster[]
   const registered = new Set(clusters.map((cluster) => cluster.id));
   const sealingKeyOf = new Map(keys.map(({ clusterId, sealingKey }) => [clusterId, sealingKey]));
 
-  return states.filter((state) => registered.has(state.clusterId)).map(({ clusterId, keys: held }) => ({ clusterId, sealingKey: live.has(clusterId) ? (sealingKeyOf.get(clusterId) ?? null) : null, keys: held }));
+  return states.filter((state) => registered.has(state.clusterId)).map(({ clusterId }) => ({ clusterId, sealingKey: live.has(clusterId) ? (sealingKeyOf.get(clusterId) ?? null) : null }));
 }
 
 function changeFor({ clusterId, sealingKey }: KnownCluster, secret: string, { repo, key, action, value }: AskedChange): SecretChange {

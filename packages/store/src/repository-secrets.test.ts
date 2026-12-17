@@ -74,17 +74,25 @@ describeOnEachStore(
       expect({ keys: await secrets.sealingKeys(), states: await secrets.states(SECRET), pending: await secrets.pending("a") }).toEqual({ keys: [], states: [], pending: [] });
     });
 
-    it("drops a cluster's sealing key and the sets sealed for it when its token is revoked, and keeps its keys and its queued deletes", async () => {
+    it("drops a cluster's sealing key when its token is revoked, shows the sets sealed for it as failed without their values, and keeps its keys and its queued deletes", async () => {
       const secrets = await holdingNpmToken(harness.repositorySecrets());
 
-      const [, removal] = await secrets.queue([set("a", "license-key"), { ...set("a", "old-key"), action: "delete", sealed: null }]);
+      const [sealed, removal] = await secrets.queue([set("a", "license-key"), { ...set("a", "old-key"), action: "delete", sealed: null }]);
 
       await secrets.unseal("a");
       const pending = await secrets.pending("a");
 
       expect({ keys: await secrets.sealingKeys(), states: await secrets.states(SECRET), pending: pending.map((change) => change.id) }).toEqual({
         keys: [],
-        states: [{ clusterId: "a", observedAt: null, keys: ["npm-token"], pending: [{ id: removal.id, key: "old-key", action: "delete", createdAt: FIXED_NOW }], failed: [] }],
+        states: [
+          {
+            clusterId: "a",
+            observedAt: null,
+            keys: ["npm-token"],
+            pending: [{ id: removal.id, key: "old-key", action: "delete", createdAt: FIXED_NOW }],
+            failed: [{ id: sealed.id, key: "license-key", action: "set", error: "the cluster's token was revoked before its agent took this change: set the secret again", settledAt: FIXED_NOW }],
+          },
+        ],
         pending: [removal.id],
       });
     });
@@ -133,19 +141,30 @@ describeOnEachStore(
       expect(pending.map(({ key, action }) => ({ key, action }))).toEqual([{ key: "npm-token", action: "delete" }]);
     });
 
-    it.each([
-      { label: "still hands a cluster a delete that has waited more than a day", first: { ...set("a", "npm-token"), action: "delete" as const, sealed: null }, left: ["npm-token", "license-key"] },
-      { label: "forgets a set no cluster took within a day", first: set("a", "npm-token"), left: ["license-key"] },
-    ])("$label, once the next change is queued", async ({ first, left }) => {
+    it("still hands a cluster a delete that has waited more than a day, and shows a set that waited as long as failed instead of dropping it", async () => {
       let clock = FIXED_NOW;
       const secrets = harness.repositorySecrets(() => clock);
+      const [removal, stale] = await secrets.queue([{ ...set("a", "old-key"), action: "delete", sealed: null }, set("a", "npm-token")]);
 
-      await secrets.queue([first]);
+      await secrets.observe("a", "key-a");
       clock = NEXT_DAY;
-      await secrets.queue([set("a", "license-key")]);
+      const pending = await secrets.pending("a");
+      const [state] = await secrets.states(SECRET);
+
+      expect({ pending: pending.map((change) => change.id), failed: state.failed }).toEqual({
+        pending: [removal.id],
+        failed: [{ id: stale.id, key: "npm-token", action: "set", error: "no cluster agent took this change within a day: set the secret again", settledAt: NEXT_DAY }],
+      });
+    });
+
+    it("keeps a queued delete of npm-token when a set of it is queued for the same cluster, and hands out the delete first", async () => {
+      const secrets = harness.repositorySecrets();
+
+      await secrets.queue([{ ...set("a", "npm-token"), action: "delete", sealed: null }]);
+      await secrets.queue([set("a", "npm-token")]);
       const pending = await secrets.pending("a");
 
-      expect(pending.map((change) => change.key)).toEqual(left);
+      expect(pending.map((change) => change.action)).toEqual(["delete", "set"]);
     });
 
     it("hands a cluster no set that has waited more than a day", async () => {

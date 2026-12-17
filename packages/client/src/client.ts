@@ -62,9 +62,9 @@ export interface ClustersApi {
 export interface RepositorySecretsApi {
   /** The Secret the floor names for the repository (`host/owner/name`), on every cluster that has reported. */
   get(repo: string): Promise<RepositorySecretView>;
-  /** Queues the value for every ready cluster, sealed for each. A 409 when no cluster can take it, or one holds the Secret from outside the floor. */
+  /** Queues the value for every ready cluster, sealed for each, and names the clusters it skipped, which are told to remove the key. A 409 when no cluster can take it. */
   setKey(repo: string, key: string, value: string): Promise<RepositorySecretQueued>;
-  /** Queues the key's removal on every ready cluster. */
+  /** Queues the key's removal on every cluster the floor has a record of, live or not. */
   deleteKey(repo: string, key: string): Promise<RepositorySecretQueued>;
   report(clusterId: string, report: RepositorySecretReport): Promise<void>;
   changes(clusterId: string): Promise<RepositorySecretChange[]>;
