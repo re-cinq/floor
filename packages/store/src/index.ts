@@ -102,14 +102,12 @@ export {
   PgRepositorySecrets,
   SECRET_CHANGE_KEPT_MS,
   type ClusterSecretState,
-  type ObservedSecret,
   type PendingSecretChange,
   type PgRepositorySecretsDeps,
   type RepositorySecrets,
   type SealedValue,
   type SecretChange,
   type SecretChangeOp,
-  type SecretReport,
 } from "./repository-secrets.js";
 export { MemoryRepositorySecrets } from "./memory-repository-secrets.js";
 export { mergeAgentSettings } from "./resolve.js";

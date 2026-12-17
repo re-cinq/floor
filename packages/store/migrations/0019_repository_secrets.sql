@@ -1,4 +1,4 @@
--- The Secret a repository's agents read their own secrets from, as each cluster holds it, and the changes on their way to it.
+-- The Secret a repository's agents read their own secrets from: the keys the floor has set in it on each cluster, and the changes on their way there.
 
 -- What a cluster agent last said of itself: the public key a value is sealed for, which it makes anew at every start.
 create table if not exists cluster_secret_reports (
@@ -7,12 +7,11 @@ create table if not exists cluster_secret_reports (
   observed_at timestamptz not null
 );
 
--- The repository Secrets a cluster holds, by name, with their keys and never a value. `managed` is false for one the floor did not make.
+-- The keys the floor has set in a repository's Secret on a cluster, by the Secret's name, and never a value: written when the cluster settles a change as made. The floor's own record, since the cluster agent may not read a Secret.
 create table if not exists cluster_repository_secrets (
   cluster_id text not null,
   name       text not null,
   keys       text[] not null,
-  managed    boolean not null,
   primary key (cluster_id, name)
 );
 
@@ -23,7 +22,7 @@ create table if not exists repository_secret_changes (
   secret     text not null,
   repo       text not null,
   key        text not null,
-  action         text not null check (action in ('set', 'delete')),
+  action     text not null check (action in ('set', 'delete')),
   sealed     jsonb,
   created_at timestamptz not null,
   settled_at timestamptz,

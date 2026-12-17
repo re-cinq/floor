@@ -120,6 +120,29 @@ for claim_rest in claimIdleMs claimMaxIdleMs; do
   done
 done
 
+say "the cluster agent can write a repository's Secret and read none"
+secrets_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml")"
+role="$(awk '/^kind: Role$/,/^---$/' <<<"${secrets_render}")"
+grep -qF 'verbs: ["create", "patch"]' <<<"${role}" \
+  || fail "the cluster agent's Role does not grant create and patch on Secrets"
+if grep -qE 'verbs: \[.*"(list|watch|delete)".*\]' <<<"$(grep -A3 'resources: \["secrets"\]' <<<"${role}")"; then
+  fail "the cluster agent's Role lets it list, watch or delete Secrets"
+fi
+[ "$(grep -cF '"get"' <<<"$(grep -A3 'resources: \["secrets"\]' <<<"${role}")")" = "1" ] \
+  || fail "the cluster agent's Role lets it get a Secret other than agent-secrets"
+grep -qF 'kind: ValidatingAdmissionPolicyBinding' <<<"${secrets_render}" \
+  || fail "no admission policy cuts the cluster agent's Secret writes down to the floor's own"
+grep -qF 'request.userInfo.username == \"system:serviceaccount:default:floor-cluster-agent\"' <<<"${secrets_render}" \
+  || fail "the admission policy does not name the cluster agent's service account"
+
+say "with clusterAgent.manageRepositorySecrets off, the Role is agent-secrets alone and no policy renders"
+unmanaged_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set clusterAgent.manageRepositorySecrets=false)"
+if grep -qE 'ValidatingAdmissionPolicy|verbs: \["create", "patch"\]' <<<"${unmanaged_render}"; then
+  fail "manageRepositorySecrets=false still grants create and patch, or renders the policy"
+fi
+grep -qF 'value: "0"' <<<"$(grep -A1 FLOOR_REPOSITORY_SECRETS <<<"${unmanaged_render}")" \
+  || fail "the cluster agent is not told that it does not manage repository Secrets"
+
 say "the cluster agent keeps its own rest unless told one, and only it is told"
 if helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" | grep -qF FLOOR_CLAIM_; then
   fail "a FLOOR_CLAIM_ variable is set though no rest was given"

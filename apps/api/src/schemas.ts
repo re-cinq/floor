@@ -49,8 +49,6 @@ export const setRepositorySecretSchema = z
   })
   .strict();
 
-const heldRepositorySecretSchema = z.object({ name: z.string().min(1), keys: z.array(z.string()), managed: z.boolean() });
-
-export const repositorySecretReportSchema = z.object({ sealingKey: z.string().min(1), secrets: z.array(heldRepositorySecretSchema) });
+export const repositorySecretReportSchema = z.object({ sealingKey: z.string().min(1) }).strict();
 
 export const repositorySecretSettlementSchema = z.preprocess((payload) => payload ?? {}, z.object({ error: z.string().min(1).optional() }).strict());

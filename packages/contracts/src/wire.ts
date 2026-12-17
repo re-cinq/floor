@@ -263,17 +263,9 @@ export interface SealedSecretValue {
 
 export type RepositorySecretOp = "set" | "delete";
 
-/** One repository Secret as a cluster holds it: its name and keys, never a value. `managed` is false for a Secret the floor did not make. */
-export interface HeldRepositorySecret {
-  name: string;
-  keys: string[];
-  managed: boolean;
-}
-
-/** `PUT /clusters/{id}/repository-secrets`: what a cluster agent says of itself, at its start and every minute after. `sealingKey` is its raw X25519 public key, base64, made anew at every start. */
+/** `PUT /clusters/{id}/repository-secrets`: what a cluster agent says of itself, at its start and every minute after: its raw X25519 public key, base64, made anew at every start. */
 export interface RepositorySecretReport {
   sealingKey: string;
-  secrets: HeldRepositorySecret[];
 }
 
 /** `GET /clusters/{id}/repository-secret-changes`: one change this cluster has yet to make. `sealed` is null for a delete. */
@@ -291,17 +283,16 @@ export interface RepositorySecretSettlement {
   error?: string;
 }
 
-/** A repository's Secret on one cluster. `ready` says a change can be sent there now: the cluster is live and reported a sealing key. */
+/** A repository's Secret on one cluster, as the floor's own record has it: the cluster agent may write the Secret and never read it. */
 export interface RepositorySecretOnCluster {
   clusterId: string;
   live: boolean;
+  /** A set can be sent there now: the cluster is live and its agent reported a sealing key. */
   ready: boolean;
-  /** Whether the cluster holds the Secret at all. */
-  exists: boolean;
-  /** False for a Secret made outside the floor, which the floor shows and never changes. */
-  managed: boolean;
+  /** The keys the floor has set there, sorted. A key someone changed in the cluster by hand is not seen. */
   keys: string[];
-  observedAt: string;
+  /** When the cluster agent last reported its sealing key; null when it has none on record. */
+  observedAt: string | null;
   pending: { id: string; key: string; action: RepositorySecretOp; createdAt: string }[];
   failed: { id: string; key: string; action: RepositorySecretOp; error: string; settledAt: string }[];
 }
@@ -313,8 +304,9 @@ export interface RepositorySecretView {
   clusters: RepositorySecretOnCluster[];
 }
 
-/** `PUT` and `DELETE /repository-secrets/keys/{key}` answer 202 with the change queued for each cluster. */
+/** `PUT` and `DELETE /repository-secrets/keys/{key}` answer 202 with the change queued for each cluster, and the clusters it could not be queued for: a set needs a live cluster that reported a sealing key. */
 export interface RepositorySecretQueued {
   secret: string;
   changes: { clusterId: string; id: string }[];
+  skipped: string[];
 }

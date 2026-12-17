@@ -1,4 +1,4 @@
-// A repository's own Secret, changed through the floor (docs/api_sketch.md, "Repository secrets"): a service names a key and a value, the floor seals the value for each cluster agent and queues it, and the agent makes the change in its cluster. The floor answers keys and never a value. The three routes under /clusters are the agent's half.
+// A repository's own Secret, changed through the floor (docs/api_sketch.md, "Repository secrets"): a service names a key and a value, the floor seals the value for each cluster agent and queues it, and the agent makes the change in its cluster. The floor answers the keys it has set and never a value, and the agent never reads a Secret. The three routes under /clusters are the agent's half.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { canonicalRepo, type ClusterRegistry, type ClusterSecretState, type SecretChange } from "@floor/store";
 import type { RepositorySecretChange, RepositorySecretOnCluster, RepositorySecretOp, RepositorySecretQueued, RepositorySecretView } from "@re-cinq/floor-contracts";
@@ -7,7 +7,7 @@ import type { Deps } from "../deps.js";
 import { HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, forbidden, notFound } from "../problem.js";
-import { REPOSITORY_SECRET_PREFIX, repositorySecretName } from "../repository-secret.js";
+import { repositorySecretName } from "../repository-secret.js";
 import { SECRET_KEY_PATTERN, repositorySecretReportSchema, repositorySecretSettlementSchema, setRepositorySecretSchema } from "../schemas.js";
 import { isSealingKey, sealFor } from "../sealing.js";
 
@@ -45,11 +45,9 @@ function onCluster(state: ClusterSecretState, cluster: ClusterListRow): Reposito
   return {
     clusterId: state.clusterId,
     live: cluster.live,
-    ready: cluster.live,
-    exists: state.held !== null,
-    managed: state.held?.managed ?? true,
-    keys: state.held?.keys ?? [],
-    observedAt: state.observedAt.toISOString(),
+    ready: cluster.live && state.observedAt !== null,
+    keys: state.keys,
+    observedAt: state.observedAt ? state.observedAt.toISOString() : null,
     pending: state.pending.map(({ createdAt, ...change }) => ({ ...change, createdAt: createdAt.toISOString() })),
     failed: state.failed.map(({ settledAt, ...change }) => ({ ...change, settledAt: settledAt.toISOString() })),
   };
@@ -82,36 +80,37 @@ interface AskedChange {
   value?: string;
 }
 
-// Every ready cluster gets the change or none does: a Secret one cluster holds from elsewhere is a reason to change it there, not to make the clusters differ.
+// A set goes to every cluster that can take one now, and the answer names the rest. A delete carries no value, so it goes to every registered cluster the floor has a record of, live or not: a key someone removed must not stay readable on the cluster that happened to be away.
 async function queue(deps: Deps, toolkit: ResponseToolkit, asked: AskedChange) {
   const secret = repositorySecretName(asked.repo);
-  const targets = await readyClusters(deps, secret);
-  const foreign = targets.find((target) => target.held && !target.held.managed);
+  const known = await knownClusters(deps, secret);
+  const targets = known.filter((cluster) => asked.action === "delete" || cluster.sealingKey !== null);
 
-  if (targets.length === 0) return conflict(toolkit, "no live cluster has reported a sealing key, so none can take a secret");
-  if (foreign) return conflict(toolkit, `cluster "${foreign.clusterId}" holds ${secret}, which was made outside the floor: change it where it was made`);
+  if (asked.action === "set" && targets.length === 0) return conflict(toolkit, "no live cluster has reported a sealing key, so none can take a secret");
   const queued = await deps.repositorySecrets.queue(targets.map((target) => changeFor(target, secret, asked)));
-  const body: RepositorySecretQueued = { secret, changes: queued };
+  const body: RepositorySecretQueued = { secret, changes: queued, skipped: known.filter((cluster) => !targets.includes(cluster)).map((cluster) => cluster.clusterId) };
 
   return toolkit.response(body).code(HTTP_ACCEPTED);
 }
 
-interface ReadyCluster {
+interface KnownCluster {
   clusterId: string;
-  sealingKey: string;
-  held: ClusterSecretState["held"];
+  /** Null unless the cluster is live and its agent reported one. */
+  sealingKey: string | null;
 }
 
-async function readyClusters(deps: Deps, secret: string): Promise<ReadyCluster[]> {
+// A registered cluster with a sealing key on record or a key of this Secret, by id.
+async function knownClusters(deps: Deps, secret: string): Promise<KnownCluster[]> {
   const [keys, states, clusters] = await Promise.all([deps.repositorySecrets.sealingKeys(), deps.repositorySecrets.states(secret), deps.clusters.list()]);
   const live = new Set(clusters.filter((cluster) => cluster.live).map((cluster) => cluster.id));
-  const held = new Map(states.map((state) => [state.clusterId, state.held]));
+  const registered = new Set(clusters.map((cluster) => cluster.id));
+  const sealingKeyOf = new Map(keys.map(({ clusterId, sealingKey }) => [clusterId, sealingKey]));
 
-  return keys.filter(({ clusterId }) => live.has(clusterId)).map(({ clusterId, sealingKey }) => ({ clusterId, sealingKey, held: held.get(clusterId) ?? null }));
+  return states.filter((state) => registered.has(state.clusterId)).map(({ clusterId }) => ({ clusterId, sealingKey: live.has(clusterId) ? (sealingKeyOf.get(clusterId) ?? null) : null }));
 }
 
-function changeFor({ clusterId, sealingKey }: ReadyCluster, secret: string, { repo, key, action, value }: AskedChange): SecretChange {
-  return { clusterId, secret, repo, key, action, sealed: value === undefined ? null : sealFor(sealingKey, value, { clusterId, secret, key }) };
+function changeFor({ clusterId, sealingKey }: KnownCluster, secret: string, { repo, key, action, value }: AskedChange): SecretChange {
+  return { clusterId, secret, repo, key, action, sealed: value === undefined || sealingKey === null ? null : sealFor(sealingKey, value, { clusterId, secret, key }) };
 }
 
 async function report(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -122,10 +121,7 @@ async function report(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (refusal) return forbidden(toolkit, refusal);
   if (!parsed.success) return badRequest(toolkit, "invalid report", parsed.errors);
   if (!isSealingKey(parsed.value.sealingKey)) return badRequest(toolkit, "sealingKey is not a raw X25519 public key in base64");
-  // Only a repository's Secret is the floor's to know of: the keys of any other Secret in the namespace stay in the cluster.
-  const { sealingKey, secrets } = parsed.value;
-
-  await deps.repositorySecrets.observe(clusterId, { sealingKey, secrets: secrets.filter((secret) => secret.name.startsWith(REPOSITORY_SECRET_PREFIX)) });
+  await deps.repositorySecrets.observe(clusterId, parsed.value.sealingKey);
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }

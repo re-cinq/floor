@@ -1,4 +1,4 @@
-// What the cluster agent does about its repositories' Secrets between claim ticks: it tells the floor which key values are sealed for and which Secrets it holds, and makes the changes the floor has queued for it. A change always settles, as made or as failed with a reason a person can act on, so none is tried twice. See ../../README.md, "Where an agent's secrets come from".
+// What the cluster agent does about its repositories' Secrets between claim ticks: it tells the floor which key values are sealed for, and makes the changes the floor has queued for it. It reads no Secret: the floor keeps its own record of the keys it set. A change always settles, as made or as failed with a reason a person can act on, so none is tried twice. See ../../README.md, "Where an agent's secrets come from".
 
 import type { RepositorySecretsApi } from "@re-cinq/floor-client";
 import type { RepositorySecretChange } from "@re-cinq/floor-contracts";
@@ -15,7 +15,7 @@ export interface SecretSyncDeps {
 }
 
 export interface SecretSync {
-  /** One round: report when due, then make every queued change. Rejects only when the floor or the cluster's listing could not be reached. */
+  /** One round: report when due, then make every queued change. Rejects only when the floor could not be reached. */
   tick(): Promise<void>;
 }
 
@@ -30,7 +30,7 @@ export function createSecretSync(deps: SecretSyncDeps): SecretSync {
   let reportedAt: number | null = null;
 
   async function report(): Promise<void> {
-    await deps.floor.report(deps.clusterId, { sealingKey: deps.keys.sealingKey, secrets: await deps.store.held() });
+    await deps.floor.report(deps.clusterId, { sealingKey: deps.keys.sealingKey });
     reportedAt = deps.now();
   }
 
@@ -40,7 +40,6 @@ export function createSecretSync(deps: SecretSyncDeps): SecretSync {
       const changes = await deps.floor.changes(deps.clusterId);
 
       for (const change of changes) await deps.floor.settle(deps.clusterId, change.id, await failureOf(deps, change));
-      if (changes.length > 0) await report();
     },
   };
 }

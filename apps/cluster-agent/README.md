@@ -50,10 +50,11 @@ A provider for a store the cluster cannot sync from would fetch the values, writ
 
 Beside the claim loop runs the secret sync (`domain/secret-sync.ts`), every 5 seconds, when the chart turned it on (`FLOOR_REPOSITORY_SECRETS=1`, from `clusterAgent.manageRepositorySecrets`). It is how a secret someone set through the floor's API reaches the cluster.
 
-- **It reports.** At its first round and every minute after, it tells the floor the public key values are sealed for and every Secret of the namespace whose name starts with `agent-secrets-`, with its keys and never a value. The key pair is made when the process starts and the private half is held in memory alone (`domain/sealing.ts`).
-- **It makes the queued changes.** It reads its unsettled changes from the floor, opens each sealed value, and sets or removes the key (`kube/repository-secrets.ts`). A Secret that is not there is made, labelled `app.kubernetes.io/managed-by: floor` and annotated with its repository.
-- **It settles every change,** as made or as failed with a reason for a person: the Secret was made outside the floor, the value was sealed before this agent restarted, the apiserver refused. A change is never tried twice, and a failed open never puts the cipher's words in the floor's records.
-- **It writes two kinds of Secret only.** `agent-secrets`, as before, and a Secret named `agent-secrets-…` that carries its own label. A name that is neither is refused before the cluster is asked, whatever the floor sent.
+- **It reports its sealing key.** At its first round and every minute after, it tells the floor the public key values are sealed for. The key pair is made when the process starts and the private half is held in memory alone (`domain/sealing.ts`).
+- **It makes the queued changes.** It reads its unsettled changes from the floor, opens each sealed value, and sets or removes the key (`kube/repository-secrets.ts`) with a merge patch that names that key alone. A Secret that is not there is made, labelled `app.kubernetes.io/managed-by: floor` and annotated with its repository.
+- **It reads no Secret.** Its Role grants `create` and `patch` on Secrets and no `get` or `list` beyond `agent-secrets`, so it cannot tell the floor what a Secret holds, and a fault in it cannot leak one. The floor keeps its own record of the keys it set.
+- **It settles every change,** as made or as failed with a reason for a person: the cluster refused the write because the Secret was made outside the floor, the value was sealed before this agent restarted, the apiserver failed. A change is never tried twice, and a failed open never puts the cipher's words in the floor's records.
+- **It writes two kinds of Secret only.** `agent-secrets`, as before, and a Secret named `agent-secrets-…` that the floor made. The agent refuses any other name before the cluster is asked, and the chart's admission policy refuses it again in the API server, whatever the agent does.
 
 ### The idle backoff and the liveness log
 

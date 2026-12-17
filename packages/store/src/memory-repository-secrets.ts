@@ -1,7 +1,7 @@
 // A repository's Secret on each cluster, held in plain memory and outside the snapshot: a sealed value is for a cluster agent's key of this moment, and is not worth restoring after a restart. Its behaviour mirrors the SQL in repository-secrets.ts and changes with it.
 
 import { compareText } from "./memory-collation.js";
-import { SECRET_CHANGE_KEPT_MS, sortedKeys, type ClusterSecretState, type ObservedSecret, type PendingSecretChange, type RepositorySecrets, type SecretChange, type SecretReport } from "./repository-secrets.js";
+import { SECRET_CHANGE_KEPT_MS, keysAfter, type ClusterSecretState, type PendingSecretChange, type RepositorySecrets, type SecretChange } from "./repository-secrets.js";
 
 interface MemoryChange extends PendingSecretChange {
   settledAt: Date | null;
@@ -9,14 +9,16 @@ interface MemoryChange extends PendingSecretChange {
 }
 
 interface MemorySecretState {
-  reports: Map<string, { sealingKey: string; observedAt: Date; secrets: ObservedSecret[] }>;
+  reports: Map<string, { sealingKey: string; observedAt: Date }>;
+  /** Keys by `cluster` then Secret name. */
+  held: Map<string, Map<string, string[]>>;
   changes: MemoryChange[];
   lastId: number;
 }
 
 /** One shared state, so every store handed out sees the same Secrets. */
 export function createMemoryRepositorySecrets(defaultNow: () => Date): (now?: () => Date) => RepositorySecrets {
-  const state: MemorySecretState = { reports: new Map(), changes: [], lastId: 0 };
+  const state: MemorySecretState = { reports: new Map(), held: new Map(), changes: [], lastId: 0 };
 
   return (now = defaultNow) => new MemoryRepositorySecrets(state, now);
 }
@@ -27,10 +29,8 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
     private readonly now: () => Date,
   ) {}
 
-  async observe(clusterId: string, { sealingKey, secrets }: SecretReport): Promise<void> {
-    const held = secrets.map((secret) => ({ name: secret.name, keys: sortedKeys(secret.keys), managed: secret.managed }));
-
-    this.state.reports.set(clusterId, { sealingKey, observedAt: this.now(), secrets: held });
+  async observe(clusterId: string, sealingKey: string): Promise<void> {
+    this.state.reports.set(clusterId, { sealingKey, observedAt: this.now() });
   }
 
   async sealingKeys(): Promise<{ clusterId: string; sealingKey: string }[]> {
@@ -43,8 +43,9 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
 
     this.state.changes = this.state.changes.filter((change) => change.createdAt.getTime() >= oldest);
 
+    this.state.changes = this.state.changes.filter((held) => !changes.some((change) => held.secret === change.secret && held.key === change.key));
+
     return changes.map((change) => {
-      this.state.changes = this.state.changes.filter((held) => !(held.clusterId === change.clusterId && held.secret === change.secret && held.key === change.key));
       this.state.lastId += 1;
       const id = String(this.state.lastId);
 
@@ -56,7 +57,7 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
 
   async pending(clusterId: string): Promise<PendingSecretChange[]> {
     return this.state.changes
-      .filter((change) => change.clusterId === clusterId && change.settledAt === null)
+      .filter((change) => change.clusterId === clusterId && change.settledAt === null && change.createdAt.getTime() >= this.now().getTime() - SECRET_CHANGE_KEPT_MS)
       .map(({ id, secret, repo, key, action, sealed, createdAt }) => ({ id, clusterId, secret, repo, key, action, sealed: sealed ? { ...sealed } : null, createdAt: new Date(createdAt) }));
   }
 
@@ -67,6 +68,7 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
 
     if (error === undefined) {
       this.state.changes = this.state.changes.filter((held) => held !== change);
+      this.keysOf(clusterId).set(change.secret, keysAfter(this.keysOf(clusterId).get(change.secret) ?? [], change.key, change.action));
 
       return true;
     }
@@ -79,19 +81,39 @@ export class MemoryRepositorySecrets implements RepositorySecrets {
   }
 
   async states(secret: string): Promise<ClusterSecretState[]> {
-    return this.clusterIds().map((clusterId) => {
-      const report = this.state.reports.get(clusterId)!;
-      const held = report.secrets.find((candidate) => candidate.name === secret);
+    const holding = [...this.state.held.keys()].filter((clusterId) => (this.keysOf(clusterId).get(secret) ?? []).length > 0);
+
+    return [...new Set([...this.state.reports.keys(), ...holding])].sort(compareText).map((clusterId) => {
+      const report = this.state.reports.get(clusterId);
       const changes = this.state.changes.filter((change) => change.clusterId === clusterId && change.secret === secret);
 
       return {
         clusterId,
-        observedAt: new Date(report.observedAt),
-        held: held ? { name: held.name, keys: [...held.keys], managed: held.managed } : null,
+        observedAt: report ? new Date(report.observedAt) : null,
+        keys: [...(this.keysOf(clusterId).get(secret) ?? [])],
         pending: changes.filter((change) => change.settledAt === null).map(({ id, key, action, createdAt }) => ({ id, key, action, createdAt: new Date(createdAt) })),
         failed: changes.filter((change) => change.settledAt !== null).map(({ id, key, action, error, settledAt }) => ({ id, key, action, error: error ?? "", settledAt: new Date(settledAt as Date) })),
       };
     });
+  }
+
+  async forget(clusterId: string): Promise<void> {
+    this.state.reports.delete(clusterId);
+    this.state.held.delete(clusterId);
+    this.state.changes = this.state.changes.filter((change) => change.clusterId !== clusterId);
+  }
+
+  async unseal(clusterId: string): Promise<void> {
+    this.state.reports.delete(clusterId);
+    this.state.changes = this.state.changes.filter((change) => !(change.clusterId === clusterId && change.sealed !== null));
+  }
+
+  private keysOf(clusterId: string): Map<string, string[]> {
+    const held = this.state.held.get(clusterId) ?? new Map<string, string[]>();
+
+    this.state.held.set(clusterId, held);
+
+    return held;
   }
 
   private clusterIds(): string[] {

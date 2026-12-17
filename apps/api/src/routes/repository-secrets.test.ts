@@ -17,13 +17,25 @@ async function register(cluster: string): Promise<void> {
   await server().inject({ method: "PUT", url: `/clusters/${cluster}`, headers: authHeaders(), payload: { tags: ["kind:agent"] } });
 }
 
-function report(cluster: string, secrets: unknown[] = [], headers = authHeaders()) {
-  return server().inject({ method: "PUT", url: `/clusters/${cluster}/repository-secrets`, headers, payload: { sealingKey: VECTOR.sealingKey, secrets } });
+function report(cluster: string, headers = authHeaders(), sealingKey = VECTOR.sealingKey) {
+  return server().inject({ method: "PUT", url: `/clusters/${cluster}/repository-secrets`, headers, payload: { sealingKey } });
 }
 
-async function ready(cluster: string, secrets: unknown[] = []): Promise<void> {
+async function ready(cluster: string): Promise<void> {
   await register(cluster);
-  await report(cluster, secrets);
+  await report(cluster);
+}
+
+async function holding(cluster: string, key: string): Promise<void> {
+  await ready(cluster);
+  const { result } = await setKey(key);
+  const own = result.changes.find((change) => change.clusterId === cluster);
+
+  await settle(cluster, own?.id ?? "");
+}
+
+function deleteKey(key: string) {
+  return injectJson<RepositorySecretQueued>(server(), { method: "DELETE", url: `/repository-secrets/keys/${key}?repo=${REPO}`, headers: authHeaders() });
 }
 
 function setKey(key: string, payload: object = { repo: REPO, value: "npm_s3cret" }) {
@@ -51,6 +63,13 @@ async function queuedSet(key: string): Promise<{ status: number; secret: string;
   const { secret, changes } = result;
 
   return { status: statusCode, secret, clusters: changes.map((change) => change.clusterId), ids: changes.map((change) => change.id) };
+}
+
+async function queuedDelete(key: string): Promise<{ clusters: string[]; ids: string[] }> {
+  const { result } = await deleteKey(key);
+  const { changes } = result;
+
+  return { clusters: changes.map((change) => change.clusterId), ids: changes.map((change) => change.id) };
 }
 
 async function onEast(): Promise<RepositorySecretView["clusters"][number] | undefined> {
@@ -95,10 +114,20 @@ describe("a repository's secrets, as a service sees them", () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it("shows the keys cluster east holds, that the floor manages the Secret, and that east can take a change", async () => {
-    await ready("east", [{ name: SECRET, keys: ["npm-token"], managed: true }]);
+  it("shows the key cluster east settled as set, and that east can take another", async () => {
+    await holding("east", "npm-token");
 
-    expect(await onEast()).toEqual({ clusterId: "east", live: true, ready: true, exists: true, managed: true, keys: ["npm-token"], observedAt: NOW, pending: [], failed: [] });
+    expect(await onEast()).toEqual({ clusterId: "east", live: true, ready: true, keys: ["npm-token"], observedAt: NOW, pending: [], failed: [] });
+  });
+
+  it("shows a key as gone once its cluster settled the delete of it", async () => {
+    await holding("east", "npm-token");
+    const { ids } = await queuedDelete("npm-token");
+
+    await settle("east", ids[0]);
+    const east = await onEast();
+
+    expect(east?.keys).toEqual([]);
   });
 
   it("queues a set for each ready cluster, sealed for that cluster, with the value nowhere in the database", async () => {
@@ -140,10 +169,38 @@ describe("a repository's secrets, as a service sees them", () => {
   });
 
   it("queues a delete with no sealed value", async () => {
-    await ready("east", [{ name: SECRET, keys: ["npm-token"], managed: true }]);
-    const response = await injectJson<RepositorySecretQueued>(server(), { method: "DELETE", url: `/repository-secrets/keys/npm-token?repo=${REPO}`, headers: authHeaders() });
+    await holding("east", "npm-token");
+    const response = await deleteKey("npm-token");
 
     expect({ status: response.statusCode, east: await changesOf("east") }).toMatchObject({ status: 202, east: [{ key: "npm-token", action: "delete", sealed: null }] });
+  });
+
+  it("queues a delete for cluster west too, whose token was revoked after it took the key, and a set for east alone, naming west as skipped", async () => {
+    await holding("east", "npm-token");
+    await holding("west", "npm-token");
+    await server().inject({ method: "POST", url: "/clusters/west/token", headers: authHeaders(), payload: { revokePrevious: true } });
+    const removal = await queuedDelete("npm-token");
+    const { result } = await setKey("license-key");
+    const { changes, skipped } = result;
+
+    expect({ removal: removal.clusters, set: changes.map((change) => change.clusterId), skipped }).toEqual({ removal: ["east", "west"], set: ["east"], skipped: ["west"] });
+  });
+
+  it("forgets a removed cluster's keys and changes", async () => {
+    await holding("east", "npm-token");
+    await setKey("license-key");
+    await server().inject({ method: "DELETE", url: "/clusters/east", headers: authHeaders() });
+
+    expect(await storedText("select cluster_id as text from cluster_secret_reports union all select cluster_id from cluster_repository_secrets union all select cluster_id from repository_secret_changes")).toEqual([]);
+  });
+
+  it("drops the sets sealed for a cluster whose token is revoked, and takes none for it until its agent reports again", async () => {
+    await ready("east");
+    await setKey("npm-token");
+    await server().inject({ method: "POST", url: "/clusters/east/token", headers: authHeaders(), payload: { revokePrevious: true } });
+    const refused = await setKey("npm-token");
+
+    expect({ left: await changesOf("east"), refused: refused.statusCode }).toEqual({ left: [], refused: 409 });
   });
 
   it("answers 409 to a set when no cluster is ready to take it", async () => {
@@ -151,18 +208,6 @@ describe("a repository's secrets, as a service sees them", () => {
     const response = await setKey("npm-token");
 
     expect({ status: response.statusCode, detail: response.result.detail }).toEqual({ status: 409, detail: "no live cluster has reported a sealing key, so none can take a secret" });
-  });
-
-  it("answers 409 to a set and queues nothing when cluster east holds the Secret and the floor did not make it", async () => {
-    await ready("east", [{ name: SECRET, keys: ["npm-token"], managed: false }]);
-    await ready("west");
-    const response = await setKey("license-key");
-
-    expect({ status: response.statusCode, detail: response.result.detail, west: await changesOf("west") }).toEqual({
-      status: 409,
-      detail: `cluster "east" holds ${SECRET}, which was made outside the floor: change it where it was made`,
-      west: [],
-    });
   });
 
   it.each([
@@ -193,7 +238,7 @@ describe("a repository's secrets, as a cluster agent reaches them", () => {
     const east = await ownToken("east");
 
     await register("east");
-    const reported = await report("east", [], east);
+    const reported = await report("east", east);
     const { ids } = await queuedSet("npm-token");
     const read = await changesOf("east", east);
     const settled = await settle("east", ids[0], undefined, east);
@@ -207,7 +252,7 @@ describe("a repository's secrets, as a cluster agent reaches them", () => {
     await ready("east");
     const { ids } = await queuedSet("npm-token");
     const asked = await Promise.all([
-      report("east", [], west),
+      report("east", west),
       server().inject({ method: "GET", url: "/clusters/east/repository-secret-changes", headers: west }),
       settle("east", ids[0], undefined, west),
       server().inject({ method: "GET", url: `/repository-secrets?repo=${REPO}`, headers: west }),
@@ -217,9 +262,20 @@ describe("a repository's secrets, as a cluster agent reaches them", () => {
     expect(asked.map((response) => response.statusCode)).toEqual([403, 403, 403, 403, 403]);
   });
 
-  it("answers 400 to a report whose sealing key is no X25519 public key", async () => {
+  it.each([
+    { label: "no X25519 public key", sealingKey: Buffer.from("not a key").toString("base64") },
+    { label: "the point of order one, which no value can be sealed for", sealingKey: `${"A".repeat(43)}=` },
+  ])("answers 400 to a report whose sealing key is $label, and takes no set for that cluster", async ({ sealingKey }) => {
     await register("east");
-    const response = await server().inject({ method: "PUT", url: "/clusters/east/repository-secrets", headers: authHeaders(), payload: { sealingKey: "bm90IGEga2V5", secrets: [] } });
+    const reported = await report("east", authHeaders(), sealingKey);
+    const set = await setKey("npm-token");
+
+    expect({ reported: reported.statusCode, set: set.statusCode }).toEqual({ reported: 400, set: 409 });
+  });
+
+  it("answers 400 to a report that lists Secrets, which no cluster agent may read", async () => {
+    await register("east");
+    const response = await server().inject({ method: "PUT", url: "/clusters/east/repository-secrets", headers: authHeaders(), payload: { sealingKey: VECTOR.sealingKey, secrets: [{ name: "ghcr-pull", keys: [".dockerconfigjson"] }] } });
 
     expect(response.statusCode).toBe(400);
   });
@@ -229,16 +285,5 @@ describe("a repository's secrets, as a cluster agent reaches them", () => {
     const response = await settle("east", "999");
 
     expect(response.statusCode).toBe(404);
-  });
-
-  it("keeps only a report's Secrets named agent-secrets-, so a cluster cannot list another Secret's keys to the floor", async () => {
-    await register("east");
-    await report("east", [
-      { name: SECRET, keys: ["npm-token"], managed: true },
-      { name: "agent-secrets", keys: ["ANTHROPIC_API_KEY"], managed: false },
-      { name: "ghcr-pull", keys: [".dockerconfigjson"], managed: false },
-    ]);
-
-    expect(await storedText("select name as text from cluster_repository_secrets order by name")).toEqual([SECRET]);
   });
 });

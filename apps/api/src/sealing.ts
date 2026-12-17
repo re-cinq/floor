@@ -30,9 +30,21 @@ const KEY_ID_LENGTH = 16;
 const SPKI_PREFIX = Buffer.from("302a300506032b656e032100", "hex");
 const PKCS8_PREFIX = Buffer.from("302e020100300506032b656e04220420", "hex");
 
-/** Whether the text is a raw X25519 public key in base64, which is what a cluster agent reports. */
+/** Whether the text is a raw X25519 public key in base64 that a value can be sealed for, which is what a cluster agent reports. A point of low order is refused here, where its cluster hears of it, because the key agreement refuses it and a set would otherwise fail for every cluster at once. */
 export function isSealingKey(sealingKey: string): boolean {
-  return /^[A-Za-z0-9+/]{43}=$/.test(sealingKey) && Buffer.from(sealingKey, "base64").length === RAW_KEY_BYTES;
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(sealingKey) || Buffer.from(sealingKey, "base64").length !== RAW_KEY_BYTES) return false;
+
+  try {
+    diffieHellman({ privateKey: generateKeyPairSync("x25519").privateKey, publicKey: publicKeyOf(Buffer.from(sealingKey, "base64")) });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function publicKeyOf(raw: Buffer): KeyObject {
+  return createPublicKey({ key: Buffer.concat([SPKI_PREFIX, raw]), format: "der", type: "spki" });
 }
 
 export function sealingKeyId(sealingKey: string): string {
@@ -42,7 +54,7 @@ export function sealingKeyId(sealingKey: string): string {
 export function sealFor(sealingKey: string, value: string, context: SealContext, entropy: SealEntropy = {}): SealedValue {
   const recipientRaw = Buffer.from(sealingKey, "base64");
   const ephemeral = ephemeralPair(entropy.ephemeralPrivateKey);
-  const shared = diffieHellman({ privateKey: ephemeral.privateKey, publicKey: createPublicKey({ key: Buffer.concat([SPKI_PREFIX, recipientRaw]), format: "der", type: "spki" }) });
+  const shared = diffieHellman({ privateKey: ephemeral.privateKey, publicKey: publicKeyOf(recipientRaw) });
   const key = Buffer.from(hkdfSync("sha256", shared, Buffer.concat([ephemeral.publicRaw, recipientRaw]), LABEL, RAW_KEY_BYTES));
   const nonce = entropy.nonce ?? randomBytes(NONCE_BYTES);
   const cipher = createCipheriv("aes-256-gcm", key, nonce);

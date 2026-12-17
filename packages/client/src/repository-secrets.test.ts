@@ -9,20 +9,24 @@ interface Asked {
   body: unknown;
 }
 
+const requestOf = (url: unknown, init: RequestInit): Asked => ({ method: init.method ?? "GET", url: String(url), body: init.body ? JSON.parse(String(init.body)) : null });
+
 function floorAnswering(status: number, body?: unknown): { asked: Asked[]; client: FloorClient } {
   const asked: Asked[] = [];
-  const fetchFn = (async (url: string | URL, init: RequestInit = {}) => {
-    asked.push({ url: String(url), method: init.method ?? "GET", body: init.body ? JSON.parse(init.body as string) : null });
+  const contentType = status >= 400 ? "application/problem+json" : "application/json";
 
-    return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json" } });
-  }) as unknown as typeof fetch;
+  const fetchFn: typeof fetch = (url, init = {}) => {
+    asked.push(requestOf(url, init));
+
+    return Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": contentType } }));
+  };
 
   return { asked, client: createFloorClient({ url: "http://floor.test", token: serviceToken("service-token"), fetchFn }) };
 }
 
 const REPO = "github.com/acme/shop";
 const VIEW = { repo: REPO, secret: "agent-secrets-acme-shop-c566806a55dcd4dd", clusters: [] };
-const QUEUED = { secret: VIEW.secret, changes: [{ clusterId: "east", id: "7" }] };
+const QUEUED = { secret: VIEW.secret, changes: [{ clusterId: "east", id: "7" }], skipped: ["west"] };
 const SEALING_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 describe("the client's repository secrets", () => {
@@ -56,9 +60,9 @@ describe("the client's repository secrets", () => {
   it("reports cluster east's sealing key and Secrets", async () => {
     const { asked, client } = floorAnswering(204);
 
-    await client.repositorySecrets.report("east", { sealingKey: SEALING_KEY, secrets: [] });
+    await client.repositorySecrets.report("east", { sealingKey: SEALING_KEY });
 
-    expect(asked).toEqual([{ url: "http://floor.test/clusters/east/repository-secrets", method: "PUT", body: { sealingKey: SEALING_KEY, secrets: [] } }]);
+    expect(asked).toEqual([{ url: "http://floor.test/clusters/east/repository-secrets", method: "PUT", body: { sealingKey: SEALING_KEY } }]);
   });
 
   it("reads cluster east's unsettled changes", async () => {

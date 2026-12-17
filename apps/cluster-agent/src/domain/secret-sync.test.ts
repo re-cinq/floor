@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HeldRepositorySecret, RepositorySecretChange, RepositorySecretReport, SealedSecretValue } from "@re-cinq/floor-contracts";
+import type { RepositorySecretChange, RepositorySecretReport, SealedSecretValue } from "@re-cinq/floor-contracts";
 import type { KeyToSet } from "../kube/repository-secrets.js";
 import { createSecretSync, runSecretSyncLoop, type SecretSyncDeps } from "./secret-sync.js";
 
@@ -12,12 +12,11 @@ const REPORT_EVERY_MS = 60_000;
 
 interface Scene {
   changes?: RepositorySecretChange[];
-  held?: HeldRepositorySecret[];
   setKey?: SecretSyncDeps["store"]["setKey"];
   open?: SecretSyncDeps["keys"]["open"];
 }
 
-function scene({ changes = [], held = [], setKey, open }: Scene = {}) {
+function scene({ changes = [], setKey, open }: Scene = {}) {
   const seen = { clusters: [] as string[], reports: [] as RepositorySecretReport[], settled: [] as { id: string; error?: string }[], set: [] as KeyToSet[], deleted: [] as string[], opened: [] as string[] };
   let clock = 0;
   let queue = changes;
@@ -57,7 +56,6 @@ function scene({ changes = [], held = [], setKey, open }: Scene = {}) {
       },
     },
     store: {
-      held: () => Promise.resolve(held),
       setKey:
         setKey ??
         ((change) => {
@@ -77,13 +75,12 @@ function scene({ changes = [], held = [], setKey, open }: Scene = {}) {
 }
 
 describe("the cluster agent's secret sync", () => {
-  it("reports its sealing key and the Secrets it holds on the first tick, before reading any change", async () => {
-    const held = [{ name: SECRET, keys: ["npm-token"], managed: true }];
-    const { sync, seen } = scene({ held });
+  it("reports its sealing key, and nothing of any Secret, on the first tick", async () => {
+    const { sync, seen } = scene();
 
     await sync.tick();
 
-    expect(seen.reports).toEqual([{ sealingKey: "public-key", secrets: held }]);
+    expect(seen.reports).toEqual([{ sealingKey: "public-key" }]);
   });
 
   it("reports again only once a minute has passed while nothing changes", async () => {
@@ -98,16 +95,15 @@ describe("the cluster agent's secret sync", () => {
     expect(seen.reports).toHaveLength(2);
   });
 
-  it("opens a set for its own cluster, Secret and key, writes the value, settles the change and reports what it now holds", async () => {
+  it("opens a set for its own cluster, Secret and key, writes the value and settles the change", async () => {
     const { sync, seen } = scene({ changes: [SET] });
 
     await sync.tick();
 
-    expect({ opened: seen.opened, set: seen.set, settled: seen.settled, reports: seen.reports.length }).toEqual({
+    expect({ opened: seen.opened, set: seen.set, settled: seen.settled }).toEqual({
       opened: [`east/${SECRET}/npm-token`],
       set: [{ secret: SECRET, repo: REPO, key: "npm-token", value: "opened:Y2lwaGVy" }],
       settled: [{ id: "7" }],
-      reports: 2,
     });
   });
 

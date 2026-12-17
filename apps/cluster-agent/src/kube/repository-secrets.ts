@@ -1,7 +1,7 @@
-// The Secret of one repository in the agents' namespace, as this cluster holds it and as the floor asks it changed: the keys it has, one key set, one key removed. A Secret this agent makes carries the label below; one that does not carry it was made by an operator or a sync, and is read and never written. See ../../README.md, "Where an agent's secrets come from".
+// The Secret of one repository in the agents' namespace, as the floor asks it changed: one key set, one key removed. This agent writes such a Secret and never reads one: its Role holds no get or list on Secrets, so what it is given cannot be turned into reading the namespace's other Secrets. A Secret it makes carries the label below, and the chart's admission policy lets it write only Secrets that do. See ../../README.md, "Making and changing a repository's Secret".
 
-import type { HeldRepositorySecret } from "@re-cinq/floor-contracts";
-import { isConflict, isMissing } from "../lib/k8s-errors.js";
+import { PatchStrategy, setHeaderOptions } from "@kubernetes/client-node";
+import { isConflict, isMissing, statusOf } from "../lib/k8s-errors.js";
 import { agentsNamespace, coreApi } from "./clients.js";
 
 /** What every repository Secret's name starts with; `agent-secrets` itself, which holds the model keys, does not. */
@@ -10,20 +10,19 @@ export const MANAGED_BY_LABEL = "app.kubernetes.io/managed-by";
 export const MANAGED_BY_FLOOR = "floor";
 export const REPOSITORY_ANNOTATION = "floor.re-cinq.com/repository";
 
-const MAX_CONFLICT_RETRIES = 4;
+const HTTP_FORBIDDEN = 403;
 
-export interface HeldSecret {
-  metadata?: { name?: string; resourceVersion?: string; labels?: Record<string, string>; annotations?: Record<string, string> };
+/** A Secret as this writes it: whole when made, one key when patched, where null removes the key. */
+export interface WrittenSecret {
+  metadata?: { name: string; labels: Record<string, string>; annotations: Record<string, string> };
   type?: string;
-  data?: Record<string, string>;
+  data: Record<string, string | null>;
 }
 
-/** The four Secret calls this makes. */
+/** The two Secret calls this makes. Neither reads. */
 export interface RepositorySecretClient {
-  listNamespacedSecret(args: { namespace: string }): Promise<{ items: HeldSecret[] }>;
-  readNamespacedSecret(args: { name: string; namespace: string }): Promise<HeldSecret>;
-  createNamespacedSecret(args: { namespace: string; body: HeldSecret }): Promise<unknown>;
-  replaceNamespacedSecret(args: { name: string; namespace: string; body: HeldSecret }): Promise<unknown>;
+  patchNamespacedSecret(args: { name: string; namespace: string; body: WrittenSecret }, options?: unknown): Promise<unknown>;
+  createNamespacedSecret(args: { namespace: string; body: WrittenSecret }): Promise<unknown>;
 }
 
 export interface KeyToSet {
@@ -34,11 +33,9 @@ export interface KeyToSet {
 }
 
 export interface RepositorySecretStore {
-  /** Every repository Secret of the namespace with its keys, by name. */
-  held(): Promise<HeldRepositorySecret[]>;
   /** Sets one key, making the Secret when the namespace holds none. */
   setKey(change: KeyToSet): Promise<void>;
-  /** Removes one key; nothing to do when the Secret or the key is not there. */
+  /** Removes one key; nothing to do when the Secret is not there. */
   deleteKey(secret: string, key: string): Promise<void>;
 }
 
@@ -48,62 +45,48 @@ export class KubeRepositorySecrets implements RepositorySecretStore {
     private readonly core: () => RepositorySecretClient = coreApi as unknown as () => RepositorySecretClient,
   ) {}
 
-  async held(): Promise<HeldRepositorySecret[]> {
-    const { items: secrets } = await this.core().listNamespacedSecret({ namespace: this.namespace });
-    const named = secrets.map((secret) => ({ secret, name: secret.metadata?.name ?? "" })).filter(({ name }) => isRepositorySecret(name));
-
-    return named.map(({ secret, name }) => ({ name, keys: Object.keys(secret.data ?? {}).sort(), managed: isManaged(secret) }));
-  }
-
   async setKey({ secret, repo, key, value }: KeyToSet): Promise<void> {
-    const encoded = Buffer.from(value, "utf8").toString("base64");
+    const encodedByKey = { [key]: Buffer.from(value, "utf8").toString("base64") };
 
-    await this.change(secret, (current) => (current ? withKeys(current, { ...current.data, [key]: encoded }) : madeFor(secret, repo, { [key]: encoded })));
+    if (await this.patch(secret, encodedByKey)) return;
+    const made = await this.make(secret, repo, encodedByKey);
+
+    // Another change made it in between: the key goes into that one.
+    if (!made) await this.patch(secret, encodedByKey);
   }
 
   async deleteKey(secret: string, key: string): Promise<void> {
-    await this.change(secret, (current) => {
-      if (!current?.data || !(key in current.data)) return null;
-
-      return withKeys(current, Object.fromEntries(Object.entries(current.data).filter(([held]) => held !== key)));
-    });
+    await this.patch(secret, { [key]: null });
   }
 
-  // Read, change, write, and once more from the read when another writer got in between, so its key is never dropped.
-  private async change(secret: string, next: (current: HeldSecret | null) => HeldSecret | null): Promise<void> {
+  // A merge patch of the keys named, which leaves every other key as it is. False when the namespace holds no such Secret.
+  private async patch(secret: string, encodedByKey: Record<string, string | null>): Promise<boolean> {
     if (!isRepositorySecret(secret)) throw new Error(`"${secret}" is no repository Secret: its name does not start with ${REPOSITORY_SECRET_PREFIX}`);
 
-    for (let attempt = 0; ; attempt++) {
-      const lost = await this.changeOnce(secret, next).then(
-        () => false,
+    return this.core()
+      .patchNamespacedSecret({ name: secret, namespace: this.namespace, body: { data: encodedByKey } }, setHeaderOptions("Content-Type", PatchStrategy.MergePatch))
+      .then(
+        () => true,
         (err: unknown) => {
-          if (isConflict(err) && attempt < MAX_CONFLICT_RETRIES) return true;
-          throw err;
+          if (isMissing(err)) return false;
+          throw refusalOf(secret, err);
         },
       );
-
-      if (!lost) return;
-    }
   }
 
-  private async changeOnce(secret: string, next: (current: HeldSecret | null) => HeldSecret | null): Promise<void> {
-    const current = await this.read(secret);
+  // False when a Secret of that name was made in the meantime.
+  private async make(secret: string, repo: string, encodedByKey: Record<string, string>): Promise<boolean> {
+    const metadata = { name: secret, labels: { [MANAGED_BY_LABEL]: MANAGED_BY_FLOOR }, annotations: { [REPOSITORY_ANNOTATION]: repo } };
 
-    if (current && !isManaged(current)) throw new Error(`the Secret ${secret} was made outside the floor: change it where it was made`);
-    const wanted = next(current);
-
-    if (!wanted) return;
-    if (current) await this.core().replaceNamespacedSecret({ name: secret, namespace: this.namespace, body: wanted });
-    if (!current) await this.core().createNamespacedSecret({ namespace: this.namespace, body: wanted });
-  }
-
-  private async read(secret: string): Promise<HeldSecret | null> {
     return this.core()
-      .readNamespacedSecret({ name: secret, namespace: this.namespace })
-      .catch((err: unknown) => {
-        if (isMissing(err)) return null;
-        throw err;
-      });
+      .createNamespacedSecret({ namespace: this.namespace, body: { metadata, type: "Opaque", data: encodedByKey } })
+      .then(
+        () => true,
+        (err: unknown) => {
+          if (isConflict(err)) return false;
+          throw refusalOf(secret, err);
+        },
+      );
   }
 }
 
@@ -111,16 +94,7 @@ export function isRepositorySecret(name: string): boolean {
   return name.startsWith(REPOSITORY_SECRET_PREFIX) && name.length > REPOSITORY_SECRET_PREFIX.length;
 }
 
-function isManaged(secret: HeldSecret): boolean {
-  const labels = secret.metadata?.labels ?? {};
-
-  return labels[MANAGED_BY_LABEL] === MANAGED_BY_FLOOR;
-}
-
-function withKeys(current: HeldSecret, encodedByKey: Record<string, string>): HeldSecret {
-  return { ...current, data: encodedByKey };
-}
-
-function madeFor(secret: string, repo: string, encodedByKey: Record<string, string>): HeldSecret {
-  return { metadata: { name: secret, labels: { [MANAGED_BY_LABEL]: MANAGED_BY_FLOOR }, annotations: { [REPOSITORY_ANNOTATION]: repo } }, type: "Opaque", data: encodedByKey };
+// A 403 on a name this agent may write is the admission policy speaking: the Secret does not carry the floor's label.
+function refusalOf(secret: string, err: unknown): unknown {
+  return statusOf(err) === HTTP_FORBIDDEN ? new Error(`the cluster refused the change to ${secret}: it was made outside the floor, or the cluster's policy does not let the floor's agent write it`) : err;
 }

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { RepositorySecrets } from "./repository-secrets.js";
 import { FIXED_NOW, describeOnEachStore } from "./store-harness.fixtures.js";
 
 const SECRET = "agent-secrets-acme-shop-c566806a55dcd4dd";
@@ -8,6 +9,15 @@ const LATER = new Date("2026-01-01T00:01:00Z");
 const NEXT_DAY = new Date("2026-01-02T01:00:00Z");
 
 const set = (clusterId: string, key: string, secret = SECRET) => ({ clusterId, secret, repo: "github.com/acme/shop", key, action: "set" as const, sealed: SEALED });
+
+async function holdingNpmToken(secrets: RepositorySecrets): Promise<RepositorySecrets> {
+  await secrets.observe("a", "key-a");
+  const [done] = await secrets.queue([set("a", "npm-token")]);
+
+  await secrets.settle("a", done.id);
+
+  return secrets;
+}
 
 describeOnEachStore(
   "RepositorySecrets",
@@ -19,9 +29,9 @@ describeOnEachStore(
     it("keeps the sealing key a cluster last reported and lists it by cluster", async () => {
       const secrets = harness.repositorySecrets();
 
-      await secrets.observe("b", { sealingKey: "key-b", secrets: [] });
-      await secrets.observe("a", { sealingKey: "old", secrets: [] });
-      await secrets.observe("a", { sealingKey: "key-a", secrets: [] });
+      await secrets.observe("b", "key-b");
+      await secrets.observe("a", "old");
+      await secrets.observe("a", "key-a");
 
       expect(await secrets.sealingKeys()).toEqual([
         { clusterId: "a", sealingKey: "key-a" },
@@ -29,33 +39,54 @@ describeOnEachStore(
       ]);
     });
 
-    it("answers the keys cluster a holds of the Secret, and that cluster b holds none", async () => {
+    it("records the keys cluster a settled as set, sorted, without the one it settled as deleted, and none for cluster b or another Secret", async () => {
       const secrets = harness.repositorySecrets();
 
-      await secrets.observe("a", {
-        sealingKey: "key-a",
-        secrets: [
-          { name: SECRET, keys: ["npm-token", "license-key"], managed: true },
-          { name: OTHER, keys: ["x"], managed: false },
-        ],
-      });
-      await secrets.observe("b", { sealingKey: "key-b", secrets: [] });
+      await secrets.observe("a", "key-a");
+      await secrets.observe("b", "key-b");
+      for (const change of await secrets.queue([set("a", "npm-token"), set("a", "license-key"), set("a", "old-key"), set("a", "elsewhere", OTHER)])) await secrets.settle("a", change.id);
+      for (const change of await secrets.queue([{ ...set("a", "old-key"), action: "delete", sealed: null }])) await secrets.settle("a", change.id);
 
       expect(await secrets.states(SECRET)).toEqual([
-        { clusterId: "a", observedAt: FIXED_NOW, held: { name: SECRET, keys: ["license-key", "npm-token"], managed: true }, pending: [], failed: [] },
-        { clusterId: "b", observedAt: FIXED_NOW, held: null, pending: [], failed: [] },
+        { clusterId: "a", observedAt: FIXED_NOW, keys: ["license-key", "npm-token"], pending: [], failed: [] },
+        { clusterId: "b", observedAt: FIXED_NOW, keys: [], pending: [], failed: [] },
       ]);
     });
 
-    it("forgets a Secret the cluster's next report no longer lists", async () => {
+    it("records no key for a set its cluster could not make", async () => {
       const secrets = harness.repositorySecrets();
 
-      await secrets.observe("a", { sealingKey: "key-a", secrets: [{ name: SECRET, keys: ["npm-token"], managed: true }] });
-      await secrets.observe("a", { sealingKey: "key-a", secrets: [] });
+      await secrets.observe("a", "key-a");
+      const [change] = await secrets.queue([set("a", "npm-token")]);
 
+      await secrets.settle("a", change.id, "refused");
       const [state] = await secrets.states(SECRET);
 
-      expect(state.held).toBeNull();
+      expect(state.keys).toEqual([]);
+    });
+
+    it("forgets everything of a removed cluster: its sealing key, its keys and its changes", async () => {
+      const secrets = await holdingNpmToken(harness.repositorySecrets());
+
+      await secrets.queue([set("a", "license-key")]);
+      await secrets.forget("a");
+
+      expect({ keys: await secrets.sealingKeys(), states: await secrets.states(SECRET), pending: await secrets.pending("a") }).toEqual({ keys: [], states: [], pending: [] });
+    });
+
+    it("drops a cluster's sealing key and the sets sealed for it when its token is revoked, and keeps its keys and its queued deletes", async () => {
+      const secrets = await holdingNpmToken(harness.repositorySecrets());
+
+      const [, removal] = await secrets.queue([set("a", "license-key"), { ...set("a", "old-key"), action: "delete", sealed: null }]);
+
+      await secrets.unseal("a");
+      const pending = await secrets.pending("a");
+
+      expect({ keys: await secrets.sealingKeys(), states: await secrets.states(SECRET), pending: pending.map((change) => change.id) }).toEqual({
+        keys: [],
+        states: [{ clusterId: "a", observedAt: null, keys: ["npm-token"], pending: [{ id: removal.id, key: "old-key", action: "delete", createdAt: FIXED_NOW }], failed: [] }],
+        pending: [removal.id],
+      });
     });
 
     it("hands cluster a its own queued changes oldest first, sealed, and none of cluster b's", async () => {
@@ -82,10 +113,30 @@ describeOnEachStore(
       expect(pending.map(({ id, action }) => ({ id, action }))).toEqual([{ id: second.id, action: "delete" }]);
     });
 
+    it("drops cluster b's queued set of npm-token when a later set of it is queued for cluster a alone, so b never applies the older value", async () => {
+      const secrets = harness.repositorySecrets();
+
+      await secrets.queue([set("a", "npm-token"), set("b", "npm-token"), set("b", "license-key")]);
+      await secrets.queue([set("a", "npm-token")]);
+      const pending = await secrets.pending("b");
+
+      expect(pending.map((change) => change.key)).toEqual(["license-key"]);
+    });
+
+    it("hands a cluster no change that has waited more than a day", async () => {
+      let clock = FIXED_NOW;
+      const secrets = harness.repositorySecrets(() => clock);
+
+      await secrets.queue([set("a", "npm-token")]);
+      clock = NEXT_DAY;
+
+      expect(await secrets.pending("a")).toEqual([]);
+    });
+
     it("drops a change once its cluster settles it, and shows it as pending until then", async () => {
       const secrets = harness.repositorySecrets();
 
-      await secrets.observe("a", { sealingKey: "key-a", secrets: [] });
+      await secrets.observe("a", "key-a");
       const [change] = await secrets.queue([set("a", "npm-token")]);
       const [before] = await secrets.states(SECRET);
       const settled = await secrets.settle("a", change.id);
@@ -98,7 +149,7 @@ describeOnEachStore(
       let clock = FIXED_NOW;
       const secrets = harness.repositorySecrets(() => clock);
 
-      await secrets.observe("a", { sealingKey: "key-a", secrets: [] });
+      await secrets.observe("a", "key-a");
       const [change] = await secrets.queue([set("a", "npm-token")]);
 
       clock = LATER;

@@ -40,7 +40,6 @@ export type {
   ClusterHolding,
   ClusterPresence,
   ClusterRegistration,
-  HeldRepositorySecret,
   RepositorySecretChange,
   RepositorySecretOnCluster,
   RepositorySecretOp,

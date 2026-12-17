@@ -1,4 +1,4 @@
-// The Secret each repository's agents read their own secrets from, as the floor knows it: which keys every cluster holds, and the changes on their way there. The floor never holds a value it can read: a change carries it sealed for one cluster agent's key (apps/api/src/sealing.ts). See docs/decisions.md, "A repository's secrets are changed through the floor".
+// The Secret each repository's agents read their own secrets from, as the floor knows it: the keys it has set on every cluster, and the changes on their way there. It is the floor's own record: a cluster agent may write such a Secret and never read one. The floor never holds a value it can read: a change carries it sealed for one cluster agent's key (apps/api/src/sealing.ts). See docs/decisions.md, "A repository's secrets are changed through the floor".
 
 import type { PgPool } from "./pg.js";
 import { withTransaction } from "./rows.js";
@@ -30,43 +30,33 @@ export interface PendingSecretChange extends SecretChange {
   createdAt: Date;
 }
 
-/** One repository Secret as a cluster holds it: its keys, never a value. */
-export interface ObservedSecret {
-  name: string;
-  keys: string[];
-  /** False for a Secret the floor did not make: an operator's, or a sync's. */
-  managed: boolean;
-}
-
-export interface SecretReport {
-  /** The public key values for this cluster are sealed for. */
-  sealingKey: string;
-  /** Every repository Secret the cluster holds. */
-  secrets: ObservedSecret[];
-}
-
 export interface ClusterSecretState {
   clusterId: string;
-  observedAt: Date;
-  /** Null when the cluster holds no such Secret. */
-  held: ObservedSecret | null;
+  /** When the cluster last reported its sealing key; null when it has none on record. */
+  observedAt: Date | null;
+  /** The keys the floor has set in the Secret on this cluster, sorted. */
+  keys: string[];
   pending: { id: string; key: string; action: SecretChangeOp; createdAt: Date }[];
   failed: { id: string; key: string; action: SecretChangeOp; error: string; settledAt: Date }[];
 }
 
 export interface RepositorySecrets {
-  /** What a cluster agent says of itself, replacing what it said before. */
-  observe(clusterId: string, report: SecretReport): Promise<void>;
+  /** The public key a cluster agent says values are sealed for, replacing the one it said before. */
+  observe(clusterId: string, sealingKey: string): Promise<void>;
   /** The sealing key of every cluster that reported one, by cluster id. */
   sealingKeys(): Promise<{ clusterId: string; sealingKey: string }[]>;
-  /** Queues the changes, each replacing an earlier change of the same key of the same Secret on the same cluster, and forgets every change older than a day. */
+  /** Queues the changes. Each replaces every earlier change of the same key of the same Secret, on every cluster, so no cluster applies an older value later. Forgets every change older than a day. */
   queue(changes: SecretChange[]): Promise<{ clusterId: string; id: string }[]>;
-  /** The changes a cluster has not settled, oldest first. */
+  /** The changes a cluster has not settled, oldest first, and none that has waited more than a day. */
   pending(clusterId: string): Promise<PendingSecretChange[]>;
-  /** Ends a change of this cluster: applied when `error` is left out, and then forgotten; failed otherwise, and kept without its value. False when the cluster has no such unsettled change. */
+  /** Ends a change of this cluster. Made, when `error` is left out: the key is recorded as set or as gone, and the change forgotten. Failed otherwise: kept without its value. False when the cluster has no such unsettled change. */
   settle(clusterId: string, id: string, error?: string): Promise<boolean>;
-  /** One Secret on every cluster that has reported, by cluster id. */
+  /** One Secret on every cluster that reported a sealing key or holds a key of it, by cluster id. */
   states(secret: string): Promise<ClusterSecretState[]>;
+  /** Forgets everything of a cluster that was removed. */
+  forget(clusterId: string): Promise<void>;
+  /** Drops a cluster's sealing key and every value sealed for it, for a cluster whose token was revoked: nothing is sealed for it until its agent reports again. */
+  unseal(clusterId: string): Promise<void>;
 }
 
 /** How long a change waits for its cluster before it is forgotten. */
@@ -80,24 +70,12 @@ export interface PgRepositorySecretsDeps {
 export class PgRepositorySecrets implements RepositorySecrets {
   constructor(private readonly deps: PgRepositorySecretsDeps) {}
 
-  async observe(clusterId: string, { sealingKey, secrets }: SecretReport): Promise<void> {
-    await withTransaction(this.deps.pool, async (client) => {
-      await client.query(
-        `insert into cluster_secret_reports (cluster_id, sealing_key, observed_at) values ($1, $2, $3)
-         on conflict (cluster_id) do update set sealing_key = excluded.sealing_key, observed_at = excluded.observed_at`,
-        [clusterId, sealingKey, this.deps.now()],
-      );
-      await client.query(`delete from cluster_repository_secrets where cluster_id = $1`, [clusterId]);
-
-      for (const secret of secrets) {
-        await client.query(`insert into cluster_repository_secrets (cluster_id, name, keys, managed) values ($1, $2, $3::text[], $4) on conflict (cluster_id, name) do nothing`, [
-          clusterId,
-          secret.name,
-          sortedKeys(secret.keys),
-          secret.managed,
-        ]);
-      }
-    });
+  async observe(clusterId: string, sealingKey: string): Promise<void> {
+    await this.deps.pool.query(
+      `insert into cluster_secret_reports (cluster_id, sealing_key, observed_at) values ($1, $2, $3)
+       on conflict (cluster_id) do update set sealing_key = excluded.sealing_key, observed_at = excluded.observed_at`,
+      [clusterId, sealingKey, this.deps.now()],
+    );
   }
 
   async sealingKeys(): Promise<{ clusterId: string; sealingKey: string }[]> {
@@ -113,8 +91,9 @@ export class PgRepositorySecrets implements RepositorySecrets {
 
       await client.query(`delete from repository_secret_changes where created_at < $1`, [new Date(now.getTime() - SECRET_CHANGE_KEPT_MS)]);
 
+      for (const change of changes) await client.query(`delete from repository_secret_changes where secret = $1 and key = $2`, [change.secret, change.key]);
+
       for (const change of changes) {
-        await client.query(`delete from repository_secret_changes where cluster_id = $1 and secret = $2 and key = $3`, [change.clusterId, change.secret, change.key]);
         const { rows } = await client.query(`insert into repository_secret_changes (cluster_id, secret, repo, key, action, sealed, created_at) values ($1, $2, $3, $4, $5, $6::jsonb, $7) returning id`, [
           change.clusterId,
           change.secret,
@@ -133,7 +112,10 @@ export class PgRepositorySecrets implements RepositorySecrets {
   }
 
   async pending(clusterId: string): Promise<PendingSecretChange[]> {
-    const { rows } = await this.deps.pool.query(`select id, cluster_id, secret, repo, key, action, sealed, created_at from repository_secret_changes where cluster_id = $1 and settled_at is null order by id`, [clusterId]);
+    const { rows } = await this.deps.pool.query(`select id, cluster_id, secret, repo, key, action, sealed, created_at from repository_secret_changes where cluster_id = $1 and settled_at is null and created_at >= $2 order by id`, [
+      clusterId,
+      new Date(this.deps.now().getTime() - SECRET_CHANGE_KEPT_MS),
+    ]);
 
     return rows.map((row) => ({ id: String(row.id), clusterId: row.cluster_id, secret: row.secret, repo: row.repo, key: row.key, action: row.action, sealed: row.sealed, createdAt: row.created_at }));
   }
@@ -141,21 +123,38 @@ export class PgRepositorySecrets implements RepositorySecrets {
   async settle(clusterId: string, id: string, error?: string): Promise<boolean> {
     if (!/^\d+$/.test(id)) return false;
     const unsettled = `id = $1 and cluster_id = $2 and settled_at is null`;
-    const { rowCount } =
-      error === undefined
-        ? await this.deps.pool.query(`delete from repository_secret_changes where ${unsettled}`, [id, clusterId])
-        : await this.deps.pool.query(`update repository_secret_changes set settled_at = $3, error = $4, sealed = null where ${unsettled}`, [id, clusterId, this.deps.now(), error]);
 
-    return rowCount === 1;
+    if (error !== undefined) {
+      const { rowCount } = await this.deps.pool.query(`update repository_secret_changes set settled_at = $3, error = $4, sealed = null where ${unsettled}`, [id, clusterId, this.deps.now(), error]);
+
+      return rowCount === 1;
+    }
+
+    return withTransaction(this.deps.pool, async (client) => {
+      const { rows } = await client.query(`delete from repository_secret_changes where ${unsettled} returning secret, key, action`, [id, clusterId]);
+
+      if (rows.length === 0) return false;
+      const [{ secret, key, action }] = rows;
+
+      // The row is made first, so two settlements of one Secret take turns on it.
+      await client.query(`insert into cluster_repository_secrets (cluster_id, name, keys) values ($1, $2, '{}') on conflict (cluster_id, name) do nothing`, [clusterId, secret]);
+      const held = await client.query(`select keys from cluster_repository_secrets where cluster_id = $1 and name = $2 for update`, [clusterId, secret]);
+      const [{ keys: before }] = held.rows;
+      const keys = keysAfter(before, key, action);
+
+      await client.query(`update cluster_repository_secrets set keys = $3::text[] where cluster_id = $1 and name = $2`, [clusterId, secret, keys]);
+
+      return true;
+    });
   }
 
   async states(secret: string): Promise<ClusterSecretState[]> {
-    const [reports, changes] = await Promise.all([
+    const [clusters, changes] = await Promise.all([
       this.deps.pool.query(
-        `select report.cluster_id, report.observed_at, held.keys, held.managed
+        `select coalesce(report.cluster_id, held.cluster_id) as cluster_id, report.observed_at, held.keys
          from cluster_secret_reports report
-         left join cluster_repository_secrets held on held.cluster_id = report.cluster_id and held.name = $1
-         order by report.cluster_id collate "C"`,
+         full join (select cluster_id, keys from cluster_repository_secrets where name = $1 and cardinality(keys) > 0) held on held.cluster_id = report.cluster_id
+         order by coalesce(report.cluster_id, held.cluster_id) collate "C"`,
         [secret],
       ),
       this.deps.pool.query(`select id, cluster_id, key, action, created_at, settled_at, error from repository_secret_changes where secret = $1 order by id`, [secret]),
@@ -171,12 +170,25 @@ export class PgRepositorySecrets implements RepositorySecrets {
       error: change.error,
     }));
 
-    return reports.rows.map((row) => ({
+    return clusters.rows.map((row) => ({
       clusterId: row.cluster_id,
-      observedAt: row.observed_at,
-      held: row.keys ? { name: secret, keys: row.keys, managed: row.managed } : null,
+      observedAt: row.observed_at ?? null,
+      keys: row.keys ?? [],
       ...changesOf(settled.filter((change) => change.clusterId === row.cluster_id)),
     }));
+  }
+
+  async forget(clusterId: string): Promise<void> {
+    await withTransaction(this.deps.pool, async (client) => {
+      for (const table of ["cluster_secret_reports", "cluster_repository_secrets", "repository_secret_changes"]) await client.query(`delete from ${table} where cluster_id = $1`, [clusterId]);
+    });
+  }
+
+  async unseal(clusterId: string): Promise<void> {
+    await withTransaction(this.deps.pool, async (client) => {
+      await client.query(`delete from cluster_secret_reports where cluster_id = $1`, [clusterId]);
+      await client.query(`delete from repository_secret_changes where cluster_id = $1 and sealed is not null`, [clusterId]);
+    });
   }
 }
 
@@ -194,6 +206,13 @@ function changesOf(changes: SettledChange[]): Pick<ClusterSecretState, "pending"
     pending: changes.filter((change) => change.settledAt === null).map(({ id, key, action, createdAt }) => ({ id, key, action, createdAt })),
     failed: changes.filter((change) => change.settledAt !== null).map(({ id, key, action, error, settledAt }) => ({ id, key, action, error: error ?? "", settledAt: settledAt as Date })),
   };
+}
+
+/** The keys a Secret holds once a change of one key was made. */
+export function keysAfter(keys: string[], key: string, action: SecretChangeOp): string[] {
+  const others = keys.filter((held) => held !== key);
+
+  return sortedKeys(action === "set" ? [...others, key] : others);
 }
 
 /** Code-point order, the same on every store. */
