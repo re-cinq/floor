@@ -91,6 +91,7 @@ Two api pods serve, and one holds the lease that runs the event loop. `runsLoop`
 | `clusterAgent.skillsTokenServer` | The name of an MCP server whose gateway token a pod also sends with each skill download, so the skills source knows whose run is asking. Needs ai-agent-subsystem v0.21.8 | `""` |
 | `clusterAgent.agentsNamespace` | Where the agent creates agents | the release namespace |
 | `subsystem.enabled` | Install the [ai-agent-subsystem](https://github.com/re-cinq/ai-agent-subsystem) controller that runs agent pods. Leave it off if the cluster already has one | `false` |
+| `subsystem.cli.claude`, `.codex`, `.gemini`, `.opencode` | The version of that agent CLI a run installs, such as `"2.1.311"`. Empty means the version the subsystem release was tested with. Needs `subsystem.version` v0.24.0 or later | `""` |
 | `pipelines.existingConfigMap` | A ConfigMap of pipeline files to seed | `""` |
 | `agentNetworkPolicy.enabled` | Limit what an agent pod reaches to DNS, port 443 and the api | `true` |
 | `agentNetworkPolicy.extraEgress` | More places a pod may reach, as NetworkPolicy egress rules | `[]` |

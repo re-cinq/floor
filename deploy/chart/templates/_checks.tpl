@@ -46,6 +46,20 @@ lint/template/install/upgrade regardless of which components are enabled.
 {{- if not (has .Values.subsystem.version .Values.subsystem.supportedVersions) -}}
 {{ fail (printf "subsystem.version %q is not supported; supported versions: %s" .Values.subsystem.version (join ", " .Values.subsystem.supportedVersions)) }}
 {{- end -}}
+{{- range $cli, $value := .Values.subsystem.cli -}}
+{{- if $value -}}
+{{- $version := toString $value -}}
+{{- if not (has $cli (list "claude" "codex" "gemini" "opencode")) -}}
+{{ fail (printf "subsystem.cli.%s is not an agent CLI; the subsystem runs claude, codex, gemini and opencode" $cli) }}
+{{- end -}}
+{{- if not (or (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$" $version) (and (eq $cli "opencode") (eq $version "latest"))) -}}
+{{ fail (printf "subsystem.cli.%s %q is not a version: write x.y.z, or latest for opencode" $cli $version) }}
+{{- end -}}
+{{- if semverCompare "<0.24.0" $.Values.subsystem.version -}}
+{{ fail (printf "subsystem.cli needs subsystem.version v0.24.0 or later; %s installs its own CLI versions" $.Values.subsystem.version) }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{- end -}}

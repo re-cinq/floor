@@ -24,11 +24,11 @@ done
 say "helm template: subsystem enabled"
 subsystem_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true)"
 
-say "the subsystem defaults to v0.23.0, controller and agent image alike"
-grep -qF 'image: ghcr.io/re-cinq/ai-agent-controller:v0.23.0' <<<"${subsystem_render}" \
-  || fail "the controller image is not ai-agent-controller:v0.23.0"
-grep -qF 'value: ghcr.io/re-cinq/ai-agent:v0.23.0' <<<"${subsystem_render}" \
-  || fail "AGENT_IMAGE is not ai-agent:v0.23.0"
+say "the subsystem defaults to v0.24.0, controller and agent image alike"
+grep -qF 'image: ghcr.io/re-cinq/ai-agent-controller:v0.24.0' <<<"${subsystem_render}" \
+  || fail "the controller image is not ai-agent-controller:v0.24.0"
+grep -qF 'value: ghcr.io/re-cinq/ai-agent:v0.24.0' <<<"${subsystem_render}" \
+  || fail "AGENT_IMAGE is not ai-agent:v0.24.0"
 
 say "the api asks the provider it was given for git credentials"
 helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" \
@@ -228,6 +228,42 @@ grep -A1 "name: FLOOR_CLAIM_MAX_IDLE_MS\$" <<<"${agent_only_render}" | grep -qF 
 assert_refusal "clusterAgent.claimIdleMs of 0 on a release with only the cluster agent" \
   "clusterAgent.claimIdleMs is a positive whole number of milliseconds" \
   -f "${CHART}/ci/values-cluster-agent-only.yaml" --set clusterAgent.claimIdleMs=0
+
+say "the subsystem's release is named in agent-subsystem-versions, and no agent CLI version by default"
+versions_template="templates/subsystem-versions.yaml"
+versions_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true -s "${versions_template}")" \
+  || fail "no ConfigMap names the subsystem's release"
+grep -qF 'name: agent-subsystem-versions' <<<"${versions_render}" || fail "the ConfigMap is not agent-subsystem-versions"
+grep -qF 'version: "0.24.0"' <<<"${versions_render}" || fail "agent-subsystem-versions does not name release 0.24.0"
+if grep -qF -- '-cli:' <<<"${versions_render}"; then
+  fail "agent-subsystem-versions names an agent CLI version though none was set"
+fi
+
+say "no agent-subsystem-versions where the chart installs no subsystem"
+if helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" | grep -qE '^  name: agent-subsystem-versions$'; then
+  fail "agent-subsystem-versions rendered with subsystem.enabled off"
+fi
+
+say "an agent CLI version reaches agent-subsystem-versions, and only the ones set"
+for cli_version in claude:2.1.311 codex:0.142.5 gemini:0.62.0-preview.1 opencode:1.0.180 opencode:latest; do
+  cli="${cli_version%%:*}"
+  cli_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true \
+    --set-string "subsystem.cli.${cli}=${cli_version#*:}" -s "${versions_template}")" \
+    || fail "helm refused subsystem.cli.${cli}=${cli_version#*:}"
+  grep -qF "${cli}-cli: \"${cli_version#*:}\"" <<<"${cli_render}" \
+    || fail "subsystem.cli.${cli}=${cli_version#*:} did not reach agent-subsystem-versions"
+  [ "$(grep -cF -- '-cli:' <<<"${cli_render}")" -eq 1 ] || fail "setting subsystem.cli.${cli} named another CLI too"
+done
+
+for refused_cli in claude:latest codex:0.142 'gemini:0.62.0;id' opencode:v1.0.180; do
+  assert_refusal "subsystem.cli.${refused_cli%%:*} of ${refused_cli#*:}" \
+    "subsystem.cli.${refused_cli%%:*} \"${refused_cli#*:}\" is not a version" \
+    -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true --set-string "subsystem.cli.${refused_cli%%:*}=${refused_cli#*:}"
+done
+assert_refusal "subsystem.cli of a CLI the subsystem does not run" "subsystem.cli.cursor is not an agent CLI" \
+  -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true --set-string subsystem.cli.cursor=1.0.0
+assert_refusal "subsystem.cli on a release that does not read it" "subsystem.cli needs subsystem.version v0.24.0 or later" \
+  -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true --set subsystem.version=v0.23.0 --set-string subsystem.cli.claude=2.1.311
 
 say "a published chart runs the image of its own app version"
 packaged="$(mktemp -d)"

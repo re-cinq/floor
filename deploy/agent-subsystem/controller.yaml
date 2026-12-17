@@ -1,5 +1,17 @@
-# The ai-agent-subsystem's controller, vendored from its deploy/ at v0.23.0 (see README.md).
+# The ai-agent-subsystem's controller, vendored from its deploy/ at v0.24.0 (see README.md).
 # __NAMESPACE__, __CONTROLLER_IMAGE__ and __AGENT_IMAGE__ are filled by scripts/setup-minikube-agents.sh.
+# The cluster agent reads the release here. A <vendor>-cli entry (claude-cli, codex-cli, gemini-cli,
+# opencode-cli) is the CLI version a run installs; without one it is the release's own.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-subsystem-versions
+  namespace: __NAMESPACE__
+  labels:
+    agents.re-cinq.com/component: versions
+data:
+  version: "0.24.0"
+---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -68,7 +80,7 @@ metadata:
   namespace: __NAMESPACE__
   labels:
     agents.re-cinq.com/component: controller
-    app.kubernetes.io/version: "0.23.0"
+    app.kubernetes.io/version: "0.24.0"
 spec:
   # One replica: a laptop has nothing to fail over to.
   replicas: 1
