@@ -24,11 +24,11 @@ done
 say "helm template: subsystem enabled"
 subsystem_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true)"
 
-say "the subsystem defaults to v0.24.0, controller and agent image alike"
-grep -qF 'image: ghcr.io/re-cinq/ai-agent-controller:v0.24.0' <<<"${subsystem_render}" \
-  || fail "the controller image is not ai-agent-controller:v0.24.0"
-grep -qF 'value: ghcr.io/re-cinq/ai-agent:v0.24.0' <<<"${subsystem_render}" \
-  || fail "AGENT_IMAGE is not ai-agent:v0.24.0"
+say "the subsystem defaults to v0.24.1, controller and agent image alike"
+grep -qF 'image: ghcr.io/re-cinq/ai-agent-controller:v0.24.1' <<<"${subsystem_render}" \
+  || fail "the controller image is not ai-agent-controller:v0.24.1"
+grep -qF 'value: ghcr.io/re-cinq/ai-agent:v0.24.1' <<<"${subsystem_render}" \
+  || fail "AGENT_IMAGE is not ai-agent:v0.24.1"
 
 say "the api asks the provider it was given for git credentials"
 helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" \
@@ -234,7 +234,7 @@ versions_template="templates/subsystem-versions.yaml"
 versions_render="$(helm template floor "${CHART}" -f "${CHART}/ci/values-both.yaml" --set subsystem.enabled=true -s "${versions_template}")" \
   || fail "no ConfigMap names the subsystem's release"
 grep -qF 'name: agent-subsystem-versions' <<<"${versions_render}" || fail "the ConfigMap is not agent-subsystem-versions"
-grep -qF 'version: "0.24.0"' <<<"${versions_render}" || fail "agent-subsystem-versions does not name release 0.24.0"
+grep -qF 'version: "0.24.1"' <<<"${versions_render}" || fail "agent-subsystem-versions does not name release 0.24.1"
 if grep -qF -- '-cli:' <<<"${versions_render}"; then
   fail "agent-subsystem-versions names an agent CLI version though none was set"
 fi
