@@ -215,7 +215,7 @@ async function pushed(context: StudioContext, { experiment }: PlannedCell, resul
 
 async function clusterStartOf(context: StudioContext, cell: PlannedCell, runsOn: { floor: string; cluster: string }): Promise<ClusterCellStart> {
   const { experiment, task, arm } = cell;
-  const narrowed = await startableOverlayFor({ collectionDir: context.collectionDir, lineId: experiment.line, hostKeys: context.hostKeys, env: context.runEnv });
+  const narrowed = await startableOverlayFor({ collectionDir: context.collectionDir, lineId: experiment.line, hostKeys: context.hostKeys, env: { ...process.env, ...context.runEnv } });
 
   return {
     floor: floorOf(context, runsOn.floor),

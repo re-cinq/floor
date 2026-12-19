@@ -171,6 +171,22 @@ describe("Experiment cluster execution acceptance", () => {
     });
   });
 
+  it("fills ${AGENT_IMAGE} in the agent copy from Studio's own environment", async () => {
+    vi.stubEnv("AGENT_IMAGE", "registry.example.com/agent:1");
+    const files = clusterCollectionFiles().map((file) =>
+      file.path === "flow/agents/worker.md" ? { ...file, text: file.text.replace(/^image: .*$/m, () => "image: ${AGENT_IMAGE}") } : file);
+    const rig = await openClusterRig(scratches, cleanups, files);
+
+    writeClusterExperiment(rig.dir);
+    const { claimed } = await runAndClaimClusterCell(rig, { id: "env1", experimentId: "alpha", task: "t-1", arm: "claude-haiku-5-5" });
+
+    await reportVisit(rig.floorRig.client, claimed, { outcome: "success" });
+    await waitForCellFrame(rig.client, "alpha");
+    const agents = await listAgentDefinitions(rig.floorRig.client);
+
+    expect(agents.map(({ id, body }) => ({ id, image: body.settings.image }))).toEqual([{ id: "worker--claude-haiku-5-5", image: "registry.example.com/agent:1" }]);
+  });
+
   it("creates distinct agent ids for different models and for two efforts of the same model", async () => {
     const rig = await openClusterRig(scratches, cleanups);
 
