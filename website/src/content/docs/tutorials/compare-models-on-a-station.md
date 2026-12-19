@@ -99,4 +99,4 @@ Every field and score file is described in [Experiments](/floor/reference/experi
 
 ## Run it on a cluster
 
-List your floor in `$XDG_CONFIG_HOME/floor-studio/floors.json` (`[{ "name", "url", "token_env" }]`), export `AGENT_IMAGE` for `draft-writer`, pick `<floor> / <cluster>` under **Runs on** on **Edit**, and set `subject.repo` to a cloneable `https://`, `ssh://`, or `git@` URL. Each pod checks out `start_sha` and pushes to `experiments/<id>/<version>/<task>/<arm>/rep-<n>`; Studio fetches that branch locally, scores it, and deletes it from the remote. Because pods can read every commit on the remote they clone, push only `start_sha` commits to a dedicated experiment remote so reference commits and acceptance tests stay off the remote.
+The cells can run in pods instead of on your machine. [Run an experiment on a cluster](/floor/tutorials/run-an-experiment-on-a-cluster/) connects Studio to a floor and moves the experiment there.

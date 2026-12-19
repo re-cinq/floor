@@ -50,7 +50,7 @@ Unknown keys are refused on every structured object in `experiment.json` (except
 | `id` | required | Experiment id; matches `experiments/<id>/`. |
 | `line` | required | Line id in the collection. |
 | `station` | required | Node id of an agent or service station on `line` (never `human`). |
-| `runs_on` | required (`"local"` in Studio) | `"local"` for local CLIs, or `{ "floor", "cluster" }` for a cluster listed via `$XDG_CONFIG_HOME/floor-studio/floors.json` (`[{ "name", "url", "token_env" }]`). |
+| `runs_on` | required (`"local"` in Studio) | `"local"` for local CLIs, or `{ "floor", "cluster" }` for a cluster listed via `$XDG_CONFIG_HOME/floor-studio/floors.json` (`[{ "name", "url", "token_env" }]`); see [Run an experiment on a cluster](/floor/tutorials/run-an-experiment-on-a-cluster/). |
 | `subject.repo` | required | Local git path (`~` expands) when `runs_on` is `"local"`, or a cloneable `https://`, `ssh://`, or `git@` URL on a cluster. |
 | `subject.setup` | none | Shell command run once per task and `start_sha` in a prepared checkout, and again on the copy before `checks`. |
 | `subject.acceptance_command` | none | Shell command with `{files}` (shell-quoted per file) to run task `acceptance` files (15-minute limit). Required when a task sets `acceptance`. |
