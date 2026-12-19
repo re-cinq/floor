@@ -52,7 +52,7 @@ On the experiment's **Edit** tab, pick `staging / <cluster>` under **Runs on**. 
 
 The agent's pod needs push access to that repository, and so do you: each cell pushes a branch, which Studio fetches with your git credentials, scores, and deletes.
 
-Pods can read every commit on that remote. Use a dedicated remote holding only the `start_sha` commits, so reference commits and acceptance tests stay hidden from the agents.
+Pods can read every commit on that remote. Studio also fetches each task's `reference_sha` from it, so push that commit there too, or the cell gets a `score_error`; an agent could then find the answer. Only an experiment without `reference_sha` and `acceptance` can use a dedicated remote that holds just the `start_sha` commits.
 
 Press **Save**, then **Start** on **Plan**. Keep the tunnel open until the cells finish: a cell becomes an `error` when Studio cannot reach the floor for 2 minutes.
 
