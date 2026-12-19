@@ -239,6 +239,10 @@
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
                 "description": "How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more halts."
+              },
+              "park": {
+                "type": "boolean",
+                "description": "This edge stops the run for a person: a run that takes it counts as parked under `floor_parks_total`, with the outcome as the reason."
               }
             },
             "required": [

@@ -34,6 +34,7 @@ The api serves its metrics at `GET /metrics` in the Prometheus text format (`tex
 | `floor_loop_limit_hits_total` | `line_id`, `node_id` | Runs settled as `iteration_max`, by the node of their last finished visit |
 | `floor_human_wait_seconds` | `line_id`, `node_id` | Histogram of `finished_at - opened_at` over answered `human` visits, buckets 1 min to 72 h (cancelled visits left out) |
 | `floor_human_verdicts_total` | `line_id`, `node_id`, `outcome` | Answered `human` visits by the outcome reported, so a rejection rate is a ratio of outcomes (cancelled visits left out) |
+| `floor_parks_total` | `line_id`, `node_id`, `reason` | Finished visits whose outcome took an edge into a `human` station or an edge marked `park: true`, by the node of the visit and its outcome as the reason (cancelled visits left out) |
 | `floor_visit_model_escalations_total` | `line`, `station`, `from_model`, `to_model` | Visits retried on their fallback model (one `fallback` record each) |
 
 ## Cost

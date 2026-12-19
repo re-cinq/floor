@@ -97,6 +97,7 @@ function visitLines(runs: RunMetrics): string[] {
     escalationLines(runs.visitModelEscalations),
     histogramLines("floor_human_wait_seconds", "Seconds a human gate waited for its answer, by line and station (cancelled visits left out).", runs.humanWaits),
     countLines("floor_human_verdicts_total", "Answers given at human gates, by line, station and the outcome reported (cancelled visits left out), as of this scrape.", runs.humanVerdicts),
+    countLines("floor_parks_total", "Finished visits whose outcome took an edge that stops the run for a person (an edge marked park, or one into a human station), by line, station and the outcome as the reason (cancelled visits left out), as of this scrape.", runs.parks),
   ];
 }
 
