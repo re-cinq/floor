@@ -111,7 +111,7 @@ The floor needs no change:
 - Cost, time and turns come back through `llm_call` and the visit.
 - The pod pushes to `experiments/<id>/<cell>`. Studio fetches that branch, scores it locally and then deletes it.
 
-The repository must be a remote the cluster can clone. A normal remote also holds the reference commits, so the agent could find the answer there. An experiment remote that holds only the start commits avoids that.
+The repository must be a remote the cluster can clone. A normal remote also holds the reference commits, so the agent could find the answer there. An experiment remote that holds only the start commits avoids that, but only for tasks without `reference_sha` and `acceptance`: Studio fetches the reference commits from the same remote to score a cell.
 
 ## The report
 
