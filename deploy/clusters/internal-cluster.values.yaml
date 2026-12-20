@@ -4,7 +4,7 @@
 # ConfigMap named here are created by re-cinq/lore's umbrella chart, which
 # owns the floor's credentials.
 
-version: 0.24.0
+version: 4ea17ea
 
 image:
   repository: ghcr.io/re-cinq/floor
