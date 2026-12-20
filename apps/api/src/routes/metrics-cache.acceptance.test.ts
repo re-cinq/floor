@@ -1,18 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { Server } from "@hapi/hapi";
-import { createMemoryStores, type MemoryStores, type RunMetrics } from "@floor/store";
-import type { Config } from "../config.js";
-import { memoryDeps, type Deps } from "../deps.js";
-import { loadGatewayKeys } from "../gateway-keys.js";
-import { buildServer } from "../server.js";
 import { workStarted } from "../test-fixtures.js";
+import { IN_FLIGHT_SETTLE_MS, backgroundReadSettled, metricValue, scrapeAfter, scrapeMetrics, setupMetricsHarness, stopMetricsServers, stripAgeValue } from "./metrics-cache.fixtures.js";
 
 const HTTP_OK = 200;
 const HTTP_INTERNAL_ERROR = 500;
 const HTTP_UNAVAILABLE = 503;
-const LEASE_KEY = 0x74657374n;
-const POLL_MS = 10;
-const MS_PER_SECOND = 1_000;
 const ONE_SECOND = 1;
 const TEN_SECONDS = 10;
 const FIFTY_ONE_SECONDS = 51;
@@ -20,25 +12,12 @@ const EXPECTED_SECOND_READ = 2;
 const EXPECTED_THIRD_READ = 3;
 const SIXTY_ONE_SECONDS = 61;
 const SEVENTY_SECONDS = 70;
-const IN_FLIGHT_SETTLE_MS = 20;
-const INITIAL_NOW = "2026-12-14T00:00:00Z";
 const FINISHED_WORK_METRIC = 'floor_visits_total{line_id="line",node_id="work",outcome="success",kind="service",repo="r"}';
 
-interface MetricsHarness {
-  server: Server;
-  deps: Deps;
-  advanceSeconds: (seconds: number) => void;
-  gainLease: () => void;
-  readCount: () => number;
-  failNextRead: (error: Error) => void;
-  holdNextRead: () => () => void;
-}
-
-const activeServers: Server[] = [];
 
 describe("GET /metrics pod cache", () => {
   afterEach(async () => {
-    await Promise.all(activeServers.splice(0).map((server) => server.stop()));
+    await stopMetricsServers();
   });
 
   it("reads the store once for two scrapes 10 s apart and returns identical text except floor_metrics_age_seconds", async () => {
@@ -63,7 +42,7 @@ describe("GET /metrics pod cache", () => {
     });
   });
 
-  it("omits a visit finished between scrapes 10 s apart from the second scrape, then reads again 61 s after the first and counts it", async () => {
+  it("omits a visit finished between scrapes 10 s apart from the second scrape, answers the first numbers aged 61 s on a scrape 61 s after the first while reading again, and counts it on a scrape 1 s later", async () => {
     const harness = await setupMetricsHarness();
     const { runs } = harness.deps;
     const { visitId } = await workStarted(harness.deps);
@@ -71,11 +50,12 @@ describe("GET /metrics pod cache", () => {
     const first = await scrapeMetrics(harness.server);
 
     await runs.report(visitId, { outcome: "success" });
-    harness.advanceSeconds(TEN_SECONDS);
-    const second = await scrapeMetrics(harness.server);
+    const second = await scrapeAfter(harness, TEN_SECONDS);
 
-    harness.advanceSeconds(FIFTY_ONE_SECONDS);
-    const third = await scrapeMetrics(harness.server);
+    const third = await scrapeAfter(harness, FIFTY_ONE_SECONDS);
+
+    await backgroundReadSettled();
+    const fourth = await scrapeAfter(harness, ONE_SECOND);
 
     expect({
       firstOpen: metricValue(first.payload, "floor_visits_open"),
@@ -84,8 +64,10 @@ describe("GET /metrics pod cache", () => {
       secondHasFinished: second.payload.includes("floor_visits_total{"),
       secondAge: metricValue(second.payload, "floor_metrics_age_seconds"),
       thirdOpen: metricValue(third.payload, "floor_visits_open"),
-      thirdFinished: metricValue(third.payload, FINISHED_WORK_METRIC),
       thirdAge: metricValue(third.payload, "floor_metrics_age_seconds"),
+      fourthOpen: metricValue(fourth.payload, "floor_visits_open"),
+      fourthFinished: metricValue(fourth.payload, FINISHED_WORK_METRIC),
+      fourthAge: metricValue(fourth.payload, "floor_metrics_age_seconds"),
       reads: harness.readCount(),
     }).toEqual({
       firstOpen: 1,
@@ -93,10 +75,65 @@ describe("GET /metrics pod cache", () => {
       secondOpen: 1,
       secondHasFinished: false,
       secondAge: TEN_SECONDS,
-      thirdOpen: 0,
-      thirdFinished: 1,
-      thirdAge: 0,
+      thirdOpen: 1,
+      thirdAge: SIXTY_ONE_SECONDS,
+      fourthOpen: 0,
+      fourthFinished: 1,
+      fourthAge: ONE_SECOND,
       reads: EXPECTED_SECOND_READ,
+    });
+  });
+
+  it("answers a scrape 61 s after a read at once with its numbers aged 61 s while the next read is still running", async () => {
+    const harness = await setupMetricsHarness();
+
+    await scrapeMetrics(harness.server);
+    harness.advanceSeconds(SIXTY_ONE_SECONDS);
+    const release = harness.holdNextRead();
+
+    const answer = await Promise.race([
+      scrapeMetrics(harness.server),
+      new Promise<"waited for the read">((resolve) => setTimeout(() => resolve("waited for the read"), IN_FLIGHT_SETTLE_MS)),
+    ]);
+    const readsWhileRunning = harness.readCount();
+
+    release();
+    await backgroundReadSettled();
+
+    expect({
+      status: typeof answer === "string" ? answer : answer.statusCode,
+      age: typeof answer === "string" ? answer : metricValue(answer.payload, "floor_metrics_age_seconds"),
+      readsWhileRunning,
+    }).toEqual({
+      status: HTTP_OK,
+      age: SIXTY_ONE_SECONDS,
+      readsWhileRunning: EXPECTED_SECOND_READ,
+    });
+  });
+
+  it("reads the store once more for two scrapes 61 s and 62 s after a read while that read is still running, and answers both with its numbers aged 61 s and 62 s", async () => {
+    const harness = await setupMetricsHarness();
+
+    await scrapeMetrics(harness.server);
+    harness.advanceSeconds(SIXTY_ONE_SECONDS);
+    const release = harness.holdNextRead();
+    const first = await scrapeMetrics(harness.server);
+    const second = await scrapeAfter(harness, ONE_SECOND);
+    const readsWhileRunning = harness.readCount();
+
+    release();
+    await backgroundReadSettled();
+
+    expect({
+      statuses: [first.statusCode, second.statusCode],
+      ages: [metricValue(first.payload, "floor_metrics_age_seconds"), metricValue(second.payload, "floor_metrics_age_seconds")],
+      readsWhileRunning,
+      readsAfter: harness.readCount(),
+    }).toEqual({
+      statuses: [HTTP_OK, HTTP_OK],
+      ages: [SIXTY_ONE_SECONDS, SIXTY_ONE_SECONDS + ONE_SECOND],
+      readsWhileRunning: EXPECTED_SECOND_READ,
+      readsAfter: EXPECTED_SECOND_READ,
     });
   });
 
@@ -123,29 +160,28 @@ describe("GET /metrics pod cache", () => {
     });
   });
 
-  it("answers the error when the read 61 s after a good one fails, the good numbers aged 62 s on a scrape 1 s later without reading, and reads again 61 s after the failure", async () => {
+  it("answers the good numbers aged 61 s while the read started 61 s after them fails, the same numbers aged 62 s 1 s later without reading, and reads again 61 s after the failure", async () => {
     const harness = await setupMetricsHarness();
 
     await scrapeMetrics(harness.server);
     harness.advanceSeconds(SIXTY_ONE_SECONDS);
     harness.failNextRead(new Error("store read failed"));
-    const failed = await scrapeMetrics(harness.server);
+    const failing = await scrapeMetrics(harness.server);
 
-    harness.advanceSeconds(ONE_SECOND);
-    const kept = await scrapeMetrics(harness.server);
+    await backgroundReadSettled();
+    const kept = await scrapeAfter(harness, ONE_SECOND);
 
-    harness.advanceSeconds(SIXTY_ONE_SECONDS - ONE_SECOND);
-    const fresh = await scrapeMetrics(harness.server);
+    await scrapeAfter(harness, SIXTY_ONE_SECONDS - ONE_SECOND);
+    await backgroundReadSettled();
+    const fresh = await scrapeAfter(harness, ONE_SECOND);
 
     expect({
-      statuses: [failed.statusCode, kept.statusCode, fresh.statusCode],
-      keptAge: metricValue(kept.payload, "floor_metrics_age_seconds"),
-      freshAge: metricValue(fresh.payload, "floor_metrics_age_seconds"),
+      statuses: [failing.statusCode, kept.statusCode, fresh.statusCode],
+      ages: [metricValue(failing.payload, "floor_metrics_age_seconds"), metricValue(kept.payload, "floor_metrics_age_seconds"), metricValue(fresh.payload, "floor_metrics_age_seconds")],
       reads: harness.readCount(),
     }).toEqual({
-      statuses: [HTTP_INTERNAL_ERROR, HTTP_OK, HTTP_OK],
-      keptAge: SIXTY_ONE_SECONDS + ONE_SECOND,
-      freshAge: 0,
+      statuses: [HTTP_OK, HTTP_OK, HTTP_OK],
+      ages: [SIXTY_ONE_SECONDS, SIXTY_ONE_SECONDS + ONE_SECOND, ONE_SECOND],
       reads: EXPECTED_THIRD_READ,
     });
   });
@@ -256,95 +292,3 @@ describe("GET /metrics pod cache", () => {
     });
   });
 });
-
-async function setupMetricsHarness(): Promise<MetricsHarness> {
-  let now = new Date(INITIAL_NOW);
-  let holdsLease = false;
-  let reads = 0;
-  let pendingFailure: Error | null = null;
-  let pendingGate: Promise<void> | null = null;
-
-  const stores: MemoryStores = createMemoryStores({ now: () => now });
-  const deps = memoryDeps(stores, memoryConfig());
-  const { runs } = deps;
-  const originalMetrics = runs.metrics.bind(runs);
-
-  runs.metrics = async (scrapedAt: Date): Promise<RunMetrics> => {
-    reads += 1;
-
-    if (pendingGate) {
-      const gate = pendingGate;
-
-      pendingGate = null;
-      await gate;
-    }
-
-    if (pendingFailure) {
-      const failure = pendingFailure;
-
-      pendingFailure = null;
-      throw failure;
-    }
-
-    return originalMetrics(scrapedAt);
-  };
-
-  const server = await buildServer(deps, () => holdsLease);
-
-  activeServers.push(server);
-
-  return {
-    server,
-    deps,
-    advanceSeconds: (seconds: number) => {
-      now = new Date(now.getTime() + seconds * MS_PER_SECOND);
-    },
-    gainLease: () => {
-      holdsLease = true;
-    },
-    readCount: () => reads,
-    failNextRead: (error: Error) => {
-      pendingFailure = error;
-    },
-    holdNextRead: () => {
-      let release: () => void = () => undefined;
-
-      pendingGate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-
-      return release;
-    },
-  };
-}
-
-function memoryConfig(): Config {
-  return {
-    port: 0,
-    databaseUrl: "memory",
-    serviceToken: "test-service-token",
-    visitTokenSecret: "test-visit-token-secret",
-    baseUrl: "http://localhost:0",
-    leaseKey: LEASE_KEY,
-    pollMs: POLL_MS,
-    sweepMs: 0,
-    reapMs: 0,
-    gatewayKeys: loadGatewayKeys({}),
-  };
-}
-
-async function scrapeMetrics(server: Server): Promise<{ statusCode: number; payload: string }> {
-  const response = await server.inject({ method: "GET", url: "/metrics" });
-
-  return { statusCode: response.statusCode, payload: response.payload };
-}
-
-function metricValue(text: string, metric: string): number {
-  const line = text.split("\n").find((entry) => entry.startsWith(`${metric} `));
-
-  return line ? Number(line.slice(metric.length + 1)) : Number.NaN;
-}
-
-function stripAgeValue(text: string): string {
-  return text.replace(/^floor_metrics_age_seconds .*$/m, "floor_metrics_age_seconds <AGE>");
-}
