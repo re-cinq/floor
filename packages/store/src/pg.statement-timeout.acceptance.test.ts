@@ -30,6 +30,18 @@ describeOnPostgres("createPool statement timeout", () => {
     expect(await statementTimeoutOf(createPool(testDatabaseUrl(), { max: 1, connectionTimeoutMillis: PROBE_TIMEOUT_MS }))).toEqual({ positive: true, withinCallerTimeout: true });
   });
 
+  it("turns JIT compilation off on the pool's connections, so a whole-history read is not compiled again on every scrape", async () => {
+    const pool = createPool(testDatabaseUrl());
+
+    try {
+      const { rows } = await pool.query<{ jit: string }>("show jit");
+
+      expect(rows[0]?.jit).toBe("off");
+    } finally {
+      await pool.end();
+    }
+  });
+
   it("cancels on the database a query that outlasts the pool's statement_timeout instead of letting it run", async () => {
     const pool = createPool(testDatabaseUrl(), { statement_timeout: SHORT_STATEMENT_TIMEOUT_MS });
 
