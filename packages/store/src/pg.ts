@@ -11,8 +11,11 @@ export type { Pool as PgPool, PoolClient } from "pg";
 // Server-side cap, no longer than the caller's own 30 s request timeout, so an abandoned query stops on the database.
 const DEFAULT_STATEMENT_TIMEOUT_MS = 30_000;
 
+// JIT compiles a plan again on every run of it; only the whole-history reads behind /metrics cost enough to be compiled, and there the compiling took as long as the query (docs/decisions.md).
+const NO_JIT = "-c jit=off";
+
 export function createPool(connectionString: string, options: postgres.PoolConfig = {}): postgres.Pool {
-  return new postgres.Pool({ statement_timeout: DEFAULT_STATEMENT_TIMEOUT_MS, ...options, connectionString });
+  return new postgres.Pool({ statement_timeout: DEFAULT_STATEMENT_TIMEOUT_MS, options: NO_JIT, ...options, connectionString });
 }
 
 // Distinct from the floor lease key and the test lease key, so migrating never waits on a floor.

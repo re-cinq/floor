@@ -9,6 +9,7 @@ import { workStarted } from "../test-fixtures.js";
 
 const HTTP_OK = 200;
 const HTTP_INTERNAL_ERROR = 500;
+const HTTP_UNAVAILABLE = 503;
 const LEASE_KEY = 0x74657374n;
 const POLL_MS = 10;
 const MS_PER_SECOND = 1_000;
@@ -18,6 +19,7 @@ const FIFTY_ONE_SECONDS = 51;
 const EXPECTED_SECOND_READ = 2;
 const EXPECTED_THIRD_READ = 3;
 const SIXTY_ONE_SECONDS = 61;
+const SEVENTY_SECONDS = 70;
 const IN_FLIGHT_SETTLE_MS = 20;
 const INITIAL_NOW = "2026-12-14T00:00:00Z";
 const FINISHED_WORK_METRIC = 'floor_visits_total{line_id="line",node_id="work",outcome="success",kind="service",repo="r"}';
@@ -98,7 +100,7 @@ describe("GET /metrics pod cache", () => {
     });
   });
 
-  it("answers the error when the first read fails and reads the store again on a scrape 1 s later", async () => {
+  it("answers the error when the first read fails, 503 without reading on a scrape 1 s later, and reads the store again 61 s after the failure", async () => {
     const harness = await setupMetricsHarness();
 
     harness.failNextRead(new Error("store read failed"));
@@ -107,45 +109,73 @@ describe("GET /metrics pod cache", () => {
     harness.advanceSeconds(ONE_SECOND);
     const second = await scrapeMetrics(harness.server);
 
+    harness.advanceSeconds(SIXTY_ONE_SECONDS - ONE_SECOND);
+    const third = await scrapeMetrics(harness.server);
+
     expect({
-      firstStatus: first.statusCode,
-      secondStatus: second.statusCode,
-      secondAge: metricValue(second.payload, "floor_metrics_age_seconds"),
+      statuses: [first.statusCode, second.statusCode, third.statusCode],
+      thirdAge: metricValue(third.payload, "floor_metrics_age_seconds"),
       reads: harness.readCount(),
     }).toEqual({
-      firstStatus: HTTP_INTERNAL_ERROR,
-      secondStatus: HTTP_OK,
-      secondAge: 0,
+      statuses: [HTTP_INTERNAL_ERROR, HTTP_UNAVAILABLE, HTTP_OK],
+      thirdAge: 0,
       reads: EXPECTED_SECOND_READ,
     });
   });
 
-  it("answers the error rather than the stale numbers when the read 61 s after the first fails, and reads again on the next scrape", async () => {
+  it("answers the error when the read 61 s after a good one fails, the good numbers aged 62 s on a scrape 1 s later without reading, and reads again 61 s after the failure", async () => {
     const harness = await setupMetricsHarness();
 
-    const first = await scrapeMetrics(harness.server);
-
+    await scrapeMetrics(harness.server);
     harness.advanceSeconds(SIXTY_ONE_SECONDS);
     harness.failNextRead(new Error("store read failed"));
-    const stale = await scrapeMetrics(harness.server);
+    const failed = await scrapeMetrics(harness.server);
 
     harness.advanceSeconds(ONE_SECOND);
-    const third = await scrapeMetrics(harness.server);
+    const kept = await scrapeMetrics(harness.server);
+
+    harness.advanceSeconds(SIXTY_ONE_SECONDS - ONE_SECOND);
+    const fresh = await scrapeMetrics(harness.server);
 
     expect({
-      statuses: [first.statusCode, stale.statusCode, third.statusCode],
-      staleServesNumbers: stale.payload.includes("floor_metrics_age_seconds"),
-      thirdAge: metricValue(third.payload, "floor_metrics_age_seconds"),
+      statuses: [failed.statusCode, kept.statusCode, fresh.statusCode],
+      keptAge: metricValue(kept.payload, "floor_metrics_age_seconds"),
+      freshAge: metricValue(fresh.payload, "floor_metrics_age_seconds"),
       reads: harness.readCount(),
     }).toEqual({
-      statuses: [HTTP_OK, HTTP_INTERNAL_ERROR, HTTP_OK],
-      staleServesNumbers: false,
-      thirdAge: 0,
+      statuses: [HTTP_INTERNAL_ERROR, HTTP_OK, HTTP_OK],
+      keptAge: SIXTY_ONE_SECONDS + ONE_SECOND,
+      freshAge: 0,
       reads: EXPECTED_THIRD_READ,
     });
   });
 
-  it("answers the error when the events queue count fails and does not keep the partial read", async () => {
+  it("does not read again on a scrape 10 s after a read that took 70 s, and answers its numbers aged 80 s", async () => {
+    const harness = await setupMetricsHarness();
+    const release = harness.holdNextRead();
+
+    const slow = scrapeMetrics(harness.server);
+
+    await new Promise((resolve) => setTimeout(resolve, IN_FLIGHT_SETTLE_MS));
+    harness.advanceSeconds(SEVENTY_SECONDS);
+    release();
+    await slow;
+
+    harness.advanceSeconds(TEN_SECONDS);
+    const next = await scrapeMetrics(harness.server);
+
+    expect({
+      status: next.statusCode,
+      age: metricValue(next.payload, "floor_metrics_age_seconds"),
+      reads: harness.readCount(),
+    }).toEqual({
+      status: HTTP_OK,
+      age: SEVENTY_SECONDS + TEN_SECONDS,
+      reads: 1,
+    });
+  });
+
+  it("answers the error when the events queue count fails, keeps no partial read, and reads again 61 s later", async () => {
     const harness = await setupMetricsHarness();
     const { events } = harness.deps;
     const originalClaimable = events.claimableCount.bind(events);
@@ -162,7 +192,7 @@ describe("GET /metrics pod cache", () => {
 
     const first = await scrapeMetrics(harness.server);
 
-    harness.advanceSeconds(ONE_SECOND);
+    harness.advanceSeconds(SIXTY_ONE_SECONDS);
     const second = await scrapeMetrics(harness.server);
 
     expect({

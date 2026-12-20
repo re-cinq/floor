@@ -1,11 +1,13 @@
-// GET /metrics (website/src/content/docs/reference/metrics.md): unauthenticated, for Prometheus to scrape. Every number comes from a query against the shared tables, never a per-process counter — two api replicas would each only see their own traffic. Each api pod keeps what it read for 60 s, so the numbers are read at most once a minute per pod and two replicas can differ by up to a minute; `floor_metrics_age_seconds` says how old they are.
+// GET /metrics (website/src/content/docs/reference/metrics.md): unauthenticated, for Prometheus to scrape. Every number comes from a query against the shared tables, never a per-process counter — two api replicas would each only see their own traffic. Each api pod reads them again no sooner than 60 s after its last read ended, failed or not, and answers every scrape in between from the last numbers it read; `floor_metrics_age_seconds` says how old they are. A read of every run and visit costs tens of seconds of database time, so a read that started again on every scrape after a slow or failed one kept the shared database saturated (docs/decisions.md).
 import type { Server } from "@hapi/hapi";
 import type { CostSeriesRow, CountSeries, HistogramSeries, MetricLabels, OutcomeCount, RunMetrics } from "@floor/store";
 import type { Deps } from "../deps.js";
+import { problemResponse } from "../problem.js";
 import { sharedRead } from "./shared-read.js";
 
 const METRICS_CONTENT_TYPE = "text/plain; version=0.0.4";
-const SNAPSHOT_TTL_MS = 60_000;
+const READ_PAUSE_MS = 60_000;
+const HTTP_UNAVAILABLE = 503;
 const MS_PER_SECOND = 1_000;
 
 export interface MetricsReadiness {
@@ -30,33 +32,48 @@ interface KeptSnapshot {
 }
 
 export function registerMetricsRoutes(server: Server, deps: Deps, readiness: MetricsReadiness): void {
-  let kept: KeptSnapshot | null = null;
-  const readOnce = sharedRead(async () => {
-    const readAt = deps.now().getTime();
-    const snapshot = await metricsSnapshot(deps);
-
-    kept = { snapshot, readAt };
-  });
-
-  const keptSnapshot = async (): Promise<KeptSnapshot> => {
-    if (!kept || deps.now().getTime() - kept.readAt >= SNAPSHOT_TTL_MS) {
-      await readOnce();
-    }
-
-    return kept!;
-  };
+  const keptSnapshot = snapshotKeeper(deps);
 
   server.route({
     method: "GET",
     path: "/metrics",
     options: { auth: false },
     handler: async (request, toolkit) => {
-      const { snapshot, readAt } = await keptSnapshot();
+      const found = await keptSnapshot();
+
+      if (!found) {
+        return problemResponse(toolkit, { status: HTTP_UNAVAILABLE, title: "Service Unavailable", detail: "the last read of the metrics failed and the next is not due yet" });
+      }
+
+      const { snapshot, readAt } = found;
       const ageSeconds = Math.max(0, Math.floor((deps.now().getTime() - readAt) / MS_PER_SECOND));
 
       return toolkit.response(renderMetrics({ ...snapshot, ageSeconds, holdsLease: readiness.holdsLease() })).type(METRICS_CONTENT_TYPE);
     },
   });
+}
+
+/** The last numbers read, read again once the pause after the last read has passed; null while no read has succeeded. */
+function snapshotKeeper(deps: Deps): () => Promise<KeptSnapshot | null> {
+  let kept: KeptSnapshot | null = null;
+  let nextReadAt = 0;
+  const readOnce = sharedRead(async () => {
+    const readAt = deps.now().getTime();
+
+    try {
+      kept = { snapshot: await metricsSnapshot(deps), readAt };
+    } finally {
+      nextReadAt = deps.now().getTime() + READ_PAUSE_MS;
+    }
+  });
+
+  return async () => {
+    if (deps.now().getTime() >= nextReadAt) {
+      await readOnce();
+    }
+
+    return kept;
+  };
 }
 
 async function metricsSnapshot(deps: Deps): Promise<MetricsSnapshot> {
