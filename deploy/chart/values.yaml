@@ -179,7 +179,7 @@ subsystem:
   # Overrides global.nodeSelector / global.tolerations for the controller when set.
   nodeSelector: {}
   tolerations: []
-  version: v0.24.1
+  version: v0.25.0
   # The version of each agent CLI a run installs. Empty: the one the subsystem's release was tested
   # with. A version is x.y.z, with a pre-release suffix if it has one; opencode also takes `latest`.
   # A change reaches the next run with no restart. Needs subsystem.version v0.24.0 or later.
@@ -207,5 +207,6 @@ subsystem:
     - v0.23.0
     - v0.24.0
     - v0.24.1
+    - v0.25.0
   controllerImage: ghcr.io/re-cinq/ai-agent-controller
   agentImage: ghcr.io/re-cinq/ai-agent
