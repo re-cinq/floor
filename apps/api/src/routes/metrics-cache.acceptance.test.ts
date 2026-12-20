@@ -111,6 +111,32 @@ describe("GET /metrics pod cache", () => {
     });
   });
 
+  it("reads the store once more for two scrapes 61 s and 62 s after a read while that read is still running, and answers both with its numbers aged 61 s and 62 s", async () => {
+    const harness = await setupMetricsHarness();
+
+    await scrapeMetrics(harness.server);
+    harness.advanceSeconds(SIXTY_ONE_SECONDS);
+    const release = harness.holdNextRead();
+    const first = await scrapeMetrics(harness.server);
+    const second = await scrapeAfter(harness, ONE_SECOND);
+    const readsWhileRunning = harness.readCount();
+
+    release();
+    await backgroundReadSettled();
+
+    expect({
+      statuses: [first.statusCode, second.statusCode],
+      ages: [metricValue(first.payload, "floor_metrics_age_seconds"), metricValue(second.payload, "floor_metrics_age_seconds")],
+      readsWhileRunning,
+      readsAfter: harness.readCount(),
+    }).toEqual({
+      statuses: [HTTP_OK, HTTP_OK],
+      ages: [SIXTY_ONE_SECONDS, SIXTY_ONE_SECONDS + ONE_SECOND],
+      readsWhileRunning: EXPECTED_SECOND_READ,
+      readsAfter: EXPECTED_SECOND_READ,
+    });
+  });
+
   it("answers the error when the first read fails, 503 without reading on a scrape 1 s later, and reads the store again 61 s after the failure", async () => {
     const harness = await setupMetricsHarness();
 
