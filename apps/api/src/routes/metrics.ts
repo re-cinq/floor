@@ -1,4 +1,4 @@
-// GET /metrics (website/src/content/docs/reference/metrics.md): unauthenticated, for Prometheus to scrape. Every number comes from a query against the shared tables, never a per-process counter — two api replicas would each only see their own traffic. Each api pod reads them again no sooner than 60 s after its last read ended, failed or not, and answers every scrape in between from the last numbers it read; `floor_metrics_age_seconds` says how old they are. A read of every run and visit costs tens of seconds of database time, so a read that started again on every scrape after a slow or failed one kept the shared database saturated (docs/decisions.md).
+// GET /metrics (website/src/content/docs/reference/metrics.md): unauthenticated, for Prometheus to scrape. Every number comes from a query against the shared tables, never a per-process counter — two api replicas would each only see their own traffic. Each api pod reads them again no sooner than 60 s after its last read ended, failed or not, and answers every scrape from the last numbers it read, starting the next read in the background once it is due; only a scrape with no numbers kept waits for a read. `floor_metrics_age_seconds` says how old they are. A read of every run and visit costs tens of seconds of database time, so a read that started again on every scrape after a slow or failed one kept the shared database saturated (docs/decisions.md).
 import type { Server } from "@hapi/hapi";
 import type { CostSeriesRow, CountSeries, HistogramSeries, MetricLabels, OutcomeCount, RunMetrics } from "@floor/store";
 import type { Deps } from "../deps.js";
@@ -53,7 +53,7 @@ export function registerMetricsRoutes(server: Server, deps: Deps, readiness: Met
   });
 }
 
-/** The last numbers read, read again once the pause after the last read has passed; null while no read has succeeded. */
+/** The last numbers read, read again once the pause after the last read has passed; null while no read has succeeded. Only a scrape with nothing kept waits for the read: the others get the kept numbers at once, since a read can outlast Prometheus' scrape timeout. */
 function snapshotKeeper(deps: Deps): () => Promise<KeptSnapshot | null> {
   let kept: KeptSnapshot | null = null;
   let nextReadAt = 0;
@@ -68,9 +68,17 @@ function snapshotKeeper(deps: Deps): () => Promise<KeptSnapshot | null> {
   });
 
   return async () => {
-    if (deps.now().getTime() >= nextReadAt) {
-      await readOnce();
+    if (deps.now().getTime() < nextReadAt) {
+      return kept;
     }
+
+    if (!kept) {
+      await readOnce();
+
+      return kept;
+    }
+
+    readOnce().catch((error: unknown) => console.error("floor /metrics: a read failed; scrapes keep the numbers read before it", error));
 
     return kept;
   };
