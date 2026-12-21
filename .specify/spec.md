@@ -17,7 +17,7 @@ Components:
 
 ## Key capabilities
 
-- Store and version assembly lines by content.
+- Store and version assembly lines by content. ([validated by returns the same hash for the same body put twice](packages/store/src/definitions.test.ts#L11))
 - Accept events (`POST /events`), route each to start a new run or join the open run on its subject.
 - Replay visits to derive run status, bag, current node and cost; open the next visit and freeze its brief.
 - Dispatch work through a tagged queue that workers claim by offering tags (`FOR UPDATE SKIP LOCKED`). ([validated by never claims the same row twice at once, even under concurrent callers (FOR UPDATE SKIP LOCKED)](packages/store/src/events.test.ts#L113))
