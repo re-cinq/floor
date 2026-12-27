@@ -148,6 +148,18 @@ describe("startStudio", () => {
     expect(heard).toBe("hung up");
   });
 
+  it("hangs up on a client that is halfway through sending its request when the studio closes", async () => {
+    const studio = await started();
+    const client = connect({ port: Number(new URL(studio.url).port), host: "127.0.0.1", allowHalfOpen: true });
+    const hungUp = new Promise<string>((resolve) => client.on("close", () => resolve("hung up")));
+
+    await new Promise((resolve) => client.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n", resolve));
+    await studio.close();
+    const heard = await hungUp;
+
+    expect(heard).toBe("hung up");
+  });
+
   it("accepts a socket from an allowed origin with the token", async () => {
     const { url, token } = await started([PAGE]);
     const client = await openClient(url, { token, origin: PAGE });

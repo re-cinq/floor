@@ -131,6 +131,7 @@ function agentModelNames({ settings }: AgentView): string[] {
   return [settings.model, settings.model_fallback].filter((name): name is string => typeof name === "string");
 }
 
-function codexListWaitOf(context: StudioContext): number {
+/** How long `codex debug models` is given: the context's `waits.codexListMs`, 10 s when it names none. */
+export function codexListWaitOf(context: StudioContext): number {
   return context.waits?.codexListMs ?? CODEX_LIST_TIMEOUT_MS;
 }

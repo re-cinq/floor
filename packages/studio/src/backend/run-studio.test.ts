@@ -39,6 +39,19 @@ describe("runStudio", () => {
     expect(launched).toEqual(visits.map(({ id }) => id));
   });
 
+  it("launches the visit within 1500 ms of the run's start when agentTimings is left out", async () => {
+    const geminiLauncher = recordingLauncher("recording gemini");
+    const { launched } = geminiLauncher;
+
+    running = await runStudio({ dir: collectionOnDisk(WORKER_COLLECTION), port: 0, floorPort: await freeLoopbackPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher } });
+    const { floor } = running;
+
+    await startAgentRun(floor, floor.token, undefined, "gemini-2.5-pro");
+    const launchedInTime = await vi.waitUntil(() => launched.length > 0, { timeout: 1500 }).catch(() => false);
+
+    expect(launchedInTime).toBe(true);
+  });
+
   it("answers gemini on a test box for the gemini-2.5-pro station and on this machine for the station with no model in test.preview when launchers holds gemini", async () => {
     const geminiLauncher = recordingLauncher("gemini on a test box");
     const dir = collectionOnDisk([
