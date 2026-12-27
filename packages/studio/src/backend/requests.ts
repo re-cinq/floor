@@ -74,6 +74,8 @@ export interface StudioContext {
   runEnv?: Record<string, string>;
   /** Aborted when the studio closes, for the commands it must not leave running. */
   stopping?: AbortSignal;
+  /** How long a `codex debug models` and a listed floor get to answer; left out, 10 s and 5 s. */
+  waits?: { codexListMs?: number; floorAnswerMs?: number };
   /** Where the embedded floor is serving; absent while it is not. */
   floorConnection?: { url: string; token: string; timeoutMs?: number };
   /** The name of the launcher that runs an agent station's model. */

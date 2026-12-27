@@ -20,7 +20,7 @@ import {
 } from "./experiment-score-cluster.fixtures.js";
 
 const SCORE_FILE_NAMES = ["diff.patch", "reference.json", "checks.json", "acceptance.json", "judge.json"] as const;
-const RETRY_WAIT_MS = 5000;
+const RETRY_WAIT_MS = 1000;
 
 const scratches: string[] = [];
 const cleanups: Array<() => Promise<void>> = [];

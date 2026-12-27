@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { experimentPlanHandler } from "./experiment-plan-request.js";
-import { modelsListHandler } from "./models-list-request.js";
+import { codexListWaitOf, modelsListHandler } from "./models-list-request.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
 import { answerFrame } from "./requests.js";
 
@@ -76,10 +76,14 @@ describe("models.list refusals", () => {
     expect({ shaped: cliRows(shaped.models), flat: cliRows(flat.models) }).toEqual({ shaped: [], flat: [] });
   });
 
-  it("gives up on a codex debug models that never ends after 10 s and adds no cli row", async () => {
-    const answer = await modelsListHandler.handle(contextWithCodex(`echo '{"models":[{"slug":"gpt-a","visibility":"list"}]}'; exec /bin/sleep 60`), { id: "m1", type: "models.list" });
+  it("gives up on a codex debug models that never ends after its 50 ms wait and adds no cli row", async () => {
+    const answer = await modelsListHandler.handle({ ...contextWithCodex(`echo '{"models":[{"slug":"gpt-a","visibility":"list"}]}'; exec /bin/sleep 60`), waits: { codexListMs: 50 } }, { id: "m1", type: "models.list" });
 
     expect(cliRows(answer.models)).toEqual([]);
+  });
+
+  it("gives codex debug models 10000 ms when the context names no wait, and 50 ms when waits.codexListMs is 50", () => {
+    expect([codexListWaitOf(IDLE_CONTEXT), codexListWaitOf({ ...IDLE_CONTEXT, waits: { codexListMs: 50 } })]).toEqual([10_000, 50]);
   });
 
   it("refuses a models.list that carries a field beside id and type, naming it", async () => {

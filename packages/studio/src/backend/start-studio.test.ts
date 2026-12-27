@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { connect, type Socket } from "node:net";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION } from "../protocol.js";
@@ -131,6 +132,49 @@ describe("startStudio", () => {
       contentType: "text/plain",
       body: "this is a WebSocket backend: open a socket with the launch token\n",
     });
+  });
+
+  it("resets a client that writes on after its upgrade was refused with 401, the studio still open", async () => {
+    const studio = await started();
+    const client = heldConnectionTo(studio);
+    const reset = new Promise<string | undefined>((resolve) => client.on("error", (error: NodeJS.ErrnoException) => resolve(error.code)));
+
+    client.resume();
+    client.write(UPGRADE_WITH_A_WRONG_TOKEN);
+    await new Promise((resolve) => client.once("end", resolve));
+    const knocking = setInterval(() => client.write("still here"), 10);
+    const code = await reset;
+
+    clearInterval(knocking);
+    client.destroy();
+    expect(["ECONNRESET", "EPIPE"]).toContain(code);
+  });
+
+  it("hangs up on a client that keeps its connection open after a 401 upgrade when the studio closes", async () => {
+    const studio = await started();
+    const client = heldConnectionTo(studio);
+    const hungUp = hangUpOf(client);
+
+    client.write(UPGRADE_WITH_A_WRONG_TOKEN);
+    await new Promise((resolve) => client.once("data", resolve));
+    await studio.close();
+    const heard = await hungUp;
+
+    client.destroy();
+    expect(heard).toBe("hung up");
+  });
+
+  it("hangs up on a client that is halfway through sending its request when the studio closes", async () => {
+    const studio = await started();
+    const client = heldConnectionTo(studio);
+    const hungUp = hangUpOf(client);
+
+    await new Promise((resolve) => client.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n", resolve));
+    await studio.close();
+    const heard = await hungUp;
+
+    client.destroy();
+    expect(heard).toBe("hung up");
   });
 
   it("accepts a socket from an allowed origin with the token", async () => {
@@ -327,3 +371,17 @@ describe("startStudio", () => {
     await expect(startStudio({ dir: "/no/such/collection", port: 0, hostKeys: [] })).rejects.toThrow(new Error("/no/such/collection is not a directory"));
   });
 });
+
+const UPGRADE_WITH_A_WRONG_TOKEN = "GET /?token=wrong HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+
+function heldConnectionTo(studio: { url: string }): Socket {
+  return connect({ port: Number(new URL(studio.url).port), host: "127.0.0.1", allowHalfOpen: true });
+}
+
+function hangUpOf(client: Socket): Promise<string> {
+  return new Promise((resolve) => {
+    client.on("error", () => client.destroy());
+    client.on("end", () => resolve("hung up"));
+    client.on("close", () => resolve("hung up"));
+  });
+}

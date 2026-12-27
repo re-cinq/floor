@@ -249,8 +249,8 @@ describe("lineSvgOf", () => {
     });
   });
 
-  it("rejects with the layout's own message when a line of 12 stations each wired to all the others has no room for a label", async () => {
-    const stationIds = [...Array(12).keys()].map((index) => `n${index}`);
+  it("rejects with the layout's own message when a line of 8 stations each wired to all the others has no room for a label", async () => {
+    const stationIds = [...Array(8).keys()].map((index) => `n${index}`);
     const crowdedLine: AssemblyLineDefinition = {
       name: "crowded",
       description: "",
@@ -263,7 +263,7 @@ describe("lineSvgOf", () => {
       ),
     };
 
-    await expect(lineSvgOf(crowdedLine, { width: 800 })).rejects.toThrow(new Error("Line n0|n2|o0_1 has no room for its label"));
+    await expect(lineSvgOf(crowdedLine, { width: 800 })).rejects.toThrow(new Error("Line n3|n4|o3_3 has no room for its label"));
   });
 });
 

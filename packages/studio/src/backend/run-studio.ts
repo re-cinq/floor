@@ -11,13 +11,14 @@ import { STORE_FOLDER } from "./store-folder.js";
 import { startStudio, type Studio, type StudioOptions } from "./start-studio.js";
 
 const TOKEN_BYTES = 32;
+const LOCAL_AGENT_TIMINGS = { idleMs: 250, maxIdleMs: 250 };
 
 export interface RunStudioOptions extends StudioOptions {
   /** The port of the embedded floor; 0 or none keeps the one in floor.env, a free one the first time. */
   floorPort?: number;
   /** The launchers of the local agents by model family, such as `gemini`, beside the built-in `claude` and `codex`. */
   launchers?: Launchers;
-  /** How often the local agents poll the floor for work; none keeps the agent runner's own. */
+  /** How long the local agents rest after a claim that found nothing; none is a quarter second, the floor being in this process. */
   agentTimings?: EmbeddedAgentsOptions["timings"];
   /** Told what the floor or the agents could not do, such as a floor they cannot reach. */
   onWarning?: (message: string) => void;
@@ -37,13 +38,18 @@ export interface RunningStudio {
   close(): Promise<void>;
 }
 
+/** The rest the local agents take after an empty claim: the one given, a quarter second when none is. */
+export function localAgentTimingsOf(given: RunStudioOptions["agentTimings"]): NonNullable<RunStudioOptions["agentTimings"]> {
+  return given ?? LOCAL_AGENT_TIMINGS;
+}
+
 /** Starts the studio, the embedded floor and the local agents on `options.dir`; closes what it started when a later part fails. */
 export async function runStudio(options: RunStudioOptions): Promise<RunningStudio> {
   const { floorPort, launchers = {}, agentTimings, onWarning, ...studioOptions } = options;
   enforceVendorKeys(launchers);
   const studio = await startStudio({ ...studioOptions, launcherNameFor: launcherNamesOf(launchers) });
   const floorEnv = await floorEnvFor(options.dir, { port: floorPort || undefined, freePort: freeLoopbackPort }).catch(closing(studio));
-  const floor = await startedEmbeddedFloor({ dir: options.dir, floorEnv, studio, launchers, agentTimings, onWarning }).catch(closing(studio));
+  const floor = await startedEmbeddedFloor({ dir: options.dir, floorEnv, studio, launchers, agentTimings: localAgentTimingsOf(agentTimings), onWarning }).catch(closing(studio));
 
   await saveFloorEnv(floorEnv).catch(closing(studio, floor));
   await studio.serveFloor({ url: floor.url, token: floorEnv.token, onWarning }).catch(closing(studio, floor));

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestSchema } from "../protocol.js";
-import { clustersListHandler } from "./clusters-list-request.js";
+import { clustersListHandler, withinTimeout } from "./clusters-list-request.js";
 import { experimentSaveHandler } from "./experiment-save-request.js";
 import { experimentSpec, writeExperimentSetup } from "./experiment-run-cell.fixtures.js";
 import { IDLE_CONTEXT } from "./requests.fixtures.js";
@@ -69,6 +69,22 @@ function refusalOf(pending: Promise<unknown>): Promise<string> {
 }
 
 describe("clusters.list with a floor that does not answer as a floor", () => {
+  it("still waits for a floor at 4999 ms and gives up on it at 5000 ms when no wait is given", async () => {
+    const heard = { ending: "waiting" };
+
+    vi.useFakeTimers();
+    void withinTimeout(new Promise<never>(neverAnswers)).catch((error: Error) => {
+      heard.ending = error.message;
+    });
+    await vi.advanceTimersByTimeAsync(4999);
+    const before = heard.ending;
+
+    await vi.advanceTimersByTimeAsync(1);
+    vi.useRealTimers();
+
+    expect({ before, after: heard.ending }).toEqual({ before: "waiting", after: "timed out" });
+  });
+
   it("reports a floor whose /workers fails as one that cannot be reached", async () => {
     knownFloor(
       await floorAnswering((request, response) => {
@@ -103,13 +119,13 @@ describe("clusters.list with a floor that does not answer as a floor", () => {
   });
 
   it(
-    "reports a floor that does not answer within 5 s as one that cannot be reached",
+    "reports a floor that does not answer within its 50 ms wait as one that cannot be reached",
     async () => {
       knownFloor(
         await floorAnswering(neverAnswers),
       );
 
-      const listed = await clustersListHandler.handle(IDLE_CONTEXT, { id: "c3", type: "clusters.list" });
+      const listed = await clustersListHandler.handle({ ...IDLE_CONTEXT, waits: { floorAnswerMs: 50 } }, { id: "c3", type: "clusters.list" });
 
       expect(listed).toEqual({ floors: [{ name: "prod", problem: "prod cannot be reached", clusters: [] }] });
     }

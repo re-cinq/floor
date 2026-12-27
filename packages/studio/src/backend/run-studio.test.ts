@@ -8,7 +8,7 @@ import { closeServer, freeLoopbackPort } from "../shell/loopback-server.js";
 import { canListenOn, floorEnvPathIn } from "../shell/studio-command-embedded-floor.fixtures.js";
 import { heldPort, serversClosedTo, settledServerCount } from "../shell/studio-command.fixtures.js";
 import { call, startAgentRun } from "./embedded-floor.fixtures.js";
-import { runStudio, type RunningStudio, type RunStudioOptions } from "./run-studio.js";
+import { localAgentTimingsOf, runStudio, type RunningStudio, type RunStudioOptions } from "./run-studio.js";
 import { collectionOnDisk, openClient } from "./studio.fixtures.js";
 import { agentMarkdown, WORKER_COLLECTION, WRITE_REVIEW_COLLECTION } from "./collection-view.fixtures.js";
 
@@ -37,6 +37,26 @@ describe("runStudio", () => {
     const { items: visits } = (await (await call(floor, `/station-runs?run=${runId}`, {}, floor.token)).json()) as { items: VisitView[] };
 
     expect(launched).toEqual(visits.map(({ id }) => id));
+  });
+
+  it("rests the local agents 250 ms after an empty claim when no timings are given, and 40 ms when idleMs is 40", () => {
+    expect([localAgentTimingsOf(undefined), localAgentTimingsOf({ idleMs: 40, maxIdleMs: 40 })]).toEqual([
+      { idleMs: 250, maxIdleMs: 250 },
+      { idleMs: 40, maxIdleMs: 40 },
+    ]);
+  });
+
+  it("launches the visit within 1500 ms of the run's start when agentTimings is left out", async () => {
+    const geminiLauncher = recordingLauncher("recording gemini");
+    const { launched } = geminiLauncher;
+
+    running = await runStudio({ dir: collectionOnDisk(WORKER_COLLECTION), port: 0, floorPort: await freeLoopbackPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher } });
+    const { floor } = running;
+
+    await startAgentRun(floor, floor.token, undefined, "gemini-2.5-pro");
+    const launchedInTime = await vi.waitUntil(() => launched.length > 0, { timeout: 1500 }).catch(() => false);
+
+    expect(launchedInTime).toBe(true);
   });
 
   it("answers gemini on a test box for the gemini-2.5-pro station and on this machine for the station with no model in test.preview when launchers holds gemini", async () => {

@@ -94,7 +94,7 @@ export function singleNodeLineFiles(lineId: string, agentName = "spare", prompt 
 export async function startMemoryClusterFloor(cleanups: Array<() => Promise<void>>): Promise<ClusterFloorRig> {
   const stores = createMemoryStores();
   const port = await vacantPort();
-  const floor = await startMemoryFloor(stores, { port, serviceToken: SERVICE_TOKEN, visitTokenSecret: VISIT_TOKEN_SECRET, holder: "cluster-test" });
+  const floor = await startMemoryFloor(stores, { port, serviceToken: SERVICE_TOKEN, visitTokenSecret: VISIT_TOKEN_SECRET, holder: "cluster-test", pollMs: 20 });
 
   cleanups.push(async () => {
     await floor.stop().catch(() => undefined);

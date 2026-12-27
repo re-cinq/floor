@@ -23,9 +23,9 @@ describe("watchFloorRun on the keyed agent line flow answered by the embedded ag
     const collectionDir = collectionOnDisk(WORKER_COLLECTION);
     const folder = mkdtempSync(join(tmpdir(), "run-folder-"));
     const picks = new Map<string, ReturnType<typeof rig.picksWith>>();
-    rig.start({ timings: undefined, picksOfRun: (runId) => picks.get(runId) });
     const { run } = await startFloorRun({ url: rig.floor.url, token: SERVICE_TOKEN }, { collectionDir, lineId: "flow", entered: { ticket: "T-1" }, hostKeys: [] });
     picks.set(run.id, rig.picksWith(folder));
+    rig.start({ picksOfRun: (runId) => picks.get(runId) });
     const states: TestRunState[] = [];
     const problems: string[] = [];
 

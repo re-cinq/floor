@@ -10,7 +10,7 @@ import { STORE_FOLDER } from "../backend/store-folder.js";
 import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, foldersIn, lastChangedState, refusalOfStart, runIdsOn, startedRun, stateWithStatusOf } from "./studio-command-floor-test-start.fixtures.js";
 
-const AGENT_CLAIM_TIMEOUT_MS = 20000;
+const AGENT_CLAIM_TIMEOUT_MS = 2000;
 const briefDirs: string[] = [];
 
 afterEach(async () => {
