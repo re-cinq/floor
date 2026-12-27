@@ -25,7 +25,7 @@ describe("App Fill from on a waiting review visit", () => {
 
       expect(within(options).getAllByRole("option").map((option) => option.textContent)).toEqual([expect.stringMatching(/ · review, round 1 · changes_requested$/)]);
     });
-  }, 20_000);
+  });
 });
 
 describe("App Edit the answer on a reported review visit", () => {
@@ -47,7 +47,7 @@ describe("App Edit the answer on a reported review visit", () => {
         expect.arrayContaining([expect.stringMatching(/ · review, round 2 · approved$/)]),
       );
     });
-  }, 20_000);
+  });
 });
 
 describe("App selecting a reported review visit", () => {
@@ -66,5 +66,5 @@ describe("App selecting a reported review visit", () => {
 
       expect(asked).not.toHaveBeenCalled();
     });
-  }, 20_000);
+  });
 });

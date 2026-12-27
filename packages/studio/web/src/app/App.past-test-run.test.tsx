@@ -43,7 +43,7 @@ describe("App test run opened after a studio restart", () => {
 
       expect(screen.queryByText("stopped")).toBeNull();
     });
-  }, 20_000);
+  });
 
   it("shows the Bag table of a run kept across a restart with topic tides by start and draft as file · 21 B", async () => {
     await reopenRestartedRun(async () => {
@@ -54,7 +54,7 @@ describe("App test run opened after a studio restart", () => {
         { name: "draft", kind: "file", value: "file · 21 B", by: "001-write-1" },
       ]);
     });
-  }, 20_000);
+  });
 
   it("checks 'bypass, as in the pod' in the run header of a run started on bypass and kept across a restart", async () => {
     await reopenRestartedRun(async () => {
@@ -65,5 +65,5 @@ describe("App test run opened after a studio restart", () => {
 
       expect(chosenOptionOf(permission)).toBe("bypass, as in the pod");
     }, "bypass, as in the pod");
-  }, 20_000);
+  });
 });

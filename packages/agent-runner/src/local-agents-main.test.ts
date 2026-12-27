@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 const entryPath = fileURLToPath(new URL("../dist/local-agents-main.js", import.meta.url));
-const TEST_TIMEOUT_MS = 10_000;
 const POLL_MS = 20;
 
 const requiredEnv = {
@@ -62,8 +61,7 @@ describe("local-agents-main", () => {
         exitCode: 1,
         stderr: expect.stringMatching(/\[local-agents\] fatal:.*missing required environment variable FLOOR_API_URL/s),
       });
-    },
-    TEST_TIMEOUT_MS,
+    }
   );
 
   it(
@@ -77,8 +75,7 @@ describe("local-agents-main", () => {
         exitCode: 1,
         stderr: expect.stringContaining('FLOOR_LOCAL_AGENTS_PERMISSION must be acceptEdits or bypass, got "yolo"'),
       });
-    },
-    TEST_TIMEOUT_MS,
+    }
   );
 
   it(
@@ -94,8 +91,7 @@ describe("local-agents-main", () => {
           /\[local-agents\] fatal:.*FLOOR_CLAIM_IDLE_MS is a whole number of milliseconds from 1 to 2147483647, not "0"/s,
         ),
       });
-    },
-    TEST_TIMEOUT_MS,
+    }
   );
 
   it.each(["SIGTERM", "SIGINT"] as const)(
@@ -113,7 +109,6 @@ describe("local-agents-main", () => {
         exitCode: 0,
         stdout: expect.stringContaining("[local-agents] stopped"),
       });
-    },
-    TEST_TIMEOUT_MS,
+    }
   );
 });

@@ -10,7 +10,6 @@ import { mainPathOf } from "./metro/main-path";
 import { isPassThrough } from "./metro/pass-through";
 import { stopCardOf } from "./metro/stop-card";
 
-const LAYOUT_TIMEOUT = 60_000;
 const layouts = new Map<string, Promise<GraphLayout>>();
 
 const layoutOf = ({ name, definition, boxAspect, compactStops }: MetroCase): Promise<GraphLayout> => {
@@ -78,45 +77,45 @@ const mergesPinned: Record<string, number> = Object.fromEntries(metroCases.map((
 describe("layoutMetro geometry", () => {
   it.each(metroCases)("routes no line of $name through a station", async (metroCase) => {
     expect(linesThroughStations(await layoutOf(metroCase))).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("draws no line of $name over a label", async (metroCase) => {
     expect(linesOverLabels(await layoutOf(metroCase))).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("draws no line of $name through a marker's title", async (metroCase) => {
     expect(linesThroughTitles(await layoutOf(metroCase))).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("keeps the lines of $name 24 px apart, save lines merging into one port", async (metroCase) => {
     const tooClose = closePairsOf(await layoutOf(metroCase)).filter(({ merging }) => !merging);
 
     expect(tooClose).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("merges the pinned number of line pairs into one port in $name", async (metroCase) => {
     const merges = closePairsOf(await layoutOf(metroCase)).filter(({ merging }) => merging);
 
     expect(merges).toHaveLength(mergesPinned[metroCase.name]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("makes no turn under 12 px in $name", async (metroCase) => {
     expect(tinyTurns(await layoutOf(metroCase), 12)).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("places every label of $name in a box of positive size", async (metroCase) => {
     const { edges } = await layoutOf(metroCase);
     const unplaced = edges.filter(({ labelBox }) => !(labelBox.maxX > labelBox.minX && labelBox.maxY > labelBox.minY)).map(edgeKeyOf);
 
     expect(unplaced).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("overlaps no two labels in $name", async (metroCase) => {
     const boxes = labelBoxes(await layoutOf(metroCase));
     const overlaps = boxes.flatMap((first, index) => boxes.slice(index + 1).filter((second) => overlapping(first.box, second.box)).map((second) => [first.edge, second.edge]));
 
     expect(overlaps).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("puts every port of $name on its station's border", async (metroCase) => {
     const { nodes } = await layoutOf(metroCase);
@@ -127,7 +126,7 @@ describe("layoutMetro geometry", () => {
     });
 
     expect(strayPorts).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("draws every main hop of $name as one straight segment, save a drop leaving a compact stop", async (metroCase) => {
     const { edges } = await layoutOf(metroCase);
@@ -135,7 +134,7 @@ describe("layoutMetro geometry", () => {
     const bent = mustBeStraight.filter(({ d }) => !isStraight(d)).map(edgeKeyOf);
 
     expect(bent).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("draws every line of $name at right angles", async (metroCase) => {
     const { edges } = await layoutOf(metroCase);
@@ -146,17 +145,17 @@ describe("layoutMetro geometry", () => {
     });
 
     expect(slanted.map(edgeKeyOf)).toEqual([]);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("drops the pinned number of main hops round a compact stop's title in $name", async (metroCase) => {
     const { edges } = await layoutOf(metroCase);
 
     expect(mainHopsOf(edges, metroCase).filter((edge) => isCompactStopDrop(edge, metroCase))).toHaveLength(compactStopDropsPinned[metroCase.name] ?? 0);
-  }, LAYOUT_TIMEOUT);
+  });
 
   it.each(metroCases)("counts crossings and useless turns of $name as pinned", async (metroCase) => {
     const layout = await layoutOf(metroCase);
 
     expect({ crossings: crossingsOf(layout).length, uselessTurns: uselessTurnsOf(layout).length }).toEqual(pinnedCounts[metroCase.name]);
-  }, LAYOUT_TIMEOUT);
+  });
 });

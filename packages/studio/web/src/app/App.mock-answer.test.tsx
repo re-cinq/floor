@@ -33,7 +33,7 @@ describe("App Mock button on a waiting review visit", () => {
 
       expect(within(form).queryAllByRole("button", { name: /^Mock with/ })).toEqual([]);
     });
-  }, 30_000);
+  });
 
   it("offers no Mock button in Edit the answer of the reported 002-review-1", async () => {
     await withWaitingReviewAndHarnesses({ claude: [GOOD_REPLY] }, async () => {
@@ -46,7 +46,7 @@ describe("App Mock button on a waiting review visit", () => {
 
       expect(within(inspector).queryAllByRole("button", { name: /^Mock with/ })).toEqual([]);
     });
-  }, 30_000);
+  });
 
   it("alerts claude ended with exit code 1: not logged in and leaves review_feedback empty when claude exits 1", async () => {
     await withWaitingReviewAndHarnesses({ claude: [FAILING_CLAUDE] }, async () => {
@@ -59,7 +59,7 @@ describe("App Mock button on a waiting review visit", () => {
         feedback: (within(form).getByRole("textbox", { name: "review_feedback" }) as HTMLTextAreaElement).value,
       }).toEqual({ alert: "claude ended with exit code 1: not logged in", feedback: "" });
     });
-  }, 30_000);
+  });
 
   it("names the button Mock with Claude when claude is on PATH", async () => {
     await withWaitingReviewAndHarnesses({ claude: [GOOD_REPLY] }, async () => {
@@ -67,7 +67,7 @@ describe("App Mock button on a waiting review visit", () => {
 
       expect((await within(form).findByRole("button", { name: /^Mock/ })).textContent).toBe("Mock with Claude");
     });
-  }, 30_000);
+  });
 
   it("names the button Mock with Codex when only codex is on PATH", async () => {
     await withWaitingReviewAndHarnesses({ codex: [GOOD_REPLY] }, async () => {
@@ -75,7 +75,7 @@ describe("App Mock button on a waiting review visit", () => {
 
       expect((await within(form).findByRole("button", { name: /^Mock/ })).textContent).toBe("Mock with Codex");
     });
-  }, 30_000);
+  });
 
   it("fills whole_diff, Looks fine. and {\"ok\":true} on Paste text for changes_requested mocked with claude", async () => {
     await withWaitingReviewAndHarnesses({ claude: [GOOD_REPLY] }, async () => {
@@ -88,7 +88,7 @@ describe("App Mock button on a waiting review visit", () => {
         status: "Mocked by Claude: the format is checked, the content is made up.",
       });
     });
-  }, 30_000);
+  });
 
   it("mocks and checks approved, the first outcome the reviewer reports, when no outcome is chosen", async () => {
     await withWaitingReviewAndHarnesses({ claude: [GOOD_REPLY] }, async () => {
@@ -99,7 +99,7 @@ describe("App Mock button on a waiting review visit", () => {
 
       expect(within(form).getByRole("radio", { name: "approved" })).toHaveProperty("checked", true);
     });
-  }, 30_000);
+  });
 
   it("fills whole_diff and {\"ok\":true} on Paste text under Not read by the next station for approved mocked with claude", async () => {
     await withWaitingReviewAndHarnesses({ claude: [GOOD_REPLY] }, async () => {
@@ -115,7 +115,7 @@ describe("App Mock button on a waiting review visit", () => {
         evidenceText: within(others).getByRole<HTMLTextAreaElement>("textbox", { name: "evidence" }).value,
       }).toEqual({ mode: "whole_diff", onPaste: true, evidenceText: '{"ok":true}' });
     });
-  }, 30_000);
+  });
 
   it("reads Mocking… and disables the button while claude has not answered", async () => {
     await withWaitingReviewAndSlowClaude(async ({ release }) => {
@@ -129,5 +129,5 @@ describe("App Mock button on a waiting review visit", () => {
       });
       release();
     });
-  }, 30_000);
+  });
 });

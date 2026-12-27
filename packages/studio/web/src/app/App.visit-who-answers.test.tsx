@@ -22,7 +22,7 @@ describe("App test locally, run screen's visits table", () => {
         cell: cellsOf(review)[column],
       }).toEqual({ hasColumn: true, cell: "you (form or curl)" });
     });
-  }, 20_000);
+  });
 
   it("reads your worker station:builder for the service visit build-1, without the connection state", async () => {
     await withEmptyWorkspace(async (workspace) => {
@@ -31,5 +31,5 @@ describe("App test locally, run screen's visits table", () => {
 
       expect(cellsOf(buildRow).at(-1)).toEqual("your worker station:builder");
     });
-  }, 20_000);
+  });
 });

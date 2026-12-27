@@ -46,7 +46,7 @@ describe("App waiting visit answer with its Event JSON", () => {
         editor: region ? within(region).queryAllByRole("textbox", { name: "Event JSON" }).length : 0,
       }).toEqual({ tablists: 0, editor: 1 });
     });
-  }, 20_000);
+  });
 
   it("prefills the 001-build-1 event JSON with a success report", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -57,7 +57,7 @@ describe("App waiting visit answer with its Event JSON", () => {
         payload: { visitId: expect.stringMatching(/^.+$/), worker: "studio", report: { outcome: "success", produced: {} } },
       });
     });
-  }, 20_000);
+  });
 
   it("lists the worker's brief, blob and event steps with the floor's URL for 001-build-1", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -76,7 +76,7 @@ describe("App waiting visit answer with its Event JSON", () => {
         expect.stringContaining(`POST ${url}/events with Authorization: Bearer $FLOOR_SERVICE_TOKEN`),
       ]);
     });
-  }, 20_000);
+  });
 
   it("indents the 001-build-1 event JSON by two spaces", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -85,7 +85,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect(text).toBe(JSON.stringify(JSON.parse(text), null, 2));
     });
-  }, 20_000);
+  });
 
   it("reports success on 001-build-1 when the prefilled event is sent as the worker", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -95,7 +95,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect(await screen.findByRole("row", { name: /001-build-1.*success/ })).toBeDefined();
     });
-  }, 20_000);
+  });
 
   it("shows the floor's 404 answer naming the visit when the event's visit id is a UUID the floor does not know", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -109,7 +109,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect((await within(inspector).findByRole("alert")).textContent).toMatch(/404.*no visit "00000000-0000-4000-8000-000000000000"/);
     });
-  }, 20_000);
+  });
 
   it("puts abc123 in the 001-build-1 event JSON produced digest when typed into digest on the form", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -121,7 +121,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect(produced).toEqual({ digest: "abc123" });
     });
-  }, 20_000);
+  });
 
   it("shows def456 in the 001-build-1 digest field when the event JSON produced digest is edited to def456", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -133,7 +133,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect((within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value).toBe("def456");
     });
-  }, 20_000);
+  });
 
   it("checks the failed radio on the 001-build-1 form when the event JSON outcome is edited to failed", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -145,7 +145,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect((within(inspector).getByRole("radio", { name: "failed" }) as HTMLInputElement).checked).toBe(true);
     });
-  }, 20_000);
+  });
 
   it("puts failed in the 001-build-1 event JSON outcome when the failed radio is chosen on the form", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -157,7 +157,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect(outcome).toBe("failed");
     });
-  }, 20_000);
+  });
 
   it("keeps keep1 and the failed radio on the 001-build-1 form when the event JSON is edited to one the live check refuses", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -174,7 +174,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect({ digest, failed }).toEqual({ digest: "keep1", failed: true });
     });
-  }, 20_000);
+  });
 
   it("empties the 001-build-1 digest field when the event JSON is edited to produced {} after abc was typed", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -187,7 +187,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect((within(inspector).getByRole("textbox", { name: "digest" }) as HTMLInputElement).value).toBe("");
     });
-  }, 20_000);
+  });
 
   it("shows the studio example with digest ghi789 in the 001-build-1 event JSON when my-worker was edited and digest is then typed on the form", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -202,7 +202,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       expect({ worker, produced: report.produced }).toEqual({ worker: "studio", produced: { digest: "ghi789" } });
     });
-  }, 20_000);
+  });
 
   it("puts sha256 of the pasted bytes in the 001-build-1 event JSON produced evidence when {\"passed\": 3} is pasted", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -216,7 +216,7 @@ describe("App waiting visit answer with its Event JSON", () => {
       await waitFor(() => expect(JSON.parse(within(region).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value).payload.report.produced.evidence)
         .toBe(`sha256-${createHash("sha256").update(pasted).digest("hex")}`));
     });
-  }, 20_000);
+  });
 
   it("puts sha256 of the file's bytes in the 001-build-1 event JSON produced evidence when the evidence path names a file holding {\"passed\": 3}", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -232,7 +232,7 @@ describe("App waiting visit answer with its Event JSON", () => {
       await waitFor(() => expect(JSON.parse(within(region).getByRole<HTMLTextAreaElement>("textbox", { name: "Event JSON" }).value).payload.report.produced.evidence)
         .toBe(`sha256-${createHash("sha256").update(fileText).digest("hex")}`));
     });
-  }, 20_000);
+  });
 
   it("keeps <blob hash of evidence>, shows no file at the path and disables Send as the worker when the evidence path names a missing file", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -249,7 +249,7 @@ describe("App waiting visit answer with its Event JSON", () => {
         sendDisabled: within(region).getByRole("button", { name: "Send as the worker" }).hasAttribute("disabled"),
       }).toEqual({ evidence: "<blob hash of evidence>", status: `evidence: no file at ${missingPath}`, sendDisabled: true }));
     });
-  }, 20_000);
+  });
 
   it("reports success on 001-build-1 and stores {\"passed\": 3} as its evidence output when the pasted evidence is sent as the worker", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -268,7 +268,7 @@ describe("App waiting visit answer with its Event JSON", () => {
         stored: new TextDecoder().decode(stored?.bytes),
       }).toEqual({ alert: undefined, stored: pasted });
     });
-  }, 20_000);
+  });
 
   it("puts <blob hash of evidence> back in the 001-build-1 event JSON produced evidence when the Paste text hash is shown and File on disk is chosen with no path", async () => {
     await withServiceWorkspace(async (workspace) => {
@@ -287,7 +287,7 @@ describe("App waiting visit answer with its Event JSON", () => {
 
       await waitFor(() => expect(evidenceOf()).toBe("<blob hash of evidence>"));
     });
-  }, 20_000);
+  });
 });
 
 const REJECTING_PUBLISH_COLLECTION = DIGEST_SERVICE_COLLECTION.map((file) => {
@@ -316,5 +316,5 @@ describe("App Fill from on a waiting service visit", () => {
 
       expect(payload.report).toMatchObject({ outcome: "success", produced: { digest: "abc123" } });
     });
-  }, 20_000);
+  });
 });

@@ -22,5 +22,5 @@ describe("App sidebar, test runs in progress", () => {
 
       await waitFor(() => expect(badgeNamesOf(/review-loop/)).toEqual(["1 test run in progress"]));
     });
-  }, 20_000);
+  });
 });

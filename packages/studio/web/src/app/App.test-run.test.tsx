@@ -261,7 +261,7 @@ describe("App test locally", () => {
 
       expect(cells).toEqual(["001-write-1", "write", "running", "", "not stated", "Open", AGENT_WORDING]);
     });
-  }, 10_000);
+  });
 
   it("says 'there is no test run nope' and offers no Cancel or Open run folder when the address names run nope", async () => {
     await openPage([...REVIEW_LOOP_COLLECTION], { hash: "&line=review-loop&test=nope", openFolder: () => undefined });
@@ -286,7 +286,7 @@ describe("App test locally", () => {
         cancel: screen.queryByRole("button", { name: "Cancel" }),
       }).toEqual({ status: "cancelled", write: ["001-write-1", "write", "cancelled"], cancel: null });
     });
-  }, 10_000);
+  });
 
   it("draws write as visited with success and review as waiting on the run screen's graph while 002-review-1 waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -345,7 +345,6 @@ describe("App test locally", () => {
 
         expect(await bagFileOf(studio, addressKey("test") ?? "", "draft")).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
       });
-    },
-    20_000,
+    }
   );
 });

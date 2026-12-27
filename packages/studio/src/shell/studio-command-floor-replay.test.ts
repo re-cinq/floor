@@ -10,7 +10,6 @@ import type { TestRunState } from "../test-run/test-run-state.js";
 import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, foldersIn, KEYED_ENUM_DIGEST_COLLECTION, runIdsOn, settledRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
 
 type Client = ReturnType<typeof recordingClient>;
@@ -122,7 +121,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit, permission: "acceptEdits" });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: cancel run ${run} before replaying from it`, runs: [run] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the run has no visit when the visit id is not one of the floor run's visits", async () => {
     const { client } = await embeddedPage();
@@ -131,25 +130,25 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: UNKNOWN_VISIT, permission: "acceptEdits" });
 
     expect(await answerOf(client, "p1")).toEqual(`refused: run ${run} has no visit ${UNKNOWN_VISIT}`);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("starts a new floor run at the second node with the start item ticket T-1 and the first node's digest abc in its bag when replaying from the publish visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
     const { source, replayed } = await waitingReplayFromPublish(client);
 
     expect(replayed).toMatchObject({ visits: [{ nodeId: "build", copiedFrom: source.run }, { nodeId: "publish", floorVisitId: expect.any(String) }], bag: [{ name: "digest", ref: "abc" }, { name: "ticket", ref: "T-1" }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("replays service-line when other-line's agent has an mcp_servers url left as ${LORE_MCP_URL}", async () => {
     expect(await replayedPublishOf([...PUBLISHING_SERVICE_COLLECTION, ...OTHER_LINE_WITH_UNSET_MCP_URL])).toEqual({ run: expect.any(String), folder: expect.any(String) });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("replays the line with its agent's mcp_servers url filled from LORE_MCP_URL in the studio's environment", async () => {
     vi.stubEnv("LORE_MCP_URL", "http://127.0.0.1:7/mcp");
     const [, mcpAgent] = workerWithMcpUrlSetting();
     const line = PUBLISHING_SERVICE_COLLECTION.map((file) => ({ ...file, text: withAuditAfterRejection(file.text) }));
     expect(await replayedPublishOf([...line, { ...mcpAgent, path: "service-line/agents/worker.md" }])).toEqual({ run: expect.any(String), folder: expect.any(String) });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the file is not on disk and starts no run when a need's file path does not exist", async () => {
     const { client, floor } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
@@ -160,7 +159,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: missing } });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: evidence: the file ${missing} is not on disk`, runs: runsBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the line on disk no longer sends the build visit's success to publish and starts no run when the line was edited after the source run", async () => {
     const { client, floor, dir } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -172,7 +171,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits" });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: "refused: the line on disk no longer sends 001-build-1's success to publish", runs: runsBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("carries the permission bypass into the new run's state when the replay is sent with permission bypass", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -182,7 +181,7 @@ describe("test.replay of a run on the embedded floor", () => {
     const replay = (await answerOf(client, "p1")) as { run: string };
 
     expect(await runStateOf(client, "waiting", replay.run)).toMatchObject({ permission: "bypass" });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the need's path is not on disk and starts no run when a file need is an existing folder", async () => {
     const { client, floor } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
@@ -193,7 +192,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { evidence: folder } });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: evidence: the file ${folder} is not on disk`, runs: runsBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the picked file is not on disk and starts no run when the answer picks a receipt path that is missing", async () => {
     const { client, floor } = await embeddedPage(RECEIPTING_COLLECTION);
@@ -204,7 +203,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", answer: { outcome: "approved", produced: {}, files: { receipt: { picked: missing } } } });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: `refused: receipt: the picked file ${missing} is not on disk`, runs: runsBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the file's reason and starts no run when an agent file added to the line's folder after the source run has no image", async () => {
     const { client, floor, dir } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -219,7 +218,7 @@ describe("test.replay of a run on the embedded floor", () => {
       answer: "refused: service-line/agents/spare.md: spare has no image, and a full agent definition needs a prompt, an image and timeout_minutes",
       runs: runsBefore,
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("opens the replayed publish visit on the station as saved now when the publisher gained a produce after the source run", async () => {
     const { client, floor, dir } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -233,7 +232,7 @@ describe("test.replay of a run on the embedded floor", () => {
     await stateWithStatusOf(client, "waiting", replay.run);
 
     expect(await stationHashOf(replay.run)).not.toEqual(await stationHashOf(run));
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the node has no need and starts no run when a need is one its station does not declare", async () => {
     const { client, floor } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
@@ -243,7 +242,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", needs: { colour: "red" } });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: "refused: publish has no need colour: its station publisher needs digest, evidence", runs: runsBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("starts the new floor run with digest def in its bag when a value need digest is def", async () => {
     const { client } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
@@ -254,7 +253,7 @@ describe("test.replay of a run on the embedded floor", () => {
     const replayed = await stateWithStatusOf(client, "waiting", replay.run);
 
     expect(replayed).toMatchObject({ bag: expect.arrayContaining([expect.objectContaining({ name: "digest", kind: "value", ref: "def" }), expect.objectContaining({ name: "ticket", kind: "value", ref: "T-1" })]) });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("starts the new floor run with the file need evidence kept as the source's hash when evidence is that hash", async () => {
     const { client } = await embeddedPage(PUBLISHING_EVIDENCE_COLLECTION);
@@ -267,7 +266,7 @@ describe("test.replay of a run on the embedded floor", () => {
     const replayed = await runStateOf(client, "waiting", (replay as { run: string }).run);
 
     expect({ replay, bag: replayed.bag }).toMatchObject({ replay: { run: expect.any(String), folder: expect.any(String) }, bag: expect.arrayContaining([expect.objectContaining({ name: "evidence", kind: "file", ref: evidenceHash })]) });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it.each([
     { entered: "a file path", needOf: (path: string) => path },
@@ -284,14 +283,14 @@ describe("test.replay of a run on the embedded floor", () => {
     const replayed = await stateWithStatusOf(client, "waiting", replay.run);
 
     expect(replayed).toMatchObject({ bag: expect.arrayContaining([expect.objectContaining({ name: "evidence", kind: "file", ref: blobHashOf(Buffer.from('{"edited":true}')) })]) });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("settles the new floor run with the publish visit's report carrying the hash of the receipt's content when the answer picks ~/receipt.txt and HOME is its folder", async () => {
     const { client, run, replay } = await replayPickingReceipt((path) => `~/${basename(path)}`);
     const settled = await runStateOf(client, "settled", replay.run);
 
     expect(settled).toMatchObject({ visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: { outcome: "approved", produced: { receipt: blobHashOf(Buffer.from("paid")) } } }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it.each([
     { name: "the answer's outcome rejected is not one of the station's outcomes", edit: { answer: { outcome: "rejected", produced: {} } }, refusal: "refused: publish cannot report rejected: its station publisher has the outcomes approved" },
@@ -305,7 +304,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p1", type: "test.replay", run, visit: publishVisit, permission: "acceptEdits", ...edit });
 
     expect({ answer: await answerOf(client, "p1"), runs: await runIdsOn(floor) }).toEqual({ answer: refusal, runs: runsBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("settles the new floor run with the publish visit reporting rejected with note too late when the replay answers rejected with note too late", async () => {
     const { client } = await embeddedPage(REJECTABLE_PUBLISHING_COLLECTION);
@@ -316,7 +315,7 @@ describe("test.replay of a run on the embedded floor", () => {
     const replayed = await stateWithStatusOf(client, "settled", replay.run);
 
     expect(replayed).toMatchObject({ visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: { outcome: "rejected", produced: { note: "too late" } } }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("leaves the replayed visit unreported and shows the read failure as the run's problem when the answer's picked file cannot be read", async () => {
     const { client, run, receipt, replay } = await replayPickingReceipt((path) => path, { unreadable: true });
@@ -328,7 +327,7 @@ describe("test.replay of a run on the embedded floor", () => {
     };
 
     expect(await problemOf()).toMatchObject({ status: "waiting", problem: `EACCES: permission denied, open '${receipt}'`, visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: null }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("settles the new floor run with the publish visit's report carrying the source's receipt hash when the answer keeps that hash as its picked file", async () => {
     const { client } = await embeddedPage(RECEIPTING_COLLECTION);
@@ -347,7 +346,7 @@ describe("test.replay of a run on the embedded floor", () => {
     const settled = await runStateOf(client, "settled", (replay as { run: string }).run);
 
     expect({ replay, visits: settled.visits }).toMatchObject({ replay: { run: expect.any(String), folder: expect.any(String) }, visits: [{ nodeId: "build", copiedFrom: run }, { nodeId: "publish", report: { outcome: "approved", produced: { receipt: receiptHash } } }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the open run and makes no second folder when the same publish visit is replayed again for ticket T-1", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -360,7 +359,7 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "p2", type: "test.replay", run: source.run, visit: source.publishVisit, permission: "acceptEdits" });
 
     expect({ answer: await answerOf(client, "p2"), folders: foldersIn(workspace) }).toEqual({ answer: `refused: line service-line already has an open run ${replay.run} for ticket T-1`, folders: foldersBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses test.visit with the run has no visit when the id is neither the replay's own nor a copied visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -369,21 +368,21 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "v1", type: "test.visit", run: replay.run, visit: UNKNOWN_VISIT });
 
     expect(await answerOf(client, "v1")).toEqual(`refused: the run has no visit ${UNKNOWN_VISIT}`);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("carries replayOf the source run and the publish visit in the new run's state when replaying from the publish visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
     const { source, replayed } = await waitingReplayFromPublish(client);
 
     expect(replayed).toMatchObject({ replayOf: { run: source.run, visit: source.publishVisit } });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("carries the source publish visit's label 002-publish-1 in replayOf when replaying from the publish visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
     const { source, replayed } = await waitingReplayFromPublish(client);
 
     expect(replayed).toMatchObject({ replayOf: { run: source.run, visit: source.publishVisit, label: "002-publish-1" } });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("lists the source's build visit copiedFrom the source run before the new publish visit when replaying from the publish visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -391,7 +390,7 @@ describe("test.replay of a run on the embedded floor", () => {
     const [buildVisit] = (await stateWithVisitsOf(client, source.run, 2)).visits;
 
     expect(replayed).toMatchObject({ visits: [{ ...buildVisit, copiedFrom: source.run }, { nodeId: "publish" }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers test.visit of the replay with the source's detail of its build visit when the id is the copied build visit", async () => {
     const { client } = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -404,5 +403,5 @@ describe("test.replay of a run on the embedded floor", () => {
     client.send({ id: "v2", type: "test.visit", run: replay.run, visit: buildVisit.id });
 
     expect(await answerOf(client, "v2")).toEqual(sourceDetail);
-  }, TEST_TIMEOUT_MS);
+  });
 });

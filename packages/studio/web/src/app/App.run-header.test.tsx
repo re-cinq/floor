@@ -23,7 +23,7 @@ describe("App test run header of a finished review-loop run", () => {
         visit: addressKey("visit"),
       }).toEqual({ help: null, inspector: "Visit 1, write", visit: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     });
-  }, 20_000);
+  });
 
   it("checks acceptEdits in the old run's header when its name is followed back from a run replayed on bypass", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -45,11 +45,11 @@ describe("App test run header of a finished review-loop run", () => {
 
       expect(chosenOptionOf(await within(await findRunHeader()).findByRole("combobox", { name: "Permission" }))).toBe("acceptEdits");
     });
-  }, 20_000);
+  });
 
   it("shows the replay refusal in an alert inside the run header when the line on disk no longer sends 001-write-1's success to review", async () => {
     await withRefusedReplay(WRITES_DRAFT, async () => {
       expect((await within(await findRunHeader()).findByRole("alert")).textContent).toMatch(REPLAY_REFUSAL);
     });
-  }, 20_000);
+  });
 });

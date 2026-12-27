@@ -37,5 +37,5 @@ describe("App test locally, start screen opened again", () => {
 
       expect(boxes).toEqual({ topic: "tides", workspace });
     });
-  }, 20_000);
+  });
 });

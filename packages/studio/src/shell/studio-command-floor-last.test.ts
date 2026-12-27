@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, refusalOfStart, startedRun } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 20000;
 const configFolders: string[] = [];
 
 type Client = ReturnType<typeof recordingClient>;
@@ -44,7 +43,7 @@ describe("test.last after test.start on the embedded floor", () => {
     await startedRun(client, workspace, "T-1");
 
     expect(await lastFor(client, "service-line")).toEqual({ workspace, entered: { ticket: "T-1" } });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("remembers service-line's start under $HOME/.config/floor-studio when XDG_CONFIG_HOME is not set", async () => {
     const homeFolder = mkdtempSync(join(tmpdir(), "floor-last-tests-"));
@@ -60,7 +59,7 @@ describe("test.last after test.start on the embedded floor", () => {
     expect(rememberedTests(join(homeFolder, ".config"))).toEqual({
       [dir]: { "service-line": { workspace, entered: { ticket: "T-1" }, workspaces: [workspace] } },
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("remembers service-line's workspace once and ticket T-2 when it is started there with T-1, then T-2", async () => {
     const configFolder = configFolderForRemembering();
@@ -73,7 +72,7 @@ describe("test.last after test.start on the embedded floor", () => {
     expect(rememberedTests(configFolder)).toEqual({
       [dir]: { "service-line": { workspace, entered: { ticket: "T-2" }, workspaces: [workspace] } },
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers null for service-line when its start was refused for the relative workspace runs", async () => {
     configFolderForRemembering();
@@ -82,7 +81,7 @@ describe("test.last after test.start on the embedded floor", () => {
     await refusalOfStart(client, { line: "service-line", workspace: "runs", entered: { ticket: "T-1" } });
 
     expect(await lastFor(client, "service-line")).toBeNull();
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers the run and folder of service-line's start when the config folder cannot be created", async () => {
     const configFolder = configFolderForRemembering();
@@ -91,5 +90,5 @@ describe("test.last after test.start on the embedded floor", () => {
     writeFileSync(join(configFolder, "floor-studio"), "a file where the folder should be");
 
     expect(await startedRun(client, emptyWorkspace(), "T-1")).toEqual({ run: expect.any(String), folder: expect.any(String) });
-  }, TEST_TIMEOUT_MS);
+  });
 });

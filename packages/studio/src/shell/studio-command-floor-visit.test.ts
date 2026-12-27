@@ -6,7 +6,6 @@ import { answerActionsOf } from "../test-run/stand-in-actions.js";
 import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, startedRun, stubEmptyPath, TICKET_NEEDING_COLLECTION, waitingRun, stateWithStatusOf, waitingVisitOf } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
 
 afterEach(async () => {
@@ -22,7 +21,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "v1", type: "test.visit", run, visit: UNKNOWN_VISIT });
 
     expect(await answerOf(client, "v1")).toEqual(`refused: the run has no visit ${UNKNOWN_VISIT}`);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses test.visit with the run has no visit when the visit id is the one of another floor run", async () => {
     const { client } = await embeddedPage();
@@ -34,7 +33,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "v1", type: "test.visit", run: second.run, visit });
 
     expect(await answerOf(client, "v1")).toEqual(`refused: the run has no visit ${visit}`);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses folder.open with not inside a test run's folder when the path is outside every run folder", async () => {
     const { client } = await embeddedPage();
@@ -44,7 +43,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "o1", type: "folder.open", path: outside });
 
     expect(await answerOf(client, "o1")).toEqual(`refused: ${outside} is not inside a test run's folder`);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it.each([
     { label: "a path climbing out of the run folder", path: (folder: string) => `${folder}/visits/../../outside`, reason: (path: string) => `${path} is not inside a test run's folder` },
@@ -69,7 +68,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "o1", type: "folder.open", path });
 
     expect(await answerOf(client, "o1")).toEqual(`refused: ${reason(path)}`);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers test.visit with the floor's detail of the waiting builder visit when the ticket T-1 was entered", async () => {
     const { client, dir } = await embeddedPage(TICKET_NEEDING_COLLECTION);
@@ -83,7 +82,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
       given: [{ name: "ticket", kind: "value", ref: "T-1", size: 3 }],
       answerActions: answerActionsOf(line, "build"),
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers folder.open with the opened path when the path is the folder of the followed floor run", async () => {
     const { client } = await embeddedPage();
@@ -93,7 +92,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "o1", type: "folder.open", path: folder });
 
     expect(await answerOf(client, "o1")).toEqual({ opened: folder });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers folder.open with the opened path when the path is a subfolder of the followed floor run's folder", async () => {
     const { client } = await embeddedPage();
@@ -105,7 +104,7 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "o1", type: "folder.open", path: subfolder });
 
     expect(await answerOf(client, "o1")).toEqual({ opened: subfolder });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses folder.open with not inside a test run's folder when the path is a symlink out of the followed floor run's folder", async () => {
     const { client } = await embeddedPage();
@@ -117,5 +116,5 @@ describe("test.visit and folder.open of a run on the embedded floor", () => {
     client.send({ id: "o1", type: "folder.open", path: escape });
 
     expect(await answerOf(client, "o1")).toEqual(`refused: ${escape} is not inside a test run's folder`);
-  }, TEST_TIMEOUT_MS);
+  });
 });

@@ -133,7 +133,7 @@ describe("layoutMetro edge cases", () => {
     const crowded = lineOf("crowded", mainIds, [...mainHops, ...sideHops]);
 
     expect(drawnKeysOf(await layoutMetro(crowded, undefined, { boxAspect: 1 })).length).toEqual(mainHops.length + sideHops.length);
-  }, 20_000);
+  });
 
   it("refuses with no room for the a|b|o4 label when 20 outcomes join a to b", async () => {
     const outcomes = Array.from({ length: 20 }, (unused, index) => ({ from: "a", to: "b", on: `o${index}-${"y".repeat(30)}` }));

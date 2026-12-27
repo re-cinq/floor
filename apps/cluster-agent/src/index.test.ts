@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 const entryPath = fileURLToPath(new URL("../dist/index.js", import.meta.url));
-const TEST_TIMEOUT_MS = 10_000;
 const KILL_AFTER_MS = 5_000;
 
 const folders: string[] = [];
@@ -52,7 +51,6 @@ describe("cluster-agent entry", () => {
           /\[cluster-agent\] fatal:.*FLOOR_CLAIM_IDLE_MS is a whole number of milliseconds from 1 to 2147483647, not "0"/s,
         ),
       });
-    },
-    TEST_TIMEOUT_MS,
+    }
   );
 });

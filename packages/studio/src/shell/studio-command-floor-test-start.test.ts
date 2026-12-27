@@ -10,7 +10,6 @@ import { STORE_FOLDER } from "../backend/store-folder.js";
 import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, foldersIn, lastChangedState, refusalOfStart, runIdsOn, startedRun, stateWithStatusOf } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 const AGENT_CLAIM_TIMEOUT_MS = 20000;
 const briefDirs: string[] = [];
 
@@ -64,7 +63,7 @@ describe("test.start on the embedded floor", () => {
       folders: [],
       runs: [],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers the floor's run id and a run folder inside the workspace when service-line starts", async () => {
     const { client, floor } = await embeddedPage();
@@ -84,7 +83,7 @@ describe("test.start on the embedded floor", () => {
     const state = await stateWithStatusOf(client, "waiting", run);
 
     expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: expect.objectContaining({ status: "waiting", lineId: "service-line", folder }), onFloor: true });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers test.read with the state of the last test.changed for the floor's run", async () => {
     const { client, floor } = await embeddedPage();
@@ -95,7 +94,7 @@ describe("test.start on the embedded floor", () => {
     const state = await answerOf(client, "r1");
 
     expect({ state, onFloor: (await runIdsOn(floor)).includes(run) }).toEqual({ state: lastChangedState(client), onFloor: true });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers test.read with the permission bypass when service-line starts with permission bypass", async () => {
     const { client } = await embeddedPage();
@@ -107,7 +106,7 @@ describe("test.start on the embedded floor", () => {
     client.send({ id: "r1", type: "test.read", run });
 
     expect(await answerOf(client, "r1")).toMatchObject({ permission: "bypass" });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the open run and makes no second folder when service-line starts again for ticket T-1", async () => {
     const { client } = await embeddedPage();
@@ -120,7 +119,7 @@ describe("test.start on the embedded floor", () => {
     const answer = await startedRun(client, workspace);
 
     expect({ answer, folders: foldersIn(workspace) }).toEqual({ answer: `refused: line service-line already has an open run ${first.run} for ticket T-1`, folders: foldersBefore });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("runs the agent visit in the run folder and makes nothing under the agents folder when flow starts with permission bypass", async () => {
     briefDirs.push(installFakeClaude(100));
@@ -140,5 +139,5 @@ describe("test.start on the embedded floor", () => {
     );
 
     expect({ ranInRunFolder: visitsRunIn(folder).length === 1, agentsRootEntries: entriesOf(agentsFolder) }).toEqual({ ranInRunFolder: true, agentsRootEntries: [] });
-  }, AGENT_CLAIM_TIMEOUT_MS + TEST_TIMEOUT_MS);
+  });
 });

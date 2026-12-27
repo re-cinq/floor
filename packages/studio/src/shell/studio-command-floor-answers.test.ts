@@ -3,7 +3,6 @@ import type { TestRunState } from "../test-run/test-run-state.js";
 import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, KEYED_ENUM_DIGEST_COLLECTION, settledRun, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 
 type Client = ReturnType<typeof recordingClient>;
 
@@ -65,7 +64,7 @@ describe("test.answers on the embedded floor", () => {
     client.send({ id: "a1", type: "test.answers", line: "service-line", node: "build" });
 
     expect(await answerOf(client, "a1")).toEqual([]);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers nothing for node done of service-line and for node build of another line when only service-line's build reported", async () => {
     const { client } = await embeddedPage();
@@ -77,7 +76,7 @@ describe("test.answers on the embedded floor", () => {
     client.send({ id: "a2", type: "test.answers", line: "other-line", node: "build" });
 
     expect({ otherNode, otherLine: await answerOf(client, "a2") }).toEqual({ otherNode: [], otherLine: [] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("lists the build answer success with digest abc when a floor run of service-line reported it", async () => {
     const { client } = await embeddedPage(KEYED_ENUM_DIGEST_COLLECTION);
@@ -85,7 +84,7 @@ describe("test.answers on the embedded floor", () => {
     const { run, visit, answers } = await reportedBuildAnswers(client, [SUCCESS_ABC]);
 
     expect(answers).toEqual([answerSuccessAbc(run, visit)]);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("lists only the first answer success when the build visit was reported twice, success then failed", async () => {
     const { client } = await embeddedPage(KEYED_ENUM_DIGEST_COLLECTION);
@@ -93,5 +92,5 @@ describe("test.answers on the embedded floor", () => {
     const { run, visit, answers } = await reportedBuildAnswers(client, [SUCCESS_ABC, { outcome: "failed", error: "late" }]);
 
     expect(answers).toEqual([answerSuccessAbc(run, visit)]);
-  }, TEST_TIMEOUT_MS);
+  });
 });

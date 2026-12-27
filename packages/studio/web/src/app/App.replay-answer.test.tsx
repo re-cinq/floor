@@ -37,7 +37,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         nextReview: ["004-review-2", "review", "waiting"],
       });
     });
-  }, 20_000);
+  });
 
   it("shows the changes_requested radio checked and 'Shorter.' in review_feedback when Edit the answer is clicked on 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -49,7 +49,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         feedback: within(inspector).getByRole("textbox", { name: "review_feedback" }),
       }).toMatchObject({ changesRequested: { checked: true }, feedback: { value: "Shorter." } });
     });
-  }, 20_000);
+  });
 
   it("marks review_feedback edited and shows was: Shorter. when it is changed to 'Much shorter.' in the Edit the answer form", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -65,7 +65,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         was: "was: Shorter.",
       });
     });
-  }, 20_000);
+  });
 
   it("marks the outcome edited and shows was: changes_requested when approved is chosen in the Edit the answer form", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -79,7 +79,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         was: "was: changes_requested",
       });
     });
-  }, 20_000);
+  });
 
   it("marks nothing edited when approved is chosen and then changes_requested again on 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -91,7 +91,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(within(inspector).queryAllByText("edited")).toEqual([]);
     });
-  }, 20_000);
+  });
 
   it("brings back the Edit the answer button and no Replay with button when Cancel is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -105,7 +105,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         replay: within(inspector).queryAllByRole("button", { name: /^Replay with/ }),
       }).toEqual({ edit: [expect.anything()], replay: [] });
     });
-  }, 20_000);
+  });
 
   it("offers no Edit the answer button on 001-write-1 while 002-review-1 waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -116,7 +116,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(within(inspector).queryAllByRole("button", { name: "Edit the answer" })).toEqual([]);
     });
-  }, 20_000);
+  });
 
   it("offers Run again from here and no Edit the answer on 002-review-1 when the run is cancelled while it waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -132,7 +132,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         editAnswer: within(inspector).queryAllByRole("button", { name: "Edit the answer" }).length,
       }).toEqual({ runAgain: 1, editAnswer: 0 });
     });
-  }, 20_000);
+  });
 
   it("shows the refusal in an alert and keeps the address on the old run when the line on disk no longer sends 001-write-1's success to review", async () => {
     const { scratch, runEnv } = fakeClaudeScratch("floor-test-page-", WRITES_DRAFT);
@@ -157,7 +157,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
-  }, 20_000);
+  });
 
   it("prefills the draft file field with the old run's stored draft hash when Edit the answer is clicked on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -168,7 +168,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         value: expect.stringMatching(/^sha256-[0-9a-f]{64}$/),
       });
     });
-  }, 20_000);
+  });
 
   it("marks the draft file edited and shows was: the old draft path when another path is typed on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -185,7 +185,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         was: `was: ${oldDraftPath}`,
       });
     });
-  }, 20_000);
+  });
 
   it("shows was: empty under draft when text is pasted into it on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -197,7 +197,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(within(inspector).getByText("was: empty").textContent).toEqual("was: empty");
     });
-  }, 20_000);
+  });
 });
 
 async function finishWithFeedback(workspace: string): Promise<void> {

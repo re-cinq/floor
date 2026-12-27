@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it } from "vitest";
 const entryPath = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const HTTP_NO_CONTENT = 204;
 const HTTP_NOT_FOUND = 404;
-const TEST_TIMEOUT_MS = 10_000;
 const CLAIM_WAIT_MS = 5_000;
 const KILL_GRACE_MS = 1_000;
 const LOOPBACK_HOST = "127.0.0.1";
@@ -49,8 +48,7 @@ describe("cluster-agent claim header", () => {
       const headers = await captureClaimHeaders(CLUSTER_ID);
 
       expect(headers["x-floor-cluster"]).toBe(CLUSTER_ID);
-    },
-    TEST_TIMEOUT_MS,
+    }
   );
 });
 

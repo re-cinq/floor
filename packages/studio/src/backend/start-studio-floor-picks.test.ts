@@ -101,7 +101,7 @@ describe("studio.picksOfRun", () => {
     const picks = await replayedFromSettled(KEYED_SERVICE_COLLECTION, { line: "service-line", entered: { ticket: "T-1" }, gitAndGh: true });
 
     expect(picks?.gitAndGh).toBe(true);
-  }, 15000);
+  });
 
   it("holds the source run's checkout of its repository for a run replayed from a settled run started with a git argument", async () => {
     const serviceGitLine = gitLineCollection(["app"]).map((file) => ({ ...file, text: file.text.replace("kind: agent\n    agent_definition: worker", "kind: service") }));
@@ -109,17 +109,17 @@ describe("studio.picksOfRun", () => {
     const picks = await replayedFromSettled(serviceGitLine, { line: "flow", entered: { app: checkout } });
 
     expect(picks?.checkoutOf("https://github.com/acme/app")).toBe(checkout);
-  }, 15000);
+  });
 
   it("holds answeredHere work iteration 1 for a run replayed from a settled run with an answer on the agent node work", async () => {
     const picks = await replayedFromSettled(WORKER_COLLECTION, { line: "flow", entered: { ticket: "T-1" } }, { outcome: "success", produced: {} });
 
     expect(picks).toMatchObject({ answeredHere: { nodeId: "work", iteration: 1 } });
-  }, 15000);
+  });
 
   it("holds no answeredHere for a run replayed from a settled run without an answer", async () => {
     const picks = await replayedFromSettled(WORKER_COLLECTION, { line: "flow", entered: { ticket: "T-1" } });
 
     expect(Object.keys(picks ?? {})).not.toContain("answeredHere");
-  }, 15000);
+  });
 });

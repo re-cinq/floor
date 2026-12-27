@@ -30,5 +30,5 @@ describe("App test locally, run screen of one run", () => {
         connection.close();
       }
     });
-  }, 20_000);
+  });
 });

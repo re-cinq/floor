@@ -7,7 +7,6 @@ import { call } from "../backend/embedded-floor.fixtures.js";
 import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, KEYED_ENUM_DIGEST_COLLECTION, KEYED_NOTES_COLLECTION, settledRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 const UNKNOWN_VISIT = "00000000-0000-4000-8000-000000000000";
 const NOTES_TEXT = "remember the milk\n";
 const REPORTED_NOTES = { produced: { notes: expect.stringMatching(/^sha256-[0-9a-f]{64}$/) }, bytes: NOTES_TEXT };
@@ -58,7 +57,7 @@ describe("test.report on the embedded floor", () => {
       answer: "refused: build cannot report approved: its station builder has the outcomes success, failed",
       open: [visit],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the allowed values and leaves the floor's visit open when digest is zzz outside abc, def", async () => {
     const page = await embeddedPage(KEYED_ENUM_DIGEST_COLLECTION);
@@ -70,7 +69,7 @@ describe("test.report on the embedded floor", () => {
       answer: "refused: digest cannot be zzz: station builder allows abc, def",
       open: [visit],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with digest is required and leaves the floor's visit open when build reports success without a digest", async () => {
     const page = await embeddedPage(KEYED_ENUM_DIGEST_COLLECTION);
@@ -82,7 +81,7 @@ describe("test.report on the embedded floor", () => {
       answer: "refused: digest is required when build reports success",
       open: [visit],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the run has no visit and leaves the floor's visit open when the visit id is unknown", async () => {
     const page = await embeddedPage();
@@ -94,7 +93,7 @@ describe("test.report on the embedded floor", () => {
       answer: `refused: the run has no visit ${UNKNOWN_VISIT}`,
       open: [visit],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers reported and settles the run finished with the visit closed when build reports success", async () => {
     const page = await embeddedPage();
@@ -108,7 +107,7 @@ describe("test.report on the embedded floor", () => {
       settled: { status: "settled", ending: { outcome: "finished" } },
       open: [],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it.each(["success", "failed"] as const)(
     "refuses with visit 001-build-1 has already reported success and keeps the run finished with one report when the same visit is then reported %s",
@@ -128,8 +127,7 @@ describe("test.report on the embedded floor", () => {
         visitOnFloor: { report: { outcome: "success" } },
         reports: 1,
       });
-    },
-    TEST_TIMEOUT_MS,
+    }
   );
 
   it.each([
@@ -145,7 +143,7 @@ describe("test.report on the embedded floor", () => {
     page.client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {}, files: { notes: { picked: pickedOf(notesPath) } } });
 
     expect(await answerAndNotesBlob(page, visit)).toEqual({ answer: { reported: visit }, ...REPORTED_NOTES });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the picked file is not on disk and leaves the floor's visit open when the notes path is missing", async () => {
     const page = await embeddedPage(KEYED_NOTES_COLLECTION);
@@ -158,7 +156,7 @@ describe("test.report on the embedded floor", () => {
       answer: `refused: notes: the picked file ${missing} is not on disk`,
       open: [visit],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with the floor's blob cap and leaves the floor's visit open when the picked notes file is one byte over the cap", async () => {
     const page = await embeddedPage(KEYED_NOTES_COLLECTION);
@@ -175,7 +173,7 @@ describe("test.report on the embedded floor", () => {
       answer: `refused: the floor refused POST /blobs with 413: Payload content length greater than maximum allowed: ${MAX_BLOB_BYTES}`,
       open: [visit],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("reports notes as a blob the floor holds with the pasted text when notes is pasted", async () => {
     const page = await embeddedPage(KEYED_NOTES_COLLECTION);
@@ -184,5 +182,5 @@ describe("test.report on the embedded floor", () => {
     page.client.send({ id: "r1", type: "test.report", run, visit, outcome: "success", produced: {}, files: { notes: { pasted: NOTES_TEXT } } });
 
     expect(await answerAndNotesBlob(page, visit)).toEqual({ answer: { reported: visit }, ...REPORTED_NOTES });
-  }, TEST_TIMEOUT_MS);
+  });
 });

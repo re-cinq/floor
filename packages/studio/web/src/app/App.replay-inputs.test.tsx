@@ -33,7 +33,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
 
       expect((await within(newInspector).findByText("draft")).closest("div")?.textContent).toEqual("draftAn edited draft.");
     });
-  }, 20_000);
+  });
 
   it("shows the draft textbox holding 001-write-1's stored draft hash when Edit inputs is clicked on 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -44,7 +44,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
         value: expect.stringMatching(/^sha256-[0-9a-f]{64}$/),
       });
     });
-  }, 20_000);
+  });
 
   it("brings back the Edit inputs button and no Run again button when Cancel is clicked", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -59,7 +59,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
         runAgain: within(inspector).queryAllByRole("button", { name: "Run again with these inputs" }),
       }).toEqual({ edit: [expect.anything()], draftField: [], runAgain: [] });
     });
-  }, 20_000);
+  });
 
   it("offers no Edit inputs on 002-review-1 when the run is cancelled while it waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -71,7 +71,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
 
       expect(within(await inspectorTab(inspector, "What went in")).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
     });
-  }, 20_000);
+  });
 
   it("shows the refusal in an alert and keeps the address on the old run when draft is /nowhere/draft.md", async () => {
     const { scratch, runEnv } = fakeClaudeScratch("floor-test-page-", WRITES_DRAFT);
@@ -97,7 +97,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
-  }, 20_000);
+  });
 
   it("shows a topic textbox holding tides and no Browse for topic button when Edit inputs is clicked on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -109,7 +109,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
         browse: within(inspector).queryAllByRole("button", { name: "Browse for topic" }),
       }).toMatchObject({ topic: { value: "tides" }, browse: [] });
     });
-  }, 20_000);
+  });
 
   it("marks topic edited and shows was: tides when tides is changed to storms on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -125,7 +125,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
         was: within(inspector).getByText("was: tides").textContent,
       }).toEqual({ edited: "edited", was: "was: tides" });
     });
-  }, 20_000);
+  });
 
   it("marks nothing edited when topic is changed to storms and then back to tides on 001-write-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -140,7 +140,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
 
       expect(within(inspector).queryAllByText("edited")).toEqual([]);
     });
-  }, 20_000);
+  });
 
   it("moves the address to a new run when Run again with these inputs is clicked with nothing changed", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -152,7 +152,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
 
       await waitFor(() => expect(addressKey("test")).not.toEqual(oldRun));
     });
-  }, 20_000);
+  });
 
   it("offers a Browse for draft button when Edit inputs is clicked on 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -161,7 +161,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
 
       expect(within(inspector).getAllByRole("button", { name: "Browse for draft" })).toHaveLength(1);
     });
-  }, 20_000);
+  });
 
   it("offers no Edit inputs on 001-write-1 while 002-review-1 waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -172,7 +172,7 @@ describe("App visit Inspector Given tab of a finished review-loop run", () => {
 
       expect(within(await inspectorTab(inspector, "What went in")).queryAllByRole("button", { name: "Edit inputs" })).toEqual([]);
     });
-  }, 20_000);
+  });
 });
 
 async function openEditForm(visitId = "002-review-1", inspectorName = "Visit 2, review"): Promise<HTMLElement> {

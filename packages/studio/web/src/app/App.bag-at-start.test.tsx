@@ -38,7 +38,7 @@ describe("App test locally start screen", () => {
     expect({ repo, brief }).toEqual({ repo: "Choose a folder", brief: "Choose a file" });
   });
 
-  it("offers Open topic beside the topic field when https://example.com/tides is typed on the start screen", { timeout: 20_000 }, async () => {
+  it("offers Open topic beside the topic field when https://example.com/tides is typed on the start screen", async () => {
     await openStartScreen();
     const table = await screen.findByRole("table", { name: "Bag at start" });
 
@@ -51,7 +51,7 @@ describe("App test locally start screen", () => {
     });
   });
 
-  it("offers no Open link beside the topic field when tides, not a web address, is typed on the start screen", { timeout: 20_000 }, async () => {
+  it("offers no Open link beside the topic field when tides, not a web address, is typed on the start screen", async () => {
     await openStartScreen();
     const table = await screen.findByRole("table", { name: "Bag at start" });
     const topic = await within(table).findByRole("textbox", { name: "topic" });
@@ -61,7 +61,7 @@ describe("App test locally start screen", () => {
     expect({ value: topic.getAttribute("value"), link: within(table).queryByRole("link") }).toEqual({ value: "tides", link: null });
   });
 
-  it("keeps Browse and offers no Open link beside the Workspace folder field when https://example.com/tides is typed into it", { timeout: 20_000 }, async () => {
+  it("keeps Browse and offers no Open link beside the Workspace folder field when https://example.com/tides is typed into it", async () => {
     await openStartScreen();
     const workspace = await screen.findByRole("textbox", { name: "Workspace folder" });
 

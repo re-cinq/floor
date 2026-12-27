@@ -61,7 +61,7 @@ describe("a followed run's agent visit streaming a turn", () => {
     const pushed = await client.nextOfType("test.turn");
 
     expect(pushed).toEqual({ type: "test.turn", run, visit, seq: (await turnSeqsOf({ floor }, visit))[0], line: (await turnLinesOf({ floor }, visit))[0] });
-  }, 15000);
+  });
 
   it("pushes no test.turn for a turn posted to a run started directly on the floor", async () => {
     const { floor, client, run } = await followedRun();
@@ -73,7 +73,7 @@ describe("a followed run's agent visit streaming a turn", () => {
     const { pushed, expected } = await turnPostedToFollowedRun({ floor, client, run }, "Yours");
 
     expect(pushed).toMatchObject(expected);
-  }, 15000);
+  });
 
   it("pushes no test.turn for a log record posted to the followed visit", async () => {
     const { floor, client, run } = await followedRun();
@@ -84,7 +84,7 @@ describe("a followed run's agent visit streaming a turn", () => {
     const { pushed, expected } = await turnPostedToFollowedRun({ floor, client, run }, "Reading the brief");
 
     expect(pushed).toMatchObject(expected);
-  }, 15000);
+  });
 
   it("pushes two test.turn frames with the records' increasing seqs and lines when two turns are posted", async () => {
     const { floor, client, run } = await followedRun();
@@ -99,7 +99,7 @@ describe("a followed run's agent visit streaming a turn", () => {
     const increasing = seqs.map((seq, index) => ({ seq, line: lines[index] })).sort((first, second) => first.seq - second.seq);
 
     expect(pushed.map(({ seq, line }) => ({ seq, line }))).toEqual(increasing);
-  }, 15000);
+  });
 
   it("pushes no test.turn for a turn posted to the visit after the run settled", async () => {
     const { floor, client, run } = await followedRun();
@@ -115,5 +115,5 @@ describe("a followed run's agent visit streaming a turn", () => {
     const frames = await framesAfterAnswering(client, run);
 
     expect(frames.filter(({ type }) => type === "test.turn")).toEqual([]);
-  }, 15000);
+  });
 });

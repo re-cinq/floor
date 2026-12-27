@@ -136,6 +136,11 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-unnecessary-condition": "off" },
   },
 
+  {
+    // A test takes the limit of its package's vitest config and raises none of its own: the page tests of Studio once sat out a 5 s rest of the agents before every visit, under per-test timeouts of 15 and 20 s.
+    files: ["**/*.test.{ts,tsx}"],
+    rules: { "re-lint/no-test-timeout-override": "error" },
+  },
   // Markdown link hygiene on the plan itself; no spec/ADR link convention assumed here.
   {
     files: ["docs/**/*.md"],

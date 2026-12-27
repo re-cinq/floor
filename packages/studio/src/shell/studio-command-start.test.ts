@@ -4,7 +4,6 @@ import { call } from "../backend/embedded-floor.fixtures.js";
 import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, KEYED_GREET_COLLECTION, waitingRun, workerOf } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 const ADA = { name: { kind: "value", ref: "Ada", by: "worker" } };
 
 afterEach(async () => {
@@ -37,7 +36,7 @@ describe("a worker's POST /assembly-lines/{id}/start on the embedded floor it pr
     const started = await postStart(page, page.token, "greet", ADA);
 
     expect({ status: started.status, body: await started.json() }).toMatchObject({ status: 201, body: { joined: false, run: { lineId: "greet", startItems: { name: { kind: "value", ref: "Ada" } } } } });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it.each([
     { case: "a line the floor does not have", lineId: "nowhere", startItems: {} },
@@ -46,7 +45,7 @@ describe("a worker's POST /assembly-lines/{id}/start on the embedded floor it pr
     const page = await greetVisitWithToken();
 
     expect((await postStart(page, page.token, lineId, startItems)).status).toEqual(400);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("dispatches the started greet run's greeter visit to a worker claiming station:greeter", async () => {
     const page = await greetVisitWithToken();
@@ -63,5 +62,5 @@ describe("a worker's POST /assembly-lines/{id}/start on the embedded floor it pr
     const claimed = await worker.events.claim({ tags: ["station:greeter"], limit: 10 });
 
     expect(claimed.filter(({ payload }) => (payload as { visitId?: string }).visitId === greeterVisit).map(({ name, tags }) => ({ name, tags }))).toEqual([{ name: "station_run.dispatch", tags: ["station:greeter"] }]);
-  }, TEST_TIMEOUT_MS);
+  });
 });

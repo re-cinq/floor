@@ -13,7 +13,6 @@ afterEach(closeStudios);
 
 const EXAMPLE_FOLDER = resolve(__dirname, "../../../../../examples/cookbook/review-loop");
 const REASON = "Cut the second paragraph; it repeats the first.";
-const TWENTY_SECONDS = 20_000;
 
 describe("App review-loop cookbook example, tested locally", () => {
   it("finishes with the first draft kept and 002-review-1 approved when approved is clicked", async () => {
@@ -29,7 +28,7 @@ describe("App review-loop cookbook example, tested locally", () => {
         review: await screen.findByRole("row", { name: /^002-review-1.*approved/ }).then((row) => row.textContent),
       }).toEqual({ status: "finished", draft: true, review: expect.stringContaining("approved") });
     });
-  }, TWENTY_SECONDS);
+  });
 
   it("hands the reason to 003-write-2 and keeps the first draft when changes_requested is sent with a reason", async () => {
     await withExampleRun(async (workspace, studio) => {
@@ -45,7 +44,7 @@ describe("App review-loop cookbook example, tested locally", () => {
         firstDraftHasReason: firstDraft.includes(REASON),
       }).toEqual({ feedback: REASON, secondDraftHasReason: true, firstDraftHasReason: false });
     });
-  }, TWENTY_SECONDS);
+  });
 });
 
 async function requestChangesThenApprove(): Promise<void> {

@@ -28,7 +28,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       await waitFor(() => expect({ replayed: addressKey("test") !== oldRun, test: addressKey("test") }).toEqual({ replayed: true, test: expect.stringMatching(/\S/) }));
     });
-  }, 20_000);
+  });
 
   it("shows no Run again from here on 002-review-1 while review-loop waits at it", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -38,7 +38,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(within(inspector).queryByRole("button", { name: "Run again from here" })).toBeNull();
     });
-  }, 20_000);
+  });
 
   it("shows 001-write-1 answered and 002-review-1 waiting in the run replayed from 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -51,7 +51,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         review: ["002-review-1", "review", "waiting", "", "not stated", "", "you (form or curl)"],
       });
     });
-  }, 20_000);
+  });
 
   it("says 'Replayed from 002-review-1 of <old run>' in the replayed run's title area", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -62,7 +62,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(oldRunButton.parentElement?.textContent).toBe(origin);
     });
-  }, 20_000);
+  });
 
   it("moves the address back to the old run when its name is clicked in the replayed run's title area", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -72,7 +72,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       await waitFor(() => expect(addressKey("test")).toBe(oldRun));
     });
-  }, 20_000);
+  });
 
   it("shows the refusal in an alert and keeps the address on the old run when the line on disk no longer sends 001-write-1's success to review", async () => {
     const { scratch, runEnv } = fakeClaudeScratch("floor-test-page-", WRITES_DRAFT);
@@ -97,7 +97,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
-  }, 20_000);
+  });
 
   it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when 'bypass, as in the pod' is chosen in the run header of a run started on acceptEdits", async () => {
     await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace, opened, studio) => {
@@ -112,7 +112,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(await replayedDraft(studio)).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
     });
-  }, 20_000);
+  });
 
   it("starts the replayed 001-write-1 with '--dangerously-skip-permissions' when bypass is chosen and topic is edited to storms before Run again with these inputs", async () => {
     await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace, opened, studio) => {
@@ -130,7 +130,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(await replayedDraft(studio)).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
     });
-  }, 20_000);
+  });
 
   it("starts the replayed 003-write-2 with '--dangerously-skip-permissions' when bypass is chosen and 002-review-1's answer is edited to changes_requested with 'Shorter.' in a run started on acceptEdits", async () => {
     await withScratchWorkspace(WRITES_ITS_PROMPT, async (workspace, opened, studio) => {
@@ -147,7 +147,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(await replayedDraft(studio)).toEqual(expect.stringContaining("--dangerously-skip-permissions"));
     });
-  }, 20_000);
+  });
 
   it("checks 'bypass, as in the pod' in the run header of a run started on bypass", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -159,7 +159,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
 
       expect(chosenOptionOf(permission)).toBe("bypass, as in the pod");
     });
-  }, 20_000);
+  });
 
   it("shows no Permission in visit 1's Inspector of a finished run", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -172,7 +172,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         help: within(inspector).queryByRole("button", { name: "About Permission" }),
       }).toEqual({ select: null, help: null });
     });
-  }, 20_000);
+  });
 
   it("shows Cancel and no Permission in the run header while review-loop waits at 002-review-1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -185,7 +185,7 @@ describe("App visit Inspector of a finished review-loop run", () => {
         permission: within(header).queryByRole("combobox", { name: "Permission" }),
       }).toEqual({ cancel: true, permission: null });
     });
-  }, 20_000);
+  });
 });
 
 async function finishAndReplayFromReview(workspace: string): Promise<string> {

@@ -11,7 +11,6 @@ import { watchFloorRun } from "./floor-run-watch.js";
 import { readTestLine } from "./read-test-line.js";
 import { collectionOnDisk } from "./studio.fixtures.js";
 
-const AGENT_CLAIM_TIMEOUT_MS = 20_000;
 
 describe("watchFloorRun on the keyed agent line flow answered by the embedded agents", () => {
   const rig = useAgentsRig();
@@ -46,11 +45,11 @@ describe("watchFloorRun on the keyed agent line flow answered by the embedded ag
       visits: [{ nodeId: "work", kind: "agent", report: { outcome: "success", produced: {} } }],
       problems: [],
     });
-  }, AGENT_CLAIM_TIMEOUT_MS);
+  });
 
   it("shows the work visit costUsd 0.0421 and agentDurationMs 8400 when the fake claude's result line states them", async () => {
     const { settled } = await settledRunOf(100, { totalCostUsd: 0.0421, durationMs: 8400 });
 
     expect(settled?.visits).toMatchObject([{ nodeId: "work", costUsd: 0.0421, agentDurationMs: 8400 }]);
-  }, AGENT_CLAIM_TIMEOUT_MS);
+  });
 });

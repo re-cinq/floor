@@ -188,7 +188,7 @@ describe("startStudio run requests", () => {
 
       expect(ended).toMatchObject({ type: "run.ended", run, exitCode: null });
     });
-  }, 10_000);
+  });
 
   it("ends a run cancelled after claude printed a $0.0421 success result with exit code null and nothing else", async () => {
     const resultLine = JSON.stringify({ type: "result", result: "Done.\nLORE_NODE_RESULT: success", total_cost_usd: 0.0421, duration_ms: 8400 });
@@ -198,7 +198,7 @@ describe("startStudio run requests", () => {
 
       expect(ended).toEqual({ type: "run.ended", run, exitCode: null });
     });
-  }, 10_000);
+  });
 
   it("ends the run with outcome success, the work to done edge and no produces when claude's result ends with LORE_NODE_RESULT: success", async () => {
     const ended = await runEndedAfterClaudePrints({ type: "result", result: "Done.\nLORE_NODE_RESULT: success" });

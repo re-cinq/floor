@@ -69,7 +69,7 @@ describe("reading a just-started floor run", () => {
     client.send({ id: "t2", type: "test.read", run });
 
     expect(await client.next()).toMatchObject({ id: "t2", type: "result", result: { folder, lineId: "service-line", status: "running", visits: [] } });
-  }, 15000);
+  });
 });
 
 describe("a problem while following a run", () => {
@@ -84,7 +84,7 @@ describe("a problem while following a run", () => {
     const readProblem = { ...lastGood, problem: expect.stringMatching(new RegExp(`^Could not read run ${run}: .+`)) as string };
 
     expect({ changed, read }).toEqual({ changed: readProblem, read: readProblem });
-  }, 15000);
+  });
 
   it("adds the refusal to the starting state when the floor refuses the watch's token", async () => {
     const { client, run } = await studioOnRelayedFloor("floor-refused-watch-", { wrongWatchToken: true });
@@ -99,7 +99,7 @@ describe("a problem while following a run", () => {
     });
 
     expect(read).toMatchObject(refused);
-  }, 15000);
+  });
 
   it("drops the read problem from the next good state when the floor's reads work again", async () => {
     const { client, relay, floor, run } = await studioOnRelayedFloor("floor-problem-cleared-", { files: TWO_STEP_COLLECTION });
@@ -114,7 +114,7 @@ describe("a problem while following a run", () => {
     const read = await readRun(client, run);
 
     expect({ settled, read, problemKept: "problem" in settled }).toEqual({ settled: expect.objectContaining({ status: "settled" }), read: settled, problemKept: false });
-  }, 15000);
+  });
 });
 
 describe("starting a line whose agent holds a ${NAME} setting", () => {
@@ -124,7 +124,7 @@ describe("starting a line whose agent holds a ${NAME} setting", () => {
     expect(await readJson(floor, "/agent-definitions/worker")).toMatchObject({
       body: { settings: { config: { mcp_servers: [{ name: "lore", url: "http://127.0.0.1:7/mcp" }] } } },
     });
-  }, 15000);
+  });
 });
 
 describe("closing the studio", () => {
@@ -138,5 +138,5 @@ describe("closing the studio", () => {
     await vi.waitFor(() => enforce(relay.liveWatches() === 0, "a watch is still open"), { timeout: 3000 }).catch(() => undefined);
 
     expect({ watchedWhileOpen: whileOpen > 0, watchedAfterClose: relay.liveWatches() }).toEqual({ watchedWhileOpen: true, watchedAfterClose: 0 });
-  }, 15000);
+  });
 });
