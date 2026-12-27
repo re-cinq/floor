@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { connect } from "node:net";
+import { connect, type Socket } from "node:net";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION } from "../protocol.js";
@@ -136,8 +136,8 @@ describe("startStudio", () => {
 
   it("hangs up on a client that keeps its connection open after a 401 upgrade when the studio closes", async () => {
     const studio = await started();
-    const client = connect({ port: Number(new URL(studio.url).port), host: "127.0.0.1", allowHalfOpen: true });
-    const hungUp = new Promise<string>((resolve) => client.on("end", () => resolve("hung up")));
+    const client = heldConnectionTo(studio);
+    const hungUp = hangUpOf(client);
 
     client.write("GET /?token=wrong HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
     await new Promise((resolve) => client.once("data", resolve));
@@ -150,13 +150,14 @@ describe("startStudio", () => {
 
   it("hangs up on a client that is halfway through sending its request when the studio closes", async () => {
     const studio = await started();
-    const client = connect({ port: Number(new URL(studio.url).port), host: "127.0.0.1", allowHalfOpen: true });
-    const hungUp = new Promise<string>((resolve) => client.on("close", () => resolve("hung up")));
+    const client = heldConnectionTo(studio);
+    const hungUp = hangUpOf(client);
 
     await new Promise((resolve) => client.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n", resolve));
     await studio.close();
     const heard = await hungUp;
 
+    client.destroy();
     expect(heard).toBe("hung up");
   });
 
@@ -354,3 +355,15 @@ describe("startStudio", () => {
     await expect(startStudio({ dir: "/no/such/collection", port: 0, hostKeys: [] })).rejects.toThrow(new Error("/no/such/collection is not a directory"));
   });
 });
+
+function heldConnectionTo(studio: { url: string }): Socket {
+  return connect({ port: Number(new URL(studio.url).port), host: "127.0.0.1", allowHalfOpen: true });
+}
+
+function hangUpOf(client: Socket): Promise<string> {
+  return new Promise((resolve) => {
+    client.on("error", () => client.destroy());
+    client.on("end", () => resolve("hung up"));
+    client.on("close", () => resolve("hung up"));
+  });
+}
