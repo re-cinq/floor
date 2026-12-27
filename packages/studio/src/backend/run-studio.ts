@@ -38,13 +38,18 @@ export interface RunningStudio {
   close(): Promise<void>;
 }
 
+/** The rest the local agents take after an empty claim: the one given, a quarter second when none is. */
+export function localAgentTimingsOf(given: RunStudioOptions["agentTimings"]): NonNullable<RunStudioOptions["agentTimings"]> {
+  return given ?? LOCAL_AGENT_TIMINGS;
+}
+
 /** Starts the studio, the embedded floor and the local agents on `options.dir`; closes what it started when a later part fails. */
 export async function runStudio(options: RunStudioOptions): Promise<RunningStudio> {
-  const { floorPort, launchers = {}, agentTimings = LOCAL_AGENT_TIMINGS, onWarning, ...studioOptions } = options;
+  const { floorPort, launchers = {}, agentTimings, onWarning, ...studioOptions } = options;
   enforceVendorKeys(launchers);
   const studio = await startStudio({ ...studioOptions, launcherNameFor: launcherNamesOf(launchers) });
   const floorEnv = await floorEnvFor(options.dir, { port: floorPort || undefined, freePort: freeLoopbackPort }).catch(closing(studio));
-  const floor = await startedEmbeddedFloor({ dir: options.dir, floorEnv, studio, launchers, agentTimings, onWarning }).catch(closing(studio));
+  const floor = await startedEmbeddedFloor({ dir: options.dir, floorEnv, studio, launchers, agentTimings: localAgentTimingsOf(agentTimings), onWarning }).catch(closing(studio));
 
   await saveFloorEnv(floorEnv).catch(closing(studio, floor));
   await studio.serveFloor({ url: floor.url, token: floorEnv.token, onWarning }).catch(closing(studio, floor));
