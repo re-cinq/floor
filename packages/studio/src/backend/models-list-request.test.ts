@@ -76,8 +76,8 @@ describe("models.list refusals", () => {
     expect({ shaped: cliRows(shaped.models), flat: cliRows(flat.models) }).toEqual({ shaped: [], flat: [] });
   });
 
-  it("gives up on a codex debug models that never ends after 10 s and adds no cli row", async () => {
-    const answer = await modelsListHandler.handle(contextWithCodex(`echo '{"models":[{"slug":"gpt-a","visibility":"list"}]}'; exec /bin/sleep 60`), { id: "m1", type: "models.list" });
+  it("gives up on a codex debug models that never ends after its 50 ms wait and adds no cli row", async () => {
+    const answer = await modelsListHandler.handle({ ...contextWithCodex(`echo '{"models":[{"slug":"gpt-a","visibility":"list"}]}'; exec /bin/sleep 60`), waits: { codexListMs: 50 } }, { id: "m1", type: "models.list" });
 
     expect(cliRows(answer.models)).toEqual([]);
   });

@@ -103,13 +103,13 @@ describe("clusters.list with a floor that does not answer as a floor", () => {
   });
 
   it(
-    "reports a floor that does not answer within 5 s as one that cannot be reached",
+    "reports a floor that does not answer within its 50 ms wait as one that cannot be reached",
     async () => {
       knownFloor(
         await floorAnswering(neverAnswers),
       );
 
-      const listed = await clustersListHandler.handle(IDLE_CONTEXT, { id: "c3", type: "clusters.list" });
+      const listed = await clustersListHandler.handle({ ...IDLE_CONTEXT, waits: { floorAnswerMs: 50 } }, { id: "c3", type: "clusters.list" });
 
       expect(listed).toEqual({ floors: [{ name: "prod", problem: "prod cannot be reached", clusters: [] }] });
     }

@@ -145,7 +145,8 @@ function refuseHttp(...given: [IncomingMessage, ServerResponse]): void {
 }
 
 function refuseUpgrade(socket: Duplex, { status, reason }: UpgradeRefusal): void {
-  socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\n\r\n`);
+  // Destroyed once the refusal is written: a client that never hangs up would hold the studio's close open.
+  socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\n\r\n`, () => socket.destroy());
 }
 
 function serve(socket: WebSocket, context: StudioContext): void {
@@ -174,5 +175,9 @@ async function closed({ watcher, sockets, server, context }: { watcher: { close(
   context.floorRuns.forEach((followed) => followed.stop());
   sockets.clients.forEach((socket) => socket.close(GOING_AWAY, "the studio is stopping"));
   await new Promise<void>((resolve) => sockets.close(() => resolve()));
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+    // A page's probe may leave its connection open; a stopping studio does not wait for the other side to hang up.
+    server.closeAllConnections();
+  });
 }

@@ -90,7 +90,7 @@ async function codexSlugs(context: StudioContext): Promise<string[]> {
   const running = runProcess({ command: ["codex", "debug", "models"], folder: context.collectionDir, env: context.runEnv }, ({ stream, text }) => {
     if (stream === "stdout") lines.push(text);
   });
-  const timer = setTimeout(() => running.cancel(), CODEX_LIST_TIMEOUT_MS);
+  const timer = setTimeout(() => running.cancel(), codexListWaitOf(context));
   const ending = await running.done;
 
   clearTimeout(timer);
@@ -129,4 +129,8 @@ function note(notes: Notes, model: string, source: Source): void {
 
 function agentModelNames({ settings }: AgentView): string[] {
   return [settings.model, settings.model_fallback].filter((name): name is string => typeof name === "string");
+}
+
+function codexListWaitOf(context: StudioContext): number {
+  return context.waits?.codexListMs ?? CODEX_LIST_TIMEOUT_MS;
 }

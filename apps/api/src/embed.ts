@@ -14,13 +14,16 @@ export interface MemoryFloorOptions {
   serviceToken: string;
   visitTokenSecret: string;
   holder: string;
+  /** Milliseconds between two passes of the engine; left out, the floor's own 500. */
+  pollMs?: number;
 }
 
 export function startMemoryFloor(stores: MemoryStores, options: MemoryFloorOptions): Promise<RunningFloor> {
   return startFloor({ deps: memoryDeps(stores, memoryConfig(options)), holder: options.holder, host: LOOPBACK_HOST });
 }
 
-function memoryConfig({ port, serviceToken, visitTokenSecret }: MemoryFloorOptions): Config {
+/** The config of a floor on memory stores: the floor's own defaults, with the engine's poll as given. */
+export function memoryConfig({ port, serviceToken, visitTokenSecret, pollMs = DEFAULT_POLL_MS }: MemoryFloorOptions): Config {
   return {
     port,
     databaseUrl: "memory",
@@ -28,7 +31,7 @@ function memoryConfig({ port, serviceToken, visitTokenSecret }: MemoryFloorOptio
     visitTokenSecret,
     baseUrl: `http://${LOOPBACK_HOST}:${port}`,
     leaseKey: FLOOR_LEASE_KEY,
-    pollMs: DEFAULT_POLL_MS,
+    pollMs,
     sweepMs: DEFAULT_SWEEP_MS,
     reapMs: DEFAULT_REAP_MS,
     gatewayKeys: loadGatewayKeys({}),

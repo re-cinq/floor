@@ -29,8 +29,6 @@ async function followedRun() {
   const { result } = await client.nextOfType("result");
   const { run } = result as { run: string };
 
-  await client.nextOfType("test.changed");
-
   return { floor, client, run };
 }
 

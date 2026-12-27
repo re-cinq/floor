@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryStores } from "@floor/store";
-import { startMemoryFloor, type RunningFloor } from "./embed.js";
+import { memoryConfig, startMemoryFloor, type RunningFloor } from "./embed.js";
 import { occupiedPort, releaseSquatters, vacantPort } from "./port-fixtures.js";
 
 const SERVICE_TOKEN = "embed-service-token";
@@ -49,5 +49,13 @@ describe("startMemoryFloor", () => {
     const floor = await startOn(port);
 
     expect({ uri: floor.uri, status: await statusOfLines(floor, SERVICE_TOKEN) }).toEqual({ uri: `http://127.0.0.1:${port}`, status: 200 });
+  });
+});
+
+describe("memoryConfig", () => {
+  const options = { port: 8180, serviceToken: SERVICE_TOKEN, visitTokenSecret: VISIT_TOKEN_SECRET, holder: "embed-test" };
+
+  it("passes the engine every 50 ms when pollMs is 50, and every 500 ms when it is left out", () => {
+    expect({ given: memoryConfig({ ...options, pollMs: 50 }).pollMs, leftOut: memoryConfig(options).pollMs }).toEqual({ given: 50, leftOut: 500 });
   });
 });

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { connect } from "node:net";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION } from "../protocol.js";
@@ -131,6 +132,20 @@ describe("startStudio", () => {
       contentType: "text/plain",
       body: "this is a WebSocket backend: open a socket with the launch token\n",
     });
+  });
+
+  it("hangs up on a client that keeps its connection open after a 401 upgrade when the studio closes", async () => {
+    const studio = await started();
+    const client = connect({ port: Number(new URL(studio.url).port), host: "127.0.0.1", allowHalfOpen: true });
+    const hungUp = new Promise<string>((resolve) => client.on("end", () => resolve("hung up")));
+
+    client.write("GET /?token=wrong HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+    await new Promise((resolve) => client.once("data", resolve));
+    await studio.close();
+    const heard = await hungUp;
+
+    client.destroy();
+    expect(heard).toBe("hung up");
   });
 
   it("accepts a socket from an allowed origin with the token", async () => {
