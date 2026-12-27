@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, postReport, reportOutcomeOf, reportsHandled, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 
 afterEach(async () => {
   await closeStarted([]);
@@ -21,7 +20,7 @@ describe("a worker's POST /events on the embedded floor it printed", () => {
       settled: { status: "settled", ending: { outcome: "finished" } },
       outcome: "success",
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers 400 and keeps the visit open when the worker reports the outcome approved, which station builder does not declare", async () => {
     const page = await embeddedPage();
@@ -30,7 +29,7 @@ describe("a worker's POST /events on the embedded floor it printed", () => {
     const refused = await postReport(page, visit, { outcome: "approved" });
 
     expect({ status: refused.status, outcome: await reportOutcomeOf(page, visit) }).toEqual({ status: 400, outcome: undefined });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it.each([
     { late: "a person's success answer, then the worker's failed", personFirst: true, outcome: "failed" },
@@ -48,7 +47,7 @@ describe("a worker's POST /events on the embedded floor it printed", () => {
 
     await stateWithStatusOf(page.client, "settled", run);
     expect({ status: late.status, outcome: await reportOutcomeOf(page, visit) }).toEqual({ status: 201, outcome: "success" });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers 201 and keeps the run cancelled when the worker reports success into a cancelled run", async () => {
     const page = await embeddedPage();
@@ -61,5 +60,5 @@ describe("a worker's POST /events on the embedded floor it printed", () => {
     page.client.send({ id: "read-run", type: "test.read", run });
 
     expect({ status: late.status, run: await answerOf(page.client, "read-run") }).toMatchObject({ status: 201, run: { status: "settled", ending: { outcome: "cancelled" } } });
-  }, TEST_TIMEOUT_MS);
+  });
 });

@@ -31,5 +31,5 @@ describe("App live transcript", () => {
       writeFileSync(releasePath, "");
       rmSync(releaseFolder, { recursive: true, force: true });
     }
-  }, 30_000);
+  });
 });

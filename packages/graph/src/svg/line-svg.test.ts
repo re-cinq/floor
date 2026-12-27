@@ -264,7 +264,7 @@ describe("lineSvgOf", () => {
     };
 
     await expect(lineSvgOf(crowdedLine, { width: 800 })).rejects.toThrow(new Error("Line n0|n2|o0_1 has no room for its label"));
-  }, 60000);
+  });
 });
 
 function lineWithStationId(stationId: string): AssemblyLineDefinition {

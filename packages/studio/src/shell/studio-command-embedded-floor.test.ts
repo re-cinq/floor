@@ -12,7 +12,6 @@ import { studioCommand, USAGE } from "./studio-command.js";
 
 const holders: Server[] = [];
 const CLUSTER_WAIT_MS = 8000;
-const TEST_TIMEOUT_MS = 15000;
 
 afterEach(async () => {
   await closeStarted(holders);
@@ -26,7 +25,7 @@ describe("studioCommand without --embedded-floor", () => {
     await startedStudio([dir, "--no-open"], collected().shell);
 
     await vi.waitFor(async () => expect(await liveClusterIds(printedFloor(dir))).toEqual(["local"]), { timeout: CLUSTER_WAIT_MS });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("leaves the usage free of the being-moved-onto note", () => {
     expect(USAGE).not.toContain("being moved onto");
@@ -70,7 +69,7 @@ describe("studioCommand with --embedded-floor", () => {
     await vi.waitFor(() => err.length > 0 || Promise.reject(new Error("no warning yet")), { timeout: CLUSTER_WAIT_MS });
 
     expect([...new Set(err)]).toEqual(["floor-studio: The local agents could not reach the floor: the floor refused PUT /clusters/local with 500: An internal server error occurred"]);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers 401 with the missing or invalid bearer token problem to a claim with a wrong service token", async () => {
     const { dir } = await startedEmbedded();
@@ -92,7 +91,7 @@ describe("studioCommand with --embedded-floor", () => {
     const { dir } = await startedEmbedded();
 
     await vi.waitFor(async () => expect(await liveClusterIds(printedFloor(dir))).toEqual(["local"]), { timeout: CLUSTER_WAIT_MS });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers the page's floor.connection with the url and token floor.env holds", async () => {
     const started = await startedEmbedded();
@@ -111,7 +110,7 @@ describe("studioCommand with --embedded-floor", () => {
     await running.close();
 
     expect({ answerKept: readFileSync(stateFileIn(dir), "utf8").includes(Buffer.from(ANSWER_TEXT).toString("base64")) }).toEqual({ answerKept: true });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("frees the floor port and refuses a claim to it after the running studio closes", async () => {
     const floorPort = await freeLoopbackPort();

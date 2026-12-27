@@ -27,7 +27,7 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
         given: within(wentIn).getByText("A draft about tides.").textContent,
       }).toEqual({ tabs: ["What went in", "What came out"], given: "A draft about tides.\n" });
     });
-  }, 20_000);
+  });
 
   it("opens 002-review-1's Inspector on What came out with its answer form while it waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -38,7 +38,7 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
         answer: within(within(inspector).getByRole("tabpanel", { name: "What came out" })).queryByRole("radiogroup", { name: "Outcome" })?.getAttribute("aria-label"),
       }).toEqual({ selected: "true", answer: "Outcome" });
     });
-  }, 20_000);
+  });
 
   it("opens 001-write-1's Inspector on What came out with its outcome success once it reported", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -51,7 +51,7 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
         outcome: cameOut.querySelector("[data-outcome]")?.textContent,
       }).toEqual({ selected: "true", outcome: "success \u00b7 The draft is written to draft.md." });
     });
-  }, 20_000);
+  });
 
   it("keeps What went in chosen when visit 2 is selected after choosing it on visit 1", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -62,7 +62,7 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
 
       expect(within(visitTwo).getByRole("tab", { name: "What went in" }).getAttribute("aria-selected")).toEqual("true");
     });
-  }, 20_000);
+  });
 
   it("keeps changes_requested checked and 'Shorter.' typed in review_feedback after What went in and What came out are clicked in turn", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -77,7 +77,7 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
         feedback: within(cameOut).queryByRole("textbox", { name: "review_feedback" }),
       }).toMatchObject({ changesRequested: { checked: true }, feedback: { value: "Shorter." } });
     });
-  }, 20_000);
+  });
 
   it("keeps What came out selected on 002-review-1 when the run is cancelled while it waits", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -91,7 +91,7 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
         cameOut: within(inspector).getByRole("tabpanel").textContent,
       }).toEqual({ selected: "true", cameOut: expect.stringContaining("This visit has no answer.") });
     });
-  }, 20_000);
+  });
 
   it("opens the replayed run's waiting 002-review-1 on What came out with its answer form after What went in was chosen in the old run", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -112,5 +112,5 @@ describe("App test run visit Inspector, What went in and What came out tabs", ()
         answer: within(inspector).queryByRole("radiogroup", { name: "Outcome" })?.getAttribute("aria-label"),
       }).toEqual({ selected: "true", answer: "Outcome" });
     });
-  }, 20_000);
+  });
 });

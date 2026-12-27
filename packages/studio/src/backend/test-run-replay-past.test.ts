@@ -33,5 +33,5 @@ describe("test.replay of a past run on a Studio that serves the embedded floor",
       refusal: `refused: run ${pastRun} predates the embedded floor: start line review-loop again`,
       folders: foldersBefore,
     });
-  }, 15000);
+  });
 });

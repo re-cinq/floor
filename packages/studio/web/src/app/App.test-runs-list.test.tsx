@@ -49,7 +49,7 @@ describe("App line screen, runs picker", () => {
 
       expect(pastRunsOf(picker)).toEqual([expect.stringMatching(/^\S.* · waiting · review-loop-\d{8}-\d{6}$/)]);
     });
-  }, 20_000);
+  });
 
   it("lists the run as finished when a second client approves its review", async () => {
     vi.stubEnv("XDG_CONFIG_HOME", configHome);
@@ -66,7 +66,7 @@ describe("App line screen, runs picker", () => {
         connection.close();
       }
     });
-  }, 20_000);
+  });
 
   it("opens the run screen of review-loop when its run is chosen and Open is clicked", async () => {
     vi.stubEnv("XDG_CONFIG_HOME", configHome);
@@ -81,7 +81,7 @@ describe("App line screen, runs picker", () => {
 
       expect({ test: new URLSearchParams(window.location.hash.slice(1)).get("test"), heading: Boolean(heading) }).toEqual({ test: run, heading: true });
     });
-  }, 20_000);
+  });
 
   it("lists only New run on the flow line when only review-loop has a run", async () => {
     vi.stubEnv("XDG_CONFIG_HOME", configHome);
@@ -102,5 +102,5 @@ describe("App line screen, runs picker", () => {
       },
       [...REVIEW_LOOP_COLLECTION, ...WORKER_COLLECTION],
     );
-  }, 20_000);
+  });
 });

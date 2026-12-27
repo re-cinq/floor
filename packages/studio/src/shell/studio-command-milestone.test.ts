@@ -8,7 +8,6 @@ import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, stateWithStatusOf, waitingVisitOf } from "./studio-command-floor-test-start.fixtures.js";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
-const TEST_TIMEOUT_MS = 20000;
 const workers: ChildProcess[] = [];
 
 afterEach(async () => {
@@ -43,7 +42,7 @@ describe("studioCommand with the custom-station tutorial's shout-line", () => {
     const { bag } = (await answerOf(client, "read-run")) as { bag?: { name: string; ref: string }[] };
 
     expect({ settled, shouted: bag?.find(({ name }) => name === "shouted")?.ref }).toMatchObject({ settled: { status: "settled", ending: { outcome: "finished" } }, shouted: "HELLO FLOOR" });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("hands the tutorial's worker an abort when a person answers shout after the worker claimed its dispatch", async () => {
     const { client, run, floor } = await startedShoutRun();
@@ -57,5 +56,5 @@ describe("studioCommand with the custom-station tutorial's shout-line", () => {
     const claimed = await worker.events.claim({ tags: ["station:shout"], limit: 10 });
 
     expect(claimed.map(({ name }) => name)).toEqual(["station_run.abort"]);
-  }, TEST_TIMEOUT_MS);
+  });
 });

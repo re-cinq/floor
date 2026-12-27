@@ -15,7 +15,6 @@ const HTTP_SERVER_ERROR = 500;
 const HTTP_UNAUTHORIZED = 401;
 const SCHEMA_VERSION = 12;
 const SEEN = "2026-12-13T10:00:00.000Z";
-const FLOOR_TIMEOUT_TEST_MS = 15_000;
 
 const folders: string[] = [];
 const stops: (() => Promise<void>)[] = [];
@@ -113,8 +112,7 @@ describe("clusters.list with a floor that does not answer as a floor", () => {
       const listed = await clustersListHandler.handle(IDLE_CONTEXT, { id: "c3", type: "clusters.list" });
 
       expect(listed).toEqual({ floors: [{ name: "prod", problem: "prod cannot be reached", clusters: [] }] });
-    },
-    FLOOR_TIMEOUT_TEST_MS,
+    }
   );
 });
 

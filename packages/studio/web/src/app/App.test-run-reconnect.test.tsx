@@ -46,5 +46,5 @@ describe("App test locally, run screen after the socket drops", () => {
     } finally {
       await relay.close();
     }
-  }, 20_000);
+  });
 });

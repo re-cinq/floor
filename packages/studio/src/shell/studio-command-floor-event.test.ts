@@ -3,7 +3,6 @@ import { closeStarted } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, lastChangedState, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 import { SERVICE_EVENT_COLLECTION } from "../backend/test-run.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 const KEYED_EVENT_COLLECTION = SERVICE_EVENT_COLLECTION.map((file) => ({
   ...file,
   text: file.text.replace("  nodes:\n", "  args:\n    ticket:\n      kind: value\n      subject: true\n  nodes:\n"),
@@ -26,7 +25,7 @@ describe("test.event on the embedded floor", () => {
       answer: "refused: the floor refused POST /events with 403: an internal event is the floor's own to post",
       state: { status: "waiting" },
     });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("refuses with there is no test run when the run id is unknown", async () => {
     const { client } = await embeddedPage();
@@ -34,7 +33,7 @@ describe("test.event on the embedded floor", () => {
     client.send({ id: "e1", type: "test.event", run: UNKNOWN_RUN, event: "build.done", payload: {} });
 
     expect(await answerOf(client, "e1")).toEqual(`refused: there is no test run ${UNKNOWN_RUN}`);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("reads the waiting visit's own id as its floorVisitId", async () => {
     const { client } = await embeddedPage();
@@ -43,7 +42,7 @@ describe("test.event on the embedded floor", () => {
     client.send({ id: "r1", type: "test.read", run });
 
     expect(await answerOf(client, "r1")).toMatchObject({ visits: [{ id: visit, floorVisitId: visit }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers the waiting visit and settles the run finished when station_run.reported reports success for it", async () => {
     const { client } = await embeddedPage();
@@ -55,7 +54,7 @@ describe("test.event on the embedded floor", () => {
     const settled = await stateWithStatusOf(client, "settled");
 
     expect({ answer, settled }).toMatchObject({ answer: { answered: [visit] }, settled: { status: "settled", ending: { outcome: "finished" } } });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers the waiting visit when build.done with status ok is the event its node reports", async () => {
     const { client } = await embeddedPage(KEYED_EVENT_COLLECTION);
@@ -64,7 +63,7 @@ describe("test.event on the embedded floor", () => {
     client.send({ id: "e1", type: "test.event", run, event: "build.done", payload: { status: "ok" } });
 
     expect(await answerOf(client, "e1")).toEqual({ answered: [visit] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it.each([
     ["carries no runId of its own", () => ({ status: "ok" })],
@@ -77,5 +76,5 @@ describe("test.event on the embedded floor", () => {
     await answerOf(client, "e1");
 
     expect(await stateWithStatusOf(client, "settled")).toMatchObject({ status: "settled", ending: { outcome: "finished" } });
-  }, TEST_TIMEOUT_MS);
+  });
 });

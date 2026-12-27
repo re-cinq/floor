@@ -99,7 +99,7 @@ async function serveEmbeddedFloor(studio: Studio, dir: string, agentPath: string
   const serviceToken = "tok-embedded";
   const onWarning = (): void => undefined;
   const floor = await startEmbeddedFloor({ stateFolder, port: await vacantPort(), serviceToken, visitTokenSecret: randomBytes(TOKEN_BYTES).toString("hex"), onWarning });
-  const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, picksOfRun: studio.picksOfRun, onWarning });
+  const agents = startEmbeddedAgents({ floorUrl: floor.url, serviceToken, root: join(stateFolder, "agents"), permission: "acceptEdits", gitAndGh: false, checkouts: {}, picksOfRun: studio.picksOfRun, onWarning, timings: { idleMs: AGENT_IDLE_MS, maxIdleMs: AGENT_IDLE_MS } });
 
   await studio.serveFloor({ url: floor.url, token: serviceToken, onWarning });
   floorsOf.set(studio, createFloorClient({ url: floor.url, token: asServiceToken(serviceToken) }));
@@ -112,6 +112,8 @@ async function serveEmbeddedFloor(studio: Studio, dir: string, agentPath: string
 
 const floorsOf = new WeakMap<Studio, FloorClient>();
 const CLAIM_TIMEOUT_MS = 5000;
+// The agents rest 5 s between two empty claims in production; a page test would sit that out before every visit.
+const AGENT_IDLE_MS = 20;
 const floorAddresses =new WeakMap<Studio, { url: string; token: string }>();
 
 export async function claimOnFloor(studio: Studio, tag: string, workerId: string): Promise<ClaimedEvent[]> {

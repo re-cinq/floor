@@ -41,7 +41,7 @@ describe("App test locally run screen of a live run of a line with a service sta
 
       expect((await within(buildRow).findByText("claimed by worker-7")).textContent).toEqual("claimed by worker-7");
     });
-  }, 30_000);
+  });
 
   it("shows claimed by <b>worker-7</b> as plain text on the build row once a claimant with markup claims the builder visit", async () => {
     await withScratchWorkspace(async (workspace) => {
@@ -53,7 +53,7 @@ describe("App test locally run screen of a live run of a line with a service sta
         bold: null,
       });
     });
-  }, 30_000);
+  });
 
   it("shows no dispatch text on the build row once worker-7's claimed builder visit reports success", async () => {
     await withScratchWorkspace(async (workspace) => {
@@ -65,7 +65,7 @@ describe("App test locally run screen of a live run of a line with a service sta
 
       expect(within(buildRow).queryByText(/claimed|waiting for|gave up/)).toBeNull();
     });
-  }, 30_000);
+  });
 
   it("shows station:builder gave up: no ffmpeg on PATH on the build row once the floor dead-letters the builder visit", async () => {
     await withScratchWorkspace(async (workspace) => {
@@ -73,5 +73,5 @@ describe("App test locally run screen of a live run of a line with a service sta
 
       expect((await within(buildRow).findByText("station:builder gave up: no ffmpeg on PATH")).textContent).toEqual("station:builder gave up: no ffmpeg on PATH");
     });
-  }, 30_000);
+  });
 });

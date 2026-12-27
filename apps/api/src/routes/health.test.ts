@@ -28,7 +28,7 @@ describe("GET /readyz", () => {
     } finally {
       taken.forEach((client) => client.release());
     }
-  }, 10_000);
+  });
 });
 
 describe("GET /version", () => {

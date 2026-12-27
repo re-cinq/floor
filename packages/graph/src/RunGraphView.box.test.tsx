@@ -15,7 +15,7 @@ async function drawingShapeIn(width: number, height: number) {
   return { shape, waitForShape: (expected: (ratio: number) => boolean) => waitFor(() => expect(expected(shape())).toBe(true), WAIT_FOR_LAYOUT_BEFORE_AND_AFTER_MEASURING) };
 }
 
-describe("RunGraphView in a measured box", { timeout: 20000 }, () => {
+describe("RunGraphView in a measured box", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("lays feature planning out wider than tall in a 1600x200 box", async () => {
@@ -31,7 +31,7 @@ describe("RunGraphView in a measured box", { timeout: 20000 }, () => {
   });
 });
 
-describe("RunGraphView fitted to its width", { timeout: 20000 }, () => {
+describe("RunGraphView fitted to its width", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("makes the canvas as tall as the drawing it holds", async () => {

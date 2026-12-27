@@ -94,7 +94,7 @@ describe("App test run header of a run with a replay refusal and a problem", () 
 
       expect(alertTextsOf(await findRunHeader())).toEqual([expect.stringMatching(REPLAY_REFUSAL), PROBLEM]);
     });
-  }, 20_000);
+  });
 
   it("shows two alerts and logs no duplicate key when the problem is the refusal's own text", async () => {
     await withRefusedReplayRun(async ({ run, changeRunState }) => {
@@ -112,7 +112,7 @@ describe("App test run header of a run with a replay refusal and a problem", () 
         errors.mockRestore();
       }
     });
-  }, 20_000);
+  });
 });
 
 describe("App test run header of a run followed with a problem", () => {
@@ -122,7 +122,7 @@ describe("App test run header of a run followed with a problem", () => {
 
       expect(await within(await findRunHeader()).findByText(PROBLEM)).toBeTruthy();
     });
-  }, 20_000);
+  });
 
   it("hides the problem when a later state of the run has none", async () => {
     await withWaitingRun(async ({ run, changeRunState }) => {
@@ -133,7 +133,7 @@ describe("App test run header of a run followed with a problem", () => {
 
       await waitFor(async () => expect(within(await findRunHeader()).queryByText(PROBLEM)).toBeNull());
     });
-  }, 20_000);
+  });
 
   it("shows no problem when the state with it is of another run", async () => {
     await withWaitingRun(async ({ run, changeRunState }) => {
@@ -149,7 +149,7 @@ describe("App test run header of a run followed with a problem", () => {
 
       expect(shownTexts.filter((text) => text.includes(PROBLEM))).toEqual([]);
     });
-  }, 20_000);
+  });
 
   it("shows no problem element when the run's state has none", async () => {
     await withWaitingRun(async () => {
@@ -157,5 +157,5 @@ describe("App test run header of a run followed with a problem", () => {
 
       expect(within(header).queryByRole("alert")).toBeNull();
     });
-  }, 20_000);
+  });
 });

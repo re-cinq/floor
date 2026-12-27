@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeStarted, type recordingClient } from "./studio-command.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, restartedPage, settledRun, startedRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 20000;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 type Client = ReturnType<typeof recordingClient>;
@@ -31,7 +30,7 @@ describe("test.list on the embedded floor", () => {
     const { client } = await embeddedPage();
 
     expect(await listedRuns(client)).toEqual([]);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers one build answer when the floor run reported it, the floor run listed beside it changing nothing", async () => {
     const { client } = await embeddedPage();
@@ -40,14 +39,14 @@ describe("test.list on the embedded floor", () => {
     client.send({ id: "a1", type: "test.answers", line: "service-line", node: "build" });
 
     expect(await answerOf(client, "a1")).toMatchObject([{ run, visit }]);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("lists a settled floor run once with status settled and its ending finished", async () => {
     const { client } = await embeddedPage();
     const { run } = await settledRun(client);
 
     expect(await listedRuns(client)).toMatchObject([{ run, line: "service-line", status: "settled", ending: { outcome: "finished" } }]);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("lists a waiting floor run again after the studio restarts", async () => {
     const first = await embeddedPage();
@@ -55,7 +54,7 @@ describe("test.list on the embedded floor", () => {
     const { client } = await restartedPage(first);
 
     expect(await listedRuns(client)).toEqual([{ run, line: "service-line", folder, status: "waiting", startedAt: expect.stringMatching(ISO_TIME) }]);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("lists floor runs of tickets T-1 and T-2 newest first, each waiting", async () => {
     const { client } = await embeddedPage();
@@ -66,5 +65,5 @@ describe("test.list on the embedded floor", () => {
       { run: newer.run, line: "service-line", folder: newer.folder, status: "waiting", startedAt: expect.stringMatching(ISO_TIME) },
       { run: older.run, line: "service-line", folder: older.folder, status: "waiting", startedAt: expect.stringMatching(ISO_TIME) },
     ]);
-  }, TEST_TIMEOUT_MS);
+  });
 });

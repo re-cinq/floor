@@ -5,7 +5,6 @@ import { recordingClient } from "../shell/studio-command.fixtures.js";
 import { closeStartedStudios, collectionOnDisk, openClient, startedStudio } from "./studio.fixtures.js";
 import { PINNED_REVIEWER_COLLECTION, REVIEW_LOOP_COLLECTION } from "./test-run.fixtures.js";
 
-const TEST_TIMEOUT_MS = 15000;
 
 afterEach(async () => {
   await closeStarted([]);
@@ -45,7 +44,7 @@ describe("test.preview", () => {
     client.send({ id: "p1", type: "test.preview", line: "review-loop", entered });
 
     expect(await answerOf(client, "p1")).toEqual(expected);
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers test.preview of review-loop with claude-sonnet-5-5 for write and a person for review", async () => {
     const { client } = await embeddedPage(REVIEW_LOOP_COLLECTION);
@@ -53,7 +52,7 @@ describe("test.preview", () => {
     client.send({ id: "p2", type: "test.preview", line: "review-loop", entered: {} });
 
     expect(await answerOf(client, "p2")).toMatchObject({ whoAnswers: [writeAnswer, reviewAnswer] });
-  }, TEST_TIMEOUT_MS);
+  });
 });
 
 describe("a test run the studio does not have", () => {
@@ -68,7 +67,7 @@ describe("a test run the studio does not have", () => {
     client.send(request);
 
     expect(await answerOf(client, "q1")).toEqual("refused: there is no test run no-such-run");
-  }, TEST_TIMEOUT_MS);
+  });
 });
 
 describe("test.start on a Studio that serves no floor", () => {
@@ -87,5 +86,5 @@ describe("test.start on a Studio that serves no floor", () => {
       folders: [],
       listed: [],
     });
-  }, TEST_TIMEOUT_MS);
+  });
 });

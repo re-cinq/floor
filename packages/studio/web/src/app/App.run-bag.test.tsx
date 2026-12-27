@@ -21,7 +21,7 @@ describe("App test locally, run screen's Bag", () => {
         { name: "draft", kind: "file", value: "file · 21 B", by: "001-write-1" },
       ]);
     });
-  }, 20_000);
+  });
 
   it("shows topic https://example.com/tides in the Bag as a link that opens in a new tab", async () => {
     await withScratchWorkspace(WRITES_DRAFT, async (workspace) => {
@@ -37,5 +37,5 @@ describe("App test locally, run screen's Bag", () => {
         rel: "noopener noreferrer",
       });
     });
-  }, 20_000);
+  });
 });

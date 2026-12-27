@@ -8,7 +8,6 @@ import { closeStarted, type recordingClient } from "./studio-command.fixtures.js
 import { stateFileIn } from "./studio-command-embedded-floor.fixtures.js";
 import { answerOf, embeddedPage, emptyWorkspace, KEYED_ENUM_DIGEST_COLLECTION, restartedPage, settledRun, stateWithStatusOf, waitingRun } from "./studio-command-floor-test-start.fixtures.js";
 
-const TEST_TIMEOUT_MS = 20000;
 const LIFTED_MODE = 0o700;
 const READ_ONLY_MODE = 0o500;
 
@@ -70,7 +69,7 @@ describe("test.read after the studio restarts on the same collection and floor s
     const { client } = await restartedPage(first);
 
     expect(await readOf(client, run)).toMatchObject({ status: "waiting", visits: [{ id: visit, report: null }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("warns the run is not followed again and refuses test.read of it when its studio-run.json holds broken JSON", async () => {
     const first = await embeddedPage();
@@ -78,7 +77,7 @@ describe("test.read after the studio restarts on the same collection and floor s
     const { client, err } = await restartedPage(first, () => writeFileSync(join(folder, "studio-run.json"), "{broken"));
 
     expect({ warned: err.some((line) => line.includes(`run ${run} is not followed again`)), read: await readOf(client, run) }).toEqual({ warned: true, read: `refused: there is no test run ${run}` });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("warns the floor has no run and starts when floor-state.json is gone before the restart", async () => {
     const first = await embeddedPage();
@@ -86,7 +85,7 @@ describe("test.read after the studio restarts on the same collection and floor s
     const { client, err } = await restartedPage(first, () => rmSync(stateFileIn(first.dir)));
 
     expect({ err, read: await readOf(client, run) }).toEqual({ err: [`floor-studio: run ${run} is not followed again: the floor has no run ${run}`], read: `refused: there is no test run ${run}` });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers a new run, not a refusal for missing picks, when a settled run from before the restart is replayed", async () => {
     const first = await embeddedPage();
@@ -96,7 +95,7 @@ describe("test.read after the studio restarts on the same collection and floor s
     client.send({ id: "p1", type: "test.replay", run, visit, permission: "acceptEdits" });
 
     expect(await answerOf(client, "p1")).toMatchObject({ run: expect.any(String) });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("shows replayOf the source run and its build visit copiedFrom it when a replay from before the restart is read", async () => {
     const first = await embeddedPage(PUBLISHING_SERVICE_COLLECTION);
@@ -109,7 +108,7 @@ describe("test.read after the studio restarts on the same collection and floor s
     const { client } = await restartedPage(first);
 
     expect(await readOf(client, replay.run)).toMatchObject({ replayOf: { run: source.run, visit: source.publishVisit }, visits: [{ nodeId: "build", copiedFrom: source.run }, { nodeId: "publish" }] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("follows both runs again when two test.start requests for tickets T-1 and T-2 are sent at once", async () => {
     const first = await embeddedPage();
@@ -124,7 +123,7 @@ describe("test.read after the studio restarts on the same collection and floor s
     for (const run of runs) reads.push(await readOf(client, run));
 
     expect({ runs: runs.map((answer) => !answer.startsWith("refused")), reads: reads.map((read) => (read as { status?: string }).status) }).toEqual({ runs: [true, true], reads: ["waiting", "waiting"] });
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("answers the started run and warns it will not be followed after a restart when the studio folder cannot be written", async () => {
     const { client, dir, err } = await embeddedPage();
@@ -135,7 +134,7 @@ describe("test.read after the studio restarts on the same collection and floor s
     const { run } = (await answerOf(client, "t1")) as { run: string };
 
     expect(err).toContainEqual(expect.stringMatching(new RegExp(`^floor-studio: run ${run} will not be followed after a restart: .+`)));
-  }, TEST_TIMEOUT_MS);
+  });
 
   it("follows run B again and not run A after a restart when only run A started while the studio folder could not be written", async () => {
     const first = await embeddedPage();
@@ -151,5 +150,5 @@ describe("test.read after the studio restarts on the same collection and floor s
     const { client } = await restartedPage(first);
 
     expect({ warnedA: first.err.some((line) => line.includes(`run ${runA} will not be followed after a restart`)), readA: await readOf(client, runA), readB: await readOf(client, runB) }).toEqual({ warnedA: true, readA: `refused: there is no test run ${runA}`, readB: expect.objectContaining({ status: "waiting" }) });
-  }, TEST_TIMEOUT_MS);
+  });
 });

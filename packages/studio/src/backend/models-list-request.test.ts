@@ -80,7 +80,7 @@ describe("models.list refusals", () => {
     const answer = await modelsListHandler.handle(contextWithCodex(`echo '{"models":[{"slug":"gpt-a","visibility":"list"}]}'; exec /bin/sleep 60`), { id: "m1", type: "models.list" });
 
     expect(cliRows(answer.models)).toEqual([]);
-  }, 30_000);
+  });
 
   it("refuses a models.list that carries a field beside id and type, naming it", async () => {
     expect(await answerFrame(JSON.stringify({ id: "m1", type: "models.list", path: "../elsewhere" }), IDLE_CONTEXT)).toMatchObject({ id: "m1", type: "refused", reason: expect.stringContaining("path") });

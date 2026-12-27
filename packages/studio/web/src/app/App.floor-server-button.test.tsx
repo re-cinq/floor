@@ -75,5 +75,5 @@ describe("App sidebar floor server button when the floor is served after the ref
     } finally {
       await relay.close();
     }
-  }, 20_000);
+  });
 });
