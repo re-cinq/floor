@@ -21,6 +21,8 @@ export interface MemoryEventStoreDeps {
   now: () => Date;
   /** When a run settled (null while open, undefined if unknown). */
   settledAt: (runId: string) => Date | null | undefined;
+  /** The ids of a run's visits that have a report. */
+  reportedVisitIds?: (runId: string) => string[];
   /** The triggers of migration 0012: told when a worker claims, or the queue dead-letters, the dispatch of a run's visit. */
   onDispatchChanged?: (kind: "visit_claimed" | "visit_gave_up", runId: string, visitId: string) => void;
 }
@@ -28,6 +30,13 @@ export interface MemoryEventStoreDeps {
 /** The delete in events-retention.ts: a non-internal event of a run that settled before the cutoff. */
 function isReapableEvent(event: FloorEvent, settledAt: Date | null | undefined, settledBefore: Date): boolean {
   return event.runId !== null && !event.name.startsWith("internal.") && settledAt !== undefined && settledAt !== null && settledAt < settledBefore;
+}
+
+/** What a stop leaves queued: a report, an internal event, the abort of a visit that has reported. */
+function tellsOfRun(event: FloorEvent, reportedVisitIds: Set<string>): boolean {
+  if (event.name === "station_run.reported" || event.name.startsWith("internal.")) return true;
+
+  return event.name === "station_run.abort" && reportedVisitIds.has((event.payload as { visitId?: string }).visitId ?? "");
 }
 
 function withAnsweredVisit(payload: Record<string, unknown>, visitId: string): Record<string, unknown> {
@@ -258,7 +267,9 @@ export class MemoryEventStore implements EventQueue {
 
   /** A claimed event is left for its worker to fail or ack. */
   async dropQueued(runId: string): Promise<void> {
-    this.dropUnclaimed((event) => event.runId === runId, () => undefined);
+    const reported = new Set(this.deps.reportedVisitIds?.(runId) ?? []);
+
+    this.dropUnclaimed((event) => event.runId === runId && !tellsOfRun(event, reported), () => undefined);
   }
 
   async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {

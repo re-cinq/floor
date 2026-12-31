@@ -223,11 +223,14 @@ export class EventStore implements EventQueue {
     return (rows[0]?.attempts as number | undefined) ?? 0;
   }
 
-  /** Drops every unclaimed-or-not-yet-run event for a cancelled run; a claimed one is left for its worker to fail or ack. */
+  /** Drops every unclaimed-or-not-yet-run event for a stopped run, but not what tells of it (a report, an internal event, the abort of a reported visit); a claimed one is left for its worker to fail or ack. */
   async dropQueued(runId: string): Promise<void> {
     await this.deps.connection.query(
       `update events set dropped_at = $2
-       where run_id = $1 and ${UNSETTLED} and claimed_at is null`,
+       where run_id = $1 and ${UNSETTLED} and claimed_at is null
+         and name <> 'station_run.reported' and name not like 'internal.%'
+         and not (name = 'station_run.abort' and coalesce(payload->>'visitId' in (
+           select station_run_id::text from station_runs where assembly_run_id = $1::uuid and report is not null), false))`,
       [runId, this.now()],
     );
   }

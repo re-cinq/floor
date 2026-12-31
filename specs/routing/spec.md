@@ -46,8 +46,8 @@ Routing is what the store enqueues when something happens to a run, and what an 
 
 ## What a stop leaves in the queue
 
-- A cancel, or a fail, leaves in the queue what tells of the run and is no work of it: a report that is queued, the abort that is queued for a visit that has reported, and the run's own `internal.*` events.
-- A fail is the store ending a run as `error` because a node cannot be opened, and it drops and enqueues what a cancel does.
+- A cancel, or a fail, leaves in the queue what tells of the run and is no work of it: a report that is queued, the abort that is queued for a visit that has reported, and the run's own `internal.*` events. ([validated by keeps queued reports, aborts of reported visits, and internal events while dropping waiting work and leaving claimed events on cancel](../../packages/store/src/run-stop-queue.acceptance.test.ts#L42), [validated by keeps queued reports, aborts of reported visits, and internal events while dropping waiting work and leaving claimed events on fail](../../packages/store/src/run-stop-queue.acceptance.test.ts#L48))
+- A fail is the store ending a run as `error` because a node cannot be opened, and it drops and enqueues what a cancel does. ([validated by fails the run when its node can never open](../../apps/api/src/engine/dispatcher.test.ts#L54), [validated by fails the run with no agent definition "ghost" when its agent station names one never put](../../apps/api/src/engine/dispatcher.test.ts#L63), [validated by ends the run as error when a node cannot be opened, dropping waiting work, enqueuing aborts and settling, and keeping reports, aborts of reported visits and internal events](../../apps/api/src/engine/dispatcher-fail.test.ts#L36), [validated by leaves the same queue entries on a cancel as on a node that cannot be opened](../../apps/api/src/engine/dispatcher-fail.test.ts#L46), [validated by keeps queued reports, aborts of reported visits, and internal events while dropping waiting work and leaving claimed events on fail](../../packages/store/src/run-stop-queue.acceptance.test.ts#L48))
 
 ## What an abort does
 

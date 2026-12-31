@@ -6,6 +6,8 @@ import type { VisitFilter } from "./rows.js";
 import type { Item, Report, Run, Visit } from "./types.js";
 import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 
+export type { Run };
+
 export interface OpenVisitResult {
   visit: Visit;
   created: boolean;

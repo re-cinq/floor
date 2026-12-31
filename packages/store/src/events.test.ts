@@ -346,6 +346,18 @@ describeOnEachStore("EventStore.dropQueued", ({ events: store }) => {
     expect(event.droppedAt).toBeNull();
   });
 
+  it("keeps a queued report and an internal event of the run", async () => {
+    const runId = fakeRunId();
+
+    await store().enqueue({ name: "station_run.reported", payload: {}, runId });
+    await store().enqueue({ name: "internal.run.started", payload: {}, runId });
+    await store().dropQueued(runId);
+
+    const claimed = await store().claimExcept({ excludedNames: [], limit: 10, claimedBy: "floor-1" });
+
+    expect(claimed.map((event) => event.name).sort()).toEqual(["internal.run.started", "station_run.reported"]);
+  });
+
   it("never touches an event of another run", async () => {
     const runId = fakeRunId();
     const otherRunId = fakeRunId();

@@ -23,7 +23,7 @@ import type { ReadinessProbe } from "./database-probe.js";
 import type { Lease } from "./lease.js";
 import { createMemoryLeaseSlot, memoryProbe } from "./memory-lease.js";
 import { MemoryRunLock } from "./memory-run-lock.js";
-import { createMemoryRunState, findRun, runOfVisit, settledAtOf, type MemoryRunState } from "./memory-run-state.js";
+import { createMemoryRunState, findRun, runOfVisit, settledAtOf, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { MemoryRunStore } from "./memory-run-store.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
 import type { RecordTrail } from "./records.js";
@@ -90,7 +90,7 @@ export function createMemoryStores({
 }: MemoryStoresDeps = {}): MemoryStores {
   const runLock = new MemoryRunLock();
   const notifier = new MemoryRunNotifier();
-  const events = (now = defaultNow) => new MemoryEventStore({ state: state.events, now, settledAt: (runId) => settledAtOf(state.runs, runId), onDispatchChanged: (kind, runId, visitId) => findRun(state.runs, runId) && appendToJournal(state.journal, runId, { kind, visitId }, { enteredAt: now(), onEntered: notifier.entered }) });
+  const events = (now = defaultNow) => new MemoryEventStore({ state: state.events, now, settledAt: (runId) => settledAtOf(state.runs, runId), reportedVisitIds: (runId) => visitsOfRun(state.runs, runId).filter((visit) => visit.report).map((visit) => visit.id), onDispatchChanged: (kind, runId, visitId) => findRun(state.runs, runId) && appendToJournal(state.journal, runId, { kind, visitId }, { enteredAt: now(), onEntered: notifier.entered }) });
   const blobs = () => new MemoryBlobStorage({ state: state.blobs, now: defaultNow, namedBlobs: () => namedBlobs({ runs: state.runs, records: state.records, definitions: state.definitions, blobs: state.blobs }) });
   const definitions = () => new MemoryDefinitionCatalog({ state: state.definitions, now: defaultNow });
   const records = () => new MemoryRecordTrail({ state: state.records, onAppended: (appended) => appendRecordsToJournal(state.journal, (visitId) => runOfVisit(state.runs, visitId), appended, { enteredAt: defaultNow(), onEntered: notifier.entered }) });
