@@ -31,10 +31,15 @@ mod DEFINITIONS-WRITING-WORDS is
   eq say(definitionAccepted(BODY)) = "The floor stored " + bodyCalled(BODY) + " as the latest version." .
   eq say(definitionReported(BODY)) =
     "A cluster holds " + bodyCalled(BODY) + ", which is no version the floor holds, and reports it." .
+  eq say(definitionNotAdopted(BODY)) =
+    "The floor made no version of " + bodyCalled(BODY) + " that a cluster holds." .
   eq say(agentUnnamed(STATION)) = "The station " + called(STATION) + " names no agent definition." .
   eq say(noAgentNamedReason(RUN, STATION)) =
     "The reason of the " + called(RUN) + " is that its agent station has no agent_definition." .
-  eq act('definitions-cluster-reports-body) = "The floor stores the body the cluster reported, with no check." .
+  eq act('definitions-cluster-reports-body) =
+    "The floor stores the body the cluster reported, which passes the check of a put." .
+  eq act('definitions-reported-body-is-not-adopted) =
+    "The body the cluster reported fails the check of a put, and no version is made of it." .
   eq claim("definitions:S7") =
     "no visit is open at an agent station that names no agent definition, and the refusal settles its run as error." .
   eq claim("definitions:A11") = "no agent definition with a timeout of 0 or a price below 0 is accepted." .

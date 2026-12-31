@@ -1,7 +1,7 @@
 // The clusters a floor drives (docs/assembly_run_storage.md, "Distribution and presence"): a cluster-agent registers on start and every minute after, and a reader asks which clusters hold an agent definition's latest version.
 import { createHash, randomBytes } from "node:crypto";
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
-import { mergeAgentSettings, type AgentDefinitionBody } from "@floor/store";
+import { Refusal, mergeAgentSettings, type AgentDefinitionBody } from "@floor/store";
 import { dispatchSettings, modelSecretKeyOf } from "../agent-config.js";
 import { CLUSTERS_TOO, refusalForCluster, type Credentials } from "../auth.js";
 import type { Deps } from "../deps.js";
@@ -110,11 +110,17 @@ async function recipes(deps: Deps, request: Request, toolkit: ResponseToolkit) {
     ...Object.entries(variants ?? {}).map(([repo, variant]) => ({ variant: repo, merged: mergeAgentSettings(settings, variant) })),
   ];
 
-  return {
-    id,
-    hash: latest.hash,
-    body: latest.body,
-    floorBaseUrl: deps.config.baseUrl,
-    recipes: resolved.map(({ variant, merged }) => ({ variant, settings: dispatchSettings(merged), modelSecretKey: modelSecretKeyOf(merged) })),
-  };
+  try {
+    return {
+      id,
+      hash: latest.hash,
+      body: latest.body,
+      floorBaseUrl: deps.config.baseUrl,
+      recipes: resolved.map(({ variant, merged }) => ({ variant, settings: dispatchSettings(merged), modelSecretKey: modelSecretKeyOf(merged) })),
+    };
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+
+    return conflict(toolkit, error.message);
+  }
 }
