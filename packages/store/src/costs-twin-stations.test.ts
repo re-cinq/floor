@@ -89,6 +89,16 @@ describeOnEachStore(
       expect(await byStationOn(harness)).toEqual(WEB_ONLY);
     });
 
+    it("files the visit of a run with no repo under review-web, the station its line names", async () => {
+      await putTwinStations(harness);
+      await harness.definitions().put("line", "code-review", reviewLineOn("review-web"));
+      const { run } = await harness.runs().start({ lineId: "code-review", repo: null, startItems: {} });
+      const { visit } = await harness.runs().openVisit(run.id, "review", 1);
+      await harness.records().append(visit.id, [ONE_DOLLAR]);
+
+      expect(await byStationOn(harness, {})).toEqual(WEB_ONLY);
+    });
+
     it("finds the visit under the filter station=review-web, which its line names", async () => {
       await pricedReviewOn(harness, "review-web");
 

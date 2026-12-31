@@ -33,7 +33,6 @@ function refused(errors: string[]): RecordBatch {
 }
 
 function faultOf(body: unknown): string | null {
-  if (body === undefined) return "a record needs a body";
   if (namesBlob(body)) return "a record body cannot have a storedRef: it is the sink's own to write";
 
   return fitsRecord(body) ? null : "the body is over the 64 KiB record cap";
