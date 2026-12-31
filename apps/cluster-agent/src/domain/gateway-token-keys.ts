@@ -1,5 +1,6 @@
 // Pure: where a visit's gateway tokens go in the agents' Secret. One key per MCP server that asks for a token, named after the visit and the server, holding what the pod sends that server as its Authorization header. See ../../README.md, "Gateway tokens".
 
+import { LaunchRefused } from "@floor/agent-runner";
 import type { McpServerSettings } from "@re-cinq/floor-contracts";
 
 const NOT_A_KEY_CHARACTER = /[^-_a-zA-Z0-9]/g;
@@ -51,7 +52,7 @@ export function gatewayTokenKeys(ask: GatewayTokenAsk): GatewayTokenKeys {
     const key = gatewayTokenKey(ask.visitId, name);
     const other = takenBy.get(podVariableOf(key));
 
-    if (other !== undefined) throw new Error(`MCP servers "${other}" and "${name}" both ask for a gateway token, and their names are too alike to keep the two tokens apart: rename one`);
+    if (other !== undefined) throw new LaunchRefused(`MCP servers "${other}" and "${name}" both ask for a gateway token, and their names are too alike to keep the two tokens apart: rename one`);
     takenBy.set(podVariableOf(key), name);
     keyOf[name] = key;
     entries[key] = bearerValue(tokenFor(name, ask));
@@ -63,7 +64,7 @@ export function gatewayTokenKeys(ask: GatewayTokenAsk): GatewayTokenKeys {
 function tokenFor(name: string, ask: GatewayTokenAsk): string {
   const token = ask.serverTokens?.[name];
 
-  if (!token) throw new Error(`MCP server "${name}" asks for a gateway token, and the brief of station run "${ask.visitId}" carries none for it, so no pod is started`);
+  if (!token) throw new LaunchRefused(`MCP server "${name}" asks for a gateway token, and the brief of station run "${ask.visitId}" carries none for it, so no pod is started`);
 
   return token;
 }

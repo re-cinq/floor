@@ -12,4 +12,6 @@ Rules that are one call of the code must share one function in the table, with t
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
 
+`distribution/` replays what a cluster agent may claim and read, on its cluster's own token and on the service token, through the routes. It plays the agent itself, so nothing here runs `apps/cluster-agent`. `reported-holding.maude` replays what a cluster reports to hold against the in-memory store and the dispatcher. The routes have two check files, `cluster-work.maude` and `cluster-change.maude`, because the model claims a dispatch and a changed agent definition in separate steps, and one claim of the route may answer both.
+
 `security/` replays the git credential a pod trades its visit token for, through the real route and a stand-in provider over HTTP, while the run is cancelled or walks to an end. It leaves out the rules of a failed first visit and of a second node that cannot be opened: only the first visit of the first round holds a token, so no credential is asked for past them. The reader leaves out `startArrived`, `unattendedVisits` and `edgeTaken`, which are about starting and walking runs.

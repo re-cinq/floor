@@ -1,6 +1,7 @@
 export { postHeldBody, runClaimLoop, type ClaimLoopDeps, type EndedVisits } from "./claim-loop.js";
 export type { AgentLauncher, EndedAgent } from "./agent-launcher.js";
 export type { RecipeHolder } from "./recipe-holder.js";
+export { LaunchRefused } from "./launch-refused.js";
 export { createStoppable } from "./stoppable.js";
 export { vendorOf, vendors } from "./vendor.js";
 export { enforceVendorKeys, LaunchersByVendor, launcherNameFor, type LaunchersByVendorOptions } from "./launchers-by-vendor.js";

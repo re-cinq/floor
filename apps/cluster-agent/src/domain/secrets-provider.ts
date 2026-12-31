@@ -1,4 +1,5 @@
 // Where an agent's own secrets come from. A provider makes the secrets one visit's definition names readable by its pod and answers where each is: a key of a Kubernetes Secret in the agents' namespace, which the kubelet reads when the pod starts. It never answers a value, so none passes through the Agent, the recipe or a log. See README.md, "Where an agent's secrets come from".
+import { LaunchRefused } from "@floor/agent-runner";
 import type { SecretRef } from "@re-cinq/floor-contracts";
 
 /** A secret of the agent as the subsystem reads it: `secret` names the Secret holding the key `ref`, which the subsystem's contract gains with the release that honours it. */
@@ -21,7 +22,7 @@ export interface SecretsProvider {
 export const kubernetesSecretsProvider: SecretsProvider = {
   provide({ visitId, repositorySecret, secrets }) {
     if (secrets.length === 0) return Promise.resolve([]);
-    if (!repositorySecret) return Promise.reject(new Error(`station run "${visitId}" names the secret "${secrets[0]!.name}", and its brief names no Secret of a repository to read it from`));
+    if (!repositorySecret) return Promise.reject(new LaunchRefused(`station run "${visitId}" names the secret "${secrets[0]!.name}", and its brief names no Secret of a repository to read it from`));
 
     return Promise.resolve(secrets.map(({ name, ref }) => ({ name, ref, secret: repositorySecret })));
   },
