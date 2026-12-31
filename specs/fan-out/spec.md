@@ -28,8 +28,8 @@ A fan-out runs one node of an assembly line once for each entry of a list that a
 - The outcome is decided when all the branches have reported, so a branch that failed does not cancel the others.
 - Of several branches that report together, the last to commit sees them all, and the node after the body is launched once.
 - An empty list runs no branch, and the walk goes on as if the body reported `success`.
-- The branches of one fan-out count as one visit of the body toward the 200 visits that a run may make with no person acting.
-- A pass over an empty list takes an iteration of the body, so the next fan-out to the body gets the iteration after it.
+- The branches of one fan-out, and a pass over an empty list, count as one visit of the body toward the 200 visits that a run may make with no person acting.
+- A pass over an empty list takes the iteration of the body that a visit there would have had, so the next fan-out to the body gets the iteration after it.
 
 ## Collecting
 

@@ -234,7 +234,7 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 ## Fan-out and join
 
-**A fan-out region folds into one visit of its body.** The walk kernel keeps one cursor, and a run can now have several visits of one node open at once. The kernel does not teach every rule about branches. It folds a finished region's branch visits into a single visit of the body, `success` or `failed`, and replays as before, so routing, the join edge and `iteration_max` are unchanged. Only the new `launch-many` step knows about branches. It starts every branch at once, and starts the ones a crash left unstarted.
+**A fan-out region folds into one visit of its body.** The walk kernel keeps one cursor, and a run can now have several visits of one node open at once. The kernel does not teach every rule about branches. It folds a finished region's branch visits into a single visit of the body, `success` or `failed`, and replays as before, so routing, the join edge, `iteration_max` and the ceiling of 200 visits treat it as one. The ceiling counted every branch until 2026-12-31, so a list of 199 entries ended its run as `error` after all its work was done (#479). A pass over an empty list is one visit too, and takes the iteration the walk carried to the body: numbered by a rule of its own, it halted a run whose earlier node had been retried (#480). Only the new `launch-many` step knows about branches. It starts every branch at once, and starts the ones a crash left unstarted.
 
 **The list is a value; branch results are values or files.** A source's list rides in its report like any produced value, so the store needs no new channel to count branches, and a body reaches heavy content through the bag by entry. A join collects what the branches produced in branch order: a value as it is, a file as its text, read from the blob store when the join opens. An agent branch hands back a file far more easily than a value, which has to ride inside its one-line result marker.
 
@@ -247,7 +247,7 @@ A flag on the station was chosen over failing every silent agent, because a prom
 - A start by hand of a fan-out body opens an ordinary visit and restarts the walk there.
 - An outside event that answers a waiting node answers one open visit of a node, not a chosen branch.
 - The live feed shows branches as visits of one node.
-- There is no cap on the length of a list.
+- There is no cap on the length of a list. Its branches count as one visit toward the ceiling of 200, so a machine loop through a fan-out can make 200 rounds of any width.
 - Every report takes the run's lock, fan-out or not. That is one extra round trip a report, which a check on the line's nodes would save.
 - The lock key is a 32-bit hash of the run id, so two runs can share one, which only makes them wait for each other.
 

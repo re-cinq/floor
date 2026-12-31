@@ -1,47 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  getNextTransition,
-  type NodeVisit,
-  type WalkGraph,
-} from "./transition.js";
-
-const fanLine: WalkGraph = {
-  name: "fan",
-  entry: "sections",
-  exit: "done",
-  fail: "failed",
-  fans: [{ source: "sections", body: "write" }],
-  edges: [
-    { from: "sections", to: "write", on: "success" },
-    { from: "write", to: "assemble", on: "success" },
-    { from: "write", to: "failed", on: "failed" },
-    { from: "assemble", to: "done", on: "success" },
-    {
-      from: "assemble",
-      to: "sections",
-      on: "changes_requested",
-      iterationMax: 2,
-    },
-  ],
-};
-
-const source = (branches: number, iteration = 1): NodeVisit => ({
-  nodeId: "sections",
-  iteration,
-  outcome: "success",
-  branches,
-});
-
-const branch = (
-  index: number,
-  outcome: string | null,
-  iteration = 1,
-): NodeVisit => ({
-  nodeId: "write",
-  iteration,
-  branch: index,
-  outcome,
-});
+import { getNextTransition } from "./transition.js";
+import { branch, fanLine, source } from "./transition.fixtures.js";
 
 describe("getNextTransition across a fan-out", () => {
   it("launches every branch at once, numbered, after the source reports its items", () => {
