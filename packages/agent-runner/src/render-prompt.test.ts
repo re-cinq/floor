@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { renderPrompt } from "./render-prompt.js";
 
 describe("renderPrompt", () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates specs/placeholders/spec.md#5
   it.each<{ template: string; parameters: Record<string, string>; rendered: string }>([
     { template: "Fix {ticket}.", parameters: { ticket: "ENG-1" }, rendered: "Fix ENG-1." },
     { template: "Repo {repo} branch {repo}", parameters: { repo: "main" }, rendered: "Repo main branch main" },
@@ -15,7 +17,6 @@ describe("renderPrompt", () => {
     { template: "Not {toString}", parameters: {}, rendered: "Not {toString}" },
     { template: "${run_id}", parameters: { run_id: "r1" }, rendered: "${run_id}" },
     { template: "{run_id} ${run_id}", parameters: { run_id: "r1" }, rendered: "r1 ${run_id}" },
-    // lore:validates specs/placeholders/spec.md#5
   ])("renders $template with $parameters as $rendered", ({ template, parameters, rendered }) => {
     expect(renderPrompt(template, parameters)).toEqual(rendered);
   });
