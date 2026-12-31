@@ -86,7 +86,11 @@ async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolki
 
   if (guarded) return forbidden(toolkit, guarded);
 
-  return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit: limitOf(query.limit) });
+  const limit = limitOf(query.limit);
+
+  if (limit === undefined) return badRequest(toolkit, `invalid limit "${query.limit}"`);
+
+  return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit });
 }
 
 function sinceOf(value: string | undefined): number | undefined {
@@ -95,10 +99,12 @@ function sinceOf(value: string | undefined): number | undefined {
   return parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function limitOf(value: string | undefined): number {
-  const parsed = value ? Number(value) : DEFAULT_LIMIT;
+/** The page size asked for, or undefined when `limit` is given and is not a whole number above 0. */
+function limitOf(value: string | undefined): number | undefined {
+  if (value === undefined) return DEFAULT_LIMIT;
+  const parsed = Number(value);
 
-  return Number.isFinite(parsed) ? Math.min(parsed, MAX_LIMIT) : DEFAULT_LIMIT;
+  return Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, MAX_LIMIT) : undefined;
 }
 
 function matches(visit: { nodeId: string; report: unknown }, query: Record<string, string | undefined>): boolean {

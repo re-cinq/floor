@@ -242,6 +242,16 @@ describe("GET /station-runs/{id}/records", () => {
     });
   });
 
+  it("answers 400 for a limit that is not a whole number above 0", async () => {
+    const visitId = await openVisit();
+
+    const statuses = await Promise.all(
+      ["0", "-1", "2.5", "abc"].map(async (limit) => (await getRecords(visitId, `?kind=log&limit=${limit}`)).statusCode),
+    );
+
+    expect(statuses).toEqual([400, 400, 400, 400]);
+  });
+
   it("gets 403 when a visit token reads another visit's records", async () => {
     const visitId = await openVisit();
 

@@ -19,7 +19,7 @@ The red bar is CI's to show (this pod cannot run cross-package tests without a w
 
 ## Facets
 
-- [ ] In `apps/api/src/routes/station-runs.ts`, validate `query.limit` in `listRecords`/`limitOf` so any provided value that is not a positive integer answers 400 via `badRequest(toolkit, ...)` before calling `deps.records.list`, keeping default 50 and cap 200
+- [x] In `apps/api/src/routes/station-runs.ts`, validate `query.limit` in `listRecords`/`limitOf` so any provided value that is not a positive integer answers 400 via `badRequest(toolkit, ...)` before calling `deps.records.list`, keeping default 50 and cap 200
 - [ ] In `packages/store/src/records.ts` (`RecordsStore.list`) and `packages/store/src/memory-records.ts` (`MemoryRecordTrail.list`), guard `nextCursor` so an empty page (`records.length === 0`) returns `null` instead of indexing `records.at(-1)!`
 
 ## Out of scope
