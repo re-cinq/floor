@@ -10,6 +10,8 @@ Rules that are one call of the code must share one function in the table, with t
 
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
+`ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
 `station-contract/` replays which outcomes a report posted to `POST /events` may carry, and `dispatch/listed*` how the sink reads the outcome from an agent's result, both on one open visit under the floor's routes and loop (`walked-run.ts`). The table of `listed` builds the text of the agent's result from the markers of the rule's `agentResult`. Neither tries forbidden calls: their models forbid calls only to keep their worlds small (one refusal or repeat in a world, a throw at the inspector alone, one result of an agent, APPROVED after CHANGES_REQUESTED only where that outcome is listed), and the floor takes those calls. Both readers leave out `startArrived`, which only keeps a run from being started; the reader of `listed` also leaves out `agentResource`, which is the cluster's, and `runEvent` and `visitAbort`, which tell others of a cancel and say nothing of an outcome.
 
 A put of a station with `outcomes: []` (`station-contract:D2`) has no replay: the model only says the status the put answers, and `testModel` replays rules and operators, not sayings. `apps/api/src/routes/station-outcomes.test.ts` holds it. `station-contract:P7`, that the store's own reports are not checked, is a scenario with no rule, so nothing of it is replayed either.

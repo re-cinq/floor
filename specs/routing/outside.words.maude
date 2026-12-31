@@ -14,7 +14,7 @@ mod ROUTING-OUTSIDE-WORDS is
   eq say(routingHandRedelivered(CALL)) =
     "The start by hand that opened " + visitCalled(CALL) + " was delivered again." .
   eq say(routingHandRefused(RUN, STATION)) = "The store refuses to open " + called(STATION) +
-    " for the start by hand, and the dispatcher fails the " + called(RUN) + "." .
+    " for the start by hand, and leaves the " + called(RUN) + " as it was." .
   eq say(routingVisitAlreadyOpen(CALL)) = "A start is refused as VisitAlreadyOpen and its event is dead-lettered." .
   eq say(routingRefusedOnFinished(RUN)) =
     "A start that names an iteration is refused on the finished " + called(RUN) + "." .
