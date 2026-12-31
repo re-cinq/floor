@@ -9,21 +9,18 @@ mod LIVE-CLOSING is
   ops LiveMishap.floorStops LiveMishap.readFails LiveMishap.listenFails : -> LiveMishap [ctor] .
   *** bookkeeping: a mishap that may still happen, once
   op liveMishapLeft : LiveMishap -> Fact [ctor] .
-  *** bookkeeping: a viewer that reads slower than its run writes, one that will not answer the next ping, and
-  *** one the floor dropped though the database answered again
-  ops liveSlow liveSilent liveUnheard : Viewer -> Fact [ctor] .
+  *** bookkeeping: a viewer that reads slower than its run writes, and one that will not answer the next ping
+  ops liveSlow liveSilent : Viewer -> Fact [ctor] .
   *** bookkeeping: the sweeper may still fail a visit that a cancel left open
   op liveLateReportLeft : -> Fact [ctor] .
 
-  vars VIEWER : Viewer .
+  vars VIEWER NEXT : Viewer .
   vars STANDING : LiveStanding .
   vars RUN : Run .
   vars LINE : Line .
   vars CALL : Visit .
   vars CURSOR NUMBER EARLIER CODE : Nat .
   vars SOUP : Soup .
-
-  eq liveUnheard(VIEWER) liveUnheard(VIEWER) = liveUnheard(VIEWER) .
 
   *** the journal of the run holds a settling under a number up to that one
   op liveSettledBy : Run Nat Soup -> Bool .
@@ -107,14 +104,12 @@ mod LIVE-CLOSING is
     if NUMBER == CURSOR .
   eq holds("live:C10", SOUP) = true [owise] .
 
-  *** the listener keeps the promise of its first try, so a try that failed fails every viewer after it
+  *** a try that failed is forgotten, so it costs only the viewer that asked for it
   *** @stmt C11 @8963e68c a viewer whose feed cannot listen is dropped, and the next is served once the floor listens
   rl [live-feed-cannot-listen] :
     { liveMishapLeft(LiveMishap.listenFails) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
-    { liveListenStuck liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP } .
-  rl [live-stuck-listener-drops-viewer] :
-    { liveListenStuck liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
-    { liveListenStuck liveUnheard(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP } .
-  eq holds("live:C11", liveUnheard(VIEWER) SOUP) = false .
+    { liveListenFailed liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP } .
+  eq holds("live:C11", liveListenFailed liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped)
+      liveSocket(NEXT, RUN, NUMBER, LiveStanding.dropped) SOUP) = false .
   eq holds("live:C11", SOUP) = true [owise] .
 endm
