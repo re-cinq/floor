@@ -14,7 +14,7 @@
 
 ## Facets
 
-- [ ] Update `renderPrompt` in `packages/agent-runner/src/render-prompt.ts` to skip a `{name}` match immediately preceded by `$`, returning the matched token unchanged
+- [x] Update `renderPrompt` in `packages/agent-runner/src/render-prompt.ts` to skip a `{name}` match immediately preceded by `$`, returning the matched token unchanged
 - [ ] Run `packages/agent-runner/src/render-prompt.acceptance.test.ts` and `packages/agent-runner/src/render-prompt.test.ts` (and `packages/agent-runner` / `packages/studio` tests after building `@re-cinq/floor-assembly-lines` and `@floor/agent-runner` in CI/dev) to verify green
 
 ## Out of scope

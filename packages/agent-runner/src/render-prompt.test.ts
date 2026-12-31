@@ -13,6 +13,9 @@ describe("renderPrompt", () => {
     { template: "empty {} braces", parameters: { other: "value" }, rendered: "empty {} braces" },
     { template: "Read {plan.notes_path-1}", parameters: { "plan.notes_path-1": "/workspace/notes.md" }, rendered: "Read /workspace/notes.md" },
     { template: "Not {toString}", parameters: {}, rendered: "Not {toString}" },
+    { template: "${run_id}", parameters: { run_id: "r1" }, rendered: "${run_id}" },
+    { template: "{run_id} ${run_id}", parameters: { run_id: "r1" }, rendered: "r1 ${run_id}" },
+    // lore:validates specs/placeholders/spec.md#5
   ])("renders $template with $parameters as $rendered", ({ template, parameters, rendered }) => {
     expect(renderPrompt(template, parameters)).toEqual(rendered);
   });
