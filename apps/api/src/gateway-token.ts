@@ -4,7 +4,7 @@ import { Refusal, enforce } from "@floor/store";
 import type { SigningKey } from "./gateway-keys.js";
 
 const MS_PER_SECOND = 1000;
-const LONGEST_LIFE_SECONDS = 86_400;
+export const LONGEST_LIFE_SECONDS = 86_400;
 const REPO_PARTS = 3;
 
 export interface GatewayTokenAsk {
