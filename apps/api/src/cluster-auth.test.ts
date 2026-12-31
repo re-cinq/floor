@@ -6,9 +6,9 @@ import { CLUSTERS_TOO, registerAuth } from "./auth.js";
 const TOKEN = "cluster-secret";
 const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
 
-type ByTokenHash = (hash: string) => Promise<{ id: string; tags: string[] } | null>;
+type ByTokenHash = (hash: string) => Promise<{ id: string; tags: string[]; registrableTags: string[] } | null>;
 
-const storedCluster: ByTokenHash = async (hash) => (hash === hashOf(TOKEN) ? { id: "east", tags: ["kind:agent"] } : null);
+const storedCluster: ByTokenHash = async (hash) => (hash === hashOf(TOKEN) ? { id: "east", tags: ["kind:agent"], registrableTags: ["kind:agent"] } : null);
 
 async function serverWithCluster(byTokenHash: ByTokenHash = storedCluster, reached: string[] = []): Promise<Hapi.Server> {
   const server = Hapi.server();

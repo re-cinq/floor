@@ -129,7 +129,7 @@ describeOnEachStore("ClusterStore.create", (harness) => {
   it("finds the cluster a token hash names, with the tags it was created with", async () => {
     await harness.clusters().create("east", ["kind:agent"], "hash-east");
 
-    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"] });
+    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"], registrableTags: ["kind:agent"] });
   });
 
   it("finds nobody for a hash no cluster holds", async () => {
@@ -142,7 +142,7 @@ describeOnEachStore("ClusterStore.create", (harness) => {
     await harness.clusters().create("east", ["kind:agent"], "hash-east");
     await harness.clusters().register("east", ["kind:agent"]);
 
-    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"] });
+    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"], registrableTags: ["kind:agent"] });
   });
 }, needs);
 

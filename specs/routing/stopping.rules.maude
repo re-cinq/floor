@@ -12,8 +12,10 @@ mod ROUTING-STOPPING-RULES is
     { routingReportQueued(CALL) visit(CALL, VisitState.open) SOUP }
     if routingWorked(stationOf(CALL)) /\ working(runOf(CALL), SOUP) .
 
+  *** a report on a visit of a run that was stopped closes the visit and moves nothing, as runs:E10 says
   rl [routing-loop-writes-queued-report] : { routingReportQueued(CALL) visit(CALL, VisitState.open) SOUP } =>
-    { reported(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP) } .
+    { if working(runOf(CALL), SOUP) then reported(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP)
+      else visitCloses(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP) fi } .
 
   rl [routing-loop-handles-run-event] : { routingExtraLeft routingRunEventWaits(RUN, ABOUT) SOUP } =>
     { routingRunEventHandled(RUN, ABOUT) SOUP } .

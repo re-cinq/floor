@@ -1,10 +1,10 @@
 // The mutations and list query behind the store; the report, settle and reopen writes lock their row, decide in run-settling.ts / visit-report.ts, then save.
 
-import { canonicalItems, canonicalRepo, canonicalRepoOrNull, repoLineId } from "./repo-name.js";
+import { canonicalRepo, canonicalRepoOrNull, repoLineId } from "./repo-name.js";
 import type { PoolClient } from "pg";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import { decodeRunCursor, type RunPosition } from "./run-cursor.js";
-import { addCondition, addRepoCondition, toRun, toVisit, type Queryable, type StationRunRow } from "./rows.js";
+import { addCondition, addRepoCondition, addSubjectCondition, toRun, toVisit, type Queryable, type StationRunRow } from "./rows.js";
 import type { Run, Visit } from "./types.js";
 import { reopened, settled, type SettleInput } from "./run-settling.js";
 import { applyReport, type ReportWrite } from "./visit-report.js";
@@ -24,7 +24,7 @@ export async function insertRun(
      values (gen_random_uuid(), $1, $2, $3, $4, $5::jsonb, $6, $7)
      on conflict (repo, subject_key) where subject_key is not null and finished_at is null do nothing
      returning *`,
-    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(canonicalItems(input.startItems)), input.schedule ?? null, createdAt],
+    [input.lineId, lineHash, canonicalRepoOrNull(input.repo), subjectKey, JSON.stringify(input.startItems), input.schedule ?? null, createdAt],
   );
 
   return rows[0] ? toRun(rows[0]) : null;
@@ -41,10 +41,12 @@ export async function runStartOf(client: Queryable, runId: string): Promise<RunS
 }
 
 export async function openRunBySubject(client: Queryable, repo: string | null, subjectKey: string): Promise<Run | null> {
-  const { rows } = await client.query(
-    `select * from assembly_runs where repo is not distinct from $1 and subject_key = $2 and finished_at is null`,
-    [canonicalRepoOrNull(repo), subjectKey],
-  );
+  const conditions = ["repo is not distinct from $1", "finished_at is null"];
+  const values: unknown[] = [canonicalRepoOrNull(repo)];
+
+  addSubjectCondition(conditions, values, subjectKey);
+  values.push(subjectKey);
+  const { rows } = await client.query(`select * from assembly_runs where ${conditions.join(" and ")} order by subject_key = $${values.length} desc limit 1`, values);
 
   return rows[0] ? toRun(rows[0]) : null;
 }
@@ -175,7 +177,7 @@ export function listQuery(filter: RunFilter, page: Page): { text: string; values
 
   addCondition(conditions, values, "line_id = $%", filter.lineId);
   addRepoCondition(conditions, values, "repo", filter.repo);
-  addCondition(conditions, values, "subject_key = $%", filter.subjectKey);
+  addSubjectCondition(conditions, values, filter.subjectKey);
   addCondition(conditions, values, "created_at >= $%", filter.since);
   if (filter.open !== undefined) conditions.push(filter.open ? "finished_at is null" : "finished_at is not null");
   if (page.cursor) conditions.push(afterCursor(values, decodeRunCursor(page.cursor)));
@@ -208,13 +210,16 @@ export interface OpenVisitsToClose {
 }
 
 /** A start from outside closes the run's open visits first, so the kernel's replay never sees a node left open behind the one a person just started. No walk advance: the visit opened next is what moves the run. */
-export async function closeOpenVisits(client: PoolClient, closing: OpenVisitsToClose): Promise<void> {
-  await client.query(
+export async function closeOpenVisits(client: PoolClient, closing: OpenVisitsToClose): Promise<Visit[]> {
+  const { rows } = await client.query(
     `update station_runs set report = '{"outcome":"cancelled"}'::jsonb, finished_at = $2
      where assembly_run_id = $1 and report is null
-       and (not $3 or station_hash in (select hash from definitions where kind = 'station' and body->>'kind' = 'human'))`,
+       and (not $3 or station_hash in (select hash from definitions where kind = 'station' and body->>'kind' = 'human'))
+     returning *`,
     [closing.runId, closing.now, closing.humanOnly],
   );
+
+  return rows.map(toVisit);
 }
 
 /** Every open visit whose deadline has passed; a human visit's deadline is null, so it never matches. */

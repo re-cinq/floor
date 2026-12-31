@@ -1,6 +1,6 @@
 // What a visit's report sets off beyond the visit itself: letting its worker go, raising a missing cost, pausing the queue when a provider is out of credit.
 
-import { enforce } from "@re-cinq/floor-assembly-lines";
+import { abortKey, enforce } from "@re-cinq/floor-assembly-lines";
 import type { EventQueue } from "./events.js";
 import { CREDIT_PAUSE_MS, isProviderOutOfCredit } from "./provider-credit.js";
 import type { RecordTrail } from "./records.js";
@@ -18,7 +18,7 @@ export interface ReportEffects {
 
 export async function runReportEffects(effects: ReportEffects): Promise<void> {
   await releaseWorker(effects);
-  await noteMissingCost(effects);
+  await noteMissingCost({ ...effects, visits: [effects.visit] });
   await pauseAgentDispatchesWhenOutOfCredit(effects);
 }
 
@@ -29,21 +29,38 @@ async function pauseAgentDispatchesWhenOutOfCredit({ events, visit, report, now 
   await events.deferPendingAgentDispatches(new Date(now.getTime() + CREDIT_PAUSE_MS));
 }
 
+export interface EndedVisits extends Pick<ReportEffects, "events" | "records" | "runById"> {
+  /** Visits of one run. */
+  visits: Visit[];
+}
+
 // docs/assembly_run_storage.md, "Costs": an agent visit that ends with nothing priced is an anomaly, never a failure of the visit. Deduplicated, so a replayed report raises it once.
-async function noteMissingCost({ events, records, visit, runById }: ReportEffects): Promise<void> {
-  if (!visit.agentDefinitionHash) return;
-  if (await records.pricedCallExists(visit.id)) return;
+export async function noteMissingCost({ events, records, visits, runById }: EndedVisits): Promise<void> {
+  const unpriced = await unpricedAgentVisits(records, visits);
 
-  const run = await runById(visit.runId);
+  if (unpriced.length === 0) return;
 
-  enforce(run, `no run "${visit.runId}"`);
+  const run = await runById(unpriced[0]!.runId);
 
-  await events.enqueue({
-    name: "internal.cost.missing",
-    payload: { ...aboutRun(run), visitId: visit.id, nodeId: visit.nodeId },
-    dedupeKey: `internal.cost.missing:${visit.id}`,
-    runId: visit.runId,
-  });
+  enforce(run, `no run "${unpriced[0]!.runId}"`);
+
+  for (const visit of unpriced) {
+    await events.enqueue({
+      name: "internal.cost.missing",
+      payload: { ...aboutRun(run), visitId: visit.id, nodeId: visit.nodeId },
+      dedupeKey: `internal.cost.missing:${visit.id}`,
+      runId: visit.runId,
+    });
+  }
+}
+
+async function unpricedAgentVisits(records: RecordTrail, visits: Visit[]): Promise<Visit[]> {
+  const agentVisits = visits.filter((visit) => visit.agentDefinitionHash);
+
+  if (agentVisits.length === 0) return [];
+  const priced = await records.pricedVisitIds(agentVisits.map((visit) => visit.id));
+
+  return agentVisits.filter((visit) => !priced.has(visit.id));
 }
 
 // A worker that claimed the dispatch holds something for this visit (a pod, a secret); the visit being done, it is told to let go. Deduplicated, so a replayed report tells it once.
@@ -55,7 +72,7 @@ async function releaseWorker({ events, visit }: ReportEffects): Promise<void> {
   await events.enqueue({
     name: "station_run.abort",
     payload: { visitId: visit.id },
-    dedupeKey: `station_run.abort:${visit.id}`,
+    dedupeKey: abortKey(visit.id),
     tags,
     runId: visit.runId,
   });

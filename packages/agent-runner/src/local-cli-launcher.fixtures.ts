@@ -21,6 +21,8 @@ export interface FakeCli {
   exitCode?: number;
   lingerMs?: number;
   savesPid?: boolean;
+  /** A file every start appends its pid to, so that two CLIs in one folder are told apart. */
+  startsLog?: string;
   savesStdin?: boolean;
   printsWhatItSaw?: boolean;
   writes?: Record<string, string>;
@@ -260,6 +262,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const config = ${JSON.stringify(config)};
 if (config.savesPid) fs.writeFileSync("pid", String(process.pid));
+if (config.startsLog) fs.appendFileSync(config.startsLog, process.pid + "\\n");
 const stdin = config.savesStdin || config.printsWhatItSaw ? fs.readFileSync(0, "utf8") : "";
 if (config.savesStdin) fs.writeFileSync("stdin.txt", stdin);
 const files = Object.fromEntries(config.reads.map((file) => [file, fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null]));

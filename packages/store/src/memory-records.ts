@@ -88,6 +88,12 @@ export class MemoryRecordTrail implements RecordTrail {
     return this.trailOf(visitId, "llm_call").some(({ body }) => statesCost(body));
   }
 
+  async pricedVisitIds(visitIds: string[]): Promise<Set<string>> {
+    const priced = await Promise.all(visitIds.map(async (visitId) => ((await this.pricedCallExists(visitId)) ? [visitId] : [])));
+
+    return new Set(priced.flat());
+  }
+
   /** The stored trail of a visit's kind, empty when nothing was appended; reads never write state. Not copies, so never hand them out. */
   private trailOf(visitId: string, kind: RecordKind): StationRunRecord[] {
     return this.deps.state.trails.get(trailKey(visitId, kind)) ?? [];

@@ -9,7 +9,7 @@ const HTTP_CONFLICT = 409;
 export interface EnqueueEvent {
   name: string;
   payload: Record<string, unknown>;
-  /** The same key twice is the same event: a redelivered webhook enqueues once. */
+  /** The same key twice is the same event: a redelivered webhook enqueues once. One that begins with `schedule:`, `station_run.` or `internal.` is refused. */
   dedupeKey?: string;
   availableAt?: Date;
   runId?: string;
