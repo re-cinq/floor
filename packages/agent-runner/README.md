@@ -38,7 +38,8 @@ A loop without a holder never sweeps, and fails a definition change with "this c
 - Each JSON line the CLI prints goes to the visit's sink with the visit's own token, in order. Other lines are skipped.
 - When the CLI ends, every produced file it wrote is uploaded and posted as the supervisor's file event (`produced.<name>`), whatever the exit code. A produce taken `from: "output"` is left to the sink, and one whose path leaves the visit folder is never read. Each file goes on its own: a refused upload or file event skips only that file. Then the supervisor's lifecycle event follows: succeeded on exit 0, failed with the exit code, or failed with the reason the CLI could not start.
 - If the floor refuses that last event, `ended()` lists the visit so the claim loop fails it. The visit's abort forgets it.
-- `abort` stops the CLI and posts nothing more for that visit.
+- `abort` stops the CLI and posts nothing more for that visit. An abort that comes while the launch is still preparing starts no CLI.
+- A dispatch delivered again for a visit whose launch is preparing or whose CLI runs starts nothing, places nothing and posts nothing. It waits for the preparation, so it is acked with the first and fails with it. Once the end event is posted, a new delivery starts a CLI as the first did, replacing the links its git needs left.
 - `stop` does that for every CLI still running and resolves once each has exited. Nothing is left in `ended()`. It is the local launcher's own, not part of `AgentLauncher`.
 
 `launchers-by-vendor.ts` is an `AgentLauncher` that registers one launcher per vendor (`byVendor`) and a `fallback` for every other model. A visit is launched, and later aborted, on its model's launcher. Each launcher carries its own `name`, such as "on this machine" or "in a Kubernetes pod", which `nameFor(model)` gives.

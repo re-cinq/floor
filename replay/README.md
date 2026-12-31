@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`dispatch/local.maude` runs the real claim loop and `LocalCliLauncher` with a fake CLI, and counts the CLIs alive. A cancel has no step: the floor drops a dispatch that was failed back, which the model leaves on the queue, so each cancelled run is a start of its own. After `stop`, and after a first command, the floor is not lost again: the model has no rule for it. A model with no local command is refused above this launcher, and the stale claim has no step. `read` leaves out `startArrived`, `runEvent`, `routingClaimedOpen` and `staleClaim`.
