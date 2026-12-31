@@ -14,7 +14,7 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 - A dedupe key stays with its event whatever becomes of it, so a post that repeats the key of an acked, a dead or a dropped event is answered with that event and enqueues nothing.
 - `GET /events` lists the events oldest first, 50 to a page unless `limit` says otherwise and never more than 200, and it answers a `nextCursor`, to hand back as `since`, only when the page is full.
 - `GET /events/{id}` answers the one event with its claim, its attempts, its last error and the times it was acked, died or was dropped, and it answers 404 for an id the floor does not have.
-- An event posted with a `runId` belongs to that run: a cancel of the run drops it while nobody has claimed it, unless it is a report, and it is deleted with the run's other events.
+- An event posted with a `runId` belongs to that run: a cancel of the run drops it while nobody has claimed it, unless it is a report, and it is deleted with the run's other events. ([validated by writes a queued success report on its visit, leaving the run cancelled and retrospective unstarted](../../packages/store/src/events-cancel.test.ts#L75))
 
 ## Reports posted as events
 
