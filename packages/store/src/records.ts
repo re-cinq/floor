@@ -44,6 +44,8 @@ export interface RecordTrail {
   latestForVisits(visitIds: string[], kind: RecordKind): Promise<Map<string, StationRunRecord>>;
   list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage>;
   pricedCallExists(visitId: string): Promise<boolean>;
+  /** Which of these visits pricedCallExists holds for. */
+  pricedVisitIds(visitIds: string[]): Promise<Set<string>>;
 }
 
 export class RecordsStore implements RecordTrail {
@@ -101,14 +103,19 @@ export class RecordsStore implements RecordTrail {
 
   /** Whether this visit counted a model call that says what it cost: what makes its cost present rather than missing (docs/assembly_run_storage.md, "Costs"). The same reading as `CostsStore.summary`'s own missing-cost count, so the two never disagree. */
   async pricedCallExists(visitId: string): Promise<boolean> {
+    const priced = await this.pricedVisitIds([visitId]);
+
+    return priced.has(visitId);
+  }
+
+  async pricedVisitIds(visitIds: string[]): Promise<Set<string>> {
     const { rows } = await this.connection.query(
-      `select 1 from station_run_records
-       where station_run_id = $1 and kind = 'llm_call' and body->>'costUsd' is not null
-       limit 1`,
-      [visitId],
+      `select distinct station_run_id as "visitId" from station_run_records
+       where station_run_id = any($1::uuid[]) and kind = 'llm_call' and body->>'costUsd' is not null`,
+      [visitIds],
     );
 
-    return rows.length > 0;
+    return new Set(rows.map((row: { visitId: string }) => row.visitId));
   }
 }
 

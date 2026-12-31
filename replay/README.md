@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`costs/missing.maude` replays the missing cost of a visit and its price against the run, record and cost stores. Its run is cancelled from the start with its agent visit open: the floor numbers the visits of the second station after the round of the first, which the model does not, so no walk past a report of the first station fires, and a report on that visit comes through `report-arrives-on-settled-run`. A priced call is said as often as the cost of the run counts its dollar, so a visit counted twice for a twin station is seen, on Postgres. The reader leaves out `unattendedVisits`, which no store keeps.
