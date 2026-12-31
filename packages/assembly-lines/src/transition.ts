@@ -112,16 +112,15 @@ export function getNextTransition(
     return relaunch;
   }
 
-  const folded = foldFans(assemblyLine, visits);
-  const blocked = replayBlocked(assemblyLine, { visits, folded }, maxNodes);
-
-  if (blocked) {
-    return blocked;
+  // An unfinished visit means the answer is not knowable yet rather than wrong.
+  if (visits.some((visit) => visit.outcome === null)) {
+    return { kind: "await" };
   }
 
+  const folded = foldFans(assemblyLine, visits);
   const { state, failure } = replayFromLastHandRun(assemblyLine, folded);
 
-  return failure ?? stepFrom(assemblyLine, { visits, folded, state });
+  return failure ?? stepFrom(assemblyLine, { visits, folded, state }, maxNodes);
 }
 
 interface Replayed {
@@ -131,34 +130,36 @@ interface Replayed {
   state: WalkState;
 }
 
-function stepFrom(assemblyLine: WalkGraph, { visits, folded, state }: Replayed): Transition {
+function stepFrom(assemblyLine: WalkGraph, replayed: Replayed, maxNodes: number): Transition {
+  const { visits, folded, state } = replayed;
+
   // A visit is always on record here: only a visit's outcome can carry the walk onto fail, which validation refuses as the entry.
   if (state.currentId === assemblyLine.fail) {
     return deliberateFailure(assemblyLine, folded.at(-1));
   }
 
-  return state.currentId === assemblyLine.exit ? { kind: "finish" } : launchOf(assemblyLine, visits, state);
+  if (state.currentId === assemblyLine.exit) {
+    return { kind: "finish" };
+  }
+
+  return ceilingHalt(assemblyLine, folded, maxNodes) ?? launchOf(assemblyLine, visits, state);
 }
 
-// Why the replay cannot produce a next step. An unfinished visit means the answer is not knowable yet rather than wrong; the node ceiling means the definition is cycling and the walk would never reach exit.
-function replayBlocked(
+// Judged only when the walk would open another visit: the node ceiling means the definition is cycling and the walk would never reach exit.
+function ceilingHalt(
   assemblyLine: WalkGraph,
-  { visits, folded }: Pick<Replayed, "visits" | "folded">,
+  folded: readonly NodeVisit[],
   maxNodes: number,
 ): Transition | null {
-  if (visits.some((visit) => visit.outcome === null)) {
-    return { kind: "await" };
+  if (unattendedVisits(assemblyLine, folded) < maxNodes) {
+    return null;
   }
 
-  if (unattendedVisits(assemblyLine, folded) >= maxNodes) {
-    return {
-      kind: "halt",
-      outcome: "error",
-      reason: `AssemblyLine ${assemblyLine.name}: maxNodes (${maxNodes}) reached without hitting exit or a person acting`,
-    };
-  }
-
-  return null;
+  return {
+    kind: "halt",
+    outcome: "error",
+    reason: `AssemblyLine ${assemblyLine.name}: maxNodes (${maxNodes}) reached without hitting exit or a person acting`,
+  };
 }
 
 // The ceiling guards a MACHINE loop that never ends, so it counts only the visits since a person last acted — the same exemption a human-gated back-edge gets from iterationMax.
