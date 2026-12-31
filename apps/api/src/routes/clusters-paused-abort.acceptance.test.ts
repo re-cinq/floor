@@ -79,4 +79,14 @@ describe("POST /events/claim, by paused cluster east", () => {
       recorded: [],
     });
   });
+
+  it("gives the waiting dispatch to a claim on the service token that names no cluster", async () => {
+    await clusterHeaders("east");
+    await putPaused({ paused: true });
+    const { visitId } = await openAgentVisit();
+
+    const { events } = await claim(authHeaders());
+
+    expect(events).toEqual([{ name: "station_run.dispatch", visitId }]);
+  });
 });
