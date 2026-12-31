@@ -21,13 +21,18 @@ mod ASSEMBLY-LINES-VERSIONS-STATEMENTS is
     linePut(LineScope.floorWide, LineBody.first, linePut(LineScope.floorWide, LineBody.first, none)) ==
     linePut(LineScope.floorWide, LineBody.first, none) .
 
+  *** @stmt V4 @e6b9cce7 a version never changes once stored, and archiving removes none
   eq promise("assembly-lines:V4") =
     [] (there(lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))) ->
         [] there(lineVersionStored(LineScope.floorWide, hashOf(LineBody.first)))) /\
     [] (there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets))) ->
         [] there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets)))) .
-  eq holds("assembly-lines:V4", lineVersionRewritten(SCOPE, VERSION) SOUP) = false .
-  eq holds("assembly-lines:V4", SOUP) = true [owise] .
+
+  eq scenario("assembly-lines:V9") =
+    linePut(LineScope.floorWide, LineBody.otherDescriptionArg, linePut(LineScope.floorWide, LineBody.first, none)) ==
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.otherDescriptionArg))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.otherDescriptionArg)) .
 
   eq promise("assembly-lines:V5") =
     [] (there(runVersion(Run.one, hashOf(LineBody.first))) ->

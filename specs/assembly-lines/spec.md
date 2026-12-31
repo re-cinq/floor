@@ -12,7 +12,7 @@ An assembly line is a definition: it lists nodes, the edges between them, the ar
 - `GET /assembly-lines` lists the latest version of every assembly line that is not archived, `?name=<id>` narrows the list to that one line, and `GET /assembly-lines/{id}` answers the latest version of one, with its argument schema and its start events, or 404 for a line the floor does not hold or that is archived.
 - `GET /assembly-lines/{id}/versions` answers every version of the assembly line, the archived ones included, newest first by when each was last put, and `GET /assembly-lines/{id}/versions/{hash}` answers that one version.
 - `POST /assembly-lines` under an id the floor already holds stores a new version like a put and answers 201.
-- The hash that names a version leaves out the prose of the line, which is every `description` and `outcomeDescriptions`, and ignores the order of the keys, and it changes when the order of the nodes or of the edges changes.
+- The hash that names a version covers every argument, file, bound need and `when` field of the line, one that its author named `description` included, and ignores the order of the keys, and it changes when the order of the nodes or of the edges changes. ([validated by stores another version of a line when its argument named description turns from a value to a file, keeping the first body](../../packages/store/src/definitions.test.ts#L74), [validated by returns another digest when $content changes](../../packages/assembly-lines/src/definition-hash.test.ts#L268))
 
 ## A repository's own version
 

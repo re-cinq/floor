@@ -137,7 +137,7 @@ Source: `libs/assembly-lines/src/{transition,definition-hash}.ts` in the lore mo
 - A node's outcomes are whatever its station declares, not a fixed three-value union. `NodeVisit.outcome` widens from `StageOutcome` to `string`.
 - There is no failure classification, so every failure spends its edge's iteration budget. lore's out-of-credit gate becomes a queue-side `not_before` push (see the storage doc, "Provider out of credit").
 
-`definitionHash` ports with one change. It takes a plain body where lore took a typed `AssemblyLine`, since this floor content-hashes three kinds of definition (line, station, agent definition), not one.
+`definitionHash` ports with two changes. It takes a plain body where lore took a typed `AssemblyLine`, since this floor content-hashes three kinds of definition (line, station, agent definition), not one. It leaves out `description` and `outcomeDescriptions` only on the body itself and on an entry of a list directly under it, where a station keeps its prose; a key of one of those names any deeper is content ([validated by returns another digest when $content changes](src/definition-hash.test.ts#L268)).
 
 ## Not ported
 

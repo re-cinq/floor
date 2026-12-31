@@ -20,6 +20,7 @@ mod ASSEMBLY-LINES-WORDS is
   eq called(hashOf(BODY)) = lineVersionName(hashOf(BODY)) .
   eq lineVersionName(hashOf(LineBody.first)) = "the first version" .
   eq lineVersionName(hashOf(LineBody.second)) = "the second version" .
+  eq lineVersionName(hashOf(LineBody.otherDescriptionArg)) = "the version with another argument named description" .
   eq lineVersionName(hashOf(LineBody.forWidgets)) = "the version of the widgets repo" .
   eq lineVersionName(VERSION) = "another version" [owise] .
 
@@ -51,11 +52,8 @@ mod ASSEMBLY-LINES-WORDS is
   eq say(lineDraft(SCOPE, BODY)) = "" .
   eq say(lineBringBackLeft(SCOPE)) = "" .
   eq say(linePutAgainLeft(SCOPE)) = "" .
-  eq say(lineProseDraft(SCOPE, BODY)) = "" .
   eq say(lineVersionRetired(SCOPE, VERSION)) =
     "Still archived: " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + "." .
-  eq say(lineVersionRewritten(SCOPE, VERSION)) =
-    "The stored body of " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + " was overwritten." .
   eq say(lineStartOffer(ASK)) = "" .
   eq say(lineOwnPutRefused(REPO)) = "The put of a version for " + called(REPO) + " is refused." .
   eq say(lineArchiveRefused(SCOPE)) = "Archiving " + lineScopeName(SCOPE) + " is refused." .
@@ -79,12 +77,10 @@ mod ASSEMBLY-LINES-WORDS is
   eq act('lines-own-archiving-is-refused) =
     "A service asks to archive the versions of one repository while it has an open run on one." .
   eq act('lines-archived-line-is-put-again) = "A service puts a version of a line that was archived." .
-  eq act('lines-description-key-rewrites-version) =
-    "A service puts the content of a stored version with an argument named description changed." .
   eq act('lines-flawed-line-is-refused) = "A service puts a line that breaks a rule." .
 
   eq claim("assembly-lines:V2") = "the latest version of a line is a version the store holds." .
-  eq claim("assembly-lines:V4") = "a version that is stored stays stored, and its body is never overwritten." .
+  eq claim("assembly-lines:V4") = "a version that is stored stays stored." .
   eq claim("assembly-lines:A7") = "a version that stayed archived is not the latest of a line that was brought back." .
   eq claim("assembly-lines:C17") = "no stored line lacks args or holds a limit that is not above 0, and a line " +
     "with no fail node is not refused." .

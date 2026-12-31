@@ -7,14 +7,12 @@ HOLE agent-pods:C7
 HOLE agent-pods:F4
 HOLE assembly-lines:A2
 HOLE assembly-lines:C7
-HOLE assembly-lines:V4
 HOLE blobs:R3
 HOLE blobs:S3
 HOLE costs:C2
 HOLE costs:G17
 HOLE costs:M4
 HOLE definitions:A2
-HOLE definitions:V1
 HOLE dispatch:A4
 HOLE dispatch:G3
 HOLE dispatch:K3
