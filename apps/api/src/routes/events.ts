@@ -216,7 +216,9 @@ function workerOf(request: Request): string | undefined {
   return typeof header === "string" ? header.trim() : undefined;
 }
 
-// The identity a service token settles as: its claim's, so a former holder's call changes nothing. An event nobody holds is left to any caller; a cluster token is checked by foreignClaim instead.
+const CLUSTER_CLAIMANT_PREFIX = clusterClaimant("");
+
+// The identity a service token settles as: its claim's, so a former holder's call changes nothing. An event a cluster-naming claim holds is settled as that claim, since the settling call need not repeat the cluster; an event nobody holds is left to any caller; a cluster token is checked by foreignClaim instead.
 async function holderOf(deps: Deps, request: Request): Promise<string | undefined> {
   const credentials = request.auth.credentials as Credentials;
 
@@ -226,7 +228,9 @@ async function holderOf(deps: Deps, request: Request): Promise<string | undefine
   if (worker) return worker;
   const event = await deps.events.get(request.params.id as string);
 
-  return event?.claimedBy ? (soleClusterClaimer(request) ?? request.info.remoteAddress) : undefined;
+  if (!event?.claimedBy) return undefined;
+
+  return soleClusterClaimer(request) ?? (event.claimedBy.startsWith(CLUSTER_CLAIMANT_PREFIX) ? event.claimedBy : request.info.remoteAddress);
 }
 
 // A cluster token settles only what its own cluster claimed.
