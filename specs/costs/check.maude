@@ -1,6 +1,13 @@
 *** What the check of the costs spec runs: the kernel, the shared words, the specs, where a search starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
 load ../runs/spec.maude
 load collecting.maude
 load journal.maude

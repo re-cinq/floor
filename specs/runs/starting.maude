@@ -1,0 +1,44 @@
+*** How an assembly run starts: a start on a subject begins a run, or returns the open run that holds the subject.
+*** @spec runs spec.md#Starting
+mod RUNS-STARTING is
+  including RUNS-SETTLING .
+  including FLOOR-STARTING .
+  protecting SERVICE .
+
+  op SubjectKey.one : -> SubjectKey [ctor] .
+
+  *** bookkeeping: a run that has not begun, and a start that waits to be routed; a start of this spec names no repo
+  op idleRun : Run -> Fact [ctor] .
+  op startArrived : SubjectKey -> Fact [ctor] .
+
+  vars RUN OTHER : Run .
+  vars KEY : SubjectKey .
+  vars SOUP : Soup .
+
+  *** @stmt S1 @240be096 a start begins a run and opens a visit at the entry when no open run holds its subject
+  crl [start-arrives-for-subject] : { SOUP } => { startArrived(SubjectKey.one) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+  crl [start-begins-run] : { startArrived(KEY) idleRun(RUN) SOUP } =>
+    { visitOpens(RUN, entryOf(Line.sample), run(RUN, Line.sample, RunState.open) runAbout(RUN, KEY) SOUP) }
+    if not openOnIn(KEY, FloorRepo.none, SOUP) .
+
+  *** @stmt S2 @63860404 a start on a subject an open run holds in that repo returns that run and begins no other
+  crl [start-joins-open-run] : { startArrived(KEY) SOUP } => { SOUP } if openOnIn(KEY, FloorRepo.none, SOUP) .
+  op floorRunsSaid : Soup -> Sayings .
+  ceq floorRunsSaid(SOUP) = answers("runs:S2", "POST /assembly-lines/{id}/start", "run", "the open run")
+    if openOnIn(SubjectKey.one, FloorRepo.none, SOUP) .
+  eq floorRunsSaid(SOUP) = answers("runs:S2", "POST /assembly-lines/{id}/start", "run", "a new run") [owise] .
+
+  *** @stmt S3 @32fca509 at most one open run holds a subject in one repository
+  ceq holds("runs:S3", runAbout(RUN, KEY) runAbout(OTHER, KEY) SOUP) = false
+    if working(RUN, SOUP) /\ working(OTHER, SOUP) /\ repoOfRun(RUN, SOUP) == repoOfRun(OTHER, SOUP) .
+  eq holds("runs:S3", SOUP) = true [owise] .
+
+  eq called(SubjectKey.one) = "subject one" .
+  eq say(idleRun(RUN)) = "" .
+  eq say(startArrived(KEY)) = "A start arrives for " + called(KEY) + "." .
+  eq act('start-arrives-for-subject) = "A start arrives." .
+  eq act('start-begins-run) = "The start begins a run and opens a visit at the entry." .
+  eq act('start-joins-open-run) = "The start returns the open run on its subject." .
+  eq claim("runs:S3") = "at most one open run holds a subject in one repository." .
+endm

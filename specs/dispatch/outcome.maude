@@ -28,7 +28,7 @@ mod DISPATCH-OUTCOME is
   *** the report the floor writes when the agent of the visit ends with that result
   op agentEnds : Visit AgentResult Soup -> Soup .
   eq agentEnds(VISIT, RESULT, SOUP) =
-    dispatchReport(VISIT, outcomeRead(RESULT, has(resultRequired(stationOf(VISIT)), SOUP)), SOUP) .
+    reported(VISIT, outcomeRead(RESULT, has(resultRequired(stationOf(VISIT)), SOUP)), SOUP) .
 
   *** @stmt O1 @83895a1a the event that ends an agent's work becomes the report on its visit once
   eq holds("dispatch:O1", visit(VISIT, STANDING) visit(VISIT, LATER) SOUP) = false .
@@ -68,7 +68,7 @@ mod DISPATCH-OUTCOME is
 
   *** @stmt O5 @ee01a9d7 a pod killed from outside posts nothing, and its visit fails at its deadline
   crl [killed-pod-visit-fails-at-deadline] : { agentResource(VISIT) SOUP } =>
-    { agentResource(VISIT) dispatchReport(VISIT, VisitState.failed, SOUP) }
+    { agentResource(VISIT) reported(VISIT, VisitState.failed, SOUP) }
     if briefAnswered(VISIT, SOUP) .
 
   eq say(resultRequired(STATION)) = "" .

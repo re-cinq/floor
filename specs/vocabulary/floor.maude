@@ -3,7 +3,7 @@
 fmod FLOOR-WORDS is
   protecting PHRASES .
 
-  sorts Line Run SubjectKey RunState Outcome Station Visit VisitState .
+  sorts Line Run SubjectKey RunState Outcome Station StationKind Visit VisitState .
 
   *** Line is an assembly line, the definition a run executes: a spec declares the lines it speaks of
   *** Run is an assembly run, one execution of one line: two runs any model may use
@@ -16,8 +16,16 @@ fmod FLOOR-WORDS is
   *** engine's own verdicts, cancelled is a person's
   ops Outcome.success Outcome.failed Outcome.iterationMax Outcome.error Outcome.cancelled : -> Outcome [ctor] .
   *** Station is one node of a line: a spec declares the stations it speaks of
+  *** who does the work of a station: an agent in a pod, a service, a person, or nobody at a marker, which is a
+  *** node with no station
+  ops StationKind.agent StationKind.service StationKind.human StationKind.marker : -> StationKind [ctor] .
+  *** the kind of a station, said by the spec that declares the station
+  op kindOf : Station -> StationKind .
   *** a visit, one stay of a run at a station: run, station, iteration
   op stationRun : Run Station Nat -> Visit [ctor] .
+  *** a visit of one branch of a fan-out: run, the station of the body, the iteration the branches share, the
+  *** place of the branch's entry in the list
+  op branchRun : Run Station Nat Nat -> Visit [ctor] .
   *** how a visit stands: open until a report is written on it, then as the report says; only the store
   *** closes a visit as cancelled
   ops VisitState.open VisitState.succeeded VisitState.failed VisitState.cancelled : -> VisitState [ctor] .
@@ -28,6 +36,8 @@ fmod FLOOR-WORDS is
   op runAbout : Run SubjectKey -> Fact [ctor] .
   *** a visit and how it stands
   op visit : Visit VisitState -> Fact [ctor] .
+  *** a visit that a start by hand opened, on which the store records who asked
+  op openedByHand : Visit -> Fact [ctor] .
 
   vars RUN : Run .
   vars LINE : Line .
@@ -35,7 +45,8 @@ fmod FLOOR-WORDS is
   vars STATE : RunState .
   vars OUTCOME : Outcome .
   vars STATION : Station .
-  vars ROUND : Nat .
+  vars ROUND BRANCH : Nat .
+  vars CALL : Visit .
   vars STANDING : VisitState .
   vars SOUP : Soup .
 
@@ -70,11 +81,19 @@ fmod FLOOR-WORDS is
   op standsAt : Run Station Soup -> Bool .
   eq standsAt(RUN, STATION, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
     not visitOver(STANDING) or standsAt(RUN, STATION, SOUP) .
+  eq standsAt(RUN, STATION, visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) =
+    not visitOver(STANDING) or standsAt(RUN, STATION, SOUP) .
   eq standsAt(RUN, STATION, SOUP) = false [owise] .
 
   *** the station a visit is at
   op stationOf : Visit -> Station .
   eq stationOf(stationRun(RUN, STATION, ROUND)) = STATION .
+  eq stationOf(branchRun(RUN, STATION, ROUND, BRANCH)) = STATION .
+
+  *** the run a visit belongs to
+  op runOf : Visit -> Run .
+  eq runOf(stationRun(RUN, STATION, ROUND)) = RUN .
+  eq runOf(branchRun(RUN, STATION, ROUND, BRANCH)) = RUN .
 
   op called : Run -> String .
   eq called(Run.one) = "run one" .
@@ -107,9 +126,14 @@ fmod FLOOR-WORDS is
   op visitCalled : Visit -> String .
   eq visitCalled(stationRun(RUN, STATION, ROUND)) =
     "visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) .
+  eq visitCalled(branchRun(RUN, STATION, ROUND, BRANCH)) = "branch " + string(BRANCH, 10) + " of visit " +
+    string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) .
 
   eq say(run(RUN, LINE, STATE)) = "The " + called(RUN) + " of " + called(LINE) + " " + described(STATE) + "." .
   eq say(runAbout(RUN, KEY)) = "The " + called(RUN) + " is about " + called(KEY) + "." .
   eq say(visit(stationRun(RUN, STATION, ROUND), STANDING)) =
     "Visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) + " " + described(STANDING) + "." .
+  eq say(visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING)) = "Branch " + string(BRANCH, 10) + " of visit " +
+    string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) + " " + described(STANDING) + "." .
+  eq say(openedByHand(CALL)) = "A person started " + visitCalled(CALL) + " by hand." .
 endfm

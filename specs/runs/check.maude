@@ -1,6 +1,13 @@
-*** What the check of the runs spec runs: the kernel, the shared words, the spec, where a search starts.
+*** What the check of the runs spec runs: the kernel, the shared words, the parts of the spec, where a search starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load walking.maude
+load walking.statements.maude
+load walking.words.maude
+load visits.maude
+load settling.maude
+load starting.maude
+load reopening.maude
 load spec.maude
 
 mod RUNS-CHECK is

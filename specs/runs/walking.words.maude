@@ -1,0 +1,23 @@
+*** The phrases a finding about the walk of a run is told in.
+*** @spec runs spec.md#Walking
+mod RUNS-WALKING-WORDS is
+  including RUNS-WALKING .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars COUNT RECENT : Nat .
+  vars STANDING : VisitState .
+
+  eq called(Line.sample) = "the sample line" .
+  eq called(Line.review) = "the review line" .
+  eq called(Station.first) = "the first station" .
+  eq called(Station.second) = "the second station" .
+  eq called(Station.reviewer) = "the reviewer" .
+  eq called(Station.gate) = "the gate" .
+  eq called(ItemName.draft) = "the draft" .
+  eq say(edgeTaken(RUN, STATION, STANDING, COUNT, RECENT)) = "" .
+  eq say(unattendedVisits(RUN, COUNT)) = "" .
+  eq act('first-reports-success) = "The first station reports success, and the walk moves to the second." .
+  eq act('first-fails-and-is-tried-again) = "The first station reports failed, and its edge back opens it again." .
+  eq act('first-fails-past-iteration-max) = "The first station reports failed once more than its edge back allows." .
+endm

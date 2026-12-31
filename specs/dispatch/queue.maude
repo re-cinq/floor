@@ -23,11 +23,9 @@ mod DISPATCH-QUEUE is
   op reportedUnclaimed : Visit -> Fact [ctor] .
 
   vars RUN : Run .
-  vars LINE : Line .
   vars STATION : Station .
   vars ROUND COUNT : Nat .
   vars VISIT : Visit .
-  vars STANDING : VisitState .
   vars STATE OTHER : DispatchState .
   vars WORKER : DispatchWorker .
   vars SOUP : Soup .
@@ -42,7 +40,6 @@ mod DISPATCH-QUEUE is
   eq offersTagsOf(DispatchWorker.service, STATION) = dispatchKind(STATION) == WorkerKind.service .
   eq offersTagsOf(WORKER, STATION) = dispatchKind(STATION) == WorkerKind.agentPod [owise] .
 
-
   op dispatchExists : Visit Soup -> Bool .
   eq dispatchExists(VISIT, dispatch(VISIT, STATE) SOUP) = true .
   eq dispatchExists(VISIT, SOUP) = false [owise] .
@@ -55,26 +52,6 @@ mod DISPATCH-QUEUE is
   op briefAnswered : Visit Soup -> Bool .
   eq briefAnswered(stationRun(RUN, STATION, ROUND), SOUP) =
     working(RUN, SOUP) and has(visit(stationRun(RUN, STATION, ROUND), VisitState.open), SOUP) .
-
-  *** a report the floor writes on an open visit, which then walks the sample line as the runs spec does:
-  *** the first station's success opens the second, its failure opens it once more and then settles the run as
-  *** iteration_max, and the second station's failure settles the run as failed
-  op dispatchReport : Visit VisitState Soup -> Soup .
-  eq dispatchReport(stationRun(RUN, Station.first, ROUND), VisitState.succeeded,
-      visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP) =
-    visit(stationRun(RUN, Station.first, ROUND), VisitState.succeeded)
-    visit(stationRun(RUN, Station.second, 1), VisitState.open) SOUP .
-  eq dispatchReport(stationRun(RUN, Station.first, 1), VisitState.failed,
-      visit(stationRun(RUN, Station.first, 1), VisitState.open) SOUP) =
-    visit(stationRun(RUN, Station.first, 1), VisitState.failed)
-    visit(stationRun(RUN, Station.first, 2), VisitState.open) SOUP .
-  eq dispatchReport(stationRun(RUN, Station.first, 2), VisitState.failed, run(RUN, LINE, RunState.open)
-      visit(stationRun(RUN, Station.first, 2), VisitState.open) SOUP) =
-    run(RUN, LINE, settled(Outcome.iterationMax)) visit(stationRun(RUN, Station.first, 2), VisitState.failed) SOUP .
-  eq dispatchReport(stationRun(RUN, Station.second, ROUND), VisitState.failed, run(RUN, LINE, RunState.open)
-      visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP) =
-    run(RUN, LINE, settled(Outcome.failed)) visit(stationRun(RUN, Station.second, ROUND), VisitState.failed) SOUP .
-  eq dispatchReport(VISIT, STANDING, SOUP) = SOUP [owise] .
 
   *** @stmt Q1 @29ccdb5d opening an agent or service visit puts one dispatch for it on the queue, with its tags
   crl [visit-is-dispatched] : { visit(VISIT, VisitState.open) SOUP } =>
@@ -90,7 +67,7 @@ mod DISPATCH-QUEUE is
 
   *** @stmt Q3 @93202806 a dispatch nobody claims within queue_wait makes the floor report the visit failed, unclaimed
   crl [unclaimed-dispatch-fails-visit] : { dispatch(VISIT, queuedAfter(COUNT)) SOUP } =>
-    { dispatch(VISIT, queuedAfter(COUNT)) reportedUnclaimed(VISIT) dispatchReport(VISIT, VisitState.failed, SOUP) }
+    { dispatch(VISIT, queuedAfter(COUNT)) reportedUnclaimed(VISIT) reported(VISIT, VisitState.failed, SOUP) }
     if briefAnswered(VISIT, SOUP) /\ not dispatchIsHeld(VISIT, SOUP) .
   ceq holds("dispatch:Q3", reportedUnclaimed(VISIT) SOUP) = false
     if not has(visit(VISIT, VisitState.failed), SOUP) .

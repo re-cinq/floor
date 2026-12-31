@@ -1,0 +1,26 @@
+*** The examples of the walk of an assembly run, on the review line.
+*** @spec runs spec.md#Walking
+mod RUNS-WALKING-STATEMENTS is
+  including RUNS-WALKING .
+
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** a run of the review line whose first station failed once and then reported that outcome on its second
+  *** visit, in a world that holds those facts besides
+  op reviewWalk : VisitState Soup -> Soup .
+  eq reviewWalk(STANDING, SOUP) = reported(stationRun(Run.one, Station.first, 2), STANDING,
+    reported(stationRun(Run.one, Station.first, 1), VisitState.failed, SOUP
+      run(Run.one, Line.review, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open))) .
+
+  *** the second station of the sample line has an edge for success and one for always
+  eq scenario("runs:W4") = edgeFrom(Line.sample, Station.second, VisitState.succeeded) == EdgeEnd.exit and
+    edgeFrom(Line.sample, Station.second, VisitState.failed) == EdgeEnd.failNode .
+
+  *** an unattended_max of 1 is spent after one pass with nobody acting, and the reviewer's report renews it
+  eq scenario("runs:W5") = settledAs(Run.one, Outcome.iterationMax, reviewWalk(VisitState.failed, none)) and
+    has(visit(stationRun(Run.one, Station.first, 4), VisitState.open),
+      reported(stationRun(Run.one, Station.first, 3), VisitState.failed,
+        reported(stationRun(Run.one, Station.reviewer, 1), VisitState.failed,
+          reviewWalk(VisitState.succeeded, none)))) .
+endm

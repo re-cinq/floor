@@ -17,8 +17,23 @@ fmod FLOOR-STARTING is
   op runVersion : Run LineVersion -> Fact [ctor] .
 
   vars RUN : Run .
+  vars LINE : Line .
+  vars KEY : SubjectKey .
+  vars STATE : RunState .
   vars REPO : FloorRepo .
   vars VERSION : LineVersion .
+  vars SOUP : Soup .
+
+  *** the repo of a run, which is the null repo when nothing gives the run one
+  op repoOfRun : Run Soup -> FloorRepo .
+  eq repoOfRun(RUN, runRepo(RUN, REPO) SOUP) = REPO .
+  eq repoOfRun(RUN, SOUP) = FloorRepo.none [owise] .
+
+  *** some run that has not settled holds the subject in that repo
+  op openOnIn : SubjectKey FloorRepo Soup -> Bool .
+  eq openOnIn(KEY, REPO, run(RUN, LINE, STATE) runAbout(RUN, KEY) SOUP) =
+    (notSettled(STATE) and repoOfRun(RUN, SOUP) == REPO) or openOnIn(KEY, REPO, SOUP) .
+  eq openOnIn(KEY, REPO, SOUP) = false [owise] .
 
   op called : FloorRepo -> String .
   eq called(FloorRepo.none) = "no repo" .

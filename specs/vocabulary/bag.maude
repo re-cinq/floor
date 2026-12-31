@@ -1,0 +1,38 @@
+*** The words the specs of Floor share about the bag: the named items a run holds, and what a station needs and
+*** produces. It names things and states nothing.
+fmod FLOOR-BAG is
+  protecting FLOOR-WORDS .
+
+  *** ItemName is the name an item of the bag is kept under: a spec declares the names it speaks of
+  sort ItemName .
+
+  *** an item a run was started with, and an item the report of a visit produced
+  op startItem : Run ItemName -> Fact [ctor] .
+  op producedItem : Visit ItemName -> Fact [ctor] .
+
+  *** the station declares a required need under that name, and the station declares that it produces that name:
+  *** said by the spec that declares the station
+  op needsItem : Station ItemName -> Bool .
+  op producesItem : Station ItemName -> Bool .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars CALL : Visit .
+  vars NAME : ItemName .
+  vars SOUP : Soup .
+
+  eq needsItem(STATION, NAME) = false [owise] .
+  eq producesItem(STATION, NAME) = false [owise] .
+
+  *** the bag of the run holds an item under that name
+  op bagHas : Run ItemName Soup -> Bool .
+  eq bagHas(RUN, NAME, startItem(RUN, NAME) SOUP) = true .
+  eq bagHas(RUN, NAME, producedItem(CALL, NAME) SOUP) = runOf(CALL) == RUN or bagHas(RUN, NAME, SOUP) .
+  eq bagHas(RUN, NAME, SOUP) = false [owise] .
+
+  op called : ItemName -> String .
+  eq called(NAME) = "an item" [owise] .
+
+  eq say(startItem(RUN, NAME)) = "The " + called(RUN) + " was started with " + called(NAME) + "." .
+  eq say(producedItem(CALL, NAME)) = "The report on " + visitCalled(CALL) + " produced " + called(NAME) + "." .
+endfm

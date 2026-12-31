@@ -2,4 +2,3 @@
 # scripts/check-specs.sh fails when the checks find anything else, or no longer find one of these.
 HOLE events:T1
 HOLE schedules:C1
-HOLE station-contract:B3

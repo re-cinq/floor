@@ -58,8 +58,10 @@ mod ROUTING-EVENTS is
   *** @stmt E2 @02a5f188 a human visit enqueues no dispatch, and the run waits until a person or an event reports
   rl [routing-first-hands-to-person] :
     { run(RUN, LINE, RunState.open) visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP } =>
-    { run(RUN, LINE, RunState.open) visit(stationRun(RUN, Station.first, ROUND), VisitState.succeeded)
-      visit(stationRun(RUN, Station.author, nextRound(RUN, Station.author, SOUP)), VisitState.open) SOUP } .
+    { run(RUN, LINE, RunState.open) visit(stationRun(RUN, Station.author, nextRound(RUN, Station.author, SOUP)),
+        VisitState.open)
+      visitCloses(stationRun(RUN, Station.first, ROUND), VisitState.succeeded,
+        visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP) } .
   rl [routing-person-reports] :
     { run(RUN, LINE, RunState.open) visit(stationRun(RUN, Station.author, ROUND), VisitState.open) SOUP } =>
     { run(RUN, LINE, RunState.open) visit(stationRun(RUN, Station.author, ROUND), VisitState.succeeded)

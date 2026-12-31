@@ -3,3 +3,6 @@ load floor.maude
 load starting.maude
 load presence.maude
 load schedules.maude
+load bag.maude
+load events.maude
+load records.maude

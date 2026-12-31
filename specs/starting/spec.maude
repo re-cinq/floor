@@ -45,6 +45,7 @@ mod STARTING is
   vars LINE ANOTHER : Line .
   vars STATE LATER : RunState .
   vars OUTCOME : Outcome .
+  vars STATION : Station .
   vars ROUND MISSING MISKIND : Nat .
   vars STANDING : VisitState .
   vars DOOR : StartDoor .
@@ -53,6 +54,11 @@ mod STARTING is
   vars REPO : FloorRepo .
   vars VERSION : LineVersion .
   vars SOUP : Soup .
+
+  *** the watcher line has the nodes, the edges and the limits of the sample line
+  eq edgeOn(Line.watcher, STATION, STANDING) = edgeOn(Line.sample, STATION, STANDING) .
+  eq edgeAlways(Line.watcher, STATION) = edgeAlways(Line.sample, STATION) .
+  eq iterationMax(Line.watcher, STATION, STANDING) = iterationMax(Line.sample, STATION, STANDING) .
 
   *** what the check finds wrong with a start
   op startFault : StartAsk -> StartFault .
@@ -93,9 +99,9 @@ mod STARTING is
 
   *** @stmt D1 @e5750d12 a run is started through the route or by a declared event, and both doors call the same start
   crl [starting-start-begins-run] : { startAsked(DOOR, ASK) idleRun(RUN) SOUP } =>
-    { run(RUN, Line.sample, RunState.open) runAbout(RUN, SubjectKey.one)
-      visit(stationRun(RUN, entryStation(ASK), 1), VisitState.open) runRepo(RUN, repoFor(ASK))
-      runVersion(RUN, versionFor(DOOR, ASK)) startBegan(RUN, DOOR, ASK) keptItems(RUN, ASK) SOUP }
+    { visitOpens(RUN, entryStation(ASK), run(RUN, Line.sample, RunState.open) runAbout(RUN, SubjectKey.one)
+        runRepo(RUN, repoFor(ASK)) runVersion(RUN, versionFor(DOOR, ASK)) startBegan(RUN, DOOR, ASK)
+        keptItems(RUN, ASK) SOUP) }
     if startFault(ASK) == StartFault.nothing /\ not openOn(SubjectKey.one, SOUP) .
   crl [starting-start-joins-open-run] : { startAsked(DOOR, ASK) SOUP } => { startJoined(DOOR, ASK) SOUP }
     if startFault(ASK) == StartFault.nothing /\ openOn(SubjectKey.one, SOUP) .

@@ -1,0 +1,60 @@
+*** How a start by hand reopens a settled run: what it closes, what it opens and what it starts counting again.
+*** @spec runs spec.md#Reopening
+mod RUNS-REOPENING is
+  including RUNS-STARTING .
+
+  *** bookkeeping: a start by hand a person may still make
+  op reopenLeft : Run -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars KEY : SubjectKey .
+  vars OUTCOME : Outcome .
+  vars STATION : Station .
+  vars ROUND COUNT RECENT : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** every open visit of the run is closed as cancelled
+  op cancelOpen : Run Soup -> Soup .
+  eq cancelOpen(RUN, visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) =
+    visit(stationRun(RUN, STATION, ROUND), VisitState.cancelled) cancelOpen(RUN, SOUP) .
+  eq cancelOpen(RUN, SOUP) = SOUP [owise] .
+
+  *** @stmt H1 @d31255ee a start by hand reopens a settled run, cancels its open visits, opens the named node
+  *** @stmt H2 @2dfff473 a start by hand is refused while another open run holds the subject in the run's repository
+  crl [person-starts-node-by-hand] :
+    { reopenLeft(RUN) run(RUN, LINE, settled(OUTCOME)) runAbout(RUN, KEY) SOUP } =>
+    { handOpens(RUN, Station.second, run(RUN, LINE, RunState.open) runAbout(RUN, KEY) cancelOpen(RUN, SOUP)) }
+    if not openOnIn(KEY, repoOfRun(RUN, SOUP), SOUP) /\ not lacksNeed(RUN, Station.second, SOUP) .
+
+  *** @stmt H3 @8535df00 a start by hand whose node cannot be opened records no visit
+  *** @stmt H5 @80ff74cc the visit a start by hand opens records who asked for it
+  op handOpens : Run Station Soup -> Soup .
+  eq handOpens(RUN, STATION, SOUP) =
+    if lacksNeed(RUN, STATION, SOUP) then openRefused(RUN, STATION, SOUP)
+    else openedByHand(stationRun(RUN, STATION, nextRound(RUN, STATION, SOUP)))
+      visitOpens(RUN, STATION, countsStartAgain(RUN, SOUP)) fi [owise] .
+  ceq holds("runs:H3", openedByHand(CALL) visit(CALL, VisitState.open) SOUP) = false
+    if lacksNeed(runOf(CALL), stationOf(CALL), SOUP) .
+  eq holds("runs:H3", SOUP) = true [owise] .
+  ceq holds("runs:H5", openedByHand(CALL) SOUP) = false if not visitExists(CALL, SOUP) .
+  eq holds("runs:H5", SOUP) = true [owise] .
+  op visitExists : Visit Soup -> Bool .
+  eq visitExists(CALL, visit(CALL, STANDING) SOUP) = true .
+  eq visitExists(CALL, SOUP) = false [owise] .
+
+  *** @stmt H4 @0d30c5eb a start by hand starts the count of every edge's iteration_max and unattended_max again
+  op countsStartAgain : Run Soup -> Soup .
+  eq countsStartAgain(RUN, edgeTaken(RUN, STATION, STANDING, COUNT, RECENT) SOUP) = countsStartAgain(RUN, SOUP) .
+  eq countsStartAgain(RUN, SOUP) = personActed(RUN, SOUP) [owise] .
+  eq scenario("runs:H4") = not edgeSpent(Run.one, Station.first, VisitState.failed,
+    handOpens(Run.one, Station.first, run(Run.one, Line.sample, RunState.open)
+      edgeTaken(Run.one, Station.first, VisitState.failed, 1, 1))) .
+
+  eq say(reopenLeft(RUN)) = "" .
+  eq act('person-starts-node-by-hand) = "A person starts the second station of the settled run by hand." .
+  eq claim("runs:H3") = "no visit a start by hand opened lacks a required need." .
+  eq claim("runs:H5") = "what records who asked for a start by hand belongs to a visit of the run." .
+endm
