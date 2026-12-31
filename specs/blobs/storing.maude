@@ -101,8 +101,8 @@ mod BLOBS-STORING is
     answers("blobs:U3", "POST /blobs", "status for bytes the floor already holds", "201") ;;
     answers("blobs:U4", "POST /blobs", "status when the body is exactly 64 MiB", "201") ;;
     answers("blobs:U4", "POST /blobs", "status when the body is above 64 MiB", "413") ;;
-    answers("blobs:U7", "POST /conversations/{visitId}", "content type of the blob it stores", "application/gzip") ;;
-    answers("blobs:U7", "POST /conversations/{visitId}", "bound of the archive", "256 MiB") .
+    answers("blobs:U7", "POST /conversations/{id}", "content type of the blob it stores", "application/gzip") ;;
+    answers("blobs:U7", "POST /conversations/{id}", "bound of the archive", "256 MiB") .
 
   op blobBytesCalled : BlobBytes -> String .
   eq blobBytesCalled(BlobBytes.guide) = "the guide" .

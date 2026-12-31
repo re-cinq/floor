@@ -107,7 +107,7 @@ mod AGENT-PODS-CONVERSATIONS is
     if not has(conversationKeyed(stationOf(VISIT)), SOUP) /\ conversationOwed(VISIT, SOUP) .
   eq holds("agent-pods:C7", SOUP) = true [owise] .
 
-  *** @stmt C5 @c71aeb01 a visit's conversation is saved as a blob and noted on the visit, the first round too
+  *** @stmt C5 @90cf2ae1 a visit's conversation is saved as a blob and noted on the visit, the first round too
   crl [conversation-archive-saved] : { conversationOf(VISIT, SOURCE) SOUP } =>
     { conversationOf(VISIT, SOURCE) recordOf(VISIT, RecordType.session) SOUP }
     if sinkTakes(VISIT, SOUP) /\ not has(recordOf(VISIT, RecordType.session), SOUP) .

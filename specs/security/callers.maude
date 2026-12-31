@@ -20,8 +20,8 @@ mod SECURITY-CALLERS is
   ops visitOwnRoutes visitOpenRoutes visitRoutes : -> RouteList .
   eq visitOwnRoutes =
     "GET /station-runs/{id}/brief" & "POST /station-runs/{id}/sink" & "POST /station-runs/{id}/git-credential" &
-    "POST /station-runs/{id}/records" & "GET /station-runs/{id}/records" & "POST /conversations/{visitId}" &
-    "GET /conversations/{visitId}" & "GET /blobs/{hash}" .
+    "POST /station-runs/{id}/records" & "GET /station-runs/{id}/records" & "POST /conversations/{id}" &
+    "GET /conversations/{id}" & "GET /blobs/{hash}" .
   eq visitOpenRoutes = "POST /blobs" & "POST /assembly-lines/{id}/start" .
   eq visitRoutes = visitOwnRoutes & visitOpenRoutes & "POST /events" .
 

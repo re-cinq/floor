@@ -56,11 +56,11 @@ A visit of an agent station is worked by a pod of the ai-agent-subsystem, which 
 - An agent station with `conversation: continue` and a `conversation_key` resumes the conversation of the latest visit of the same node that did not fail and kept a conversation, in a run on the same repository whose bag holds the same value under that name.
 - With no conversation to resume, the agent starts a new conversation.
 - The brief of a visit that continues a conversation names the earlier visit and not its archive, and the floor finds the archive by the visit that saved it.
-- `POST /conversations/{visitId}` saves the archive of a visit's conversation as a blob and notes it on the visit, and a station that continues saves its first round too.
-- `GET /conversations/{visitId}` answers the archive that visit saved, once that visit has reported, to a service or to the visit that continues it.
+- `POST /conversations/{id}` saves the archive of a visit's conversation as a blob and notes it on the visit, and a station that continues saves its first round too.
+- `GET /conversations/{id}` answers the archive that visit saved, once that visit has reported, to a service or to the visit that continues it.
 - A visit that has a conversation to resume resumes it: a visit that the store closed as `cancelled`, which kept no conversation, does not hide the conversation an earlier visit of the node kept.
-- `POST /conversations/{visitId}` answers 201 with the hash and the size of the archive, takes at most 256 MiB, and answers 404 for a visit that has reported or does not exist.
-- `GET /conversations/{visitId}` answers the archive as `application/gzip`, answers 404 for a visit that saved none, and answers a visit that does not continue that conversation 403.
+- `POST /conversations/{id}` answers 201 with the hash and the size of the archive, takes at most 256 MiB, and answers 404 for a visit that has reported or does not exist.
+- `GET /conversations/{id}` answers the archive as `application/gzip`, answers 404 for a visit that saved none, and answers a visit that does not continue that conversation 403.
 - The brief of the first visit of a station that continues a conversation says that the conversation is new and is to be saved.
 
 ## What the visit routes answer
