@@ -22,6 +22,7 @@ load presence/check.maude
 load costs/check.maude
 load distribution/check.maude
 load live/check.maude
+load principles/check.maude
 load schedules/check.maude
 load secrets/check.maude
 load starting/check.maude

@@ -44,7 +44,7 @@ mod DISTRIBUTION-HOLDINGS is
     answers("distribution:H5", "POST /events",
       "an agent_definition.reported without clusterId, definitionId or an object body", "dead-lettered") .
 
-  *** @stmt H6 @3f53e284 a cluster cannot change an agent definition for other clusters
+  *** @stmt H6 @b8ab19ee a cluster cannot change an agent definition for other clusters with an unchecked body
   ceq holds("distribution:H6",
     adoptedFrom(DEFINITION, VERSION, CLUSTER) definitionChange(DEFINITION, OTHER, VERSION, HELD) SOUP) = false
     if OTHER =/= CLUSTER .
@@ -55,5 +55,5 @@ mod DISTRIBUTION-HOLDINGS is
   eq say(unknownBodyReportLeft(CLUSTER)) = "" .
   eq act('distribution-cluster-reports-unknown-body) =
     "A cluster reports a body the floor holds no version of, and the floor adopts it as the newest version." .
-  eq claim("distribution:H6") = "no cluster is sent a version that another cluster made." .
+  eq claim("distribution:H6") = "no cluster is sent a version that was stored without the checks of a put." .
 endm

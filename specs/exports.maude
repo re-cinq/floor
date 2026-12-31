@@ -123,6 +123,7 @@ load live/closing.maude
 load live/closing.words.maude
 load live/list.maude
 load live/spec.maude
+load principles/spec.maude
 load schedules/schedule.maude
 load schedules/routes.maude
 load schedules/ticks.maude

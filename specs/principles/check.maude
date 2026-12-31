@@ -1,0 +1,41 @@
+*** What the check of the principles spec runs: the kernel, the shared words, runs, the parts of dispatch, the starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../runs/spec.worlds.maude
+load ../routing/events.maude
+load ../dispatch/queue.maude
+load ../dispatch/claiming.maude
+load ../dispatch/workers.maude
+load spec.maude
+
+mod PRINCIPLES-CHECK is
+  including PRINCIPLES .
+  including RUNS-WORLDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "principles" .
+  eq launchAttemptLimit = 4 .
+  *** two cluster agents at the last visit of the agent station, so a stale claim can be taken over
+  eq start("agents") = run(Run.one, Line.sample, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
+    edgeTaken(Run.one, Station.first, VisitState.failed, 1, 1)
+    visit(stationRun(Run.one, Station.first, 2), VisitState.open)
+    dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.otherClusterAgent) .
+  *** two replicas of the service at its station's visit, after the agent's visit produced the draft
+  eq start("service") = run(Run.one, Line.sample, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.open)
+    dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; dispatchSaid(SOUP) ;; dispatchQueueSaid ;; dispatchWorkersSaid .
+endm

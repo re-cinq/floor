@@ -1,0 +1,54 @@
+*** The rules that hold for the whole engine: who creates an Agent, who holds a dispatch, and what a run keeps.
+*** @spec principles spec.md
+mod PRINCIPLES is
+  including DISPATCH-WORKERS .
+
+  vars RUN : Run .
+  vars LINE OTHER : Line .
+  vars STATE LATER : RunState .
+  vars VISIT : Visit .
+  vars HELD : DispatchStanding .
+  vars WORKER : DispatchWorker .
+  vars SOUP : Soup .
+
+  *** a worker claimed the dispatch at some time: it is neither on the queue for the first time nor dropped
+  op principlesOnceClaimed : DispatchStanding -> Bool .
+  eq principlesOnceClaimed(DispatchStanding.queued) = false .
+  eq principlesOnceClaimed(DispatchStanding.dropped) = false .
+  eq principlesOnceClaimed(HELD) = true [owise] .
+  op principlesClaimedBefore : Visit Soup -> Bool .
+  eq principlesClaimedBefore(VISIT, visitDispatch(VISIT, HELD) SOUP) = principlesOnceClaimed(HELD) .
+  eq principlesClaimedBefore(VISIT, SOUP) = false [owise] .
+
+  *** @stmt P1 @0b1f6c29 the floor holds no provider client, so an Agent exists only where a dispatch was claimed
+  ceq holds("principles:P1", agentResource(VISIT) SOUP) = false if not principlesClaimedBefore(VISIT, SOUP) .
+  eq holds("principles:P1", SOUP) = true [owise] .
+
+  *** the worker pulls from the queue, or did until it was told to stop
+  op principlesPulls : DispatchWorker Soup -> Bool .
+  eq principlesPulls(WORKER, SOUP) = has(dispatchWorker(WORKER), SOUP) or has(stoppedWorker(WORKER), SOUP) .
+
+  *** @stmt W1 @94b14f3f the floor calls no worker, so every claimed dispatch is held by a worker that asked for it
+  ceq holds("principles:W1", visitDispatch(VISIT, DispatchStanding.claimed) SOUP) = false
+    if not dispatchIsHeld(VISIT, SOUP) .
+  ceq holds("principles:W1", dispatchClaim(VISIT, WORKER) SOUP) = false if not principlesPulls(WORKER, SOUP) .
+  eq holds("principles:W1", SOUP) = true [owise] .
+
+  *** @skip @e18bc005 a call the floor does not make leaves no fact, and the one it makes is the rule of security:G1
+
+  *** @skip @ece7365b the model keeps no fact for the node a run stands at, so no rule could store one
+
+  *** @stmt S2 @8f3df044 a report and the step of the walk are one transaction, so an open run always has an open visit
+  *** the walk of runs opens the next visit in the step itself, so the start event of the next node is never seen
+  ceq holds("principles:S2", run(RUN, LINE, RunState.open) SOUP) = false if not walkWaits(RUN, SOUP) .
+  eq holds("principles:S2", SOUP) = true [owise] .
+
+  *** @stmt S3 @9bf879ff a run executes one assembly line and keeps it for as long as it exists
+  eq holds("principles:S3", run(RUN, LINE, STATE) run(RUN, OTHER, LATER) SOUP) = false .
+  eq holds("principles:S3", SOUP) = true [owise] .
+
+  eq claim("principles:P1") = "an Agent resource exists only for a visit whose dispatch a worker claimed." .
+  eq claim("principles:W1") = "every claimed dispatch is held by a worker that asked for it." .
+  eq claim("principles:S2") = "a run that is open has an open visit." .
+  eq claim("principles:S3") = "a run has one assembly line." .
+endm

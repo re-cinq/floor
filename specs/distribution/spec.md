@@ -70,4 +70,4 @@ A floor serves several clusters, and each cluster runs a cluster agent that pull
 - When the reported body is no version the floor holds, the floor stores it as the newest version of that agent definition, created by `cluster:<id>`, makes the agent definition when it has none under that id, and writes `agent_definition.changed` for every cluster on record.
 - The floor stores a reported body without the checks that `POST /agent-definitions` makes.
 - An `agent_definition.reported` whose payload lacks `clusterId`, `definitionId` or an object `body` is dead-lettered.
-- A cluster cannot change an agent definition for other clusters: a version that other clusters are sent comes from a put by a service alone.
+- A cluster cannot change an agent definition for other clusters with a body the floor did not check: a version that other clusters are sent has passed the checks that `POST /agent-definitions` makes.

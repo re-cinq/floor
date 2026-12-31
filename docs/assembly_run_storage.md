@@ -499,7 +499,7 @@ A record's `seq` counts within one visit and one kind. A run had no single order
 
 ## Tables
 
-Postgres. Nine tables. Seven are below. `clusters` and `cluster_agent_definitions` are in migration `0007_clusters.sql`, see "Distribution and presence".
+Postgres. Thirteen tables. Seven are below. `clusters` and `cluster_agent_definitions` are in migration `0007_clusters.sql`, see "Distribution and presence", and the other four are in the migrations that came after it.
 
 ```sql
 -- every definition. Content-hashed; a row never changes.
