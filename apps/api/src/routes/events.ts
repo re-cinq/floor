@@ -135,7 +135,7 @@ async function pausedClusterOf(deps: Deps, request: Request, credentials: Creden
   return verdicts.some(Boolean);
 }
 
-// A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster is refused.
+// A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster counts as paused.
 function namedClusters(request: Request): string[] {
   const named = String(request.headers["x-floor-cluster"] ?? "");
 
