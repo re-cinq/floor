@@ -23,6 +23,10 @@ mod SCHEDULES-SCHEDULE is
   op scheduleExtraTick : Schedule -> Fact [ctor] .
   *** the dedupe key of an occurrence is held by an event that is not the schedule's tick
   op tickKeyTaken : Schedule Nat -> Fact [ctor] .
+  *** the last put of the schedule failed after its new version was stored
+  op schedulePutFailed : Schedule -> Fact [ctor] .
+  *** bookkeeping: a post of a schedule with an empty id was refused
+  op scheduleNameRefused : -> Fact [ctor] .
   *** bookkeeping: a schedule nobody made yet
   op scheduleUnmade : Schedule -> Fact [ctor] .
 
@@ -68,8 +72,9 @@ mod SCHEDULES-SCHEDULE is
   ceq holds("schedules:C1", schedule(SCHEDULE, BODY) SOUP) = false if pendingTicks(SCHEDULE, SOUP) > 1 .
   eq holds("schedules:C1", SOUP) = true [owise] .
 
-  *** @stmt C9 @266f57fa a schedule that exists always has a tick that is pending or being handled
-  ceq holds("schedules:C9", schedule(SCHEDULE, BODY) SOUP) = false if not tickToCome(SCHEDULE, SOUP) .
+  *** @stmt C9 @52f243d7 a schedule that exists has a tick pending or being handled, unless a put of it failed halfway
+  ceq holds("schedules:C9", schedule(SCHEDULE, BODY) SOUP) = false
+    if not tickToCome(SCHEDULE, SOUP) /\ not has(schedulePutFailed(SCHEDULE), SOUP) .
   eq holds("schedules:C9", SOUP) = true [owise] .
 
   *** @stmt C12 @6de982a7 the name of a schedule is not empty
@@ -109,8 +114,11 @@ mod SCHEDULES-SCHEDULE is
   eq say(scheduleExtraTick(SCHEDULE)) = "An extra instance of the tick of " + called(SCHEDULE) + " is pending." .
   eq say(tickKeyTaken(SCHEDULE, MOMENT)) = "The dedupe key of occurrence " + string(MOMENT, 10) + " of " +
     called(SCHEDULE) + " is held by an event that is not its tick." .
+  eq say(schedulePutFailed(SCHEDULE)) = "The put of " + called(SCHEDULE) + " was answered with an error." .
+  eq say(scheduleNameRefused) = "The floor answers 400 to a schedule with an empty id." .
   eq say(scheduleUnmade(SCHEDULE)) = "" .
   eq claim("schedules:C1") = "a schedule holds at most one pending cadence tick." .
-  eq claim("schedules:C9") = "a schedule that exists has a tick that is pending or being handled." .
+  eq claim("schedules:C9") =
+    "a schedule has a tick that is pending or being handled, unless a put of it failed halfway." .
   eq claim("schedules:C12") = "the name of a schedule is not empty." .
 endm
