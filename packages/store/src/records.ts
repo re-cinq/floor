@@ -1,7 +1,7 @@
 // A visit's own log/turn/llm_call trail (docs/api_sketch.md, "Records"): one append-only, per-kind sequence over station_run_records.
 
 import type { Pool, PoolClient } from "pg";
-import { enforceBodySize, groupByKind } from "./record-caps.js";
+import { appendWithinCaps, groupByKind } from "./record-caps.js";
 import { withTransaction, type Queryable } from "./rows.js";
 
 /** `produced`, `session` and `fallback` are the sink's own notes on a visit still running: what it has uploaded so far, where its conversation was saved, and that the agent CLI failed and the run restarted on its fallback model (its presence means the next end is final). */
@@ -51,8 +51,10 @@ export class RecordsStore implements RecordTrail {
 
   /** Assigns each record the next seq for its own (visitId, kind); one insert per kind, inside one transaction, an advisory lock on the visit serializing concurrent appends. */
   async append(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]> {
-    for (const record of records) enforceBodySize(record.body);
+    return appendWithinCaps(records, (batch) => this.write(visitId, batch));
+  }
 
+  private write(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]> {
     return withTransaction(this.deps.pool, async (client) => {
       await client.query("select pg_advisory_xact_lock(hashtext($1))", [visitId]);
       const appended: StationRunRecord[] = [];

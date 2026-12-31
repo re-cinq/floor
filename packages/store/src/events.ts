@@ -77,6 +77,7 @@ export interface EventQueue {
   unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
   dropByName(name: string): Promise<void>;
   pendingByName(name: string): Promise<FloorEvent | null>;
+  unsettledByName(name: string): Promise<FloorEvent[]>;
   claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null>;
   deferPendingAgentDispatches(heldUntil: Date): Promise<void>;
   claimableCount(): Promise<number>;
@@ -233,15 +234,15 @@ export class EventStore implements EventQueue {
     );
   }
 
-  /** Every station_run.dispatch no worker has ever claimed, aged past UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
+  /** Every unsettled station_run.dispatch no worker has ever claimed (claimed_by is never cleared), claimable for more than UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
   async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {
     const before = new Date(now.getTime() - UNCLAIMED_DISPATCH_MS);
 
     const { rows } = await this.deps.connection.query(
       `select * from events
        where name = 'station_run.dispatch'
-         and claimed_at is null and ${UNSETTLED}
-         and created_at < $1`,
+         and claimed_by is null and ${UNSETTLED}
+         and greatest(created_at, not_before) < $1`,
       [before],
     );
 
@@ -255,6 +256,12 @@ export class EventStore implements EventQueue {
        where name = $1 and ${UNSETTLED} and claimed_at is null`,
       [name, this.now()],
     );
+  }
+
+  async unsettledByName(name: string): Promise<FloorEvent[]> {
+    const { rows } = await this.deps.connection.query(`select * from events where name = $1 and ${UNSETTLED}`, [name]);
+
+    return rows.map(toEvent);
   }
 
   /** The one unresolved event of this name due furthest out: a schedule's own cadence event, distinct from an extra triggered one due now. */

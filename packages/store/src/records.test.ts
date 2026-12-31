@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { MAX_RECORD_BODY_BYTES } from "./record-caps.js";
-import type { RecordTrail } from "./records.js";
+import type { RecordInput, RecordKind, RecordTrail } from "./records.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 
 const VISIT_A = "00000000-0000-4000-8000-00000000000a";
@@ -8,6 +8,24 @@ const VISIT_B = "00000000-0000-4000-8000-00000000000b";
 const FIXED_AT = new Date("2026-01-01T00:00:00Z");
 const BODY_WITH_DATE = { line: "hello", when: new Date("2026-12-04T10:00:00Z"), dropped: undefined };
 const BODY_AS_JSON = { line: "hello", when: "2026-12-04T10:00:00.000Z" };
+
+function priced(costUsd: number): RecordInput {
+  return { kind: "llm_call", body: { costUsd }, occurredAt: FIXED_AT };
+}
+
+function sized(kind: RecordKind): RecordInput {
+  return { kind, body: { text: "x".repeat(MAX_RECORD_BODY_BYTES + 1) }, occurredAt: FIXED_AT };
+}
+
+async function refused(records: RecordTrail, batch: RecordInput[]): Promise<void> {
+  await records.append(VISIT_A, batch).catch(() => {});
+}
+
+async function writtenCalls(records: RecordTrail, visitId: string): Promise<{ seq: number; body: unknown }[]> {
+  const page = await records.list(visitId, "llm_call", { limit: 10 });
+
+  return page.items.map(({ seq, body }) => ({ seq, body }));
+}
 
 async function expectNoLogs(records: RecordTrail, visitId: string): Promise<void> {
   const page = await records.list(visitId, "log", { limit: 10 });
@@ -71,11 +89,32 @@ describeOnEachStore("RecordsStore.append", ({ records }) => {
     await expect(records().append(VISIT_A, [{ kind: "log", body: oversized, occurredAt: FIXED_AT }])).rejects.toThrow(/exceeds the/);
   });
 
-  it("writes nothing of a batch that fails size on any one record", async () => {
-    const oversized = { text: "x".repeat(MAX_RECORD_BODY_BYTES + 1) };
+  it("writes the llm_call costing $1.5 of a batch refused for an oversized log", async () => {
+    await refused(records(), [sized("log"), priced(1.5)]);
 
-    await records().append(VISIT_A, [{ kind: "log", body: { line: "kept?" }, occurredAt: FIXED_AT }, { kind: "log", body: oversized, occurredAt: FIXED_AT }]).catch(() => {});
+    expect(await writtenCalls(records(), VISIT_A)).toEqual([{ seq: 1, body: { costUsd: 1.5 } }]);
+  });
+
+  it("writes the llm_calls of $1 then $2 in their order around an oversized llm_call", async () => {
+    await refused(records(), [priced(1), sized("llm_call"), priced(2)]);
+
+    expect(await writtenCalls(records(), VISIT_A)).toEqual([{ seq: 1, body: { costUsd: 1 } }, { seq: 2, body: { costUsd: 2 } }]);
+  });
+
+  it("leaves out the sound log of a batch refused for an oversized one, llm_call or not", async () => {
+    await refused(records(), [{ kind: "log", body: { line: "kept?" }, occurredAt: FIXED_AT }, sized("log"), priced(1.5)]);
+
     await expectNoLogs(records(), VISIT_A);
+  });
+
+  it("writes no record of an oversized llm_call sent alone", async () => {
+    await refused(records(), [sized("llm_call")]);
+
+    expect(await writtenCalls(records(), VISIT_A)).toEqual([]);
+  });
+
+  it("still rejects a batch of a $1.5 llm_call and an oversized log", async () => {
+    await expect(records().append(VISIT_A, [priced(1.5), sized("log")])).rejects.toThrow(/exceeds the/);
   });
 }, { needs: ["records"] });
 

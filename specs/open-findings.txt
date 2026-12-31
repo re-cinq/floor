@@ -5,7 +5,6 @@
 HOLE agent-pods:C7
 HOLE assembly-lines:A2
 HOLE assembly-lines:C7
-HOLE costs:C2
 HOLE costs:G17
 HOLE costs:M4
 HOLE dispatch:G3
@@ -26,15 +25,11 @@ HOLE live:O5
 HOLE live:O8
 HOLE placeholders:N1
 HOLE records:R4
-HOLE records:W6
 HOLE routing:S1
 HOLE run-reads:P4
 HOLE runs:E7
 HOLE runs:S6
-HOLE schedules:C12
-HOLE schedules:C9
 HOLE schedules:K10
 HOLE security:G7
 HOLE station-contract:D2
 HOLE station-contract:D5
-HOLE sweep:S6

@@ -58,7 +58,7 @@ A need with `fresh: true` is filled only by an item produced since a person last
 | `service` | 60 minutes |
 | `human` | None |
 
-A visit past its deadline has `failed`. A visit no worker claims in 30 minutes has `failed` with `unclaimed: no worker offers ...`.
+A visit past its deadline has `failed`. A visit no worker has ever claimed, 30 minutes after one first could, has `failed` with `unclaimed: no worker offers ...`.
 
 ### 3.1 Reporting a visit
 

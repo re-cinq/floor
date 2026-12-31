@@ -263,7 +263,7 @@ Opening a visit for an agent or service station enqueues `station_run.dispatch` 
 | human | not dispatched | | whoever maintains the station shows the brief, the floor serves no page |
 | marker | not dispatched | | the store reports `success` at open |
 
-A dispatch nobody claims within `queue_wait` (30 minutes by default) makes the floor report the visit `failed`, `error: unclaimed`, naming the tags no worker offers. A launch that fails is failed back to the queue and retried with backoff.
+A dispatch nobody has claimed within `queue_wait` (30 minutes) of when a worker first could makes the floor report the visit `failed`, `error: unclaimed`, naming the tags no worker offers. The wait starts when the dispatch is enqueued, or when a hold of its model provider ends. A launch that fails is failed back to the queue and retried with backoff, and a dispatch a worker once claimed is never `unclaimed`.
 
 A page built for a human station shows the needs and offers actions, each posting a report. Refine is `changes_requested` with the edited file produced, and Approve is `success`. A webhook can answer instead, for a page the station's maintainer does not own, like a GitHub PR.
 
@@ -458,7 +458,7 @@ The lease is checked before every pass, because Postgres drops an advisory lock 
 The floor collects every cost itself.
 
 - **One source.** Every model call is an `llm_call` record, written as it happens, by the sink for agent pods and by the SDK for services.
-- **Cost rows are never dropped.** A batch that is oversized or partly malformed still has its `llm_call` rows written.
+- **Cost rows are never dropped.** A batch that is oversized or partly malformed still has its sound `llm_call` rows written, and is answered 400: `errors` names each refused record by its place and `detail` says how many rows were written. Send only the refused records again, since a row sent twice is counted twice. A record that arrives after the visit has reported is kept, so a late cost is still counted.
 - **Missing cost is an anomaly.** An agent visit that ends with no `llm_call` record stating a `costUsd` raises `internal.cost.missing`, naming the visit, its node and, like the other internal events, the run and its line, so another line that starts on it runs in that run's repo ([validated by starts the audit line in re-cinq/lore, as nightly, on the unpriced visit of a nightly build run](../packages/store/src/outside-events-cost.test.ts#L55)). It never fails the visit, and a replayed report raises it once. It is the same reading as the missing-cost count in `GET /costs`, so the two never disagree.
 - **Crashes still cost.** Records are written during the visit.
 - **Rollups are queries.** Visit, run and aggregate cost are sums over records, in SQL. That is `CostsStore.summary`, grouped by day, line, station or model, over `GET /costs`.

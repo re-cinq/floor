@@ -97,9 +97,9 @@ function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): bo
   return offeredTags === undefined || event.tags.every((tag) => offeredTags.includes(tag));
 }
 
-/** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of its creation. */
+/** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of when it could first be claimed. */
 function isOverdueDispatch(event: FloorEvent, now: Date): boolean {
-  return event.name === "station_run.dispatch" && isUnclaimed(event) && !isSettled(event) && event.createdAt.getTime() < now.getTime() - UNCLAIMED_DISPATCH_MS;
+  return event.name === "station_run.dispatch" && event.claimedBy === null && !isSettled(event) && Math.max(event.createdAt.getTime(), event.availableAt.getTime()) < now.getTime() - UNCLAIMED_DISPATCH_MS;
 }
 
 function isSettled(event: FloorEvent): boolean {
@@ -280,11 +280,15 @@ export class MemoryEventStore implements EventQueue {
     }
   }
 
+  async unsettledByName(name: string): Promise<FloorEvent[]> {
+    return structuredClone(this.deps.state.events.filter((event) => event.name === name && !isSettled(event)));
+  }
+
   async pendingByName(name: string): Promise<FloorEvent | null> {
-    const pending = this.deps.state.events.filter((event) => event.name === name && !isSettled(event));
+    const pending = await this.unsettledByName(name);
     const latest = pending.reduce<FloorEvent | null>((best, event) => (best === null || event.availableAt >= best.availableAt ? event : best), null);
 
-    return latest ? structuredClone(latest) : null;
+    return latest;
   }
 
   async claimableCount(): Promise<number> {
