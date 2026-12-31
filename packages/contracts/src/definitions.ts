@@ -12,6 +12,8 @@ export interface Item {
 
 export interface Brief {
   needs: Record<string, string>;
+  /** The item each declared need was given at the opening; absent on a visit an older floor opened. */
+  items?: Record<string, Item>;
   iteration: number;
 }
 
