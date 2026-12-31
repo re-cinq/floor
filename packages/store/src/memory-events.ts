@@ -180,6 +180,7 @@ export class MemoryEventStore implements EventQueue {
     for (const event of claimed) {
       event.claimedAt = now;
       event.claimedBy = input.claimedBy;
+      this.deps.state.renewals?.delete(event.id);
       if (event.name === "station_run.dispatch" && event.runId !== null) this.deps.onDispatchChanged?.("visit_claimed", event.runId,(event.payload as { visitId: string }).visitId);
     }
 

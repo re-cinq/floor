@@ -149,7 +149,7 @@ export class EventStore implements EventQueue {
          limit $4
          for update skip locked
        )
-       update events set claimed_at = $2, claimed_by = $5
+       update events set claimed_at = $2, claimed_by = $5, renewed_at = null
        from candidate where events.id = candidate.id
        returning events.*`,
       [input.nameFilterValue, now, staleBefore, input.limit, input.claimedBy, input.tags ?? null],
