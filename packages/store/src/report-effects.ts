@@ -1,6 +1,6 @@
 // What a visit's report sets off beyond the visit itself: letting its worker go, raising a missing cost, pausing the queue when a provider is out of credit.
 
-import { enforce } from "@re-cinq/floor-assembly-lines";
+import { abortKey, enforce } from "@re-cinq/floor-assembly-lines";
 import type { EventQueue } from "./events.js";
 import { CREDIT_PAUSE_MS, isProviderOutOfCredit } from "./provider-credit.js";
 import type { RecordTrail } from "./records.js";
@@ -72,7 +72,7 @@ async function releaseWorker({ events, visit }: ReportEffects): Promise<void> {
   await events.enqueue({
     name: "station_run.abort",
     payload: { visitId: visit.id },
-    dedupeKey: `station_run.abort:${visit.id}`,
+    dedupeKey: abortKey(visit.id),
     tags,
     runId: visit.runId,
   });

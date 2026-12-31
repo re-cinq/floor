@@ -33,12 +33,12 @@ export function registerProblemResponses(server: Server): void {
   });
 }
 
-// Postgres, refusing text that cannot be the uuid or the number an id is.
-const NOT_AN_ID = "22P02";
+// Postgres, refusing text that cannot be the uuid or the number an id is, or a number past its type.
+const NOT_AN_ID: unknown[] = ["22P02", "22003"];
 
 // An id in the path that cannot be an id names nothing: the database says so before any row is looked for.
 function namesNothing(refused: object, params: object): boolean {
-  return "code" in refused && refused.code === NOT_AN_ID && Object.keys(params).length > 0;
+  return "code" in refused && NOT_AN_ID.includes(refused.code) && Object.keys(params).length > 0;
 }
 
 export function notFound(toolkit: ResponseToolkit, detail: string): ReturnType<ResponseToolkit["response"]> {

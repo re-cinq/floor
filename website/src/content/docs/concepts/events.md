@@ -42,7 +42,7 @@ A line can start on an `internal.*` or a `schedule.*` event. It never starts on 
 
 ## Dedupe
 
-`dedupeKey` makes a post safe to repeat. Two events with one key are one event, so a webhook that retries starts one run.
+`dedupeKey` makes a post safe to repeat. Two events with one key are one event, so a webhook that retries starts one run. Keys that begin with `schedule:`, `station_run.` or `internal.` are the floor's own, and a post that takes one is refused.
 
 ## Workers pull
 

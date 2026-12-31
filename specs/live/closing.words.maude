@@ -11,8 +11,6 @@ mod LIVE-CLOSING-WORDS is
   eq say(liveSlow(VIEWER)) = "" .
   eq say(liveSilent(VIEWER)) = "" .
   eq say(liveLateReportLeft) = "" .
-  eq say(liveUnheard(VIEWER)) =
-    "The floor drops " + viewerCalled(VIEWER) + ", though the database answers again by then." .
   eq act('live-watched-run-settles-and-closes) = "The run settled while it was watched, and the floor closes." .
   eq act('live-finished-run-closes-after-caught-up) = "The run of a viewer that was told caught_up has settled." .
   eq act('live-replay-ends-at-settling) = "The replay ends at the settling of the run, and the floor closes." .
@@ -23,10 +21,9 @@ mod LIVE-CLOSING-WORDS is
   eq act('live-sweeper-reports-visit-left-open) = "The sweeper fails the visit that the cancel left open." .
   eq act('live-closed-viewer-connects-again) = "A viewer that was closed at the settling connects again." .
   eq act('live-feed-cannot-listen) = "The database refuses the connection the floor listens on, for a moment." .
-  eq act('live-stuck-listener-drops-viewer) = "The feed of a viewer asks the listener, which answers its old failure." .
   eq claim("live:C1") = "a viewer closed with 1000 watched a run whose journal held its settling by then." .
   eq claim("live:C3") = "the reopening of a run follows a settling of it." .
   eq claim("live:C4") = "a viewer of a run from before the journal is sent no entry." .
   eq claim("live:C10") = "no viewer is sent a reopening on the connection that was closed at the settling." .
-  eq claim("live:C11") = "a viewer is dropped at its start only while the floor cannot listen." .
+  eq claim("live:C11") = "a try at listening that failed drops one viewer, and the next is served." .
 endm
