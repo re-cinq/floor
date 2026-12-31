@@ -52,7 +52,7 @@ describe("GET /version", () => {
   });
 
   it("lists east with the build and subsystem it registered", async () => {
-    const subsystem = { version: "0.20.0", clis: { claude: "2.1.311", codex: "0.167.1", gemini: "0.62.0", opencode: "1.2.0" } };
+    const subsystem = { version: "0.19.0", clis: { claude: "2.1.311", codex: "0.167.1", gemini: "0.62.0", opencode: "1.2.0" } };
 
     await pool().query("truncate clusters cascade");
     await server().inject({ method: "PUT", url: "/clusters/east", headers: authHeaders(), payload: { tags: ["kind:agent"], build: "abc123", subsystem } });
