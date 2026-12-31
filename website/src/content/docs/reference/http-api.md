@@ -119,7 +119,8 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 | `GET /events`, `GET /events/{id}` | The feed, which needs `since`, `name`, `run` or `station-run`, and one event | service |
 | `POST /events/claim` | A worker claims dispatches, aborts and changed agent definitions for the `tags` it offers. A cluster token claims only within the tags of its own cluster. `204` with no body when nothing is claimed, and for a paused cluster | service, cluster |
 | `GET /workers` | The last claim each tag saw: `tag`, `claimedBy` and `lastClaimAt` | service |
-| `POST /events/{id}/ack`, `POST /events/{id}/fail` | Settles a claimed event, or requeues it. A cluster token settles only an event its own cluster claimed | service, cluster |
+| `POST /events/{id}/ack`, `POST /events/{id}/fail` | Settles a claimed event, or requeues it. A cluster token settles only an event its own cluster claimed. A service token's call naming a former holder answers `204` and changes nothing | service, cluster |
+| `POST /events/{id}/renew` | A claim lasts five minutes unless renewed. This renews the claim of the worker in `x-worker-id`: `204`, `409` if it does not hold it, `400` without the header. The header is optional on claim, ack and fail, and `400` when empty. Cluster agents and older station SDKs do not renew | service |
 
 A report from station `reviewer`, whose `review_mode` has `enum: [links_only, whole_diff]`, that gives `"review_mode": "full"` is refused, and nothing is queued:
 

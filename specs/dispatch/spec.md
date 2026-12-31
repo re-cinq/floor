@@ -13,7 +13,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 
 - `POST /events/claim` returns the dispatches whose tags the caller offers, and a caller is given a dispatch only when it offers every tag the dispatch carries.
 - A dispatch that a worker holds is not returned to another claim, so no dispatch is held by two workers at once.
-- A dispatch whose worker died is claimed again by another worker once its claim is more than five minutes old.
+- A dispatch whose worker died is claimed again by another worker once five minutes have passed since its claim was last renewed, or since the claim when it was never renewed. ([validated by gives worker B at 12:10 a dispatch worker A last renewed at 12:04, and worker C at 12:11 nothing](../../packages/store/src/events-renew.test.ts#L51))
 - `POST /events/{id}/ack` ends the work on a dispatch: an acked dispatch is never returned by a claim again.
 - `POST /events/{id}/fail` puts the dispatch back on the queue, to be tried again after a backoff, and dead-letters it at once when the failure is permanent.
 - A launch that fails is failed back to the queue and counted as an attempt, and after 8 attempts the dispatch is dead and nobody will work the visit.
@@ -24,17 +24,23 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 - `POST /events/{id}/ack` and `POST /events/{id}/fail` answer 204, also for an id the floor does not have and for an event that is already acked, dead or dropped.
 - `POST /events/{id}/fail` requires an error text and a `permanent` flag, and the error becomes the last error of the event.
 - A cluster token that acks or fails an event which its own cluster was not the last to claim is answered 403.
+- `POST /events/{id}/renew` answers 204 to the worker that holds the claim, which restarts the five minutes, and 409 with nothing changed to a worker that does not hold it. ([validated by answers 204 to worker-a and keeps its four minute old claim from worker-b two minutes later](../../apps/api/src/routes/events-renew.test.ts#L54), [validated by answers 409 to worker-a once worker-b has taken over its six minute old claim](../../apps/api/src/routes/events-renew.test.ts#L41))
+- `POST /events/{id}/renew` requires an `x-worker-id` header, and it answers 400 to an empty one, as `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail` do. ([validated by answers 400 to $call $given and leaves the event as it was](../../apps/api/src/routes/events-renew.test.ts#L92))
+- `POST /events/{id}/renew` is for a service token alone. ([validated by answers $statusCode to a renewal with $caller](../../apps/api/src/routes/events-renew.test.ts#L74))
 
 ## Late calls
 
-- A worker that is still working a dispatch keeps its claim, so a claim grows stale only when its worker is gone, and no handler runs for one dispatch in two workers at the same time.
-- An ack or a fail from a worker whose claim another worker has taken over changes nothing.
+- A worker that renews its claim keeps it while it works, so no handler runs for one dispatch in two such workers at the same time. ([validated by keeps a dispatch claimed at 12:00 and renewed at 12:04 from another worker's claim at 12:06](../../packages/store/src/events-renew.test.ts#L17))
+- A worker that renews no claim, such as a cluster agent or a station of an older SDK, keeps its claim while it works too, so no second worker starts on a dispatch it is still working.
+- An ack or a fail that names a worker whose claim another worker has taken over changes nothing. ([validated by leaves a dispatch with $history that worker B took at 12:06 unchanged when worker A $does it at 12:07](../../packages/store/src/events-former-holder.test.ts#L33), [validated by answers 204 to worker-a's $settled once worker-b has taken its claim, and leaves the event as it was](../../apps/api/src/routes/events-renew.test.ts#L108))
+- An ack or a fail on the service token that names no worker, from a worker whose claim another worker has taken over, changes nothing.
 - An ack or a fail on a dispatch that is already dead changes nothing, so a dead dispatch keeps its last error and is never acked.
 
 ## The kinds of worker
 
 - A cluster agent that claims the dispatch of an agent visit creates one `Agent` resource for that visit.
 - A service claims the dispatches tagged with its station and runs its handler on the brief.
+- A service names itself with a worker id of its own and renews the claim of every dispatch it holds each minute until that dispatch is settled, and it stops renewing at the deadline of the visit in hand. ([validated by runs each of two claimed visits once when the first takes six minutes and the other replica polls](../../apps/api/src/station-sdk-renewal.test.ts#L112), [validated by sends no renewal for event-1 or the waiting event-2 once the deadline of visit-1 has passed with its handler still working](../../packages/station/src/renewal.test.ts#L182))
 - A service handler that throws has failed its visit, which is reported `failed` with what was thrown.
 - A service whose brief or report could not reach the floor has failed nothing on the visit: it fails the dispatch back to the queue, which counts as an attempt, and its handler runs again when the dispatch is delivered again.
 - A cluster agent never dead-letters a dispatch itself: every failure of a launch, also one that can never succeed, is failed back as one to try again, and the dispatch dies only at its eighth attempt.

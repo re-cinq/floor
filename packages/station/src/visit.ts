@@ -9,6 +9,8 @@ export interface VisitWork {
   floor: Floor;
   station: string;
   handle: Handle;
+  /** Called when the visit's deadline passes with its handler still at work. */
+  onDeadline: () => void;
 }
 
 /** Works the visit to its report. Returns without reporting when the visit is already done. */
@@ -18,7 +20,9 @@ export async function workVisit(work: VisitWork, visitId: string): Promise<void>
   if (!fetched) return;
   const files: Record<string, string> = {};
   const deadline = AbortSignal.timeout(fetched.deadlineMinutes * MS_PER_MINUTE);
+  deadline.addEventListener("abort", work.onDeadline);
   const report = await handled(work.handle, briefOf(fetched), toolsFor({ floor: work.floor, fetched, files, signal: deadline }));
+  deadline.removeEventListener("abort", work.onDeadline);
 
   await work.floor.report(visitId, withFiles(report, files), `station:${work.station}`);
 }

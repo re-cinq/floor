@@ -31,6 +31,7 @@ Every provider-shaped job is one of these. lore's GitHub workers are written wit
 | | |
 |---|---|
 | claims | The dispatches tagged `station:<name>`, and only those |
+| renews | Each claimed event, every minute until it is settled, so a handler may work longer than five minutes. A batch is renewed whole, and an event that another worker took while it waited is skipped. A claim lost to another worker is told to `onError`. Renewing stops at the deadline of the visit in hand |
 | the brief | `visitId`, `runId`, `lineId`, `nodeId`, `iteration`, and each need by name: a value as its text, a file as an address, a repo as `url@ref`. Key what must survive a retried visit on `runId`. Add `nodeId` when the state belongs to one node of the assembly line and not to the whole run |
 | `tools.read(need)` | The bytes of a file need |
 | `tools.produce(name, bytes)` | Stores a file with the floor and names it in the report |
@@ -42,13 +43,16 @@ Every provider-shaped job is one of these. lore's GitHub workers are written wit
 | the floor refuses the report with `400` | The dispatch fails for good, with the problem's detail, and is not retried, since the same report would be refused again |
 | the floor out of reach | The dispatch is handed back to the queue, to be tried again, as is any error other than a `400` |
 
+A station built with an older version of this package does not renew, so the floor may hand its event to another worker after five minutes.
+
 When a visit ends the floor posts `station_run.abort` to the worker that claimed it. A service holds nothing between visits, so the SDK acks it and does nothing else.
 
 ## What is here
 
 - `station.ts` has `defineStation` and the loop: claim, work, ack, rest only after finding nothing.
 - `visit.ts` works one visit, from brief to report.
-- `floor.ts` is the floor over HTTP. The service token claims and acks. Everything about one visit goes under that visit's own token, which came with its brief.
+- `renewal.ts` keeps a claim renewed.
+- `floor.ts` is the floor over HTTP. The service token claims, renews and acks. Everything about one visit goes under that visit's own token, which came with its brief.
 
 ## Testing
 

@@ -19,9 +19,9 @@ HOLE definitions:V1
 HOLE dispatch:A4
 HOLE dispatch:G3
 HOLE dispatch:K3
-HOLE dispatch:L1
-HOLE dispatch:L2
 HOLE dispatch:L3
+HOLE dispatch:L4
+HOLE dispatch:L5
 HOLE dispatch:N2
 HOLE dispatch:N3
 HOLE distribution:H6

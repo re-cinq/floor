@@ -1,6 +1,7 @@
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { floorServer, listen, type Received } from "./floor-server.fixtures.js";
 import { defineStation } from "./index.js";
 import { Floor } from "./floor.js";
 
@@ -76,5 +77,49 @@ describe("defineStation against a floor answering a claim with {}", () => {
       paths: ["/events/claim"],
       errors: Array(2).fill(new Error("the floor answered POST /events/claim with something that is not a list of events")),
     });
+  });
+});
+
+describe("defineStation naming its worker to the floor", () => {
+  const floors: Server[] = [];
+
+  afterEach(() => {
+    floors.splice(0).forEach((floor) => floor.close());
+  });
+
+  async function workerIdsOfOneInstance(): Promise<Received["workerId"][]> {
+    const received: Received[] = [];
+    const floor = floorServer(received);
+
+    floors.push(floor);
+    const station = defineStation("publisher", succeed, { floorUrl: await listen(floor), token: "t", start: false });
+
+    await station.once();
+
+    return received.filter((call) => ["/events/claim", "/events/event-1/ack"].includes(call.path)).map((call) => call.workerId);
+  }
+
+  it("sends one x-worker-id on an instance's claim and ack, and another from a second instance of station publisher", async () => {
+    const first = await workerIdsOfOneInstance();
+    const second = await workerIdsOfOneInstance();
+
+    expect({ first, second, distinct: new Set([...first, ...second]).size }).toEqual({
+      first: [expect.stringMatching(/./), first[0]],
+      second: [expect.stringMatching(/./), second[0]],
+      distinct: 2,
+    });
+  });
+
+  it.each([500, 400])("sends the claim's non-empty x-worker-id on POST /events/event-1/fail when the floor refuses the report with %i", async (status) => {
+    const received: Received[] = [];
+    const floor = floorServer(received, { status, problem: { type: "about:blank", title: "Refused", status } });
+
+    floors.push(floor);
+    const station = defineStation("publisher", succeed, { floorUrl: await listen(floor), token: "t", start: false, onError: () => undefined });
+
+    await station.once();
+    const workerIds = received.filter((call) => ["/events/claim", "/events/event-1/fail"].includes(call.path)).map((call) => call.workerId);
+
+    expect(workerIds).toEqual([expect.stringMatching(/./), workerIds[0]]);
   });
 });

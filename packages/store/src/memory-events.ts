@@ -8,6 +8,8 @@ import type { Visit } from "./types.js";
 export interface MemoryEventState {
   events: FloorEvent[];
   lastId: number;
+  /** The renewed_at column, by event id; optional so that a snapshot saved without it still loads. */
+  renewals?: Map<string, Date>;
 }
 
 export function createMemoryEventState(): MemoryEventState {
@@ -63,19 +65,31 @@ interface ClaimRequest {
   matchesName: (name: string) => boolean;
   offeredTags?: string[];
   now: Date;
+  renewals?: Map<string, Date>;
 }
 
 function isClaimable(event: FloorEvent, request: ClaimRequest): boolean {
-  return request.matchesName(event.name) && isDue(event, request.now) && !isSettled(event) && !isHeld(event, request.now) && offersAllTags(event, request.offeredTags);
+  return request.matchesName(event.name) && isDue(event, request.now) && !isSettled(event) && !hasFreshClaim(event, request) && offersAllTags(event, request.offeredTags);
 }
 
 function isDue(event: FloorEvent, now: Date): boolean {
   return event.availableAt <= now;
 }
 
-/** A claim younger than CLAIM_STALE_MS still belongs to its worker; an older one is up for grabs again. */
-function isHeld(event: FloorEvent, now: Date): boolean {
-  return event.claimedAt !== null && event.claimedAt.getTime() >= now.getTime() - CLAIM_STALE_MS;
+/** A claim made or renewed within CLAIM_STALE_MS still belongs to its worker; otherwise it is up for grabs again. */
+function hasFreshClaim(event: FloorEvent, { now, renewals }: ClaimRequest): boolean {
+  if (event.claimedAt === null) return false;
+
+  return (renewals?.get(event.id) ?? event.claimedAt).getTime() >= now.getTime() - CLAIM_STALE_MS;
+}
+
+function isHeldBy(event: FloorEvent, worker: string): boolean {
+  return event.claimedBy === worker && !isUnclaimed(event) && !isSettled(event);
+}
+
+/** A call naming no worker changes the event whoever holds it. */
+function mayBeChangedBy(event: FloorEvent, worker: string | undefined): boolean {
+  return worker === undefined || isHeldBy(event, worker);
 }
 
 function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): boolean {
@@ -148,9 +162,11 @@ export class MemoryEventStore implements EventQueue {
     const { state, settledAt } = this.deps;
     const runIds = new Set(state.events.flatMap((event) => (event.runId === null ? [] : [event.runId])));
     const settledAtByRun = new Map([...runIds].map((runId) => [runId, settledAt(runId)]));
-    const kept = state.events.filter((event) => !isReapableEvent(event, settledAtByRun.get(event.runId ?? ""), settledBefore));
+    const isReaped = (event: FloorEvent) => isReapableEvent(event, settledAtByRun.get(event.runId ?? ""), settledBefore);
+    const kept = state.events.filter((event) => !isReaped(event));
     const reaped = state.events.length - kept.length;
 
+    for (const event of state.events.filter(isReaped)) state.renewals?.delete(event.id);
     state.events = kept;
 
     return reaped;
@@ -164,34 +180,49 @@ export class MemoryEventStore implements EventQueue {
     return this.claimMatching({ matchesName: (name) => !input.excludedNames.includes(name) }, input);
   }
 
-  private claimMatching(filter: Omit<ClaimRequest, "now">, input: { limit: number; claimedBy: string }): FloorEvent[] {
+  private claimMatching(filter: Omit<ClaimRequest, "now" | "renewals">, input: { limit: number; claimedBy: string }): FloorEvent[] {
     const now = this.deps.now();
-    const claimed = this.deps.state.events.filter((event) => isClaimable(event, { ...filter, now })).slice(0, input.limit);
+    const claimed = this.deps.state.events.filter((event) => isClaimable(event, { ...filter, now, renewals: this.deps.state.renewals })).slice(0, input.limit);
 
     for (const event of claimed) {
       event.claimedAt = now;
       event.claimedBy = input.claimedBy;
+      this.deps.state.renewals?.delete(event.id);
       if (event.name === "station_run.dispatch" && event.runId !== null) this.deps.onDispatchChanged?.("visit_claimed", event.runId,(event.payload as { visitId: string }).visitId);
     }
 
     return structuredClone(claimed);
   }
 
-  async ack(id: string): Promise<void> {
+  async renew(id: string, claimedBy: string): Promise<boolean> {
+    const { state } = this.deps;
     const event = this.find(id);
 
-    if (event) event.ackedAt = this.deps.now();
+    if (!event || !isHeldBy(event, claimedBy)) return false;
+
+    state.renewals ??= new Map();
+    state.renewals.set(id, this.deps.now());
+
+    return true;
+  }
+
+  async ack(id: string, claimedBy?: string): Promise<void> {
+    const event = this.findChangeable(id, claimedBy);
+
+    if (!event) return;
+
+    event.ackedAt = this.deps.now();
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
-  async fail(id: string, error: string): Promise<void> {
-    const event = this.find(id);
+  async fail(id: string, error: string, claimedBy?: string): Promise<void> {
+    const event = this.findChangeable(id, claimedBy);
 
     if (!event) return;
 
     const next = nextAttempt(event.attempts, this.deps.now());
 
-    if (next.kind === "dead") return this.deadLetter(id, error);
+    if (next.kind === "dead") return this.deadLetter(id, error, claimedBy);
 
     event.attempts += 1;
     event.lastError = error;
@@ -199,8 +230,8 @@ export class MemoryEventStore implements EventQueue {
     event.claimedAt = null;
   }
 
-  async deadLetter(id: string, error: string): Promise<void> {
-    const event = this.find(id);
+  async deadLetter(id: string, error: string, claimedBy?: string): Promise<void> {
+    const event = this.findChangeable(id, claimedBy);
 
     if (!event) return;
 
@@ -213,6 +244,12 @@ export class MemoryEventStore implements EventQueue {
 
   private find(id: string): FloorEvent | undefined {
     return this.deps.state.events.find((event) => event.id === id);
+  }
+
+  private findChangeable(id: string, claimedBy: string | undefined): FloorEvent | undefined {
+    const event = this.find(id);
+
+    return event && mayBeChangedBy(event, claimedBy) ? event : undefined;
   }
 
   /** A claimed event is left for its worker to fail or ack. */

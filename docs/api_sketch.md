@@ -344,7 +344,10 @@ POST   /events/claim                     // body: tags, limit; returns dispatch 
 GET    /workers                          // service token only. [{ tag, claimedBy, lastClaimAt }], the last claim each tag saw, by tag
 POST   /events/:id/ack
 POST   /events/:id/fail                  // body: error, permanent; requeues with backoff, or dead-letters
+POST   /events/:id/renew                 // service token only. x-worker-id; 204, or 409 when that worker does not hold the claim
 ```
+
+A claim goes stale five minutes after it was made or last renewed, and then another worker may claim the event. `x-worker-id` names the worker on claim, ack, fail and renew; an empty one is refused with 400. An ack or fail from a worker that no longer holds the claim answers 204 and changes nothing. Naming a worker on claim, ack and fail is optional. Cluster agents and stations built with an older SDK do not renew.
 
 ## Schedules - predefined events on a cadence
 

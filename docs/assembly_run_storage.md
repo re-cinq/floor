@@ -406,6 +406,7 @@ create table events (
   created_at      timestamptz not null default now(),
   claimed_at      timestamptz,
   claimed_by      text,
+  renewed_at      timestamptz,              -- last renewal; staleness reads the later of this and claimed_at
   acked_at        timestamptz,
   attempts        int not null default 0,
   last_error      text,
@@ -433,11 +434,13 @@ Events say which visit they came from or answered. `station_run.dispatch`, `stat
 
 The floor's loop runs on the instance holding the single-instance lease, a Postgres advisory lock on a dedicated session.
 
-1. **Claim** a batch of events that are due, not acked, dead or dropped, and unclaimed or claimed more than 5 minutes ago, with `for update skip locked`.
+1. **Claim** a batch of events that are due, not acked, dead or dropped, and unclaimed, or claimed or last renewed more than 5 minutes ago, with `for update skip locked`.
 2. **Dispatch** by name through a registry. Handlers call only the store.
 3. **Ack** on success.
 4. **Fail** by counting the attempt and backing off exponentially up to 10 minutes. After 8 attempts the event is dead, visible, and retryable by a person.
 5. A stale claim is reclaimable, which is what survives a crash.
+
+A worker still at work keeps its claim with `POST /events/:id/renew`, which restarts the five minutes ([validated by gives worker B at 12:10 a dispatch worker A last renewed at 12:04, and worker C at 12:11 nothing](../packages/store/src/events-renew.test.ts#L51)). The station SDK renews each minute. Cluster agents and stations built with an older SDK do not renew, so their claims still go stale five minutes after the claim.
 
 An event with no handler and no assembly line starting on it is acked and counted.
 

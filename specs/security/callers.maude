@@ -48,7 +48,8 @@ mod SECURITY-CALLERS is
     "GET /schedules/{id}" & "GET /station-runs" & "GET /station-runs/{id}" & "GET /stations" & "GET /stations/{id}" &
     "GET /stations/{id}/versions" & "GET /stations/{id}/versions/{hash}" & "GET /workers" &
     "POST /agent-definitions" & "POST /assembly-lines" & "POST /assembly-runs/{id}/cancel" & "POST /clusters" &
-    "POST /clusters/{id}/token" & "POST /schedules" & "POST /schedules/{id}/trigger" & "POST /stations" &
+    "POST /clusters/{id}/token" & "POST /events/{id}/renew" & "POST /schedules" & "POST /schedules/{id}/trigger" &
+    "POST /stations" &
     "PUT /agent-definitions/{id}" & "PUT /assembly-lines/{id}" & "PUT /assembly-lines/{id}/repos/{repo}" &
     "PUT /clusters/{id}/paused" & "PUT /migrations/{name}" & "PUT /repository-secrets/keys/{key}" &
     "PUT /schedules/{id}" & "PUT /stations/{id}" .
