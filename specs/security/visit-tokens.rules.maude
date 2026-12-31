@@ -21,8 +21,9 @@ mod SECURITY-VISIT-TOKENS-RULES is
   eq briefForgets(VISIT, SOUP) = SOUP [owise] .
 
   *** @stmt V8 @309a2a18 a token is signed with the longest deadline a model fallback can give its visit
-  crl [security-fallback-moves-deadline] : { visit(VISIT, VisitState.open) visitToken(VISIT, STANDING) SOUP } =>
-    { visit(VISIT, VisitState.open) visitToken(VISIT, STANDING) deadlineMoved(VISIT) fallbackRan(VISIT) SOUP }
+  crl [security-fallback-moves-deadline] :
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) deadlineMoved(VISIT) fallbackRan(VISIT) SOUP }
     if kindOf(stationOf(VISIT)) == StationKind.agent /\ not has(fallbackRan(VISIT), SOUP) .
   op signedForFallback : Station -> Bool .
   eq signedForFallback(STATION) = kindOf(STATION) == StationKind.agent .
