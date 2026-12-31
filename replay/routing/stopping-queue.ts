@@ -34,9 +34,9 @@ export async function handle(stores: ReplayedStores, name: string): Promise<void
   await new Dispatcher({ ...stores, events, claimedBy: "the-loop" }).tick();
 }
 
-/** Claims with the one tag of the visit's station, so that the dispatch of another visit stays where it is. */
+/** Claims with the tag of the visit's station, so that the dispatch of another visit stays where it is, and with the worker's own, which only a cluster's abort asks for. */
 export async function claimOfVisit(events: EventQueue, name: string, visit: Pick<Visit, "id" | "nodeId">, claimedBy: string): Promise<FloorEvent | undefined> {
-  const claimed = await events.claim({ names: [name], tags: [tagOf(visit.nodeId)], limit: CLAIM_LIMIT, claimedBy });
+  const claimed = await events.claim({ names: [name], tags: [tagOf(visit.nodeId), claimedBy], limit: CLAIM_LIMIT, claimedBy });
 
   return claimed.find((event) => visitIdOf(event) === visit.id);
 }

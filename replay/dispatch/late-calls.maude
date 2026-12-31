@@ -30,11 +30,11 @@ mod DISPATCH-LATE-REPLAY is
   eq launchAttemptLimit = 2 .
 
   *** a start has already arrived, so that start-arrives-for-subject never fires; a handler that throws reports to the
-  *** run, which is not the queue's, so the station lists no outcome failed and dispatch:K3 is left out
+  *** run, which is not the queue's, so the handler returns an unlisted outcome and dispatch:K3 is left out
   op replayed : -> Soup .
   eq replayed = startArrived(SubjectKey.one) visit(stationRun(Run.one, Station.replayed, 1), VisitState.open)
     visitDispatch(stationRun(Run.one, Station.replayed, 1), DispatchStanding.queued) slowHandler(Station.replayed)
-    failedUnlisted(Station.replayed) lateCallLeft
+    answersUnlisted(Station.replayed) lateCallLeft
     dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
   eq start("slow") = replayed .
   eq start("older") = replayed olderSdk(DispatchWorker.service) olderSdk(DispatchWorker.otherService) .
