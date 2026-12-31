@@ -15,6 +15,12 @@ const BOUND_LINE: LineBody = {
 
 const SEEDED_ERROR_LINE: LineBody = { ...REVIEW_LINE, args: { ...REVIEW_LINE.args, previous_error: { kind: "value" } } };
 
+const TWO_REVIEWS_LINE: LineBody = {
+  ...REVIEW_LINE,
+  nodes: [...REVIEW_LINE.nodes, { id: "second", station: "review", bind: { workspace: "repo" } }],
+  edges: [...REVIEW_LINE.edges, { from: "review", to: "second", on: "failed" }, { from: "second", to: "done", on: "always" }],
+};
+
 function reviewNeeding(...extra: NeedSpec[]): StationBody {
   return { ...REVIEW_STATION, needs: [...REVIEW_STATION.needs, ...extra] };
 }
@@ -59,6 +65,22 @@ describeOnEachStore("RunStore: a required need the floor fills after a failure",
     const runId = await startReview(reviewNeeding(need));
 
     expect(await needsOrRefusal(runId, 1)).toEqual(FIRST_NEEDS);
+  });
+
+  it('opens the first visit with an optional "previous_error"', async () => {
+    const runId = await startReview(reviewNeeding({ ...PREVIOUS_ERROR, optional: true }));
+
+    expect(await needsOrRefusal(runId, 1)).toEqual(FIRST_NEEDS);
+  });
+
+  it('opens "second" with no previous_error after "lint failed" at the node "review"', async () => {
+    const runId = await startReview(REVIEW_STATION, TWO_REVIEWS_LINE);
+
+    await failFirstVisit(runId, "lint failed");
+    await definitions().put("station", "review", reviewNeeding(PREVIOUS_ERROR));
+    const { visit } = await store().openVisit(runId, "second", 1);
+
+    expect(visit.brief.needs).toEqual(FIRST_NEEDS);
   });
 
   it("opens the first visit of a service station with no previous_error", async () => {

@@ -50,7 +50,7 @@ mod LINE-CHECK-WALKS is
   eq lineAccepted(LINE) = true [owise] .
 
   *** what the check leaves to the run: a need its producer left out on the outcome it reported, and a fresh need
-  *** that nothing produces after a person
+  *** that nothing produces after a person; no line here fans out over an empty list
   op lineLeavesToRun : Line -> Bool .
   eq lineLeavesToRun(Line.failedMaker) = true .
   eq lineLeavesToRun(Line.staleNeed) = true .

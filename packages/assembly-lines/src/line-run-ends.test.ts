@@ -61,6 +61,10 @@ function retriedBodyLine(): LineBody {
   });
 }
 
+function itemlessWorker(): StationBody {
+  return { ...FAN_STATIONS.worker!, needs: [] };
+}
+
 function makerFailsToUser(): LineBody {
   return lineOf(
     [{ id: "make", station: "maker" }, { id: "use", station: "user" }],
@@ -115,6 +119,13 @@ describe("validateLine on a required item", () => {
     expect(readerProblems({ name: "item", kind: "value" }, readerLine({ args: { item: { kind: "value" } } }))).toEqual([]);
   });
 
+  it('accepts "item" that "make" produces on the way into the plain node "read"', () => {
+    const line = lineOf([{ id: "make", station: "maker" }, { id: "read", station: "reader" }], [{ from: "make", to: "read", on: "always" }, { from: "read", to: "done", on: "always" }]);
+    const stations = { maker: agentStation([], [{ name: "item", kind: "value" }]), reader: agentStation([{ name: "item", kind: "value" }]) };
+
+    expect(problemsOf(line, stations)).toEqual([]);
+  });
+
   it("refuses a body with a retry edge onto itself", () => {
     const line = retriedBodyLine();
 
@@ -152,9 +163,21 @@ describe("validateLine on a required item", () => {
 
   it('accepts a body with a retry edge when it requires no "item"', () => {
     const line = retriedBodyLine();
-    const worker = { ...FAN_STATIONS.worker!, needs: [] };
 
-    expect(problemsOf(line, { ...FAN_STATIONS, worker })).toEqual([]);
+    expect(problemsOf(line, { ...FAN_STATIONS, worker: itemlessWorker() })).toEqual([]);
+  });
+
+  it('accepts the edge from "merge" into a body that requires no "item"', () => {
+    const line = fanLine({ edges: [...fanLine().edges, { from: "merge", to: "work", on: "failed", iterationMax: 1 }] });
+
+    expect(problemsOf(line, { ...FAN_STATIONS, worker: itemlessWorker() })).toEqual([]);
+  });
+
+  it('accepts a body as the entry of the line when it requires no "item"', () => {
+    const [split, ...rest] = fanLine().nodes;
+    const line = fanLine({ entry: "work", nodes: [{ ...split!, start: "manual.split" }, ...rest] });
+
+    expect(problemsOf(line, { ...FAN_STATIONS, worker: itemlessWorker() })).toEqual([]);
   });
 
   it('keeps "item" at a fan-out body as floor-filled', () => {
