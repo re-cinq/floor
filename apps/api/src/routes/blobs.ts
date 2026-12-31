@@ -32,9 +32,7 @@ export function registerBlobRoutes(server: Server, deps: Deps): void {
       const raw = request.payload as Buffer;
 
       try {
-        const contentType = request.headers["content-type"];
-
-        const receipt = await storeUpload(deps, request.auth.credentials as Credentials, raw, typeof contentType === "string" ? contentType : undefined);
+        const receipt = await storeUpload(deps, request.auth.credentials as Credentials, raw, request.headers["content-type"]);
 
         return toolkit.response(receipt).code(HTTP_CREATED);
       } catch (error) {
