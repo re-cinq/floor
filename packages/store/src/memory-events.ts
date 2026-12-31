@@ -8,6 +8,8 @@ import type { Visit } from "./types.js";
 export interface MemoryEventState {
   events: FloorEvent[];
   lastId: number;
+  /** The renewed_at column, by event id; optional so that a snapshot saved without it still loads. */
+  renewals?: Map<string, Date>;
 }
 
 export function createMemoryEventState(): MemoryEventState {
@@ -63,19 +65,22 @@ interface ClaimRequest {
   matchesName: (name: string) => boolean;
   offeredTags?: string[];
   now: Date;
+  renewals?: Map<string, Date>;
 }
 
 function isClaimable(event: FloorEvent, request: ClaimRequest): boolean {
-  return request.matchesName(event.name) && isDue(event, request.now) && !isSettled(event) && !isHeld(event, request.now) && offersAllTags(event, request.offeredTags);
+  return request.matchesName(event.name) && isDue(event, request.now) && !isSettled(event) && !isHeld(event, request) && offersAllTags(event, request.offeredTags);
 }
 
 function isDue(event: FloorEvent, now: Date): boolean {
   return event.availableAt <= now;
 }
 
-/** A claim younger than CLAIM_STALE_MS still belongs to its worker; an older one is up for grabs again. */
-function isHeld(event: FloorEvent, now: Date): boolean {
-  return event.claimedAt !== null && event.claimedAt.getTime() >= now.getTime() - CLAIM_STALE_MS;
+/** A claim made or renewed within CLAIM_STALE_MS still belongs to its worker; otherwise it is up for grabs again. */
+function isHeld(event: FloorEvent, { now, renewals }: ClaimRequest): boolean {
+  if (event.claimedAt === null) return false;
+
+  return (renewals?.get(event.id) ?? event.claimedAt).getTime() >= now.getTime() - CLAIM_STALE_MS;
 }
 
 function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): boolean {
@@ -164,9 +169,9 @@ export class MemoryEventStore implements EventQueue {
     return this.claimMatching({ matchesName: (name) => !input.excludedNames.includes(name) }, input);
   }
 
-  private claimMatching(filter: Omit<ClaimRequest, "now">, input: { limit: number; claimedBy: string }): FloorEvent[] {
+  private claimMatching(filter: Omit<ClaimRequest, "now" | "renewals">, input: { limit: number; claimedBy: string }): FloorEvent[] {
     const now = this.deps.now();
-    const claimed = this.deps.state.events.filter((event) => isClaimable(event, { ...filter, now })).slice(0, input.limit);
+    const claimed = this.deps.state.events.filter((event) => isClaimable(event, { ...filter, now, renewals: this.deps.state.renewals })).slice(0, input.limit);
 
     for (const event of claimed) {
       event.claimedAt = now;
@@ -175,6 +180,15 @@ export class MemoryEventStore implements EventQueue {
     }
 
     return structuredClone(claimed);
+  }
+
+  async renew(id: string): Promise<boolean> {
+    const { state } = this.deps;
+
+    state.renewals ??= new Map();
+    state.renewals.set(id, this.deps.now());
+
+    return true;
   }
 
   async ack(id: string): Promise<void> {

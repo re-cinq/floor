@@ -52,6 +52,8 @@ export interface EventQueue {
   enqueue(input: EnqueueInput): Promise<FloorEvent>;
   claim(input: { names: string[]; tags?: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
   claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
+  /** Restarts the CLAIM_STALE_MS a claim has left, from now; claimedAt keeps the instant of the claim. */
+  renew(id: string, claimedBy: string): Promise<boolean>;
   ack(id: string): Promise<void>;
   fail(id: string, error: string): Promise<void>;
   deadLetter(id: string, error: string): Promise<void>;
@@ -140,7 +142,7 @@ export class EventStore implements EventQueue {
          where ${input.nameFilter}
            and not_before <= $2
            and acked_at is null and dead_at is null and dropped_at is null
-           and (claimed_at is null or claimed_at < $3)
+           and (claimed_at is null or coalesce(renewed_at, claimed_at) < $3)
            and ($6::text[] is null or tags <@ $6::text[])
          order by id
          limit $4
@@ -153,6 +155,12 @@ export class EventStore implements EventQueue {
     );
 
     return rows.map(toEvent);
+  }
+
+  async renew(id: string): Promise<boolean> {
+    await this.deps.connection.query(`update events set renewed_at = $2 where id = $1`, [id, this.now()]);
+
+    return true;
   }
 
   async ack(id: string): Promise<void> {
