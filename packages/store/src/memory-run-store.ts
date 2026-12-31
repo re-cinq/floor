@@ -14,13 +14,13 @@ import { appendToJournal, type EnteredListener, type JournalEvent, type MemoryJo
 import { MemoryRunLock } from "./memory-run-lock.js";
 import { parkSeries } from "./memory-park-metrics.js";
 import { stationKindsOfVisits } from "./memory-station-kinds.js";
-import { findRun, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
+import { findRun, givenUpVisitsOf, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
 import { currentNodeOfVisits, existingOrRefuse, isOverdue, newVisit, visitOf, visitsMatching, type StoredVisit } from "./memory-open-visit.js";
 import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
 import type { RunMetrics } from "./metrics-sql.js";
-import type { OpenVisitResult, RunStore } from "./run-store.js";
+import type { GivenUpVisit, OpenVisitResult, RunStore } from "./run-store.js";
 import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 import { announceStart, scheduleOfNewRun } from "./start-args.js";
 import { enforceFilesHeld, prepareStart, type PreparedStart } from "./start-line.js";
@@ -301,6 +301,10 @@ export class MemoryRunStore implements RunStore {
 
   async overdueVisits(now: Date): Promise<Visit[]> {
     return this.deps.state.visits.filter((visit) => isOverdue(visit, now)).map(visitOf);
+  }
+
+  async visitsGivenUp(): Promise<GivenUpVisit[]> {
+    return givenUpVisitsOf(this.deps.state, this.deps.eventState.events);
   }
 
   async extendDeadline(visitId: string, deadline: Date): Promise<void> {

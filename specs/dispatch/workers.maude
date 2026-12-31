@@ -58,14 +58,17 @@ mod DISPATCH-WORKERS is
   *** what renews a claim and names the worker is renewsClaim of dispatch:C3 and namesItself of dispatch:L2; the
   *** model has no deadline, so the stop at the deadline of a visit is outside it
   *** @stmt K8 @6e964740 a service names itself and renews every dispatch it holds until that dispatch is settled
-  *** @stmt K5 @8006136c a cluster agent never dead-letters a dispatch itself, so the dispatch dies at its last attempt
+  *** @stmt K5 @3ba9a221 a cluster agent dead-letters a dispatch whose launch no other attempt can change
   *** @stmt K7 @0b5e5d56 a cluster agent asks for at most 10 events in one claim and handles them all at once
   op dispatchWorkersSaid : -> Sayings .
   eq dispatchWorkersSaid =
-    answers("dispatch:K5", "POST /events/{id}/fail", "permanent flag a cluster agent sends", "false") ;;
+    answers("dispatch:K5", "POST /events/{id}/fail", "permanent flag a cluster agent sends for a refused launch",
+      "true") ;;
+    answers("dispatch:K5", "POST /events/{id}/fail", "permanent flag a cluster agent sends for a failed launch",
+      "false") ;;
     answers("dispatch:K7", "POST /events/claim", "limit a cluster agent sends", "10") .
 
-  *** @skip @0d64cb1e what a brief lacks is outside the model, and the failing back is the rule of dispatch:C6
+  *** @skip @4d517f43 what a brief lacks is outside the model, and the dead-letter is dispatch-fails-for-good
   *** @skip @e392be95 the model has no clock for the rest between two claims
   *** @skip @6f8ea2a0 a claim that never reaches the floor leaves nothing behind for the model to walk
 

@@ -17,6 +17,7 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - A visit that a cancel left open in a settled run is reported `failed` with `timeout` once its deadline passes, and the run keeps its outcome.
 - A dispatch that no worker claimed within 30 minutes of being enqueued fails its visit with the error `unclaimed: no worker offers <tags>`, and the dispatch is dead-lettered with the same words.
 - A dispatch that a worker claimed and failed back is tried again with a backoff, and the sweeper does not fail its visit as one that no worker offers.
+- An open visit whose dispatch is dead is reported `failed` with the last error of the dispatch at the next pass of the sweeper, so it does not wait for its deadline. ([validated by reports failed with station run names the secret NPM_TOKEN before the visit's deadline](../../apps/api/src/engine/sweep.test.ts#L172))
 - The sweeper leaves alone a visit that somebody else reported in the meantime and goes on to the next.
 
 ## An agent that ended without a report

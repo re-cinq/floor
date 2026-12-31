@@ -2,6 +2,7 @@
 
 import { createHash } from "node:crypto";
 
+import { LaunchRefused } from "@floor/agent-runner";
 import { GROUP, VERSION } from "@re-cinq/agent-contracts";
 import type {
   Agent,
@@ -161,7 +162,7 @@ function skillsTokenKey(input: RecipeInput): string | undefined {
 function enforceGatewayTokenKeys(input: DispatchBrief): void {
   const missing = (input.settings.mcpServers ?? []).find((server) => server.visitToken && !input.gatewayTokenKeys?.[server.name]);
 
-  if (missing) throw new Error(`MCP server "${missing.name}" asks for a gateway token, and station run "${input.visitId}" has no secret key holding one`);
+  if (missing) throw new LaunchRefused(`MCP server "${missing.name}" asks for a gateway token, and station run "${input.visitId}" has no secret key holding one`);
 }
 
 function envList(env: Record<string, string> | undefined): { name: string; value: string }[] | undefined {
