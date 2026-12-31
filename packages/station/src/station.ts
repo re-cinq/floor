@@ -65,10 +65,7 @@ class Station implements RunningStation {
   private async takeAll(claimed: Claimed[], renewal: BatchRenewal): Promise<void> {
     for (const [place, event] of claimed.entries()) {
       // An event that waited behind another may have been taken over meanwhile.
-      if (place > 0 && !(await renewal.renewNow(event.id))) {
-        renewal.settle(event.id);
-        continue;
-      }
+      if (place > 0 && !(await renewal.renewNow(event.id))) continue;
 
       // Renews the whole batch, waiting events too, and again after a visit that ran past its deadline stopped it.
       renewal.start();

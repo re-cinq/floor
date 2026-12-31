@@ -4,10 +4,11 @@ import { isFloorProblem } from "@re-cinq/floor-client";
 const RENEW_MS = 60_000;
 const NOT_FOUND = 404;
 
-/** Renews the claim on each unsettled event once a minute, until it is settled, lost, or the floor has no route to renew it. */
+/** Renews the claim on each unsettled event once a minute, until the station settles it or another worker is found to hold it. */
 export class BatchRenewal {
+  // Neither settled by the station nor lost to another worker.
   private readonly unsettled: Set<string>;
-  private readonly stops = new Map<string, () => void>();
+  private readonly timers = new Map<string, ReturnType<typeof setInterval>>();
 
   constructor(
     eventIds: string[],
@@ -19,42 +20,40 @@ export class BatchRenewal {
 
   /** Starts renewing every unsettled event that is not being renewed already. */
   start(): void {
-    const idle = [...this.unsettled].filter((eventId) => !this.stops.has(eventId));
+    const idle = [...this.unsettled].filter((eventId) => !this.timers.has(eventId));
 
-    idle.forEach((eventId) => this.stops.set(eventId, keepRenewing(() => this.renew(eventId), this.onError)));
+    idle.forEach((eventId) => this.timers.set(eventId, setInterval(() => void this.renewNow(eventId), RENEW_MS)));
   }
 
   stop(): void {
-    this.stops.forEach((stop) => stop());
-    this.stops.clear();
+    this.timers.forEach((timer) => clearInterval(timer));
+    this.timers.clear();
   }
 
   settle(eventId: string): void {
-    this.stops.get(eventId)?.();
+    clearInterval(this.timers.get(eventId));
     this.unsettled.delete(eventId);
   }
 
-  /** Renews one claim at once. False only when the floor answers that another worker holds it. */
+  /** Renews one claim at once. False when the event is settled or lost; a lost claim is told to onError once. */
   async renewNow(eventId: string): Promise<boolean> {
-    return this.renew(eventId).catch((error: unknown) => {
+    if (!this.unsettled.has(eventId)) return false;
+
+    const held = await this.renew(eventId).catch((error: unknown) => {
+      // A 404 comes from an API of the previous version, which a later renewal may no longer reach.
       if (!isOlderFloor(error)) this.onError(error);
 
       return true;
     });
+
+    // A refusal that arrives after the station settled the event is not a lost claim.
+    if (held || !this.unsettled.has(eventId)) return held;
+
+    this.settle(eventId);
+    this.onError(new Error(`The claim on event ${eventId} was lost, so another worker may be working it.`));
+
+    return false;
   }
-}
-
-function keepRenewing(renew: () => Promise<boolean>, onError: (error: unknown) => void): () => void {
-  const stop = (): void => clearInterval(timer);
-
-  const renewOnce = async (): Promise<void> => {
-    if (!(await renew())) stop();
-  };
-
-  const stopIfNoRoute = (error: unknown): void => (isOlderFloor(error) ? stop() : onError(error));
-  const timer = setInterval(() => void renewOnce().catch(stopIfNoRoute), RENEW_MS);
-
-  return stop;
 }
 
 function isOlderFloor(error: unknown): boolean {

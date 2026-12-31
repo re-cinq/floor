@@ -94,6 +94,16 @@ describe("defineStation renewing the claims on its batch", () => {
     return received.filter((call) => call.path === `/events/${eventId}/renew`).length;
   }
 
+  function requestsAbout(eventId: string): string[] {
+    const prefix = `/events/${eventId}/`;
+
+    return received.filter((call) => call.path.startsWith(prefix)).map((call) => call.path.replace(prefix, ""));
+  }
+
+  function messagesTold(): unknown[] {
+    return errors.map((error) => (error instanceof Error ? error.message : error));
+  }
+
   function settlements(): string[] {
     return received.filter((call) => ["/events/event-1/ack", "/events/event-1/fail"].includes(call.path)).map((call) => {
       if (call.path === "/events/event-1/ack") return "ack";
@@ -128,16 +138,45 @@ describe("defineStation renewing the claims on its batch", () => {
     await work.finish();
   });
 
-  it.each([
-    ["409, the claim being lost", 409],
-    ["404, the floor having no such route", 404],
-  ])("sends one renewal in five minutes and no error when it is answered %s", async (label, status) => {
-    const work = await atWork({ "event-1/renew": [status] });
+  it("tells onError nothing of a renewal answered 404 and renews again the next minute", async () => {
+    const work = await atWork({ "event-1/renew": [404] });
+
+    await passMinutes(2);
+
+    expect({ sent: renewalsSent(), errors }).toEqual({ sent: 2, errors: [] });
+    await work.finish();
+  });
+
+  it("stops renewing event-1 and tells onError once, naming it, when its renewal is answered 409", async () => {
+    const work = await atWork({ "event-1/renew": [409] });
 
     await passMinutes(5);
 
-    expect({ sent: renewalsSent(), errors }).toEqual({ sent: 1, errors: [] });
+    expect({ sent: renewalsSent(), told: messagesTold() }).toEqual({ sent: 1, told: [expect.stringMatching(/event-1/)] });
     await work.finish();
+  });
+
+  it("tells onError nothing of a 409 to a renewal of event-1 still unanswered when event-1 was acked", async () => {
+    const answer = gate();
+    const work = await atWork({ "event-1/renew": [answer.opened.then(() => 409)] });
+
+    await vi.advanceTimersByTimeAsync(MS_PER_MINUTE);
+    await work.finish();
+    answer.open();
+    const { results } = renewals.mock;
+    const renewed = await results[0]?.value;
+    await new Promise(setImmediate);
+
+    expect({ settled: settlements(), renewed, errors }).toEqual({ settled: ["ack"], renewed: false, errors: [] });
+  });
+
+  it("neither works event-2 nor asks for it again after a renewal while it waited was answered 409", async () => {
+    const work = await atWork({ "event-2/renew": [409, 500] }, reportAccepted, { batch: 2 });
+
+    await passMinutes(1);
+    await work.finish();
+
+    expect({ handled, aboutSecond: requestsAbout("event-2"), told: messagesTold() }).toEqual({ handled: ["visit-1"], aboutSecond: ["renew"], told: [expect.stringMatching(/event-2/)] });
   });
 
   it("sends no renewal for event-1 or the waiting event-2 once the deadline of visit-1 has passed with its handler still working", async () => {
@@ -162,15 +201,14 @@ describe("defineStation renewing the claims on its batch", () => {
   });
 
   it.each([
-    ["does not work the waiting event-2 when its renewal is answered 409", 409, ["visit-1"], ["renew"]],
-    ["works and acks the waiting event-2 when its renewal is answered 404", 404, ["visit-1", "visit-2"], ["renew", "ack"]],
-    ["works and acks the waiting event-2 when its renewal is answered 500", 500, ["visit-1", "visit-2"], ["renew", "ack"]],
-  ])("%s", async (label, status, visits, requests) => {
+    ["does not work the waiting event-2 and tells onError once, naming it, when its renewal is answered 409", 409, { handled: ["visit-1"], aboutSecond: ["renew"], told: [expect.stringMatching(/event-2/)] }],
+    ["works and acks the waiting event-2 when its renewal is answered 404", 404, { handled: ["visit-1", "visit-2"], aboutSecond: ["renew", "ack"], told: [] }],
+    ["works and acks the waiting event-2 when its renewal is answered 500", 500, { handled: ["visit-1", "visit-2"], aboutSecond: ["renew", "ack"], told: [expect.any(String)] }],
+  ])("%s", async (label, status, expected) => {
     const work = await atWork({ "event-2/renew": [status] }, reportAccepted, { batch: 2 });
 
     await work.finish();
-    const aboutSecond = received.filter((call) => call.path.startsWith("/events/event-2/")).map((call) => call.path.replace("/events/event-2/", ""));
 
-    expect({ handled, aboutSecond }).toEqual({ handled: visits, aboutSecond: requests });
+    expect({ handled, aboutSecond: requestsAbout("event-2"), told: messagesTold() }).toEqual(expected);
   });
 });

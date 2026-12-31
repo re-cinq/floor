@@ -23,8 +23,8 @@ export interface ReportAnswer {
 const NO_CONTENT = 204;
 const accepted: ReportAnswer = { status: NO_CONTENT, problem: {} };
 
-/** What to answer each request about a dispatch with, in turn; 204 once they are used up. */
-export type EventAnswers = Partial<Record<`event-${number}/${"renew" | "ack" | "fail"}`, number[]>>;
+/** What to answer each request about a dispatch with, in turn; 204 once they are used up. A promised status holds the answer until it resolves. */
+export type EventAnswers = Partial<Record<`event-${number}/${"renew" | "ack" | "fail"}`, (number | Promise<number>)[]>>;
 
 export interface Dispatches {
   /** How many the claim hands out: event-1 for visit-1, event-2 for visit-2, and so on. */
@@ -61,8 +61,8 @@ function briefFor(visitId: string, deadlines: Record<string, number>) {
   return { ...brief, visitId, deadlineMinutes: deadlines[visitId] ?? 1 };
 }
 
-function answerNext(response: ServerResponse, statuses: number[] = []): ServerResponse {
-  const status = statuses.shift() ?? NO_CONTENT;
+async function answerNext(response: ServerResponse, statuses: (number | Promise<number>)[] = []): Promise<ServerResponse> {
+  const status = await (statuses.shift() ?? NO_CONTENT);
 
   if (status === NO_CONTENT) return response.writeHead(status).end();
   response.setHeader("content-type", "application/problem+json");

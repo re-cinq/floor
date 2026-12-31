@@ -31,7 +31,7 @@ Every provider-shaped job is one of these. lore's GitHub workers are written wit
 | | |
 |---|---|
 | claims | The dispatches tagged `station:<name>`, and only those |
-| renews | Each claimed event, every minute until it is settled, so a handler may work longer than five minutes. A batch is renewed whole, and an event that another worker took while it waited is skipped. Renewing stops at the deadline of the visit in hand |
+| renews | Each claimed event, every minute until it is settled, so a handler may work longer than five minutes. A batch is renewed whole, and an event that another worker took while it waited is skipped. A claim lost to another worker is told to `onError`. Renewing stops at the deadline of the visit in hand |
 | the brief | `visitId`, `runId`, `lineId`, `nodeId`, `iteration`, and each need by name: a value as its text, a file as an address, a repo as `url@ref`. Key what must survive a retried visit on `runId`. Add `nodeId` when the state belongs to one node of the assembly line and not to the whole run |
 | `tools.read(need)` | The bytes of a file need |
 | `tools.produce(name, bytes)` | Stores a file with the floor and names it in the report |
