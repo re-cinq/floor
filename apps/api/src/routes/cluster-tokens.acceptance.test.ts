@@ -22,6 +22,7 @@ const REVIEWER = {
 const OPEN_TO_A_CLUSTER = [
   "GET /agent-definitions/{id}/recipes",
   "GET /clusters/{id}/repository-secret-changes",
+  "GET /station-runs/{id}/brief",
   "POST /clusters/{id}/repository-secret-changes/{changeId}/settled",
   "POST /events",
   "POST /events/claim",

@@ -20,10 +20,6 @@ mod DISTRIBUTION-TOKENS-RULES is
   crl [distribution-agent-claims-dispatch] : { visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
     { visitDispatch(VISIT, DispatchStanding.claimed) SOUP }
     if not has(clusterPaused(deskCluster), SOUP) .
-  crl [distribution-agent-launches-visit] : { visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.acked) agentResource(VISIT) SOUP }
-    if briefReached(deskCluster, SOUP) .
-  crl [distribution-agent-is-refused-brief] : { visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.queued) SOUP }
-    if not briefReached(deskCluster, SOUP) .
+  rl [distribution-agent-launches-visit] : { visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) agentResource(VISIT) SOUP } .
 endm

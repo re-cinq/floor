@@ -1,13 +1,14 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { enforce, scheduleOfTick, versionOfRun, type StationBody, type Visit } from "@floor/store";
-import { WORKER_EVENT_NAMES, reportRefusalOf } from "@re-cinq/floor-assembly-lines";
+import { PAUSED_WORKER_EVENT_NAMES, WORKER_EVENT_NAMES, keyRefusalOf, reportRefusalOf } from "@re-cinq/floor-assembly-lines";
 import type { Report } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
 import { CLUSTERS_TOO, VISITS_AND_CLUSTERS_TOO, type Credentials } from "../auth.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, forbidden, notFound } from "../problem.js";
+import { clusterClaimant, isClaimedBy } from "./cluster-claim.js";
 import { claimEventsSchema, enqueueEventSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { routeReported } from "../engine/route.js";
 
@@ -60,7 +61,7 @@ async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const guarded = guardPost(credentials, parsed.value);
 
   if (guarded) return forbidden(toolkit, guarded);
-  const { visit, refusal } = await vetReport(deps, parsed.value);
+  const { visit, refusal } = await vetPost(deps, parsed.value);
 
   if (refusal) return refusal(toolkit);
   const event = await deps.events.enqueue({ ...parsed.value, runId: visit?.runId ?? parsed.value.runId });
@@ -69,6 +70,12 @@ async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 type Answer = (toolkit: ResponseToolkit) => ReturnType<ResponseToolkit["response"]>;
+
+async function vetPost(deps: Deps, event: Parameters<typeof keyRefusalOf>[0] & { runId?: string }): Promise<{ visit?: Visit; refusal?: Answer }> {
+  const reason = keyRefusalOf(event);
+
+  return reason === undefined ? vetReport(deps, event) : { refusal: (toolkit) => badRequest(toolkit, reason) };
+}
 
 // A report names its visit, not its run; the visit found here stamps the run, keeping the report in that run's own trail.
 async function vetReport(deps: Deps, event: { name: string; runId?: string; payload: Record<string, unknown> }): Promise<{ visit?: Visit; refusal?: Answer }> {
@@ -117,21 +124,22 @@ async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (!parsed.success) return badRequest(toolkit, "invalid claim request", parsed.errors);
   const credentials = request.auth.credentials as Credentials;
 
-  if (await pausedClusterOf(deps, request, credentials)) return toolkit.response().code(HTTP_NO_CONTENT);
+  const paused = await pausedClusterOf(deps, request, credentials);
   const { claimedBy, tags } = claimScopeOf(request, credentials, parsed.value.tags);
-  await deps.workerClaims.record({ tags, claimedBy });
-  const claimed = await deps.events.claim({ names: WORKER_EVENT_NAMES, tags, limit: parsed.value.limit, claimedBy });
+  if (!paused) await deps.workerClaims.record({ tags, claimedBy });
+  const names = paused ? PAUSED_WORKER_EVENT_NAMES : WORKER_EVENT_NAMES;
+  const claimed = await deps.events.claim({ names, tags, limit: parsed.value.limit, claimedBy });
 
   return claimed.length > 0 ? claimed : toolkit.response().code(HTTP_NO_CONTENT);
 }
 
-// A cluster token names its own cluster; a service-token claim names it in x-floor-cluster, and a paused cluster's claim answers nothing.
+// A cluster token names its own cluster; a service-token claim names it in x-floor-cluster, and a paused cluster's claim takes no dispatch.
 async function pausedClusterOf(deps: Deps, request: Request, credentials: Credentials): Promise<boolean> {
   if (credentials.kind === "cluster") return deps.clusters.isPaused(credentials.clusterId);
   const named = request.headers["x-floor-cluster"];
 
   if (named === undefined) return false;
-  // A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster is refused.
+  // A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster counts as paused.
   const names = (Array.isArray(named) ? named : [named]).flatMap((value) => value.split(",")).map((value) => value.trim());
   const verdicts = await Promise.all(names.filter((name) => name !== "").map((name) => deps.clusters.isPaused(name)));
 
@@ -142,7 +150,7 @@ function claimScopeOf(request: Request, credentials: Credentials, offered: strin
   if (credentials.kind === "cluster") {
     const allowed = new Set([...credentials.tags, `cluster:${credentials.clusterId}`]);
 
-    return { claimedBy: `cluster:${credentials.clusterId}`, tags: offered.filter((tag) => allowed.has(tag)) };
+    return { claimedBy: clusterClaimant(credentials.clusterId), tags: offered.filter((tag) => allowed.has(tag)) };
   }
 
   return { claimedBy: workerOf(request) ?? request.info.remoteAddress, tags: offered };
@@ -206,7 +214,7 @@ async function foreignClaim(deps: Deps, request: Request, toolkit: ResponseToolk
   if (credentials.kind !== "cluster") return null;
   const event = await deps.events.get(request.params.id as string);
 
-  return event?.claimedBy === `cluster:${credentials.clusterId}` ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
+  return event && isClaimedBy(event, credentials.clusterId) ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
 }
 
 function guardPost(credentials: Credentials, event: { name: string; payload: Record<string, unknown> }): string | null {

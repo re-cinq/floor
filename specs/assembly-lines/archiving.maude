@@ -57,11 +57,11 @@ mod ASSEMBLY-LINES-ARCHIVING is
      else nothingSaid fi) .
 
   *** @stmt A2 @8c0958c5 a start of an archived line, or one whose lineHash names a version of it, is refused with 400
-  *** a start with a lineHash is judged by the version it names alone, floor-wide or the repository's own
+  *** a start with a lineHash is refused with the line archived too, though the repository's own version is live
   eq lineStartRefused(startFor(REPO), lineArchived(LineScope.floorWide) SOUP) = true .
   eq lineStartRefused(eventFor(REPO), lineArchived(LineScope.floorWide) SOUP) = true .
-  eq lineStartRefused(pinnedFor(REPO, VERSION), SOUP) = not (lineVersionLive(LineScope.floorWide, VERSION, SOUP) or
-    lineVersionLive(ownOf(REPO), VERSION, SOUP)) .
+  eq lineStartRefused(pinnedFor(REPO, VERSION), SOUP) = has(lineArchived(LineScope.floorWide), SOUP) or
+    not (lineVersionLive(LineScope.floorWide, VERSION, SOUP) or lineVersionLive(ownOf(REPO), VERSION, SOUP)) .
   crl [lines-start-of-archived-is-refused] : { lineStartOffer(ASK) SOUP } =>
     { lineStartOffer(ASK) lineTurnsAway(ASK, SOUP) }
     if lineStartKnown(ASK, SOUP) /\ lineStartRefused(ASK, SOUP) /\ not has(lineStartTurnedAway(ASK), SOUP) .

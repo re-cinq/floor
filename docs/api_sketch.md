@@ -61,7 +61,7 @@ The token is a JWT in compact form, signed with Ed25519. Its header is `{ "alg":
 
 **Delivery.** The cluster agent writes each token into `agent-secrets`, the Secret that holds the visit's own token, as `Bearer <token>` under the key `visit-<visitId>-gateway-token.<server name>`, and names that key as the server's `headers_secret` in the visit's recipe. The pod sends it as the server's `Authorization` header, so the pod image needs no change. The token is in no other place: not in the `Agent`, not in a parameter. A server that asks for a token the brief does not carry fails the dispatch before anything is written, naming the server, and so do two servers whose names give one key. The keys go when the visit's abort is claimed.
 
-**Lifetime.** A token is not renewed. Its `exp` is the visit's deadline, and the floor ends a visit at its deadline. A node that runs again is a new visit, with its own id, its own brief and so its own token, which names that visit as `sub`. A dispatch delivered twice for one visit is briefed twice, and the second brief's tokens replace the first's in the Secret.
+**Lifetime.** A token is not renewed. Its `exp` is the visit's deadline, plus the agent's `timeout_minutes` when its definition names a model fallback, which moves the deadline when it starts. That added time never takes a token past 24 hours. The floor ends a visit at its deadline. A node that runs again is a new visit, with its own id, its own brief and so its own token, which names that visit as `sub`. A dispatch delivered twice for one visit is briefed twice, and the second brief's tokens replace the first's in the Secret.
 
 The floor signs nothing that would live more than 24 hours, nothing for a run that names no `host/owner/name` repository, and nothing without a key: each refuses the brief with 422, so the visit's pod never starts and the visit fails with the reason.
 
@@ -122,7 +122,7 @@ GET    /assembly-runs                    // filter required: line, open, repo, w
                                          // `withoutRepo=true` lists the runs that have no repo, and is refused together with `repo`;
                                          // each run with its createdAt; `cursor` is opaque, and one that is not a cursor this returned is 400
 GET    /assembly-runs/:id                // run + bag + currentNode (the open visit's node, else the last opened; null) + cost (null if nothing counted)
-POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued events that no worker has claimed, and posts
+POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued dispatches and node starts that nobody has claimed, and posts
                                          // station_run.abort for each open visit. It writes no report: an open visit of an agent or a
                                          // service stays open until its deadline, when it has failed with `timeout`, and a human
                                          // visit stays open. The run stays cancelled
@@ -213,7 +213,8 @@ GET    /station-runs/:id/brief           // for the executor: the visit's `runId
                                          // with write access and no git credential provider
 POST   /station-runs/:id/git-credential  // { repo: "owner/name" }, visit token -> { username, password } for a repository
                                          // the visit has a git need for, read or write as the need declares. 403 for
-                                         // any other repository, 501 on a floor with no provider, 502 when it refuses.
+                                         // any other repository, 409 once the visit is done or its run has ended,
+                                         // 501 on a floor with no provider, 502 when it refuses.
                                          // The provider is asked with `FLOOR_GIT_CREDENTIAL_TOKEN`, never the service token
 ```
 
@@ -340,6 +341,8 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // A `schedule.<name>.tick` is refused with 403: the schedule posts its own,
                                          // and `POST /schedules/:id/trigger` sends one now. An `internal.*` event
                                          // is refused with 403 too: only the floor posts one.
+                                         // A `dedupeKey` that begins with `schedule:`, `station_run.` or `internal.`
+                                         // is refused with 400, save `station_run.reported:<visitId>` on that visit's report.
                                          // A report is stamped with the run of the visit it names
 ```
 
