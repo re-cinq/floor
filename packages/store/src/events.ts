@@ -52,7 +52,7 @@ export interface EventQueue {
   enqueue(input: EnqueueInput): Promise<FloorEvent>;
   claim(input: { names: string[]; tags?: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
   claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
-  /** Restarts the CLAIM_STALE_MS a claim has left, from now; claimedAt keeps the instant of the claim. */
+  /** Restarts the CLAIM_STALE_MS a claim has left, from now; claimedAt keeps the instant of the claim. True when that worker holds the claim and it was renewed; false when it does not, with nothing changed. */
   renew(id: string, claimedBy: string): Promise<boolean>;
   ack(id: string): Promise<void>;
   fail(id: string, error: string): Promise<void>;
@@ -157,10 +157,10 @@ export class EventStore implements EventQueue {
     return rows.map(toEvent);
   }
 
-  async renew(id: string): Promise<boolean> {
-    await this.deps.connection.query(`update events set renewed_at = $2 where id = $1`, [id, this.now()]);
+  async renew(id: string, claimedBy: string): Promise<boolean> {
+    const { rowCount } = await this.deps.connection.query(`update events set renewed_at = $2 where id = $1 and claimed_by = $3`, [id, this.now(), claimedBy]);
 
-    return true;
+    return rowCount === 1;
   }
 
   async ack(id: string): Promise<void> {

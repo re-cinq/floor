@@ -182,8 +182,10 @@ export class MemoryEventStore implements EventQueue {
     return structuredClone(claimed);
   }
 
-  async renew(id: string): Promise<boolean> {
+  async renew(id: string, claimedBy: string): Promise<boolean> {
     const { state } = this.deps;
+
+    if (this.find(id)?.claimedBy !== claimedBy) return false;
 
     state.renewals ??= new Map();
     state.renewals.set(id, this.deps.now());
