@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`starting/subjects.maude` asks for a respelled start only while a run is open, because the model has no rule for one that begins a run on a free subject, and `testModel` would read that call as forbidden. `definitions/archived-starts.maude` counts a 400 as a start turned away and does not compare the words of the refusal. Its clock goes on a millisecond with each call, which is how the reader tells a retired version from one that a second archiving archived.
