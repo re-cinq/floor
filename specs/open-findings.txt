@@ -6,7 +6,6 @@ HOLE agent-pods:C7
 HOLE agent-pods:F4
 HOLE assembly-lines:A2
 HOLE assembly-lines:C7
-HOLE blobs:S3
 HOLE costs:C2
 HOLE costs:G17
 HOLE costs:M4
@@ -17,13 +16,9 @@ HOLE dispatch:L4
 HOLE dispatch:L5
 HOLE dispatch:N2
 HOLE dispatch:N3
-HOLE distribution:P5
 HOLE distribution:R4
-HOLE distribution:T11
 HOLE events:R8
 HOLE fan-out:C1
-HOLE fan-out:J6
-HOLE fan-out:J7
 HOLE fan-out:L5
 HOLE line-check:P1
 HOLE live:C11
