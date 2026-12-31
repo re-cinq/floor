@@ -3,6 +3,7 @@ import {
   budgetOutcome,
   isTransition,
   isUnbudgetedForwardHop,
+  iterationOnto,
   restartUnattendedBudgets,
 } from "./walk-budget.js";
 
@@ -105,13 +106,19 @@ export function getNextTransition(
   visits: NodeVisit[],
   maxNodes = DEFAULT_MAX_NODES,
 ): Transition {
-  const early = relaunchMissing(assemblyLine, visits) ?? replayBlocked(assemblyLine, visits, maxNodes);
+  const relaunch = relaunchMissing(assemblyLine, visits);
 
-  if (early) {
-    return early;
+  if (relaunch) {
+    return relaunch;
   }
 
   const folded = foldFans(assemblyLine, visits);
+  const blocked = replayBlocked(assemblyLine, { visits, folded }, maxNodes);
+
+  if (blocked) {
+    return blocked;
+  }
+
   const { state, failure } = replayFromLastHandRun(assemblyLine, folded);
 
   return failure ?? stepFrom(assemblyLine, { visits, folded, state });
@@ -136,14 +143,14 @@ function stepFrom(assemblyLine: WalkGraph, { visits, folded, state }: Replayed):
 // Why the replay cannot produce a next step. An unfinished visit means the answer is not knowable yet rather than wrong; the node ceiling means the definition is cycling and the walk would never reach exit.
 function replayBlocked(
   assemblyLine: WalkGraph,
-  visits: NodeVisit[],
+  { visits, folded }: Pick<Replayed, "visits" | "folded">,
   maxNodes: number,
 ): Transition | null {
   if (visits.some((visit) => visit.outcome === null)) {
     return { kind: "await" };
   }
 
-  if (unattendedVisits(assemblyLine, visits) >= maxNodes) {
+  if (unattendedVisits(assemblyLine, folded) >= maxNodes) {
     return {
       kind: "halt",
       outcome: "error",
@@ -344,19 +351,15 @@ function followEdge(
 ): Transition | null {
   const { state, accounting } = walk;
 
-  if (isUnbudgetedForwardHop(chosen, accounting)) {
-    state.currentId = chosen.to;
-
-    return null;
-  }
-
-  const outcome = budgetOutcome(assemblyLine, visit, chosen, accounting);
+  const outcome = isUnbudgetedForwardHop(chosen, accounting)
+    ? { nextId: chosen.to }
+    : budgetOutcome(assemblyLine, visit, chosen, accounting);
 
   if (isTransition(outcome)) {
     return outcome;
   }
 
-  state.iteration = (accounting.highestIteration.get(outcome.nextId) ?? 0) + 1;
+  state.iteration = iterationOnto(chosen, accounting, state.iteration);
   state.currentId = outcome.nextId;
 
   return null;

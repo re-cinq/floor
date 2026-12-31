@@ -20,12 +20,12 @@ export const SEARCH_MCP = { name: "search", transport: "http", url: "http://sear
 export const FILES_MCP = { name: "files", transport: "http", url: "http://files.test/mcp", headers_secret: "files-auth" };
 
 /** A run on `repo` with one agent visit dispatched, its definition naming these MCP servers. */
-export async function askDispatched(floor: { deps: Deps; loop: FloorLoop }, repo: string, mcpServers: unknown[] = [SEARCH_MCP, FILES_MCP]): Promise<{ runId: string; visitId: string }> {
+export async function askDispatched(floor: { deps: Deps; loop: FloorLoop }, repo: string | null, mcpServers: unknown[] = [SEARCH_MCP, FILES_MCP]): Promise<{ runId: string; visitId: string }> {
   return dispatchedWith(floor, repo, { mcp_servers: mcpServers });
 }
 
 /** A run on `repo` with one agent visit dispatched, its definition carrying this `config`. */
-export async function dispatchedWith(floor: { deps: Deps; loop: FloorLoop }, repo: string, config: Record<string, unknown>): Promise<{ runId: string; visitId: string }> {
+export async function dispatchedWith(floor: { deps: Deps; loop: FloorLoop }, repo: string | null, config: Record<string, unknown>): Promise<{ runId: string; visitId: string }> {
   const { definitions, runs } = floor.deps;
 
   await definitions.put("line", "ask", ASK_LINE);
