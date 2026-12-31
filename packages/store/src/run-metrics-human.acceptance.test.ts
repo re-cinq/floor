@@ -39,7 +39,7 @@ function createGate(harness: HumanMetricsStores) {
   async function visitMarkerByHand(lineId: string): Promise<void> {
     const runId = (await runs().start({ lineId, repo: null, startItems: {} })).run.id;
 
-    await runs().openVisitByHand(runId, "done", "ana");
+    await runs().openVisitByHand(runId, "note", "ana");
   }
 
   async function cancelOpen(lineId: string): Promise<void> {
@@ -121,8 +121,9 @@ function lineOf(nodeId: string, station: string): LineBody {
     entry: nodeId,
     exit: "done",
     args: {},
-    nodes: [{ id: nodeId, station }, { id: "done" }],
+    nodes: [{ id: nodeId, station }, { id: "note" }, { id: "done" }],
     edges: [
+      { from: "note", to: "done", on: "success" },
       { from: nodeId, to: "done", on: "approved" },
       { from: nodeId, to: "done", on: "changes_requested" },
     ],

@@ -11,6 +11,7 @@ mod AGENT-PODS-POD is
 
   vars VISIT : Visit .
   vars STATION : Station .
+  vars WORKER : DispatchWorker .
   vars SOUP : Soup .
 
   *** @stmt B1 @2e1ff929 the brief answers the run, line and node, each need, and the resolved settings
@@ -49,9 +50,13 @@ mod AGENT-PODS-POD is
   crl [pod-launch-undone-on-refused-brief] : { agentResource(VISIT) SOUP } => { SOUP }
     if not briefAnswered(VISIT, SOUP) .
 
-  *** what the code does is the rule of dispatch:C7: the worker reads every refusal of the brief as a visit that
-  *** is done, so it acks the dispatch and the visit stays open with nobody to work it
-  *** @stmt B8 @2f298b3d a visit whose brief the floor refuses for its own configuration fails at once, with no ack
+  *** the worker dead-letters the dispatch with the reason, and the sweeper fails the visit at its next pass, which is
+  *** sweep:S8; a visit that is done or whose run has ended is told so before its brief is built
+  crl [pod-visit-is-given-up-on-withheld-brief] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.dead) SOUP) }
+    if briefWithheld(VISIT, SOUP) .
+  *** @stmt B8 @ef92d923 a visit whose brief the floor refuses for its own configuration fails with no ack
   ceq holds("agent-pods:B8", visit(VISIT, VisitState.open) visitDispatch(VISIT, DispatchStanding.acked) SOUP) = false
     if briefWithheld(VISIT, SOUP) /\ working(runOf(VISIT), SOUP) .
   eq holds("agent-pods:B8", SOUP) = true [owise] .
@@ -65,6 +70,8 @@ mod AGENT-PODS-POD is
 
   eq say(briefUngrantable(STATION)) =
     "The floor cannot grant the brief of a visit of " + called(STATION) + ": it has no git credential provider." .
+  eq act('pod-visit-is-given-up-on-withheld-brief) =
+    "The worker is refused the brief for the floor's own reason and dead-letters the dispatch." .
   eq act('pod-launch-undone-on-refused-brief) =
     "The worker asks for the brief again, is refused, and deletes the Agent it made." .
   eq claim("agent-pods:B2") = "no Agent exists for a visit whose brief the floor refuses." .

@@ -16,7 +16,7 @@ describe("a floor with no gateway signing key", () => {
     const response = await briefFor();
 
     expect({ statusCode: response.statusCode, detail: response.result.detail }).toEqual({
-      statusCode: 409,
+      statusCode: 422,
       detail: `MCP server "search" asks for a gateway token, and this floor has no key to sign one with: set FLOOR_GATEWAY_SIGNING_KEY`,
     });
   });

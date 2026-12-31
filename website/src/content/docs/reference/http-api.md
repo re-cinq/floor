@@ -137,7 +137,7 @@ A report from station `reviewer`, whose `review_mode` has `enum: [links_only, wh
 
 | Route | What it does | Who |
 | --- | --- | --- |
-| `POST /blobs` | Stores the body's bytes, 64 MiB at most, and answers `201` with `{hash, size}`, where `hash` is `sha256-<hex>`. The same bytes again answer the same. `413` above the cap | service, visit |
+| `POST /blobs` | Stores the body's bytes, 64 MiB at most, and answers `201` with `{hash, size}`, where `hash` is `sha256-<hex>`. The same bytes again answer the same. An upload with a visit token belongs to that visit: it reads the blob at once, and the blob is kept while the visit is open. Any other upload is deleted after a day unless a start, a report or an assembly line names it. `413` above the cap | service, visit |
 | `GET /blobs/{hash}` | Reads them. A visit token reads only the files its visit was given or uploaded, and any other hash is `404` | service, visit |
 
 ## Schedules
@@ -187,7 +187,7 @@ An MCP server with a [`visit_token`](/floor/specs/agent-file/) gets a token the 
 
 The cluster agent writes each token of the brief into `agent-secrets` as `Bearer <token>`, under the key `visit-<visit id>-gateway-token.<server name>`, and the pod sends it to the server as its `Authorization` header. A token is not renewed: it expires at the visit's deadline, and a visit that runs again gets a new one.
 
-The brief is `409` when the floor has no signing key, when the run names no such repository, or when the deadline is more than 24 hours away.
+The brief is `422` when the floor has no signing key, the run names no such repository, or the deadline is more than 24 hours away. Such a visit fails with the floor's reason.
 
 ## Health
 

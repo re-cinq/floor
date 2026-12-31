@@ -8,7 +8,7 @@ mod DISPATCH-SERVICES is
   vars SOUP : Soup .
 
   *** the handler threw at a station that does not list failed: the report of failed is the one the floor refuses
-  *** @stmt H1 @76dc5cdc a service whose report is refused with 400 dead-letters its dispatch, and the visit stays open
+  *** @stmt H1 @ea2b216d a service whose report is refused with 400 dead-letters its dispatch, and the visit fails
   crl [dispatch-service-report-is-refused] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
     { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.dead) handlerThrew(VISIT) SOUP) }

@@ -8,7 +8,8 @@ import { addCondition, addRepoCondition, toRun, toVisit, type Queryable, type St
 import type { Run, Visit } from "./types.js";
 import { reopened, settled, type SettleInput } from "./run-settling.js";
 import { applyReport, type ReportWrite } from "./visit-report.js";
-import type { OpenContext } from "./open-visit.js";
+import { enforceNoOtherOpenIteration, type OpenContext } from "./open-visit.js";
+import type { GivenUpVisit } from "./run-store.js";
 import type { OpenVisit } from "./run-advance.js";
 import type { Page, RunFilter, RunStart, StartRunInput } from "./run-shapes.js";
 
@@ -223,6 +224,19 @@ export async function overdueVisitRows(client: Queryable, now: Date): Promise<Vi
   return rows.map(toVisit);
 }
 
+// The run id narrows the join to one run's visits, and the visit id is compared as text so no payload can fail the cast.
+export async function givenUpVisitRows(client: Queryable): Promise<GivenUpVisit[]> {
+  const { rows } = await client.query(
+    `select s.station_run_id as "visitId", e.last_error as error
+     from events e
+     join station_runs s on s.assembly_run_id = e.run_id and s.station_run_id::text = e.payload->>'visitId'
+     join assembly_runs r on r.id = s.assembly_run_id
+     where e.dead_at is not null and e.name = 'station_run.dispatch' and s.report is null and r.finished_at is null`,
+  );
+
+  return rows as GivenUpVisit[];
+}
+
 export async function extendVisitDeadline(client: Queryable, visitId: string, deadline: Date): Promise<void> {
   await client.query(`update station_runs set deadline = $2 where station_run_id = $1 and report is null`, [visitId, deadline]);
 }
@@ -240,6 +254,12 @@ export async function nodeVisitCount(client: Queryable, runId: string, nodeId: s
   const visits = rows.map(toVisit);
 
   return { openVisit: visits.find((visit) => visit.report === null) ?? null, highestIteration: visits.at(0)?.iteration ?? 0 };
+}
+
+export async function enforceNoOtherOpenVisit(connection: Queryable, runId: string, nodeId: string, iteration: number): Promise<void> {
+  const { openVisit } = await nodeVisitCount(connection, runId, nodeId);
+
+  enforceNoOtherOpenIteration(openVisit, { nodeId, iteration });
 }
 
 /** Serialises what follows within a transaction for one run, so work that reads the run's visits and acts on them sees every report already committed. */

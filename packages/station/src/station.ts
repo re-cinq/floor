@@ -1,5 +1,6 @@
 // defineStation: the loop around one function. It claims the station's own dispatches, works each visit, and acks; the floor never calls in.
 import { isFloorProblem } from "@re-cinq/floor-client";
+import { BriefRefused } from "./brief-refused.js";
 import { Floor, type Claimed } from "./floor.js";
 import { BatchRenewal } from "./renewal.js";
 import type { Handle, RunningStation, StationOptions } from "./types.js";
@@ -122,8 +123,9 @@ class Station implements RunningStation {
   }
 }
 
-// A 400 will be refused again on every retry, so only its own reason is worth keeping.
+// A 400 or a refused brief will be refused again on every retry, so only its own reason is worth keeping.
 function refusalDetail(error: unknown): string | null {
+  if (error instanceof BriefRefused) return error.message;
   if (!isFloorProblem(error) || error.status !== BAD_REQUEST) return null;
 
   return error.detail ?? error.message;
