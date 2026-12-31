@@ -205,18 +205,18 @@ export class MemoryEventStore implements EventQueue {
   }
 
   async ack(id: string, claimedBy?: string): Promise<void> {
-    const event = this.find(id);
+    const event = this.findChangeable(id, claimedBy);
 
-    if (!event || !mayBeChangedBy(event, claimedBy)) return;
+    if (!event) return;
 
     event.ackedAt = this.deps.now();
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
   async fail(id: string, error: string, claimedBy?: string): Promise<void> {
-    const event = this.find(id);
+    const event = this.findChangeable(id, claimedBy);
 
-    if (!event || !mayBeChangedBy(event, claimedBy)) return;
+    if (!event) return;
 
     const next = nextAttempt(event.attempts, this.deps.now());
 
@@ -229,9 +229,9 @@ export class MemoryEventStore implements EventQueue {
   }
 
   async deadLetter(id: string, error: string, claimedBy?: string): Promise<void> {
-    const event = this.find(id);
+    const event = this.findChangeable(id, claimedBy);
 
-    if (!event || !mayBeChangedBy(event, claimedBy)) return;
+    if (!event) return;
 
     event.attempts += 1;
     event.lastError = error;
@@ -242,6 +242,12 @@ export class MemoryEventStore implements EventQueue {
 
   private find(id: string): FloorEvent | undefined {
     return this.deps.state.events.find((event) => event.id === id);
+  }
+
+  private findChangeable(id: string, claimedBy: string | undefined): FloorEvent | undefined {
+    const event = this.find(id);
+
+    return event && mayBeChangedBy(event, claimedBy) ? event : undefined;
   }
 
   /** A claimed event is left for its worker to fail or ack. */
