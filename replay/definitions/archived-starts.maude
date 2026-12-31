@@ -1,0 +1,58 @@
+*** Starts around an archived line and an archived version of a repository, small enough to replay against the real
+*** routes: archived-starts.replay.test.ts. It states no rule. The rules are those of ASSEMBLY-LINES-ARCHIVING and of
+*** the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/starting/spec.maude
+load ../../specs/starting/spec.statements.maude
+load ../../specs/starting/spec.words.maude
+load ../../specs/assembly-lines/versions.maude
+load ../../specs/assembly-lines/repositories.maude
+load ../../specs/assembly-lines/archiving.maude
+
+mod ASSEMBLY-LINES-ARCHIVED-STARTS-REPLAY is
+  including ASSEMBLY-LINES-ARCHIVING .
+  including STORY .
+
+  vars RUN : Run .
+  vars BODY : LineBody .
+  vars ASK : LineStartAsk .
+  vars OUTCOME : Outcome .
+  vars SOUP : Soup .
+
+  *** no start of the runs spec arrives, and the loop opens no visit that a report rule could write on
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  eq visitOpens(RUN, Station.first, SOUP) = SOUP .
+  *** the start state holds one run to begin, so whoever cancels it makes no start after
+  eq lineStartOffer(ASK) run(RUN, Line.stored, settled(OUTCOME)) = run(RUN, Line.stored, settled(OUTCOME)) .
+  *** the line is brought back once: archived again, nobody puts it
+  ceq { lineArchived(LineScope.floorWide) lineDraft(LineScope.floorWide, BODY) SOUP } =
+    { lineArchived(LineScope.floorWide) SOUP }
+    if not has(lineBringBackLeft(LineScope.floorWide), SOUP) .
+
+  op stored : -> Soup .
+  eq stored = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first))
+    lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets))
+    lineLatest(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets)) idleRun(Run.one) .
+
+  *** a floor-wide content that may bring the archived line back, or take its place as the latest
+  op secondLeft : -> Soup .
+  eq secondLeft = lineBringBackLeft(LineScope.floorWide) lineDraft(LineScope.floorWide, LineBody.second) .
+
+  eq start("own version pinned") = stored secondLeft
+    lineStartOffer(pinnedFor(FloorRepo.widgets, hashOf(LineBody.forWidgets))) .
+  eq start("floor-wide version pinned") = stored secondLeft
+    lineStartOffer(pinnedFor(FloorRepo.widgets, hashOf(LineBody.first))) .
+  eq start("no version pinned") = stored lineStartOffer(startFor(FloorRepo.widgets)) .
+  eq start("event") = stored lineStartOffer(eventFor(FloorRepo.widgets)) .
+endm

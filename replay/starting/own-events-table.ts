@@ -13,8 +13,6 @@ export function ownEventsTable() {
 
     stores = createMemoryStores();
     seeded = { name, runId: await beginByHand(stores, startsOnCostMissing, lineId) };
-    // The loop already holds the event: a cancel drops only what nobody holds (routing:S1).
-    await stores.events().claim({ names: ["internal.cost.missing"], limit: 1, claimedBy: "the-loop" });
   };
 
   const hearCostMissing = async (run: string) => {

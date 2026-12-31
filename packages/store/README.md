@@ -37,7 +37,7 @@ See [the map](../../README.md) for what sits either side of it.
 ### Events
 
 - `events.ts` has `EventStore`:
-  - `enqueue` is idempotent on `dedupeKey`.
+  - `enqueue` is idempotent on `dedupeKey`. It takes any key: `POST /events` refuses the floor's own (`keyRefusalOf` in `@re-cinq/floor-assembly-lines`).
   - `claim` takes a batch under `FOR UPDATE SKIP LOCKED`, filtered by name and, for `station_run.dispatch`/`abort`, by tag subset.
   - `claimExcept` has the same batch semantics but takes every name other than the excluded ones, with no tag filter. It is the floor's own loop's claim.
   - `renew` restarts the five minutes a claim has, for the worker that holds it.

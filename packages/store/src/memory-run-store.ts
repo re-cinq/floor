@@ -14,7 +14,7 @@ import { appendToJournal, type EnteredListener, type JournalEvent, type MemoryJo
 import { MemoryRunLock } from "./memory-run-lock.js";
 import { parkSeries } from "./memory-park-metrics.js";
 import { stationKindsOfVisits } from "./memory-station-kinds.js";
-import { findRun, givenUpVisitsOf, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
+import { findRun, givenUpVisitsOf, openRunBySubject, runOnSubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
 import { currentNodeOfVisits, existingOrRefuse, isOverdue, newVisit, visitOf, visitsMatching, type StoredVisit } from "./memory-open-visit.js";
@@ -349,7 +349,7 @@ export class MemoryRunStore implements RunStore {
   }
 
   async openRunBySubject(repo: string | null, subjectKey: string): Promise<Run | null> {
-    const stored = openRunBySubject(this.deps.state, repo, subjectKey);
+    const stored = runOnSubject(this.deps.state, repo, subjectKey);
 
     return stored ? structuredClone(stored.run) : null;
   }

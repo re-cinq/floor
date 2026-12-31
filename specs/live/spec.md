@@ -8,10 +8,10 @@ A viewer watches one run as it happens over a WebSocket, and a second WebSocket 
 - The floor takes up the upgrade of every caller and refuses a viewer by a close code, never by an HTTP status.
 - The floor closes with 4401 a caller who presents no service token, and it refuses a visit token, a cluster token and a gateway token the same way.
 - The floor closes with 4404 when no run has the id, and with 4400 when `after` is not a whole number.
-- A replica lets at most 16 viewers watch one run at once, each replica counts the viewers it holds itself, and it closes one more with 4429.
+- A replica lets at most 16 viewers watch one run at once, each replica counts the viewers it holds itself, and it closes one more with 4429. ([validated by closes with 4429 for a third viewer of a run that may have 2](../../apps/api/src/live/live-limits.test.ts#L37), [validated by serves 2 of 8 viewers that open together and closes the other 6 with 4429](../../apps/api/src/live/live-limits.test.ts#L46), [validated by closes with 4429 for a third viewer that names the run of 2 viewers in capitals](../../apps/api/src/live/live-limits.test.ts#L56))
 - The floor checks a caller in this order and closes with the code of the first check that fails: the token, then `after`, then the number of viewers, then the run.
 - An `after` that is given and empty is refused with 4400.
-- A viewer that is gone is not counted among the viewers of its run.
+- A viewer that is gone is not counted among the viewers of its run. ([validated by gives the place 1 of 2 viewers left to only 1 of the next 2](../../apps/api/src/live/live-limits.test.ts#L74), [validated by closes with 4404 for each of 3 viewers in turn of a run that does not exist, where 2 may watch](../../apps/api/src/live/live-limits.test.ts#L66), [validated by starts no listening for it, and serves the next 2 viewers of a run that may have 2](../../apps/api/src/live/live-left-during-read.test.ts#L53))
 - An upgrade on a path that is neither the feed of a run nor the list of runs is answered with the HTTP status 404 and no WebSocket.
 
 ## Replay and following
@@ -42,7 +42,7 @@ A viewer watches one run as it happens over a WebSocket, and a second WebSocket 
 - A viewer whose replay ends at a `run_settled` entry is closed with 1000 and is told no `caught_up`.
 - The journal of a settled run gets a `visit_reported` entry after its `run_settled` entry when the sweeper fails a visit that a cancel left open, and a viewer that comes later is sent that entry too, then `caught_up`, then the close with 1000.
 - A viewer that the floor closed at the settling of its run learns of a reopening only by connecting again.
-- A viewer whose feed cannot start listening is dropped without a close code, and the floor serves the next viewer once it can listen again.
+- A viewer whose feed cannot start listening is dropped without a close code, and the floor serves the next viewer once it can listen again. ([validated by tells the next $kind of run-7's notice once the database answers](../../packages/store/src/run-notifier-first-listen.test.ts#L96), [validated by refuses $kind and leaves 0 listener connections](../../packages/store/src/run-notifier-first-listen.test.ts#L154))
 
 ## Fan-out
 

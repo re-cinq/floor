@@ -14,7 +14,7 @@ You will post an event that starts a run, repeat it without starting a second ru
 | --- | --- | --- |
 | `name` | yes | The event's name. A line starts on the names in its `start.on`. |
 | `payload` | yes | A JSON object. A line's start templates and a run's `reports` read its top-level fields. |
-| `dedupeKey` | no | A string. Two events with one key are one event. |
+| `dedupeKey` | no | A string. Two events with one key are one event. It cannot begin with `schedule:`, `station_run.` or `internal.`. |
 | `availableAt` | no | A time. The event is not available before it. |
 
 ## Start a run
