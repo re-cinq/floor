@@ -16,7 +16,7 @@ fmod FLOOR-ACCESS is
 
   *** routes one after the other, each spelled as the register has it
   op noRoute : -> RouteList [ctor] .
-  op _&_ : RouteList RouteList -> RouteList [ctor assoc id: noRoute] .
+  op _+&_ : RouteList RouteList -> RouteList [ctor assoc id: noRoute] .
 
   op callerNamed : Caller -> String .
   eq callerNamed(Caller.service) = "the service token" .

@@ -9,12 +9,12 @@ mod RUNS-WALKING-WORDS is
   vars STANDING : VisitState .
 
   eq called(Line.sample) = "the sample line" .
-  eq called(Line.review) = "the review line" .
+  eq called(Line.reviewed) = "the review line" .
   eq called(Line.budgets) = "the line of the examples of limits" .
   eq called(Station.first) = "the first station" .
   eq called(Station.second) = "the second station" .
   eq called(Station.reviewer) = "the reviewer" .
-  eq called(Station.gate) = "the gate" .
+  eq called(Station.marker) = "the gate" .
   eq called(ItemName.draft) = "the draft" .
   eq say(edgeTaken(RUN, STATION, STANDING, COUNT, RECENT)) = "" .
   eq say(unattendedVisits(RUN, COUNT)) = "" .

@@ -3,6 +3,7 @@ load vocabulary/all.maude
 load errors/spec.maude
 load records/spec.maude
 load run-reads/spec.maude
+load runs/promises.maude
 load runs/walking.maude
 load runs/walking.statements.maude
 load runs/walking.words.maude

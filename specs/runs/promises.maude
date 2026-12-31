@@ -1,0 +1,38 @@
+*** What always holds of a run and its visits, whoever moves them: no rule stands here, so a repository that walks runs
+*** by rules of its own includes this module alone. A visit is open until its state is one that is over, so a finer way
+*** of being open that an importer adds counts as open.
+*** @spec runs spec.md#Visits,Settling
+mod RUNS-PROMISES is
+  including FLOOR-WORDS .
+  protecting SERVICE .
+
+  vars RUN : Run .
+  vars LINE ANOTHER : Line .
+  vars STATE LATER : RunState .
+  vars STATION OTHER : Station .
+  vars ROUND NEXT : Nat .
+  vars STANDING BESIDE : VisitState .
+  vars SOUP : Soup .
+
+  *** @stmt W3 @01d31f07 a node has at most one open visit
+  ceq holds("runs:W3", visit(stationRun(RUN, STATION, ROUND), STANDING)
+      visit(stationRun(RUN, STATION, NEXT), BESIDE) SOUP) = false
+    if not visitOver(STANDING) /\ not visitOver(BESIDE) .
+  eq holds("runs:W3", SOUP) = true [owise] .
+
+  *** @stmt W6 @7e4f8a5f the walk opens no visit while another visit of the run is open
+  ceq holds("runs:W6", visit(stationRun(RUN, STATION, ROUND), STANDING)
+      visit(stationRun(RUN, OTHER, NEXT), BESIDE) SOUP) = false
+    if not visitOver(STANDING) /\ not visitOver(BESIDE) /\
+       not has(openedByHand(stationRun(RUN, STATION, ROUND)), SOUP) /\
+       not has(openedByHand(stationRun(RUN, OTHER, NEXT)), SOUP) .
+  eq holds("runs:W6", SOUP) = true [owise] .
+
+  *** @stmt E5 @9e5f2d42 a run is open or settled with one outcome, never both
+  eq holds("runs:E5", run(RUN, LINE, STATE) run(RUN, ANOTHER, LATER) SOUP) = false .
+  eq holds("runs:E5", SOUP) = true [owise] .
+
+  eq claim("runs:W3") = "a node has at most one open visit." .
+  eq claim("runs:W6") = "the walk opens no visit while another visit of the run is open." .
+  eq claim("runs:E5") = "a run is open or settled with one outcome, never both." .
+endm

@@ -5,7 +5,7 @@ This folder holds Floor's specs and a model of each one. A spec is prose, in `sp
 ## What is here
 
 - `vocabulary/` holds the words every spec shares, and `subjects.json`, the register that spells each route once. Its files are listed under "The vocabulary" below.
-- `runs/` says how an assembly run starts, walks its line, opens its visits, settles and is reopened, and what the route that cancels a run answers. The other specs build on it. Its model is split by the sections of the spec: `walking.maude` with `walking.statements.maude` and `walking.words.maude`, then `visits.maude`, `settling.maude`, `starting.maude` and `reopening.maude`, and `spec.maude` is the module `RUNS` that includes them all. `spec.worlds.maude` holds the module `RUNS-WORLDS` with the start `floor`, the walk of the sample line by one run, which the check of a spec that builds on runs includes and does not write again.
+- `runs/` says how an assembly run starts, walks its line, opens its visits, settles and is reopened, and what the route that cancels a run answers. The other specs build on it. `promises.maude` holds what is true of a run whoever moves it, with no rule beside it, and is the module `RUNS-PROMISES` a repository that walks runs by its own rules includes. The rest of the model is split by the sections of the spec: `walking.maude` with `walking.statements.maude` and `walking.words.maude`, then `visits.maude`, `settling.maude`, `starting.maude` and `reopening.maude`, and `spec.maude` is the module `RUNS` that includes them all. `spec.worlds.maude` holds the module `RUNS-WORLDS` with the start `floor`, the walk of the sample line by one run, which the check of a spec that builds on runs includes and does not write again.
 - `starting/` says what a start checks and what it gives a run: its repo, its entry and the version of its line.
 - `routing/` says which events each happening carries, how a start from outside and an event that answers for a person move a run, what a stop leaves in the queue and who may claim an abort.
 - `station-contract/` says what a station declares, what a report carries, how the bag fills a need and what is frozen when a visit opens.
@@ -68,6 +68,7 @@ A check file loads the kernel, the vocabulary, the parts of runs in this order, 
 ```
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -108,7 +109,7 @@ A line is described by equations on plain operators, and the spec that declares 
 - A spec that declares a further `ItemName` writes one more conditional equation for `lacksNeed(Run, Station, Soup)` and, when a report produces the item, an equation for `visitCloses`, since both speak only of `ItemName.draft` today.
 - `visitLimit` is 200, and a check module that walks a smaller world states its own, such as `eq visitLimit = 3 .`
 
-The sample line `Line.sample` has `Station.first`, an agent's station that produces `ItemName.draft`, and `Station.second`, a service's station that needs it. The first station's success leads to the second and its failure leads back to itself with an `iteration_max` of 1. The second station's success leads to the exit, and anything else it reports leads to the fail node by an `always` edge. `Line.review` exists for the examples only and no rule starts a run of it: it has `Station.first`, `Station.reviewer`, which is of human kind, and `Station.gate`, which is a marker. A spec that needs a person's station may give `Station.reviewer` edges on its own line.
+The sample line `Line.sample` has `Station.first`, an agent's station that produces `ItemName.draft`, and `Station.second`, a service's station that needs it. The first station's success leads to the second and its failure leads back to itself with an `iteration_max` of 1. The second station's success leads to the exit, and anything else it reports leads to the fail node by an `always` edge. `Line.reviewed` exists for the examples only and no rule starts a run of it: it has `Station.first`, `Station.reviewer`, which is of human kind, and `Station.gate`, which is a marker. A spec that needs a person's station may give `Station.reviewer` edges on its own line.
 
 ### What a start soup in the middle of a walk must state
 
