@@ -163,10 +163,12 @@ export class EventStore implements EventQueue {
          order by id
          limit $4
          for update skip locked
+       ), claimed as (
+         update events set claimed_at = $2, claimed_by = $5
+         from candidate where events.id = candidate.id
+         returning events.*
        )
-       update events set claimed_at = $2, claimed_by = $5
-       from candidate where events.id = candidate.id
-       returning events.*`,
+       select * from claimed order by id`,
       [input.nameFilterValue, now, staleBefore, input.limit, input.claimedBy, input.tags ?? null],
     );
 
@@ -267,11 +269,11 @@ export class EventStore implements EventQueue {
     return rows[0] ? toEvent(rows[0]) : null;
   }
 
-  /** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. */
+  /** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. A dead dispatch has lost claimed_at, so claimed_by tells whether anybody did. */
   async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
     const { rows } = await this.deps.connection.query(
       `select tags from events
-       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null)
+       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null or (dead_at is not null and claimed_by is not null))
        limit 1`,
       [visit.id, visit.runId],
     );

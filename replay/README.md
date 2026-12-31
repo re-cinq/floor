@@ -12,6 +12,8 @@ Rules that are one call of the code must share one function in the table, with t
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
 
+`distribution/` replays what a cluster agent may claim and read, on its cluster's own token and on the service token, through the routes. It plays the agent itself, so nothing here runs `apps/cluster-agent`. `reported-holding.maude` replays what a cluster reports to hold against the in-memory store and the dispatcher. The routes have two check files, `cluster-work.maude` and `cluster-change.maude`, because the model claims a dispatch and a changed agent definition in separate steps, and one claim of the route may answer both.
+
 `events/reports.maude` posts a visit's report, and another event under its key, to `POST /events`. The route refuses the key of any visit id and the model only that of a visit the floor has, so the table makes no such post for the visit it lacks; one equation counts a repeated refusal once, which bounds the mutants of that rule.
 
 `schedules/` posts under the key of a schedule's next occurrence, then handles the tick. The line on the tick wants an argument it lacks, so no handling starts a run; the failed handling is the two store calls the loop makes around an error; the table posts and deletes only where the model has a tick or a schedule, since the route refuses the key and drops a gone schedule's ticks either way.
