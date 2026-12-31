@@ -228,7 +228,15 @@ async function holderOf(deps: Deps, request: Request): Promise<string | undefine
 
   if (!event?.claimedBy) return undefined;
 
-  return soleClusterClaimer(request) ?? request.info.remoteAddress;
+  return soleClusterClaimer(request) ?? (await unregisteredClaimer(deps, event.claimedBy)) ?? request.info.remoteAddress;
+}
+
+// A "cluster:<id>" claim of an id no cluster is registered under was made by a service token naming it, never by a cluster token, so that service token still holds it.
+async function unregisteredClaimer(deps: Deps, claimedBy: string): Promise<string | undefined> {
+  if (!claimedBy.startsWith("cluster:")) return undefined;
+  const registered = (await deps.clusters.list()).some((cluster) => clusterClaimant(cluster.id) === claimedBy);
+
+  return registered ? undefined : claimedBy;
 }
 
 // A cluster token settles only what its own cluster claimed.
