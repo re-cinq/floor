@@ -16,7 +16,6 @@ HOLE definitions:A2
 HOLE dispatch:A4
 HOLE dispatch:G3
 HOLE dispatch:K3
-HOLE dispatch:L3
 HOLE dispatch:L4
 HOLE dispatch:L5
 HOLE dispatch:N2
@@ -26,7 +25,6 @@ HOLE distribution:P5
 HOLE distribution:R4
 HOLE distribution:T11
 HOLE errors:I2
-HOLE events:L9
 HOLE events:R8
 HOLE fan-out:C1
 HOLE fan-out:J6
