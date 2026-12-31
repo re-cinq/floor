@@ -27,7 +27,7 @@ An assembly line is a definition: it lists nodes, the edges between them, the ar
 ## Archiving
 
 - `DELETE /assembly-lines/{id}` archives the assembly line and answers 204, also for a line the floor does not hold or one that is already archived, and it is refused with 409 while a run is open on the line.
-- A start of an archived assembly line is refused, as is a start whose `lineHash` names a version of an archived line, and the start route answers 400. ([validated by is refused with 400 and the message of the unpinned start](../../apps/api/src/routes/repo-lines.test.ts#L178))
+- A start of an archived assembly line is refused, as is a start whose `lineHash` names a version of an archived line, and the start route answers 400. ([validated by answers 400 with $detail to a start with $pin](../../apps/api/src/routes/repo-lines.test.ts#L182))
 - `DELETE /assembly-lines/{id}/repos/{repo}` archives the repository's own versions and leaves the floor-wide line untouched, so the next start for that repository runs the floor-wide version.
 - Archiving a repository's own versions is refused with 409 while that repository has an open run on one of them.
 - A start whose `lineHash` names a repository's own version that was archived is refused like a start of an archived line.

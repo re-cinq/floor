@@ -174,15 +174,21 @@ describe("a start for a repository with its own version of the line", () => {
   });
 });
 
-describe("a start that pins the repository's version of an archived line", () => {
-  it("is refused with 400 and the message of the unpinned start", async () => {
+describe("POST /assembly-lines/one-step/start once one-step is archived", () => {
+  it.each([
+    { detail: 'no line named "one-step"', pin: "no lineHash", pinned: () => undefined },
+    { detail: 'line "one-step" is archived', pin: "the lineHash of its floor-wide version", pinned: ({ floorWide }: { floorWide: string }) => floorWide },
+    { detail: 'no line named "one-step"', pin: "the lineHash of the repository's own version", pinned: ({ own }: { own: string }) => own },
+  ])("answers 400 with $detail to a start with $pin", async ({ detail, pinned }) => {
     await seedFloorWide();
+    const floorWide = await getJson<{ hash: string }>("/assembly-lines/one-step");
     const own = await putRepoLine(WIDGETS);
     await statusOf("DELETE", "/assembly-lines/one-step");
+    const lineHash = pinned({ floorWide: floorWide.hash, own: own.result.hash });
 
-    const refused = await injectJson<Problem>(server(), { method: "POST", url: "/assembly-lines/one-step/start", headers: authHeaders(), payload: { repo: WIDGETS, startItems: {}, lineHash: own.result.hash } });
+    const refused = await injectJson<Problem>(server(), { method: "POST", url: "/assembly-lines/one-step/start", headers: authHeaders(), payload: { repo: WIDGETS, startItems: {}, lineHash } });
 
-    expect({ status: refused.statusCode, detail: refused.result.detail }).toEqual({ status: 400, detail: 'no line named "one-step"' });
+    expect({ status: refused.statusCode, detail: refused.result.detail }).toEqual({ status: 400, detail });
   });
 });
 
