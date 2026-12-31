@@ -28,7 +28,8 @@ export interface Watched {
 export interface Watching {
   floor: Server;
   runId: string;
-  after?: string;
+  /** null asks with no cursor at all. */
+  after?: string | null;
   token?: string;
 }
 
@@ -51,7 +52,9 @@ export async function caughtUpOn(floor: Server, deps: Deps): Promise<CaughtUp> {
 export function watch(watching: Watching): Watched {
   const { floor, runId, after = "0", token = SERVICE_TOKEN } = watching;
 
-  return recording(`ws://localhost:${floor.info.port}/assembly-runs/${runId}/live?after=${after}`, token);
+  const query = after === null ? "" : `?after=${after}`;
+
+  return recording(`ws://localhost:${floor.info.port}/assembly-runs/${runId}/live${query}`, token);
 }
 
 /** The floor-wide socket, which tells of every run by id. */
