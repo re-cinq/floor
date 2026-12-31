@@ -81,7 +81,7 @@ export class MemoryRecordTrail implements RecordTrail {
       .filter((record) => record.seq > (options.after ?? 0))
       .slice(0, options.limit);
 
-    return { items: structuredClone(page), nextCursor: page.length === options.limit ? page.at(-1)!.seq : null };
+    return { items: structuredClone(page), nextCursor: page.length > 0 && page.length === options.limit ? page.at(-1)!.seq : null };
   }
 
   async pricedCallExists(visitId: string): Promise<boolean> {

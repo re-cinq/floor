@@ -14,13 +14,13 @@ The red bar is CI's to show (this pod cannot run cross-package tests without a w
 - [ ] **answers 50 records by default, pages with a valid limit, and caps limit at 200** — `GET /station-runs/{id}/records` defaults to 50 records, pages forward with `limit` and `since`, and caps `limit` at 200
   `apps/api/src/routes/station-runs-limit.acceptance.test.ts`
 
-- [ ] **returns an empty page with null nextCursor when limit is 0** — `RecordsStore.list` and `MemoryRecordTrail.list` return `{ items: [], nextCursor: null }` on an empty page instead of crashing on `records.at(-1)!`
+- [x] **returns an empty page with null nextCursor when limit is 0** — `RecordsStore.list` and `MemoryRecordTrail.list` return `{ items: [], nextCursor: null }` on an empty page instead of crashing on `records.at(-1)!`
   `packages/store/src/records-empty-page.acceptance.test.ts`
 
 ## Facets
 
 - [x] In `apps/api/src/routes/station-runs.ts`, validate `query.limit` in `listRecords`/`limitOf` so any provided value that is not a positive integer answers 400 via `badRequest(toolkit, ...)` before calling `deps.records.list`, keeping default 50 and cap 200
-- [ ] In `packages/store/src/records.ts` (`RecordsStore.list`) and `packages/store/src/memory-records.ts` (`MemoryRecordTrail.list`), guard `nextCursor` so an empty page (`records.length === 0`) returns `null` instead of indexing `records.at(-1)!`
+- [x] In `packages/store/src/records.ts` (`RecordsStore.list`) and `packages/store/src/memory-records.ts` (`MemoryRecordTrail.list`), guard `nextCursor` so an empty page (`records.length === 0`) returns `null` instead of indexing `records.at(-1)!`
 
 ## Out of scope
 

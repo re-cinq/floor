@@ -96,7 +96,7 @@ export class RecordsStore implements RecordTrail {
     );
     const records = rows.map(toRecord);
 
-    return { items: records, nextCursor: records.length === options.limit ? records.at(-1)!.seq : null };
+    return { items: records, nextCursor: records.length > 0 && records.length === options.limit ? records.at(-1)!.seq : null };
   }
 
   /** Whether this visit counted a model call that says what it cost: what makes its cost present rather than missing (docs/assembly_run_storage.md, "Costs"). The same reading as `CostsStore.summary`'s own missing-cost count, so the two never disagree. */
