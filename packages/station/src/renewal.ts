@@ -34,8 +34,8 @@ export class BatchRenewal {
     this.unsettled.delete(eventId);
   }
 
-  /** False only when the floor answers that another worker holds the claim. */
-  async holds(eventId: string): Promise<boolean> {
+  /** Renews one claim at once. False only when the floor answers that another worker holds it. */
+  async renewNow(eventId: string): Promise<boolean> {
     return this.renew(eventId).catch((error: unknown) => {
       if (!isOlderFloor(error)) this.onError(error);
 

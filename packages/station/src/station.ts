@@ -51,7 +51,6 @@ class Station implements RunningStation {
   async once(): Promise<number> {
     const claimed = await this.floor.claim([`station:${this.name}`], this.options.claimLimit ?? DEFAULT_CLAIM_LIMIT);
 
-    // The whole batch is renewed from the claim on: an event waiting its turn is held too.
     const renewal = new BatchRenewal(
       claimed.map((event) => event.id),
       (eventId) => this.floor.renew(eventId),
@@ -66,12 +65,12 @@ class Station implements RunningStation {
   private async takeAll(claimed: Claimed[], renewal: BatchRenewal): Promise<void> {
     for (const [place, event] of claimed.entries()) {
       // An event that waited behind another may have been taken over meanwhile.
-      if (place > 0 && !(await renewal.holds(event.id))) {
+      if (place > 0 && !(await renewal.renewNow(event.id))) {
         renewal.settle(event.id);
         continue;
       }
 
-      // Renewing stopped if the visit before ran past its deadline.
+      // Renews the whole batch, waiting events too, and again after a visit that ran past its deadline stopped it.
       renewal.start();
       await this.take(event, () => renewal.stop());
       renewal.settle(event.id);

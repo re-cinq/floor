@@ -71,13 +71,15 @@ describe("events.renew", () => {
   const renewal = (options: { fetchFn: typeof fetch; timeoutMs?: number }): Promise<boolean> =>
     eventsApi(reach("http://floor.test", serviceToken("service-token"), options)).renew("7", "worker-1");
   const answering = (response: Response): typeof fetch => (async () => response) as unknown as typeof fetch;
+  const refusal = (status: number): Response =>
+    new Response(JSON.stringify({ type: "about:blank", title: "refused", status }), { status, headers: { "content-type": "application/problem+json" } });
 
   it("resolves to false when the floor answers 409 to worker-1 renewing event 7", async () => {
     const asked: { url: string; method: string | undefined; worker: string | undefined }[] = [];
     const fetchFn = (async (url: string, init: RequestInit = {}) => {
       asked.push({ url, method: init.method, worker: (init.headers as Record<string, string>)["x-worker-id"] });
 
-      return new Response(JSON.stringify({ type: "about:blank", title: "claim lost", status: 409 }), { status: 409, headers: { "content-type": "application/problem+json" } });
+      return refusal(409);
     }) as unknown as typeof fetch;
 
     const renewed = await renewal({ fetchFn });
@@ -90,9 +92,7 @@ describe("events.renew", () => {
   });
 
   it.each([401, 404, 500])("rejects with a FloorProblem carrying the status when the floor answers %i", async (status) => {
-    const refusal = new Response(JSON.stringify({ type: "about:blank", title: "refused", status }), { status, headers: { "content-type": "application/problem+json" } });
-
-    await expect(renewal({ fetchFn: answering(refusal) })).rejects.toMatchObject({ name: "FloorProblem", status, method: "POST", path: "/events/7/renew" });
+    await expect(renewal({ fetchFn: answering(refusal(status)) })).rejects.toMatchObject({ name: "FloorProblem", status, method: "POST", path: "/events/7/renew" });
   });
 
   it("rejects with a TimeoutError when the floor does not answer within 10 ms", async () => {
