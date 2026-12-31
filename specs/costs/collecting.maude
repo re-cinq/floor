@@ -1,0 +1,170 @@
+*** How the floor collects the cost of a visit, and how the model calls of a visit are priced when it ends.
+*** @spec costs spec.md#Collecting,Pricing
+mod COSTS-COLLECTING is
+  including RUNS .
+  including FLOOR-RECORDS .
+
+  sorts CostModel CallSays PriceSource .
+  *** the model an agent was given, and one it calls on the side
+  ops CostModel.given CostModel.side : -> CostModel [ctor] .
+  *** what the agent ends a model call with: a price, or tokens and no price
+  ops CallSays.price CallSays.tokens : -> CallSays [ctor] .
+  *** where the price of a call came from: the agent's own word, the prices of its definition, or nowhere
+  ops PriceSource.agent PriceSource.definition PriceSource.none : -> PriceSource [ctor] .
+
+  *** what an llm_call record of the visit holds: the model that did the work and what the agent said of it
+  op costCall : Visit CostModel CallSays -> Fact [ctor] .
+  *** the agent definition states a price for the model, in its prices
+  op costPriceStated : CostModel -> Fact [ctor] .
+  *** the visit's calls of that model, priced when the visit ended
+  op costPriced : Visit CostModel PriceSource -> Fact [ctor] .
+  *** a cost of a run kept in a place of its own: no rule here writes one
+  op storedRunCost : Run Nat -> Fact [ctor] .
+  *** bookkeeping: a model call the visit may still make, a malformed batch that may still arrive for it and one
+  *** that did, and a price the definition may still come to state
+  op costCallLeft : Visit CostModel CallSays -> Fact [ctor] .
+  ops costBatchLeft costBatchTaken : Visit -> Fact [ctor] .
+  op costPriceLeft : CostModel -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars COUNT : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars MODEL : CostModel .
+  vars WORD : CallSays .
+  vars SOURCE OTHER : PriceSource .
+  vars SOUP : Soup .
+
+  *** the visit ended with a report: it is over, and the store did not close it as cancelled
+  op costVisitEnded : VisitState -> Bool .
+  eq costVisitEnded(STANDING) = visitOver(STANDING) and STANDING =/= VisitState.cancelled .
+
+  op costSettled : Visit CostModel Soup -> Bool .
+  eq costSettled(CALL, MODEL, costPriced(CALL, MODEL, SOURCE) SOUP) = true .
+  eq costSettled(CALL, MODEL, SOUP) = false [owise] .
+
+  *** two visits of run one and one of run two, each with one call priced by the agent, and one call with no price
+  op costSample : -> Soup .
+  eq costSample = costPriced(stationRun(Run.one, Station.first, 1), CostModel.given, PriceSource.agent)
+    costPriced(stationRun(Run.one, Station.first, 1), CostModel.side, PriceSource.none)
+    costPriced(stationRun(Run.one, Station.second, 1), CostModel.given, PriceSource.agent)
+    costPriced(stationRun(Run.two, Station.first, 1), CostModel.given, PriceSource.agent) .
+
+  *** @stmt C1 @b9c1a823 a model call is an llm_call record written while the visit runs, whatever ends the visit
+  op costCalled : Visit CostModel CallSays Soup -> Soup .
+  eq costCalled(CALL, MODEL, WORD, SOUP) = recordOf(CALL, RecordType.llmCall) costCall(CALL, MODEL, WORD) SOUP .
+  rl [cost-model-call-recorded] : { costCallLeft(CALL, MODEL, WORD) visit(CALL, VisitState.open) SOUP } =>
+    { costCalled(CALL, MODEL, WORD, visit(CALL, VisitState.open) SOUP) } .
+  ceq holds("costs:C1", costCall(CALL, MODEL, WORD) SOUP) = false
+    if not has(recordOf(CALL, RecordType.llmCall), SOUP) .
+  eq holds("costs:C1", SOUP) = true [owise] .
+
+  *** the code refuses the whole batch with 400 when one record is malformed or over 64 KiB, and writes none of it
+  *** @stmt C2 @57daca85 a batch that is oversized or partly malformed still has its llm_call rows written
+  rl [cost-malformed-batch-arrives] : { costBatchLeft(CALL) visit(CALL, VisitState.open) SOUP } =>
+    { costBatchTaken(CALL) visit(CALL, VisitState.open) SOUP } .
+  ceq holds("costs:C2", costBatchTaken(CALL) SOUP) = false if not has(recordOf(CALL, RecordType.llmCall), SOUP) .
+  eq holds("costs:C2", SOUP) = true [owise] .
+
+  *** @stmt C3 @4052306f the cost of a visit and of a run is a sum over records, one unit a priced call, stored nowhere
+  op costOfVisit : Visit Soup -> Nat .
+  ceq costOfVisit(CALL, costPriced(CALL, MODEL, SOURCE) SOUP) = s costOfVisit(CALL, SOUP)
+    if SOURCE =/= PriceSource.none .
+  eq costOfVisit(CALL, SOUP) = 0 [owise] .
+  op costOfRun : Run Soup -> Nat .
+  ceq costOfRun(RUN, costPriced(CALL, MODEL, SOURCE) SOUP) = s costOfRun(RUN, SOUP)
+    if runOf(CALL) == RUN /\ SOURCE =/= PriceSource.none .
+  eq costOfRun(RUN, SOUP) = 0 [owise] .
+  eq holds("costs:C3", storedRunCost(RUN, COUNT) SOUP) = false .
+  eq holds("costs:C3", SOUP) = true [owise] .
+  eq scenario("costs:C3") = costOfRun(Run.one, costSample) ==
+    costOfVisit(stationRun(Run.one, Station.first, 1), costSample) +
+    costOfVisit(stationRun(Run.one, Station.second, 1), costSample) .
+
+  *** @stmt P1 @d4065bba an agent that says what a call cost is believed
+  op costSource : CallSays CostModel Soup -> PriceSource .
+  eq costSource(CallSays.price, MODEL, SOUP) = PriceSource.agent .
+  ceq holds("costs:P1", costCall(CALL, MODEL, CallSays.price) costPriced(CALL, MODEL, SOURCE) SOUP) = false
+    if SOURCE =/= PriceSource.agent .
+  eq holds("costs:P1", SOUP) = true [owise] .
+
+  *** @stmt P2 @84f08a8b an agent that ends with tokens and no price is priced from the prices of its definition
+  eq costSource(CallSays.tokens, MODEL, SOUP) =
+    if has(costPriceStated(MODEL), SOUP) then PriceSource.definition else PriceSource.none fi .
+
+  *** no rule of these worlds takes a price out of a definition, so a price that priced a call is still stated
+  *** @stmt P3 @5a90c785 each model is priced from its own entry in prices
+  ceq holds("costs:P3", costPriced(CALL, MODEL, PriceSource.definition) SOUP) = false
+    if not has(costPriceStated(MODEL), SOUP) .
+  eq holds("costs:P3", SOUP) = true [owise] .
+
+  *** the pricing is done as the report is written, so it is part of the step that ends the visit; the calls of a
+  *** visit that a start by hand closes as cancelled are priced the same way
+  *** @stmt P4 @b6a52772 a visit is priced when it ends, and a price that changes later changes no visit already run
+  ceq { costCall(CALL, MODEL, WORD) visit(CALL, STANDING) SOUP } =
+    { costCall(CALL, MODEL, WORD) visit(CALL, STANDING) costPriced(CALL, MODEL, costSource(WORD, MODEL, SOUP)) SOUP }
+    if visitOver(STANDING) /\ not costSettled(CALL, MODEL, SOUP) .
+  rl [cost-definition-states-price] : { costPriceLeft(MODEL) SOUP } => { costPriceStated(MODEL) SOUP } .
+  eq holds("costs:P4", costPriced(CALL, MODEL, SOURCE) visit(CALL, VisitState.open) SOUP) = false .
+  eq holds("costs:P4", costPriced(CALL, MODEL, SOURCE) costPriced(CALL, MODEL, OTHER) SOUP) = false .
+  eq holds("costs:P4", SOUP) = true [owise] .
+
+  *** @stmt P5 @138f1294 a model with no price is named as unpriced, and its part is left out of the cost
+  op costAnyUnpriced : Soup -> Bool .
+  eq costAnyUnpriced(costPriced(CALL, MODEL, PriceSource.none) SOUP) = true .
+  eq costAnyUnpriced(SOUP) = false [owise] .
+  op costUnpricedSaid : Soup -> Sayings .
+  eq costUnpricedSaid(SOUP) = if costAnyUnpriced(SOUP)
+    then answers("costs:P5", "GET /costs", "unpriced", "the models that had no price")
+    else answers("costs:P5", "GET /costs", "unpriced", "no model") fi .
+  eq scenario("costs:P5") = costOfVisit(stationRun(Run.one, Station.first, 1), costSample) == 1 .
+
+  *** @stmt C4 @931ed7a5 a model call a station's handler notes is an llm_call record on its visit
+  *** @stmt P6 @2f9ef7c5 an agent that counts tokens and names no model is counted for the model its definition names
+  *** @stmt P7 @ab50feed a result after a fallback record that names no model is priced as the fallback model's
+  *** @stmt P8 @844bf448 cache tokens are priced as any other input unless the definition states a cache price
+  *** @stmt P9 @7cd963c7 a visit whose agent stated its cost carries no unpriced and no cost by model
+  op costPricingSaid : -> Sayings .
+  eq costPricingSaid =
+    answers("costs:C4", "POST /station-runs/{id}/records", "a model call a handler notes",
+      "an llm_call record on the visit, written with the visit's token") ;;
+    answers("costs:P6", "POST /station-runs/{id}/sink", "tokens that name no model",
+      "counted for the model the agent definition names") ;;
+    answers("costs:P7", "POST /station-runs/{id}/sink", "a result after a fallback record that names no model",
+      "priced as the fallback model's") ;;
+    answers("costs:P8", "POST /station-runs/{id}/sink", "tokens read from or written to the cache",
+      "priced as any other input unless the agent definition states a cache price") ;;
+    answers("costs:P9", "POST /station-runs/{id}/sink", "a result that states its cost",
+      "kept as stated, with no unpriced and no cost by model") .
+
+  op costModelCalled : CostModel -> String .
+  eq costModelCalled(CostModel.given) = "the model the agent was given" .
+  eq costModelCalled(CostModel.side) = "a model the agent calls on the side" .
+  op costSourceSays : PriceSource -> String .
+  eq costSourceSays(PriceSource.agent) = "priced as the agent said" .
+  eq costSourceSays(PriceSource.definition) = "priced from the prices of the agent definition" .
+  eq costSourceSays(PriceSource.none) = "unpriced" .
+  eq say(costCall(CALL, MODEL, CallSays.price)) =
+    "In " + visitCalled(CALL) + " the agent calls " + costModelCalled(MODEL) + " and says what it cost." .
+  eq say(costCall(CALL, MODEL, CallSays.tokens)) =
+    "In " + visitCalled(CALL) + " the agent calls " + costModelCalled(MODEL) + " and says tokens and no price." .
+  eq say(costPriceStated(MODEL)) = "The agent definition states a price for " + costModelCalled(MODEL) + "." .
+  eq say(costPriced(CALL, MODEL, SOURCE)) =
+    "The calls of " + costModelCalled(MODEL) + " in " + visitCalled(CALL) + " are " + costSourceSays(SOURCE) + "." .
+  eq say(storedRunCost(RUN, COUNT)) = "A cost of the " + called(RUN) + " is stored." .
+  eq say(costCallLeft(CALL, MODEL, WORD)) = "" .
+  eq say(costBatchLeft(CALL)) = "" .
+  eq say(costBatchTaken(CALL)) =
+    "A batch of records with an llm_call row and a malformed row was posted for " + visitCalled(CALL) + "." .
+  eq say(costPriceLeft(MODEL)) = "" .
+  eq act('cost-model-call-recorded) = "The agent of an open visit calls a model." .
+  eq act('cost-malformed-batch-arrives) =
+    "A partly malformed batch that holds an llm_call row arrives, and the floor refuses it whole." .
+  eq act('cost-definition-states-price) = "The agent definition comes to state a price for a model." .
+  eq claim("costs:C1") = "every model call is an llm_call record on its visit." .
+  eq claim("costs:C2") = "a malformed batch still has its llm_call rows written." .
+  eq claim("costs:C3") = "the cost of a run is stored nowhere." .
+  eq claim("costs:P1") = "a call whose cost the agent said is priced as the agent said." .
+  eq claim("costs:P3") = "a call priced from the definition has its own model's entry in prices." .
+  eq claim("costs:P4") = "a visit is priced once, when it ends." .
+endm

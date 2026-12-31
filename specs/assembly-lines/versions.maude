@@ -1,0 +1,195 @@
+*** The versions of an assembly line: how a line is created, put again and read, and the version a run keeps.
+*** @spec assembly-lines spec.md#Versions
+mod ASSEMBLY-LINES-VERSIONS is
+  including STARTING .
+  including PROMISE .
+
+  sorts LineScope LineBody LineStartAsk .
+  subsort LineStartAsk < StartAsk .
+
+  *** the line whose definition the worlds store; its nodes, edges and limits are those of the sample line
+  op Line.stored : -> Line [ctor] .
+  *** a repository that gets a version of its own, and one that never does
+  ops FloorRepo.widgets FloorRepo.gadgets : -> FloorRepo [ctor] .
+  *** whose versions: the floor-wide line's, or one repository's own
+  op LineScope.floorWide : -> LineScope [ctor] .
+  op ownOf : FloorRepo -> LineScope [ctor] .
+  *** the content of a line someone puts: two contents of the floor-wide line, the second of which declares no
+  *** start event, and the content a repository puts for itself, which declares one
+  ops LineBody.first LineBody.second LineBody.forWidgets : -> LineBody [ctor] .
+  *** a version is named by the hash of its content
+  op hashOf : LineBody -> LineVersion [ctor] .
+  *** what a start asks for: no lineHash through the route, no lineHash through an event, or a lineHash
+  op startFor : FloorRepo -> LineStartAsk [ctor] .
+  op eventFor : FloorRepo -> LineStartAsk [ctor] .
+  op pinnedFor : FloorRepo LineVersion -> LineStartAsk [ctor] .
+
+  *** a version that is stored, the newest version of a scope, and a scope that was archived
+  op lineVersionStored : LineScope LineVersion -> Fact [ctor] .
+  op lineLatest : LineScope LineVersion -> Fact [ctor] .
+  op lineArchived : LineScope -> Fact [ctor] .
+  *** a version that stayed archived when its line was brought back by a put
+  op lineVersionRetired : LineScope LineVersion -> Fact [ctor] .
+  *** bookkeeping: a put of the content of a stored version with a change under a key named description that is
+  *** no prose, such as an argument of that name, and the version whose stored body such a put rewrote
+  op lineProseDraft : LineScope LineBody -> Fact [ctor] .
+  op lineVersionRewritten : LineScope LineVersion -> Fact [ctor] .
+  *** bookkeeping: a content a caller may put, a start a caller may make, a put of older content still to make
+  op lineDraft : LineScope LineBody -> Fact [ctor] .
+  op lineStartOffer : LineStartAsk -> Fact [ctor] .
+  op linePutAgainLeft : LineScope -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATE : RunState .
+  vars STATION : Station .
+  vars STANDING : VisitState .
+  vars SCOPE : LineScope .
+  vars BODY : LineBody .
+  vars VERSION OLDER : LineVersion .
+  vars REPO : FloorRepo .
+  vars ASK : LineStartAsk .
+  vars DOOR : StartDoor .
+  vars SOUP : Soup .
+
+  eq entryOf(Line.stored) = entryOf(Line.sample) .
+  eq edgeOn(Line.stored, STATION, STANDING) = edgeOn(Line.sample, STATION, STANDING) .
+  eq edgeAlways(Line.stored, STATION) = edgeAlways(Line.sample, STATION) .
+  eq iterationMax(Line.stored, STATION, STANDING) = iterationMax(Line.sample, STATION, STANDING) .
+
+  *** how many rules of a line the content breaks; the part on the check of a line says which contents break one
+  op lineFlaws : LineBody -> Nat .
+  eq lineFlaws(BODY) = 0 [owise] .
+
+  *** the scope has a version
+  op lineHeld : LineScope Soup -> Bool .
+  eq lineHeld(SCOPE, lineLatest(SCOPE, VERSION) SOUP) = true .
+  eq lineHeld(SCOPE, SOUP) = false [owise] .
+
+  *** the scope has a version and was not archived
+  op lineUsable : LineScope Soup -> Bool .
+  eq lineUsable(SCOPE, SOUP) = lineHeld(SCOPE, SOUP) and not has(lineArchived(SCOPE), SOUP) .
+
+  *** a run of the line has not settled
+  op lineRunsOpen : Soup -> Bool .
+  eq lineRunsOpen(run(RUN, Line.stored, STATE) SOUP) = notSettled(STATE) or lineRunsOpen(SOUP) .
+  eq lineRunsOpen(SOUP) = false [owise] .
+
+  eq lineVersionRetired(SCOPE, VERSION) lineVersionRetired(SCOPE, VERSION) = lineVersionRetired(SCOPE, VERSION) .
+  *** the version is stored and not archived
+  op lineVersionLive : LineScope LineVersion Soup -> Bool .
+  eq lineVersionLive(SCOPE, VERSION, SOUP) = has(lineVersionStored(SCOPE, VERSION), SOUP) and
+    not has(lineArchived(SCOPE), SOUP) and not has(lineVersionRetired(SCOPE, VERSION), SOUP) .
+
+  *** what storing a content does: the content of the live latest version changes nothing, and any other content
+  *** becomes the newest version, which brings an archived scope back with its other versions still archived
+  op linePut : LineScope LineBody Soup -> Soup .
+  eq linePut(SCOPE, BODY, SOUP) =
+    if lineUsable(SCOPE, SOUP) and has(lineLatest(SCOPE, hashOf(BODY)), SOUP) then SOUP
+    else lineStores(SCOPE, hashOf(BODY), lineBroughtBack(SCOPE, hashOf(BODY), SOUP)) fi [owise] .
+  op lineStores : LineScope LineVersion Soup -> Soup .
+  eq lineStores(SCOPE, VERSION, SOUP) = lineNewest(SCOPE, VERSION, SOUP)
+    (if has(lineVersionStored(SCOPE, VERSION), SOUP) then none else lineVersionStored(SCOPE, VERSION) fi) .
+  *** what a put does to a scope that was archived, which the part on archiving says
+  op lineBroughtBack : LineScope LineVersion Soup -> Soup .
+  eq lineBroughtBack(SCOPE, VERSION, SOUP) = SOUP [owise] .
+  op lineNewest : LineScope LineVersion Soup -> Soup .
+  eq lineNewest(SCOPE, VERSION, lineLatest(SCOPE, OLDER) SOUP) = lineLatest(SCOPE, VERSION) SOUP .
+  eq lineNewest(SCOPE, VERSION, SOUP) = lineLatest(SCOPE, VERSION) SOUP [owise] .
+
+  *** the repository a start names and the door it comes through; the version it runs is the one its lineHash
+  *** names, and with none the latest, which is the newest floor-wide version
+  op lineStartRepo : LineStartAsk -> FloorRepo .
+  eq lineStartRepo(startFor(REPO)) = REPO .
+  eq lineStartRepo(eventFor(REPO)) = REPO .
+  eq lineStartRepo(pinnedFor(REPO, VERSION)) = REPO .
+  op lineDoor : LineStartAsk -> StartDoor .
+  eq lineDoor(eventFor(REPO)) = StartDoor.event .
+  eq lineDoor(ASK) = StartDoor.api [owise] .
+  eq namesRepo(ASK) = lineStartRepo(ASK) =/= FloorRepo.none .
+  eq namesHash(pinnedFor(REPO, VERSION)) = true .
+  eq versionFor(DOOR, pinnedFor(REPO, VERSION), SOUP) = VERSION .
+  eq latestVersion(lineLatest(LineScope.floorWide, VERSION) SOUP) = VERSION .
+  *** the start can be made at all: the line exists, an event is one the line declares, a lineHash names a
+  *** version; and the start is turned away, which the part on archiving says
+  op lineStartKnown : LineStartAsk Soup -> Bool .
+  eq lineStartKnown(ASK, SOUP) = lineHeld(LineScope.floorWide, SOUP) [owise] .
+  op lineStartRefused : LineStartAsk Soup -> Bool .
+  eq lineStartRefused(ASK, SOUP) = false [owise] .
+
+  *** @stmt V1 @1d778458 POST creates a line with its first version
+  crl [lines-line-is-created] : { lineDraft(LineScope.floorWide, BODY) SOUP } =>
+    { lineDraft(LineScope.floorWide, BODY) linePut(LineScope.floorWide, BODY, SOUP) }
+    if lineFlaws(BODY) == 0 /\ not lineHeld(LineScope.floorWide, SOUP) .
+
+  *** @stmt V2 @9ff0f002 a line is never edited in place: PUT stores a new version named by the hash of its content
+  crl [lines-version-is-put] : { lineDraft(LineScope.floorWide, BODY) SOUP } =>
+    { lineDraft(LineScope.floorWide, BODY) linePut(LineScope.floorWide, BODY, SOUP) }
+    if lineFlaws(BODY) == 0 /\ lineUsable(LineScope.floorWide, SOUP) /\
+       not has(lineVersionStored(LineScope.floorWide, hashOf(BODY)), SOUP) .
+  op linesPutSaid : -> Sayings .
+  eq linesPutSaid = answers("assembly-lines:V2", "PUT /assembly-lines/{id}", "answers", "the hash of the version") .
+
+  *** @stmt V3 @72fdb17c the content of the latest version changes nothing, older content becomes the latest again
+  crl [lines-same-content-is-put-again] : { lineDraft(SCOPE, BODY) SOUP } =>
+    { lineDraft(SCOPE, BODY) linePut(SCOPE, BODY, SOUP) }
+    if lineUsable(SCOPE, SOUP) /\ lineUsable(LineScope.floorWide, SOUP) /\
+       has(lineLatest(SCOPE, hashOf(BODY)), SOUP) .
+  crl [lines-older-content-is-put-again] : { linePutAgainLeft(SCOPE) lineDraft(SCOPE, BODY) SOUP } =>
+    { lineDraft(SCOPE, BODY) linePut(SCOPE, BODY, SOUP) }
+    if lineUsable(SCOPE, SOUP) /\ has(lineVersionStored(SCOPE, hashOf(BODY)), SOUP) /\
+       not has(lineLatest(SCOPE, hashOf(BODY)), SOUP) .
+
+  *** @stmt V5 @1fec0eb7 a run keeps the version it started with, so a newer version changes later runs only
+  crl [lines-start-begins-run] : { lineStartOffer(ASK) idleRun(RUN) SOUP } =>
+    { lineStartOffer(ASK) visitOpens(RUN, entryOf(Line.stored), run(RUN, Line.stored, RunState.open)
+        runAbout(RUN, SubjectKey.one) runRepo(RUN, lineStartRepo(ASK))
+        startBegins(RUN, lineDoor(ASK), ASK, SOUP) SOUP) }
+    if lineStartKnown(ASK, SOUP) /\ not lineStartRefused(ASK, SOUP) /\
+       not openOnIn(SubjectKey.one, lineStartRepo(ASK), SOUP) .
+
+  *** @stmt V4 @e6b9cce7 a version never changes once stored, and archiving removes none
+  *** the hash leaves out every key named description, so a put that changes an argument of that name is taken
+  *** for a rewording of the stored version, whose body it overwrites
+  crl [lines-description-key-rewrites-version] :
+    { lineProseDraft(SCOPE, BODY) lineVersionStored(SCOPE, hashOf(BODY)) SOUP } =>
+    { lineProseDraft(SCOPE, BODY) lineVersionStored(SCOPE, hashOf(BODY)) lineVersionRewritten(SCOPE, hashOf(BODY))
+      SOUP }
+    if not has(lineVersionRewritten(SCOPE, hashOf(BODY)), SOUP) .
+
+  *** @stmt V6 @49d5bfe8 the list holds the latest of every line not archived, and GET of one its latest version or 404
+  *** @stmt V7 @17d9c8b6 the versions route answers every version, archived too, newest first, the hash route that one
+  *** @stmt V8 @0b3efb12 POST under an id the floor holds stores a new version like a put and answers 201
+  *** @stmt V9 @d6a5e1ae the hash leaves out prose and the order of keys, and changes with the order of nodes
+  op linesVersionsSaid : Soup -> Sayings .
+  eq linesVersionsSaid(SOUP) =
+    linesPutSaid ;;
+    answers("assembly-lines:V6", "GET /assembly-lines", "lists", "the latest version of every line") ;;
+    answers("assembly-lines:V6", "GET /assembly-lines/{id}", "argument schema", "included") ;;
+    answers("assembly-lines:V6", "GET /assembly-lines/{id}", "start events", "included") ;;
+    answers("assembly-lines:V7", "GET /assembly-lines/{id}/versions", "order", "newest first") ;;
+    answers("assembly-lines:V7", "GET /assembly-lines/{id}/versions/{hash}", "answers", "that one version") ;;
+    linesReadSaid ;; linesLatestSaid(SOUP) .
+  op linesReadSaid : -> Sayings .
+  eq linesReadSaid =
+    answers("assembly-lines:V6", "GET /assembly-lines", "archived lines", "left out") ;;
+    answers("assembly-lines:V6", "GET /assembly-lines", "lists when name is given", "that one line") ;;
+    answers("assembly-lines:V6", "GET /assembly-lines/{id}", "status when the floor does not hold the line", "404") ;;
+    answers("assembly-lines:V6", "GET /assembly-lines/{id}", "status when the line is archived", "404") ;;
+    answers("assembly-lines:V7", "GET /assembly-lines/{id}/versions", "archived versions", "included") ;;
+    answers("assembly-lines:V8", "POST /assembly-lines", "status when the floor already holds the id", "201") ;;
+    answers("assembly-lines:V8", "POST /assembly-lines", "stores when the floor already holds the id",
+      "a new version") ;;
+    answers("assembly-lines:V9", "PUT /assembly-lines/{id}", "hash when only a description differs",
+      "the hash of the stored version") ;;
+    answers("assembly-lines:V9", "PUT /assembly-lines/{id}", "hash when only the order of the keys differs",
+      "the hash of the stored version") ;;
+    answers("assembly-lines:V9", "PUT /assembly-lines/{id}", "hash when the order of the nodes or the edges differs",
+      "another hash") .
+  op linesLatestSaid : Soup -> Sayings .
+  eq linesLatestSaid(lineLatest(LineScope.floorWide, VERSION) SOUP) =
+    answers("assembly-lines:V6", "GET /assembly-lines/{id}", "version", lineVersionName(VERSION)) .
+  eq linesLatestSaid(SOUP) = nothingSaid [owise] .
+
+  *** a version as a phrase names it, which the words of the spec say
+  op lineVersionName : LineVersion -> String .
+endm

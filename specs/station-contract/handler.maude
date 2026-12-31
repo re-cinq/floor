@@ -1,0 +1,21 @@
+*** The handler of a service: what it is given, what becomes of what it throws, its signal and the files it stores.
+*** @spec station-contract spec.md#The+handler+of+a+service
+mod STATION-CONTRACT-HANDLER is
+  including STATION-CONTRACT-DECLARING .
+
+  *** @stmt H1 @6df7ef1c the handler is given the visit, run, line, node and iteration, and each need by name as text
+  *** @stmt H2 @e86ab233 the error of a handler that throws is cut to 2500 characters
+  *** @stmt H3 @02c002c0 the handler's signal fires at the deadline, and a handler that ignores it is not stopped
+  *** @stmt H4 @ebeb9f84 a file stored through tools.produce wins over a value returned under the same name
+  op contractHandlerSaid : -> Sayings .
+  eq contractHandlerSaid =
+    says("station-contract:H1", "handler of a service", "given", "visit, run, line, node, iteration and needs") ;;
+    says("station-contract:H1", "value need of a handler", "given as", "its text") ;;
+    says("station-contract:H1", "file need of a handler", "given as", "its address") ;;
+    says("station-contract:H1", "git need of a handler", "given as", "<url>@<ref>") ;;
+    says("station-contract:H2", "error of a handler that throws", "longest", "2500 characters") ;;
+    says("station-contract:H3", "signal of a handler", "fires at", "the deadline of the visit") ;;
+    says("station-contract:H3", "handler that ignores its signal", "stopped", "no") ;;
+    says("station-contract:H4", "name a handler both stored a file under and returned a value under", "reported as",
+      "the file") .
+endm

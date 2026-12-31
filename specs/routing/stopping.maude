@@ -1,0 +1,82 @@
+*** Routing, what a stop leaves in the queue: a queued report, the abort of a reported visit, the run's own events.
+*** @spec routing spec.md#What+a+stop
+mod ROUTING-STOPPING is
+  including ROUTING-EVENTS .
+
+  *** bookkeeping: a station_run.reported for the visit that waits in the queue, the abort of a reported visit that
+  *** was enqueued while its run was open and that no worker has claimed, and an internal event about a run that the
+  *** loop has not handled
+  op routingReportQueued : Visit -> Fact [ctor] .
+  op routingAbortWaits : Visit -> Fact [ctor] .
+  op routingRunEventWaits : Run RunEvent -> Fact [ctor] .
+  *** bookkeeping: a worker acked the abort of the visit, and the loop handled the internal event
+  op routingAbortAcked : Visit -> Fact [ctor] .
+  op routingRunEventHandled : Run RunEvent -> Fact [ctor] .
+  *** what a stop dropped from the queue
+  op routingReportDropped : Visit -> Fact [ctor] .
+  op routingAbortDropped : Visit -> Fact [ctor] .
+  op routingRunEventDropped : Run RunEvent -> Fact [ctor] .
+  *** bookkeeping: the one report a worker may still post to the queue
+  op routingReportLeft : -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars ABOUT : RunEvent .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** the queue was already told how the abort of the visit, or the internal event, stands
+  op routingAbortTracked : Visit Soup -> Bool .
+  eq routingAbortTracked(CALL, SOUP) = has(routingAbortWaits(CALL), SOUP) or has(routingAbortAcked(CALL), SOUP) or
+    has(routingAbortDropped(CALL), SOUP) .
+  op routingRunEventTracked : Run RunEvent Soup -> Bool .
+  eq routingRunEventTracked(RUN, ABOUT, SOUP) = has(routingRunEventWaits(RUN, ABOUT), SOUP) or
+    has(routingRunEventHandled(RUN, ABOUT), SOUP) or has(routingRunEventDropped(RUN, ABOUT), SOUP) .
+
+  *** the internal events that are posted while their run is open
+  op routingPostedOpen : RunEvent -> Bool .
+  eq routingPostedOpen(ABOUT) = ABOUT == RunEvent.started or ABOUT == RunEvent.reopened .
+
+  ceq { run(RUN, LINE, RunState.open) visit(CALL, STANDING) visitAbort(CALL) SOUP } =
+    { run(RUN, LINE, RunState.open) visit(CALL, STANDING) visitAbort(CALL) routingAbortWaits(CALL) SOUP }
+    if runOf(CALL) == RUN /\ routingReported(STANDING) /\ not routingAbortTracked(CALL, SOUP) .
+  ceq { run(RUN, LINE, RunState.open) runEvent(RUN, ABOUT) SOUP } =
+    { run(RUN, LINE, RunState.open) runEvent(RUN, ABOUT) routingRunEventWaits(RUN, ABOUT) SOUP }
+    if routingPostedOpen(ABOUT) /\ not routingRunEventTracked(RUN, ABOUT, SOUP) .
+
+  *** @stmt S1 @2294536e a stop leaves a queued report, the abort of a reported visit and the run's internal events
+  *** what the store does: its drop takes every event of the run that nobody has claimed, whatever its name
+  ceq { run(RUN, LINE, settled(Outcome.cancelled)) routingReportQueued(CALL) SOUP } =
+    { run(RUN, LINE, settled(Outcome.cancelled)) routingReportDropped(CALL) SOUP } if runOf(CALL) == RUN .
+  ceq { run(RUN, LINE, settled(Outcome.cancelled)) routingAbortWaits(CALL) SOUP } =
+    { run(RUN, LINE, settled(Outcome.cancelled)) routingAbortDropped(CALL) SOUP } if runOf(CALL) == RUN .
+  eq { run(RUN, LINE, settled(Outcome.cancelled)) routingRunEventWaits(RUN, ABOUT) SOUP } =
+    { run(RUN, LINE, settled(Outcome.cancelled)) routingRunEventDropped(RUN, ABOUT) SOUP } .
+  eq holds("routing:S1", routingReportDropped(CALL) SOUP) = false .
+  eq holds("routing:S1", routingAbortDropped(CALL) SOUP) = false .
+  eq holds("routing:S1", routingRunEventDropped(RUN, ABOUT) SOUP) = false .
+  eq holds("routing:S1", SOUP) = true [owise] .
+
+  *** @skip @a9668723 runs settles as error alike for a refused node and a halted walk, so no state shows a fail
+
+  eq say(routingReportQueued(CALL)) = "A station_run.reported for " + visitCalled(CALL) + " waits in the queue." .
+  eq say(routingAbortWaits(CALL)) = "The abort of " + visitCalled(CALL) + " waits in the queue." .
+  eq say(routingRunEventWaits(RUN, ABOUT)) = "The loop has not handled that event yet." .
+  eq say(routingAbortAcked(CALL)) = "A worker acked the abort of " + visitCalled(CALL) + "." .
+  eq say(routingRunEventHandled(RUN, ABOUT)) = "The loop handled an internal event of the " + called(RUN) + "." .
+  eq say(routingReportDropped(CALL)) =
+    "The stop drops the queued report on " + visitCalled(CALL) + ", which is never written." .
+  eq say(routingAbortDropped(CALL)) =
+    "The stop drops the abort of " + visitCalled(CALL) + ", so its worker is never told to let go." .
+  eq say(routingRunEventDropped(RUN, RunEvent.started)) =
+    "The stop drops the internal.run.started of the " + called(RUN) + ", so no line starts on it." .
+  eq say(routingRunEventDropped(RUN, RunEvent.reopened)) =
+    "The stop drops the internal.run.reopened of the " + called(RUN) + ", so no line starts on it." .
+  eq say(routingReportLeft) = "" .
+  eq act('routing-report-is-queued) = "A worker posts the report on its visit, and the report waits in the queue." .
+  eq act('routing-loop-writes-queued-report) = "The loop handles the queued report, and the walk moves on." .
+  eq act('routing-loop-handles-run-event) = "The loop handles an internal event of the run." .
+  eq claim("routing:S1") =
+    "a stop drops no queued report, no abort of a reported visit and no internal event of the run." .
+endm

@@ -1,0 +1,11 @@
+*** The runs spec as a whole: how an assembly run walks its line, settles, starts and is reopened.
+*** @spec runs spec.md
+mod RUNS is
+  including RUNS-WALKING .
+  including RUNS-WALKING-STATEMENTS .
+  including RUNS-WALKING-WORDS .
+  including RUNS-VISITS .
+  including RUNS-SETTLING .
+  including RUNS-STARTING .
+  including RUNS-REOPENING .
+endm

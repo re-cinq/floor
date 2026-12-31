@@ -1,0 +1,9 @@
+*** The sweep spec as a whole: deadlines, the sweeper, an agent that ended without a report, reaping and the lease.
+*** @spec sweep spec.md
+mod SWEEP is
+  including SWEEP-DEADLINES .
+  including SWEEP-SWEEPER .
+  including SWEEP-PODS .
+  including SWEEP-REAPING .
+  including SWEEP-LOOP .
+endm

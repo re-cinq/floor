@@ -1,0 +1,129 @@
+*** What the routes of schedules do: making, putting, deleting and triggering a schedule, and what they answer.
+*** @spec schedules spec.md#The+routes
+mod SCHEDULES-ROUTES is
+  including SCHEDULES-SCHEDULE .
+
+  *** bookkeeping: a trigger a caller may still send
+  op triggerLeft : Schedule -> Fact [ctor] .
+
+  vars SCHEDULE : Schedule .
+  vars BODY OLD CARRIED : ScheduleBody .
+  vars STANDING : TickState .
+  vars MOMENT : Nat .
+  vars SOUP : Soup .
+
+  *** every tick of the schedule that no worker holds is dropped, an extra one included
+  op unclaimedDropped : Schedule Soup -> Soup .
+  ceq unclaimedDropped(SCHEDULE, scheduleTick(SCHEDULE, MOMENT, BODY, STANDING) SOUP) =
+    unclaimedDropped(SCHEDULE, SOUP) if tickWaits(STANDING) .
+  eq unclaimedDropped(SCHEDULE, scheduleExtraTick(SCHEDULE) SOUP) = unclaimedDropped(SCHEDULE, SOUP) .
+  eq unclaimedDropped(SCHEDULE, SOUP) = SOUP [owise] .
+
+  op tickLast : Schedule Soup -> Nat .
+  eq tickLast(SCHEDULE, scheduleTick(SCHEDULE, MOMENT, BODY, STANDING) SOUP) = max(MOMENT, tickLast(SCHEDULE, SOUP)) .
+  eq tickLast(SCHEDULE, SOUP) = 0 [owise] .
+
+  *** the occurrence that comes next when a put is made: the one that is pending, or the one after the last enqueued
+  op putMoment : Schedule Soup -> Nat .
+  eq putMoment(SCHEDULE, scheduleTick(SCHEDULE, MOMENT, BODY, TickState.pending) SOUP) = MOMENT .
+  eq putMoment(SCHEDULE, SOUP) = s tickLast(SCHEDULE, SOUP) [owise] .
+
+  *** one schedule with its first occurrence pending and an extra tick from a trigger
+  op scheduleSample : -> Soup .
+  eq scheduleSample = schedule(Schedule.nightly, ScheduleBody.first) scheduleExtraTick(Schedule.nightly)
+    scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.pending) .
+
+  *** @stmt C3 @1166ccd3 POST /schedules makes a schedule and enqueues its first occurrence
+  *** @stmt R1 @2cd6d6e1 a post under a name that exists is a put, and a put under a new name makes the schedule
+  rl [schedule-is-made] : { scheduleUnmade(Schedule.nightly) SOUP } =>
+    { schedulePut(Schedule.nightly, ScheduleBody.first, scheduleUnmade(Schedule.nightly) SOUP) } .
+  eq schedulePut(SCHEDULE, BODY, scheduleUnmade(SCHEDULE) SOUP) =
+    schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, 1, BODY, TickState.pending) SOUP .
+
+  *** the code takes an empty id, which schedules:C12 says is refused
+  rl [schedule-is-made-with-empty-name] : { scheduleUnmade(Schedule.unnamed) SOUP } =>
+    { schedulePut(Schedule.unnamed, ScheduleBody.first, scheduleUnmade(Schedule.unnamed) SOUP) } .
+
+  *** @stmt C4 @d713a94f a put with a new body drops every unclaimed tick and enqueues one that carries the new body
+  op schedulePut : Schedule ScheduleBody Soup -> Soup .
+  eq schedulePut(SCHEDULE, BODY, schedule(SCHEDULE, OLD) SOUP) = schedule(SCHEDULE, BODY)
+    scheduleTick(SCHEDULE, putMoment(SCHEDULE, SOUP), BODY, TickState.pending) unclaimedDropped(SCHEDULE, SOUP)
+    [owise] .
+  crl [schedule-is-put-again] : { schedule(Schedule.nightly, BODY) SOUP } =>
+    { schedulePut(Schedule.nightly, ScheduleBody.second, schedule(Schedule.nightly, BODY) SOUP) }
+    if BODY =/= ScheduleBody.second .
+  ceq holds("schedules:C4", schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.pending) SOUP)
+    = false if CARRIED =/= BODY .
+  eq holds("schedules:C4", SOUP) = true [owise] .
+
+  *** the three writes of a put are not one transaction: one that fails after the new version is stored has
+  *** dropped the ticks and enqueued none
+  crl [schedule-put-fails-halfway] : { schedule(Schedule.nightly, BODY) SOUP } =>
+    { schedule(Schedule.nightly, ScheduleBody.second) unclaimedDropped(Schedule.nightly, SOUP) }
+    if BODY =/= ScheduleBody.second .
+
+  *** @stmt R2 @082994bd putting a schedule with the body it already has changes nothing
+  eq schedulePut(SCHEDULE, BODY, schedule(SCHEDULE, BODY) SOUP) = schedule(SCHEDULE, BODY) SOUP .
+  eq scenario("schedules:R2") =
+    schedulePut(Schedule.nightly, ScheduleBody.first, scheduleSample) == scheduleSample .
+
+  *** @stmt C5 @38f5a72b the dropped event gives up its key, so the new pending event is at the same occurrence
+  eq scenario("schedules:C5") = schedulePut(Schedule.nightly, ScheduleBody.second, scheduleSample) ==
+    schedule(Schedule.nightly, ScheduleBody.second)
+    scheduleTick(Schedule.nightly, 1, ScheduleBody.second, TickState.pending) .
+
+  *** @stmt C6 @9ae45b67 DELETE archives the schedule and drops every tick of it that the loop has not claimed
+  op scheduleDeleted : Schedule Soup -> Soup .
+  eq scheduleDeleted(SCHEDULE, schedule(SCHEDULE, BODY) SOUP) = unclaimedDropped(SCHEDULE, SOUP) .
+  eq scheduleDeleted(SCHEDULE, SOUP) = SOUP [owise] .
+  rl [schedule-is-deleted] : { schedule(Schedule.nightly, BODY) SOUP } =>
+    { scheduleDeleted(Schedule.nightly, schedule(Schedule.nightly, BODY) SOUP) } .
+  eq scenario("schedules:C6") = scheduleDeleted(Schedule.nightly, scheduleSample) == none .
+
+  *** @stmt C7 @9a2598ca a trigger enqueues one extra instance of the schedule's event now
+  rl [schedule-is-triggered] : { triggerLeft(Schedule.nightly) schedule(Schedule.nightly, BODY) SOUP } =>
+    { schedule(Schedule.nightly, BODY) scheduleExtraTick(Schedule.nightly) SOUP } .
+
+  *** @stmt C2 @12e59f93 only the service token may use the routes of schedules
+  *** @stmt R3 @3ebaa921 DELETE /schedules/{id} answers 204, also for a name the floor does not know
+  *** @stmt R4 @3615dde0 a trigger answers the event it enqueued, and 404 for a schedule that is missing or deleted
+  *** @stmt C8 @76f4d2f9 GET /schedules/{id} includes as pending the unresolved tick due furthest out, or null
+  *** @stmt R5 @95ca1633 GET /schedules lists the schedules not deleted, and GET /schedules/{id} answers 404 if gone
+  *** what each of the six routes of schedules answers that kind of caller
+  op scheduleReach : Caller Access -> Sayings .
+  eq scheduleReach(WHO:Caller, HOW:Access) = scheduleAnswers(WHO:Caller, "GET /schedules", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "GET /schedules/{id}", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "POST /schedules", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "PUT /schedules/{id}", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "DELETE /schedules/{id}", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "POST /schedules/{id}/trigger", HOW:Access) .
+  op scheduleAnswers : Caller String Access -> Sayings .
+  eq scheduleAnswers(WHO:Caller, ROUTE:String, HOW:Access) =
+    answersTo("schedules:C2", callerNamed(WHO:Caller), ROUTE:String, "access", accessNamed(HOW:Access)) .
+  op scheduleRoutesSaid : -> Sayings .
+  eq scheduleRoutesSaid =
+    scheduleReach(Caller.service, Access.open) ;; scheduleReach(Caller.visit, Access.forbidden) ;;
+    scheduleReach(Caller.cluster, Access.forbidden) ;; scheduleReach(Caller.gateway, Access.unauthenticated) ;;
+    scheduleReach(Caller.nobody, Access.unauthenticated) ;;
+    answers("schedules:R1", "POST /schedules", "status when the schedule exists", "201") ;;
+    answers("schedules:R1", "PUT /schedules/{id}", "when the floor has no schedule of that name", "makes it") ;;
+    answers("schedules:R3", "DELETE /schedules/{id}", "status", "204") ;;
+    answers("schedules:R3", "DELETE /schedules/{id}", "status when the floor does not know the name", "204") ;;
+    answers("schedules:R4", "POST /schedules/{id}/trigger", "returns", "the event it enqueued") ;;
+    answers("schedules:R4", "POST /schedules/{id}/trigger", "status when the schedule is missing or deleted",
+      "404") ;;
+    answers("schedules:C8", "GET /schedules/{id}", "pending",
+      "the unresolved tick due furthest out, claimed or not, or null") ;;
+    answers("schedules:R5", "GET /schedules", "lists", "the latest version of every schedule that is not deleted") ;;
+    answers("schedules:R5", "GET /schedules/{id}", "status when the schedule is missing or deleted", "404") .
+
+  eq say(triggerLeft(SCHEDULE)) = "" .
+  eq act('schedule-is-made) = "A service makes the schedule." .
+  eq act('schedule-is-made-with-empty-name) = "A service posts a schedule with an empty id, and the floor takes it." .
+  eq act('schedule-is-put-again) = "A service puts the schedule again, with a new body." .
+  eq act('schedule-put-fails-halfway) =
+    "A service puts the schedule with a new body, and the put fails after the new version is stored." .
+  eq act('schedule-is-deleted) = "A service deletes the schedule." .
+  eq act('schedule-is-triggered) = "A service triggers the schedule." .
+  eq claim("schedules:C4") = "the pending tick of a schedule carries the body the schedule has." .
+endm

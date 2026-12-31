@@ -1,0 +1,21 @@
+*** What a branch of a fan-out can report.
+*** @spec fan-out spec.md#The+join,Collecting
+mod FAN-OUT-JOIN-RULES is
+  including FAN-OUT-JOIN .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND BRANCH : Nat .
+  vars SOUP : Soup .
+
+  crl [fan-out-branch-reports-success] : { visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP } =>
+    { reported(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.succeeded,
+        producedItem(branchRun(RUN, STATION, ROUND, BRANCH), ItemName.summary)
+        visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) }
+    if working(RUN, SOUP) .
+
+  crl [fan-out-branch-reports-failed] : { visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP } =>
+    { reported(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.failed,
+        visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) }
+    if working(RUN, SOUP) .
+endm

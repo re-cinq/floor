@@ -1,0 +1,8 @@
+*** The assembly-lines spec as a whole: versions, a repository's own version, archiving and the check of a line.
+*** @spec assembly-lines spec.md
+mod ASSEMBLY-LINES is
+  including ASSEMBLY-LINES-VERSIONS .
+  including ASSEMBLY-LINES-REPOSITORIES .
+  including ASSEMBLY-LINES-ARCHIVING .
+  including ASSEMBLY-LINES-CHECKING .
+endm

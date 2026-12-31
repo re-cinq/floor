@@ -1,0 +1,113 @@
+*** What the sweeper does with a visit past its deadline and with a dispatch that nobody holds past its queue wait.
+*** @spec sweep spec.md#The+sweeper
+mod SWEEP-SWEEPER is
+  including SWEEP-DEADLINES .
+
+  *** the error the sweeper writes on a visit it fails
+  sort SweepError .
+  ops SweepError.timeout SweepError.unclaimed : -> SweepError [ctor] .
+
+  *** bookkeeping: the error the sweeper reported on a visit, and the outcome its run had already settled with
+  op sweepError : Visit SweepError -> Fact [ctor] .
+  op sweepLate : Visit Outcome -> Fact [ctor] .
+  *** bookkeeping: a launch that may still fail once, and a dispatch that a worker claimed and failed back
+  op sweepFailBackLeft : -> Fact [ctor] .
+  op sweepFailedBack : Visit -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars OUTCOME OTHER : Outcome .
+  vars VISIT : Visit .
+  vars STANDING : VisitState .
+  vars TIME OPENED DEADLINE LATER : Nat .
+  vars ERROR : SweepError .
+  vars SOUP : Soup .
+
+  *** what a failed report that the floor or a cluster agent writes for a visit does: the walk takes the failed
+  *** edge of a run that has not settled, and on a settled run the report closes the visit and moves nothing
+  op sweepReported : Visit Soup -> Soup .
+  eq sweepReported(VISIT, SOUP) = if working(runOf(VISIT), SOUP) then reported(VISIT, VisitState.failed, SOUP)
+    else sweepLateNoted(VISIT, visitCloses(VISIT, VisitState.failed, SOUP)) fi .
+  op sweepLateNoted : Visit Soup -> Soup .
+  ceq sweepLateNoted(VISIT, run(RUN, LINE, settled(OUTCOME)) SOUP) =
+    sweepLate(VISIT, OUTCOME) run(RUN, LINE, settled(OUTCOME)) SOUP if RUN == runOf(VISIT) .
+  eq sweepLateNoted(VISIT, SOUP) = SOUP [owise] .
+
+  *** @stmt S1 @a2e884ef the floor reports a visit past its deadline failed, with the error timeout
+  crl [sweep-fails-overdue-visit] : { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) SOUP } =>
+    { sweepError(VISIT, SweepError.timeout)
+      sweepReported(VISIT, now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) SOUP) }
+    if TIME >= DEADLINE /\ sweepWaits(VISIT, SOUP) .
+  eq promise("sweep:S1") = [] (sweepOverdue(stationRun(Run.two, Station.first, 1)) ->
+    <> ~ sweepOverdue(stationRun(Run.two, Station.first, 1))) .
+
+  *** @stmt S2 @9dd041f8 both reports of the sweeper go through the store's report, so the walk takes the failed edge
+  eq holds("sweep:S2", sweepError(VISIT, ERROR) sweepError(VISIT, SweepError.timeout) SOUP) = false .
+  eq holds("sweep:S2", SOUP) = true [owise] .
+  eq scenario("sweep:S2") = has(visit(stationRun(Run.one, Station.first, 2), VisitState.open),
+    sweepReported(stationRun(Run.one, Station.first, 1),
+      run(Run.one, Line.sample, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open))) .
+
+  *** @stmt S3 @bf8d038d the sweeper never fails a visit of a human station, which has no deadline to pass
+  ceq holds("sweep:S3", sweepError(VISIT, ERROR) SOUP) = false if kindOf(stationOf(VISIT)) == StationKind.human .
+  ceq holds("sweep:S3", sweepTimes(VISIT, OPENED, LATER) SOUP) = false
+    if kindOf(stationOf(VISIT)) == StationKind.human .
+  eq holds("sweep:S3", SOUP) = true [owise] .
+
+  *** a start by hand may reopen the run later, and the run it reopens may settle another way
+  *** @stmt S4 @02765c75 a visit a cancel left open is failed at its deadline, and the run keeps its outcome
+  ceq holds("sweep:S4", sweepLate(VISIT, OUTCOME) run(RUN, LINE, settled(OTHER)) SOUP) = false
+    if RUN == runOf(VISIT) /\ OTHER =/= OUTCOME /\ not has(runEvent(RUN, RunEvent.reopened), SOUP) .
+  eq holds("sweep:S4", sweepLate(VISIT, OUTCOME) visit(VISIT, VisitState.open) SOUP) = false .
+  eq holds("sweep:S4", SOUP) = true [owise] .
+  eq scenario("sweep:S4") = settledAs(Run.two, Outcome.cancelled,
+    sweepReported(stationRun(Run.two, Station.first, 1), run(Run.two, Line.sample, settled(Outcome.cancelled))
+      visit(stationRun(Run.two, Station.first, 1), VisitState.open))) .
+
+  *** the 30 minutes count from when the dispatch was enqueued, which is when its visit opened
+  *** @stmt S5 @23db4d45 a dispatch nobody claimed in 30 minutes fails its visit as unclaimed and is dead-lettered
+  crl [sweep-fails-unclaimed-visit] :
+    { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
+    { sweepError(VISIT, SweepError.unclaimed) sweepReported(VISIT,
+        now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.dead) SOUP) }
+    if TIME >= OPENED + sweepQueueWait /\ sweepWaits(VISIT, SOUP) .
+  ceq holds("sweep:S5", sweepError(VISIT, SweepError.unclaimed) SOUP) = false
+    if not has(visitDispatch(VISIT, DispatchStanding.dead), SOUP) .
+  eq holds("sweep:S5", SOUP) = true [owise] .
+  op sweepUnclaimedSaid : -> Sayings .
+  eq sweepUnclaimedSaid = answers("sweep:S5", "GET /station-runs/{id}",
+    "error of a visit whose dispatch nobody claimed", "unclaimed: no worker offers <tags>") .
+
+  *** a fail clears the claim of the dispatch, and the sweeper asks only whether a dispatch is claimed now
+  *** @stmt S6 @a92bab1a a dispatch a worker claimed and failed back is tried again, and is not failed as unclaimed
+  crl [sweep-worker-fails-dispatch-back] :
+    { sweepFailBackLeft visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
+    { sweepFailedBack(VISIT) visitDispatch(VISIT, DispatchStanding.queued) SOUP }
+    if sweepOpen(VISIT, SOUP) .
+  eq holds("sweep:S6", sweepError(VISIT, SweepError.unclaimed) sweepFailedBack(VISIT) SOUP) = false .
+  eq holds("sweep:S6", SOUP) = true [owise] .
+
+  *** @stmt S7 @40b26c3a the sweeper leaves alone a visit that somebody else reported in the meantime
+  ceq holds("sweep:S7", sweepError(VISIT, ERROR) visit(VISIT, STANDING) SOUP) = false
+    if STANDING =/= VisitState.failed .
+  eq holds("sweep:S7", SOUP) = true [owise] .
+
+  op sweepErrorCalled : SweepError -> String .
+  eq sweepErrorCalled(SweepError.timeout) = "timeout" .
+  eq sweepErrorCalled(SweepError.unclaimed) = "unclaimed" .
+  eq say(sweepError(VISIT, ERROR)) =
+    "The sweeper reports " + visitCalled(VISIT) + " failed, with the error " + sweepErrorCalled(ERROR) + "." .
+  eq say(sweepLate(VISIT, OUTCOME)) = "The run of " + visitCalled(VISIT) + " had settled before that report." .
+  eq say(sweepFailBackLeft) = "" .
+  eq say(sweepFailedBack(VISIT)) = "A worker claimed the dispatch of " + visitCalled(VISIT) + " and failed it back." .
+  eq act('sweep-fails-overdue-visit) = "The sweeper finds the visit past its deadline." .
+  eq act('sweep-fails-unclaimed-visit) = "The sweeper finds the dispatch past its queue wait with nobody holding it." .
+  eq act('sweep-worker-fails-dispatch-back) = "The launch of the worker that claimed the dispatch fails." .
+  eq claim("sweep:S1") = "a visit that is open past its deadline is failed in the end." .
+  eq claim("sweep:S2") = "the sweeper reports one error on a visit." .
+  eq claim("sweep:S3") = "a visit of a human station has no deadline and is never failed by the sweeper." .
+  eq claim("sweep:S4") = "a late report of the sweeper closes its visit and leaves the run as it settled." .
+  eq claim("sweep:S5") = "the dispatch of a visit that was failed as unclaimed is dead." .
+  eq claim("sweep:S6") = "no visit whose dispatch a worker claimed and failed back is failed as unclaimed." .
+  eq claim("sweep:S7") = "a visit the sweeper reported is failed, and no other visit carries its error." .
+endm

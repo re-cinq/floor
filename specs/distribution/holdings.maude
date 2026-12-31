@@ -1,0 +1,59 @@
+*** What the floor answers of who holds an agent definition, and what it does with a holding a cluster reports.
+*** @spec distribution spec.md#Reported+holdings
+mod DISTRIBUTION-HOLDINGS is
+  including DISTRIBUTION-DISTRIBUTING .
+
+  *** a version of an agent definition that the floor adopted from what a cluster reported: created by cluster:<id>
+  op adoptedFrom : AgentDefinition Nat Cluster -> Fact [ctor] .
+  *** bookkeeping: a report of a body the floor holds no version of, which a cluster may still send
+  op unknownBodyReportLeft : Cluster -> Fact [ctor] .
+
+  vars CLUSTER OTHER : Cluster .
+  vars DEFINITION : AgentDefinition .
+  vars SEEN : Seen .
+  vars VERSION LATEST : Nat .
+  vars HELD : DispatchStanding .
+  vars SOUP : Soup .
+
+  *** @stmt H1 @89680aca a cluster agent reports what its cluster holds, and the floor records it as that
+  *** @stmt H2 @07b6949f a reported body that is an older version is recorded as held, and no new version is made
+  op holdingRecorded : Cluster AgentDefinition Nat Soup -> Soup .
+  eq holdingRecorded(CLUSTER, DEFINITION, VERSION, SOUP) = clusterApplied(CLUSTER, DEFINITION, VERSION, SOUP) .
+  eq scenario("distribution:H2") = holdingRecorded(Cluster.internal, AgentDefinition.shared, 1,
+      definitionLatest(AgentDefinition.shared, 2) clusterHolds(Cluster.internal, AgentDefinition.shared, 2)) ==
+    definitionLatest(AgentDefinition.shared, 2) clusterHolds(Cluster.internal, AgentDefinition.shared, 1) .
+
+  *** @stmt H3 @2abf8d97 a reported body the floor has no version of becomes the newest version, sent to every cluster
+  crl [distribution-cluster-reports-unknown-body] :
+    { unknownBodyReportLeft(CLUSTER) cluster(CLUSTER, SEEN) definitionLatest(DEFINITION, LATEST) SOUP } =>
+    { bodyAdopted(CLUSTER, DEFINITION, s LATEST, cluster(CLUSTER, SEEN) SOUP) }
+    if LATEST < 2 .
+  op bodyAdopted : Cluster AgentDefinition Nat Soup -> Soup .
+  eq bodyAdopted(CLUSTER, DEFINITION, VERSION, SOUP) = adoptedFrom(DEFINITION, VERSION, CLUSTER)
+    holdingRecorded(CLUSTER, DEFINITION, VERSION, fannedOut(DEFINITION, VERSION, definitionLatest(DEFINITION, VERSION)
+      SOUP)) .
+
+  *** @stmt H4 @c6be098c a reported body is stored without the checks of POST /agent-definitions
+  *** @stmt H5 @1d895645 a report without clusterId, definitionId or an object body is dead-lettered
+  op distributionReportedSaid : -> Sayings .
+  eq distributionReportedSaid =
+    answers("distribution:H1", "POST /events", "payload of agent_definition.reported",
+      "clusterId, definitionId and body") ;;
+    answers("distribution:H4", "POST /events", "checks of a reported body before the floor stores it",
+      "none of those POST /agent-definitions makes") ;;
+    answers("distribution:H5", "POST /events",
+      "an agent_definition.reported without clusterId, definitionId or an object body", "dead-lettered") .
+
+  *** @stmt H6 @b8ab19ee a cluster cannot change an agent definition for other clusters with an unchecked body
+  ceq holds("distribution:H6",
+    adoptedFrom(DEFINITION, VERSION, CLUSTER) definitionChange(DEFINITION, OTHER, VERSION, HELD) SOUP) = false
+    if OTHER =/= CLUSTER .
+  eq holds("distribution:H6", SOUP) = true [owise] .
+
+  eq say(adoptedFrom(DEFINITION, VERSION, CLUSTER)) = "Version " + string(VERSION, 10) + " of " + called(DEFINITION) +
+    " is a body that " + called(CLUSTER) + " reported, stored unchecked as created by its cluster." .
+  eq say(unknownBodyReportLeft(CLUSTER)) = "" .
+  eq act('distribution-cluster-reports-unknown-body) =
+    "A cluster reports a body the floor holds no version of, and the floor adopts it as the newest version." .
+  eq claim("distribution:H6") = "no cluster is sent a version that was stored without the checks of a put." .
+endm

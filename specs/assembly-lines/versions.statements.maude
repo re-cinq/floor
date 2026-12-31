@@ -1,0 +1,37 @@
+*** What always holds of the versions of an assembly line, and the examples of putting one again.
+*** @spec assembly-lines spec.md#Versions
+mod ASSEMBLY-LINES-VERSIONS-STATEMENTS is
+  including ASSEMBLY-LINES-VERSIONS .
+
+  vars SCOPE : LineScope .
+  vars VERSION : LineVersion .
+  vars SOUP : Soup .
+
+  *** the statements are tagged at their rules, in versions.maude
+  ceq holds("assembly-lines:V2", lineLatest(SCOPE, VERSION) SOUP) = false
+    if not has(lineVersionStored(SCOPE, VERSION), SOUP) .
+  eq holds("assembly-lines:V2", SOUP) = true [owise] .
+
+  eq scenario("assembly-lines:V3") =
+    linePut(LineScope.floorWide, LineBody.first, linePut(LineScope.floorWide, LineBody.second,
+      linePut(LineScope.floorWide, LineBody.first, none))) ==
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.second))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) and
+    linePut(LineScope.floorWide, LineBody.first, linePut(LineScope.floorWide, LineBody.first, none)) ==
+    linePut(LineScope.floorWide, LineBody.first, none) .
+
+  eq promise("assembly-lines:V4") =
+    [] (there(lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))) ->
+        [] there(lineVersionStored(LineScope.floorWide, hashOf(LineBody.first)))) /\
+    [] (there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets))) ->
+        [] there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets)))) .
+  eq holds("assembly-lines:V4", lineVersionRewritten(SCOPE, VERSION) SOUP) = false .
+  eq holds("assembly-lines:V4", SOUP) = true [owise] .
+
+  eq promise("assembly-lines:V5") =
+    [] (there(runVersion(Run.one, hashOf(LineBody.first))) ->
+        [] there(runVersion(Run.one, hashOf(LineBody.first)))) /\
+    [] (there(runVersion(Run.one, hashOf(LineBody.forWidgets))) ->
+        [] there(runVersion(Run.one, hashOf(LineBody.forWidgets)))) .
+endm

@@ -1,0 +1,36 @@
+*** What the check of the human-steps spec runs: the kernel, the shared words, runs, routing, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../runs/spec.worlds.maude
+load ../routing/events.maude
+load ../routing/outside.maude
+load ../routing/outside.words.maude
+load waiting.maude
+load events.maude
+load starts.maude
+load spec.maude
+
+mod HUMAN-STEPS-CHECK is
+  including HUMAN-STEPS .
+  including RUNS-WORLDS .
+  including STORY .
+
+  vars WORLD : Soup .
+
+  eq checked = "human-steps" .
+  *** a run of the planning line at its entry, with one start by hand and three events still to come
+  eq start("planning") = run(Run.one, Line.planning, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open) humanHandStartLeft
+    humanEventDue(HumanEvent.commsDecided, HumanDecision.approved)
+    humanEventDue(HumanEvent.commsDecided, HumanDecision.rejected)
+    humanEventDue(HumanEvent.productDecided, HumanDecision.unclear) .
+  eq said(WORLD) = floorRunsSaid(WORLD) .
+endm

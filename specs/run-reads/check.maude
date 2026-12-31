@@ -1,0 +1,18 @@
+*** What the check of the run-reads spec runs: the kernel, the shared words, the spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load spec.maude
+
+mod RUN-READS-CHECK is
+  including RUN-READS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "run-reads" .
+  *** a list that matches fewer runs than a page holds, one that fills a page exactly, and one that goes beyond it
+  eq start("short") = listMatches(1) listReadLeft listBadLimitLeft .
+  eq start("full") = listMatches(2) listReadLeft .
+  eq start("long") = listMatches(3) listReadLeft .
+  eq said(SOUP) = runReadsSaid .
+endm

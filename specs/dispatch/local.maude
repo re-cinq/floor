@@ -1,0 +1,88 @@
+*** The local agents: the claim loop of a cluster agent that runs the agent's command on the host.
+*** @spec dispatch spec.md#The+local
+mod DISPATCH-LOCAL is
+  including DISPATCH-ABORTS .
+
+  *** the commands the local agents run for a visit, and a station whose model has no local command
+  op localCommand : Visit Nat -> Fact [ctor] .
+  op vendorNotLocal : Station -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STATION : Station .
+  vars COUNT : Nat .
+  vars SOUP : Soup .
+
+  op commandRuns : Visit Soup -> Bool .
+  eq commandRuns(VISIT, localCommand(VISIT, COUNT) SOUP) = true .
+  eq commandRuns(VISIT, SOUP) = false [owise] .
+  *** the soup without the commands of one visit, and without any command
+  op commandsEnded : Visit Soup -> Soup .
+  eq commandsEnded(VISIT, localCommand(VISIT, COUNT) SOUP) = SOUP .
+  eq commandsEnded(VISIT, SOUP) = SOUP [owise] .
+  op allCommandsEnded : Soup -> Soup .
+  eq allCommandsEnded(localCommand(VISIT, COUNT) SOUP) = allCommandsEnded(SOUP) .
+  eq allCommandsEnded(SOUP) = SOUP [owise] .
+  *** the local agents, still running, hold the dispatch of an agent visit whose brief the floor answers
+  op localLaunchable : Visit Soup -> Bool .
+  eq localLaunchable(VISIT, SOUP) = launchable(VISIT, StationKind.agent, SOUP) and
+    not has(stoppedWorker(DispatchWorker.localAgents), SOUP) .
+
+  *** @stmt G1 @4611bcd9 the local agents run the claim loop of a cluster agent and the agent's command on the host
+  crl [local-agents-launch] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) localCommand(VISIT, 1) SOUP }
+    if localLaunchable(VISIT, SOUP) /\ not commandRuns(VISIT, SOUP) /\
+       not has(vendorNotLocal(stationOf(VISIT)), SOUP) .
+
+  *** @stmt G2 @4eef5541 a visit whose model has no local command is not launched, and its dispatch is failed back
+  crl [local-agents-have-no-command] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents) SOUP } =>
+    { failedBack(VISIT, SOUP) }
+    if localLaunchable(VISIT, SOUP) /\ has(vendorNotLocal(stationOf(VISIT)), SOUP) .
+  ceq holds("dispatch:G2", localCommand(VISIT, COUNT) SOUP) = false
+    if has(vendorNotLocal(stationOf(VISIT)), SOUP) .
+  eq holds("dispatch:G2", SOUP) = true [owise] .
+
+  *** what the code does: the launch never asks whether it already runs the visit
+  crl [local-agents-lose-floor-after-launch] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents) SOUP } =>
+    { failedBack(VISIT, localCommand(VISIT, 1) SOUP) }
+    if localLaunchable(VISIT, SOUP) /\ not commandRuns(VISIT, SOUP) /\
+       not has(vendorNotLocal(stationOf(VISIT)), SOUP) .
+  crl [local-agents-launch-again] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents)
+      localCommand(VISIT, 1) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) localCommand(VISIT, 2) SOUP }
+    if localLaunchable(VISIT, SOUP) .
+  *** @stmt G3 @4746307f a dispatch delivered again for a visit the local agents run starts no second command
+  eq holds("dispatch:G3", localCommand(VISIT, s s COUNT) SOUP) = false .
+  eq holds("dispatch:G3", SOUP) = true [owise] .
+
+  *** @stmt G4 @d84259de the local agents that claim an abort end the command of the visit
+  crl [local-agents-abort] : { visitAbort(VISIT) dispatchWorker(DispatchWorker.localAgents) SOUP } =>
+    { visitAbort(VISIT) dispatchWorker(DispatchWorker.localAgents) abortAcked(VISIT) commandsEnded(VISIT, SOUP) }
+    if abortWaits(VISIT, StationKind.agent, SOUP) .
+
+  *** @stmt G5 @595dfc92 the local agents told to stop end every command in flight and post nothing more
+  rl [local-agents-stop] : { dispatchWorker(DispatchWorker.localAgents) SOUP } =>
+    { stoppedWorker(DispatchWorker.localAgents) allCommandsEnded(SOUP) } .
+  ceq holds("dispatch:G5", stoppedWorker(DispatchWorker.localAgents) SOUP) = false
+    if allCommandsEnded(SOUP) =/= SOUP .
+  eq holds("dispatch:G5", SOUP) = true [owise] .
+
+  eq say(vendorNotLocal(STATION)) = "" .
+  eq say(localCommand(VISIT, COUNT)) =
+    "The local agents run " + string(COUNT, 10) + " command for " + visitCalled(VISIT) + "." .
+  eq act('local-agents-launch) = "The local agents start the agent's command on the host and ack the dispatch." .
+  eq act('local-agents-have-no-command) =
+    "The local agents have no command for the model's vendor and fail the dispatch back." .
+  eq act('local-agents-lose-floor-after-launch) = "The local agents start the agent's command, cannot reach " +
+    "the floor for the second ask of the brief and fail the dispatch back." .
+  eq act('local-agents-launch-again) =
+    "The dispatch is delivered again, and the local agents start a second command for the visit." .
+  eq act('local-agents-abort) = "The local agents claim the abort and end the command of the visit." .
+  eq act('local-agents-stop) = "The local agents are told to stop, and they end every command in flight." .
+  eq claim("dispatch:G2") = "no command runs for a visit whose model has no local command." .
+  eq claim("dispatch:G3") = "the local agents run one command for a visit at most." .
+  eq claim("dispatch:G5") = "no command of the stopped local agents is left running." .
+endm

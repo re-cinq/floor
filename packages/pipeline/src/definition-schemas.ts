@@ -78,8 +78,8 @@ function lineEdgeOf(object: ObjectOf) {
     from: z.string().describe("The node the edge leaves."),
     to: z.string().describe("The node the edge enters."),
     on: z.string().describe("The outcome that takes this edge, or `always` for any outcome. An edge on the exact outcome wins over `always`."),
-    iterationMax: z.number().int().positive().describe("How many times one run may take this edge. A run that needs it once more halts.").optional(),
-    unattendedMax: z.number().int().positive().describe("How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more halts.").optional(),
+    iterationMax: z.number().int().positive().describe("How many times one run may take this edge. A run that needs it once more settles as `iteration_max`.").optional(),
+    unattendedMax: z.number().int().positive().describe("How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more settles as `iteration_max`.").optional(),
     park: z.boolean().describe("This edge stops the run for a person: a run that takes it counts as parked under `floor_parks_total`, with the outcome as the reason.").optional(),
   });
 }
@@ -101,7 +101,7 @@ function stationBodyOf(object: ObjectOf) {
     outcomes: z.array(z.string()).describe("The outcomes the station reports. `failed` can be reported whether it is listed or not."),
     outcomeDescriptions: z.record(z.string(), z.string()).describe("Outcome to what picking it means, for a person who reports for the station. `failed` may be described whether it is listed or not. The floor does not act on it, and changing it makes no new version.").optional(),
     mustChange: z.boolean().describe("Accepted and not acted on.").optional(),
-    resultRequired: z.boolean().describe("Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success`.").optional(),
+    resultRequired: z.boolean().describe("Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success` when every file the station produces by path is there, and as `failed` when one is missing.").optional(),
     needs: z.array(needOf(object)).describe("The bag items a visit is given."),
     produces: z.array(produceOf(object)).describe("The bag items a visit writes."),
     url: z.string().describe("Accepted and not acted on.").optional(),

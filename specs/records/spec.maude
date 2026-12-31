@@ -1,0 +1,103 @@
+*** The records spec: what the route that writes the records of a visit takes and refuses, and what reading answers.
+*** @spec records spec.md
+mod RECORDS is
+  including FLOOR-RECORDS .
+  protecting SERVICE .
+
+  sort RecordBatch .
+
+  *** the station whose visits the worlds post records to
+  op Station.recorded : -> Station [ctor] .
+
+  *** a batch a worker posts: a log record and a model call; a model call beside a turn whose body is over 64 KiB;
+  *** and a record of a kind that is the sink's own
+  ops RecordBatch.sound RecordBatch.oversized RecordBatch.sinkKind : -> RecordBatch [ctor] .
+
+  *** bookkeeping: a batch that may still be posted to a visit, the status its post was answered with, and the
+  *** status a read of the records with a limit of 0 was answered with, which may still come
+  op recordsPostLeft : Visit RecordBatch -> Fact [ctor] .
+  op recordsAnswer : Visit RecordBatch Nat -> Fact [ctor] .
+  op recordsReadAnswer : Nat -> Fact [ctor] .
+  op recordsZeroLimitLeft : -> Fact [ctor] .
+
+  vars CALL : Visit .
+  vars BATCH : RecordBatch .
+  vars TYPE : RecordType .
+  vars STANDING : VisitState .
+  vars STATUS : Nat .
+  vars SOUP : Soup .
+
+  *** what a post of the batch to the visit leaves: the route reads neither the visit nor how it stands
+  op recordsPosted : Visit RecordBatch Soup -> Soup .
+  eq recordsPosted(CALL, RecordBatch.sound, SOUP) = recordOf(CALL, RecordType.log) recordOf(CALL, RecordType.llmCall)
+    recordsAnswer(CALL, RecordBatch.sound, 201) SOUP .
+  eq recordsPosted(CALL, BATCH, SOUP) = recordsAnswer(CALL, BATCH, 400) SOUP [owise] .
+
+  *** @stmt W1 @559de86e the route takes one or more records of kind log, turn or llm_call, and answers 201
+  *** @stmt W5 @6a80603b a batch with one malformed record or one body over 64 KiB is refused whole, and nothing is
+  rl [records-worker-posts-batch] : { recordsPostLeft(CALL, BATCH) SOUP } => { recordsPosted(CALL, BATCH, SOUP) } .
+  ceq holds("records:W5", recordOf(CALL, RecordType.turn) SOUP) = false
+    if has(recordsAnswer(CALL, RecordBatch.oversized, 400), SOUP) .
+  ceq holds("records:W5", recordsAnswer(CALL, RecordBatch.oversized, STATUS) SOUP) = false if STATUS =/= 400 .
+  eq holds("records:W5", SOUP) = true [owise] .
+
+  *** @stmt W3 @6796a9a3 a record of kind produced, session or fallback is the sink's own, and the route refuses it with
+  ceq holds("records:W3", recordOf(CALL, TYPE) SOUP) = false
+    if TYPE == RecordType.produced or TYPE == RecordType.session or TYPE == RecordType.fallback .
+  eq holds("records:W3", SOUP) = true [owise] .
+
+  *** @stmt W6 @13a8456d a visit that has reported takes no further record
+  ceq holds("records:W6", visit(CALL, STANDING) recordOf(CALL, TYPE) SOUP) = false if visitOver(STANDING) .
+  eq holds("records:W6", SOUP) = true [owise] .
+
+  *** @stmt W2 @27c9128c the records of a visit are numbered one after the other for each kind
+  *** @stmt W4 @63246371 the body of a record is at most 64 KiB as JSON
+  *** @stmt W7 @89e4ad6a a record for an id that names no visit is written, and it belongs to no run
+  op recordsWritingSaid : -> Sayings .
+  eq recordsWritingSaid =
+    answers("records:W1", "POST /station-runs/{id}/records", "kinds it takes", "log, turn, llm_call") ;;
+    answers("records:W1", "POST /station-runs/{id}/records", "status for records it stored", "201") ;;
+    answers("records:W2", "POST /station-runs/{id}/records", "numbers a record", "one after the last of its kind") ;;
+    answers("records:W3", "POST /station-runs/{id}/records", "status for a kind that is the sink's own", "400") ;;
+    answers("records:W4", "POST /station-runs/{id}/records", "largest body of a record", "64 KiB as JSON") ;;
+    answers("records:W5", "POST /station-runs/{id}/records", "status for a batch with one record it refuses", "400") ;;
+    answers("records:W7", "POST /station-runs/{id}/records", "a record for an id that names no visit", "written") .
+
+  *** @stmt R1 @3355c0ec reading requires kind, one of log, turn, llm_call and fallback, and answers 400 otherwise
+  *** @stmt R2 @5e2b3d16 reading answers 50 records a page, never more than 200, on from since, a cursor on a full page
+  *** @stmt R3 @fa4f6fbb reading answers an empty list, and not 404, for an id that names no visit
+  op recordsReadingSaid : -> Sayings .
+  eq recordsReadingSaid =
+    answers("records:R1", "GET /station-runs/{id}/records", "status without kind", "400") ;;
+    answers("records:R1", "GET /station-runs/{id}/records", "kinds it reads", "log, turn, llm_call, fallback") ;;
+    answers("records:R2", "GET /station-runs/{id}/records", "records a page by default", "50") ;;
+    answers("records:R2", "GET /station-runs/{id}/records", "most records a page", "200") ;;
+    answers("records:R2", "GET /station-runs/{id}/records", "nextCursor", "only when the page is full") ;;
+    answers("records:R3", "GET /station-runs/{id}/records", "status for an id that names no visit", "200") .
+
+  *** @stmt R4 @1f88de5c a limit that is no whole number above 0 is never answered 500
+  *** a page of no records counts as full, and the route then reads the number of a last record that is not there
+  rl [records-caller-reads-with-limit-zero] : { recordsZeroLimitLeft SOUP } => { recordsReadAnswer(500) SOUP } .
+  eq holds("records:R4", recordsReadAnswer(500) SOUP) = false .
+  eq holds("records:R4", SOUP) = true [owise] .
+
+  op recordsSaid : -> Sayings .
+  eq recordsSaid = recordsWritingSaid ;; recordsReadingSaid .
+
+  eq called(Station.recorded) = "the station" .
+  op recordsBatchText : RecordBatch -> String .
+  eq recordsBatchText(RecordBatch.sound) = "a log record and a model call" .
+  eq recordsBatchText(RecordBatch.oversized) = "a model call and a turn whose body is over 64 KiB" .
+  eq recordsBatchText(RecordBatch.sinkKind) = "a record of kind produced" .
+  eq say(recordsPostLeft(CALL, BATCH)) = "" .
+  eq say(recordsAnswer(CALL, BATCH, STATUS)) = "The post of " + recordsBatchText(BATCH) + " to " + visitCalled(CALL) +
+    " is answered " + string(STATUS, 10) + "." .
+  eq say(recordsReadAnswer(STATUS)) = "The read of the records is answered " + string(STATUS, 10) + "." .
+  eq say(recordsZeroLimitLeft) = "" .
+  eq act('records-worker-posts-batch) = "A worker posts a batch of records to the visit." .
+  eq act('records-caller-reads-with-limit-zero) = "A caller reads the records of a visit with a limit of 0." .
+  eq claim("records:W3") = "no record of a kind that is the sink's own is written through the route." .
+  eq claim("records:W5") = "nothing of a batch that is refused is written." .
+  eq claim("records:W6") = "a visit that has reported takes no further record." .
+  eq claim("records:R4") = "the read of records never answers 500 for a limit." .
+endm

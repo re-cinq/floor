@@ -1,0 +1,55 @@
+*** Registering a cluster: what a registration carries, who may register which id, and with which tags.
+*** @spec distribution spec.md#Registering
+mod DISTRIBUTION-REGISTERING is
+  including DISTRIBUTION-CLUSTERS .
+
+  vars CLUSTER : Cluster .
+  vars TIME COUNT : Nat .
+  vars SOUP : Soup .
+
+  *** @stmt R1 @fc1e8a81 PUT /clusters/{id} registers a cluster with its tags, build, subsystem and model catalog
+  op distributionRegisterSaid : -> Sayings .
+  eq distributionRegisterSaid =
+    answers("distribution:R1", "PUT /clusters/{id}", "replaces",
+      "the tags, the build, the subsystem and the model catalog of the cluster") ;;
+    answers("distribution:R1", "PUT /clusters/{id}", "leaves as they were",
+      "the pause, the tokens and the time of the first registration") ;;
+    answersTo("distribution:R2", callerNamed(Caller.cluster), "PUT /clusters/{id}", "access",
+      accessNamed(Access.own)) ;;
+    answersTo("distribution:R2", callerNamed(Caller.cluster), "PUT /clusters/{id}", "tags it may register",
+      "the tags its cluster holds at that moment and cluster:<id>") ;;
+    answersTo("distribution:R2", callerNamed(Caller.cluster), "PUT /clusters/{id}",
+      "status for another id or a tag beyond those", "403") ;;
+    answersTo("distribution:R3", callerNamed(Caller.service), "PUT /clusters/{id}", "access",
+      accessNamed(Access.open)) .
+
+  *** @stmt R2 @720adfc6 a cluster token registers only its own id, within the tags its cluster holds at that moment
+  *** a registration with fewer tags, which the model keeps apart from the one that only sets the last-seen time
+  rl [distribution-agent-registers-fewer-tags] :
+    { clusterTags(CLUSTER, TagReach.created) clusterToken(CLUSTER, COUNT) SOUP } =>
+    { clusterTags(CLUSTER, TagReach.fewer) clusterToken(CLUSTER, COUNT) SOUP } .
+  crl [distribution-agent-registers-created-tags] :
+    { clusterTags(CLUSTER, TagReach.fewer) clusterToken(CLUSTER, COUNT) SOUP } =>
+    { clusterTags(CLUSTER, TagReach.fewer) clusterToken(CLUSTER, COUNT) createdTagsRefused(CLUSTER) SOUP }
+    if not has(createdTagsRefused(CLUSTER), SOUP) .
+
+  *** @stmt R3 @aa896f1f a cluster with no own token registers with the service token, which creates an unknown id
+  rl [distribution-unknown-cluster-registers] : { clusterToCreate(CLUSTER) now(TIME) SOUP } =>
+    { clusterRegisters(CLUSTER, TIME, cluster(CLUSTER, Seen.never) now(TIME) SOUP) } .
+  eq scenario("distribution:R3") =
+    distributionOwnToken(Cluster.satellite,
+      clusterRegisters(Cluster.satellite, 0, cluster(Cluster.satellite, Seen.never))) == false .
+
+  *** @stmt R4 @b1548677 the tags a cluster token may register are the tags its cluster was created with
+  eq holds("distribution:R4", createdTagsRefused(CLUSTER) SOUP) = false .
+  eq holds("distribution:R4", SOUP) = true [owise] .
+  eq clusterRemoved(CLUSTER, createdTagsRefused(CLUSTER) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+
+  eq act('distribution-agent-registers-fewer-tags) =
+    "The agent of a cluster registers with fewer tags than its cluster was created with." .
+  eq act('distribution-agent-registers-created-tags) =
+    "The agent registers with all the tags its cluster was created with, and is answered 403." .
+  eq act('distribution-unknown-cluster-registers) =
+    "A cluster agent registers an id the floor does not know with the service token, which creates the cluster." .
+  eq claim("distribution:R4") = "a cluster token is never refused the tags its cluster was created with." .
+endm

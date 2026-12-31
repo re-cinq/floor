@@ -1,0 +1,43 @@
+*** What the check of the schedules spec runs: the kernel, the shared words, the specs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../security/callers.maude
+load ../security/visit-tokens.maude
+load schedule.maude
+load routes.maude
+load ticks.maude
+load remembering.maude
+load spec.maude
+
+mod SCHEDULES-CHECK is
+  including SCHEDULES .
+  including STORY .
+  including SECURITY-VISIT-TOKENS .
+
+  vars SOUP : Soup .
+
+  eq checked = "schedules" .
+  *** the world of the runs spec, where a settled run is reopened by hand
+  eq start("floor") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one) .
+  *** one run and a schedule nobody made yet, which a caller may trigger once
+  eq start("schedule") = idleRun(Run.one) scheduleUnmade(Schedule.nightly) triggerLeft(Schedule.nightly) .
+  *** two runs and a schedule put once, where the settling of run one may start a line
+  eq start("passing on") = idleRun(Run.one) idleRun(Run.two) settledStartLeft(Run.one)
+    schedule(Schedule.nightly, ScheduleBody.second)
+    scheduleTick(Schedule.nightly, 1, ScheduleBody.second, TickState.pending) .
+  *** a schedule that a service may make with an empty id
+  eq start("empty name") = idleRun(Run.one) scheduleUnmade(Schedule.unnamed) .
+  *** a schedule with its first occurrence pending, and a visit that may post under the key of the next one
+  eq start("key") = idleRun(Run.one) schedule(Schedule.nightly, ScheduleBody.first) keyPostLeft(Schedule.nightly)
+    scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.pending) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityCallersSaid ;; securityClosedSaid ;;
+    floorSchedulesSaid(SOUP) .
+endm

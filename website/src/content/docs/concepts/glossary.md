@@ -12,7 +12,7 @@ sidebar:
 | assembly run | One execution of one version of an assembly line. See [Assembly run](/floor/concepts/assembly-run/). |
 | node | One use of a station inside a line. |
 | station | One unit of work, defined once and used by many lines. See [Station](/floor/concepts/station/). |
-| marker | A node with no station. Its visit reports `success` at once. |
+| marker | A node with no station that is not the exit or the fail node. Its visit reports `success` at once. No visit opens at the exit or the fail node. |
 | visit | One execution of one node. |
 | bag | The items of a run. See [Bag](/floor/concepts/bag/). |
 | item | One named value, file or git checkout in the bag. |

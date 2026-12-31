@@ -1,0 +1,16 @@
+*** The agent-pods spec as a whole: the brief and the pod, the sink, the fallback, the conversations and the routes.
+*** @spec agent-pods spec.md
+mod AGENT-PODS is
+  including AGENT-PODS-POD .
+  including AGENT-PODS-SINK .
+  including AGENT-PODS-FALLBACK .
+  including AGENT-PODS-CONVERSATIONS .
+  including AGENT-PODS-CONVERSATIONS-WORDS .
+  including AGENT-PODS-ROUTES .
+
+  vars SOUP : Soup .
+
+  op agentPodsSaid : Soup -> Sayings .
+  eq agentPodsSaid(SOUP) = agentPodsBriefSaid ;; agentPodsRefusedSaid ;; agentPodsSinkSaid ;;
+    agentPodsConversationsSaid ;; agentPodsRoutesSaid .
+endm

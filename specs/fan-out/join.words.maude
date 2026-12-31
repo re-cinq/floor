@@ -1,0 +1,35 @@
+*** The phrases a finding about the join of a fan-out is told in.
+*** @spec fan-out spec.md#The+join,Collecting
+mod FAN-OUT-JOIN-WORDS is
+  including FAN-OUT-JOIN .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND : Nat .
+  vars STANDING : VisitState .
+  vars CALL : Visit .
+  vars GATHERED : Collected .
+
+  *** how many results a collect holds
+  op fanoutSize : Collected -> Nat .
+  eq fanoutSize(Collected.nothing) = 0 .
+  eq fanoutSize(collectedThen(CALL, GATHERED)) = s fanoutSize(GATHERED) .
+
+  eq say(fanoutFolded(RUN, STATION, ROUND, STANDING)) = "The branches of visit " + string(ROUND, 10) + " of " +
+    called(STATION) + " by " + called(RUN) + " count as one visit, which " + described(STANDING) + "." .
+  eq say(fanoutCollected(CALL, GATHERED)) = "The collect of " + visitCalled(CALL) + " is filled with " +
+    string(fanoutSize(GATHERED), 10) + " results." .
+  eq say(fanoutCeilingHit(RUN)) = "The floor ends " + called(RUN) + " because it made too many visits." .
+  eq act('fan-out-branch-reports-success) = "A branch reports success and produces a summary." .
+  eq act('fan-out-branch-reports-failed) = "A branch reports failed." .
+  eq claim("fan-out:J1") = "the walk does not go on from the body while a branch is open." .
+  eq claim("fan-out:J2") = "the branches of one fan-out count as one visit of the body." .
+  eq claim("fan-out:J3") = "the body's outcome is success when every branch succeeded, and failed otherwise." .
+  eq claim("fan-out:J4") = "a branch that failed does not cancel the others." .
+  eq claim("fan-out:J5") = "the node after the body is launched once." .
+  eq claim("fan-out:J6") = "an empty list runs no branch, and the walk goes on as if the body reported success." .
+  eq claim("fan-out:J7") = "the ceiling of visits counts the branches of one fan-out as one visit." .
+  eq claim("fan-out:J8") = "a pass over an empty list has an iteration of the body to itself." .
+  eq claim("fan-out:C1") = "a collect holds what each branch of the latest round produced, in the order of the list." .
+  eq claim("fan-out:C3") = "a collect holds only what a branch produced." .
+endm

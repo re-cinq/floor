@@ -1,0 +1,87 @@
+*** What the check of the dispatch spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../runs/spec.worlds.maude
+load ../routing/events.maude
+load ../security/callers.maude
+load queue.maude
+load claiming.maude
+load workers.maude
+load services.maude
+load late.maude
+load redelivery.maude
+load aborts.maude
+load local.maude
+load models.maude
+load credit.maude
+load outcome.maude
+load listed.maude
+load spec.maude
+
+mod DISPATCH-CHECK is
+  including DISPATCH .
+  including RUNS-WORLDS .
+  including STORY .
+  including SECURITY-CALLERS .
+
+  vars RUN : Run .
+  vars SOUP : Soup .
+
+  *** a run at the second visit of the agent station, which its edge back opened and which is its last
+  op secondVisit : Run -> Soup .
+  eq secondVisit(RUN) = run(RUN, Line.sample, RunState.open)
+    visit(stationRun(RUN, Station.first, 1), VisitState.failed) edgeTaken(RUN, Station.first, VisitState.failed, 1, 1)
+    visit(stationRun(RUN, Station.first, 2), VisitState.open) .
+  *** a run at the visit of the service station, after the agent's visit produced the draft
+  op serviceVisit : Run -> Soup .
+  eq serviceVisit(RUN) = run(RUN, Line.sample, RunState.open)
+    visit(stationRun(RUN, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(RUN, Station.first, 1), ItemName.draft)
+    visit(stationRun(RUN, Station.second, 1), VisitState.open) .
+
+  eq checked = "dispatch" .
+  eq launchAttemptLimit = 2 .
+  *** one cluster agent and the last visit of the agent station, which requires a result
+  eq start("strict") = secondVisit(Run.one) resultRequired(Station.first)
+    dispatchWorker(DispatchWorker.clusterAgent) .
+  *** two cluster agents and the last visit of the agent station
+  eq start("agents") = secondVisit(Run.one)
+    dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.otherClusterAgent) .
+  *** the service and its station's visit after the agent's produced the draft
+  eq start("service") = serviceVisit(Run.one) dispatchWorker(DispatchWorker.service) .
+  *** two replicas of the service at a station whose handler is slow and which does not list failed, and one
+  *** late call still to come
+  eq start("slow") = serviceVisit(Run.one) slowHandler(Station.second) failedUnlisted(Station.second) lateCallLeft
+    dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
+  *** the local agents and the last visit of the agent station, and the same for a model with no local command
+  eq start("local") = secondVisit(Run.one) dispatchWorker(DispatchWorker.localAgents) .
+  eq start("no local command") = secondVisit(Run.one) vendorNotLocal(Station.first)
+    dispatchWorker(DispatchWorker.localAgents) .
+  *** the Agent of a visit at a station that lists changes_requested
+  eq start("review") = secondVisit(Run.one)
+    visitDispatch(stationRun(Run.one, Station.first, 2), DispatchStanding.acked)
+    agentResource(stationRun(Run.one, Station.first, 2)) listsChangesRequested(Station.first) .
+  *** the Agent of one run's visit, and the visit of another run whose dispatch is on the queue
+  eq start("credit") = secondVisit(Run.one)
+    visitDispatch(stationRun(Run.one, Station.first, 2), DispatchStanding.acked)
+    agentResource(stationRun(Run.one, Station.first, 2)) secondVisit(Run.two) .
+  *** every live cluster's catalog refuses the model the agent names
+  eq start("refused") = idleRun(Run.one) dispatchWorker(DispatchWorker.clusterAgent)
+    catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.notListed) .
+  *** one cluster lists the fallback the agent names
+  eq start("fallback") = idleRun(Run.one)
+    catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.satellite, AgentModel.fallback, CatalogAnswer.listed) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityClusterSaid ;; dispatchWholeSaid(SOUP) .
+endm

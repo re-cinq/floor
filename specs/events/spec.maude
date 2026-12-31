@@ -1,0 +1,18 @@
+*** The whole events spec: posting, reports posted as events, the loop, retention and the known limits.
+*** @spec events spec.md
+mod EVENTS is
+  including EVENTS-POSTING .
+  including EVENTS-POSTING-WORDS .
+  including EVENTS-REPORTS .
+  including EVENTS-LOOP .
+  including EVENTS-LOOP-WORDS .
+  including EVENTS-RETENTION .
+  including EVENTS-LIMITS .
+
+  vars SOUP : Soup .
+
+  *** everything this spec says a route answers
+  op eventsSaid : Soup -> Sayings .
+  eq eventsSaid(SOUP) = eventsPostSaid ;; eventsPayloadSaid ;; eventsInternalSaid ;; eventsFeedSaid ;;
+    eventsReportSaid ;; eventsDeadSaid ;; eventsReadSaid .
+endm

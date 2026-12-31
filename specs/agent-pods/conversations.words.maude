@@ -1,0 +1,58 @@
+*** Conversations: what the routes of a conversation and the brief answer.
+*** @spec agent-pods spec.md#Conversations
+mod AGENT-PODS-CONVERSATIONS-WORDS is
+  including AGENT-PODS-CONVERSATIONS .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars VALUE : Nat .
+  vars VISIT EARLIER : Visit .
+  vars SOURCE : ConversationSource .
+
+  *** @stmt C4 @0438e9e2 the brief names the earlier visit, not its archive
+  *** @stmt C6 @cbc1a45f the conversation route answers the archive that visit saved, once that visit has reported
+  *** @stmt C8 @8df8069f saving a conversation answers 201, takes at most 256 MiB, and 404 for a visit done or unknown
+  *** @stmt C9 @5acf32f2 an archive is answered as gzip, 404 when none was saved, 403 to a visit that continues another
+  *** @stmt C10 @a2f85a6c the first visit of a station that continues is briefed a new conversation, to be saved
+  op agentPodsConversationsSaid : -> Sayings .
+  eq agentPodsConversationsSaid =
+    answers("agent-pods:C4", "GET /station-runs/{id}/brief", "conversation to continue",
+      "the id of the earlier visit") ;;
+    answers("agent-pods:C5", "POST /conversations/{id}", "saves",
+      "the archive as a blob, noted on the visit") ;;
+    answers("agent-pods:C6", "GET /conversations/{id}", "returns", "the archive that visit saved") ;;
+    answers("agent-pods:C6", "GET /conversations/{id}", "answers an archive", "once that visit has reported") ;;
+    answersTo("agent-pods:C6", callerNamed(Caller.service), "GET /conversations/{id}", "access",
+      accessNamed(Access.open)) ;;
+    answersTo("agent-pods:C6", callerNamed(Caller.visit), "GET /conversations/{id}", "access",
+      accessNamed(Access.own)) ;;
+    answers("agent-pods:C8", "POST /conversations/{id}", "status", "201") ;;
+    answers("agent-pods:C8", "POST /conversations/{id}", "returns", "the hash and the size of the archive") ;;
+    answers("agent-pods:C8", "POST /conversations/{id}", "largest archive", "256 MiB") ;;
+    answers("agent-pods:C8", "POST /conversations/{id}",
+      "status for a visit that has reported or does not exist", "404") ;;
+    answers("agent-pods:C9", "GET /conversations/{id}", "content type", "application/gzip") ;;
+    answers("agent-pods:C9", "GET /conversations/{id}", "status for a visit that saved none", "404") ;;
+    answersTo("agent-pods:C9", "a visit token", "GET /conversations/{id}",
+      "status for a visit that does not continue that conversation", "403") ;;
+    answers("agent-pods:C10", "GET /station-runs/{id}/brief",
+      "conversation of the first visit of a station that continues", "new, and to be saved") .
+
+  op conversationCalled : ConversationSource -> String .
+  eq conversationCalled(ConversationSource.new) = "a new conversation" .
+  eq conversationCalled(restoredFrom(EARLIER)) = "the conversation of " + visitCalled(EARLIER) .
+  eq say(conversationContinues(STATION)) = "" .
+  eq say(conversationKeyed(STATION)) = "" .
+  eq say(conversationKeyValue(RUN, VALUE)) = "" .
+  eq say(conversationOf(VISIT, SOURCE)) =
+    "The brief of " + visitCalled(VISIT) + " names " + conversationCalled(SOURCE) + "." .
+  eq act('conversation-continues-in-run) = "The visit continues the node's latest visit of its run that did not fail." .
+  eq act('conversation-continues-by-key) = "The visit continues a visit with the same key value that kept one." .
+  eq act('conversation-starts-new) = "The floor finds no conversation to resume, so the visit starts a new one." .
+  eq act('conversation-archive-saved) = "The pod saves the archive of its conversation." .
+  eq claim("agent-pods:C1") =
+    "without a key a visit continues only the latest visit of its node in its run that did not fail." .
+  eq claim("agent-pods:C2") =
+    "with a key a visit continues only a visit of its node that did not fail, same repository, same value." .
+  eq claim("agent-pods:C7") = "a visit with a conversation to resume does not start a new one." .
+endm

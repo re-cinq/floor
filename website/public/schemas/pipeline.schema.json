@@ -232,13 +232,13 @@
                 "type": "integer",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many times one run may take this edge. A run that needs it once more halts."
+                "description": "How many times one run may take this edge. A run that needs it once more settles as `iteration_max`."
               },
               "unattended_max": {
                 "type": "integer",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more halts."
+                "description": "How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more settles as `iteration_max`."
               },
               "park": {
                 "type": "boolean",
@@ -326,7 +326,7 @@
           },
           "result_required": {
             "type": "boolean",
-            "description": "Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success`."
+            "description": "Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success` when every file the station produces by path is there, and as `failed` when one is missing."
           },
           "needs": {
             "type": "array",

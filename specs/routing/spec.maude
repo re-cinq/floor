@@ -1,0 +1,13 @@
+*** Routing as a whole: the events a happening carries, what comes from outside, what a stop leaves, what an abort does.
+*** @spec routing spec.md
+mod ROUTING is
+  including ROUTING-EVENTS .
+  including ROUTING-EVENTS-RULES .
+  including ROUTING-OUTSIDE .
+  including ROUTING-OUTSIDE-RULES .
+  including ROUTING-OUTSIDE-WORDS .
+  including ROUTING-STOPPING .
+  including ROUTING-STOPPING-RULES .
+  including ROUTING-ABORTS .
+  including ROUTING-ABORTS-RULES .
+endm

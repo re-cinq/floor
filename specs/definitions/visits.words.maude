@@ -1,0 +1,29 @@
+*** The phrases a finding about what a visit runs, about variants and about deleting is told in.
+*** @spec definitions spec.md#What+a+visit+runs,Repository+variants,Tags
+mod DEFINITIONS-VISITS-WORDS is
+  including DEFINITIONS-VISITS .
+
+  vars RUN : Run .
+  vars DEFINITION : AgentDefinition .
+  vars REPO : FloorRepo .
+  vars CALL : Visit .
+
+  eq say(visitSettings(CALL, DefinitionSettings.own)) =
+    "The " + visitCalled(CALL) + " runs its agent definition's own settings." .
+  eq say(visitSettings(CALL, variantFor(REPO))) =
+    "The " + visitCalled(CALL) + " runs the variant for " + called(REPO) + "." .
+  eq say(noDefinitionReason(RUN, DEFINITION)) =
+    "The reason of the " + called(RUN) + " is that there is no " + called(DEFINITION) + "." .
+  eq say(definitionMissing(DEFINITION)) = "Nobody created " + called(DEFINITION) + "." .
+  eq say(variantPutAsked(DEFINITION, REPO)) =
+    "A put of a variant of " + called(DEFINITION) + " for " + called(REPO) + " waits." .
+  eq act('definitions-variant-is-put) = "The put sets the variant for the repository, and makes a new version." .
+  eq claim("definitions:R1") = "a visit of an agent station records a version its agent definition has." .
+  eq claim("definitions:R2") = "what a visit recorded of its agent definition does not change." .
+  eq claim("definitions:R3") =
+    "no visit is open without its agent definition, and a refusal settles its run as error." .
+  eq claim("definitions:T2") = "a visit runs a variant only of its run's repository." .
+  eq claim("definitions:T3") = "a visit of a run with no repository runs the definition's own settings." .
+  eq act('definitions-body-without-variants-is-put) =
+    "The put of a body with no variants makes a latest version that has none." .
+endm

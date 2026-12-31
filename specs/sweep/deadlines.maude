@@ -1,0 +1,77 @@
+*** The deadline of a visit: what it is made of, how a restart on the fallback model moves it, what the route answers.
+*** @spec sweep spec.md#Deadlines
+mod SWEEP-DEADLINES is
+  including ROUTING-EVENTS .
+  including ROUTING-EVENTS-RULES .
+  including FLOOR-RECORDS .
+  including FLOOR-DISPATCH .
+  including CLOCK .
+  including PROMISE .
+
+  *** the step a visit opened at and the step of its deadline
+  op sweepTimes : Visit Nat Nat -> Fact [ctor] .
+
+  vars STATION : Station .
+  vars VISIT : Visit .
+  vars TIME OPENED DEADLINE : Nat .
+  vars SOUP : Soup .
+
+  *** the queue wait, the timeout_minutes of the agent definition the worlds use, and the deadline of a service
+  *** visit, in minutes, unless a check walks a smaller world
+  ops sweepQueueWait sweepAgentTimeout sweepServiceDeadline : -> Nat .
+  eq sweepQueueWait = 30 [owise] .
+  eq sweepAgentTimeout = 20 [owise] .
+  eq sweepServiceDeadline = 60 [owise] .
+
+  op sweepTimed : Visit Soup -> Bool .
+  eq sweepTimed(VISIT, sweepTimes(VISIT, OPENED, DEADLINE) SOUP) = true .
+  eq sweepTimed(VISIT, SOUP) = false [owise] .
+  *** a worker took the dispatch of the visit
+  op sweepTaken : Visit Soup -> Bool .
+  eq sweepTaken(VISIT, SOUP) = has(visitDispatch(VISIT, DispatchStanding.claimed), SOUP) or
+    has(visitDispatch(VISIT, DispatchStanding.acked), SOUP) .
+  *** the visit is open, and the visit is open in a run that has not settled
+  ops sweepWaits sweepOpen : Visit Soup -> Bool .
+  eq sweepWaits(VISIT, SOUP) = has(visit(VISIT, VisitState.open), SOUP) .
+  eq sweepOpen(VISIT, SOUP) = working(runOf(VISIT), SOUP) and sweepWaits(VISIT, SOUP) .
+
+  *** @stmt D1 @cc87b84c the deadline of a visit is the moment it opened plus its queue wait plus its timeout
+  *** @stmt D2 @f03aeda7 an agent visit has the queue wait plus its agent's timeout_minutes, a service visit 60 minutes
+  op sweepAllowed : Station -> Nat .
+  eq sweepAllowed(STATION) = if kindOf(STATION) == StationKind.agent
+    then sweepQueueWait + sweepAgentTimeout else sweepServiceDeadline fi .
+  ceq { now(TIME) visit(VISIT, VisitState.open) SOUP } =
+    { now(TIME) visit(VISIT, VisitState.open) sweepTimes(VISIT, TIME, TIME + sweepAllowed(stationOf(VISIT))) SOUP }
+    if routingWorked(stationOf(VISIT)) /\ not sweepTimed(VISIT, SOUP) .
+  ceq holds("sweep:D1", sweepTimes(VISIT, OPENED, DEADLINE) SOUP) = false
+    if DEADLINE < OPENED + sweepQueueWait /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
+  eq holds("sweep:D1", SOUP) = true [owise] .
+  eq scenario("sweep:D2") = sweepAllowed(Station.first) == sweepQueueWait + sweepAgentTimeout and
+    sweepAllowed(Station.second) == sweepServiceDeadline .
+
+  *** @stmt D3 @66feede5 a restart on the fallback model moves the deadline to that moment plus the agent's timeout
+  *** a timeout sets off no fallback, so the restart comes before the deadline, and it comes once
+  crl [sweep-agent-restarts-on-fallback] : { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) SOUP } =>
+    { now(TIME) sweepTimes(VISIT, OPENED, TIME + sweepAgentTimeout) recordOf(VISIT, RecordType.fallback) SOUP }
+    if fallbackNamed(SOUP) /\ kindOf(stationOf(VISIT)) == StationKind.agent /\ TIME < DEADLINE /\
+       sweepTaken(VISIT, SOUP) /\ sweepOpen(VISIT, SOUP) /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
+
+  *** @stmt D4 @a78f700b GET /station-runs/{id} answers the visit with its deadline, null for a human visit
+  op sweepSaid : Soup -> Sayings .
+  eq sweepSaid(SOUP) = answers("sweep:D4", "GET /station-runs/{id}", "deadline of an agent or service visit",
+      "the moment the floor fails the visit") ;;
+    answers("sweep:D4", "GET /station-runs/{id}", "deadline of a human visit", "null") .
+
+  *** the visit is open past its deadline
+  op sweepIsOverdue : Visit Soup -> Bool .
+  eq sweepIsOverdue(VISIT, now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) SOUP) =
+    TIME >= DEADLINE and has(visit(VISIT, VisitState.open), SOUP) .
+  eq sweepIsOverdue(VISIT, SOUP) = false [owise] .
+  op sweepOverdue : Visit -> Prop [ctor] .
+  eq { SOUP } |= sweepOverdue(VISIT) = sweepIsOverdue(VISIT, SOUP) .
+
+  eq say(sweepTimes(VISIT, OPENED, DEADLINE)) = "The deadline of " + visitCalled(VISIT) + ", which opened at step " +
+    string(OPENED, 10) + ", is step " + string(DEADLINE, 10) + "." .
+  eq act('sweep-agent-restarts-on-fallback) = "The subsystem restarts the agent of the visit on its fallback model." .
+  eq claim("sweep:D1") = "a deadline is no earlier than the opening of its visit plus the queue wait." .
+endm

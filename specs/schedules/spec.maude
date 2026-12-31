@@ -1,0 +1,13 @@
+*** The schedules spec as a whole: what a schedule holds, its routes, its ticks and what a run remembers.
+*** @spec schedules spec.md
+mod SCHEDULES is
+  including SCHEDULES-SCHEDULE .
+  including SCHEDULES-ROUTES .
+  including SCHEDULES-TICKS .
+  including SCHEDULES-REMEMBERING .
+
+  vars SOUP : Soup .
+
+  op floorSchedulesSaid : Soup -> Sayings .
+  eq floorSchedulesSaid(SOUP) = scheduleSaid ;; scheduleRoutesSaid ;; scheduleTicksSaid .
+endm

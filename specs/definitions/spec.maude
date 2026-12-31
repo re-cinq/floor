@@ -1,0 +1,10 @@
+*** The definitions spec as a whole: stations and agent definitions, their versions, what a visit runs, deleting.
+*** @spec definitions spec.md
+mod DEFINITIONS is
+  including DEFINITIONS-VERSIONS .
+  including DEFINITIONS-WRITING .
+  including DEFINITIONS-WRITING-WORDS .
+  including DEFINITIONS-VISITS .
+  including DEFINITIONS-VISITS-WORDS .
+  including DEFINITIONS-DELETING .
+endm

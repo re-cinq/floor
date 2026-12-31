@@ -1,0 +1,33 @@
+*** The words the specs of Floor share about access: the kinds of caller and how a route answers one of them. A spec
+*** says who reaches a route as answersTo(<statement>, callerNamed(<caller>), <route>, "access", accessNamed(<access>)).
+*** It names things and states nothing.
+fmod FLOOR-ACCESS is
+  protecting PHRASES .
+
+  sorts Caller Access RouteList .
+  subsort String < RouteList .
+
+  *** who asks: a service with the service token, a pod with a visit token, a cluster agent with a cluster token,
+  *** a service outside the floor with a gateway token, or somebody who presents no credential
+  ops Caller.service Caller.visit Caller.cluster Caller.gateway Caller.nobody : -> Caller [ctor] .
+  *** how a route answers a kind of caller: it serves it, it serves it only for what is its own (its visit, its
+  *** cluster), it refuses it with 403 or with 401, or it takes the upgrade and closes the socket with 4401
+  ops Access.open Access.own Access.forbidden Access.unauthenticated Access.socketClosed : -> Access [ctor] .
+
+  *** routes one after the other, each spelled as the register has it
+  op noRoute : -> RouteList [ctor] .
+  op _&_ : RouteList RouteList -> RouteList [ctor assoc id: noRoute] .
+
+  op callerNamed : Caller -> String .
+  eq callerNamed(Caller.service) = "the service token" .
+  eq callerNamed(Caller.visit) = "a visit token" .
+  eq callerNamed(Caller.cluster) = "a cluster token" .
+  eq callerNamed(Caller.gateway) = "a gateway token" .
+  eq callerNamed(Caller.nobody) = "nobody" .
+  op accessNamed : Access -> String .
+  eq accessNamed(Access.open) = "open" .
+  eq accessNamed(Access.own) = "its own" .
+  eq accessNamed(Access.forbidden) = "403" .
+  eq accessNamed(Access.unauthenticated) = "401" .
+  eq accessNamed(Access.socketClosed) = "4401" .
+endfm

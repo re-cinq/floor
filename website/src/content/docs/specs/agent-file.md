@@ -222,7 +222,7 @@ An agent can print what is in its environment. Give it only the secrets its work
 
 ## 3. The prompt
 
-The prompt is plain text. `{name}` in it is filled when a visit opens, as described in [Placeholders](/floor/specs/placeholders/#2-prompt-placeholders).
+The prompt is plain text. `{name}` in it is filled in the agent's pod when the agent starts, from the values the visit was given when it opened, as described in [Placeholders](/floor/specs/placeholders/#2-prompt-placeholders).
 
 An agent says how its visit ended on a line of its own in its last reply.
 

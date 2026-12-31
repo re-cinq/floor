@@ -1,0 +1,121 @@
+*** Posting an event: the queue, when two posts are one event, what POST /events answers, what the store posts.
+*** @spec events spec.md#Posting
+mod EVENTS-POSTING is
+  including ROUTING-EVENTS .
+
+  sorts QueuedEvent EventStanding .
+
+  *** an event from outside that a handler takes, and one that no handler and no line takes
+  ops QueuedEvent.outside QueuedEvent.stray : -> QueuedEvent [ctor] .
+  *** an event from outside that was posted with the id of that run as its runId
+  op postedFor : Run -> QueuedEvent [ctor] .
+  *** an internal event the store posted about a run, as it stands in the queue
+  op internalAbout : Run RunEvent -> QueuedEvent [ctor] .
+  *** a station_run.reported for a visit, and an event the report of a visit enqueued
+  op reportOn : Visit -> QueuedEvent [ctor] .
+  op causedByVisit : Visit -> QueuedEvent [ctor] .
+  *** how an event stands in the queue, with the attempts counted so far while it is not yet acked or dead
+  ops eventWaiting eventClaimed eventClaimStale : Nat -> EventStanding [ctor] .
+  ops EventStanding.notDue EventStanding.acked EventStanding.dead EventStanding.deleted : -> EventStanding [ctor] .
+  *** a cancel of its run dropped the event before anybody claimed it
+  op EventStanding.dropped : -> EventStanding [ctor] .
+
+  *** an event in the queue, by what makes it one event (its dedupe key), and how it stands
+  op queuedEvent : QueuedEvent EventStanding -> Fact [ctor] .
+  *** bookkeeping: the posts of the outside event still to come, and the one post with a runId still to come
+  op outsidePostsLeft : Nat -> Fact [ctor] .
+  op runPostLeft : -> Fact [ctor] .
+
+  vars KEY : QueuedEvent .
+  vars STANDING LATER : EventStanding .
+  vars COUNT : Nat .
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars OUTCOME : Outcome .
+  vars ABOUT : RunEvent .
+  vars SOUP : Soup .
+
+  op eventQueued : QueuedEvent Soup -> Bool .
+  eq eventQueued(KEY, queuedEvent(KEY, STANDING) SOUP) = true .
+  eq eventQueued(KEY, SOUP) = false [owise] .
+
+  *** @stmt P8 @5aa04ac7 a dedupe key stays with its event, so a post that repeats it enqueues nothing
+  *** what a post does: an event already in the queue under that key is the event, and nothing is added
+  op eventEnqueued : QueuedEvent Soup -> Soup .
+  eq eventEnqueued(KEY, SOUP) =
+    if eventQueued(KEY, SOUP) then SOUP else queuedEvent(KEY, eventWaiting(0)) SOUP fi .
+
+  eq scenario("events:P8") =
+    eventEnqueued(QueuedEvent.outside, queuedEvent(QueuedEvent.outside, EventStanding.dead)) ==
+      queuedEvent(QueuedEvent.outside, EventStanding.dead) and
+    eventEnqueued(QueuedEvent.outside, queuedEvent(QueuedEvent.outside, EventStanding.dropped)) ==
+      queuedEvent(QueuedEvent.outside, EventStanding.dropped) and
+    eventEnqueued(QueuedEvent.outside, queuedEvent(QueuedEvent.outside, EventStanding.acked)) ==
+      queuedEvent(QueuedEvent.outside, EventStanding.acked) .
+
+  *** @stmt P1 @c8cf39f4 a post with a dedupe key an event already holds is that event, and enqueues no second
+  rl [events-outside-event-is-posted] : { outsidePostsLeft(s COUNT) SOUP } =>
+    { outsidePostsLeft(COUNT) eventEnqueued(QueuedEvent.outside, SOUP) } .
+  eq holds("events:P1", queuedEvent(KEY, STANDING) queuedEvent(KEY, LATER) SOUP) = false .
+  eq holds("events:P1", SOUP) = true [owise] .
+
+  *** @stmt P2 @a5190049 POST /events answers 201 with the event, and a repeated dedupe key with the event that holds it
+  op eventsPostSaid : -> Sayings .
+  eq eventsPostSaid = answers("events:P2", "POST /events", "status for a valid post", "201") ;;
+    answers("events:P2", "POST /events", "event for a dedupe key an event holds", "the event that holds the key") .
+
+  *** @stmt P3 @03bf2223 POST /events refuses a post without a payload with 400
+  op eventsPayloadSaid : -> Sayings .
+  eq eventsPayloadSaid = answers("events:P3", "POST /events", "status for a post without a payload", "400") .
+
+  *** @stmt P4 @879cd9e2 an event posted with availableAt is not available to the loop before that time
+  rl [events-available-time-comes] : { queuedEvent(KEY, EventStanding.notDue) SOUP } =>
+    { queuedEvent(KEY, eventWaiting(0)) SOUP } .
+
+  *** @stmt P5 @69b6b092 only the store posts an internal event, and POST /events refuses one with 403
+  ceq { runEvent(RUN, ABOUT) SOUP } = { runEvent(RUN, ABOUT) eventEnqueued(internalAbout(RUN, ABOUT), SOUP) }
+    if not eventQueued(internalAbout(RUN, ABOUT), SOUP) .
+  ceq holds("events:P5", queuedEvent(internalAbout(RUN, ABOUT), STANDING) SOUP) = false
+    if not has(runEvent(RUN, ABOUT), SOUP) .
+  eq holds("events:P5", SOUP) = true [owise] .
+  op eventsInternalSaid : -> Sayings .
+  eq eventsInternalSaid = answers("events:P5", "POST /events", "status for an internal event", "403") .
+
+  *** the run settled before: the store posted an internal.run.settled about it
+  op settledBefore : Run Soup -> Bool .
+  eq settledBefore(RUN, runEvent(RUN, settledEvent(OUTCOME)) SOUP) = true .
+  eq settledBefore(RUN, SOUP) = false [owise] .
+
+  *** @stmt P6 @b2858050 the store posts internal.run.started at a start, internal.run.reopened at a reopening
+  *** the store's posts are the ones routing:E4, routing:E7 and routing:E8 state
+  ceq holds("events:P6", run(RUN, LINE, STATE) SOUP) = false
+    if not has(runEvent(RUN, RunEvent.started), SOUP) or
+       (STATE == RunState.open and settledBefore(RUN, SOUP) and not has(runEvent(RUN, RunEvent.reopened), SOUP)) .
+  eq holds("events:P6", SOUP) = true [owise] .
+
+  *** @stmt P7 @b9a83307 GET /events requires at least one of since, name, run and station-run
+  op eventsFeedSaid : -> Sayings .
+  eq eventsFeedSaid =
+    answers("events:P7", "GET /events", "requires", "at least one of since, name, run and station-run") .
+
+  *** @stmt P9 @88449117 GET /events lists oldest first, 50 to a page and never more than 200, with a nextCursor
+  *** @stmt P10 @24fe482f GET /events/{id} answers the one event with its claim, attempts, last error and times, or 404
+  op eventsReadSaid : -> Sayings .
+  eq eventsReadSaid = answers("events:P9", "GET /events", "order", "oldest first") ;;
+    answers("events:P9", "GET /events", "page size with no limit", "50") ;;
+    answers("events:P9", "GET /events", "largest page size", "200") ;;
+    answers("events:P9", "GET /events", "nextCursor", "only when the page is full") ;;
+    answers("events:P10", "GET /events/{id}", "status for an id the floor does not have", "404") ;;
+    answers("events:P10", "GET /events/{id}", "body",
+      "the event with its claim, attempts, last error and the times it was acked, died or was dropped") .
+
+  *** @stmt P11 @05b725aa an event posted with a runId belongs to that run, and a cancel drops it while unclaimed
+  rl [events-event-is-posted-for-run] : { runPostLeft run(RUN, LINE, RunState.open) SOUP } =>
+    { run(RUN, LINE, RunState.open) eventEnqueued(postedFor(RUN), SOUP) } .
+  eq { run(RUN, LINE, settled(Outcome.cancelled)) queuedEvent(postedFor(RUN), eventWaiting(COUNT)) SOUP } =
+    { run(RUN, LINE, settled(Outcome.cancelled)) queuedEvent(postedFor(RUN), EventStanding.dropped) SOUP } .
+  eq holds("events:P11", run(RUN, LINE, settled(Outcome.cancelled))
+      queuedEvent(postedFor(RUN), eventWaiting(COUNT)) SOUP) = false .
+  eq holds("events:P11", SOUP) = true [owise] .
+endm

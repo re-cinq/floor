@@ -1,0 +1,43 @@
+*** How a run remembers the schedule that started it, and how that passes on to the runs it starts.
+*** @spec schedules spec.md#Remembering
+mod SCHEDULES-REMEMBERING is
+  including SCHEDULES-TICKS .
+
+  *** bookkeeping: the settling of the run may still start a line, once
+  op settledStartLeft : Run -> Fact [ctor] .
+
+  vars SCHEDULE : Schedule .
+  vars RUN : Run .
+  vars LINE : Line .
+  vars KEY : SubjectKey .
+  vars OUTCOME : Outcome .
+  vars SOUP BEFORE : Soup .
+
+  *** @stmt M1 @5871a878 a run the tick of a schedule started remembers that schedule; a service's run remembers none
+  *** once the start is routed, the run that was not about the subject before is the one the start began
+  ceq { startCarries(KEY, SCHEDULE, BEFORE) runAbout(RUN, KEY) SOUP } =
+    { runAbout(RUN, KEY) runStartedBy(RUN, SCHEDULE) SOUP }
+    if not has(startArrived(KEY), SOUP) /\ not has(runAbout(RUN, KEY), BEFORE) .
+
+  *** @stmt M4 @32218cdb a start that joins an open run leaves that run as it began
+  ceq { startCarries(KEY, SCHEDULE, BEFORE) SOUP } = { SOUP }
+    if not has(startArrived(KEY), SOUP) /\ aboutKey(KEY, SOUP) == BEFORE .
+
+  *** @stmt M2 @533d3b5b a run another run started is remembered as started the way that run was
+  *** the walk shows the way through an internal event: a line starts on the settling of the scheduled run
+  crl [line-starts-on-scheduled-run-settling] :
+    { settledStartLeft(RUN) run(RUN, LINE, settled(OUTCOME)) runStartedBy(RUN, SCHEDULE) SOUP } =>
+    { run(RUN, LINE, settled(OUTCOME)) runStartedBy(RUN, SCHEDULE) startArrived(SubjectKey.one)
+      startCarries(SubjectKey.one, SCHEDULE, aboutKey(SubjectKey.one, SOUP)) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+
+  *** @stmt M3 @74ad2963 a start made with the service token is a service's, even from a station of a scheduled run
+  crl [scheduled-run-starts-as-service] :
+    { run(RUN, LINE, RunState.open) runStartedBy(RUN, SCHEDULE) SOUP } =>
+    { run(RUN, LINE, RunState.open) runStartedBy(RUN, SCHEDULE) startArrived(SubjectKey.one) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+
+  eq say(settledStartLeft(RUN)) = "" .
+  eq act('line-starts-on-scheduled-run-settling) = "A line starts on the settling of the scheduled run." .
+  eq act('scheduled-run-starts-as-service) = "A station of the scheduled run makes a start with the service token." .
+endm

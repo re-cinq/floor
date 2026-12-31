@@ -1,0 +1,97 @@
+*** The run-reads spec: the list of runs with its filters and its pages, the route of one run, the visits of a run.
+*** @spec run-reads spec.md
+mod RUN-READS is
+  including FLOOR-WORDS .
+  protecting SERVICE .
+
+  *** the runs that match the filters of a list, by how many they are
+  op listMatches : Nat -> Fact [ctor] .
+  *** bookkeeping: a page the list answered, with how many runs it holds and whether it carries a cursor; the status
+  *** the list answered a limit below 0 with; and a read of each kind that may still come
+  op listPage : Nat Bool -> Fact [ctor] .
+  op listAnswered : Nat -> Fact [ctor] .
+  ops listReadLeft listBadLimitLeft : -> Fact [ctor] .
+
+  vars COUNT SHOWN STATUS : Nat .
+  vars MORE : Bool .
+  vars SOUP : Soup .
+
+  *** the most runs a page holds in the worlds, which stands for the limit a caller gives or the default of 50
+  op listLimit : -> Nat .
+  eq listLimit = 2 [owise] .
+
+  *** @stmt L1 @e50dc61f GET /assembly-runs requires one of six filters, and answers 400 without one
+  *** @stmt L2 @449cd57b withoutRepo=true lists only the runs with no repo, and is refused with 400 beside repo
+  *** @stmt L3 @533f4d9e open=true lists the open runs, and any other value of open lists the settled ones
+  *** @stmt L4 @ae23e2f6 a since that is no date is ignored and does not count as the one filter required
+  op listFiltersSaid : -> Sayings .
+  eq listFiltersSaid =
+    answers("run-reads:L1", "GET /assembly-runs", "status with no filter", "400") ;;
+    answers("run-reads:L1", "GET /assembly-runs", "filters, of which one is required",
+      "line, repo, withoutRepo, subject, open, since") ;;
+    answers("run-reads:L2", "GET /assembly-runs", "lists with withoutRepo=true", "only the runs that have no repo") ;;
+    answers("run-reads:L2", "GET /assembly-runs", "status with withoutRepo=true beside repo", "400") ;;
+    answers("run-reads:L3", "GET /assembly-runs", "lists with open=true", "the open runs") ;;
+    answers("run-reads:L3", "GET /assembly-runs", "lists with any other value of open", "the settled runs") ;;
+    answers("run-reads:L4", "GET /assembly-runs", "a since that is no date", "ignored") ;;
+    answers("run-reads:L4", "GET /assembly-runs", "status with a since that is no date as the only filter", "400") .
+
+  *** @stmt P1 @99d2ad21 the list is newest first, 50 runs a page unless limit says otherwise, never more than 200
+  *** @stmt P2 @940009d9 the list answers a cursor to read on from only when the page is full
+  crl [run-reads-caller-reads-page] : { listReadLeft listMatches(COUNT) SOUP } =>
+    { listMatches(COUNT) listPage(min(COUNT, listLimit), min(COUNT, listLimit) == listLimit) SOUP }
+    if listLimit <= 200 .
+  ceq holds("run-reads:P1", listPage(SHOWN, MORE) SOUP) = false if SHOWN > listLimit .
+  eq holds("run-reads:P1", SOUP) = true [owise] .
+  ceq holds("run-reads:P2", listPage(SHOWN, true) SOUP) = false if SHOWN =/= listLimit .
+  eq holds("run-reads:P2", SOUP) = true [owise] .
+
+  *** @stmt P3 @aedb7e12 a cursor the list did not hand out is answered 400
+  op listPagesSaid : -> Sayings .
+  eq listPagesSaid =
+    answers("run-reads:P1", "GET /assembly-runs", "order", "newest first") ;;
+    answers("run-reads:P1", "GET /assembly-runs", "runs a page by default", "50") ;;
+    answers("run-reads:P1", "GET /assembly-runs", "most runs a page", "200") ;;
+    answers("run-reads:P3", "GET /assembly-runs", "status for a cursor it did not hand out", "400") .
+
+  *** @stmt P4 @945bd389 a limit that is no whole number above 0 is never answered 500
+  *** the route hands a limit below 0 to the database as it is, which refuses it
+  rl [run-reads-caller-asks-limit-below-zero] : { listBadLimitLeft SOUP } => { listAnswered(500) SOUP } .
+  eq holds("run-reads:P4", listAnswered(500) SOUP) = false .
+  eq holds("run-reads:P4", SOUP) = true [owise] .
+
+  *** @stmt O1 @aa62d6c8 GET /assembly-runs/{id} answers the run, its bag, its cost and currentNode, null with no open
+  *** @stmt O2 @8355d542 GET /assembly-runs/{id} answers 404 for an id that names no run
+  *** @stmt V1 @55ab86fe GET /station-runs requires the filter run, and answers 400 without it
+  *** @stmt V2 @ee6830c1 GET /station-runs lists every matching visit in one answer, and an empty list for an unknown
+  *** @stmt V3 @63256dff GET /station-runs takes node, station and since, and open=true, open=false or any other value
+  *** @stmt V4 @e26fd368 GET /station-runs/{id} answers one visit, and 404 for an id that names no visit
+  op runReadsRoutesSaid : -> Sayings .
+  eq runReadsRoutesSaid =
+    answers("run-reads:O1", "GET /assembly-runs/{id}", "answers", "the run, its bag, its cost and currentNode") ;;
+    answers("run-reads:O1", "GET /assembly-runs/{id}", "currentNode when no visit is open", "null") ;;
+    answers("run-reads:O2", "GET /assembly-runs/{id}", "status for an id that names no run", "404") ;;
+    answers("run-reads:V1", "GET /station-runs", "status without the filter run", "400") ;;
+    answers("run-reads:V2", "GET /station-runs", "pages", "none") ;;
+    answers("run-reads:V2", "GET /station-runs", "lists for a run the floor does not hold", "nothing") ;;
+    answers("run-reads:V3", "GET /station-runs", "filters besides run", "node, station, since, open") ;;
+    answers("run-reads:V3", "GET /station-runs", "lists with open=true", "the visits with no report") ;;
+    answers("run-reads:V3", "GET /station-runs", "lists with open=false", "the reported visits") ;;
+    answers("run-reads:V3", "GET /station-runs", "lists with any other value of open", "every visit") ;;
+    answers("run-reads:V4", "GET /station-runs/{id}", "status for an id that names no visit", "404") .
+
+  op runReadsSaid : -> Sayings .
+  eq runReadsSaid = listFiltersSaid ;; listPagesSaid ;; runReadsRoutesSaid .
+
+  eq say(listMatches(COUNT)) = string(COUNT, 10) + " runs match the filters." .
+  eq say(listPage(SHOWN, MORE)) = "The list answers a page of " + string(SHOWN, 10) + " runs" +
+    (if MORE then " with a cursor." else " and no cursor." fi) .
+  eq say(listAnswered(STATUS)) = "The list answers " + string(STATUS, 10) + "." .
+  eq say(listReadLeft) = "" .
+  eq say(listBadLimitLeft) = "" .
+  eq act('run-reads-caller-reads-page) = "A caller reads a page of the list." .
+  eq act('run-reads-caller-asks-limit-below-zero) = "A caller asks for the list with a limit below 0." .
+  eq claim("run-reads:P1") = "a page holds no more runs than its limit." .
+  eq claim("run-reads:P2") = "a page carries a cursor only when it is full." .
+  eq claim("run-reads:P4") = "the list never answers 500 for a limit." .
+endm

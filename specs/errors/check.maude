@@ -1,0 +1,16 @@
+*** What the check of the errors spec runs: the kernel, the shared words, the spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load spec.maude
+
+mod ERRORS-CHECK is
+  including ERRORS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "errors" .
+  *** a request with a bad id in its path and one with a bad id in its query may come
+  eq start("ids") = errorsAskLeft(IdPlace.path) errorsAskLeft(IdPlace.queryOrBody) .
+  eq said(SOUP) = errorsSaid .
+endm

@@ -1,0 +1,29 @@
+*** Routing, what an abort does: who may claim it.
+*** @spec routing spec.md#What+an+abort
+mod ROUTING-ABORTS is
+  including ROUTING-STOPPING .
+  including FLOOR-DISPATCH .
+
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  *** the abort of the visit is on the queue for a worker to claim
+  op routingAbortClaimable : Visit Soup -> Bool .
+  eq routingAbortClaimable(CALL, SOUP) =
+    not has(routingAbortAcked(CALL), SOUP) and not has(routingAbortDropped(CALL), SOUP) .
+
+  *** what the ack of an abort leaves: the abort waits no more
+  op routingAbortSettled : Visit Soup -> Soup .
+  eq routingAbortSettled(CALL, routingAbortWaits(CALL) SOUP) = routingAbortAcked(CALL) SOUP .
+  eq routingAbortSettled(CALL, SOUP) = routingAbortAcked(CALL) SOUP [owise] .
+
+  *** the cluster without the Agent of the visit, which the worker that holds it deletes (dispatch:A1)
+  op routingLetsGo : Visit Soup -> Soup .
+  eq routingLetsGo(CALL, agentResource(CALL) SOUP) = SOUP .
+  eq routingLetsGo(CALL, SOUP) = SOUP [owise] .
+
+  eq act('routing-holder-claims-abort) =
+    "The cluster agent that holds the visit's Agent claims the abort and deletes it." .
+  eq act('routing-other-worker-claims-abort) =
+    "Another worker that offers the same tags claims the abort, holds nothing for the visit and acks it." .
+endm

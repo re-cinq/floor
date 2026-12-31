@@ -1,0 +1,96 @@
+*** The outcome of an agent visit: how the floor reads it from the text of the agent's result.
+*** @spec dispatch spec.md#The+outcome
+mod DISPATCH-OUTCOME is
+  including DISPATCH-WORKERS .
+
+  sorts ResultMarker AgentResult .
+
+  *** a marker line in an agent's result: not there, there and unreadable, or naming how the visit ends
+  ops ResultMarker.absent ResultMarker.unreadable : -> ResultMarker [ctor] .
+  op markerSays : VisitState -> ResultMarker [ctor] .
+  *** the text of an agent's result: its LORE_NODE_RESULT marker, then its REVIEW_RESULT verdict
+  op agentResult : ResultMarker ResultMarker -> AgentResult [ctor] .
+  *** bookkeeping: an agent that ended having printed neither marker
+  op agentSilent : Visit -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STATION : Station .
+  vars STANDING : VisitState .
+  vars MARKER : ResultMarker .
+  vars RESULT : AgentResult .
+  vars REQUIRED : Bool .
+  vars SOUP : Soup .
+
+  *** the pod did not upload a file its station declares, which the spec of the sink says when
+  op filesMissing : Visit Soup -> Bool .
+  eq filesMissing(VISIT, SOUP) = false [owise] .
+  *** the station lists the outcome: success and failed always, and any other where a later part says so
+  op outcomeListed : Station VisitState Soup -> Bool .
+  eq outcomeListed(STATION, STANDING, SOUP) = true [owise] .
+
+  *** the outcome read from the text of an agent's result alone, given whether its station requires one
+  op outcomeRead : AgentResult Bool -> VisitState .
+  *** the outcome of the visit: a marker is checked against the outcomes of the station, and without a marker
+  *** the files come first and the text is read after
+  op verdictOf : Visit AgentResult Soup -> VisitState .
+  eq verdictOf(VISIT, agentResult(markerSays(STANDING), MARKER), SOUP) =
+    if outcomeListed(stationOf(VISIT), STANDING, SOUP) then STANDING else VisitState.failed fi .
+  eq verdictOf(VISIT, RESULT, SOUP) = if filesMissing(VISIT, SOUP) then VisitState.failed
+    else outcomeRead(RESULT, has(resultRequired(stationOf(VISIT)), SOUP)) fi [owise] .
+  *** the report the floor writes when the agent of the visit ends with that result
+  op agentEnds : Visit AgentResult Soup -> Soup .
+  eq agentEnds(VISIT, RESULT, SOUP) = reported(VISIT, verdictOf(VISIT, RESULT, SOUP), SOUP) .
+
+  *** @stmt O1 @f85b417f LORE_NODE_RESULT is read first, then REVIEW_RESULT, and with neither the outcome is success
+  eq outcomeRead(agentResult(markerSays(STANDING), MARKER), REQUIRED) = STANDING .
+  eq outcomeRead(agentResult(ResultMarker.absent, markerSays(STANDING)), REQUIRED) = STANDING .
+  eq outcomeRead(agentResult(ResultMarker.absent, ResultMarker.absent), false) = VisitState.succeeded .
+  crl [dispatch-agent-ends-with-node-result] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
+      agentEnds(VISIT, agentResult(markerSays(VisitState.failed), markerSays(VisitState.succeeded)), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  crl [dispatch-agent-ends-with-review-result] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
+      agentEnds(VISIT, agentResult(ResultMarker.absent, markerSays(VisitState.succeeded)), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  crl [dispatch-agent-ends-with-no-marker] : { agentResource(VISIT) SOUP } => { agentResource(VISIT) agentSilent(VISIT)
+      agentEnds(VISIT, agentResult(ResultMarker.absent, ResultMarker.absent), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  eq scenario("dispatch:O1") =
+    outcomeRead(agentResult(markerSays(VisitState.failed), markerSays(VisitState.succeeded)), false)
+      == VisitState.failed and
+    outcomeRead(agentResult(ResultMarker.absent, markerSays(VisitState.failed)), false) == VisitState.failed and
+    outcomeRead(agentResult(ResultMarker.absent, ResultMarker.absent), false) == VisitState.succeeded .
+
+  *** @stmt O2 @c93d49b0 an unreadable LORE_NODE_RESULT fails the visit, an unreadable REVIEW_RESULT is no verdict
+  eq outcomeRead(agentResult(ResultMarker.unreadable, MARKER), REQUIRED) = VisitState.failed .
+  eq outcomeRead(agentResult(ResultMarker.absent, ResultMarker.unreadable), REQUIRED) =
+    outcomeRead(agentResult(ResultMarker.absent, ResultMarker.absent), REQUIRED) .
+  crl [dispatch-agent-ends-with-unreadable-marker] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
+      agentEnds(VISIT, agentResult(ResultMarker.unreadable, markerSays(VisitState.succeeded)), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  eq scenario("dispatch:O2") =
+    outcomeRead(agentResult(ResultMarker.absent, ResultMarker.unreadable), false) == VisitState.succeeded and
+    outcomeRead(agentResult(ResultMarker.absent, ResultMarker.unreadable), true) == VisitState.failed .
+
+  *** @stmt O3 @99057787 a station with result_required takes no success from silence
+  eq outcomeRead(agentResult(ResultMarker.absent, ResultMarker.absent), true) = VisitState.failed .
+  ceq holds("dispatch:O3", agentSilent(VISIT) visit(VISIT, VisitState.succeeded) SOUP) = false
+    if has(resultRequired(stationOf(VISIT)), SOUP) .
+  eq holds("dispatch:O3", SOUP) = true [owise] .
+
+  *** @skip @39c76c31 the model holds which markers a text has and what they name, not the lines of the text
+
+  *** @stmt O5 @2fcaf8c6 an agent that printed a LORE_NODE_RESULT line reports its outcome with or without its files
+  crl [dispatch-agent-ends-with-success-marker] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
+      agentEnds(VISIT, agentResult(markerSays(VisitState.succeeded), ResultMarker.absent), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+
+  eq say(agentSilent(VISIT)) = "The agent of " + visitCalled(VISIT) + " ended without a marker." .
+  eq act('dispatch-agent-ends-with-node-result) =
+    "The agent ends with LORE_NODE_RESULT naming failed and REVIEW_RESULT: APPROVED, and the first is read." .
+  eq act('dispatch-agent-ends-with-review-result) = "The agent ends with only REVIEW_RESULT: APPROVED." .
+  eq act('dispatch-agent-ends-with-no-marker) = "The agent ends having printed neither marker." .
+  eq act('dispatch-agent-ends-with-unreadable-marker) =
+    "The agent ends with a LORE_NODE_RESULT marker that cannot be read." .
+  eq claim("dispatch:O3") = "a station that requires a result takes no success from an agent that printed no marker." .
+  eq act('dispatch-agent-ends-with-success-marker) = "The agent ends with LORE_NODE_RESULT naming success." .
+endm

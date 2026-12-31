@@ -1,0 +1,65 @@
+*** What the local agents are and are given, and the phrases a finding about a floor on one machine is told in.
+*** @spec local-floor spec.md
+mod LOCAL-FLOOR-WORDS is
+  including LOCAL-FLOOR .
+
+  vars CALL : Visit .
+  vars PHASE : LocalPhase .
+  vars REPORT : LocalReport .
+
+  *** @stmt A1 @977687d2 the local agents register as the cluster local, and claim kind:agent and cluster:<id>
+  *** @stmt A2 @5b355adb the tool is claude by default, gemini for a gemini model, codex for a codex or gpt, o1, o3, o4
+  *** @stmt A4 @d2160187 a local visit runs in <root>/<visit id>, with file needs downloaded and git needs linked
+  *** @stmt A6 @cd2e335e each JSON line of standard output is posted in order, and the rest is dropped
+  *** @stmt A10 @bdb94da1 a local visit gets no secrets, MCP servers, environment, fallback model or conversation
+  *** @stmt A11 @f09e439e the permission is acceptEdits unless bypass, and git and gh are granted only under acceptEdits
+  op localAgentsSaid : -> Sayings .
+  eq localAgentsSaid =
+    says("local-floor:A1", "the local agents", "cluster id unless told another", "local") ;;
+    says("local-floor:A1", "the local agents", "tags they claim", "kind:agent, cluster:<id>") ;;
+    says("local-floor:A2", "the local agents", "tool by default", "claude") ;;
+    says("local-floor:A2", "the local agents", "tool for a model whose name holds gemini", "gemini") ;;
+    says("local-floor:A2", "the local agents", "tool for a model named codex, gpt, o1, o3 or o4", "codex") ;;
+    says("local-floor:A4", "a local visit", "folder", "<root>/<visit id>") ;;
+    says("local-floor:A4", "a local visit", "a file need", "downloaded") ;;
+    says("local-floor:A4", "a local visit", "a git need", "a link to the configured checkout, never a clone") ;;
+    says("local-floor:A6", "a local visit", "a line of standard output that is JSON", "posted to the sink in order") ;;
+    says("local-floor:A6", "a local visit", "a line that is not JSON, and standard error", "dropped") ;;
+    says("local-floor:A7", "a local visit", "a file the station produces by path",
+      "uploaded and posted before the end") ;;
+    says("local-floor:A10", "a local visit", "secrets, MCP servers, environment, fallback model, conversation",
+      "none") ;;
+    says("local-floor:A10", "a local visit", "what ends a tool that does not end", "the deadline of the floor alone") ;;
+    says("local-floor:A11", "the local agents", "permission unless set to bypass", "acceptEdits") ;;
+    says("local-floor:A11", "the local agents", "git and gh", "only when asked to and only under acceptEdits") .
+
+  op localPhaseText : LocalPhase -> String .
+  eq localPhaseText(LocalPhase.claimed) = "was claimed" .
+  eq localPhaseText(LocalPhase.initFailed) = "could not be prepared" .
+  eq localPhaseText(LocalPhase.running) = "has its tool running" .
+  eq localPhaseText(LocalPhase.endedWell) = "had its tool exit with 0" .
+  eq localPhaseText(LocalPhase.endedBadly) = "had its tool exit with another code than 0" .
+  op localReportText : LocalReport -> String .
+  eq localReportText(LocalReport.initFailed) = "its init failed" .
+  eq localReportText(LocalReport.succeeded) = "its agent succeeded" .
+  eq localReportText(LocalReport.failed) = "its agent failed" .
+  eq localReportText(LocalReport.neverArrived) = "its agent ended and its report never arrived" .
+  eq say(localVisit(PHASE)) = "The local visit " + localPhaseText(PHASE) + "." .
+  eq say(localTold(REPORT)) = "The floor is told of the local visit that " + localReportText(REPORT) + "." .
+  eq say(localEndLost) = "The post of the end of the local visit does not reach the floor." .
+  eq say(localToolStarted) = "" .
+  eq say(localSavedState) = "A floor with no database is about to start from its saved state." .
+  eq say(localStopped(CALL)) = "The start reports " + visitCalled(CALL) + " failed with the error Studio stopped." .
+  eq act('local-floor-starts-from-saved-state) = "The floor starts from its saved state." .
+  eq act('local-floor-init-fails) = "A need of the local visit cannot be prepared." .
+  eq act('local-floor-tool-starts) = "The needs are prepared and the tool starts." .
+  eq act('local-floor-tool-exits-zero) = "The tool exits with 0." .
+  eq act('local-floor-tool-exits-nonzero) = "The tool exits with another code than 0." .
+  eq act('local-floor-end-is-posted) = "The end of the local visit is posted." .
+  eq act('local-floor-end-is-lost) = "The post of the end fails." .
+  eq act('local-floor-ended-check-fails-visit) = "The check of ended agents fails the visit." .
+  eq claim("local-floor:S4") = "a start from a saved state reports failed the agent visit it found unreported." .
+  eq claim("local-floor:A5") = "no tool is started for a local visit whose init failed." .
+  eq claim("local-floor:A7") = "the end of a local visit is posted as succeeded only for exit code 0." .
+  eq claim("local-floor:A8") = "a local visit whose end was lost is failed by the check of ended agents." .
+endm

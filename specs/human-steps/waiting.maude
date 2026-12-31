@@ -1,0 +1,100 @@
+*** Human steps, waiting for a person: the line the worlds walk, who may report a human visit, a person's report.
+*** @spec human-steps spec.md#Waiting
+mod HUMAN-STEPS-WAITING is
+  including RUNS .
+
+  sorts HumanEvent HumanDecision .
+
+  *** the line the worlds walk, after the traced feature-planning run: the first station, an agent's, drafts; its
+  *** success leads to the reviewer, a person, whose success leads to the sign-off, a second human node, and whose
+  *** failure leads back to the first station once, by an iteration_max of 1; the second station, a service's, is
+  *** started by hand only and always leads back to the reviewer; the sign-off's success leads to the exit and its
+  *** failure to the fail node
+  op Line.planning : -> Line [ctor] .
+  op Station.signoff : -> Station [ctor] .
+  *** the events the two human nodes name in their reports, and what the payload of such an event says: approved,
+  *** rejected, or something no `when` of an entry matches
+  ops HumanEvent.productDecided HumanEvent.commsDecided : -> HumanEvent [ctor] .
+  ops HumanDecision.approved HumanDecision.rejected HumanDecision.unclear : -> HumanDecision [ctor] .
+  *** a payload that says approved as the text "true" where the `when` holds the value true, and a payload that
+  *** lacks the field the `when` names
+  ops HumanDecision.approvedAsText HumanDecision.fieldMissing : -> HumanDecision [ctor] .
+
+  *** bookkeeping: who wrote the report on a visit: a person, or an event with what its payload said
+  op humanReportByPerson : Visit -> Fact [ctor] .
+  op humanReportByEvent : Visit HumanEvent HumanDecision -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars STATION : Station .
+  vars ROUND : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars EVENT : HumanEvent .
+  vars DECISION : HumanDecision .
+  vars SOUP : Soup .
+
+  eq kindOf(Station.signoff) = StationKind.human .
+  eq entryOf(Line.planning) = Station.first .
+  eq edgeOn(Line.planning, Station.first, VisitState.succeeded) = toNode(Station.reviewer) .
+  eq edgeOn(Line.planning, Station.reviewer, VisitState.succeeded) = toNode(Station.signoff) .
+  eq edgeOn(Line.planning, Station.reviewer, VisitState.failed) = toNode(Station.first) .
+  eq edgeOn(Line.planning, Station.signoff, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.planning, Station.signoff, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeAlways(Line.planning, Station.second) = toNode(Station.reviewer) .
+  eq iterationMax(Line.planning, Station.reviewer, VisitState.failed) = 1 .
+
+  *** a person or an event wrote the report on the visit
+  op humanReportWritten : Visit Soup -> Bool .
+  eq humanReportWritten(CALL, humanReportByPerson(CALL) SOUP) = true .
+  eq humanReportWritten(CALL, humanReportByEvent(CALL, EVENT, DECISION) SOUP) = true .
+  eq humanReportWritten(CALL, SOUP) = false [owise] .
+
+  *** @stmt W1 @784b4d0e a human visit is reported by a person or an event its node names, never by the floor
+  ceq holds("human-steps:W1", visit(CALL, STANDING) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.human /\
+       (STANDING == VisitState.succeeded or STANDING == VisitState.failed) /\ not humanReportWritten(CALL, SOUP) .
+  eq holds("human-steps:W1", SOUP) = true [owise] .
+
+  *** @stmt W2 @c198527a a person completes a human visit through a page, which posts a report with the chosen outcome
+  op humanPersonReports : Visit VisitState Soup -> Soup .
+  eq humanPersonReports(CALL, STANDING, SOUP) = humanReportByPerson(CALL) reported(CALL, STANDING, SOUP) [owise] .
+  crl [human-person-approves] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
+    { humanPersonReports(stationRun(RUN, STATION, ROUND), VisitState.succeeded,
+        visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
+    if kindOf(STATION) == StationKind.human /\ working(RUN, SOUP) .
+  crl [human-person-asks-for-changes] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
+    { humanPersonReports(stationRun(RUN, STATION, ROUND), VisitState.failed,
+        visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
+    if kindOf(STATION) == StationKind.human /\ working(RUN, SOUP) .
+
+  *** a start by hand opened a visit of the run
+  op humanStartedByHand : Run Soup -> Bool .
+  eq humanStartedByHand(RUN, openedByHand(CALL) SOUP) = runOf(CALL) == RUN or humanStartedByHand(RUN, SOUP) .
+  eq humanStartedByHand(RUN, SOUP) = false [owise] .
+
+  *** @stmt W3 @de3ed918 a cancel leaves a human visit open, and only a start by hand closes one as cancelled
+  ceq holds("human-steps:W3", run(RUN, LINE, STATE) visit(CALL, VisitState.cancelled) SOUP) = false
+    if runOf(CALL) == RUN /\ kindOf(stationOf(CALL)) == StationKind.human /\ not humanStartedByHand(RUN, SOUP) .
+  eq holds("human-steps:W3", SOUP) = true [owise] .
+
+  eq called(Line.planning) = "the planning line" .
+  eq called(Station.signoff) = "the sign-off" .
+  op humanEventCalled : HumanEvent -> String .
+  eq humanEventCalled(HumanEvent.productDecided) = "the event the reviewer's node names" .
+  eq humanEventCalled(HumanEvent.commsDecided) = "the event the sign-off's node names" .
+  op humanDecisionCalled : HumanDecision -> String .
+  eq humanDecisionCalled(HumanDecision.approved) = "approved" .
+  eq humanDecisionCalled(HumanDecision.rejected) = "rejected" .
+  eq humanDecisionCalled(HumanDecision.unclear) = "something no entry's when matches" .
+  eq humanDecisionCalled(HumanDecision.approvedAsText) = "approved, as text" .
+  eq humanDecisionCalled(HumanDecision.fieldMissing) = "nothing under the field the when names" .
+  eq say(humanReportByPerson(CALL)) = "A person's page posts the report on " + visitCalled(CALL) + "." .
+  eq say(humanReportByEvent(CALL, EVENT, DECISION)) = "The report on " + visitCalled(CALL) + " is written by " +
+    humanEventCalled(EVENT) + ", whose payload says " + humanDecisionCalled(DECISION) + "." .
+  eq act('human-person-approves) = "A person reports success on the open visit of a human station." .
+  eq act('human-person-asks-for-changes) = "A person reports failed on the open visit of a human station." .
+  eq claim("human-steps:W3") = "a human visit is closed as cancelled only by a start by hand, never by a cancel." .
+  eq claim("human-steps:W1") = "a human visit is reported by a person or by an event its node names, nothing else." .
+endm

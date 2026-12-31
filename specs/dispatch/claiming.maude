@@ -1,0 +1,147 @@
+*** Claiming a dispatch: who is given it, how a claim grows stale, how it is acked and failed, and a worker that stops.
+*** @spec dispatch spec.md#Claiming
+mod DISPATCH-CLAIMING is
+  including DISPATCH-QUEUE .
+
+  *** a worker that pulls from the queue
+  op dispatchWorker : DispatchWorker -> Fact [ctor] .
+  *** bookkeeping: a claim more than five minutes old, the launches of a visit that failed, a worker told to stop
+  op staleClaim : Visit -> Fact [ctor] .
+  op failedLaunches : Visit Nat -> Fact [ctor] .
+  op stoppedWorker : DispatchWorker -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars COUNT : Nat .
+  vars HELD : DispatchStanding .
+  vars WORKER ANOTHER : DispatchWorker .
+  vars SOUP : Soup .
+
+  op dispatchIsHeld : Visit Soup -> Bool .
+  eq dispatchIsHeld(VISIT, dispatchClaim(VISIT, WORKER) SOUP) = true .
+  eq dispatchIsHeld(VISIT, SOUP) = false [owise] .
+  *** a claim that ended is no longer a stale one
+  ceq { staleClaim(VISIT) SOUP } = { SOUP } if not dispatchIsHeld(VISIT, SOUP) .
+
+  *** the floor holds the dispatch back from every claim, which a later part of the spec says when
+  op claimHeldBack : Visit Soup -> Bool .
+  eq claimHeldBack(VISIT, SOUP) = false [owise] .
+
+  *** the attempts a dispatch is given before it is dead: 8, unless a check walks a smaller world
+  op launchAttemptLimit : -> Nat .
+  eq launchAttemptLimit = 8 [owise] .
+  op launchesFailed : Visit Soup -> Nat .
+  eq launchesFailed(VISIT, failedLaunches(VISIT, COUNT) SOUP) = COUNT .
+  eq launchesFailed(VISIT, SOUP) = 0 [owise] .
+  *** the dispatch goes back on the queue as it stood, and it goes back with one more failed attempt counted
+  op handedBack : Visit Soup -> Soup .
+  eq handedBack(VISIT, SOUP) = visitDispatch(VISIT, queuedAfter(launchesFailed(VISIT, SOUP))) SOUP .
+  op failedBack : Visit Soup -> Soup .
+  eq failedBack(VISIT, failedLaunches(VISIT, COUNT) SOUP) = attemptCounted(VISIT, s COUNT) SOUP .
+  eq failedBack(VISIT, SOUP) = attemptCounted(VISIT, 1) SOUP [owise] .
+  op attemptCounted : Visit Nat -> Soup .
+  eq attemptCounted(VISIT, COUNT) = failedLaunches(VISIT, COUNT)
+    visitDispatch(VISIT, if COUNT >= launchAttemptLimit then DispatchStanding.dead else queuedAfter(COUNT) fi) .
+
+  *** @stmt C1 @f4236b8c a claim returns the dispatches whose tags the caller offers, every tag of each
+  crl [dispatch-worker-claims] : { dispatchWorker(WORKER) visitDispatch(VISIT, HELD) SOUP } =>
+    { dispatchWorker(WORKER) visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP }
+    if dispatchWaits(HELD) /\ offersTagsOf(WORKER, stationOf(VISIT)) /\ not claimHeldBack(VISIT, SOUP) .
+  ceq holds("dispatch:C1", dispatchClaim(VISIT, WORKER) SOUP) = false
+    if not offersTagsOf(WORKER, stationOf(VISIT)) .
+  eq holds("dispatch:C1", SOUP) = true [owise] .
+
+  *** @stmt C2 @9fb248d8 no dispatch is held by two workers at once
+  eq holds("dispatch:C2", dispatchClaim(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER) SOUP) = false .
+  eq holds("dispatch:C2", SOUP) = true [owise] .
+
+  *** @stmt C3 @617389ba a dispatch whose worker died is claimed again once its claim is more than five minutes old
+  crl [dispatch-claim-grows-stale] : { dispatchClaim(VISIT, WORKER) SOUP } =>
+    { dispatchClaim(VISIT, WORKER) staleClaim(VISIT) SOUP }
+    if not has(staleClaim(VISIT), SOUP) .
+  crl [dispatch-stale-claim-is-taken] :
+    { staleClaim(VISIT) dispatchClaim(VISIT, WORKER) dispatchWorker(ANOTHER) SOUP } =>
+    { dispatchClaim(VISIT, ANOTHER) dispatchWorker(ANOTHER) SOUP }
+    if ANOTHER =/= WORKER /\ offersTagsOf(ANOTHER, stationOf(VISIT)) .
+
+  *** @stmt C4 @a5ccc4cb an acked dispatch is never returned by a claim again
+  eq holds("dispatch:C4", visitDispatch(VISIT, DispatchStanding.acked) dispatchClaim(VISIT, WORKER) SOUP) = false .
+  eq holds("dispatch:C4", SOUP) = true [owise] .
+
+  *** @stmt C5 @448b652d a fail puts the dispatch back on the queue, or dead-letters it when the failure is permanent
+  rl [dispatch-fails-for-good] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.dead) SOUP } .
+  op dispatchSaid : Soup -> Sayings .
+  eq dispatchSaid(SOUP) =
+    answers("dispatch:C1", "POST /events/claim", "returns", "the dispatches whose tags the caller offers") ;;
+    answers("dispatch:C5", "POST /events/{id}/fail", "on a permanent failure", "dead-letters the dispatch") ;;
+    answers("dispatch:C5", "POST /events/{id}/fail", "on any other failure", "requeues the dispatch with a backoff") ;;
+    dispatchRoutesSaid .
+
+  *** @stmt C9 @5acd3557 a claim requires tags and a whole limit above zero, and answers 204 when it claims nothing
+  *** @stmt C10 @9e290608 a cluster token's claim offers only its cluster's tags, and another tag is left out unrefused
+  *** @stmt C11 @133fdae6 ack and fail answer 204, also for an unknown id and an event already acked, dead or dropped
+  *** @stmt C12 @cf477a17 a fail requires an error and a permanent flag, and the error becomes the event's last error
+  *** @stmt C13 @4ca680f0 a cluster token that acks or fails an event its cluster did not claim last is answered 403
+  op dispatchRoutesSaid : -> Sayings .
+  eq dispatchRoutesSaid =
+    answers("dispatch:C9", "POST /events/claim", "requires", "a list of tags and a whole limit above zero") ;;
+    answers("dispatch:C9", "POST /events/claim", "upper bound of the limit", "none") ;;
+    answers("dispatch:C9", "POST /events/claim", "status when it claims nothing", "204") ;;
+    answersTo("dispatch:C10", callerNamed(Caller.cluster), "POST /events/claim", "access",
+      accessNamed(Access.own)) ;;
+    answersTo("dispatch:C10", callerNamed(Caller.cluster), "POST /events/claim", "tags it offers",
+      "those it names among the tags of its cluster and cluster:<id>") ;;
+    answersTo("dispatch:C10", callerNamed(Caller.cluster), "POST /events/claim", "status when it names another tag",
+      "not refused") ;;
+    answers("dispatch:C11", "POST /events/{id}/ack", "status", "204") ;;
+    answers("dispatch:C11", "POST /events/{id}/ack", "status for an id the floor does not have", "204") ;;
+    answers("dispatch:C11", "POST /events/{id}/fail", "status", "204") ;;
+    answers("dispatch:C11", "POST /events/{id}/fail", "status for an id the floor does not have", "204") ;;
+    answers("dispatch:C12", "POST /events/{id}/fail", "requires", "an error text and a permanent flag") ;;
+    answers("dispatch:C12", "POST /events/{id}/fail", "last error of the event", "the error of the fail") ;;
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/ack", "access",
+      accessNamed(Access.own)) ;;
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/fail", "access",
+      accessNamed(Access.own)) ;;
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/ack",
+      "status for an event its cluster was not the last to claim", "403") ;;
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/fail",
+      "status for an event its cluster was not the last to claim", "403") .
+
+  *** @stmt C6 @bf71500c a failed launch is failed back and counted, and after 8 attempts the dispatch is dead
+  crl [dispatch-launch-fails-back] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { failedBack(VISIT, SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  ceq holds("dispatch:C6", visitDispatch(VISIT, queuedAfter(COUNT)) SOUP) = false if COUNT >= launchAttemptLimit .
+  eq holds("dispatch:C6", visitDispatch(VISIT, DispatchStanding.dead) dispatchClaim(VISIT, WORKER) SOUP) = false .
+  eq holds("dispatch:C6", SOUP) = true [owise] .
+
+  *** @stmt C7 @24719f20 a worker refused the brief of a visit that is done, ended or unknown launches nothing and acks
+  crl [dispatch-acked-for-ended-visit] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
+    if not briefAnswered(VISIT, SOUP) .
+
+  *** @stmt C8 @f2f65ec2 a cluster agent in Kubernetes told to stop finishes what it holds and claims nothing more
+  crl [dispatch-cluster-agent-stops] : { dispatchWorker(WORKER) SOUP } => { stoppedWorker(WORKER) SOUP }
+    if not servesStation(WORKER) /\ WORKER =/= DispatchWorker.localAgents .
+
+  eq say(dispatchWorker(WORKER)) = "" .
+  eq say(staleClaim(VISIT)) = "The claim on the dispatch of " + visitCalled(VISIT) + " is five minutes old." .
+  eq say(failedLaunches(VISIT, COUNT)) =
+    string(COUNT, 10) + " launches of " + visitCalled(VISIT) + " have failed." .
+  eq say(stoppedWorker(WORKER)) = "Told to stop: " + workerCalled(WORKER) + "." .
+  eq act('dispatch-worker-claims) = "A worker that offers the dispatch's tags claims it." .
+  eq act('dispatch-claim-grows-stale) = "Five minutes pass, and the worker has neither acked nor failed the dispatch." .
+  eq act('dispatch-stale-claim-is-taken) = "Another worker that offers the tags claims the stale dispatch." .
+  eq act('dispatch-fails-for-good) = "The worker fails the dispatch as permanent, and it is dead-lettered." .
+  eq act('dispatch-launch-fails-back) = "The launch fails, and the worker fails the dispatch back to the queue." .
+  eq act('dispatch-acked-for-ended-visit) = "The worker is refused the brief, launches nothing and acks the dispatch." .
+  eq act('dispatch-cluster-agent-stops) = "A cluster agent is told to stop." .
+  eq claim("dispatch:C1") = "a worker holds only a dispatch whose every tag it offers." .
+  eq claim("dispatch:C2") = "no dispatch is held by two workers at once." .
+  eq claim("dispatch:C4") = "an acked dispatch is held by no worker." .
+  eq claim("dispatch:C6") = "a dispatch is dead after its last attempt, and nobody holds a dead dispatch." .
+endm

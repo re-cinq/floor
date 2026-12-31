@@ -1,0 +1,27 @@
+*** The words the specs of Floor share about blobs: the hash that names stored bytes, a blob the store holds, and
+*** the kind of an item of the bag. It names things and states nothing.
+fmod FLOOR-BLOBS is
+  protecting FLOOR-WORDS .
+
+  sorts BlobHash ItemKind .
+
+  *** BlobHash is the name of a blob, the sha256 of its bytes: a spec declares the hashes it speaks of
+  *** the kind of an item of the bag: a text, a file kept as a blob, or a branch of a repository
+  ops ItemKind.value ItemKind.file ItemKind.git : -> ItemKind [ctor] .
+
+  *** the store holds a blob under that hash
+  op blobStored : BlobHash -> Fact [ctor] .
+
+  vars HASH : BlobHash .
+  vars KIND : ItemKind .
+
+  op called : BlobHash -> String .
+  eq called(HASH) = "a blob" [owise] .
+  op described : ItemKind -> String .
+  eq described(ItemKind.value) = "a value" .
+  eq described(ItemKind.file) = "a file" .
+  eq described(ItemKind.git) = "a git item" .
+  eq described(KIND) = "an item" [owise] .
+
+  eq say(blobStored(HASH)) = "The store holds " + called(HASH) + "." .
+endfm

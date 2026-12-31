@@ -1,0 +1,75 @@
+*** The gateway token the floor signs for a service outside it, the key set, and where a cluster keeps its tokens.
+*** @spec security spec.md#Gateway+tokens,Tokens+on
+mod SECURITY-GATEWAY-TOKENS is
+  including SECURITY-VISIT-TOKENS-RULES .
+
+  *** the gateway token signed for a visit and the server its agent definition names
+  op gatewayToken : Visit TokenStanding -> Fact [ctor] .
+  *** the floor holds a signing key
+  op signingKey : -> Fact [ctor] .
+
+  vars STATION : Station .
+  vars VISIT : Visit .
+  vars STANDING : TokenStanding .
+  vars SOUP : Soup .
+
+  *** the world: only the agent of the first station has a server that asks for a gateway token
+  op asksGatewayToken : Station -> Bool .
+  eq asksGatewayToken(Station.first) = true .
+  eq asksGatewayToken(STATION) = false [owise] .
+
+  op gatewaySigned : Visit Soup -> Bool .
+  eq gatewaySigned(VISIT, gatewayToken(VISIT, STANDING) SOUP) = true .
+  eq gatewaySigned(VISIT, SOUP) = false [owise] .
+
+  *** @stmt T1 @ea76430e the floor signs one gateway token for a visit and a server that asks, and puts it in the brief
+  ceq briefCarries(VISIT) = visitToken(VISIT, TokenStanding.good) gatewayToken(VISIT, TokenStanding.good)
+    if asksGatewayToken(stationOf(VISIT)) .
+  ceq holds("security:T1", visitToken(VISIT, STANDING) SOUP) = false
+    if asksGatewayToken(stationOf(VISIT)) /\ not gatewaySigned(VISIT, SOUP) .
+  ceq holds("security:T1", gatewayToken(VISIT, STANDING) SOUP) = false if not asksGatewayToken(stationOf(VISIT)) .
+  eq holds("security:T1", SOUP) = true [owise] .
+
+  *** @stmt T2 @35901c53 a gateway token expires at the deadline of the moment of the brief; a later brief signs anew
+  eq afterDeadline(VISIT, gatewayToken(VISIT, TokenStanding.good) SOUP) =
+    gatewayToken(VISIT, TokenStanding.expired) SOUP .
+  eq briefForgets(VISIT, gatewayToken(VISIT, STANDING) SOUP) = SOUP .
+  eq holds("security:T2", gatewayToken(VISIT, TokenStanding.good) visitToken(VISIT, TokenStanding.expired) SOUP) =
+    false .
+  eq holds("security:T2", SOUP) = true [owise] .
+
+  *** @stmt T3 @527d3f18 the brief is refused with 409 rather than sign a token too long-lived, late, repo-less, keyless
+  ceq tokenBriefAnswered(VISIT, SOUP) = false if asksGatewayToken(stationOf(VISIT)) /\ not has(signingKey, SOUP) .
+  ceq holds("security:T3", gatewayToken(VISIT, STANDING) SOUP) = false if not has(signingKey, SOUP) .
+  eq holds("security:T3", SOUP) = true [owise] .
+  *** @stmt T4 @1b1991c1 a gateway token is an EdDSA JWT that claims issuer, audience, visit, run, repository and scopes
+  *** @stmt T5 @2e8022d5 the key set lists the signing key first, then the retired ones, public members only
+  op securityGatewaySaid : -> Sayings .
+  eq securityGatewaySaid =
+    answers("security:T3", "GET /station-runs/{id}/brief",
+      "status when a gateway token would live more than 24 hours", "409") ;;
+    answers("security:T3", "GET /station-runs/{id}/brief",
+      "status when a gateway token is asked for a visit whose deadline has passed", "409") ;;
+    answers("security:T3", "GET /station-runs/{id}/brief",
+      "status when a gateway token is asked for a run that names no repository", "409") ;;
+    answers("security:T3", "GET /station-runs/{id}/brief",
+      "status when a gateway token is asked for a repository that is not host/owner/name", "409") ;;
+    answers("security:T3", "GET /station-runs/{id}/brief",
+      "status when a gateway token is asked of a floor with no signing key", "409") ;;
+    answers("security:T4", "GET /station-runs/{id}/brief", "a gateway token it carries",
+      "an EdDSA JWT with issuer, audience, visit, run, repository in lower case, scopes, issued and expiry") ;;
+    answers("security:T5", "GET /.well-known/jwks.json", "lists",
+      "the signing key, then the retired keys, each once, public members only") ;;
+    answers("security:T5", "GET /.well-known/jwks.json", "how long a reader may keep the answer", "five minutes") .
+
+  *** @skip @fb9865de a Secret of a cluster is outside what the model walks
+  *** @skip @23106e52 an Agent resource of a cluster is outside what the model walks
+  *** @skip @b7a42d0d what a cluster agent refuses to launch is outside what the model walks
+
+  eq say(gatewayToken(VISIT, TokenStanding.good)) = "The floor signed a gateway token for a visit." .
+  eq say(gatewayToken(VISIT, TokenStanding.expired)) = "The gateway token of a visit expired." .
+  eq say(signingKey) = "The floor holds a signing key." .
+  eq claim("security:T1") = "a visit is briefed with a gateway token exactly when a server of its agent asks for one." .
+  eq claim("security:T2") = "a gateway token does not outlive the token of its visit." .
+  eq claim("security:T3") = "the floor signs no gateway token without a signing key." .
+endm

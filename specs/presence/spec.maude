@@ -1,0 +1,8 @@
+*** Presence as a whole: the clusters the floor knows, and what holds when two things happen to one run at once.
+*** @spec presence spec.md
+mod PRESENCE is
+  including PRESENCE-CLUSTERS .
+  including PRESENCE-CLAIMS .
+  including PRESENCE-CONCURRENCY .
+  including PRESENCE-CONCURRENCY-RULES .
+endm

@@ -1,0 +1,71 @@
+*** Pausing a cluster: what a pause does to a registration, to a claim and to the abort of a visit.
+*** @spec distribution spec.md#Pausing
+mod DISTRIBUTION-PAUSING is
+  including DISTRIBUTION-CLUSTERS .
+  including PROMISE .
+
+  *** bookkeeping: a pause and a putting back that a caller may still ask for
+  ops clusterPauseAsked clusterResumeAsked : Cluster -> Fact [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars DEFINITION : AgentDefinition .
+  vars SEEN : Seen .
+  vars VERSION : Nat .
+  vars VISIT : Visit .
+  vars SOUP : Soup .
+
+  *** @stmt P1 @575bc424 paused true takes a cluster out of rotation, and paused false puts it back
+  rl [distribution-cluster-is-paused] : { clusterPauseAsked(CLUSTER) cluster(CLUSTER, SEEN) SOUP } =>
+    { clusterPaused(CLUSTER) cluster(CLUSTER, SEEN) SOUP } .
+  rl [distribution-cluster-is-put-back] : { clusterResumeAsked(CLUSTER) clusterPaused(CLUSTER) SOUP } => { SOUP } .
+
+  *** @stmt P2 @84187b08 a paused cluster still registers
+  eq scenario("distribution:P2") =
+    clusterRegisters(Cluster.internal, 1, clusterPaused(Cluster.internal) cluster(Cluster.internal, Seen.never)) ==
+    clusterPaused(Cluster.internal) cluster(Cluster.internal, seenAt(1)) .
+
+  *** @stmt P3 @e566166c the claim of a paused cluster answers 204 and claims nothing, and what it claimed stays claimed
+  op clusterClaimed : Cluster Soup -> Soup .
+  eq clusterClaimed(CLUSTER, SOUP) =
+    if has(clusterPaused(CLUSTER), SOUP) then SOUP else changesHanded(CLUSTER, SOUP) fi .
+  op changesHanded : Cluster Soup -> Soup .
+  eq changesHanded(CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP) =
+    definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.claimed) changesHanded(CLUSTER, SOUP) .
+  eq changesHanded(CLUSTER, SOUP) = SOUP [owise] .
+  eq scenario("distribution:P3") =
+    clusterClaimed(Cluster.internal, clusterPaused(Cluster.internal)
+      definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued)
+      definitionChange(AgentDefinition.shared, Cluster.internal, 2, DispatchStanding.claimed)) ==
+    clusterPaused(Cluster.internal)
+    definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued)
+    definitionChange(AgentDefinition.shared, Cluster.internal, 2, DispatchStanding.claimed) .
+  op distributionPausedSaid : Soup -> Sayings .
+  eq distributionPausedSaid(clusterPaused(CLUSTER) SOUP) = distributionNamedSaid ;;
+    answersTo("distribution:P2", "a paused cluster", "PUT /clusters/{id}", "registers", "yes") ;;
+    answersTo("distribution:P3", "a paused cluster", "POST /events/claim", "returns", "nothing") ;;
+    answersTo("distribution:P3", "a paused cluster", "POST /events/claim", "status", "204") .
+  eq distributionPausedSaid(SOUP) = distributionNamedSaid [owise] .
+
+  *** @stmt P4 @2b8bf16c a service-token claim names its cluster in x-floor-cluster; one that names none is not held
+  op distributionNamedSaid : -> Sayings .
+  eq distributionNamedSaid =
+    answersTo("distribution:P4", callerNamed(Caller.service), "POST /events/claim",
+      "answer when a cluster named in x-floor-cluster is paused", "nothing") ;;
+    answersTo("distribution:P4", callerNamed(Caller.service), "POST /events/claim",
+      "held back by a pause when it names no cluster", "never") .
+
+  *** @stmt P5 @3da4b898 a pod whose run was cancelled is stopped, also while its cluster is paused
+  crl [distribution-agent-claims-abort] : { visitAbort(VISIT) agentResource(VISIT) SOUP } => { SOUP }
+    if not has(clusterPaused(deskCluster), SOUP) .
+  eq promise("distribution:P5") = [] (there(visitAbort(deskVisit)) -> <> ~ there(agentResource(deskVisit))) .
+
+  eq say(clusterPauseAsked(CLUSTER)) = "" .
+  eq say(clusterResumeAsked(CLUSTER)) = "" .
+  eq unsay(clusterPaused(CLUSTER), SOUP) = "Back in rotation: " + called(CLUSTER) + "." .
+  eq unsay(agentResource(VISIT), SOUP) = "The pod of " + visitCalled(VISIT) + " is stopped." .
+  eq act('distribution-cluster-is-paused) = "A service pauses a cluster." .
+  eq act('distribution-cluster-is-put-back) = "A service puts a paused cluster back." .
+  eq act('distribution-agent-claims-abort) =
+    "The agent of the cluster claims the abort of the visit and stops its pod." .
+  eq claim("distribution:P5") = "a pod whose run was cancelled is stopped." .
+endm

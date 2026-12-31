@@ -1,0 +1,126 @@
+*** What each placeholder of an agent's prompt is replaced with: needs, paths, the visit's own names and failures.
+*** @spec placeholders spec.md#What+a+prompt+placeholder
+mod PLACEHOLDERS-REPLACING is
+  including PLACEHOLDERS-FILLING .
+
+  *** a value need, the path of a file or git need, the path of a produce, the three names of the visit, the
+  *** failures of earlier visits, and the entry of a fan-out
+  ops PromptName.valueNeed PromptName.needPath PromptName.producePath PromptName.runId PromptName.lineId
+    PromptName.nodeId PromptName.previousFailures PromptName.item : -> PromptName [ctor] .
+  *** a name that both a value need and a path have; the path of a need under the name the station gives it, and
+  *** under the name the bag holds its item by; an argument of the line the station lists as a need, and one it
+  *** does not list; the two names the floor keeps for the credential helper of a clone
+  ops PromptName.valueAndPath PromptName.stationNamePath PromptName.bagNamePath PromptName.listedArgument
+    PromptName.unlistedArgument PromptName.gitCredential PromptName.gitCredentialUrl : -> PromptName [ctor] .
+  *** run_id where the station has a value need of that name; the path of a need whose path leads out of
+  *** /workspace; and the path of a file need that declares no path
+  ops PromptName.runIdNeed PromptName.outsidePath PromptName.unpathedNeedPath : -> PromptName [ctor] .
+
+  *** the text of a value need, a full path under /workspace, the error of the last failed visit, the entry a
+  *** branch runs for, and what the credential helper of a clone is given
+  ops PromptText.needText PromptText.workspacePath PromptText.lastError PromptText.branchEntry
+    PromptText.credentialHelper : -> PromptText [ctor] .
+  *** the run, the line and the node of a visit, and the errors of that many failed visits, newest first
+  op runText : Run -> PromptText [ctor] .
+  op lineText : Line -> PromptText [ctor] .
+  op nodeText : Station -> PromptText [ctor] .
+  op failuresText : Nat -> PromptText [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND BRANCH COUNT : Nat .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  *** the station has a git need: the first station of the sample line is taken to clone a repository
+  op promptGitNeed : Station -> Bool .
+  eq promptGitNeed(Station.first) = true .
+  eq promptGitNeed(STATION) = false [owise] .
+
+  *** @stmt P1 @eca72061 the name of a value need is replaced with the text of that need
+  eq promptHolds(PromptName.valueNeed, CALL, SOUP) = PromptText.needText .
+
+  *** @stmt P2 @86df6ae7 the name of a file or git need with _path is replaced with its full path under /workspace
+  eq promptHolds(PromptName.needPath, CALL, SOUP) = PromptText.workspacePath .
+
+  *** @stmt P3 @54d697fb the name of a produce that has a path, with _path, is replaced with its full path
+  eq promptHolds(PromptName.producePath, CALL, SOUP) = PromptText.workspacePath .
+
+  *** @stmt P4 @e4b45305 run_id, line_id and node_id are replaced with the run, its line and the node of the visit
+  eq promptHolds(PromptName.runId, CALL, SOUP) = runText(runOf(CALL)) .
+  eq promptHolds(PromptName.lineId, CALL, SOUP) = lineText(lineOf(runOf(CALL), SOUP)) .
+  eq promptHolds(PromptName.nodeId, CALL, SOUP) = nodeText(stationOf(CALL)) .
+  eq scenario("placeholders:P4") =
+    promptHolds(PromptName.lineId, stationRun(Run.one, Station.first, 1), run(Run.one, Line.sample, RunState.open))
+      == lineText(Line.sample) and
+    promptHolds(PromptName.nodeId, stationRun(Run.one, Station.first, 1), none) == nodeText(Station.first) .
+
+  *** @stmt P5 @2838df1c previous_error is replaced with the error of the last failed visit at the same node
+  eq promptHolds(PromptName.previousError, CALL, promptFilled(CALL, s COUNT) SOUP) = PromptText.lastError .
+  ceq holds("placeholders:P5", promptFilled(CALL, s COUNT) SOUP) = false
+    if failuresAt(runOf(CALL), stationOf(CALL), SOUP) == 0 .
+  eq holds("placeholders:P5", SOUP) = true [owise] .
+
+  *** @stmt P6 @5a3cded6 previous_failures is replaced with the errors of up to three failed visits, newest first
+  eq promptHolds(PromptName.previousFailures, CALL, promptFilled(CALL, s COUNT) SOUP) =
+    failuresText(min(s COUNT, 3)) .
+  eq scenario("placeholders:P6") =
+    promptHolds(PromptName.previousFailures, stationRun(Run.one, Station.first, 6),
+      promptFilled(stationRun(Run.one, Station.first, 6), 5)) == failuresText(3) and
+    promptHolds(PromptName.previousFailures, stationRun(Run.one, Station.first, 2),
+      promptFilled(stationRun(Run.one, Station.first, 2), 1)) == failuresText(1) .
+
+  *** @stmt P7 @250bb23d in the body of a fan-out, item is replaced with the entry the branch of the visit runs for
+  eq promptHolds(PromptName.item, branchRun(RUN, STATION, ROUND, BRANCH), SOUP) = PromptText.branchEntry .
+
+  *** @stmt P8 @6dbffdc1 when a value need and a path have the same name, the value need replaces the placeholder
+  eq promptHolds(PromptName.valueAndPath, CALL, SOUP) = PromptText.needText .
+
+  *** @stmt P9 @b34b4223 a placeholder names a need by the name the station gives it, not by the name in the bag
+  eq promptHolds(PromptName.stationNamePath, CALL, SOUP) = PromptText.workspacePath .
+  eq scenario("placeholders:P9") =
+    promptHolds(PromptName.stationNamePath, stationRun(Run.one, Station.first, 1), none)
+      == PromptText.workspacePath and
+    promptHolds(PromptName.bagNamePath, stationRun(Run.one, Station.first, 1), none) == PromptText.asWritten .
+
+  *** @stmt P10 @f5adb872 an argument of the line is filled in a prompt only when the station lists it as a need
+  eq promptHolds(PromptName.listedArgument, CALL, SOUP) = PromptText.needText .
+  eq scenario("placeholders:P10") =
+    promptHolds(PromptName.listedArgument, stationRun(Run.one, Station.first, 1), none) == PromptText.needText and
+    promptHolds(PromptName.unlistedArgument, stationRun(Run.one, Station.first, 1), none) == PromptText.asWritten .
+
+  *** @stmt P11 @9e39e211 a visit with a git need is given git_credential and git_credential_url, the floor's own names
+  ceq promptHolds(PromptName.gitCredential, CALL, SOUP) = PromptText.credentialHelper
+    if promptGitNeed(stationOf(CALL)) .
+  ceq promptHolds(PromptName.gitCredentialUrl, CALL, SOUP) = PromptText.credentialHelper
+    if promptGitNeed(stationOf(CALL)) .
+  eq scenario("placeholders:P11") =
+    promptHolds(PromptName.gitCredential, stationRun(Run.one, Station.first, 1), none)
+      == PromptText.credentialHelper and
+    promptHolds(PromptName.gitCredentialUrl, stationRun(Run.one, Station.second, 1), none) == PromptText.asWritten .
+
+  *** @stmt P12 @56a2020e run_id, line_id and node_id give way to a value need of the same name
+  eq promptHolds(PromptName.runIdNeed, CALL, SOUP) = PromptText.needText .
+
+  *** @stmt P13 @94d6c1a5 no path is given for one that leads out of /workspace, and a need with no path is at its name
+  eq promptHolds(PromptName.unpathedNeedPath, CALL, SOUP) = PromptText.workspacePath .
+  eq scenario("placeholders:P13") =
+    promptHolds(PromptName.outsidePath, stationRun(Run.one, Station.first, 1), none) == PromptText.asWritten and
+    promptHolds(PromptName.unpathedNeedPath, stationRun(Run.one, Station.first, 1), none)
+      == PromptText.workspacePath .
+
+  *** @stmt P14 @01e6d7a2 previous_failures leaves out a failed visit with no error before it takes the newest three
+  op placeholdersFailuresSaid : -> Sayings .
+  eq placeholdersFailuresSaid = says("placeholders:P14", "failed visit that recorded no error", "in previous_failures",
+    "left out before the newest three are taken") .
+
+  *** @stmt P15 @aff432aa the failures are those of every failed visit of the node in the run, for an agent's visit only
+  eq scenario("placeholders:P15") =
+    failuresAt(Run.one, Station.first, visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
+      visit(stationRun(Run.one, Station.first, 2), VisitState.failed)
+      openedByHand(stationRun(Run.one, Station.first, 3)) visit(stationRun(Run.one, Station.first, 3), VisitState.open))
+      == 2 and
+    not holds("placeholders:F1", promptFilled(stationRun(Run.one, Station.second, 1), 1)) .
+
+  eq claim("placeholders:P5") = "a prompt that tells of an earlier failure belongs to a node with a failed visit." .
+endm

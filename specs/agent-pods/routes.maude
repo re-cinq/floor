@@ -1,0 +1,12 @@
+*** What the routes of a conversation and of a visit answer.
+*** @spec agent-pods spec.md#What+the+visit
+mod AGENT-PODS-ROUTES is
+  including AGENT-PODS-CONVERSATIONS .
+
+  *** @stmt R2 @9d9c8781 each listed visit carries the cost its latest llm_call states, or null
+  op agentPodsRoutesSaid : -> Sayings .
+  eq agentPodsRoutesSaid =
+    answers("agent-pods:R2", "GET /station-runs", "cost of a visit",
+      "what its latest llm_call record states") ;;
+    answers("agent-pods:R2", "GET /station-runs", "cost of a visit nothing was counted for", "null") .
+endm

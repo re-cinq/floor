@@ -1,0 +1,28 @@
+*** The words the specs of Floor share about the records of a visit: what is appended to a visit while it runs.
+*** It names things and states nothing.
+fmod FLOOR-RECORDS is
+  protecting FLOOR-WORDS .
+
+  *** the kind of a record: a log line, a turn of the conversation, a model call with its cost, an item produced,
+  *** the note of where a conversation was saved, a fallback
+  sort RecordType .
+  ops RecordType.log RecordType.turn RecordType.llmCall RecordType.produced RecordType.session RecordType.fallback :
+    -> RecordType [ctor] .
+
+  *** a record of that kind appended to a visit
+  op recordOf : Visit RecordType -> Fact [ctor] .
+
+  vars CALL : Visit .
+  vars TYPE : RecordType .
+
+  op described : RecordType -> String .
+  eq described(RecordType.log) = "A log record" .
+  eq described(RecordType.turn) = "A turn record" .
+  eq described(RecordType.llmCall) = "An llm_call record" .
+  eq described(RecordType.produced) = "A produced record" .
+  eq described(RecordType.session) = "A session record" .
+  eq described(RecordType.fallback) = "A fallback record" .
+  eq described(TYPE) = "A record" [owise] .
+
+  eq say(recordOf(CALL, TYPE)) = described(TYPE) + " is appended to " + visitCalled(CALL) + "." .
+endfm

@@ -1,0 +1,7 @@
+*** Human steps as a whole: waiting for a person, an event that answers, a start by hand, what a person restarts.
+*** @spec human-steps spec.md
+mod HUMAN-STEPS is
+  including HUMAN-STEPS-WAITING .
+  including HUMAN-STEPS-EVENTS .
+  including HUMAN-STEPS-STARTS .
+endm

@@ -1,0 +1,84 @@
+*** A report posted as an event, and the visit that an event names.
+*** @spec events spec.md#Reports+posted,The+visit
+mod EVENTS-REPORTS is
+  including EVENTS-POSTING .
+
+  *** bookkeeping: a station_run.reported for that visit still to be posted, and one the route refused
+  op reportPostLeft : Visit -> Fact [ctor] .
+  op reportPostRefused : Visit -> Fact [ctor] .
+  *** a station_run.reported for that visit was answered 201 with another event, which held its dedupe key
+  op reportAnsweredUnqueued : Visit -> Fact [ctor] .
+
+  vars STANDING : EventStanding .
+  vars HELD : DispatchStanding .
+  vars CALL : Visit .
+  vars CLOSED : VisitState .
+  vars SOUP : Soup .
+
+  *** @stmt R1 @886cde55 a station_run.reported is checked at once, and one that is refused queues nothing
+  rl [events-report-is-posted] : { reportPostLeft(CALL) SOUP } =>
+    { if visitExists(CALL, SOUP) then eventEnqueued(reportOn(CALL), SOUP) else reportPostRefused(CALL) SOUP fi } .
+  ceq holds("events:R1", reportPostRefused(CALL) SOUP) = false if eventQueued(reportOn(CALL), SOUP) .
+  eq holds("events:R1", SOUP) = true [owise] .
+
+  *** @stmt R4 @54e457ac a payload is a report when it names its visit by a UUID, has an outcome and produced text
+  *** @stmt R5 @aa752d18 a posted report belongs to the run of the visit it names
+  *** @stmt R6 @db37a0b6 POST /events answers 201 for a report on a reported visit and on a visit of an ended run
+  *** @stmt R7 @6851476a POST /events answers 500 for a report on a visit whose station or line version is gone
+  *** @stmt R2 @db12f9a5 POST /events answers 404 for a report on a visit the floor does not have
+  *** @stmt R3 @41272593 POST /events answers 400 for a report that is none, or that its run, node or station refuses
+  op eventsReportSaid : -> Sayings .
+  eq eventsReportSaid =
+    answers("events:R2", "POST /events", "status for a report on a visit the floor does not have", "404") ;;
+    answers("events:R3", "POST /events", "status for a report whose payload is not a report", "400") ;;
+    answers("events:R3", "POST /events", "status for a report whose runId is another run's", "400") ;;
+    answers("events:R3", "POST /events", "status for a report on a node not in the line or a marker", "400") ;;
+    answers("events:R3", "POST /events", "status for a report with an undeclared outcome or produced name", "400") ;;
+    answers("events:R4", "POST /events", "status for a report whose visit id is no UUID", "400") ;;
+    answers("events:R4", "POST /events", "status for a report with an empty outcome", "400") ;;
+    answers("events:R4", "POST /events", "status for a report with a produced item that is not text", "400") ;;
+    answers("events:R5", "POST /events", "runId of a posted report", "the run of the visit it names") ;;
+    answers("events:R6", "POST /events", "status for a report on a visit that has already reported", "201") ;;
+    answers("events:R6", "POST /events", "status for a report on a visit whose run has ended", "201") ;;
+    answers("events:R7", "POST /events", "status for a report on a visit whose station version is gone", "500") .
+
+  *** @stmt R8 @d47aa6cb a station_run.reported that POST /events accepts is queued, whatever dedupe key it carries
+  *** what the route does: a post under a key another event holds is answered 201 with that event and queues nothing
+  crl [events-report-is-posted-under-held-key] :
+    { reportPostLeft(CALL) queuedEvent(QueuedEvent.outside, STANDING) SOUP } =>
+    { reportAnsweredUnqueued(CALL) queuedEvent(QueuedEvent.outside, STANDING) SOUP } if visitExists(CALL, SOUP) .
+  ceq holds("events:R8", reportAnsweredUnqueued(CALL) SOUP) = false if not eventQueued(reportOn(CALL), SOUP) .
+  eq holds("events:R8", SOUP) = true [owise] .
+
+  *** @stmt V1 @f6445569 station_run.dispatch, station_run.abort and station_run.reported name the visit they are about
+  ceq holds("events:V1", visitDispatch(CALL, HELD) SOUP) = false if not visitExists(CALL, SOUP) .
+  ceq holds("events:V1", visitAbort(CALL) SOUP) = false if not visitExists(CALL, SOUP) .
+  ceq holds("events:V1", queuedEvent(reportOn(CALL), STANDING) SOUP) = false if not visitExists(CALL, SOUP) .
+  eq holds("events:V1", SOUP) = true [owise] .
+
+  *** a report was written on the visit: it is over, and the store did not close it as cancelled
+  op reportedVisit : Visit Soup -> Bool .
+  eq reportedVisit(CALL, visit(CALL, CLOSED) SOUP) = visitOver(CLOSED) and CLOSED =/= VisitState.cancelled .
+  eq reportedVisit(CALL, SOUP) = false [owise] .
+
+  *** @stmt V2 @680d8528 every event a visit's report enqueues names that visit as its cause
+  crl [events-report-enqueues-follow-up] : { visit(CALL, CLOSED) SOUP } =>
+    { visit(CALL, CLOSED) eventEnqueued(causedByVisit(CALL), SOUP) }
+    if visitOver(CLOSED) /\ CLOSED =/= VisitState.cancelled /\ not eventQueued(causedByVisit(CALL), SOUP) .
+  ceq holds("events:V2", queuedEvent(causedByVisit(CALL), STANDING) SOUP) = false
+    if not reportedVisit(CALL, SOUP) .
+  eq holds("events:V2", SOUP) = true [owise] .
+
+  eq say(reportPostLeft(CALL)) = "" .
+  eq say(reportAnsweredUnqueued(CALL)) = "The route answers 201 for a station_run.reported for " +
+    visitCalled(CALL) + " with the event that holds its dedupe key, and queues nothing." .
+  eq act('events-report-is-posted-under-held-key) =
+    "A station_run.reported is posted with a dedupe key that another event holds." .
+  eq claim("events:R8") = "a station_run.reported that the route accepted is in the queue." .
+  eq say(reportPostRefused(CALL)) = "The route refuses a station_run.reported for " + visitCalled(CALL) + "." .
+  eq act('events-report-is-posted) = "A station_run.reported is posted for a visit." .
+  eq act('events-report-enqueues-follow-up) = "The report of a visit enqueues an event." .
+  eq claim("events:R1") = "a refused station_run.reported is not in the queue." .
+  eq claim("events:V1") = "a dispatch, an abort and a posted report name a visit the floor has." .
+  eq claim("events:V2") = "an event a report enqueued names a visit that has a report." .
+endm

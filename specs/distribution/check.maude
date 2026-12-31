@@ -1,0 +1,64 @@
+*** What the check of the distribution spec runs: the kernel, the shared words, the parts, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../presence/clusters.maude
+load ../security/callers.maude
+load clusters.maude
+load registering.maude
+load tokens.maude
+load tokens.rules.maude
+load pausing.maude
+load distributing.maude
+load holdings.maude
+load recipes.maude
+load spec.maude
+
+mod DISTRIBUTION-CHECK is
+  including DISTRIBUTION .
+  including SECURITY-CALLERS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "distribution" .
+  eq horizon = 1 .
+  *** a cluster nobody created yet and a cluster on the service token, with the mints and the removal to come
+  eq start("tokens") = now(0) clusterToCreate(Cluster.internal) cluster(Cluster.satellite, Seen.never)
+    tokenMintAsked(Cluster.internal, TokenMint.keepPrevious) tokenMintAsked(Cluster.internal, TokenMint.keepPrevious)
+    tokenMintAsked(Cluster.satellite, TokenMint.keepPrevious)
+    tokenMintAsked(Cluster.satellite, TokenMint.revokePrevious) clusterRemovalAsked(Cluster.internal) .
+  *** a cluster that holds version 1 and a cluster never seen, with a put, a pause and a removal to come
+  eq start("definitions") = now(0) cluster(Cluster.internal, seenAt(0)) cluster(Cluster.satellite, Seen.never)
+    definitionLatest(AgentDefinition.shared, 1) clusterHolds(Cluster.internal, AgentDefinition.shared, 1)
+    distributionPutAsked(AgentDefinition.shared) clusterPauseAsked(Cluster.internal)
+    clusterResumeAsked(Cluster.internal) clusterRemovalAsked(Cluster.satellite) .
+  *** the local agents, which register as a cluster of their own
+  eq start("local agents") = now(0) cluster(Cluster.satellite, Seen.never) localAgents(Cluster.satellite)
+    definitionLatest(AgentDefinition.shared, 1) .
+  *** a cluster nobody created, whose agent registers it with the service token
+  eq start("unknown cluster") = now(0) clusterToCreate(Cluster.satellite) definitionLatest(AgentDefinition.shared, 1) .
+  *** two clusters that hold version 1, one of which reports a body the floor holds no version of
+  eq start("reported holding") = cluster(Cluster.internal, seenAt(0)) cluster(Cluster.satellite, seenAt(0))
+    definitionLatest(AgentDefinition.shared, 1) clusterHolds(Cluster.internal, AgentDefinition.shared, 1)
+    clusterHolds(Cluster.satellite, AgentDefinition.shared, 1) unknownBodyReportLeft(Cluster.satellite) .
+  *** an event of an agent definition the floor no longer has
+  eq start("gone definition") = cluster(Cluster.internal, seenAt(0))
+    definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued) .
+  *** a visit whose dispatch waits for a cluster on the service token, and for a cluster on a token of its own
+  eq start("dispatch on the service token") = cluster(Cluster.internal, seenAt(0))
+    visitDispatch(deskVisit, DispatchStanding.queued) .
+  eq start("dispatch on a cluster token") = cluster(Cluster.internal, seenAt(0)) clusterToken(Cluster.internal, 1)
+    visitDispatch(deskVisit, DispatchStanding.queued) .
+  *** a visit whose run was cancelled while its pod runs, on a cluster that a service may pause
+  eq start("abort and a pause") = cluster(Cluster.internal, seenAt(0)) clusterPauseAsked(Cluster.internal)
+    agentResource(deskVisit) visitAbort(deskVisit) .
+  *** one cluster whose agent has visits to launch: two that run the same settings, one of another repository, two
+  *** of a definition that asks for a gateway token, a recipe to push and an Agent whose abort was lost
+  eq start("recipes") = recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.none), 1)
+    recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.none), 2)
+    recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.shop), 3)
+    recipePushLeft(Cluster.internal, recipeSettings(1, FloorRepo.none)) agentAbandoned(2) .
+  eq said(SOUP) = securityCallersSaid ;; distributionClustersSaid(SOUP) ;; distributionRegisterSaid ;;
+    distributionTokensSaid ;; distributionPausedSaid(SOUP) ;; distributionHeldSaid(SOUP) ;;
+    distributionReportedSaid ;; distributionRecipesSaid .
+endm

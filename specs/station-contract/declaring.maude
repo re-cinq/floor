@@ -1,0 +1,100 @@
+*** What a station declares: the outcomes it lists, the enum of a value, and what an item it produces is.
+*** @spec station-contract spec.md#What+a+station+declares
+mod STATION-CONTRACT-DECLARING is
+  including RUNS .
+
+  *** two stations of a service on lines of their own: the inspector lists the outcomes success and cancelled and
+  *** not failed, and the mute station lists no outcome at all
+  ops Station.inspector Station.mute : -> Station [ctor] .
+  *** a line whose one node is the inspector, and a line whose one node is the mute station: success leads to the
+  *** exit, and anything else to the fail node
+  ops Line.strict Line.silent : -> Line [ctor] .
+  *** an outcome that none of these stations lists
+  op VisitState.unlisted : -> VisitState [ctor] .
+  *** bookkeeping: the deadline of a visit passed, and a report with that outcome on that visit was answered 400
+  op deadlinePassed : Visit -> Fact [ctor] .
+  op reportRefused : Visit VisitState -> Fact [ctor] .
+
+  vars STATION : Station .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  eq kindOf(Station.inspector) = StationKind.service .
+  eq kindOf(Station.mute) = StationKind.service .
+  eq entryOf(Line.strict) = Station.inspector .
+  eq entryOf(Line.silent) = Station.mute .
+  eq edgeOn(Line.strict, Station.inspector, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeAlways(Line.strict, Station.inspector) = EdgeEnd.failNode .
+  eq edgeOn(Line.silent, Station.mute, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeAlways(Line.silent, Station.mute) = EdgeEnd.failNode .
+  eq visitOver(VisitState.unlisted) = true .
+  eq described(VisitState.unlisted) = "was closed with an outcome its station does not list" .
+
+  *** @stmt D1 @ff3371c4 a station version declares by name its needs, what it produces and its outcomes
+  op stationTakes : Station VisitState -> Bool .
+  eq stationTakes(Station.inspector, STANDING) =
+    STANDING == VisitState.succeeded or STANDING == VisitState.cancelled .
+  eq stationTakes(Station.mute, STANDING) = false .
+  eq stationTakes(STATION, STANDING) = STANDING == VisitState.succeeded or STANDING == VisitState.failed [owise] .
+
+  op anyReportRefused : Soup -> Bool .
+  eq anyReportRefused(reportRefused(CALL, STANDING) SOUP) = true .
+  eq anyReportRefused(SOUP) = false [owise] .
+
+  *** @stmt D2 @80aaf9d1 a station that declares no outcomes can report success and failed
+  ceq holds("station-contract:D2", reportRefused(CALL, STANDING) SOUP) = false
+    if stationOf(CALL) == Station.mute /\ (STANDING == VisitState.succeeded or STANDING == VisitState.failed) .
+  eq holds("station-contract:D2", SOUP) = true [owise] .
+
+  *** @stmt D3 @1d901675 a report with a value outside the enum of its item is answered 400
+  *** @stmt D6 @e24047f9 a report that produces a name its station does not declare as an output is answered 400
+  *** @stmt D7 @25d5da08 a produced item has the kind its station declares for the name, and is a value with none
+  *** @stmt D8 @8a4d142f a stated value reaches the bag only when declared, and one that is not text fails the visit
+  *** @stmt D9 @0a0cccb7 a produce from output is what the agent said last, and wins over an upload of the same name
+  op stationContractSaid : Soup -> Sayings .
+  eq stationContractSaid(SOUP) =
+    answers("station-contract:D3", "POST /events", "status when a produced value is outside its enum", "400") ;;
+    answers("station-contract:D6", "POST /events", "status when a produced name is not an output of the station",
+      "400") ;;
+    says("station-contract:D7", "item a visit produced", "kind", "the one its station declares for the name") ;;
+    says("station-contract:D7", "item a visit produced under a name its station does not declare", "kind",
+      "value") ;;
+    says("station-contract:D8", "value an agent states that its station does not declare", "reaches the bag",
+      "no") ;;
+    says("station-contract:D8", "visit of an agent that states a declared value that is not text", "outcome",
+      "failed") ;;
+    says("station-contract:D9", "produce declared from output", "filled with", "everything the agent said last") ;;
+    says("station-contract:D9", "produce declared from output and uploaded under the same name", "filled with",
+      "everything the agent said last") ;;
+    says("station-contract:D9", "file uploaded twice under one name", "filled with", "the later upload") .
+
+  *** @stmt D4 @e2fa4b78 an agent that gives a value outside its enum fails its visit
+  crl [contract-agent-gives-value-outside-enum] : { visit(CALL, VisitState.open) SOUP } =>
+    { reported(CALL, VisitState.failed, visit(CALL, VisitState.open) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ working(runOf(CALL), SOUP) .
+
+  *** @stmt D5 @633eebac a station can report failed whether it lists failed or not
+  eq holds("station-contract:D5", reportRefused(CALL, VisitState.failed) SOUP) = false .
+  eq holds("station-contract:D5", SOUP) = true [owise] .
+
+  *** the visit state is one a station's report left behind
+  op leftByReport : VisitState -> Bool .
+  eq leftByReport(STANDING) = visitOver(STANDING) and STANDING =/= VisitState.cancelled .
+
+  eq called(Station.inspector) = "the inspector" .
+  eq called(Station.mute) = "the station that lists no outcome" .
+  eq called(Line.strict) = "the inspector's line" .
+  eq called(Line.silent) = "the line of the station that lists no outcome" .
+  op outcomeCalled : VisitState -> String .
+  eq outcomeCalled(VisitState.succeeded) = "success" .
+  eq outcomeCalled(VisitState.failed) = "failed" .
+  eq outcomeCalled(VisitState.cancelled) = "cancelled" .
+  eq outcomeCalled(STANDING) = "an outcome no station lists" [owise] .
+  eq say(deadlinePassed(CALL)) = "The deadline of " + visitCalled(CALL) + " passed." .
+  eq say(reportRefused(CALL, STANDING)) = "POST /events answered 400 to a report of " + outcomeCalled(STANDING) +
+    " on " + visitCalled(CALL) + ", and wrote nothing." .
+  eq act('contract-agent-gives-value-outside-enum) = "An agent gives a value outside the enum of its item." .
+  eq claim("station-contract:D2") = "a station that declares no outcomes can report success and failed." .
+  eq claim("station-contract:D5") = "a station can report failed whether it lists failed or not." .
+endm

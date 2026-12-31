@@ -1,0 +1,72 @@
+*** The brief of an agent visit and its pod: what the brief holds, when it is refused, when a launch is undone.
+*** @spec agent-pods spec.md#The+brief,The+pod
+mod AGENT-PODS-POD is
+  including DISPATCH-OUTCOME .
+  including SECURITY-VISIT-TOKENS .
+  including FLOOR-RECORDS .
+
+  *** a station whose visits the floor cannot brief for a reason of its own configuration: a git need with write
+  *** access on a floor that has no git credential provider
+  op briefUngrantable : Station -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STATION : Station .
+  vars SOUP : Soup .
+
+  *** @stmt B1 @2e1ff929 the brief answers the run, line and node, each need, and the resolved settings
+  *** @stmt B4 @d402d41f the brief carries the token, the iteration, the address, the produces and deadlineMinutes
+  *** @stmt B5 @daa2f722 the brief answers 404 for an id that names no visit
+  *** @stmt B6 @ea551cdf a file need is given the URL of its blob, a git need its repository, a ref and its access
+  *** @stmt B7 @6b9b29f5 an optional file or git need the bag does not hold is left out of the brief
+  *** @stmt P2 @cfb1b06b the settings route serves a caller who presents no credential
+  op agentPodsBriefSaid : -> Sayings .
+  eq agentPodsBriefSaid =
+    answers("agent-pods:B1", "GET /station-runs/{id}/brief", "holds",
+      "the run, the line and the node, each need with its kind, path and access, the resolved settings") ;;
+    answers("agent-pods:B4", "GET /station-runs/{id}/brief", "also carries",
+      "the visit token, the iteration, the floor's address, what the station produces and deadlineMinutes") ;;
+    answers("agent-pods:B4", "GET /station-runs/{id}/brief", "deadlineMinutes",
+      "the whole minutes left until the deadline of the visit, at least 1") ;;
+    answers("agent-pods:B5", "GET /station-runs/{id}/brief", "status for an id that names no visit", "404") ;;
+    answers("agent-pods:B6", "GET /station-runs/{id}/brief", "a file need", "the URL of its blob on the floor") ;;
+    answers("agent-pods:B6", "GET /station-runs/{id}/brief", "the ref of a git need",
+      "the commit of the item, else its branch, else HEAD") ;;
+    answers("agent-pods:B6", "GET /station-runs/{id}/brief", "the access of a git need",
+      "read unless the need declares another") ;;
+    answers("agent-pods:B7", "GET /station-runs/{id}/brief", "an optional file or git need the bag does not hold",
+      "left out") ;;
+    answers("agent-pods:P2", "GET /skills/settings.json", "access", accessNamed(Access.open)) .
+
+  *** @stmt B2 @699f66b3 with no git credential provider the brief of a visit that would write is refused
+  ceq briefWithheld(VISIT, SOUP) = true if has(briefUngrantable(stationOf(VISIT)), SOUP) .
+  ceq holds("agent-pods:B2", agentResource(VISIT) SOUP) = false if briefWithheld(VISIT, SOUP) .
+  eq holds("agent-pods:B2", SOUP) = true [owise] .
+  op agentPodsRefusedSaid : -> Sayings .
+  eq agentPodsRefusedSaid = answers("agent-pods:B2", "GET /station-runs/{id}/brief",
+    "answer for a visit that would write, on a floor with no git credential provider", "refused") .
+
+  *** @stmt B3 @bec65eab a worker asks for the brief again after a launch, and deletes what it made when it is refused
+  crl [pod-launch-undone-on-refused-brief] : { agentResource(VISIT) SOUP } => { SOUP }
+    if not briefAnswered(VISIT, SOUP) .
+
+  *** what the code does is the rule of dispatch:C7: the worker reads every refusal of the brief as a visit that
+  *** is done, so it acks the dispatch and the visit stays open with nobody to work it
+  *** @stmt B8 @2f298b3d a visit whose brief the floor refuses for its own configuration fails at once, with no ack
+  ceq holds("agent-pods:B8", visit(VISIT, VisitState.open) visitDispatch(VISIT, DispatchStanding.acked) SOUP) = false
+    if briefWithheld(VISIT, SOUP) /\ working(runOf(VISIT), SOUP) .
+  eq holds("agent-pods:B8", SOUP) = true [owise] .
+
+  *** @skip @9862ba33 what runs inside a pod, and a watch nobody opens, are outside what the model walks
+  *** @skip @15b600be the fields of an Agent resource are outside what the model walks
+  *** @skip @8938b7a9 the environment of a pod is outside what the model walks
+  *** @skip @14aa1907 the environment of a pod is outside what the model walks
+  *** @skip @3b06f3f5 the keys of a cluster's Secret are outside what the model walks
+  *** @skip @662b933c what a pod downloads is outside what the model walks
+
+  eq say(briefUngrantable(STATION)) =
+    "The floor cannot grant the brief of a visit of " + called(STATION) + ": it has no git credential provider." .
+  eq act('pod-launch-undone-on-refused-brief) =
+    "The worker asks for the brief again, is refused, and deletes the Agent it made." .
+  eq claim("agent-pods:B2") = "no Agent exists for a visit whose brief the floor refuses." .
+  eq claim("agent-pods:B8") = "no visit stays open with its dispatch acked when the floor refused its brief." .
+endm

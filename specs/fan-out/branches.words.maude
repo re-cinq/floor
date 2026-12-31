@@ -1,0 +1,53 @@
+*** The phrases a finding about the list and the branches of a fan-out is told in.
+*** @spec fan-out spec.md#The+list,Branches
+mod FAN-OUT-BRANCHES-WORDS is
+  including FAN-OUT-BRANCHES .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND COUNT PLACE STRINGS OTHERS : Nat .
+  vars CALL : Visit .
+  vars TEXT : ListText .
+
+  eq called(Line.fanned) = "the fanned line" .
+  eq called(Station.fanPrep) = "the station that prepares" .
+  eq called(Station.fanSource) = "the source of the fan-out" .
+  eq called(Station.fanBody) = "the body of the fan-out" .
+  eq called(Station.fanJoin) = "the join" .
+  eq called(ItemName.sections) = "the sections" .
+  eq called(ItemName.item) = "the item" .
+  eq called(ItemName.summary) = "a summary" .
+  op fanoutListCalled : ListText -> String .
+  eq fanoutListCalled(listOf(STRINGS, OTHERS)) = "a JSON array of " + string(STRINGS, 10) + " strings and " +
+    string(OTHERS, 10) + " entries of another kind" .
+  eq fanoutListCalled(ListText.notAnArray) = "text that is no JSON array" .
+  eq say(fanoutList(RUN, TEXT)) = "The source of " + called(RUN) + " produced " + fanoutListCalled(TEXT) + "." .
+  eq say(fanoutRegion(RUN, STATION, ROUND, COUNT)) = "The fan-out starts " + string(COUNT, 10) +
+    " branches of visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) + "." .
+  eq say(fanoutEmptyPass(RUN, STATION, ROUND)) = "The empty list of " + called(RUN) + " counts as visit " +
+    string(ROUND, 10) + " of " + called(STATION) + ", with no branch." .
+  eq say(fanoutItem(CALL, PLACE)) = "" .
+  eq say(fanoutFresh(RUN)) = "" .
+  eq say(fanoutBeyondFirst(RUN, COUNT)) = "The floor counts " + string(COUNT, 10) + " more visits of " + called(RUN) +
+    " for the branches beyond the first." .
+  eq say(fanoutRedelivered(CALL)) = "The start event of " + visitCalled(CALL) + " was delivered again." .
+  eq say(fanoutHandLeft(RUN)) = "" .
+  eq say(fanoutHandRefused(RUN)) = "The floor refuses to start the body of " + called(RUN) + " by hand." .
+  eq act('fan-out-source-lists-two-entries) = "The source reports success with a list of two strings and one number." .
+  eq act('fan-out-source-lists-three-entries) = "The source reports success with a list of three strings." .
+  eq act('fan-out-source-lists-nothing) = "The source reports success with text that is no JSON array." .
+  eq act('fan-out-source-reports-failed) = "The source reports failed." .
+  eq act('fan-out-source-reports-without-list) = "The source reports success and leaves out the value it lists." .
+  eq act('fan-out-branch-start-is-redelivered) = "The start event of a branch is delivered again." .
+  eq act('fan-out-person-starts-body-by-hand) = "A person starts the body of the fan-out by hand." .
+  eq claim("fan-out:L1") = "the body has a branch for each entry of the list and no other." .
+  eq claim("fan-out:L2") = "a fan-out runs over a list its source produced." .
+  eq claim("fan-out:L3") = "a fan-out has as many branches as its list has strings." .
+  eq claim("fan-out:L4") = "a fan-out starts only after its node reported success." .
+  eq claim("fan-out:L5") = "a run goes on as for an empty list when its source reports success without the list." .
+  eq claim("fan-out:B1") = "the entry of a branch fills the item need of the body." .
+  eq claim("fan-out:B2") = "every branch of a fan-out is started at once." .
+  eq claim("fan-out:B4") = "a branch has one visit." .
+  eq claim("fan-out:B5") = "a run holds the list of the newest successful visit of its source and no older one." .
+  eq claim("fan-out:B7") = "no start by hand opens the body of a fan-out without an item in the bag." .
+endm

@@ -1,0 +1,154 @@
+*** Opening the live feed of a run: who is let in, who is closed with which code, and how many may watch one run.
+*** @spec live spec.md#Opening+the+feed
+mod LIVE-OPENING is
+  including RUNS .
+  including FLOOR-ACCESS .
+
+  sorts Viewer LiveReplica LiveCaller LiveTarget LiveAfter LiveStanding .
+
+  *** Viewer is whoever holds one connection to the feed of a run: three any world may use
+  ops Viewer.one Viewer.two Viewer.three : -> Viewer [ctor] .
+  *** the replica of the api a connection lands on: the first two viewers land on one, the third on another
+  ops LiveReplica.near LiveReplica.far : -> LiveReplica [ctor] .
+  *** what a caller presents when it asks for the upgrade: the service token, another token, or nothing
+  ops LiveCaller.service LiveCaller.visitToken LiveCaller.clusterToken LiveCaller.gatewayToken LiveCaller.nobody :
+    -> LiveCaller [ctor] .
+  *** the run the id of the request names, or no run at all
+  op watchedRun : Run -> LiveTarget [ctor] .
+  op LiveTarget.unknown : -> LiveTarget [ctor] .
+  *** the `after` of the request: the number of the last entry the viewer saw, 0 when it is absent, something
+  *** that is not a whole number, or given and empty
+  op afterEntry : Nat -> LiveAfter [ctor] .
+  ops LiveAfter.notWhole LiveAfter.empty : -> LiveAfter [ctor] .
+  *** how a connection stands: let in while the floor reads its run, in the replay, past it, cut with no code,
+  *** gone by the viewer's own doing while the floor read its run, or closed by the floor with a code
+  ops LiveStanding.admitted LiveStanding.replaying LiveStanding.following LiveStanding.dropped LiveStanding.gone :
+    -> LiveStanding [ctor] .
+  op closedWith : Nat -> LiveStanding [ctor] .
+
+  *** bookkeeping: a connection somebody may still ask for, and what a caller asked for
+  ops liveDial liveAsked : Viewer LiveCaller LiveTarget LiveAfter -> Fact [ctor] .
+  *** the connection of a viewer to the feed of a run: the number of the last entry it was sent, how it stands
+  op liveSocket : Viewer Run Nat LiveStanding -> Fact [ctor] .
+  *** a caller whose upgrade was taken up and then closed with that code
+  op liveRefused : Viewer Nat -> Fact [ctor] .
+  *** bookkeeping: how many viewers watched the run on the replica when a caller was closed with 4429, a viewer
+  *** that may still leave while the floor reads its run, and a connection that was sent nothing yet
+  op liveFullWith : Viewer Nat -> Fact [ctor] .
+  ops liveLeaveLeft liveFresh : Viewer -> Fact [ctor] .
+  *** the listener of the replica keeps the failure of its first try at listening
+  op liveListenStuck : -> Fact [ctor] .
+
+  vars VIEWER : Viewer .
+  vars REPLICA : LiveReplica .
+  vars CALLER : LiveCaller .
+  vars TARGET : LiveTarget .
+  vars AFTER : LiveAfter .
+  vars STANDING LATER : LiveStanding .
+  vars RUN ANOTHER : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars CURSOR CODE COUNT : Nat .
+  vars SOUP : Soup .
+
+  op liveVia : Viewer -> LiveReplica .
+  eq liveVia(Viewer.three) = LiveReplica.far .
+  eq liveVia(VIEWER) = LiveReplica.near [owise] .
+
+  *** the connection is one the floor still sends on, and one the replica counts among the viewers of its run:
+  *** the floor counts a viewer once it has read the run, and takes one off the count when its connection closes
+  ops liveOpen liveCounts : LiveStanding -> Bool .
+  eq liveOpen(LiveStanding.replaying) = true .
+  eq liveOpen(LiveStanding.following) = true .
+  eq liveOpen(STANDING) = false [owise] .
+  eq liveCounts(STANDING) = liveOpen(STANDING) or STANDING == LiveStanding.gone .
+
+  *** how many viewers the replica counts for the run, and how many of its connections watch the run
+  ops liveCounted liveWatching : LiveReplica Run Soup -> Nat .
+  eq liveCounted(REPLICA, RUN, liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) = liveCounted(REPLICA, RUN, SOUP) +
+    (if liveVia(VIEWER) == REPLICA and liveCounts(STANDING) then 1 else 0 fi) .
+  eq liveCounted(REPLICA, RUN, SOUP) = 0 [owise] .
+  eq liveWatching(REPLICA, RUN, liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) = liveWatching(REPLICA, RUN, SOUP) +
+    (if liveVia(VIEWER) == REPLICA and liveOpen(STANDING) then 1 else 0 fi) .
+  eq liveWatching(REPLICA, RUN, SOUP) = 0 [owise] .
+
+  *** the most viewers a replica lets watch one run at once: 16, unless a check walks a smaller world
+  op liveViewerLimit : -> Nat .
+  eq liveViewerLimit = 16 [owise] .
+
+  *** the code of the first check a caller fails before the floor counts viewers, 0 when it passes them
+  op liveFirstRefusal : LiveCaller LiveAfter -> Nat .
+  eq liveFirstRefusal(LiveCaller.service, afterEntry(CURSOR)) = 0 .
+  eq liveFirstRefusal(LiveCaller.service, AFTER) = 4400 [owise] .
+  eq liveFirstRefusal(CALLER, AFTER) = 4401 [owise] .
+
+  *** @stmt O1 @b9998a0a the live route is a WebSocket on which one connection follows one run
+  crl [live-viewer-connects] :
+    { liveDial(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) run(RUN, LINE, STATE) SOUP } =>
+    { liveAsked(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR))
+      liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) run(RUN, LINE, STATE) SOUP }
+    if liveCounted(liveVia(VIEWER), RUN, SOUP) < liveViewerLimit .
+  eq holds("live:O1", liveSocket(VIEWER, RUN, CURSOR, STANDING) liveSocket(VIEWER, ANOTHER, CODE, LATER) SOUP) =
+    false .
+  eq holds("live:O1", SOUP) = true [owise] .
+
+  *** @stmt O2 @051572b8 the upgrade of every caller is taken up, and a refusal is a close code, never a status
+  *** @stmt O3 @34ba7635 a caller with no service token is closed with 4401, whatever other token it presents
+  *** @stmt O7 @14709dac an after that is given and empty is refused with 4400
+  *** the socket takes the upgrade of that caller and closes with 4401
+  op liveClosed : String Caller String -> Sayings .
+  eq liveClosed(STATEMENT:String, WHO:Caller, ROUTE:String) = answersTo(STATEMENT:String, callerNamed(WHO:Caller),
+    ROUTE:String, "access", accessNamed(Access.socketClosed)) .
+  op liveOpeningSaid : -> Sayings .
+  eq liveOpeningSaid =
+    answers("live:O2", "GET /assembly-runs/{id}/live", "status", "the upgrade is taken up") ;;
+    liveClosed("live:O3", Caller.nobody, "GET /assembly-runs/{id}/live") ;;
+    liveClosed("live:O3", Caller.visit, "GET /assembly-runs/{id}/live") ;;
+    liveClosed("live:O3", Caller.cluster, "GET /assembly-runs/{id}/live") ;;
+    liveClosed("live:O3", Caller.gateway, "GET /assembly-runs/{id}/live") ;;
+    answers("live:O7", "GET /assembly-runs/{id}/live", "close code when after is given and empty", "4400") .
+  crl [live-caller-without-service-token-is-closed] : { liveDial(VIEWER, CALLER, TARGET, AFTER) SOUP } =>
+    { liveAsked(VIEWER, CALLER, TARGET, AFTER) liveRefused(VIEWER, 4401) SOUP }
+    if CALLER =/= LiveCaller.service .
+
+  *** @stmt O4 @91bcc950 no run under the id is closed with 4404, an after that is no whole number with 4400
+  rl [live-unknown-run-is-closed] :
+    { liveDial(VIEWER, LiveCaller.service, LiveTarget.unknown, afterEntry(CURSOR)) SOUP } =>
+    { liveAsked(VIEWER, LiveCaller.service, LiveTarget.unknown, afterEntry(CURSOR)) liveRefused(VIEWER, 4404) SOUP } .
+  crl [live-after-not-whole-is-closed] : { liveDial(VIEWER, LiveCaller.service, TARGET, AFTER) SOUP } =>
+    { liveAsked(VIEWER, LiveCaller.service, TARGET, AFTER) liveRefused(VIEWER, 4400) SOUP }
+    if liveFirstRefusal(LiveCaller.service, AFTER) == 4400 .
+
+  *** the floor counts a viewer only after it has read the run, so the check of the limit sees no viewer whose
+  *** run is still being read
+  *** @stmt O5 @38a25281 a replica lets at most 16 viewers watch one run at once, and one more is closed with 4429
+  crl [live-viewer-is-one-too-many] :
+    { liveDial(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) run(RUN, LINE, STATE) SOUP } =>
+    { liveAsked(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) liveRefused(VIEWER, 4429)
+      liveFullWith(VIEWER, liveWatching(liveVia(VIEWER), RUN, SOUP)) run(RUN, LINE, STATE) SOUP }
+    if liveCounted(liveVia(VIEWER), RUN, SOUP) >= liveViewerLimit .
+  crl [live-run-is-read] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
+    { liveFresh(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP }
+    if not has(liveListenStuck, SOUP) .
+  ceq holds("live:O5", liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) = false
+    if liveWatching(liveVia(VIEWER), RUN, liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) > liveViewerLimit .
+  eq holds("live:O5", SOUP) = true [owise] .
+  eq scenario("live:O5") =
+    liveCounted(LiveReplica.far, Run.one, liveSocket(Viewer.one, Run.one, 0, LiveStanding.following)) == 0 .
+
+  *** @stmt O6 @7826724e the token is checked first, then after, then the number of viewers, then the run
+  ceq holds("live:O6", liveAsked(VIEWER, CALLER, TARGET, AFTER) liveRefused(VIEWER, CODE) SOUP) = false
+    if liveFirstRefusal(CALLER, AFTER) =/= (if CODE == 4401 or CODE == 4400 then CODE else 0 fi) .
+  eq holds("live:O6", liveAsked(VIEWER, CALLER, LiveTarget.unknown, AFTER) liveRefused(VIEWER, 4429) SOUP) = false .
+  eq holds("live:O6", SOUP) = true [owise] .
+
+  *** a connection that closes while the floor reads its run is counted afterwards, and nothing takes it off
+  *** @stmt O8 @f465096b a viewer that is gone is not counted among the viewers of its run
+  rl [live-viewer-leaves-during-read] :
+    { liveLeaveLeft(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
+    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.gone) SOUP } .
+  ceq holds("live:O8", liveFullWith(VIEWER, COUNT) SOUP) = false if COUNT < liveViewerLimit .
+  eq holds("live:O8", SOUP) = true [owise] .
+
+  *** @skip @db26a4aa the register of subjects holds the routes the floor serves, and this is every other path
+endm

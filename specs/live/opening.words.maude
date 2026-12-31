@@ -1,0 +1,47 @@
+*** The words of opening the live feed: how a viewer, a connection and a refusal are said.
+*** @spec live spec.md#Opening+the+feed
+mod LIVE-OPENING-WORDS is
+  including LIVE-OPENING .
+
+  vars VIEWER : Viewer .
+  vars CALLER : LiveCaller .
+  vars TARGET : LiveTarget .
+  vars AFTER : LiveAfter .
+  vars STANDING : LiveStanding .
+  vars RUN : Run .
+  vars CURSOR CODE COUNT : Nat .
+
+  op viewerCalled : Viewer -> String .
+  eq viewerCalled(Viewer.one) = "viewer one" .
+  eq viewerCalled(Viewer.two) = "viewer two" .
+  eq viewerCalled(Viewer.three) = "viewer three" .
+  op liveStandingSays : LiveStanding -> String .
+  eq liveStandingSays(LiveStanding.admitted) = "is let in, and the floor reads its run" .
+  eq liveStandingSays(LiveStanding.replaying) = "is in the replay" .
+  eq liveStandingSays(LiveStanding.following) = "was told caught_up and follows the run" .
+  eq liveStandingSays(LiveStanding.dropped) = "was dropped with no close code" .
+  eq liveStandingSays(LiveStanding.gone) = "was closed by the viewer while the floor read its run" .
+  eq liveStandingSays(closedWith(CODE)) = "was closed with " + string(CODE, 10) .
+  eq say(liveDial(VIEWER, CALLER, TARGET, AFTER)) = "" .
+  eq say(liveAsked(VIEWER, CALLER, TARGET, AFTER)) = "" .
+  eq say(liveSocket(VIEWER, RUN, CURSOR, STANDING)) = "The connection of " + viewerCalled(VIEWER) +
+    " to the feed of the " + called(RUN) + " " + liveStandingSays(STANDING) + ", after entry " +
+    string(CURSOR, 10) + "." .
+  eq say(liveRefused(VIEWER, CODE)) =
+    "The floor takes up the upgrade of " + viewerCalled(VIEWER) + " and closes it with " + string(CODE, 10) + "." .
+  eq say(liveFullWith(VIEWER, COUNT)) = "The run had " + string(COUNT, 10) + " viewers on that replica then." .
+  eq say(liveLeaveLeft(VIEWER)) = "" .
+  eq say(liveFresh(VIEWER)) = "" .
+  eq say(liveListenStuck) = "The listener of the replica keeps the failure of its first try." .
+  eq act('live-viewer-connects) = "A viewer with the service token asks for the feed of a run and is let in." .
+  eq act('live-run-is-read) = "The floor has read the run of a viewer, counts the viewer and starts the replay." .
+  eq act('live-caller-without-service-token-is-closed) = "A caller with no service token asks for the feed." .
+  eq act('live-unknown-run-is-closed) = "A viewer asks for the feed of a run that does not exist." .
+  eq act('live-after-not-whole-is-closed) = "A viewer asks for the feed with an after that is no whole number." .
+  eq act('live-viewer-is-one-too-many) = "A viewer asks for the feed of a run that has all its viewers." .
+  eq act('live-viewer-leaves-during-read) = "A viewer closes its connection while the floor reads its run." .
+  eq claim("live:O1") = "a connection follows one run and stands one way." .
+  eq claim("live:O5") = "no more viewers watch a run on one replica than may." .
+  eq claim("live:O6") = "a caller is closed with the code of the first check it fails." .
+  eq claim("live:O8") = "a caller is closed with 4429 only while the run has all its viewers." .
+endm

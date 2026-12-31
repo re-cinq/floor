@@ -1,0 +1,33 @@
+*** The words the specs of Floor share about distribution: a paused cluster, a cluster's own token, the version of
+*** an agent definition a cluster holds and the event that tells a cluster of a new one. It names things and states
+*** nothing.
+fmod FLOOR-DISTRIBUTION is
+  protecting FLOOR-WORDS .
+  protecting FLOOR-PRESENCE .
+  protecting FLOOR-EVENTS .
+  protecting FLOOR-DEFINITIONS .
+
+  *** a cluster that was taken out of rotation
+  op clusterPaused : Cluster -> Fact [ctor] .
+  *** a token of its own that works for a cluster, numbered in the order the floor minted them; a cluster with no
+  *** such fact uses the service token
+  op clusterToken : Cluster Nat -> Fact [ctor] .
+  *** the version of an agent definition a cluster holds as its recipes
+  op clusterHolds : Cluster AgentDefinition Nat -> Fact [ctor] .
+  *** agent_definition.changed for one cluster: the definition, the cluster, the version it names, how it stands
+  op definitionChange : AgentDefinition Cluster Nat DispatchStanding -> Fact [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars DEFINITION : AgentDefinition .
+  vars VERSION COUNT : Nat .
+  vars HELD : DispatchStanding .
+
+  eq say(clusterPaused(CLUSTER)) = "Paused: " + called(CLUSTER) + "." .
+  eq say(clusterToken(CLUSTER, COUNT)) =
+    "Token " + string(COUNT, 10) + " of " + called(CLUSTER) + " works." .
+  eq say(clusterHolds(CLUSTER, DEFINITION, VERSION)) =
+    "Version " + string(VERSION, 10) + " of " + called(DEFINITION) + " is held by " + called(CLUSTER) + "." .
+  eq say(definitionChange(DEFINITION, CLUSTER, VERSION, HELD)) =
+    "The event that tells " + called(CLUSTER) + " of version " + string(VERSION, 10) + " of " + called(DEFINITION) +
+    " " + described(HELD) + "." .
+endfm

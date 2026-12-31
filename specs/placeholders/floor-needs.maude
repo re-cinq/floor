@@ -1,0 +1,48 @@
+*** The needs the floor fills: a station that lists previous_error as a need, and how its needs are judged at open.
+*** @spec placeholders spec.md#The+needs+the+floor+fills
+mod PLACEHOLDERS-FLOOR-NEEDS is
+  including RUNS .
+
+  *** a line whose one node is the retrier, an agent's station that lists previous_error as a required need
+  op Line.retrying : -> Line [ctor] .
+  op Station.retrier : -> Station [ctor] .
+
+  *** bookkeeping: the walk of the run is about to open the node
+  op nodeDue : Run Station -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND : Nat .
+  vars STATE : RunState .
+  vars SOUP : Soup .
+
+  eq kindOf(Station.retrier) = StationKind.agent .
+  eq entryOf(Line.retrying) = Station.retrier .
+  eq edgeOn(Line.retrying, Station.retrier, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.retrying, Station.retrier, VisitState.failed) = toNode(Station.retrier) .
+  eq needsItem(Station.retrier, ItemName.previousError) = true .
+
+  *** @stmt N1 @25810b50 previous_error and previous_failures are the floor's to fill, so a visit that needs one opens
+  ceq holds("placeholders:N1", run(RUN, Line.retrying, STATE) SOUP) = false
+    if not has(nodeDue(RUN, Station.retrier), SOUP) /\ nextRound(RUN, Station.retrier, SOUP) == 1 .
+  eq holds("placeholders:N1", SOUP) = true [owise] .
+
+  *** @stmt N2 @a7b44baa needs are judged before the failures are added, so such a required need refuses the visit
+  ceq lacksNeed(RUN, STATION, SOUP) = true
+    if needsItem(STATION, ItemName.previousError) /\ not bagHas(RUN, ItemName.previousError, SOUP) .
+  ceq lacksNeed(RUN, STATION, SOUP) = true
+    if needsItem(STATION, ItemName.previousFailures) /\ not bagHas(RUN, ItemName.previousFailures, SOUP) .
+  eq holds("placeholders:N2", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) =
+    not (needsItem(STATION, ItemName.previousError) or needsItem(STATION, ItemName.previousFailures)) .
+  eq holds("placeholders:N2", SOUP) = true [owise] .
+  eq scenario("placeholders:N2") =
+    visitOpens(Run.one, Station.retrier, run(Run.one, Line.retrying, RunState.open)) ==
+    openRefused(Run.one, Station.retrier, run(Run.one, Line.retrying, RunState.open)) .
+
+  eq called(Line.retrying) = "the retrier's line" .
+  eq called(Station.retrier) = "the retrier, which lists previous_error as a need" .
+  eq say(nodeDue(RUN, STATION)) = "The walk of the " + called(RUN) + " is about to open " + called(STATION) + "." .
+  eq act('placeholder-walk-opens-node) = "The walk opens the node, and its needs are judged from the bag." .
+  eq claim("placeholders:N1") = "a visit that needs previous_error opens, since the floor fills that need." .
+  eq claim("placeholders:N2") = "no visit is open at a node that requires previous_error or previous_failures." .
+endm

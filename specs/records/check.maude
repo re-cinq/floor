@@ -1,0 +1,22 @@
+*** What the check of the records spec runs: the kernel, the shared words, the spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load spec.maude
+
+mod RECORDS-CHECK is
+  including RECORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "records" .
+  *** an open visit to which each kind of batch may be posted, and a read with a limit of 0
+  eq start("open") = visit(stationRun(Run.one, Station.recorded, 1), VisitState.open) recordsZeroLimitLeft
+    recordsPostLeft(stationRun(Run.one, Station.recorded, 1), RecordBatch.sound)
+    recordsPostLeft(stationRun(Run.one, Station.recorded, 1), RecordBatch.oversized)
+    recordsPostLeft(stationRun(Run.one, Station.recorded, 1), RecordBatch.sinkKind) .
+  *** a visit that has reported, to which a worker still posts
+  eq start("reported") = visit(stationRun(Run.two, Station.recorded, 1), VisitState.succeeded)
+    recordsPostLeft(stationRun(Run.two, Station.recorded, 1), RecordBatch.sound) .
+  eq said(SOUP) = recordsSaid .
+endm

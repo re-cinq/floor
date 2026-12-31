@@ -1,0 +1,44 @@
+*** What the check of the station contract runs: the kernel, the shared words, the runs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load declaring.maude
+load reports.maude
+load items.maude
+load opening.maude
+load brief.maude
+load handler.maude
+load spec.maude
+
+mod STATION-CONTRACT-CHECK is
+  including STATION-CONTRACT .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "station-contract" .
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one)
+    stationLatest(Station.first, 1) stationLatest(Station.second, 1) .
+  *** a service whose station does not list failed, with its one visit open
+  eq start("strict station") = run(Run.one, Line.strict, RunState.open)
+    visit(stationRun(Run.one, Station.inspector, 1), VisitState.open) stationLatest(Station.inspector, 1) .
+  *** a service whose station lists no outcome, with its one visit open
+  eq start("no outcomes") = run(Run.one, Line.silent, RunState.open)
+    visit(stationRun(Run.one, Station.mute, 1), VisitState.open) stationLatest(Station.mute, 1) .
+  *** two branches of a fan-out, both open on the draft the first station produced
+  eq start("branches") = visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(branchRun(Run.one, Station.editor, 1, 1), VisitState.open)
+    visit(branchRun(Run.one, Station.editor, 1, 2), VisitState.open)
+    needGiven(branchRun(Run.one, Station.editor, 1, 1), ItemName.draft, stationRun(Run.one, Station.first, 1))
+    needGiven(branchRun(Run.one, Station.editor, 1, 2), ItemName.draft, stationRun(Run.one, Station.first, 1)) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) ;; contractReportsSaid ;; contractBagSaid ;;
+    contractHandlerSaid .
+endm

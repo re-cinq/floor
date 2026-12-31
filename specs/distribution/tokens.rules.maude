@@ -1,0 +1,29 @@
+*** Cluster tokens: a mint, the first use of a new token, and a cluster agent that dispatches a visit.
+*** @spec distribution spec.md#Cluster+tokens
+mod DISTRIBUTION-TOKENS-RULES is
+  including DISTRIBUTION-TOKENS .
+
+  vars CLUSTER : Cluster .
+  vars SEEN : Seen .
+  vars MINT : TokenMint .
+  vars COUNT : Nat .
+  vars VISIT : Visit .
+  vars SOUP : Soup .
+
+  *** @stmt T3 @18f066ff POST /clusters/{id}/token mints a new token for the cluster and answers it once
+  rl [distribution-token-is-minted] : { tokenMintAsked(CLUSTER, MINT) cluster(CLUSTER, SEEN) SOUP } =>
+    { cluster(CLUSTER, SEEN) tokenMinted(CLUSTER, MINT, tokenNewest(CLUSTER, SOUP), SOUP) } .
+
+  rl [distribution-new-token-is-first-used] : { tokenUnused(CLUSTER, COUNT) SOUP } =>
+    { tokensStopped(CLUSTER, COUNT, SOUP) } .
+
+  crl [distribution-agent-claims-dispatch] : { visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.claimed) SOUP }
+    if not has(clusterPaused(deskCluster), SOUP) .
+  crl [distribution-agent-launches-visit] : { visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) agentResource(VISIT) SOUP }
+    if briefReached(deskCluster, SOUP) .
+  crl [distribution-agent-is-refused-brief] : { visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.queued) SOUP }
+    if not briefReached(deskCluster, SOUP) .
+endm

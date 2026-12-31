@@ -1,0 +1,124 @@
+*** Start templates: how the payload of an event fills an argument of a run, and which payloads refuse the start.
+*** @spec placeholders spec.md#Start+templates
+mod PLACEHOLDERS-TEMPLATES is
+  including RUNS .
+
+  sorts TemplatePayload TemplateVerdict NameShape .
+
+  *** the payload of an event that starts a line whose one start template names one field: the field is there as
+  *** text at the top level, is missing, is only inside an object, is itself an object, a list or null, or fills
+  *** a value of more than 4096 bytes
+  ops TemplatePayload.flat TemplatePayload.lacking TemplatePayload.nested TemplatePayload.objectField
+    TemplatePayload.oversized : -> TemplatePayload [ctor] .
+  *** any payload, for an event of a line whose start template names no field and is itself over 4096 bytes
+  op TemplatePayload.longTemplate : -> TemplatePayload [ctor] .
+  *** what filling the template from a payload comes to: an argument, or one of the three reasons of a refusal
+  ops TemplateVerdict.filled TemplateVerdict.notThere TemplateVerdict.notScalar TemplateVerdict.tooLong :
+    -> TemplateVerdict [ctor] .
+  *** how a name in braces is written: a letter or underscore and then letters, digits and underscores, the same
+  *** after a first digit, with a dot or a hyphen in it, or with a space in it
+  ops NameShape.word NameShape.digitFirst NameShape.dotted NameShape.spaced : -> NameShape [ctor] .
+
+  *** an event with that payload that waits to start a run, and the reason such an event keeps when it started none
+  op templateEvent : TemplatePayload -> Fact [ctor] .
+  op templateRefused : TemplatePayload TemplateVerdict -> Fact [ctor] .
+  *** bookkeeping: the event with that payload filled its template and asked for a start
+  op templateStarted : TemplatePayload -> Fact [ctor] .
+
+  vars PAYLOAD : TemplatePayload .
+  vars VERDICT : TemplateVerdict .
+  vars SHAPE : NameShape .
+  vars SOUP : Soup .
+
+  *** what filling the start template from the payload comes to
+  op templateReads : TemplatePayload -> TemplateVerdict .
+
+  *** @stmt T1 @4c03daa4 when an event starts a run each name of a start template is replaced with the payload's field
+  eq templateReads(TemplatePayload.flat) = TemplateVerdict.filled .
+  op templateRouted : TemplatePayload Soup -> Soup .
+  eq templateRouted(PAYLOAD, SOUP) = if templateReads(PAYLOAD) == TemplateVerdict.filled
+    then templateStarted(PAYLOAD) startArrived(SubjectKey.one) SOUP
+    else templateRefused(PAYLOAD, templateReads(PAYLOAD)) SOUP fi [owise] .
+  crl [placeholder-event-fills-start-template] : { templateEvent(PAYLOAD) SOUP } => { templateRouted(PAYLOAD, SOUP) }
+    if templateReads(PAYLOAD) == TemplateVerdict.filled /\ not has(startArrived(SubjectKey.one), SOUP) .
+
+  *** @stmt T2 @c90b5d49 a name in a start template is a letter or underscore, then letters, digits and underscores
+  op templateNames : NameShape -> Bool .
+  eq templateNames(SHAPE) = SHAPE == NameShape.word .
+  eq scenario("placeholders:T2") = templateNames(NameShape.word) and not templateNames(NameShape.digitFirst) and
+    not templateNames(NameShape.dotted) and not templateNames(NameShape.spaced) .
+
+  *** @stmt T3 @94c1c21d a start template reads only top-level fields, so a field inside an object is not there
+  eq templateReads(TemplatePayload.nested) = TemplateVerdict.notThere .
+  eq holds("placeholders:T3", templateStarted(TemplatePayload.nested) SOUP) = false .
+  eq holds("placeholders:T3", SOUP) = true [owise] .
+
+  *** @stmt T4 @f87e13d8 a payload without the named field starts no run, and the event keeps that reason
+  eq templateReads(TemplatePayload.lacking) = TemplateVerdict.notThere .
+  crl [placeholder-event-is-refused] : { templateEvent(PAYLOAD) SOUP } => { templateRouted(PAYLOAD, SOUP) }
+    if templateReads(PAYLOAD) =/= TemplateVerdict.filled .
+  eq holds("placeholders:T4", templateStarted(TemplatePayload.lacking) SOUP) = false .
+  ceq holds("placeholders:T4", templateRefused(TemplatePayload.lacking, VERDICT) SOUP) = false
+    if VERDICT =/= TemplateVerdict.notThere .
+  eq holds("placeholders:T4", SOUP) = true [owise] .
+
+  *** @stmt T5 @d6626e41 a field that is an object, a list or null starts no run, and the event keeps that reason
+  eq templateReads(TemplatePayload.objectField) = TemplateVerdict.notScalar .
+  eq holds("placeholders:T5", templateStarted(TemplatePayload.objectField) SOUP) = false .
+  ceq holds("placeholders:T5", templateRefused(TemplatePayload.objectField, VERDICT) SOUP) = false
+    if VERDICT =/= TemplateVerdict.notScalar .
+  eq holds("placeholders:T5", SOUP) = true [owise] .
+
+  *** @stmt T6 @3bbb3f40 a filled value over 4096 bytes starts no run, and the event keeps that reason
+  eq templateReads(TemplatePayload.oversized) = TemplateVerdict.tooLong .
+  eq holds("placeholders:T6", templateStarted(TemplatePayload.oversized) SOUP) = false .
+  ceq holds("placeholders:T6", templateRefused(TemplatePayload.oversized, VERDICT) SOUP) = false
+    if VERDICT =/= TemplateVerdict.tooLong .
+  eq holds("placeholders:T6", SOUP) = true [owise] .
+
+  *** @stmt T7 @18a81f63 a start template cannot write a literal {name}: every one is a placeholder
+  *** @stmt T9 @98239b35 a field is put in as its text with nothing escaped
+  op placeholdersTemplatesSaid : -> Sayings .
+  eq placeholdersTemplatesSaid =
+    says("placeholders:T7", "{name} in a start template", "read as", "a placeholder") ;;
+    says("placeholders:T7", "start template", "way to write a literal {name}", "none") ;;
+    says("placeholders:T9", "field put into a start template", "written as", "its text") ;;
+    says("placeholders:T9", "field put into a start template", "escaping", "none") .
+
+  *** @stmt T8 @4c3df605 the bound is on the whole filled value, so a long template with no placeholder is refused
+  eq templateReads(TemplatePayload.longTemplate) = TemplateVerdict.tooLong .
+  eq holds("placeholders:T8", templateStarted(TemplatePayload.longTemplate) SOUP) = false .
+  ceq holds("placeholders:T8", templateRefused(TemplatePayload.longTemplate, VERDICT) SOUP) = false
+    if VERDICT =/= TemplateVerdict.tooLong .
+  eq holds("placeholders:T8", SOUP) = true [owise] .
+
+  op payloadCalled : TemplatePayload -> String .
+  eq payloadCalled(TemplatePayload.flat) = "a payload that holds the named field as text" .
+  eq payloadCalled(TemplatePayload.lacking) = "a payload without the named field" .
+  eq payloadCalled(TemplatePayload.nested) = "a payload that holds the named field only inside an object" .
+  eq payloadCalled(TemplatePayload.objectField) = "a payload whose named field is an object" .
+  eq payloadCalled(TemplatePayload.oversized) = "a payload whose named field fills a value over 4096 bytes" .
+  eq payloadCalled(TemplatePayload.longTemplate) =
+    "a payload for a template of over 4096 bytes that names no field" .
+  op reasonKept : TemplateVerdict -> String .
+  eq reasonKept(TemplateVerdict.filled) = "no reason" .
+  eq reasonKept(TemplateVerdict.notThere) = "a template names {x}, which is not there to fill it" .
+  eq reasonKept(TemplateVerdict.notScalar) = "{x} is not text, a number or a boolean" .
+  eq reasonKept(TemplateVerdict.tooLong) = "a rendered value is over 4096 bytes" .
+
+  eq say(templateEvent(PAYLOAD)) = "An event with " + payloadCalled(PAYLOAD) + " waits to start a run." .
+  eq say(templateStarted(PAYLOAD)) = "The event with " + payloadCalled(PAYLOAD) + " filled its start template." .
+  eq say(templateRefused(PAYLOAD, VERDICT)) =
+    "The event with " + payloadCalled(PAYLOAD) + " started no run and keeps the reason: " + reasonKept(VERDICT) + "." .
+  eq act('placeholder-event-fills-start-template) =
+    "An event fills the start template of a line and asks for a start." .
+  eq act('placeholder-event-is-refused) = "An event cannot fill the start template of a line." .
+  eq claim("placeholders:T3") = "an event whose field is inside an object starts no run." .
+  eq claim("placeholders:T4") = "an event without the named field starts no run and keeps that reason." .
+  eq claim("placeholders:T5") =
+    "an event whose field is an object, a list or null starts no run and keeps that reason." .
+  eq claim("placeholders:T8") =
+    "an event of a template that is over 4096 bytes without a placeholder starts no run and keeps that reason." .
+  eq claim("placeholders:T6") =
+    "an event whose filled value is over 4096 bytes starts no run and keeps that reason." .
+endm

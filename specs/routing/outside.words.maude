@@ -1,0 +1,45 @@
+*** The phrases a finding about what comes from outside is told in.
+*** @spec routing spec.md#Starts,Answering
+mod ROUTING-OUTSIDE-WORDS is
+  including ROUTING-OUTSIDE .
+
+  vars RUN : Run .
+  vars KEY : SubjectKey .
+  vars STATION : Station .
+  vars CALL : Visit .
+
+  eq say(routingHandLeft(STATION)) = "" .
+  eq say(routingHandFound(CALL, STATION)) = "A start by hand that names " + called(STATION) + " finds " +
+    visitCalled(CALL) + " open." .
+  eq say(routingHandRedelivered(CALL)) =
+    "The start by hand that opened " + visitCalled(CALL) + " was delivered again." .
+  eq say(routingHandRefused(RUN, STATION)) = "The store refuses to open " + called(STATION) +
+    " for the start by hand, and the dispatcher fails the " + called(RUN) + "." .
+  eq say(routingVisitAlreadyOpen(CALL)) = "A start is refused as VisitAlreadyOpen and its event is dead-lettered." .
+  eq say(routingRefusedOnFinished(RUN)) =
+    "A start that names an iteration is refused on the finished " + called(RUN) + "." .
+  eq say(routingAnswered(CALL)) = "An event answered for the person on " + visitCalled(CALL) + "." .
+  eq say(routingAnsweredAndStarted(CALL)) = "An event that names its run by id answered for the person on " +
+    visitCalled(CALL) + ", and then started the assembly lines that declare it." .
+  eq say(routingReportFoundNoVisit(RUN)) = "A report from an event found no open visit at its node." .
+  eq say(routingUnfoundAcked(KEY)) = "An event on " + called(KEY) + ", which no open run holds, is acked." .
+  eq say(routingUnknownRunDeadLettered(RUN)) = "An event that names a run id no run has is dead-lettered." .
+  eq say(routingBadRunRefDeadLettered) = "An event that names its run badly is dead-lettered and starts no line." .
+  eq act('routing-hand-start-closes-human-visit) = "A person starts a node by hand while the run waits for a person." .
+  eq act('routing-hand-start-redelivered) = "The start by hand is delivered a second time." .
+  eq act('routing-hand-start-redelivered-after-report) =
+    "The start by hand is delivered a second time, after the visit it opened has reported." .
+  eq act('routing-stray-start-refused) = "A start naming another iteration arrives for a node whose visit is open." .
+  eq act('routing-walk-start-refused-on-finished-run) = "A start naming an iteration arrives for a finished run." .
+  eq act('routing-event-answers-for-person) = "The event the human node declares arrives and answers for the person." .
+  eq act('routing-event-answers-and-starts-lines) =
+    "An event that names the run by id answers for the person, and then starts the lines that declare it." .
+  eq act('routing-event-report-finds-no-visit) = "The event a human node declares arrives while no visit waits there." .
+  eq act('routing-event-finds-no-open-run) = "An event arrives on a subject that no open run holds." .
+  eq act('routing-event-names-unknown-run) = "An event arrives that names a run id no run has." .
+  eq act('routing-event-names-run-badly) = "An event arrives whose runId is no UUID." .
+  eq claim("routing:H1") = "a start by hand that opened its node leaves no human visit of its run open." .
+  eq claim("routing:H7") = "a start by hand that the store refused leaves its run open." .
+  eq claim("routing:H8") = "a visit closed as cancelled has an abort only when its run was cancelled or failed." .
+  eq claim("routing:A3") = "an event that names no repo answers only on a run that has no repo." .
+endm

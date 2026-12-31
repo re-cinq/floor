@@ -1,0 +1,77 @@
+*** The kinds of worker: what a cluster agent and a service do with a dispatch they hold.
+*** @spec dispatch spec.md#The+kinds
+mod DISPATCH-WORKERS is
+  including DISPATCH-CLAIMING .
+
+  *** bookkeeping: a visit whose service handler threw
+  op handlerThrew : Visit -> Fact [ctor] .
+  *** a station that does not list failed among its outcomes, so the floor answers a report of failed with 400
+  op failedUnlisted : Station -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STATION : Station .
+  vars KIND : StationKind .
+  vars WORKER : DispatchWorker .
+  vars SOUP : Soup .
+
+  *** a worker holds the dispatch of a visit of that kind, and the floor answers the visit's brief
+  op launchable : Visit StationKind Soup -> Bool .
+  eq launchable(VISIT, KIND, SOUP) = kindOf(stationOf(VISIT)) == KIND and briefAnswered(VISIT, SOUP) .
+  *** the worker is a cluster agent, which launches a visit as an Agent in its cluster
+  op launchesInCluster : DispatchWorker -> Bool .
+  eq launchesInCluster(WORKER) = not servesStation(WORKER) and WORKER =/= DispatchWorker.localAgents .
+  *** what a launch by a cluster agent leaves: the Agent of the visit, of which a later part notes who made it
+  op agentLaunched : Visit DispatchWorker Soup -> Soup .
+  eq agentLaunched(VISIT, WORKER, SOUP) = agentResource(VISIT) SOUP [owise] .
+
+  *** @stmt K1 @39525cd9 a cluster agent that claims an agent visit's dispatch creates one Agent resource for it
+  crl [dispatch-cluster-agent-creates-agent] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) agentLaunched(VISIT, WORKER, SOUP) }
+    if launchable(VISIT, StationKind.agent, SOUP) /\ launchesInCluster(WORKER) /\
+       not has(agentResource(VISIT), SOUP) .
+  eq holds("dispatch:K1", agentResource(VISIT) agentResource(VISIT) SOUP) = false .
+  ceq holds("dispatch:K1", agentResource(VISIT) SOUP) = false if kindOf(stationOf(VISIT)) =/= StationKind.agent .
+  eq holds("dispatch:K1", SOUP) = true [owise] .
+
+  *** @stmt K2 @2f946795 a service claims the dispatches tagged with its station and runs its handler on the brief
+  crl [dispatch-service-runs-handler] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
+    if launchable(VISIT, StationKind.service, SOUP) .
+
+  *** @stmt K3 @2d1b0af2 a service handler that throws has failed its visit, which is reported failed
+  crl [dispatch-service-handler-throws] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) handlerThrew(VISIT) reported(VISIT, VisitState.failed, SOUP) }
+    if launchable(VISIT, StationKind.service, SOUP) /\ not has(failedUnlisted(stationOf(VISIT)), SOUP) .
+  ceq holds("dispatch:K3", handlerThrew(VISIT) SOUP) = false if not has(visit(VISIT, VisitState.failed), SOUP) .
+  eq holds("dispatch:K3", SOUP) = true [owise] .
+
+  *** @stmt K4 @4a8d75d3 a service that could not reach the floor fails the dispatch back, which counts as an attempt
+  crl [dispatch-service-loses-floor] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { failedBack(VISIT, SOUP) }
+    if launchable(VISIT, StationKind.service, SOUP) .
+
+  *** @stmt K5 @8006136c a cluster agent never dead-letters a dispatch itself, so the dispatch dies at its last attempt
+  *** @stmt K7 @0b5e5d56 a cluster agent asks for at most 10 events in one claim and handles them all at once
+  op dispatchWorkersSaid : -> Sayings .
+  eq dispatchWorkersSaid =
+    answers("dispatch:K5", "POST /events/{id}/fail", "permanent flag a cluster agent sends", "false") ;;
+    answers("dispatch:K7", "POST /events/claim", "limit a cluster agent sends", "10") .
+
+  *** @skip @0d64cb1e what a brief lacks is outside the model, and the failing back is the rule of dispatch:C6
+  *** @skip @e392be95 the model has no clock for the rest between two claims
+  *** @skip @6f8ea2a0 a claim that never reaches the floor leaves nothing behind for the model to walk
+
+  eq say(handlerThrew(VISIT)) = "The service's handler threw on " + visitCalled(VISIT) + "." .
+  eq say(failedUnlisted(STATION)) = "" .
+  eq act('dispatch-cluster-agent-creates-agent) =
+    "The cluster agent creates the Agent resource and acks the dispatch." .
+  eq act('dispatch-service-runs-handler) = "The service runs its handler on the brief and acks the dispatch." .
+  eq act('dispatch-service-handler-throws) = "The service's handler throws, and the visit is reported failed." .
+  eq act('dispatch-service-loses-floor) = "The service cannot reach the floor and fails the dispatch back." .
+  eq claim("dispatch:K1") = "an agent visit has one Agent resource, and no other visit has any." .
+  eq claim("dispatch:K3") = "a visit whose service handler threw is failed." .
+endm

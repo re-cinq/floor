@@ -1,0 +1,61 @@
+*** What the check of the fan-out spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../runs/spec.worlds.maude
+load branches.maude
+load branches.rules.maude
+load branches.statements.maude
+load branches.words.maude
+load join.maude
+load join.rules.maude
+load join.statements.maude
+load join.words.maude
+load line-rules.maude
+load spec.maude
+
+mod FAN-OUT-CHECK is
+  including FAN-OUT .
+  including RUNS-WORLDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "fan-out" .
+  *** a run makes 4 visits with no person acting, so that a fan-out over three entries reaches the ceiling
+  eq visitLimit = 4 .
+  *** a run of the fanned line that a start began at the source, whose visit is open
+  eq start("fanned") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 1) fanoutHandLeft(Run.two)
+    visit(stationRun(Run.two, Station.fanSource, 1), VisitState.open) .
+  *** a run whose first node failed once and then succeeded, so the walk carried iteration 2 to the source
+  eq start("retried") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 3)
+    visit(stationRun(Run.two, Station.fanPrep, 1), VisitState.failed)
+    visit(stationRun(Run.two, Station.fanPrep, 2), VisitState.succeeded)
+    edgeTaken(Run.two, Station.fanPrep, VisitState.failed, 1, 1)
+    visit(stationRun(Run.two, Station.fanSource, 2), VisitState.open) .
+  *** a run whose first round of two branches produced two summaries, and whose source a person then started by
+  *** hand again, which closed the visit of the join
+  eq start("second-round") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 1)
+    visit(stationRun(Run.two, Station.fanSource, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.two, Station.fanSource, 1), ItemName.sections) fanoutList(Run.two, listOf(2, 0))
+    fanoutRegion(Run.two, Station.fanBody, 1, 2) fanoutFolded(Run.two, Station.fanBody, 1, VisitState.succeeded)
+    visit(branchRun(Run.two, Station.fanBody, 1, 1), VisitState.succeeded)
+    fanoutItem(branchRun(Run.two, Station.fanBody, 1, 1), 1)
+    producedItem(branchRun(Run.two, Station.fanBody, 1, 1), ItemName.summary)
+    visit(branchRun(Run.two, Station.fanBody, 1, 2), VisitState.succeeded)
+    fanoutItem(branchRun(Run.two, Station.fanBody, 1, 2), 2)
+    producedItem(branchRun(Run.two, Station.fanBody, 1, 2), ItemName.summary)
+    visit(stationRun(Run.two, Station.fanJoin, 1), VisitState.cancelled)
+    fanoutCollected(stationRun(Run.two, Station.fanJoin, 1), collectedThen(branchRun(Run.two, Station.fanBody, 1, 1),
+      collectedThen(branchRun(Run.two, Station.fanBody, 1, 2), Collected.nothing)))
+    visit(stationRun(Run.two, Station.fanSource, 2), VisitState.open)
+    openedByHand(stationRun(Run.two, Station.fanSource, 2)) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; fanOutSaid(SOUP) .
+endm

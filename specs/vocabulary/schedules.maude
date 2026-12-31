@@ -1,0 +1,19 @@
+*** The words of schedules that other specs of Floor share: a schedule, and the schedule a run remembers.
+*** It names things and states nothing.
+fmod FLOOR-SCHEDULES is
+  protecting FLOOR-WORDS .
+
+  *** Schedule is a name, a cron and an event payload: a spec declares the schedules it speaks of
+  sort Schedule .
+
+  *** the schedule a run remembers it was started by; a run with no such fact was started by a service
+  op runStartedBy : Run Schedule -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars SCHEDULE : Schedule .
+
+  op called : Schedule -> String .
+  eq called(SCHEDULE) = "a schedule" [owise] .
+
+  eq say(runStartedBy(RUN, SCHEDULE)) = "The " + called(RUN) + " remembers that " + called(SCHEDULE) + " started it." .
+endfm

@@ -1,0 +1,131 @@
+*** How a blob is stored: what names it, what an upload is refused for and what a blob keeps of its first upload.
+*** @spec blobs spec.md#Storing
+mod BLOBS-STORING is
+  including FLOOR-BLOBS .
+  protecting SERVICE .
+
+  sorts BlobBytes BlobCaller BlobType .
+
+  *** the bytes the worlds upload: a guide, a report, and a dump that is above the bound of 64 MiB
+  ops BlobBytes.guide BlobBytes.report BlobBytes.dump : -> BlobBytes [ctor] .
+  *** the sha256 of each of them
+  ops BlobHash.guide BlobHash.report BlobHash.dump : -> BlobHash [ctor] .
+  *** who calls a blob route: the service token, or the token of a visit
+  op BlobCaller.service : -> BlobCaller [ctor] .
+  op blobVisitToken : Visit -> BlobCaller [ctor] .
+  *** the content type an upload states: the service of the worlds sends a pdf and a visit sends text
+  ops BlobType.pdf BlobType.text : -> BlobType [ctor] .
+  *** the station whose visits hold the visit tokens of the worlds
+  op Station.scribe : -> Station [ctor] .
+
+  *** the bytes the store holds under a hash, and the content type the blob keeps
+  op blobHolds : BlobHash BlobBytes -> Fact [ctor] .
+  op blobTyped : BlobHash BlobType -> Fact [ctor] .
+  *** bookkeeping: the token of the visit stored the bytes of that blob with POST /blobs
+  op blobUploadedBy : Visit BlobHash -> Fact [ctor] .
+  *** bookkeeping: an upload a caller may still make, and an upload that was refused
+  op blobUploadLeft : BlobCaller BlobBytes -> Fact [ctor] .
+  op blobUploadRefused : BlobCaller BlobBytes -> Fact [ctor] .
+
+  vars CALLER : BlobCaller .
+  vars BYTES OTHERBYTES : BlobBytes .
+  vars HASH : BlobHash .
+  vars TYPE OTHERTYPE : BlobType .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  eq blobUploadedBy(CALL, HASH) blobUploadedBy(CALL, HASH) = blobUploadedBy(CALL, HASH) .
+
+  *** the sha256 of the bytes, whether they are above the bound, and the content type a caller states
+  op blobSha : BlobBytes -> BlobHash .
+  eq blobSha(BlobBytes.guide) = BlobHash.guide .
+  eq blobSha(BlobBytes.report) = BlobHash.report .
+  eq blobSha(BlobBytes.dump) = BlobHash.dump .
+  op blobAboveBound : BlobBytes -> Bool .
+  eq blobAboveBound(BlobBytes.dump) = true .
+  eq blobAboveBound(BYTES) = false [owise] .
+  op blobTypeSent : BlobCaller -> BlobType .
+  eq blobTypeSent(BlobCaller.service) = BlobType.pdf .
+  eq blobTypeSent(blobVisitToken(CALL)) = BlobType.text .
+
+  *** what storing bytes under a content type does to the store, what the upload leaves about the visit whose token
+  *** made it, and what deleting a blob takes away
+  op blobStores : BlobBytes BlobType Soup -> Soup .
+  eq blobStores(BYTES, TYPE, SOUP) = if has(blobStored(blobSha(BYTES)), SOUP) then SOUP
+    else blobStored(blobSha(BYTES)) blobHolds(blobSha(BYTES), BYTES) blobTyped(blobSha(BYTES), TYPE) SOUP fi [owise] .
+  op blobUploadNoted : BlobCaller BlobHash -> Soup .
+  eq blobUploadNoted(blobVisitToken(CALL), HASH) = blobUploadedBy(CALL, HASH) .
+  eq blobUploadNoted(CALLER, HASH) = none [owise] .
+  op blobDeleted : BlobHash Soup -> Soup .
+  eq blobDeleted(HASH, blobStored(HASH) SOUP) = blobDeleted(HASH, SOUP) .
+  eq blobDeleted(HASH, blobHolds(HASH, BYTES) SOUP) = blobDeleted(HASH, SOUP) .
+  eq blobDeleted(HASH, blobTyped(HASH, TYPE) SOUP) = blobDeleted(HASH, SOUP) .
+  eq blobDeleted(HASH, SOUP) = SOUP [owise] .
+
+  *** @stmt U1 @4ea6e0bc POST /blobs stores the bytes of its body as a blob and answers 201 with the hash and the size
+  crl [blobs-caller-uploads] : { blobUploadLeft(CALLER, BYTES) SOUP } =>
+    { blobStores(BYTES, blobTypeSent(CALLER), blobUploadNoted(CALLER, blobSha(BYTES)) SOUP) }
+    if not blobAboveBound(BYTES) .
+  *** @stmt U3 @2596fb95 storing bytes the floor already holds creates no second blob and answers 201 all the same
+  eq holds("blobs:U3", blobStored(HASH) blobStored(HASH) SOUP) = false .
+  eq holds("blobs:U3", SOUP) = true [owise] .
+
+  *** @stmt U2 @59d56bbd a blob is named by sha256- and the hex sha256 of its content, and by nothing else
+  ceq holds("blobs:U2", blobHolds(HASH, BYTES) SOUP) = false if HASH =/= blobSha(BYTES) .
+  eq holds("blobs:U2", blobHolds(HASH, BYTES) blobHolds(HASH, OTHERBYTES) SOUP) = false .
+  eq holds("blobs:U2", SOUP) = true [owise] .
+
+  *** @stmt U4 @0452f628 a blob is at most 64 MiB, exactly that size is stored, and a body above it is answered 413
+  crl [blobs-upload-above-bound-is-refused] : { blobUploadLeft(CALLER, BYTES) SOUP } =>
+    { blobUploadRefused(CALLER, BYTES) SOUP }
+    if blobAboveBound(BYTES) .
+
+  *** @stmt U5 @b77f8e50 a body above the bound is refused whole, so nothing of it is stored
+  ceq holds("blobs:U5", blobHolds(HASH, BYTES) SOUP) = false if blobAboveBound(BYTES) .
+  eq holds("blobs:U5", SOUP) = true [owise] .
+
+  *** @stmt U6 @6b37f2a9 a blob keeps the content type of its first upload, whatever a later upload of the bytes states
+  eq holds("blobs:U6", blobTyped(HASH, TYPE) blobTyped(HASH, OTHERTYPE) SOUP) = false .
+  ceq holds("blobs:U6", blobStored(HASH) SOUP) = false if not blobHasType(HASH, SOUP) .
+  eq holds("blobs:U6", SOUP) = true [owise] .
+  op blobHasType : BlobHash Soup -> Bool .
+  eq blobHasType(HASH, blobTyped(HASH, TYPE) SOUP) = true .
+  eq blobHasType(HASH, SOUP) = false [owise] .
+
+  *** @stmt U7 @fce86e57 a conversation archive is a blob stored as application/gzip under its own bound of 256 MiB
+  op blobsStoreSaid : -> Sayings .
+  eq blobsStoreSaid =
+    answers("blobs:U1", "POST /blobs", "status", "201") ;;
+    answers("blobs:U1", "POST /blobs", "body", "the hash of the blob and its size") ;;
+    answers("blobs:U2", "POST /blobs", "hash", "sha256- and the hex sha256 of the bytes") ;;
+    answers("blobs:U3", "POST /blobs", "status for bytes the floor already holds", "201") ;;
+    answers("blobs:U4", "POST /blobs", "status when the body is exactly 64 MiB", "201") ;;
+    answers("blobs:U4", "POST /blobs", "status when the body is above 64 MiB", "413") ;;
+    answers("blobs:U7", "POST /conversations/{id}", "content type of the blob it stores", "application/gzip") ;;
+    answers("blobs:U7", "POST /conversations/{id}", "bound of the archive", "256 MiB") .
+
+  op blobBytesCalled : BlobBytes -> String .
+  eq blobBytesCalled(BlobBytes.guide) = "the guide" .
+  eq blobBytesCalled(BlobBytes.report) = "the report" .
+  eq blobBytesCalled(BlobBytes.dump) = "the dump" .
+  eq blobBytesCalled(BYTES) = "some bytes" [owise] .
+  eq called(BlobHash.guide) = "the blob of the guide" .
+  eq called(BlobHash.report) = "the blob of the report" .
+  eq called(BlobHash.dump) = "the blob of the dump" .
+  op blobCallerCalled : BlobCaller -> String .
+  eq blobCallerCalled(BlobCaller.service) = "The service token" .
+  eq blobCallerCalled(blobVisitToken(CALL)) = "The token of " + visitCalled(CALL) .
+  eq called(Station.scribe) = "the scribe" .
+  eq say(blobHolds(HASH, BYTES)) = "" .
+  eq say(blobTyped(HASH, TYPE)) = "" .
+  eq say(blobUploadedBy(CALL, HASH)) = "The token of " + visitCalled(CALL) + " uploaded " + called(HASH) + "." .
+  eq say(blobUploadLeft(CALLER, BYTES)) = "" .
+  eq say(blobUploadRefused(CALLER, BYTES)) =
+    blobCallerCalled(CALLER) + " is refused the upload of " + blobBytesCalled(BYTES) + "." .
+  eq act('blobs-caller-uploads) = "A caller uploads bytes." .
+  eq act('blobs-upload-above-bound-is-refused) = "A caller uploads bytes above the bound and is refused." .
+  eq claim("blobs:U2") = "every blob is stored under the sha256 of its own bytes." .
+  eq claim("blobs:U3") = "the store holds no blob twice." .
+  eq claim("blobs:U5") = "nothing of a body above the bound is stored." .
+  eq claim("blobs:U6") = "every blob keeps one content type, the one of its first upload." .
+endm

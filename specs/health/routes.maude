@@ -1,0 +1,140 @@
+*** What the health routes and the version route answer, with the replicas and the database they speak of.
+*** @spec health spec.md#The+health+routes,The+version
+mod HEALTH-ROUTES is
+  including FLOOR-WORDS .
+  including FLOOR-ACCESS .
+  protecting SERVICE .
+
+  sorts HealthReplica HealthStanding .
+
+  *** two replicas of the api
+  ops HealthReplica.first HealthReplica.second : -> HealthReplica [ctor] .
+  *** how a replica stands: not started, waiting for the migration lock, migrating, serving requests, stopped
+  *** because it refused to start, or gone because its start failed at the database
+  ops HealthStanding.stopped HealthStanding.waiting HealthStanding.migrating HealthStanding.serving
+    HealthStanding.refusedToStart HealthStanding.exited : -> HealthStanding [ctor] .
+
+  *** a replica and how it stands
+  op healthReplica : HealthReplica HealthStanding -> Fact [ctor] .
+  *** the database, and whether a replica reaches it within two seconds
+  op healthDatabase : Bool -> Fact [ctor] .
+  *** the number of migrations the schema of the database has
+  op healthSchema : Nat -> Fact [ctor] .
+  *** the requests of a replica hold every connection of its request pool
+  op healthPoolBusy : HealthReplica -> Fact [ctor] .
+  *** bookkeeping: what GET /readyz last answered on a replica, ready or not, and whether the database was
+  *** reachable then; and an outage of the database that may still come
+  op healthProbed : HealthReplica Bool Bool -> Fact [ctor] .
+  op healthOutageLeft : -> Fact [ctor] .
+
+  vars REPLICA : HealthReplica .
+  vars STANDING : HealthStanding .
+  vars READY REACHED : Bool .
+  vars COUNT : Nat .
+  vars SOUP : Soup .
+
+  *** the number of the store's migrations, unless a check walks another
+  op healthMigrations : -> Nat .
+  eq healthMigrations = 2 [owise] .
+
+  op healthReaches : Soup -> Bool .
+  eq healthReaches(healthDatabase(REACHED) SOUP) = REACHED .
+  eq healthReaches(SOUP) = false [owise] .
+
+  op healthServes : Soup -> Bool .
+  eq healthServes(healthReplica(REPLICA, HealthStanding.serving) SOUP) = true .
+  eq healthServes(SOUP) = false [owise] .
+
+  rl [health-database-drops] : { healthDatabase(true) healthOutageLeft SOUP } => { healthDatabase(false) SOUP } .
+  rl [health-database-returns] : { healthDatabase(false) SOUP } => { healthDatabase(true) SOUP } .
+  crl [health-requests-fill-pool] : { healthReplica(REPLICA, HealthStanding.serving) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.serving) healthPoolBusy(REPLICA) SOUP }
+    if not has(healthPoolBusy(REPLICA), SOUP) .
+  rl [health-requests-end] : { healthPoolBusy(REPLICA) SOUP } => { SOUP } .
+
+  *** @skip @1c4948a8 the health port of the cluster agent is no route of the floor, and no rule walks a cluster agent
+  *** @stmt H1 @eec79fce GET /healthz answers while the process is up
+  *** @stmt H4 @407155e1 the health routes, the version and the metrics answer a caller who presents no credential
+  op healthOpenSaid : -> Sayings .
+  eq healthOpenSaid =
+    answers("health:H1", "GET /healthz", "answers", "while the process is up") ;;
+    answers("health:H4", "GET /healthz", "access", accessNamed(Access.open)) ;;
+    answers("health:H4", "GET /readyz", "access", accessNamed(Access.open)) ;;
+    answers("health:H4", "GET /version", "access", accessNamed(Access.open)) ;;
+    answers("health:H4", "GET /metrics", "access", accessNamed(Access.open)) .
+
+  *** what asking GET /readyz of a replica leaves: the answer is whether the database is reached, whatever the
+  *** request pool holds
+  op healthProbes : HealthReplica Soup -> Soup .
+  eq healthProbes(REPLICA, healthProbed(REPLICA, READY, REACHED) SOUP) = healthProbes(REPLICA, SOUP) .
+  eq healthProbes(REPLICA, SOUP) = healthProbed(REPLICA, healthReaches(SOUP), healthReaches(SOUP)) SOUP [owise] .
+
+  *** @stmt H2 @22d0fe49 GET /readyz answers 503 when the replica cannot reach its database within two seconds
+  crl [health-readyz-asked] : { healthReplica(REPLICA, HealthStanding.serving) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.serving) healthProbes(REPLICA, SOUP) }
+    if healthProbes(REPLICA, SOUP) =/= SOUP .
+  eq holds("health:H2", healthProbed(REPLICA, true, false) SOUP) = false .
+  eq holds("health:H2", SOUP) = true [owise] .
+  op healthReadySaid : Soup -> Sayings .
+  ceq healthReadySaid(SOUP) = answers("health:H2", "GET /readyz", "status", "503")
+    if healthServes(SOUP) /\ not healthReaches(SOUP) .
+  eq healthReadySaid(SOUP) = nothingSaid [owise] .
+
+  *** @stmt H3 @0d5b26d3 GET /readyz asks on a connection of its own, so a replica with a busy pool still answers ready
+  eq holds("health:H3", healthProbed(REPLICA, false, true) SOUP) = false .
+  eq holds("health:H3", SOUP) = true [owise] .
+
+  *** @stmt V1 @db48e8b3 GET /version answers the build of the instance that answers
+  *** @stmt V4 @ff5f6f53 GET /version answers dev as the build of an instance that was given none
+  *** @stmt V6 @b9d39418 GET /version asks the database for the live clusters, so it fails without the database
+  *** @stmt V3 @f952ca68 GET /version answers a live cluster's subsystem and models, null for one its agent cannot read
+  op healthVersionSaid : Soup -> Sayings .
+  eq healthVersionSaid(SOUP) = healthSchemaSaid(SOUP) ;;
+    answers("health:V1", "GET /version", "sha", "the build of the instance that answers") ;;
+    answers("health:V4", "GET /version", "sha of an instance that was given no build", "dev") ;;
+    answers("health:V6", "GET /version", "when the database cannot be reached", "fails") ;;
+    answers("health:V3", "GET /version", "subsystem of a live cluster",
+      "the agent subsystem the cluster runs, or null when its agent cannot read it") ;;
+    answers("health:V3", "GET /version", "models of a live cluster",
+      "the models the cluster can run, or null when its agent cannot read them") .
+
+  *** @stmt V2 @5cc3ddc8 GET /version answers the number of migration files the build ships, not what the database holds
+  op healthSchemaSaid : Soup -> Sayings .
+  ceq healthSchemaSaid(SOUP) =
+    answers("health:V2", "GET /version", "schemaVersion", string(healthMigrations, 10)) if healthServes(SOUP) .
+  eq healthSchemaSaid(SOUP) = nothingSaid [owise] .
+  ceq holds("health:V2", healthReplica(REPLICA, HealthStanding.serving) healthSchema(COUNT) SOUP) = false
+    if COUNT =/= healthMigrations .
+  eq holds("health:V2", SOUP) = true [owise] .
+
+  op healthRoutesSaid : Soup -> Sayings .
+  eq healthRoutesSaid(SOUP) = healthOpenSaid ;; healthReadySaid(SOUP) ;; healthVersionSaid(SOUP) .
+
+  op healthCalled : HealthReplica -> String .
+  eq healthCalled(HealthReplica.first) = "the first replica" .
+  eq healthCalled(HealthReplica.second) = "the second replica" .
+  op healthStands : HealthStanding -> String .
+  eq healthStands(HealthStanding.stopped) = "has not started" .
+  eq healthStands(HealthStanding.waiting) = "waits for the migration lock" .
+  eq healthStands(HealthStanding.migrating) = "migrates the schema" .
+  eq healthStands(HealthStanding.serving) = "serves" .
+  eq healthStands(HealthStanding.refusedToStart) = "refused to start" .
+  eq healthStands(HealthStanding.exited) = "exited, because its start failed" .
+  eq say(healthReplica(REPLICA, STANDING)) = "Now " + healthCalled(REPLICA) + " " + healthStands(STANDING) + "." .
+  eq say(healthDatabase(true)) = "The database can be reached." .
+  eq say(healthDatabase(false)) = "The database cannot be reached within two seconds." .
+  eq say(healthSchema(COUNT)) = "The schema has " + string(COUNT, 10) + " migrations." .
+  eq say(healthPoolBusy(REPLICA)) =
+    "Requests hold every connection of the request pool of " + healthCalled(REPLICA) + "." .
+  eq say(healthProbed(REPLICA, true, REACHED)) = "GET /readyz answers that " + healthCalled(REPLICA) + " is ready." .
+  eq say(healthProbed(REPLICA, false, REACHED)) = "GET /readyz answers 503 on " + healthCalled(REPLICA) + "." .
+  eq say(healthOutageLeft) = "" .
+  eq act('health-database-drops) = "The database stops answering." .
+  eq act('health-database-returns) = "The database answers again." .
+  eq act('health-requests-fill-pool) = "Requests take every connection of a replica's request pool." .
+  eq act('health-requests-end) = "The requests of a replica end." .
+  eq act('health-readyz-asked) = "GET /readyz is asked of a replica." .
+  eq claim("health:H2") = "GET /readyz never answers ready while the database cannot be reached." .
+  eq claim("health:H3") = "GET /readyz answers ready whenever the database can be reached." .
+  eq claim("health:V2") = "the schema of a floor that serves has every migration of the store." .
+endm

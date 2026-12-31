@@ -1,0 +1,42 @@
+*** The words the specs of Floor share about the events the store posts: the dispatch of a visit and how it
+*** stands, the abort of a visit, and the internal events about a run. It names things and states nothing.
+fmod FLOOR-EVENTS is
+  protecting FLOOR-WORDS .
+
+  sorts DispatchStanding RunEvent .
+
+  *** how the dispatch of a visit stands: on the queue, held by a worker, acked, or dead because nobody will
+  *** work the visit; a finer way of standing is a spec's to add
+  ops DispatchStanding.queued DispatchStanding.claimed DispatchStanding.acked DispatchStanding.dead :
+    -> DispatchStanding [ctor] .
+  *** what the store posts about a run: internal.run.started, internal.run.settled with the outcome it carries,
+  *** internal.run.reopened
+  ops RunEvent.started RunEvent.reopened : -> RunEvent [ctor] .
+  op settledEvent : Outcome -> RunEvent [ctor] .
+
+  *** station_run.dispatch for a visit, and how it stands
+  op visitDispatch : Visit DispatchStanding -> Fact [ctor] .
+  *** station_run.abort for a visit, which tells a worker to let go of the visit
+  op visitAbort : Visit -> Fact [ctor] .
+  *** an internal event the store posted about a run
+  op runEvent : Run RunEvent -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars OUTCOME : Outcome .
+  vars CALL : Visit .
+  vars HELD : DispatchStanding .
+
+  op described : DispatchStanding -> String .
+  eq described(DispatchStanding.queued) = "is on the queue" .
+  eq described(DispatchStanding.claimed) = "is held by a worker" .
+  eq described(DispatchStanding.acked) = "is acked" .
+  eq described(DispatchStanding.dead) = "is dead" .
+  eq described(HELD) = "changed" [owise] .
+
+  eq say(visitDispatch(CALL, HELD)) = "The dispatch of " + visitCalled(CALL) + " " + described(HELD) + "." .
+  eq say(visitAbort(CALL)) = "An abort is posted for " + visitCalled(CALL) + "." .
+  eq say(runEvent(RUN, RunEvent.started)) = "The store posts internal.run.started for the " + called(RUN) + "." .
+  eq say(runEvent(RUN, RunEvent.reopened)) = "The store posts internal.run.reopened for the " + called(RUN) + "." .
+  eq say(runEvent(RUN, settledEvent(OUTCOME))) =
+    "The store posts internal.run.settled, which says the " + called(RUN) + " " + described(settled(OUTCOME)) + "." .
+endfm

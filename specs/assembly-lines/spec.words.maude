@@ -1,0 +1,123 @@
+*** The phrases a finding about the assembly-lines spec is told in.
+*** @spec assembly-lines spec.md
+mod ASSEMBLY-LINES-WORDS is
+  including ASSEMBLY-LINES .
+  including STARTING-WORDS .
+  including STARTING-STATEMENTS .
+  including ASSEMBLY-LINES-VERSIONS-STATEMENTS .
+
+  vars SCOPE : LineScope .
+  vars BODY : LineBody .
+  vars VERSION : LineVersion .
+  vars REPO : FloorRepo .
+  vars ASK : LineStartAsk .
+  vars FLAW ANOTHER : LineFlaw .
+  vars COUNT : Nat .
+
+  eq called(Line.stored) = "the stored line" .
+  eq called(FloorRepo.widgets) = "the widgets repo" .
+  eq called(FloorRepo.gadgets) = "the gadgets repo" .
+  eq called(hashOf(BODY)) = lineVersionName(hashOf(BODY)) .
+  eq lineVersionName(hashOf(LineBody.first)) = "the first version" .
+  eq lineVersionName(hashOf(LineBody.second)) = "the second version" .
+  eq lineVersionName(hashOf(LineBody.forWidgets)) = "the version of the widgets repo" .
+  eq lineVersionName(VERSION) = "another version" [owise] .
+
+  op lineScopeName : LineScope -> String .
+  eq lineScopeName(LineScope.floorWide) = "the floor-wide line" .
+  eq lineScopeName(ownOf(REPO)) = "the own line of " + called(REPO) .
+
+  op lineBodyName : LineBody -> String .
+  eq lineBodyName(flawedBy(FLAW)) = "a content that breaks one rule" .
+  eq lineBodyName(flawedByBoth(FLAW, ANOTHER)) = "a content that breaks two rules" .
+  eq lineBodyName(pinnedPast(FLAW)) = "a content that a pinned station carries past a rule" .
+  eq lineBodyName(LineBody.markerCycle) = "a content with a cycle of markers and no guard" .
+  eq lineBodyName(LineBody.noFail) = "a content with no fail node" .
+  eq lineBodyName(LineBody.unknownKey) = "a content with a key the floor does not know" .
+  eq lineBodyName(LineBody.strangeOutcome) = "a content with an edge on an outcome its station does not list" .
+  eq lineBodyName(BODY) = "the content of " + lineVersionName(hashOf(BODY)) [owise] .
+
+  eq startAskName(startFor(FloorRepo.none)) = "with no repo and no lineHash" .
+  eq startAskName(startFor(REPO)) = "for " + called(REPO) + " with no lineHash" [owise] .
+  eq startAskName(eventFor(REPO)) = "by an event that names " + called(REPO) .
+  eq startAskName(pinnedFor(REPO, VERSION)) =
+    "for " + called(REPO) + " whose lineHash names " + lineVersionName(VERSION) .
+
+  eq say(lineVersionStored(SCOPE, VERSION)) =
+    "The store holds " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + "." .
+  eq say(lineLatest(SCOPE, VERSION)) =
+    "The latest version of " + lineScopeName(SCOPE) + " is " + lineVersionName(VERSION) + "." .
+  eq say(lineArchived(SCOPE)) = "The versions of " + lineScopeName(SCOPE) + " are archived." .
+  eq say(lineDraft(SCOPE, BODY)) = "" .
+  eq say(lineBringBackLeft(SCOPE)) = "" .
+  eq say(linePutAgainLeft(SCOPE)) = "" .
+  eq say(lineProseDraft(SCOPE, BODY)) = "" .
+  eq say(lineVersionRetired(SCOPE, VERSION)) =
+    "Still archived: " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + "." .
+  eq say(lineVersionRewritten(SCOPE, VERSION)) =
+    "The stored body of " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + " was overwritten." .
+  eq say(lineStartOffer(ASK)) = "" .
+  eq say(lineOwnPutRefused(REPO)) = "The put of a version for " + called(REPO) + " is refused." .
+  eq say(lineArchiveRefused(SCOPE)) = "Archiving " + lineScopeName(SCOPE) + " is refused." .
+  eq say(lineStartTurnedAway(ASK)) = "The start " + startAskName(ASK) + " is refused." .
+  eq say(lineRefusal(BODY, COUNT)) =
+    "The put of " + lineBodyName(BODY) + " is refused, and " + string(COUNT, 10) + " problems are named." .
+
+  eq act('lines-line-is-created) = "A service creates the line with its first version." .
+  eq act('lines-version-is-put) = "A service puts new content, which becomes the latest version." .
+  eq act('lines-same-content-is-put-again) = "A service puts content the line already has." .
+  eq act('lines-older-content-is-put-again) =
+    "A service puts the content of an older version, which becomes the latest again." .
+  eq act('lines-start-begins-run) = "A start begins a run of the line." .
+  eq act('lines-own-version-is-put) = "A service puts a version of the line for one repository." .
+  eq act('lines-own-version-is-refused) =
+    "A service puts a version for one repository while no floor-wide version can be used." .
+  eq act('lines-line-is-archived) = "A service archives the line." .
+  eq act('lines-archiving-is-refused) = "A service asks to archive the line while a run is open on it." .
+  eq act('lines-start-of-archived-is-refused) = "A start names an archived line or an archived version." .
+  eq act('lines-own-versions-are-archived) = "A service archives the versions of one repository." .
+  eq act('lines-own-archiving-is-refused) =
+    "A service asks to archive the versions of one repository while it has an open run on one." .
+  eq act('lines-archived-line-is-put-again) = "A service puts a version of a line that was archived." .
+  eq act('lines-description-key-rewrites-version) =
+    "A service puts the content of a stored version with an argument named description changed." .
+  eq act('lines-flawed-line-is-refused) = "A service puts a line that breaks a rule." .
+
+  eq claim("assembly-lines:V2") = "the latest version of a line is a version the store holds." .
+  eq claim("assembly-lines:V4") = "a version that is stored stays stored, and its body is never overwritten." .
+  eq claim("assembly-lines:A7") = "a version that stayed archived is not the latest of a line that was brought back." .
+  eq claim("assembly-lines:C17") = "no stored line lacks args or holds a limit that is not above 0, and a line " +
+    "with no fail node is not refused." .
+  eq claim("assembly-lines:V5") = "a run keeps the version it started with." .
+  eq claim("assembly-lines:R2") =
+    "no version of a repository is stored while the line has no floor-wide version that is not archived." .
+  eq claim("assembly-lines:R4") = "a start with no lineHash runs the own version of its repository when the " +
+    "repository has one that is not archived, and the floor-wide version otherwise." .
+  eq claim("assembly-lines:R5") = "no event starts a line whose latest floor-wide version declares no start event." .
+  eq claim("assembly-lines:R6") =
+    "a run a lineHash pinned runs that version, which is a floor-wide one or an own one of its repository." .
+  eq claim("assembly-lines:A1") = "a line is not archived while a run is open on it." .
+  eq claim("assembly-lines:A2") = "no run begins on a line that is archived." .
+  eq claim("assembly-lines:A3") =
+    "a start after the versions of a repository were archived does not run one of them." .
+  eq claim("assembly-lines:A4") =
+    "the versions of a repository are not archived while the repository has an open run on one." .
+  eq claim("assembly-lines:A5") = "no run begins on a version of a repository that was archived." .
+  eq claim("assembly-lines:A6") = "once the floor-wide line is archived, a start for a repository begins no " +
+    "run, and the version of the repository stays stored." .
+  eq claim("assembly-lines:C1") =
+    "a refusal names every problem of the line, and no version breaks a rule of a line." .
+  eq claim("assembly-lines:C2") = "no stored line names a node it lacks or uses a node id twice." .
+  eq claim("assembly-lines:C3") = "no stored line has a misplaced fail node or a node with the wrong edges out." .
+  eq claim("assembly-lines:C4") = "no stored line has a node that cannot be reached." .
+  eq claim("assembly-lines:C5") =
+    "no stored line names a station the floor lacks or declares reports with no station." .
+  eq claim("assembly-lines:C6") = "no stored line leaves a listed outcome with no edge, and a pinned station " +
+    "is not checked for outcomes." .
+  eq claim("assembly-lines:C7") =
+    "no stored line has a cycle with no guard, and a pinned station counts as a guard." .
+  eq claim("assembly-lines:C8") =
+    "no stored line fills an undeclared argument or marks two arguments as the subject." .
+  eq claim("assembly-lines:C9") =
+    "a line with an unknown key or an edge on an outcome its station does not list is not refused." .
+endm

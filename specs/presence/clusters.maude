@@ -1,0 +1,71 @@
+*** Presence of clusters: how a cluster registers, when it is live, what the floor answers about clusters.
+*** @spec presence spec.md#Registering,Live,What
+mod PRESENCE-CLUSTERS is
+  including FLOOR-PRESENCE .
+  including SERVICE .
+  including CLOCK .
+
+  *** bookkeeping: a cluster nobody created yet, a cluster whose agent is an older one that sends its tags alone
+  op clusterToCreate : Cluster -> Fact [ctor] .
+  op olderAgent : Cluster -> Fact [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars SEEN : Seen .
+  vars MINUTE TIME : Nat .
+  vars SOUP : Soup .
+
+  *** @stmt R1 @382c45f4 a created cluster has no last-seen time until its agent first registers
+  rl [cluster-is-created] : { clusterToCreate(CLUSTER) SOUP } => { clusterCreated(CLUSTER, SOUP) } .
+  *** what creating a cluster leaves, which a spec that says more of a created cluster adds to
+  op clusterCreated : Cluster Soup -> Soup .
+  eq clusterCreated(CLUSTER, SOUP) = cluster(CLUSTER, Seen.never) SOUP [owise] .
+
+  *** @stmt R2 @939a4e76 a cluster agent registers on start and every minute after, which sets the last-seen time
+  crl [cluster-agent-registers] : { cluster(CLUSTER, SEEN) now(TIME) SOUP } =>
+    { clusterRegisters(CLUSTER, TIME, cluster(CLUSTER, SEEN) now(TIME) SOUP) }
+    if SEEN =/= seenAt(TIME) .
+  *** what a registration at that minute leaves, which a spec that says more of a registration adds to
+  op clusterRegisters : Cluster Nat Soup -> Soup .
+  eq clusterRegisters(CLUSTER, TIME, cluster(CLUSTER, SEEN) SOUP) = cluster(CLUSTER, seenAt(TIME)) SOUP [owise] .
+
+  *** @stmt R3 @cf1605ea an agent registers with its claim tags and cluster:<id>, its build, subsystem and catalog
+  op registrationSaid : -> Sayings .
+  eq registrationSaid =
+    answers("presence:R3", "PUT /clusters/{id}", "tags a cluster agent registers with",
+      "the tags it claims by, kind:agent unless configured, and cluster:<id>") ;;
+    answers("presence:R3", "PUT /clusters/{id}", "build a cluster agent registers with", "its build, dev when unset") ;;
+    answers("presence:R3", "PUT /clusters/{id}", "what else a cluster agent registers with",
+      "the subsystem version and the model catalog it reads at that moment") .
+
+  *** @skip @dccc415b the model takes a registration that fails as one that did not happen, and no rule makes a claim
+  *** wait for a registration
+
+  *** @stmt L1 @7668aa0e a cluster is live while it was seen within the last five minutes, the fifth included
+  op presenceLive : Cluster Soup -> Bool .
+  ceq presenceLive(CLUSTER, cluster(CLUSTER, seenAt(MINUTE)) now(TIME) SOUP) = true if TIME <= MINUTE + 5 .
+  eq presenceLive(CLUSTER, SOUP) = false [owise] .
+  eq scenario("presence:L1") = presenceLive(Cluster.internal, cluster(Cluster.internal, seenAt(1)) now(3))
+    and presenceLive(Cluster.internal, cluster(Cluster.internal, seenAt(1)) now(6))
+    and not presenceLive(Cluster.internal, cluster(Cluster.internal, seenAt(1)) now(7)) .
+
+  *** @stmt V1 @27b2bf41 GET /version lists every live cluster, paused too, and none that is offline or was never seen
+  *** @stmt V2 @c7d28fec for a live cluster GET /version answers the build its agent registered
+  *** @stmt V3 @4e1baa1b for a live cluster whose older agent sent its tags alone GET /version answers null as build
+  op versionSaid : Cluster Soup -> Sayings .
+  ceq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "yes") ;;
+    answers("presence:V3", "GET /version", "build of " + called(CLUSTER), "null")
+    if presenceLive(CLUSTER, SOUP) /\ has(olderAgent(CLUSTER), SOUP) .
+  ceq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "yes") ;;
+    answers("presence:V2", "GET /version", "build of " + called(CLUSTER), "the build its agent registered")
+    if presenceLive(CLUSTER, SOUP) .
+  eq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "no") [owise] .
+
+  op presenceClustersSaid : Soup -> Sayings .
+  eq presenceClustersSaid(SOUP) =
+    registrationSaid ;; versionSaid(Cluster.internal, SOUP) ;; versionSaid(Cluster.satellite, SOUP) .
+
+  eq say(clusterToCreate(CLUSTER)) = "" .
+  eq say(olderAgent(CLUSTER)) = "The agent of " + called(CLUSTER) + " is an older one that sends its tags alone." .
+  eq act('cluster-is-created) = "A cluster is created." .
+  eq act('cluster-agent-registers) = "The cluster's agent registers." .
+endm

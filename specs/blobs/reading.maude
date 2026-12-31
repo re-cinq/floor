@@ -1,0 +1,88 @@
+*** How a blob is read: who reads which blob, what the floor takes as a visit's own upload and what a miss answers.
+*** @spec blobs spec.md#Reading
+mod BLOBS-READING is
+  including BLOBS-STORING .
+  including FLOOR-ACCESS .
+
+  *** a file need of the visit was filled with the blob of that hash
+  op blobGivenTo : Visit BlobHash -> Fact [ctor] .
+  *** a produced record of the visit names the blob: a file event the visit posted to its sink named the hash
+  op blobRecorded : Visit BlobHash -> Fact [ctor] .
+  *** bookkeeping: a file event a visit may still post that names the hash, a read a caller may still make, and
+  *** what became of a read: answered, answered 404 because the token does not cover the hash, answered 404
+  *** because the floor holds no such blob
+  op blobNameLeft : Visit BlobHash -> Fact [ctor] .
+  op blobReadLeft : BlobCaller BlobHash -> Fact [ctor] .
+  op blobReadBy : BlobCaller BlobHash -> Fact [ctor] .
+  ops blobReadRefused blobReadMissed : BlobCaller BlobHash -> Fact [ctor] .
+  *** bookkeeping: a visit was refused a blob that its own token had stored
+  op blobOwnRefused : Visit BlobHash -> Fact [ctor] .
+
+  vars CALLER : BlobCaller .
+  vars HASH : BlobHash .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  *** the token of the caller covers the hash: the floor asks the needs of the visit and its produced records
+  op blobCovered : BlobCaller BlobHash Soup -> Bool .
+  eq blobCovered(BlobCaller.service, HASH, SOUP) = true .
+  eq blobCovered(blobVisitToken(CALL), HASH, SOUP) =
+    has(blobGivenTo(CALL, HASH), SOUP) or has(blobRecorded(CALL, HASH), SOUP) .
+
+  *** @stmt R1 @1b759d95 GET /blobs/{hash} answers the bytes under the hash with the content type the blob keeps
+  crl [blobs-caller-reads] : { blobReadLeft(CALLER, HASH) SOUP } => { blobReadBy(CALLER, HASH) SOUP }
+    if has(blobStored(HASH), SOUP) /\ blobCovered(CALLER, HASH, SOUP) .
+
+  *** @stmt R2 @89881a4d the service token reads any blob
+  eq holds("blobs:R2", blobReadRefused(BlobCaller.service, HASH) SOUP) = false .
+  eq holds("blobs:R2", SOUP) = true [owise] .
+
+  *** @stmt R3 @e77b6d2a a visit token reads only the blobs its visit was given and the blobs it uploaded itself
+  ceq holds("blobs:R3", blobReadBy(blobVisitToken(CALL), HASH) SOUP) = false
+    if not has(blobGivenTo(CALL, HASH), SOUP) /\ not has(blobUploadedBy(CALL, HASH), SOUP) .
+  eq holds("blobs:R3", blobOwnRefused(CALL, HASH) SOUP) = false .
+  eq holds("blobs:R3", SOUP) = true [owise] .
+
+  *** @stmt R4 @ea08e0c8 GET /blobs/{hash} answers a visit token 404 for any other hash
+  crl [blobs-visit-read-is-refused] : { blobReadLeft(blobVisitToken(CALL), HASH) SOUP } =>
+    { blobReadRefused(blobVisitToken(CALL), HASH) SOUP
+      (if has(blobUploadedBy(CALL, HASH), SOUP) then blobOwnRefused(CALL, HASH) else none fi) }
+    if not blobCovered(blobVisitToken(CALL), HASH, SOUP) .
+
+  *** @stmt R5 @d0153e25 a blob counts as a visit's upload once a file event of its own sink names its hash
+  crl [blobs-visit-names-blob-in-file-event] : { blobNameLeft(CALL, HASH) SOUP } => { blobRecorded(CALL, HASH) SOUP }
+    if has(blobStored(HASH), SOUP) .
+
+  *** @stmt R6 @024bb2b7 GET /blobs/{hash} answers 404 for a hash the floor holds no blob under, whoever asks
+  crl [blobs-read-finds-no-blob] : { blobReadLeft(CALLER, HASH) SOUP } => { blobReadMissed(CALLER, HASH) SOUP }
+    if not has(blobStored(HASH), SOUP) /\ blobCovered(CALLER, HASH, SOUP) .
+
+  *** @stmt R7 @8a54964c GET /blobs/{hash} answers an empty blob 200 with no bytes
+  op blobsReadSaid : -> Sayings .
+  eq blobsReadSaid =
+    answers("blobs:R1", "GET /blobs/{hash}", "body", "the bytes stored under the hash") ;;
+    answers("blobs:R1", "GET /blobs/{hash}", "content type", "the one of the first upload") ;;
+    answers("blobs:R1", "GET /blobs/{hash}", "content type of a blob that keeps none", "application/octet-stream") ;;
+    answersTo("blobs:R2", callerNamed(Caller.service), "GET /blobs/{hash}", "access", accessNamed(Access.open)) ;;
+    answersTo("blobs:R3", callerNamed(Caller.visit), "GET /blobs/{hash}", "access", accessNamed(Access.own)) ;;
+    answersTo("blobs:R4", callerNamed(Caller.visit), "GET /blobs/{hash}",
+      "status for a blob its visit was neither given nor uploaded", "404") ;;
+    answers("blobs:R6", "GET /blobs/{hash}", "status for a hash the floor holds no blob under", "404") ;;
+    answers("blobs:R7", "GET /blobs/{hash}", "status for an empty blob", "200") .
+
+  eq say(blobGivenTo(CALL, HASH)) = "A file need of " + visitCalled(CALL) + " was filled with " + called(HASH) + "." .
+  eq say(blobRecorded(CALL, HASH)) = "A produced record of " + visitCalled(CALL) + " names " + called(HASH) + "." .
+  eq say(blobNameLeft(CALL, HASH)) = "" .
+  eq say(blobReadLeft(CALLER, HASH)) = "" .
+  eq say(blobReadBy(CALLER, HASH)) = blobCallerCalled(CALLER) + " reads " + called(HASH) + "." .
+  eq say(blobReadRefused(CALLER, HASH)) = blobCallerCalled(CALLER) + " is answered 404 for " + called(HASH) + "." .
+  eq say(blobReadMissed(CALLER, HASH)) =
+    blobCallerCalled(CALLER) + " is answered 404, since the floor holds no " + called(HASH) + "." .
+  eq say(blobOwnRefused(CALL, HASH)) = "The token of " + visitCalled(CALL) + " had stored that blob itself." .
+  eq act('blobs-caller-reads) = "A caller reads a blob its token covers." .
+  eq act('blobs-visit-read-is-refused) = "A visit token asks for a blob it does not cover and is refused." .
+  eq act('blobs-visit-names-blob-in-file-event) = "A visit posts a file event to its sink that names a blob." .
+  eq act('blobs-read-finds-no-blob) = "A caller asks for a hash the floor holds no blob under." .
+  eq claim("blobs:R2") = "the service token is refused no blob." .
+  eq claim("blobs:R3") = "a visit token reads the blobs its visit was given or uploaded, and no other." .
+endm

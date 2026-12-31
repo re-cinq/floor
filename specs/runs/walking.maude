@@ -1,0 +1,198 @@
+*** The walk of an assembly run: the lines the worlds walk, what a report does, and what opening a visit does.
+*** @spec runs spec.md#Walking
+mod RUNS-WALKING is
+  including FLOOR-BAG .
+
+  sort EdgeEnd .
+
+  *** the line the worlds walk: its entry is the first station, an agent's, which produces the draft; its success
+  *** leads to the second station, a service's, which needs the draft, and its failure leads back to itself once,
+  *** by an iteration_max of 1; the second station's success leads to the exit, anything else to the fail node
+  op Line.sample : -> Line [ctor] .
+  ops Station.first Station.second : -> Station [ctor] .
+  op ItemName.draft : -> ItemName [ctor] .
+  *** a line no world walks, for the examples: the first station's failure leads back to itself, by an iteration_max
+  *** of 3 and an unattended_max of 1, and its success to the reviewer, a person, whose failure leads back to the
+  *** first station and whose success leads to the gate, a marker, which leads to the exit
+  op Line.review : -> Line [ctor] .
+  ops Station.reviewer Station.gate : -> Station [ctor] .
+  *** a line for the examples of limits: the first station's success leads to the second by an edge with an
+  *** iteration_max of 1, and its failure and the second station's failure lead back to it with no limit
+  op Line.budgets : -> Line [ctor] .
+  *** where an edge leads: to a node, to the exit, to the fail node, or nowhere when the node has no such edge
+  op toNode : Station -> EdgeEnd [ctor] .
+  ops EdgeEnd.exit EdgeEnd.failNode EdgeEnd.none : -> EdgeEnd [ctor] .
+
+  *** bookkeeping: how often the walk of a run took the edge that leaves the station on that outcome, in all and
+  *** since a person last acted, and the visits the run made since a person last acted
+  op edgeTaken : Run Station VisitState Nat Nat -> Fact [ctor] .
+  op unattendedVisits : Run Nat -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars OUTCOME : Outcome .
+  vars STATION : Station .
+  vars ROUND COUNT RECENT : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  eq kindOf(Station.first) = StationKind.agent .
+  eq kindOf(Station.second) = StationKind.service .
+  eq kindOf(Station.reviewer) = StationKind.human .
+  eq kindOf(Station.gate) = StationKind.marker .
+  eq producesItem(Station.first, ItemName.draft) = true .
+  eq needsItem(Station.second, ItemName.draft) = true .
+
+  *** the node a run of the line begins at
+  op entryOf : Line -> Station .
+  eq entryOf(Line.sample) = Station.first .
+  eq entryOf(Line.review) = Station.first .
+  eq entryOf(Line.budgets) = Station.first .
+  *** the edge that leaves the station with that outcome as its `on`, and the one whose `on` is always
+  op edgeOn : Line Station VisitState -> EdgeEnd .
+  eq edgeOn(Line.sample, Station.first, VisitState.succeeded) = toNode(Station.second) .
+  eq edgeOn(Line.sample, Station.first, VisitState.failed) = toNode(Station.first) .
+  eq edgeOn(Line.sample, Station.second, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.review, Station.first, VisitState.succeeded) = toNode(Station.reviewer) .
+  eq edgeOn(Line.review, Station.first, VisitState.failed) = toNode(Station.first) .
+  eq edgeOn(Line.review, Station.reviewer, VisitState.succeeded) = toNode(Station.gate) .
+  eq edgeOn(Line.review, Station.reviewer, VisitState.failed) = toNode(Station.first) .
+  eq edgeOn(Line.review, Station.gate, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.budgets, Station.first, VisitState.succeeded) = toNode(Station.second) .
+  eq edgeOn(Line.budgets, Station.first, VisitState.failed) = toNode(Station.first) .
+  eq edgeOn(Line.budgets, Station.second, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.budgets, Station.second, VisitState.failed) = toNode(Station.first) .
+  eq edgeOn(LINE, STATION, STANDING) = EdgeEnd.none [owise] .
+  op edgeAlways : Line Station -> EdgeEnd .
+  eq edgeAlways(Line.sample, Station.second) = EdgeEnd.failNode .
+  eq edgeAlways(LINE, STATION) = EdgeEnd.none [owise] .
+  *** the iteration_max and the unattended_max of the edge that leaves the station on that outcome, 0 for none
+  ops iterationMax unattendedMax : Line Station VisitState -> Nat .
+  eq iterationMax(Line.sample, Station.first, VisitState.failed) = 1 .
+  eq iterationMax(Line.review, Station.first, VisitState.failed) = 3 .
+  eq iterationMax(Line.budgets, Station.first, VisitState.succeeded) = 1 .
+  eq iterationMax(LINE, STATION, STANDING) = 0 [owise] .
+  eq unattendedMax(Line.review, Station.first, VisitState.failed) = 1 .
+  eq unattendedMax(LINE, STATION, STANDING) = 0 [owise] .
+
+  *** the iteration the next visit of the run at the station gets
+  op nextRound : Run Station Soup -> Nat .
+  eq nextRound(RUN, STATION, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
+    max(s ROUND, nextRound(RUN, STATION, SOUP)) .
+  eq nextRound(RUN, STATION, SOUP) = 1 [owise] .
+
+  *** a required need of the station is not in the bag of the run
+  op lacksNeed : Run Station Soup -> Bool .
+  ceq lacksNeed(RUN, STATION, SOUP) = true
+    if needsItem(STATION, ItemName.draft) /\ not bagHas(RUN, ItemName.draft, SOUP) .
+  eq lacksNeed(RUN, STATION, SOUP) = false [owise] .
+
+  *** the run has a visit open, so the walk waits for its report
+  op walkWaits : Run Soup -> Bool .
+  eq walkWaits(RUN, visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) = true .
+  eq walkWaits(RUN, SOUP) = false [owise] .
+
+  *** the line a run executes
+  op lineOf : Run Soup -> Line .
+  eq lineOf(RUN, run(RUN, LINE, STATE) SOUP) = LINE .
+
+  *** how often the edge was taken, in all and since a person last acted, and the visits made since then
+  ops timesTaken timesUnattended : Run Station VisitState Soup -> Nat .
+  eq timesTaken(RUN, STATION, STANDING, edgeTaken(RUN, STATION, STANDING, COUNT, RECENT) SOUP) = COUNT .
+  eq timesTaken(RUN, STATION, STANDING, SOUP) = 0 [owise] .
+  eq timesUnattended(RUN, STATION, STANDING, edgeTaken(RUN, STATION, STANDING, COUNT, RECENT) SOUP) = RECENT .
+  eq timesUnattended(RUN, STATION, STANDING, SOUP) = 0 [owise] .
+  op visitsUnattended : Run Soup -> Nat .
+  eq visitsUnattended(RUN, unattendedVisits(RUN, COUNT) SOUP) = COUNT .
+  eq visitsUnattended(RUN, SOUP) = 0 [owise] .
+
+  *** the edge is counted once more when it has a limit, and so is the visit the run makes
+  op edgeCounted : Run Station VisitState Soup -> Soup .
+  eq edgeCounted(RUN, STATION, STANDING, edgeTaken(RUN, STATION, STANDING, COUNT, RECENT) SOUP) =
+    edgeTaken(RUN, STATION, STANDING, s COUNT, s RECENT) SOUP .
+  eq edgeCounted(RUN, STATION, STANDING, SOUP) =
+    if iterationMax(lineOf(RUN, SOUP), STATION, STANDING) + unattendedMax(lineOf(RUN, SOUP), STATION, STANDING) > 0
+    then edgeTaken(RUN, STATION, STANDING, 1, 1) SOUP else SOUP fi [owise] .
+  op visitCounted : Run Soup -> Soup .
+  eq visitCounted(RUN, unattendedVisits(RUN, COUNT) SOUP) = unattendedVisits(RUN, s COUNT) SOUP .
+  eq visitCounted(RUN, SOUP) = unattendedVisits(RUN, 1) SOUP [owise] .
+
+  *** the report closes the open visit as it says and puts what the visit produced in the bag: on these lines a
+  *** visit that succeeded produced the draft when its station declares it
+  op visitCloses : Visit VisitState Soup -> Soup .
+  eq visitCloses(CALL, STANDING, visit(CALL, VisitState.open) SOUP) = visit(CALL, STANDING) SOUP
+    (if STANDING == VisitState.succeeded and producesItem(stationOf(CALL), ItemName.draft)
+     then producedItem(CALL, ItemName.draft) else none fi) [owise] .
+
+  *** what settling a run does: the outcome is written on the run
+  op runSettles : Run Outcome Soup -> Soup .
+  eq runSettles(RUN, OUTCOME, run(RUN, LINE, STATE) SOUP) = run(RUN, LINE, settled(OUTCOME)) SOUP [owise] .
+  *** what the walk does where an edge leads
+  op arrives : Run EdgeEnd Soup -> Soup .
+  *** what the store does with a visit it records, which the part on visits says; with a node it refuses to open
+  *** and with a run that made its last unattended visit, which the part on settling says, as it says where the
+  *** walk arrives at an end of the line
+  op visitOpened : Visit Soup -> Soup .
+  *** what the store writes of a visit it records as open, to which a later spec adds what the visit records
+  op visitWritten : Visit Soup -> Soup .
+  eq visitWritten(CALL, SOUP) = visit(CALL, VisitState.open) SOUP [owise] .
+  op openRefused : Run Station Soup -> Soup .
+  op visitsRanOut : Run Soup -> Soup .
+  *** the most visits a run makes with no person acting: 200, unless a check walks a smaller world
+  op visitLimit : -> Nat .
+  eq visitLimit = 200 [owise] .
+
+  *** @stmt W1 @002ec7b5 a report closes the open visit and moves the walk along one edge, where the next visit opens
+  op reported : Visit VisitState Soup -> Soup .
+  eq reported(CALL, STANDING, SOUP) =
+    if working(runOf(CALL), SOUP) and has(visit(CALL, VisitState.open), SOUP)
+    then edgeTakes(runOf(CALL), stationOf(CALL), STANDING, attended(CALL, visitCloses(CALL, STANDING, SOUP)))
+    else SOUP fi [owise] .
+  op visitOpens : Run Station Soup -> Soup .
+  eq visitOpens(RUN, STATION, SOUP) =
+    if lacksNeed(RUN, STATION, SOUP) then openRefused(RUN, STATION, SOUP)
+    else if visitsUnattended(RUN, SOUP) >= visitLimit then visitsRanOut(RUN, SOUP)
+    else visitOpened(stationRun(RUN, STATION, nextRound(RUN, STATION, SOUP)), visitCounted(RUN, SOUP)) fi fi [owise] .
+  crl [first-reports-success] : { visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP } =>
+    { reported(stationRun(RUN, Station.first, ROUND), VisitState.succeeded,
+        visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP) }
+    if working(RUN, SOUP) .
+
+  *** @stmt W4 @f06a63f5 the edge taken is the one whose on equals the outcome, and with none the one whose on is always
+  op edgeFrom : Line Station VisitState -> EdgeEnd .
+  eq edgeFrom(LINE, STATION, STANDING) = if edgeOn(LINE, STATION, STANDING) =/= EdgeEnd.none
+    then edgeOn(LINE, STATION, STANDING) else edgeAlways(LINE, STATION) fi .
+
+  *** @stmt W2 @a6b12b63 an edge back opens the next iteration, and needed past its iteration_max the run settles so
+  op edgeSpent : Run Station VisitState Soup -> Bool .
+  eq edgeSpent(RUN, STATION, STANDING, SOUP) =
+    (iterationMax(lineOf(RUN, SOUP), STATION, STANDING) > 0 and
+      timesTaken(RUN, STATION, STANDING, SOUP) >= iterationMax(lineOf(RUN, SOUP), STATION, STANDING)) or
+    (unattendedMax(lineOf(RUN, SOUP), STATION, STANDING) > 0 and
+      timesUnattended(RUN, STATION, STANDING, SOUP) >= unattendedMax(lineOf(RUN, SOUP), STATION, STANDING)) .
+  op edgeTakes : Run Station VisitState Soup -> Soup .
+  eq edgeTakes(RUN, STATION, STANDING, SOUP) =
+    if edgeSpent(RUN, STATION, STANDING, SOUP) then runSettles(RUN, Outcome.iterationMax, SOUP)
+    else arrives(RUN, edgeFrom(lineOf(RUN, SOUP), STATION, STANDING), edgeCounted(RUN, STATION, STANDING, SOUP))
+    fi [owise] .
+  crl [first-fails-and-is-tried-again] : { visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP } =>
+    { reported(stationRun(RUN, Station.first, ROUND), VisitState.failed,
+        visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP) }
+    if working(RUN, SOUP) /\ not edgeSpent(RUN, Station.first, VisitState.failed, SOUP) .
+  crl [first-fails-past-iteration-max] : { visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP } =>
+    { reported(stationRun(RUN, Station.first, ROUND), VisitState.failed,
+        visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP) }
+    if working(RUN, SOUP) /\ edgeSpent(RUN, Station.first, VisitState.failed, SOUP) .
+
+  *** @stmt W5 @0fe02be0 an unattended_max is counted since a person last acted, and a human station's report is one
+  op personActed : Run Soup -> Soup .
+  eq personActed(RUN, edgeTaken(RUN, STATION, STANDING, COUNT, s RECENT) SOUP) =
+    edgeTaken(RUN, STATION, STANDING, COUNT, 0) personActed(RUN, SOUP) .
+  eq personActed(RUN, unattendedVisits(RUN, COUNT) SOUP) = personActed(RUN, SOUP) .
+  eq personActed(RUN, SOUP) = SOUP [owise] .
+  op attended : Visit Soup -> Soup .
+  eq attended(CALL, SOUP) =
+    if kindOf(stationOf(CALL)) == StationKind.human then personActed(runOf(CALL), SOUP) else SOUP fi .
+endm

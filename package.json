@@ -17,6 +17,8 @@
     "test": "npm run test -w @re-cinq/floor-contracts && npm run test -w @re-cinq/floor-client && npm run test -w @re-cinq/floor-assembly-lines && npm run test -w @re-cinq/floor-graph && npm run test -w @floor/store && npm run test -w @re-cinq/floor-station && npm run test -w @floor/lore-converter && npm run test -w @re-cinq/floor-pipeline && npm run test -w @re-cinq/floor-studio && npm run test -w @floor/api && npm run test -w @floor/agent-runner && npm run test -w @floor/cluster-agent && npm run test -w @floor/docs-reference",
     "typecheck": "npm run typecheck -w @re-cinq/floor-contracts && npm run typecheck -w @re-cinq/floor-client && npm run typecheck -w @re-cinq/floor-assembly-lines && npm run typecheck -w @re-cinq/floor-graph && npm run typecheck -w @floor/store && npm run typecheck -w @re-cinq/floor-station && npm run typecheck -w @floor/lore-converter && npm run typecheck -w @re-cinq/floor-pipeline && npm run typecheck -w @re-cinq/floor-studio && npm run typecheck -w @floor/api && npm run typecheck -w @floor/agent-runner && npm run typecheck -w @floor/cluster-agent && npm run typecheck -w @floor/docs-reference",
     "test:scripts": "node --test scripts/*.test.mjs",
+    "specs:check": "bash scripts/check-specs.sh",
+    "specs:index": "spec-proof index specs",
     "db:up": "docker start floor-postgres 2>/dev/null || docker run --name floor-postgres -e POSTGRES_PASSWORD=floor -e POSTGRES_DB=floor -p 5433:5432 -d pgvector/pgvector:pg16",
     "db:down": "docker rm -f floor-postgres",
     "db:migrate": "npm run build -w @floor/store && FLOOR_DATABASE_URL=${FLOOR_DATABASE_URL:-postgres://postgres:floor@localhost:5433/floor} npm run migrate -w @floor/store",
@@ -31,17 +33,18 @@
     "lint:fix": "eslint . --fix"
   },
   "devDependencies": {
-    "@types/node": "^22.20.1",
-    "@vitest/coverage-v8": "^5.0.0",
-    "typescript": "^5.9.3",
-    "vitest": "^5.0.0",
-    "eslint": "^10.11.0",
-    "typescript-eslint": "^8.70.1",
-    "@stylistic/eslint-plugin": "^5.10.0",
+    "@eslint/js": "^10.0.1",
     "@eslint/markdown": "^8.0.3",
     "@re-cinq/eslint-plugin-re-lint": "^1.16.0",
-    "jscpd": "^5.3.2",
+    "@re-cinq/spec-proof": "^0.4.3",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "^22.20.1",
+    "@vitest/coverage-v8": "^5.0.0",
+    "eslint": "^10.11.0",
     "globals": "^17.12.0",
-    "@eslint/js": "^10.0.1"
+    "jscpd": "^5.3.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.70.1",
+    "vitest": "^5.0.0"
   }
 }

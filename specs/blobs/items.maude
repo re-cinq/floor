@@ -1,0 +1,123 @@
+*** The fields an item of the bag carries: its kind, its ref, its by and the sha of a git item.
+*** @spec blobs spec.md#An+item
+mod BLOBS-ITEMS is
+  including BLOBS-READING .
+  including FLOOR-BAG .
+
+  sorts ItemRef ItemSource .
+
+  *** what the ref of an item is: a text, the hash of a blob, or a branch of a repository
+  ops ItemRef.text ItemRef.branch : -> ItemRef [ctor] .
+  op blobRef : BlobHash -> ItemRef [ctor] .
+  *** what the by of an item says: the name of the event that started the run, the assembly line, the visit that
+  *** produced the item, a fan-out, or the word start, which the floor never writes and a caller may
+  ops ItemSource.event ItemSource.line ItemSource.fanout ItemSource.start : -> ItemSource [ctor] .
+  op byVisit : Visit -> ItemSource [ctor] .
+  *** the line the worlds start, which names the guide as its one file, and the names its runs hold items under
+  op Line.guided : -> Line [ctor] .
+  ops ItemName.styleGuide ItemName.ticket ItemName.checkout : -> ItemName [ctor] .
+
+  *** the assembly line names a file under that item name as that blob hash
+  op lineFile : Line ItemName BlobHash -> Fact [ctor] .
+  *** an item of the bag of a run with its kind, its ref and its by, and the sha an item carries
+  op bagItemIs : Run ItemName ItemKind ItemRef ItemSource -> Fact [ctor] .
+  op bagItemSha : Run ItemName -> Fact [ctor] .
+  *** an item the caller of a start passes with the by the caller wrote, a sha the caller sent with it, and an
+  *** argument that a start by an event fills from the payload of the event
+  op bagStartGives : Run ItemName ItemKind ItemSource -> Fact [ctor] .
+  op bagCallerSha : Run ItemName -> Fact [ctor] .
+  op bagEventFills : Run ItemName -> Fact [ctor] .
+  *** bookkeeping: the start began the run on the line
+  op bagStartBegan : Run Line -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars NAME : ItemName .
+  vars KIND : ItemKind .
+  vars REF : ItemRef .
+  vars SOURCE : ItemSource .
+  vars HASH : BlobHash .
+  vars SOUP : Soup .
+
+  *** the ref an item of that kind is given by the caller of a start, who gives the report as a file
+  op bagCallerRef : ItemKind -> ItemRef .
+  eq bagCallerRef(ItemKind.value) = ItemRef.text .
+  eq bagCallerRef(ItemKind.file) = blobRef(BlobHash.report) .
+  eq bagCallerRef(ItemKind.git) = ItemRef.branch .
+
+  *** the ref is what an item of that kind holds
+  op bagRefFits : ItemKind ItemRef -> Bool .
+  eq bagRefFits(ItemKind.value, ItemRef.text) = true .
+  eq bagRefFits(ItemKind.file, blobRef(HASH)) = true .
+  eq bagRefFits(ItemKind.git, ItemRef.branch) = true .
+  eq bagRefFits(KIND, REF) = false [owise] .
+
+  *** the bag of the run holds the name with its fields
+  op bagDescribes : Run ItemName Soup -> Bool .
+  eq bagDescribes(RUN, NAME, bagItemIs(RUN, NAME, KIND, REF, SOURCE) SOUP) = true .
+  eq bagDescribes(RUN, NAME, SOUP) = false [owise] .
+
+  *** the caller of the start passed the item with that kind and that by
+  op bagPassed : Run ItemName ItemKind ItemSource Soup -> Bool .
+  eq bagPassed(RUN, NAME, KIND, SOURCE, SOUP) = has(bagStartGives(RUN, NAME, KIND, SOURCE), SOUP) .
+
+  *** @stmt I1 @8573917a each item of the bag has a name, a kind, a ref and a by
+  ceq holds("blobs:I1", startItem(RUN, NAME) SOUP) = false if not bagDescribes(RUN, NAME, SOUP) .
+  eq holds("blobs:I1", SOUP) = true [owise] .
+
+  *** @stmt I2 @008f4596 the ref of a value is its text, of a file the hash of its blob, of a git item its branch
+  ceq holds("blobs:I2", bagItemIs(RUN, NAME, KIND, REF, SOURCE) SOUP) = false if not bagRefFits(KIND, REF) .
+  eq holds("blobs:I2", SOUP) = true [owise] .
+
+  *** @stmt I3 @6a66fa63 a git item also carries a sha, and the floor itself writes a sha on no item of another kind
+  ceq holds("blobs:I3", bagItemSha(RUN, NAME) bagItemIs(RUN, NAME, KIND, REF, SOURCE) SOUP) = false
+    if KIND =/= ItemKind.git /\ not has(bagCallerSha(RUN, NAME), SOUP) .
+  eq holds("blobs:I3", SOUP) = true [owise] .
+
+  *** the worlds walk no report and no fan-out, so no item here is by a visit or by a fan-out
+  *** @stmt I4 @21d608d0 the by of an item is the event's name, line, the visit's id or fanout, as who put it there
+  ceq holds("blobs:I4", bagItemIs(RUN, NAME, KIND, REF, ItemSource.event) SOUP) = false
+    if not has(bagEventFills(RUN, NAME), SOUP) /\ not bagPassed(RUN, NAME, KIND, ItemSource.event, SOUP) .
+  ceq holds("blobs:I4", bagStartBegan(RUN, LINE) bagItemIs(RUN, NAME, KIND, blobRef(HASH), ItemSource.line) SOUP) =
+    false if not has(lineFile(LINE, NAME, HASH), SOUP) /\ not bagPassed(RUN, NAME, KIND, ItemSource.line, SOUP) .
+  ceq holds("blobs:I4", bagItemIs(RUN, NAME, KIND, REF, ItemSource.start) SOUP) = false
+    if not bagPassed(RUN, NAME, KIND, ItemSource.start, SOUP) .
+  eq holds("blobs:I4", SOUP) = true [owise] .
+
+  *** @stmt I5 @d12f40fc GET /assembly-runs/{id} answers the bag of the run, which holds its items by name
+  op blobsBagSaid : -> Sayings .
+  eq blobsBagSaid = answers("blobs:I5", "GET /assembly-runs/{id}", "bag", "the items of the run by name") .
+
+  *** @stmt I6 @1566e5bd an item the caller of a start passes keeps the by and the sha the caller sent
+  ceq holds("blobs:I6", bagStartBegan(RUN, LINE) bagStartGives(RUN, NAME, KIND, SOURCE) SOUP) = false
+    if not has(bagItemIs(RUN, NAME, KIND, bagCallerRef(KIND), SOURCE), SOUP) or
+      has(bagCallerSha(RUN, NAME), SOUP) =/= has(bagItemSha(RUN, NAME), SOUP) .
+  eq holds("blobs:I6", SOUP) = true [owise] .
+
+  eq called(Line.guided) = "the guided line" .
+  eq called(ItemName.styleGuide) = "the style guide" .
+  eq called(ItemName.ticket) = "the ticket" .
+  eq called(ItemName.checkout) = "the checkout" .
+  op bagSourceCalled : ItemSource -> String .
+  eq bagSourceCalled(ItemSource.event) = "the event that started the run" .
+  eq bagSourceCalled(ItemSource.line) = "line" .
+  eq bagSourceCalled(ItemSource.fanout) = "fanout" .
+  eq bagSourceCalled(ItemSource.start) = "start" .
+  eq bagSourceCalled(byVisit(stationRun(RUN, Station.scribe, 1))) = "a visit" .
+  eq bagSourceCalled(SOURCE) = "somebody" [owise] .
+  eq say(lineFile(LINE, NAME, HASH)) = "The line names " + called(NAME) + " as a file, " + called(HASH) + "." .
+  eq say(bagItemIs(RUN, NAME, KIND, REF, SOURCE)) = "The bag of " + called(RUN) + " holds " + called(NAME) +
+    " as " + described(KIND) + " whose by says " + bagSourceCalled(SOURCE) + "." .
+  eq say(bagItemSha(RUN, NAME)) = "" .
+  eq say(bagStartGives(RUN, NAME, KIND, SOURCE)) = "The caller of the start of " + called(RUN) + " passes " +
+    called(NAME) + " as " + described(KIND) + " whose by says " + bagSourceCalled(SOURCE) + "." .
+  eq say(bagCallerSha(RUN, NAME)) = "" .
+  eq say(bagEventFills(RUN, NAME)) =
+    "The event that starts " + called(RUN) + " fills " + called(NAME) + " from its payload." .
+  eq say(bagStartBegan(RUN, LINE)) = "The start begins " + called(RUN) + " on " + called(LINE) + "." .
+  eq claim("blobs:I1") = "every item of the bag has its kind, its ref and its by." .
+  eq claim("blobs:I2") = "the ref of every item is what its kind holds." .
+  eq claim("blobs:I3") = "the floor writes a sha on a git item only; any other sha is one a caller sent." .
+  eq claim("blobs:I4") = "the by of an item names who put it in the bag, unless a caller wrote it." .
+  eq claim("blobs:I6") = "an item a caller passed has the by and the sha the caller sent." .
+endm

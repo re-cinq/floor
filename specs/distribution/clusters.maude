@@ -1,0 +1,129 @@
+*** The clusters of a floor: how one is created, listed and removed, and who its routes answer.
+*** @spec distribution spec.md#Clusters
+mod DISTRIBUTION-CLUSTERS is
+  including FLOOR-DISTRIBUTION .
+  including FLOOR-DISPATCH .
+  including FLOOR-ACCESS .
+  including PRESENCE-CLUSTERS .
+
+  *** the tags a cluster holds now: all it was created with, or fewer since its agent registered with fewer
+  sort TagReach .
+  ops TagReach.created TagReach.fewer : -> TagReach [ctor] .
+  op clusterTags : Cluster TagReach -> Fact [ctor] .
+  *** bookkeeping: a removal a caller may still ask for, and a registration with the created tags that was refused
+  op clusterRemovalAsked : Cluster -> Fact [ctor] .
+  op createdTagsRefused : Cluster -> Fact [ctor] .
+  *** the world: one visit of an agent's station, and the cluster whose agent its dispatch and its abort wait for
+  op Station.desk : -> Station [ctor] .
+  eq kindOf(Station.desk) = StationKind.agent .
+  op deskVisit : -> Visit .
+  eq deskVisit = stationRun(Run.one, Station.desk, 1) .
+  op deskCluster : -> Cluster .
+  eq deskCluster = Cluster.internal .
+  *** the agent definition whose versions the clusters of this world are told of
+  op AgentDefinition.shared : -> AgentDefinition [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars DEFINITION : AgentDefinition .
+  vars SEEN : Seen .
+  vars COUNT VERSION : Nat .
+  vars HELD : DispatchStanding .
+  vars REACH : TagReach .
+  vars SOUP : Soup .
+
+  *** the floor has the cluster on record, and the cluster has a token of its own
+  op distributionOnRecord : Cluster Soup -> Bool .
+  eq distributionOnRecord(CLUSTER, cluster(CLUSTER, SEEN) SOUP) = true .
+  eq distributionOnRecord(CLUSTER, SOUP) = false [owise] .
+  op distributionOwnToken : Cluster Soup -> Bool .
+  eq distributionOwnToken(CLUSTER, clusterToken(CLUSTER, COUNT) SOUP) = true .
+  eq distributionOwnToken(CLUSTER, SOUP) = false [owise] .
+  op distributionYesNo : Bool -> String .
+  eq distributionYesNo(true) = "yes" .
+  eq distributionYesNo(false) = "no" .
+
+  *** @stmt C1 @012d9bd7 POST /clusters creates a cluster and answers its own token once
+  eq clusterCreated(CLUSTER, SOUP) =
+    cluster(CLUSTER, Seen.never) clusterToken(CLUSTER, 1) clusterTags(CLUSTER, TagReach.created) SOUP .
+  *** @stmt C5 @dc76e434 POST /clusters answers 409 for an id that exists and 400 for a body without id or tags
+  *** @stmt C6 @f160d390 the floor keeps only the SHA-256 of a cluster token
+  op distributionCreateSaid : -> Sayings .
+  eq distributionCreateSaid =
+    answers("distribution:C1", "POST /clusters", "answers", "the cluster's own token, once") ;;
+    answers("distribution:C5", "POST /clusters", "status for an id that exists", "409") ;;
+    answers("distribution:C5", "POST /clusters", "status for a body without tags, or with no id or an empty one",
+      "400") ;;
+    answers("distribution:C6", "POST /clusters", "what the floor keeps of the token", "its SHA-256 alone") ;;
+    answers("distribution:C6", "POST /clusters/{id}/token", "what the floor keeps of the token", "its SHA-256 alone") .
+
+  *** @stmt C2 @4f1c2bb0 GET /clusters lists every cluster, offline and never seen too, with live, paused and own token
+  *** @stmt C7 @ca0fdc91 GET /clusters lists by id, with tags, first registration, last seen, build, subsystem, catalog
+  op clusterListed : Cluster Soup -> Sayings .
+  ceq clusterListed(CLUSTER, SOUP) = answers("distribution:C2", "GET /clusters", "lists " + called(CLUSTER), "yes") ;;
+    answers("distribution:C2", "GET /clusters", "live of " + called(CLUSTER),
+      distributionYesNo(presenceLive(CLUSTER, SOUP))) ;;
+    answers("distribution:C2", "GET /clusters", "paused of " + called(CLUSTER),
+      distributionYesNo(has(clusterPaused(CLUSTER), SOUP))) ;;
+    answers("distribution:C2", "GET /clusters", "ownToken of " + called(CLUSTER),
+      distributionYesNo(distributionOwnToken(CLUSTER, SOUP)))
+    if distributionOnRecord(CLUSTER, SOUP) .
+  eq clusterListed(CLUSTER, SOUP) =
+    answers("distribution:C2", "GET /clusters", "lists " + called(CLUSTER), "no") [owise] .
+  op distributionListSaid : -> Sayings .
+  eq distributionListSaid = answers("distribution:C7", "GET /clusters", "order", "by id") ;;
+    answers("distribution:C7", "GET /clusters", "what else it answers for each cluster",
+      "its tags, first registration, last seen, build, subsystem and model catalog") .
+
+  *** @stmt C3 @af4ad5aa DELETE /clusters/{id} removes a cluster with what it holds, and its tokens stop working
+  rl [distribution-cluster-is-removed] : { clusterRemovalAsked(CLUSTER) cluster(CLUSTER, SEEN) SOUP } =>
+    { clusterRemoved(CLUSTER, SOUP) } .
+  op clusterRemoved : Cluster Soup -> Soup .
+  eq clusterRemoved(CLUSTER, clusterToken(CLUSTER, COUNT) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, clusterPaused(CLUSTER) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, clusterTags(CLUSTER, REACH) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, clusterHolds(CLUSTER, DEFINITION, VERSION) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, HELD) SOUP) =
+    clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, SOUP) = SOUP [owise] .
+  ceq holds("distribution:C3", clusterToken(CLUSTER, COUNT) SOUP) = false
+    if not distributionOnRecord(CLUSTER, SOUP) .
+  ceq holds("distribution:C3", clusterHolds(CLUSTER, DEFINITION, VERSION) SOUP) = false
+    if not distributionOnRecord(CLUSTER, SOUP) .
+  ceq holds("distribution:C3", definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP) = false
+    if not distributionOnRecord(CLUSTER, SOUP) .
+  eq holds("distribution:C3", SOUP) = true [owise] .
+
+  *** @stmt C4 @4aedf8a0 creating, listing, pausing, minting for and removing a cluster answer the service token alone
+  *** @stmt C8 @e016d54d removing and pausing answer 404 for an unknown id, and a pause without a boolean answers 400
+  op distributionServiceSaid : -> Sayings .
+  eq distributionServiceSaid =
+    answersTo("distribution:C4", callerNamed(Caller.service), "POST /clusters", "access", accessNamed(Access.open)) ;;
+    answersTo("distribution:C4", callerNamed(Caller.service), "GET /clusters", "access", accessNamed(Access.open)) ;;
+    answersTo("distribution:C4", callerNamed(Caller.service), "PUT /clusters/{id}/paused", "access",
+      accessNamed(Access.open)) ;;
+    answersTo("distribution:C4", callerNamed(Caller.service), "POST /clusters/{id}/token", "access",
+      accessNamed(Access.open)) ;;
+    answersTo("distribution:C4", callerNamed(Caller.service), "DELETE /clusters/{id}", "access",
+      accessNamed(Access.open)) ;;
+    answers("distribution:C8", "DELETE /clusters/{id}", "status for an unknown id", "404") ;;
+    answers("distribution:C8", "PUT /clusters/{id}/paused", "status for an unknown id", "404") ;;
+    answers("distribution:C8", "PUT /clusters/{id}/paused", "status for a body without a boolean paused", "400") .
+
+  op distributionClustersSaid : Soup -> Sayings .
+  eq distributionClustersSaid(SOUP) = distributionCreateSaid ;; distributionListSaid ;; distributionServiceSaid ;;
+    clusterListed(Cluster.internal, SOUP) ;; clusterListed(Cluster.satellite, SOUP) .
+
+  eq called(Station.desk) = "the desk station" .
+  eq called(AgentDefinition.shared) = "the shared agent definition" .
+  eq say(clusterTags(CLUSTER, TagReach.created)) = "" .
+  eq say(clusterTags(CLUSTER, TagReach.fewer)) =
+    "The tags " + called(CLUSTER) + " holds are fewer than the tags it was created with." .
+  eq say(clusterRemovalAsked(CLUSTER)) = "" .
+  eq say(createdTagsRefused(CLUSTER)) =
+    "A registration of " + called(CLUSTER) + " with the tags it was created with was answered 403." .
+  eq unsay(cluster(CLUSTER, SEEN), SOUP) =
+    if distributionOnRecord(CLUSTER, SOUP) then "" else "No longer on record: " + called(CLUSTER) + "." fi .
+  eq act('distribution-cluster-is-removed) = "A service removes a cluster." .
+  eq claim("distribution:C3") =
+    "a cluster that is not on record has no token that works, holds nothing and has no event waiting." .
+endm

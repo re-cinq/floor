@@ -1,0 +1,86 @@
+*** How an assembly run starts: a start on a subject begins a run, or returns the open run that holds the subject.
+*** @spec runs spec.md#Starting
+mod RUNS-STARTING is
+  including RUNS-SETTLING .
+  including FLOOR-STARTING .
+  protecting SERVICE .
+
+  op SubjectKey.one : -> SubjectKey [ctor] .
+  *** the same git subject with the case of its repository spelled another way
+  op respelled : SubjectKey -> SubjectKey [ctor] .
+  *** a line of one node, a marker that is the line's entry and its exit
+  op Line.single : -> Line [ctor] .
+  op Station.done : -> Station [ctor] .
+
+  *** bookkeeping: a run that has not begun, and a start that waits to be routed; a start of this spec names no repo
+  op idleRun : Run -> Fact [ctor] .
+  op startArrived : SubjectKey -> Fact [ctor] .
+  *** bookkeeping: a start of the one-node line that may still be made, and a start that spells its subject anew
+  op oneNodeStart : Run -> Fact [ctor] .
+  op respelledStart : SubjectKey -> Fact [ctor] .
+
+  vars RUN OTHER : Run .
+  vars KEY : SubjectKey .
+  vars STATE : RunState .
+  vars SOUP : Soup .
+
+  eq kindOf(Station.done) = StationKind.marker .
+  eq entryOf(Line.single) = Station.done .
+
+  *** @stmt S1 @240be096 a start begins a run and opens a visit at the entry when no open run holds its subject
+  crl [start-arrives-for-subject] : { SOUP } => { startArrived(SubjectKey.one) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+  crl [start-begins-run] : { startArrived(KEY) idleRun(RUN) SOUP } =>
+    { visitOpens(RUN, entryOf(Line.sample), run(RUN, Line.sample, RunState.open) runAbout(RUN, KEY) SOUP) }
+    if not openOnIn(KEY, FloorRepo.none, SOUP) .
+
+  *** @stmt S2 @63860404 a start on a subject an open run holds in that repo returns that run and begins no other
+  crl [start-joins-open-run] : { startArrived(KEY) SOUP } => { SOUP } if openOnIn(KEY, FloorRepo.none, SOUP) .
+  op floorRunsSaid : Soup -> Sayings .
+  ceq floorRunsSaid(SOUP) = answers("runs:S2", "POST /assembly-lines/{id}/start", "run", "the open run")
+    if openOnIn(SubjectKey.one, FloorRepo.none, SOUP) .
+  eq floorRunsSaid(SOUP) = answers("runs:S2", "POST /assembly-lines/{id}/start", "run", "a new run") [owise] .
+
+  *** @stmt S3 @32fca509 at most one open run holds a subject in one repository
+  ceq holds("runs:S3", runAbout(RUN, KEY) runAbout(OTHER, KEY) SOUP) = false
+    if working(RUN, SOUP) /\ working(OTHER, SOUP) /\ repoOfRun(RUN, SOUP) == repoOfRun(OTHER, SOUP) .
+  eq holds("runs:S3", SOUP) = true [owise] .
+
+  *** @stmt S4 @68368fc1 a start of a line whose entry is its exit opens no visit, and the run settles as success
+  *** the store opens a visit at the entry all the same, and no edge leaves the exit for what it reports
+  rl [start-begins-run-of-one-node-line] : { oneNodeStart(RUN) idleRun(RUN) SOUP } =>
+    { visitOpens(RUN, entryOf(Line.single), run(RUN, Line.single, RunState.open) SOUP) } .
+  eq holds("runs:S4", run(RUN, Line.single, STATE) SOUP) = STATE == settled(Outcome.success) .
+  eq holds("runs:S4", SOUP) = true [owise] .
+
+  *** @stmt S5 @5b60cba3 a subject does not name the line, so a start joins the open run of another line on it
+  eq scenario("runs:S5") = openOnIn(SubjectKey.one, FloorRepo.none,
+    run(Run.one, Line.review, RunState.open) runAbout(Run.one, SubjectKey.one)) .
+
+  *** @stmt S6 @9cad6f0a a git subject is one subject however the case of its repository is spelled
+  *** the store builds the subject from the item as it was given, before it folds the case
+  crl [respelled-start-begins-second-run] : { respelledStart(KEY) idleRun(RUN) SOUP } =>
+    { visitOpens(RUN, entryOf(Line.sample), run(RUN, Line.sample, RunState.open) runAbout(RUN, respelled(KEY)) SOUP) }
+    if openOnIn(KEY, FloorRepo.none, SOUP) .
+  ceq holds("runs:S6", runAbout(RUN, KEY) runAbout(OTHER, respelled(KEY)) SOUP) = false
+    if working(RUN, SOUP) /\ working(OTHER, SOUP) /\ repoOfRun(RUN, SOUP) == repoOfRun(OTHER, SOUP) .
+  eq holds("runs:S6", SOUP) = true [owise] .
+
+  eq called(SubjectKey.one) = "subject one" .
+  eq called(respelled(KEY)) = called(KEY) + " with its repository spelled in another case" .
+  eq called(Line.single) = "the line of one node" .
+  eq called(Station.done) = "the node that is entry and exit" .
+  eq say(oneNodeStart(RUN)) = "" .
+  eq say(respelledStart(KEY)) = "" .
+  eq act('start-begins-run-of-one-node-line) = "A start begins a run of the line of one node." .
+  eq act('respelled-start-begins-second-run) =
+    "A start names the subject of an open run with its repository spelled in another case, and begins a run." .
+  eq claim("runs:S4") = "a run of a line whose entry is its exit settles as success." .
+  eq claim("runs:S6") = "one git subject spelled in two cases is held by one open run." .
+  eq say(idleRun(RUN)) = "" .
+  eq say(startArrived(KEY)) = "A start arrives for " + called(KEY) + "." .
+  eq act('start-arrives-for-subject) = "A start arrives." .
+  eq act('start-begins-run) = "The start begins a run and opens a visit at the entry." .
+  eq act('start-joins-open-run) = "The start returns the open run on its subject." .
+  eq claim("runs:S3") = "at most one open run holds a subject in one repository." .
+endm

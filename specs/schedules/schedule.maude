@@ -1,0 +1,116 @@
+*** What a schedule is and holds: its body, its ticks and how each of them stands.
+*** @spec schedules spec.md#A+schedule
+mod SCHEDULES-SCHEDULE is
+  including RUNS .
+  including FLOOR-SCHEDULES .
+  including FLOOR-ACCESS .
+
+  *** the world: one schedule, whose tick starts the sample line on subject one, and one made with an empty name
+  ops Schedule.nightly Schedule.unnamed : -> Schedule [ctor] .
+
+  *** the body a schedule was made with, and the body a put gives it
+  sorts ScheduleBody TickState .
+  ops ScheduleBody.first ScheduleBody.second : -> ScheduleBody [ctor] .
+  *** how a tick stands: pending until the loop claims it, claimed while it is handled, retrying after an error
+  *** that is no refusal, then acked, or dead when its line refused to start
+  ops TickState.pending TickState.claimed TickState.retrying TickState.acked TickState.dead : -> TickState [ctor] .
+
+  *** a schedule and the body it has now
+  op schedule : Schedule ScheduleBody -> Fact [ctor] .
+  *** one occurrence of a schedule's tick: the schedule, the occurrence, the body it carries, how it stands
+  op scheduleTick : Schedule Nat ScheduleBody TickState -> Fact [ctor] .
+  *** the extra instance a trigger enqueued, not yet handled
+  op scheduleExtraTick : Schedule -> Fact [ctor] .
+  *** the dedupe key of an occurrence is held by an event that is not the schedule's tick
+  op tickKeyTaken : Schedule Nat -> Fact [ctor] .
+  *** bookkeeping: a schedule nobody made yet
+  op scheduleUnmade : Schedule -> Fact [ctor] .
+
+  vars SCHEDULE : Schedule .
+  vars BODY : ScheduleBody .
+  vars STANDING : TickState .
+  vars MOMENT : Nat .
+  vars SOUP : Soup .
+
+  *** no worker holds the tick, and it is still to be handled
+  op tickWaits : TickState -> Bool .
+  eq tickWaits(TickState.pending) = true .
+  eq tickWaits(TickState.retrying) = true .
+  eq tickWaits(STANDING) = false [owise] .
+
+  op scheduleExists : Schedule Soup -> Bool .
+  eq scheduleExists(SCHEDULE, schedule(SCHEDULE, BODY) SOUP) = true .
+  eq scheduleExists(SCHEDULE, SOUP) = false [owise] .
+
+  *** an occurrence is one event by its dedupe key: enqueueing one that is there, however it stands, adds nothing,
+  *** and neither does enqueueing one whose key another event holds
+  op tickEnqueued : Schedule Nat Soup -> Bool .
+  eq tickEnqueued(SCHEDULE, MOMENT, scheduleTick(SCHEDULE, MOMENT, BODY, STANDING) SOUP) = true .
+  eq tickEnqueued(SCHEDULE, MOMENT, SOUP) = false [owise] .
+  op enqueueTick : Schedule Nat ScheduleBody Soup -> Soup .
+  eq enqueueTick(SCHEDULE, MOMENT, BODY, SOUP) =
+    if tickEnqueued(SCHEDULE, MOMENT, SOUP) or has(tickKeyTaken(SCHEDULE, MOMENT), SOUP) then SOUP
+    else scheduleTick(SCHEDULE, MOMENT, BODY, TickState.pending) SOUP fi .
+
+  *** how many cadence ticks of the schedule are pending
+  op pendingTicks : Schedule Soup -> Nat .
+  eq pendingTicks(SCHEDULE, scheduleTick(SCHEDULE, MOMENT, BODY, TickState.pending) SOUP) =
+    s pendingTicks(SCHEDULE, SOUP) .
+  eq pendingTicks(SCHEDULE, SOUP) = 0 [owise] .
+
+  *** a tick of the schedule is pending or being handled
+  op tickToCome : Schedule Soup -> Bool .
+  ceq tickToCome(SCHEDULE, scheduleTick(SCHEDULE, MOMENT, BODY, STANDING) SOUP) = true
+    if tickWaits(STANDING) or STANDING == TickState.claimed .
+  eq tickToCome(SCHEDULE, SOUP) = false [owise] .
+
+  *** @stmt C1 @e65dabe2 a schedule holds at most one pending cadence tick
+  ceq holds("schedules:C1", schedule(SCHEDULE, BODY) SOUP) = false if pendingTicks(SCHEDULE, SOUP) > 1 .
+  eq holds("schedules:C1", SOUP) = true [owise] .
+
+  *** @stmt C9 @266f57fa a schedule that exists always has a tick that is pending or being handled
+  ceq holds("schedules:C9", schedule(SCHEDULE, BODY) SOUP) = false if not tickToCome(SCHEDULE, SOUP) .
+  eq holds("schedules:C9", SOUP) = true [owise] .
+
+  *** @stmt C12 @6de982a7 the name of a schedule is not empty
+  eq holds("schedules:C12", schedule(Schedule.unnamed, BODY) SOUP) = false .
+  eq holds("schedules:C12", SOUP) = true [owise] .
+
+  *** @stmt C10 @e592c50b a cron or a timezone that cannot be read is refused with 400; occurrences are in the timezone
+  *** @stmt C11 @87a78e4b a cron may carry a sixth field for seconds
+  *** @stmt C13 @997fe2b8 no route reaches a schedule with an empty name
+  op scheduleSaid : -> Sayings .
+  eq scheduleSaid =
+    answers("schedules:C10", "POST /schedules", "status when the cron or the timezone cannot be read", "400") ;;
+    answers("schedules:C10", "PUT /schedules/{id}", "status when the cron or the timezone cannot be read", "400") ;;
+    answers("schedules:C10", "POST /schedules", "an occurrence is worked out in",
+      "the timezone of the schedule, or UTC when it names none") ;;
+    answers("schedules:C11", "POST /schedules", "a cron with a sixth field", "accepted, the field counts seconds") ;;
+    answers("schedules:C12", "POST /schedules", "status when the id is empty", "400") ;;
+    answers("schedules:C13", "GET /schedules/{id}", "status when the id is empty", "404") ;;
+    answers("schedules:C13", "PUT /schedules/{id}", "status when the id is empty", "404") ;;
+    answers("schedules:C13", "DELETE /schedules/{id}", "status when the id is empty", "404") ;;
+    answers("schedules:C13", "POST /schedules/{id}/trigger", "status when the id is empty", "404") .
+
+  op tickStands : TickState -> String .
+  eq tickStands(TickState.pending) = "is pending" .
+  eq tickStands(TickState.claimed) = "is claimed by the loop" .
+  eq tickStands(TickState.retrying) = "failed and waits to be retried" .
+  eq tickStands(TickState.acked) = "was handled" .
+  eq tickStands(TickState.dead) = "is dead-lettered" .
+  eq called(Schedule.nightly) = "the nightly schedule" .
+  eq called(Schedule.unnamed) = "the schedule with the empty name" .
+  eq say(schedule(SCHEDULE, ScheduleBody.first)) = "There is " + called(SCHEDULE) + "." .
+  eq say(schedule(SCHEDULE, ScheduleBody.second)) = "The body of " + called(SCHEDULE) + " is the new one." .
+  eq say(scheduleTick(SCHEDULE, MOMENT, BODY, STANDING)) =
+    "Occurrence " + string(MOMENT, 10) + " of " + called(SCHEDULE) + " " + tickStands(STANDING) + "." .
+  eq unsay(scheduleTick(SCHEDULE, MOMENT, BODY, STANDING), SOUP) =
+    "Occurrence " + string(MOMENT, 10) + " of " + called(SCHEDULE) + " is dropped." .
+  eq say(scheduleExtraTick(SCHEDULE)) = "An extra instance of the tick of " + called(SCHEDULE) + " is pending." .
+  eq say(tickKeyTaken(SCHEDULE, MOMENT)) = "The dedupe key of occurrence " + string(MOMENT, 10) + " of " +
+    called(SCHEDULE) + " is held by an event that is not its tick." .
+  eq say(scheduleUnmade(SCHEDULE)) = "" .
+  eq claim("schedules:C1") = "a schedule holds at most one pending cadence tick." .
+  eq claim("schedules:C9") = "a schedule that exists has a tick that is pending or being handled." .
+  eq claim("schedules:C12") = "the name of a schedule is not empty." .
+endm

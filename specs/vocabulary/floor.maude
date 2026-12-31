@@ -1,0 +1,139 @@
+*** The words every spec of Floor shares: assembly lines, assembly runs, stations and visits, and how each stands.
+*** It names things and states nothing. A repository that imports it adds its own lines, stations and finer states.
+fmod FLOOR-WORDS is
+  protecting PHRASES .
+
+  sorts Line Run SubjectKey RunState Outcome Station StationKind Visit VisitState .
+
+  *** Line is an assembly line, the definition a run executes: a spec declares the lines it speaks of
+  *** Run is an assembly run, one execution of one line: two runs any model may use
+  ops Run.one Run.two : -> Run [ctor] .
+  *** SubjectKey is what a run is about, from the start argument marked subject: a spec declares its keys
+  *** where a run stands: open, or settled with an outcome; a finer way of being open is a spec's to add
+  op RunState.open : -> RunState [ctor] .
+  op settled : Outcome -> RunState [ctor] .
+  *** how a run settled: success and failed are the endings a line chooses, iterationMax and error are the
+  *** engine's own verdicts, cancelled is a person's
+  ops Outcome.success Outcome.failed Outcome.iterationMax Outcome.error Outcome.cancelled : -> Outcome [ctor] .
+  *** Station is one node of a line: a spec declares the stations it speaks of
+  *** who does the work of a station: an agent in a pod, a service, a person, or nobody at a marker, which is a
+  *** node with no station
+  ops StationKind.agent StationKind.service StationKind.human StationKind.marker : -> StationKind [ctor] .
+  *** the kind of a station, said by the spec that declares the station
+  op kindOf : Station -> StationKind .
+  *** a visit, one stay of a run at a station: run, station, iteration
+  op stationRun : Run Station Nat -> Visit [ctor] .
+  *** a visit of one branch of a fan-out: run, the station of the body, the iteration the branches share, the
+  *** place of the branch's entry in the list
+  op branchRun : Run Station Nat Nat -> Visit [ctor] .
+  *** how a visit stands: open until a report is written on it, then as the report says; only the store
+  *** closes a visit as cancelled
+  ops VisitState.open VisitState.succeeded VisitState.failed VisitState.cancelled : -> VisitState [ctor] .
+
+  *** a run: which line it executes and where it stands
+  op run : Run Line RunState -> Fact [ctor] .
+  *** the subject a run was started on
+  op runAbout : Run SubjectKey -> Fact [ctor] .
+  *** a visit and how it stands
+  op visit : Visit VisitState -> Fact [ctor] .
+  *** a visit that a start by hand opened, on which the store records who asked
+  op openedByHand : Visit -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars KEY : SubjectKey .
+  vars STATE : RunState .
+  vars OUTCOME : Outcome .
+  vars STATION : Station .
+  vars ROUND BRANCH : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** the state is not a settled one
+  op notSettled : RunState -> Bool .
+  eq notSettled(settled(OUTCOME)) = false .
+  eq notSettled(STATE) = true [owise] .
+
+  *** the visit state is one a report or the store left behind
+  op visitOver : VisitState -> Bool .
+  eq visitOver(VisitState.succeeded) = true .
+  eq visitOver(VisitState.failed) = true .
+  eq visitOver(VisitState.cancelled) = true .
+  eq visitOver(STANDING) = false [owise] .
+
+  *** the run is still working: it has not settled
+  op working : Run Soup -> Bool .
+  eq working(RUN, run(RUN, LINE, STATE) SOUP) = notSettled(STATE) .
+  eq working(RUN, SOUP) = false [owise] .
+
+  *** the run settled with that outcome
+  op settledAs : Run Outcome Soup -> Bool .
+  eq settledAs(RUN, OUTCOME, run(RUN, LINE, settled(OUTCOME)) SOUP) = true .
+  eq settledAs(RUN, OUTCOME, SOUP) = false [owise] .
+
+  *** some run that has not settled holds the subject
+  op openOn : SubjectKey Soup -> Bool .
+  eq openOn(KEY, run(RUN, LINE, STATE) runAbout(RUN, KEY) SOUP) = notSettled(STATE) or openOn(KEY, SOUP) .
+  eq openOn(KEY, SOUP) = false [owise] .
+
+  *** the run stands at the station: a visit of it there is not closed
+  op standsAt : Run Station Soup -> Bool .
+  eq standsAt(RUN, STATION, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
+    not visitOver(STANDING) or standsAt(RUN, STATION, SOUP) .
+  eq standsAt(RUN, STATION, visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) =
+    not visitOver(STANDING) or standsAt(RUN, STATION, SOUP) .
+  eq standsAt(RUN, STATION, SOUP) = false [owise] .
+
+  *** the station a visit is at
+  op stationOf : Visit -> Station .
+  eq stationOf(stationRun(RUN, STATION, ROUND)) = STATION .
+  eq stationOf(branchRun(RUN, STATION, ROUND, BRANCH)) = STATION .
+
+  *** the run a visit belongs to
+  op runOf : Visit -> Run .
+  eq runOf(stationRun(RUN, STATION, ROUND)) = RUN .
+  eq runOf(branchRun(RUN, STATION, ROUND, BRANCH)) = RUN .
+
+  op called : Run -> String .
+  eq called(Run.one) = "run one" .
+  eq called(Run.two) = "run two" .
+  *** a line, a station and a subject by the name the spec that declares it gives
+  op called : Line -> String .
+  eq called(LINE) = "a line" [owise] .
+  op called : Station -> String .
+  eq called(STATION) = "a station" [owise] .
+  op called : SubjectKey -> String .
+  eq called(KEY) = "a subject" [owise] .
+
+  *** a run state and a visit state as a phrase says them
+  op described : RunState -> String .
+  eq described(RunState.open) = "is open" .
+  eq described(settled(Outcome.success)) = "settled as success" .
+  eq described(settled(Outcome.failed)) = "settled as failed" .
+  eq described(settled(Outcome.iterationMax)) = "settled as iteration_max" .
+  eq described(settled(Outcome.error)) = "settled as error" .
+  eq described(settled(Outcome.cancelled)) = "was cancelled" .
+  eq described(STATE) = "changed" [owise] .
+  op described : VisitState -> String .
+  eq described(VisitState.open) = "is open" .
+  eq described(VisitState.succeeded) = "succeeded" .
+  eq described(VisitState.failed) = "failed" .
+  eq described(VisitState.cancelled) = "was cancelled" .
+  eq described(STANDING) = "changed" [owise] .
+
+  *** a visit as a phrase names it
+  op visitCalled : Visit -> String .
+  eq visitCalled(stationRun(RUN, STATION, ROUND)) =
+    "visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) .
+  eq visitCalled(branchRun(RUN, STATION, ROUND, BRANCH)) = "branch " + string(BRANCH, 10) + " of visit " +
+    string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) .
+
+  eq say(run(RUN, LINE, STATE)) = "The " + called(RUN) + " of " + called(LINE) + " " + described(STATE) + "." .
+  eq say(runAbout(RUN, KEY)) = "The " + called(RUN) + " is about " + called(KEY) + "." .
+  eq say(visit(stationRun(RUN, STATION, ROUND), STANDING)) =
+    "Visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) + " " + described(STANDING) + "." .
+  eq say(visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING)) = "Branch " + string(BRANCH, 10) + " of visit " +
+    string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) + " " + described(STANDING) + "." .
+  eq say(openedByHand(CALL)) = "A person started " + visitCalled(CALL) + " by hand." .
+endfm

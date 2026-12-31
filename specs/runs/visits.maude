@@ -1,0 +1,49 @@
+*** The visits of a run: one open visit to a node, one open visit to a run's walk, and the visit of a marker.
+*** @spec runs spec.md#Visits,The+run+routes
+mod RUNS-VISITS is
+  including RUNS-WALKING .
+  protecting SERVICE .
+
+  vars RUN : Run .
+  vars STATION OTHER : Station .
+  vars ROUND NEXT : Nat .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  *** @stmt W3 @01d31f07 a node has at most one open visit
+  eq holds("runs:W3", visit(stationRun(RUN, STATION, ROUND), VisitState.open)
+      visit(stationRun(RUN, STATION, NEXT), VisitState.open) SOUP) = false .
+  eq holds("runs:W3", SOUP) = true [owise] .
+
+  *** @stmt W6 @7e4f8a5f the walk opens no visit while another visit of the run is open
+  eq arrives(RUN, toNode(STATION), SOUP) =
+    if walkWaits(RUN, SOUP) then SOUP else visitOpens(RUN, STATION, SOUP) fi [owise] .
+  ceq holds("runs:W6", visit(stationRun(RUN, STATION, ROUND), VisitState.open)
+      visit(stationRun(RUN, OTHER, NEXT), VisitState.open) SOUP) = false
+    if not has(openedByHand(stationRun(RUN, STATION, ROUND)), SOUP) /\
+       not has(openedByHand(stationRun(RUN, OTHER, NEXT)), SOUP) .
+  eq holds("runs:W6", SOUP) = true [owise] .
+
+  *** @stmt W7 @13ab7305 a visit at a marker reports success at once
+  eq visitOpened(CALL, SOUP) = if kindOf(stationOf(CALL)) == StationKind.marker
+    then reported(CALL, VisitState.succeeded, visitWritten(CALL, SOUP)) else visitWritten(CALL, SOUP) fi [owise] .
+  ceq holds("runs:W7", visit(CALL, VisitState.open) SOUP) = false if kindOf(stationOf(CALL)) == StationKind.marker .
+  eq holds("runs:W7", SOUP) = true [owise] .
+  eq scenario("runs:W7") = has(visit(stationRun(Run.one, Station.gate, 1), VisitState.succeeded),
+    reported(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded,
+      run(Run.one, Line.review, RunState.open) visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open))) .
+
+  *** @stmt G8 @b73a1a73 a cancel requires a reason, which is kept on the run, and answers the settled run
+  *** @stmt G9 @2334f6dd a cancel answers 400 for a settled run and for an id that names no run
+  *** what the route that cancels a run answers; a check joins it into what is said beside floorRunsSaid
+  op floorRunRoutesSaid : -> Sayings .
+  eq floorRunRoutesSaid =
+    answers("runs:G8", "POST /assembly-runs/{id}/cancel", "status when the body holds no reason", "400") ;;
+    answers("runs:G8", "POST /assembly-runs/{id}/cancel", "answers", "the settled run with the reason") ;;
+    answers("runs:G9", "POST /assembly-runs/{id}/cancel", "status when the run has already settled", "400") ;;
+    answers("runs:G9", "POST /assembly-runs/{id}/cancel", "status when the id names no run", "400") .
+
+  eq claim("runs:W3") = "a node has at most one open visit." .
+  eq claim("runs:W6") = "the walk opens no visit while another visit of the run is open." .
+  eq claim("runs:W7") = "no visit at a marker stays open." .
+endm

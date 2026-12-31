@@ -1,0 +1,98 @@
+*** The join of a fan-out: when the walk goes on from the body, with which outcome, and what a later node collects.
+*** @spec fan-out spec.md#The+join,Collecting
+mod FAN-OUT-JOIN is
+  including FAN-OUT-BRANCHES .
+
+  sort Collected .
+
+  *** what a collect gathered: nothing, or what a branch produced and then what the later branches produced
+  op Collected.nothing : -> Collected [ctor] .
+  op collectedThen : Visit Collected -> Collected [ctor] .
+
+  *** bookkeeping: the one visit of the body that the branches of an iteration were folded into, with its outcome,
+  *** what the collect of a visit was filled with when the visit opened, and a run that the ceiling of visits ended
+  *** when the branches of a fan-out had reported
+  op fanoutFolded : Run Station Nat VisitState -> Fact [ctor] .
+  op fanoutCollected : Visit Collected -> Fact [ctor] .
+  op fanoutCeilingHit : Run -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND BRANCH COUNT : Nat .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** a branch of that iteration of the body is still open
+  op fanoutBranchOpen : Run Station Nat Soup -> Bool .
+  eq fanoutBranchOpen(RUN, STATION, ROUND, visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) = true .
+  eq fanoutBranchOpen(RUN, STATION, ROUND, SOUP) = false [owise] .
+
+  *** @stmt J1 @2ffb340a the walk goes on from the body, by its own edges, when every branch has reported, not before
+  eq reported(branchRun(RUN, STATION, ROUND, BRANCH), STANDING, SOUP) =
+    if working(RUN, SOUP) and has(visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open), SOUP)
+    then fanoutJoins(RUN, STATION, ROUND, attended(branchRun(RUN, STATION, ROUND, BRANCH),
+      visitCloses(branchRun(RUN, STATION, ROUND, BRANCH), STANDING, SOUP)))
+    else SOUP fi .
+
+  *** @stmt J2 @ef269a8d the branches of one fan-out count as one visit of the body
+  *** @stmt J7 @5616f419 the branches of one fan-out count as one visit toward the 200 visits with no person acting
+  *** the floor counts every branch as a visit, and judges the ceiling before it looks where the body's edge leads
+  op fanoutJoins : Run Station Nat Soup -> Soup .
+  eq fanoutJoins(RUN, STATION, ROUND, SOUP) =
+    if fanoutBranchOpen(RUN, STATION, ROUND, SOUP) then SOUP
+    else if visitsUnattended(RUN, SOUP) + fanoutBeyond(RUN, SOUP) >= visitLimit
+      then visitsRanOut(RUN, fanoutCeilingHit(RUN) SOUP)
+    else edgeTakes(RUN, STATION, fanoutOutcome(RUN, STATION, ROUND, SOUP),
+      fanoutFolded(RUN, STATION, ROUND, fanoutOutcome(RUN, STATION, ROUND, SOUP)) SOUP) fi fi [owise] .
+
+  *** @stmt J3 @f6cf8465 the outcome is success when every branch reported success, and failed otherwise
+  op fanoutOutcome : Run Station Nat Soup -> VisitState .
+  eq fanoutOutcome(RUN, STATION, ROUND, visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) =
+    if STANDING == VisitState.succeeded then fanoutOutcome(RUN, STATION, ROUND, SOUP) else VisitState.failed fi .
+  eq fanoutOutcome(RUN, STATION, ROUND, SOUP) = VisitState.succeeded [owise] .
+
+  *** @stmt J6 @18c4d888 an empty list runs no branch, and the walk goes on as if the body reported success
+  *** @stmt J8 @850b5b4b a pass over an empty list takes an iteration of the body
+  *** the floor numbers the pass one past the body's highest iteration, and ends the run as error when the walk
+  *** carried another iteration to the body
+  eq fanoutRunsNone(RUN, STATION, SOUP) =
+    if fanoutCarried(RUN, STATION, SOUP) =/= fanoutRound(RUN, STATION, SOUP)
+    then runSettles(RUN, Outcome.error, fanoutEmptyPass(RUN, STATION, fanoutRound(RUN, STATION, SOUP)) SOUP)
+    else edgeTakes(RUN, STATION, VisitState.succeeded,
+      fanoutEmptyPass(RUN, STATION, fanoutRound(RUN, STATION, SOUP)) SOUP) fi [owise] .
+
+  *** @stmt C1 @5258b24c a need with collect is what each branch of the latest round produced, in the order of the list
+  *** the station has a need that collects the summaries, and the body whose branches produce them
+  op fanoutCollector : Station -> Bool .
+  eq fanoutCollector(Station.fanJoin) = true .
+  eq fanoutCollector(STATION) = false [owise] .
+  op fanoutCollectedBody : Station -> Station .
+  eq fanoutCollectedBody(Station.fanJoin) = Station.fanBody .
+  *** the latest round of the body is the one before the iteration its next fan-out would get
+  op fanoutLatest : Run Station Soup -> Collected .
+  eq fanoutLatest(RUN, STATION, SOUP) =
+    fanoutGathers(branchRun(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), 1),
+      fanoutBranches(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), SOUP), SOUP) .
+  *** the floor answers the newest round in which some branch produced a summary, which can be an older one
+  op fanoutProducing : Run Station Soup -> Nat .
+  eq fanoutProducing(RUN, STATION, producedItem(branchRun(RUN, STATION, ROUND, BRANCH), ItemName.summary) SOUP) =
+    max(ROUND, fanoutProducing(RUN, STATION, SOUP)) .
+  eq fanoutProducing(RUN, STATION, SOUP) = 0 [owise] .
+  op fanoutAnswered : Run Station Soup -> Collected .
+  eq fanoutAnswered(RUN, STATION, SOUP) = fanoutGathers(branchRun(RUN, STATION, fanoutProducing(RUN, STATION, SOUP), 1),
+    fanoutBranches(RUN, STATION, fanoutProducing(RUN, STATION, SOUP), SOUP), SOUP) .
+  ceq visitOpened(stationRun(RUN, STATION, ROUND), SOUP) = visit(stationRun(RUN, STATION, ROUND), VisitState.open)
+      fanoutCollected(stationRun(RUN, STATION, ROUND), fanoutAnswered(RUN, fanoutCollectedBody(STATION), SOUP)) SOUP
+    if fanoutCollector(STATION) .
+
+  *** @stmt C3 @0b9ab24e a branch that produced nothing under the name is left out of the array
+  op fanoutGathers : Visit Nat Soup -> Collected .
+  eq fanoutGathers(branchRun(RUN, STATION, ROUND, BRANCH), COUNT, SOUP) =
+    if BRANCH > COUNT then Collected.nothing
+    else if has(producedItem(branchRun(RUN, STATION, ROUND, BRANCH), ItemName.summary), SOUP)
+      then collectedThen(branchRun(RUN, STATION, ROUND, BRANCH),
+        fanoutGathers(branchRun(RUN, STATION, ROUND, s BRANCH), COUNT, SOUP))
+      else fanoutGathers(branchRun(RUN, STATION, ROUND, s BRANCH), COUNT, SOUP) fi fi .
+
+  *** @skip @c4a5aef1 the text of an item, a value's or a file's, is outside what the model walks
+endm

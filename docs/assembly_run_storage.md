@@ -55,7 +55,7 @@ name: implement
 kind: agent                            # agent | service | human
 agent_definition: implementer          # agent kind only
 conversation: new                      # agent kind only: new | continue
-outcomes: [success, failed]            # the default; a reviewing station adds changes_requested
+outcomes: [success, failed]            # required, with no default; a reviewing station adds changes_requested
 must_change: true                      # a success with no diff on the branch is a failure
 needs:
   - { name: workspace, kind: git,   path: repo, access: write }
@@ -72,7 +72,7 @@ The bag is the only channel between stations and it is write-forward only.
 
 > **Not built yet.** `must_change` is accepted and ignored.
 
-**Conversation.** With `continue`, the previous visit is the last successful visit of the same node in the same run. When the station sets `conversation_key` to a bag item name, it is the last successful visit of that node with the same value for that item across runs of the same repo. The store resolves that visit's `sessionRef`.
+**Conversation.** With `continue`, the previous visit is the latest finished visit of the same node in the same run that did not fail. When the station sets `conversation_key` to a bag item name, it is the latest finished visit of that node that did not fail and kept a session, with the same value for that item across runs of the same repo. The store resolves that visit's `sessionRef`.
 
 **Failure context.** Any agent prompt may reference two built-in optional needs, filled from earlier visits of the same node. They are `previous_error` (capped at 2500 characters) and `previous_failures` (up to three).
 
@@ -82,7 +82,8 @@ The bag is the only channel between stations and it is write-forward only.
 type Item = { kind: "value" | "file" | "git"; ref: string; by: string; sha?: string };
 //   value: ref is the text.   file: ref is the blob hash.
 //   git:   ref is "host/owner/name@branch", sha is what the branch pointed at when the item was written.
-//   by:    the visit that produced it, or "start"
+//   by:    the id of the visit that produced it; the event's name for an item made from `start.args`; "line" for one of the line's files;
+//          "fanout" for a fan-out's entry and its collected list. An item the caller passes at start keeps the `by` the caller wrote
 
 interface Run {
   id: string;
@@ -142,17 +143,17 @@ start:
     pr_url: "{pull_request_url}"
 ```
 
-`when` compares a field's text form, so `false` in the assembly line matches `false` in the payload. Only the latest version of an assembly line is started by an event.
+`when` compares a field's text form, so `false` in the assembly line matches `false` in the payload. What starts an assembly line (`start.on`, `when` and `args`) is read from its latest floor-wide version alone. The run then runs the repository's own version of the line when its repo has one that is not archived, as a start by `POST` does.
 
 **A run has a repo when its assembly line has a `git` argument, or when whoever starts it names one.** The repo is the one the `git` argument names, else the payload's `repo`, else its `repository`. An event naming none starts a run with no repo, and its `repo` is null. A tick that fans out, a run per Slack channel and an org-wide job are such runs. An assembly line that declares a `git` argument is refused a start without a repo, through either door. A run with no repo picks no repo variant of an agent definition, and its stations have no git credential to ask for, as is already so for a station with no `git` need.
 
 **An assembly line never starts on an internal event of its own runs.** An assembly line declaring `internal.run.settled` would otherwise start again on its own settling, forever. Two assembly lines can still start each other in turn. Nothing stops that.
 
-If an open run already holds the subject, `start` returns that run. `entry` starts at a node other than the assembly line's entry. The node must exist, and it may not be one that ends a run. A visit opens on neither the exit nor the fail node, so a run cannot begin at one. Naming the assembly line's own entry is always allowed, even on a one-node line whose entry is its exit.
+If an open run in the same repo already holds the subject, `start` returns that run. The runs that have no repo count as one repo of their own. `entry` starts at a node other than the assembly line's entry. The node must exist, and it may not be one that ends a run. A visit opens on neither the exit nor the fail node, so a run cannot begin at one. Naming the assembly line's own entry is always allowed, even on a one-node line whose entry is its exit.
 
-An assembly line's `files` (name to blob hash) are seeded into the run's bag at start, each as a `file` item `by: "line"`. A start item the caller gave under the same name wins. A named hash the blobs table does not hold refuses the start, naming the file.
+An assembly line's `files` (name to blob hash) are seeded into the run's bag at start, each as a `file` item `by: "line"`. A start item the caller gave under the same name wins. A named hash the blobs table does not hold refuses the start with 400, naming the file: `file "<name>" names blob "<hash>", which does not exist`.
 
-A start is checked against the assembly line's `args` before anything is written and before the subject join. Every declared arg must be in `startItems` with the same `kind`, and one refusal names every arg that is missing or of another kind. A start item the assembly line does not declare is allowed and kept in the bag. An optional `lineHash` pins the version, and the args checked are that version's. Absent, the start takes the latest. A hash that is not a version of the assembly line refuses the start. Event-started runs pass through the same check.
+A start is checked against the assembly line's `args` before anything is written and before the subject join. Every declared arg must be in `startItems` with the same `kind`, and one refusal names every arg that is missing or of another kind. A start item the assembly line does not declare is allowed and kept in the bag. An optional `lineHash` pins the version, and the args checked are that version's. Absent, the start takes the repository's own latest version of the line when `repo` has one that is not archived, and the latest floor-wide version otherwise. A line whose floor-wide version is archived is refused either way. A hash that is not a version of the assembly line refuses the start. Event-started runs pass through the same check.
 
 ## Routing: the kernel decides, events carry
 
@@ -172,7 +173,7 @@ Lore's `getNextTransition` stays the sole routing definition and enforces `itera
 | a finished run, reopened by a start by hand | `internal.run.reopened` |
 | a cancel, or a fail | `station_run.abort` for each open visit, and `internal.run.settled` |
 
-`station_run.abort` means "let go of this visit". A worker deletes what it holds for it, a pod and its secret keys. It is posted when a visit ends for any reason, not only when it is cut short, because nothing else tells a cluster agent that a pod's visit is over. After a report, a dispatch nobody claimed gets none, since nothing exists to let go of. A cancel also drops the run's queued events that no worker has claimed. A dispatch a worker holds at that moment is not dropped, and may be failed back to the queue and claimed again. The brief of a visit whose run has ended is refused, so such a dispatch is acked and starts nothing, whichever of it and the abort arrives first.
+`station_run.abort` means "let go of this visit". A worker deletes what it holds for it, a pod and its secret keys. It is posted when a visit ends for any reason, not only when it is cut short, because nothing else tells a cluster agent that a pod's visit is over. After a report, a dispatch nobody claimed gets none, since nothing exists to let go of. A cancel or a fail posts one for each open visit, claimed or not, a human visit's included, and that one carries no tags. A visit that a start by hand closes as `cancelled` gets none. A cancel also drops the run's queued events that no worker has claimed. A dispatch a worker holds at that moment is not dropped, and may be failed back to the queue and claimed again. The brief of a visit whose run has ended is refused, so such a dispatch is acked and starts nothing, whichever of it and the abort arrives first.
 
 `internal.run.settled` is what everything after a run hangs on, such as a failure notice, a check run, or settling a task in lore. Each is an assembly line that declares it as its start event. The floor has no hooks.
 
@@ -182,7 +183,7 @@ The internal run events say whose run it was with `runId`, `lineId`, `repo`, `su
 
 **A run that cannot go on is failed.** When the store refuses to open a node (a required need is not in the bag, its station is gone), the run is settled as `error` with the refusal as its reason. Otherwise it would have nothing open and nothing queued, and wait forever.
 
-**A start from outside closes open human visits first.** The walk posts a start event with an iteration. A person or an outside system posts one without. A start without one is a start by hand, whatever its name. The store closes any open human visit of that run as `cancelled`, opens the node at its next iteration, and records who asked. The edge back then opens the human node at its next iteration, which keeps the kernel's replay consistent. A redelivered start by hand finds the visit it already opened and opens nothing.
+**A start from outside closes open human visits first.** The walk posts a start event with an iteration. A person or an outside system posts one without. A start without one is a start by hand, whatever its name. When the node it names has no open visit, the store closes any open human visit of that run as `cancelled`, opens the node at its next iteration, and records who asked. The edge back then opens the human node at its next iteration, which keeps the kernel's replay consistent. A start by hand that names a node with an open visit, of any kind, returns that visit and closes and opens nothing, so a redelivered start by hand finds the visit it already opened.
 
 **A node has one open visit, outside a fan-out.** A start that names an iteration is the walk's own, and the walk posts none while a visit is open. One that arrives anyway for a node whose visit of another iteration is open, such as an event posted with full credentials, is refused as `VisitAlreadyOpen` and its event dead-lettered. It is the one refusal that does not fail the run: the run has a visit open and goes on when that visit reports. Without the guard a second visit opened on the node, a state the walk never makes. The check runs twice. Once before anything is resolved, so that a stray start is refused as this and not for a need it happens to lack, which would fail the run. Once more inside the transaction that inserts the visit, under the run's lock, because two starts for two iterations of one node handled at the same instant both pass the first.
 
@@ -321,7 +322,7 @@ The floor names a model, and the cluster agent owns the secret for it, in its ow
 - A file event for an uploaded file becomes a produced item, if the station declares it and the blob is really in the store.
 - The lifecycle event that ends the visit becomes `station_run.reported`, once however often it is posted. That event is the agent phase ending either way, or the init phase failing. One exception: when the agent definition names a `modelFallback` and the agent phase fails with an exit code from 1 to 127 other than 124, the subsystem restarts the agent once on that model, so the sink keeps a `fallback` record, moves the visit's deadline to now plus `timeoutMinutes`, and reports at the second run's end instead.
 
-The outcome is parsed from the result's text. `LORE_NODE_RESULT:` is read first, then `REVIEW_RESULT:`, then the outcome is `success`. A marker that is there and cannot be read is `failed`. The marker starts its line of output, and one wrapped in backticks, as an agent copies it from a prompt, is read the same. A station with `result_required: true` takes no `success` from silence, so an agent that printed neither marker nor `REVIEW_RESULT:` verdict is `failed`, with the error `the agent ended without a LORE_NODE_RESULT or REVIEW_RESULT line, and its station requires one`. Only outcomes and produces the station declares are taken.
+The outcome is parsed from the result's text. `LORE_NODE_RESULT:` is read first, then `REVIEW_RESULT:`, then the outcome is `success`. A marker that is there and cannot be read is `failed`. The marker starts its line of output, and one wrapped in backticks, as an agent copies it from a prompt, is read the same. A station with `result_required: true` takes no `success` from silence, so an agent that printed neither marker nor `REVIEW_RESULT:` verdict is `failed`, with the error `the agent ended without a LORE_NODE_RESULT or REVIEW_RESULT line, and its station requires one`. An agent that printed no `LORE_NODE_RESULT:` line is also `failed` when any one `file` its station produces, other than one with `from: output`, was not written, with the error `the agent ended without a LORE_NODE_RESULT line and without producing <name> (<path>)`. So silence is `success` only at a station that produces no such file. Only outcomes and produces the station declares are taken.
 
 A pod killed from outside posts nothing. Its visit fails at its deadline.
 
@@ -336,17 +337,17 @@ A new version of an agent definition does not wait for a visit to reach the clus
 4. It acks only once kube reads that version back. Anything else fails the event, which the queue tries again with backoff.
 5. It watches its recipes and reports what kube holds as `agent_definition.reported`. A recipe edited in kube by hand (prompt, model, image, timeout) is adopted by the floor as the newest version, `created_by: cluster:<id>`, and goes to the other clusters by step 2. A cluster reporting an older version the floor has stored is only behind, and nothing is adopted.
 
-`GET /agent-definitions/presence` answers per agent definition. It says `all` when every cluster seen in the last five minutes holds the latest version, `some` when one holds a version but not every one the latest, and `none` when none holds any. Each entry also carries `modelAvailable`: the base settings' model judged against the model catalogs of the live clusters that could take its visits (those whose tags cover `kind:agent` and the definition's tags, as at dispatch), `true`, `false`, or `"unverified"` when no catalog can tell or the definition names no model. `GET /agent-definitions/{id}/clusters` answers what each cluster read back out of its kube.
+`GET /agent-definitions/presence` answers per agent definition. It says `all` when every cluster seen in the last five minutes holds the latest version, `some` when one holds a version but not every one the latest, and `none` when none holds any, or when no cluster was seen in the last five minutes. Each entry also carries `modelAvailable`: the base settings' model judged against the model catalogs of the live clusters that could take its visits (those whose tags cover `kind:agent` and the definition's tags, as at dispatch), `true`, `false`, or `"unverified"` when no catalog can tell or the definition names no model. `GET /agent-definitions/{id}/clusters` answers what each cluster read back out of its kube.
 
 `worker_claims` keeps, per tag, who last claimed it and when: `tag`, `claimed_by`, `last_claim_at`. Every valid `POST /events/claim` writes it, one that claims nothing included, so it is the only trace of a claim that found no event. `GET /workers` reads it. The in-memory floor keeps it outside the snapshot and forgets it on restart.
 
 ## Templates
 
-Routes, prompts and start-argument mappings reference only declared names, which are a station's needs or an event payload's fields. Templates are logic-less and single-pass. Every value is escaped for where it lands and never enters a shell or a query.
+Routes, prompts and start-argument mappings reference only declared names, which are a station's needs or an event payload's fields. Templates are logic-less and single-pass. No value is escaped: it is put in as it is, and it never enters a shell or a query. A start template takes only a top-level field of the payload that is text, a number or a boolean, and its rendered value is at most 4096 bytes.
 
 ## Security: how the rules are enforced
 
-> **Not built yet**, of the list below: the branded route type, fuzzing, the threat models, and the second reviewer. Built: the template engine as one module, with tests named after the attacks. The lint fence around it (below). The visit token, with tests proving it reaches only its own visit and only the ten routes a visit is given, every other route being a service's alone. No outbound request from the floor.
+> **Not built yet**, of the list below: the branded route type, fuzzing, the threat models, and the second reviewer. Built: the template engine as one module, with tests named after the attacks. The lint fence around it (below). The visit token, with tests proving it reaches only its own visit and only the eleven routes a visit is given, every other route being a service's alone. No outbound request from the floor.
 
 - Rules are tests first, each with a hostile input named after the attack.
 - There is one module per boundary: templates, routes, tokens. A lint rule fences the template engine inside its module. The rule is ESLint's own `no-restricted-imports`, in this repo's `eslint.config.mjs`. Any import or re-export of `template` is an error except in `template.ts`, its test, and `event-match.ts`, the one caller, which renders start arguments. The package index does not export `renderTemplate`.
@@ -498,7 +499,7 @@ A record's `seq` counts within one visit and one kind. A run had no single order
 
 ## Tables
 
-Postgres. Nine tables. Seven are below. `clusters` and `cluster_agent_definitions` are in migration `0007_clusters.sql`, see "Distribution and presence".
+Postgres. Thirteen tables. Seven are below. `clusters` and `cluster_agent_definitions` are in migration `0007_clusters.sql`, see "Distribution and presence", and the other four are in the migrations that came after it.
 
 ```sql
 -- every definition. Content-hashed; a row never changes.
@@ -589,7 +590,7 @@ create table run_feed (
 );
 ```
 
-A Postgres `bytea` blob store is the default (decided 2026-09-25). Lore uses an object bucket behind the same port. A blob is reaped when no visit references its hash and no run is open.
+A Postgres `bytea` blob store is the default (decided 2026-09-25). Lore uses an object bucket behind the same port. A blob is reaped when it is more than a day old and nothing names its hash, whether or not a run is open. What names a blob is a run's start items, a visit's report, its saved conversation and its `produced` records, and the `files` of an assembly line.
 
 The loop reaps once an hour, and only blobs more than a day old. What a visit still running has uploaded is named by nothing until it reports, and a day is longer than any visit lasts. A file an assembly line seeds into its runs is named by the assembly line, and kept.
 

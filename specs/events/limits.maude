@@ -1,0 +1,69 @@
+*** The known limits of the queue: what a lost ack lets happen a second time.
+*** @spec events spec.md#Known
+mod EVENTS-LIMITS is
+  including EVENTS-LOOP .
+
+  *** bookkeeping: an event that starts a line with no subject waits for the loop, such an event started that run,
+  *** and the event will be delivered again after the start
+  op subjectlessStartWaits : -> Fact [ctor] .
+  op startedBySubjectless : Run -> Fact [ctor] .
+  op subjectlessAckLost : -> Fact [ctor] .
+  *** an event answered a waiting visit and is dead, because a line that declares it refused to start
+  op answeredAndDead : QueuedEvent -> Fact [ctor] .
+  *** bookkeeping: the ack of a start by hand may still be lost, and the ack of the start by hand that reopened
+  *** the run was lost
+  op handAckLossLeft : -> Fact [ctor] .
+  op handAckLost : Run -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars KEY : QueuedEvent .
+  vars COUNT : Nat .
+  vars LINE : Line .
+  vars OUTCOME : Outcome .
+  vars SOUP : Soup .
+
+  *** the run the event starts holds no subject, so nothing tells the second start from the first
+  op subjectlessBegins : Run Soup -> Soup .
+  eq subjectlessBegins(RUN, SOUP) = startedBySubjectless(RUN)
+    visitOpens(RUN, entryOf(Line.sample), run(RUN, Line.sample, RunState.open) SOUP) .
+
+  *** @stmt K1 @65711b72 an event that starts a line with no subject starts it twice when its ack is lost
+  rl [events-subjectless-start-loses-ack] : { subjectlessStartWaits idleRun(RUN) SOUP } =>
+    { subjectlessAckLost subjectlessBegins(RUN, SOUP) } .
+  rl [events-unacked-start-begins-second-run] : { subjectlessAckLost idleRun(RUN) SOUP } =>
+    { subjectlessBegins(RUN, SOUP) } .
+
+  *** @stmt K2 @ed1c2737 a start by hand whose ack is lost after its run settled again reopens that run a second time
+  *** the start by hand that is delivered again is one more start by hand, which the runs spec lets reopen the run
+  rl [events-hand-start-loses-ack] :
+    { handAckLossLeft run(RUN, LINE, RunState.open) runEvent(RUN, RunEvent.reopened) SOUP } =>
+    { handAckLost(RUN) run(RUN, LINE, RunState.open) runEvent(RUN, RunEvent.reopened) SOUP } .
+  rl [events-unacked-hand-start-comes-again] : { handAckLost(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } =>
+    { reopenLeft(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } .
+
+  *** @stmt K3 @8fb2dcb9 an event that starts several lines and fails on one for no refusal is tried again whole
+  rl [events-start-of-several-lines-fails-on-one] : { subjectlessStartWaits idleRun(RUN) SOUP } =>
+    { subjectlessAckLost subjectlessBegins(RUN, SOUP) } .
+
+  *** @stmt K4 @0d21a458 an event that answered a visit and cannot start a line that declares it is dead
+  crl [events-answering-event-dies] : { queuedEvent(KEY, eventClaimed(COUNT)) SOUP } =>
+    { queuedEvent(KEY, EventStanding.dead) storeRefused(KEY) answeredAndDead(KEY) SOUP }
+    if KEY == QueuedEvent.outside .
+
+  eq say(answeredAndDead(KEY)) = "The event answered a waiting visit before it died, and the answer stays written." .
+  eq act('events-start-of-several-lines-fails-on-one) =
+    "An event starts a line with no subject, and another line it starts fails for a reason that is no refusal." .
+  eq act('events-answering-event-dies) =
+    "An event answers a waiting visit, and a line that declares it then refuses to start." .
+  eq say(subjectlessStartWaits) = "" .
+  eq say(startedBySubjectless(RUN)) = "The event that names no subject started the " + called(RUN) + "." .
+  eq say(subjectlessAckLost) = "The event that names no subject will be delivered again." .
+  eq say(handAckLossLeft) = "" .
+  eq say(handAckLost(RUN)) = "The ack of the start by hand that reopened the " + called(RUN) + " is lost." .
+  eq act('events-subjectless-start-loses-ack) =
+    "An event starts a line with no subject, and its ack is lost after the start." .
+  eq act('events-unacked-start-begins-second-run) = "The event is delivered again and starts the line a second time." .
+  eq act('events-hand-start-loses-ack) = "The ack of the start by hand that reopened the run is lost." .
+  eq act('events-unacked-hand-start-comes-again) =
+    "The run has settled again, and the start by hand is delivered a second time." .
+endm

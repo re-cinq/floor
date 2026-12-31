@@ -1,0 +1,47 @@
+*** The words of what a replica does when it starts.
+*** @spec health spec.md#Starting
+mod HEALTH-STARTING-WORDS is
+  including HEALTH-STARTING .
+
+  vars REPLICA : HealthReplica .
+  vars CONFIG : HealthConfig .
+  vars COUNT : Nat .
+
+  op healthHolds : HealthConfig -> String .
+  eq healthHolds(HealthConfig.sound) = "every key it needs" .
+  eq healthHolds(HealthConfig.noGatewayKeys) = "no gateway signing key and no retired key" .
+  eq healthHolds(HealthConfig.providerWithoutToken) = "a URL for its git credential provider and no token for it" .
+  eq healthHolds(HealthConfig.signingKeyOfOtherKind) = "a gateway signing key that is not Ed25519" .
+  eq healthHolds(HealthConfig.retiredKeyNotPublic) = "a retired key that is not a public Ed25519 key" .
+  eq healthHolds(HealthConfig.retiredKeyWithPrivateMember) = "a retired key that carries its private member" .
+  eq say(healthConfig(REPLICA, CONFIG)) =
+    "The configuration of " + healthCalled(REPLICA) + " has " + healthHolds(CONFIG) + "." .
+  eq say(healthLock(REPLICA)) = "The migration lock is held by " + healthCalled(REPLICA) + "." .
+  eq say(healthMigrated(REPLICA, 0)) = "The migration of " + healthCalled(REPLICA) + " found nothing left to do." .
+  eq say(healthMigrated(REPLICA, s COUNT)) =
+    "The migration of " + healthCalled(REPLICA) + " applied " + string(s COUNT, 10) + " migrations." .
+  eq act('health-replica-starts) = "A replica starts and asks for the migration lock." .
+  eq act('health-migration-ends) = "A replica ends its migration, lets go of the lock and serves." .
+  eq act('health-waiting-replica-takes-lock) = "A replica that waited takes the migration lock." .
+  eq act('health-replica-refuses-provider) = "A replica refuses to start without a token for its provider." .
+  eq act('health-replica-refuses-key) = "A replica refuses to start on a key it does not accept." .
+  eq claim("health:S1") = "a replica that serves ran the migration when it started." .
+  eq claim("health:S2") = "one migration runs at a time, and only one of two replicas has anything to apply." .
+  eq claim("health:S3") = "no replica comes up with a provider URL and no token for it." .
+  eq claim("health:S4") = "no replica comes up with a gateway key the floor does not accept." .
+  eq claim("health:S5") = "a replica with no gateway key does not refuse to start." .
+  eq healthHolds(HealthConfig.noServiceToken) = "no service token" .
+  eq healthHolds(HealthConfig.noVisitTokenSecret) = "no visit token secret" .
+  eq healthHolds(HealthConfig.retiredKeysNotList) = "a retired-keys setting that is not a JSON array" .
+  eq healthHolds(HealthConfig.numberNotANumber) = "a number that is not a number" .
+  eq healthHolds(HealthConfig.portTaken) = "a port that another process holds" .
+  eq say(healthBadMigration) = "One migration file of the build fails when it is applied." .
+  eq act('health-replica-exits-without-database) = "A replica starts, cannot reach its database and exits." .
+  eq act('health-migration-fails) = "A migration fails, is rolled back, and its replica exits." .
+  eq act('health-replica-refuses-setting) = "A replica refuses to start on a setting it cannot start with." .
+  eq claim("health:S7") = "a failed migration leaves the schema as it was, and its replica does not serve." .
+  eq claim("health:S8") = "no replica comes up without a service token or a visit token secret." .
+  eq claim("health:S9") = "no replica comes up on a retired-keys setting that is not a JSON array." .
+  eq claim("health:S10") = "a replica with a number that is not a number does not refuse to start." .
+  eq claim("health:S11") = "no replica comes up on a port that is taken." .
+endm

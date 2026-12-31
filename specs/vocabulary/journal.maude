@@ -1,0 +1,28 @@
+*** The words the specs of Floor share about the journal of a run: an entry and the number it stands under.
+*** It names things and states nothing.
+fmod FLOOR-JOURNAL is
+  protecting FLOOR-WORDS .
+
+  *** JournalEntry is what an entry of a journal points at: a spec declares the entries it speaks of
+  sort JournalEntry .
+
+  *** an entry of a run's journal, under its number
+  op journalled : Run Nat JournalEntry -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars NUMBER : Nat .
+  vars ENTRY : JournalEntry .
+  vars SOUP : Soup .
+
+  *** the journal of the run holds an entry under that number
+  op journalHas : Run Nat Soup -> Bool .
+  eq journalHas(RUN, NUMBER, journalled(RUN, NUMBER, ENTRY) SOUP) = true .
+  eq journalHas(RUN, NUMBER, SOUP) = false [owise] .
+
+  *** what an entry says happened, by the words the spec that declares it gives
+  op journalSays : JournalEntry -> String .
+  eq journalSays(ENTRY) = "something happened" [owise] .
+
+  eq say(journalled(RUN, NUMBER, ENTRY)) =
+    "Entry " + string(NUMBER, 10) + " of the journal of the " + called(RUN) + ": " + journalSays(ENTRY) + "." .
+endfm

@@ -1,0 +1,26 @@
+*** The words of the replay and of following a run.
+*** @spec live spec.md#Replay+and+following,Fan-out
+mod LIVE-FOLLOWING-WORDS is
+  including LIVE-FOLLOWING .
+  including LIVE-OPENING-WORDS .
+
+  vars VIEWER : Viewer .
+  vars STATE : RunState .
+  vars NUMBER : Nat .
+
+  eq say(liveGot(VIEWER, NUMBER)) =
+    "The floor sends entry " + string(NUMBER, 10) + " to " + viewerCalled(VIEWER) + "." .
+  eq say(liveCaughtUp(VIEWER)) = "" .
+  eq say(liveSettledFrame(VIEWER, NUMBER, STATE)) = "The run_settled frame of entry " + string(NUMBER, 10) +
+    " says to " + viewerCalled(VIEWER) + " that the run " + described(STATE) + "." .
+  eq say(liveLoud(VIEWER)) = "" .
+  eq act('live-replay-sends-entry) = "The floor replays the next entry of the journal to a viewer." .
+  eq act('live-replay-is-over) = "The replay is over, and the floor says caught_up." .
+  eq act('live-entry-is-sent-as-it-happens) = "The floor sends a viewer an entry as it happens." .
+  eq act('live-viewer-comes-back) = "A viewer that lost its connection comes back with the last number it saw." .
+  eq act('live-loud-viewer-is-cut) = "A viewer says more than 4096 bytes in one message, and the floor cuts it." .
+  eq claim("live:F2") = "a viewer that follows its run was told caught_up, once on its connection." .
+  eq claim("live:F3") = "a viewer is sent the entries after its cursor one after the other, none twice." .
+  eq claim("live:F6") = "no viewer is sent an entry the journal does not hold." .
+  eq claim("live:F9") = "a run_settled frame says that the run settled." .
+endm

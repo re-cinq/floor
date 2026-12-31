@@ -1,0 +1,137 @@
+*** The journal of a run: one numbered order of everything that happens in it, and what writes an entry.
+*** @spec costs spec.md#The+run+journal
+mod COSTS-JOURNAL is
+  including COSTS-MISSING .
+  including DISPATCH-CLAIMING .
+  including PRESENCE-CONCURRENCY .
+
+  *** what an entry points at: a visit, a record of a visit, or the run itself; runStarted is the entry
+  *** nothing writes, and nothing stands for no entry due
+  ops entryVisitOpened entryVisitClaimed entryVisitGaveUp entryVisitReported : Visit -> JournalEntry [ctor] .
+  op entryRecord : Visit RecordType -> JournalEntry [ctor] .
+  ops JournalEntry.runSettled JournalEntry.runReopened JournalEntry.runStarted : -> JournalEntry [ctor] .
+  op JournalEntry.nothing : -> JournalEntry [ctor] .
+  *** a run from before the floor kept a journal
+  op runBeforeJournal : Run -> Fact [ctor] .
+  *** bookkeeping: a session record the sink may still save on the visit
+  op journalSessionLeft : Visit -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars NUMBER : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars TYPE : RecordType .
+  vars ENTRY OTHER : JournalEntry .
+  vars SOUP : Soup .
+
+  op journalLength : Run Soup -> Nat .
+  eq journalLength(RUN, journalled(RUN, NUMBER, ENTRY) SOUP) = s journalLength(RUN, SOUP) .
+  eq journalLength(RUN, SOUP) = 0 [owise] .
+
+  *** how many entries of the run's journal are that entry
+  op journalCount : Run JournalEntry Soup -> Nat .
+  eq journalCount(RUN, ENTRY, journalled(RUN, NUMBER, ENTRY) SOUP) = s journalCount(RUN, ENTRY, SOUP) .
+  eq journalCount(RUN, ENTRY, SOUP) = 0 [owise] .
+
+  op journalRecords : Visit RecordType Soup -> Nat .
+  eq journalRecords(CALL, TYPE, recordOf(CALL, TYPE) SOUP) = s journalRecords(CALL, TYPE, SOUP) .
+  eq journalRecords(CALL, TYPE, SOUP) = 0 [owise] .
+
+  op journalFirst : JournalEntry JournalEntry -> JournalEntry .
+  eq journalFirst(JournalEntry.nothing, OTHER) = OTHER .
+  eq journalFirst(ENTRY, OTHER) = ENTRY [owise] .
+
+  *** the entry the run's journal still lacks: a report on a visit the journal has opened, a reopening, an
+  *** opening, a settling, what happened to a dispatch, then a record
+  op journalDue : Run Soup -> JournalEntry .
+  eq journalDue(RUN, SOUP) = journalFirst(journalReportDue(RUN, SOUP), journalFirst(journalReopeningDue(RUN, SOUP),
+    journalFirst(journalOpeningDue(RUN, SOUP), journalFirst(journalSettlingDue(RUN, SOUP),
+    journalFirst(journalDispatchDue(RUN, SOUP), journalRecordDue(RUN, SOUP)))))) .
+
+  *** Postgres writes an entry by trigger, so it is part of the step that makes it due
+  *** @stmt J1 @30b07e17 a run has one journal, in one order, each entry under a number of its own
+  ceq { run(RUN, LINE, STATE) SOUP } =
+    { journalled(RUN, s journalLength(RUN, SOUP), ENTRY) run(RUN, LINE, STATE) SOUP }
+    if not has(runBeforeJournal(RUN), SOUP) /\ ENTRY := journalDue(RUN, run(RUN, LINE, STATE) SOUP) /\
+      ENTRY =/= JournalEntry.nothing .
+  eq holds("costs:J1", journalled(RUN, NUMBER, ENTRY) journalled(RUN, NUMBER, OTHER) SOUP) = false .
+  eq holds("costs:J1", SOUP) = true [owise] .
+
+  *** @stmt J2 @12f3d306 an entry when a visit is opened and when a visit's report is written
+  op journalOpeningDue : Run Soup -> JournalEntry .
+  ceq journalOpeningDue(RUN, visit(CALL, STANDING) SOUP) = entryVisitOpened(CALL)
+    if runOf(CALL) == RUN /\ journalCount(RUN, entryVisitOpened(CALL), SOUP) == 0 .
+  eq journalOpeningDue(RUN, SOUP) = JournalEntry.nothing [owise] .
+  op journalReportDue : Run Soup -> JournalEntry .
+  ceq journalReportDue(RUN, visit(CALL, STANDING) SOUP) = entryVisitReported(CALL)
+    if runOf(CALL) == RUN /\ costVisitEnded(STANDING) /\ journalCount(RUN, entryVisitOpened(CALL), SOUP) > 0 /\
+      journalCount(RUN, entryVisitReported(CALL), SOUP) == 0 .
+  eq journalReportDue(RUN, SOUP) = JournalEntry.nothing [owise] .
+
+  *** a claim after each failed launch is a new claim; a stale claim that another worker takes is not told apart
+  *** @stmt J3 @cd7f9a80 an entry each time a worker claims a visit's dispatch, and one when it is dead-lettered
+  op journalDispatchDue : Run Soup -> JournalEntry .
+  ceq journalDispatchDue(RUN, visitDispatch(CALL, DispatchStanding.claimed) SOUP) = entryVisitClaimed(CALL)
+    if runOf(CALL) == RUN /\ journalCount(RUN, entryVisitClaimed(CALL), SOUP) <= launchesFailed(CALL, SOUP) .
+  ceq journalDispatchDue(RUN, visitDispatch(CALL, DispatchStanding.dead) SOUP) = entryVisitGaveUp(CALL)
+    if runOf(CALL) == RUN /\ journalCount(RUN, entryVisitGaveUp(CALL), SOUP) == 0 .
+  eq journalDispatchDue(RUN, SOUP) = JournalEntry.nothing [owise] .
+
+  *** @stmt J4 @b2bd81a1 an entry when a record is appended to a visit, except a session record
+  op journalRecordDue : Run Soup -> JournalEntry .
+  ceq journalRecordDue(RUN, recordOf(CALL, TYPE) SOUP) = entryRecord(CALL, TYPE)
+    if runOf(CALL) == RUN /\ TYPE =/= RecordType.session /\
+      journalCount(RUN, entryRecord(CALL, TYPE), SOUP) <= journalRecords(CALL, TYPE, SOUP) .
+  eq journalRecordDue(RUN, SOUP) = JournalEntry.nothing [owise] .
+  rl [journal-session-record-saved] : { journalSessionLeft(CALL) visit(CALL, VisitState.open) SOUP } =>
+    { recordOf(CALL, RecordType.session) visit(CALL, VisitState.open) SOUP } .
+  eq holds("costs:J4", journalled(RUN, NUMBER, entryRecord(CALL, RecordType.session)) SOUP) = false .
+  eq holds("costs:J4", SOUP) = true [owise] .
+
+  *** @stmt J5 @ce3698e3 an entry when the run settles and when a start by hand reopens it
+  ops journalSettlingDue journalReopeningDue : Run Soup -> JournalEntry .
+  ceq journalSettlingDue(RUN, run(RUN, LINE, STATE) SOUP) = JournalEntry.runSettled
+    if not notSettled(STATE) /\
+      journalCount(RUN, JournalEntry.runSettled, SOUP) == journalCount(RUN, JournalEntry.runReopened, SOUP) .
+  eq journalSettlingDue(RUN, SOUP) = JournalEntry.nothing [owise] .
+  ceq journalReopeningDue(RUN, run(RUN, LINE, STATE) SOUP) = JournalEntry.runReopened
+    if notSettled(STATE) /\
+      journalCount(RUN, JournalEntry.runSettled, SOUP) > journalCount(RUN, JournalEntry.runReopened, SOUP) .
+  eq journalReopeningDue(RUN, SOUP) = JournalEntry.nothing [owise] .
+
+  *** @stmt J6 @15151376 a run that starts gets no journal entry; announcing it is outside what the model walks
+  eq holds("costs:J6", journalled(RUN, NUMBER, JournalEntry.runStarted) SOUP) = false .
+  eq holds("costs:J6", SOUP) = true [owise] .
+
+  *** @stmt J7 @128813e2 a run from before the journal has none, and its visits and records stay readable
+  eq holds("costs:J7", runBeforeJournal(RUN) journalled(RUN, NUMBER, ENTRY) SOUP) = false .
+  eq holds("costs:J7", SOUP) = true [owise] .
+  *** @stmt J8 @e367ee46 a record of a visit that nobody opened is kept and gets no journal entry
+  op journalReadSaid : -> Sayings .
+  eq journalReadSaid =
+    answers("costs:J8", "POST /station-runs/{id}/records", "a record of a visit that nobody opened",
+      "kept, with no journal entry") .
+  op journalSaid : Soup -> Sayings .
+  eq journalSaid(runBeforeJournal(RUN) SOUP) = journalReadSaid ;;
+    answers("costs:J7", "GET /station-runs", "a run from before the journal", "its visits are read") ;;
+    answers("costs:J7", "GET /station-runs/{id}/records", "a run from before the journal", "its records are read") .
+  eq journalSaid(SOUP) = journalReadSaid [owise] .
+
+  eq journalSays(entryVisitOpened(CALL)) = visitCalled(CALL) + " opened" .
+  eq journalSays(entryVisitClaimed(CALL)) = "a worker claimed " + visitCalled(CALL) .
+  eq journalSays(entryVisitGaveUp(CALL)) = "nobody will work " + visitCalled(CALL) .
+  eq journalSays(entryVisitReported(CALL)) = visitCalled(CALL) + " reported" .
+  eq journalSays(entryRecord(CALL, TYPE)) = "a record of " + visitCalled(CALL) .
+  eq journalSays(JournalEntry.runSettled) = "the run settled" .
+  eq journalSays(JournalEntry.runReopened) = "the run was reopened" .
+  eq journalSays(JournalEntry.runStarted) = "the run started" .
+  eq say(runBeforeJournal(RUN)) = "The " + called(RUN) + " is from before the floor kept a journal." .
+  eq say(journalSessionLeft(CALL)) = "" .
+  eq act('journal-session-record-saved) = "The sink saves a session record on an open visit." .
+  eq claim("costs:J1") = "no two entries of a run's journal share a number." .
+  eq claim("costs:J4") = "a session record gets no journal entry." .
+  eq claim("costs:J6") = "a run that starts gets no journal entry." .
+  eq claim("costs:J7") = "a run from before the journal has no entry." .
+endm

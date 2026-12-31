@@ -1,0 +1,140 @@
+*** Routing, the events a happening carries: the dispatch, the abort, the internal run events, the node that waits.
+*** @spec routing spec.md#Events
+mod ROUTING-EVENTS is
+  including RUNS .
+  including FLOOR-EVENTS .
+
+  *** the line the worlds walk to a person: the first station's success leads to the reviewer, a person, whose
+  *** success leads to the second station, whose success leads to the exit
+  op Line.approval : -> Line [ctor] .
+  *** one more way a dispatch stands: a cancel dropped it before any worker claimed it
+  op DispatchStanding.dropped : -> DispatchStanding [ctor] .
+  *** an assembly line that declares internal.run.settled started on that event, and one that also names the
+  *** outcome failed in its start when
+  op routingFollowerStarted : Run Outcome -> Fact [ctor] .
+  op routingAlertStarted : Run -> Fact [ctor] .
+  *** bookkeeping: the one thing from outside the walk that may still happen: a worker's claim, a follower's
+  *** start, an event that fits nothing
+  op routingExtraLeft : -> Fact [ctor] .
+  *** bookkeeping: a worker claimed the dispatch of the visit while the visit was open
+  op routingClaimedOpen : Visit -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars OUTCOME : Outcome .
+  vars STATION : Station .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars HELD : DispatchStanding .
+  vars SOUP : Soup .
+
+  eq edgeOn(Line.approval, Station.first, VisitState.succeeded) = toNode(Station.reviewer) .
+  eq edgeOn(Line.approval, Station.reviewer, VisitState.succeeded) = toNode(Station.second) .
+  eq edgeOn(Line.approval, Station.second, VisitState.succeeded) = EdgeEnd.exit .
+
+  *** a worker does the work of the station: it is an agent's or a service's
+  op routingWorked : Station -> Bool .
+  eq routingWorked(STATION) = kindOf(STATION) == StationKind.agent or kindOf(STATION) == StationKind.service .
+
+  *** a dispatch was enqueued for the visit, wherever it stands now
+  op routingDispatched : Visit Soup -> Bool .
+  eq routingDispatched(CALL, visitDispatch(CALL, HELD) SOUP) = true .
+  eq routingDispatched(CALL, SOUP) = false [owise] .
+
+  *** the visit was closed by a report, not by the store
+  op routingReported : VisitState -> Bool .
+  eq routingReported(STANDING) = STANDING == VisitState.succeeded or STANDING == VisitState.failed .
+
+  *** the outcome is a cancel or a fail
+  op routingCutShort : Outcome -> Bool .
+  eq routingCutShort(OUTCOME) =
+    OUTCOME == Outcome.cancelled or OUTCOME == Outcome.failed or OUTCOME == Outcome.error .
+
+  *** a cancel or a fail of the run came before: the store posted an internal.run.settled that says so
+  op routingCutShortBefore : Run Soup -> Bool .
+  eq routingCutShortBefore(RUN, runEvent(RUN, settledEvent(OUTCOME)) SOUP) =
+    routingCutShort(OUTCOME) or routingCutShortBefore(RUN, SOUP) .
+  eq routingCutShortBefore(RUN, SOUP) = false [owise] .
+
+  *** @stmt E1 @785dccc7 opening a visit at an agent or service node enqueues its dispatch in the same transaction
+  ceq { visit(CALL, VisitState.open) SOUP } =
+    { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.queued) SOUP }
+    if routingWorked(stationOf(CALL)) /\ not routingDispatched(CALL, SOUP) .
+
+  *** @stmt E2 @02a5f188 a human visit enqueues no dispatch, and the run waits until a person or an event reports
+  ceq holds("routing:E2", visitDispatch(CALL, HELD) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.human .
+  eq holds("routing:E2", SOUP) = true [owise] .
+
+  *** @stmt E3 @ff01fdca a report on a visit whose dispatch a worker claimed enqueues an abort, an unclaimed one none
+  *** the claim is remembered from while the visit was open, since a worker may ack its dispatch before the report
+  *** and may claim the dispatch of a visit that is reported already; an abort that a cancel or a fail posted for
+  *** the open visit stays when that visit is reported later
+  ceq { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.claimed) SOUP } =
+    { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.claimed) routingClaimedOpen(CALL) SOUP }
+    if not has(routingClaimedOpen(CALL), SOUP) .
+  ceq { visit(CALL, STANDING) routingClaimedOpen(CALL) SOUP } =
+    { visit(CALL, STANDING) routingClaimedOpen(CALL) visitAbort(CALL) SOUP }
+    if routingReported(STANDING) /\ not has(visitAbort(CALL), SOUP) .
+  ceq holds("routing:E3", visitAbort(CALL) visit(CALL, STANDING) SOUP) = false
+    if routingReported(STANDING) /\ not has(routingClaimedOpen(CALL), SOUP) /\
+       not routingCutShortBefore(runOf(CALL), SOUP) .
+  eq holds("routing:E3", SOUP) = true [owise] .
+
+  *** @stmt E4 @8f26f90b settling a run enqueues internal.run.settled with the outcome, in the same transaction
+  ceq { run(RUN, LINE, settled(OUTCOME)) SOUP } =
+    { run(RUN, LINE, settled(OUTCOME)) runEvent(RUN, settledEvent(OUTCOME)) SOUP }
+    if not has(runEvent(RUN, settledEvent(OUTCOME)), SOUP) .
+  ceq holds("routing:E4", run(RUN, LINE, settled(OUTCOME)) SOUP) = false
+    if not has(runEvent(RUN, settledEvent(OUTCOME)), SOUP) .
+  eq holds("routing:E4", SOUP) = true [owise] .
+
+  *** @stmt E5 @8d8741db a cancel, or a fail, enqueues an abort for each open visit of the run, a human visit's too
+  ceq { run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) SOUP } =
+    { run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) visitAbort(CALL) SOUP }
+    if runOf(CALL) == RUN /\ routingCutShort(OUTCOME) /\ not has(visitAbort(CALL), SOUP) .
+
+  *** @stmt E6 @e1c14d78 a cancel drops the run's dispatches nobody claimed, and a dispatch a worker holds stays
+  ceq { run(RUN, LINE, settled(Outcome.cancelled)) visitDispatch(CALL, DispatchStanding.queued) SOUP } =
+    { run(RUN, LINE, settled(Outcome.cancelled)) visitDispatch(CALL, DispatchStanding.dropped) SOUP }
+    if runOf(CALL) == RUN .
+  ceq holds("routing:E6", run(RUN, LINE, settled(Outcome.cancelled))
+      visitDispatch(CALL, DispatchStanding.queued) SOUP) = false
+    if runOf(CALL) == RUN .
+  eq holds("routing:E6", SOUP) = true [owise] .
+
+  *** @stmt E7 @9fa8ee34 starting a run enqueues internal.run.started in the transaction that writes the run
+  ceq { run(RUN, LINE, STATE) SOUP } = { run(RUN, LINE, STATE) runEvent(RUN, RunEvent.started) SOUP }
+    if not has(runEvent(RUN, RunEvent.started), SOUP) .
+
+  *** @stmt E8 @b3380d8f a start by hand that reopens a finished run enqueues internal.run.reopened
+  *** a run that is open and has an internal.run.settled behind it was reopened
+  ceq { run(RUN, LINE, RunState.open) runEvent(RUN, settledEvent(OUTCOME)) SOUP } =
+    { run(RUN, LINE, RunState.open) runEvent(RUN, settledEvent(OUTCOME)) runEvent(RUN, RunEvent.reopened) SOUP }
+    if not has(runEvent(RUN, RunEvent.reopened), SOUP) .
+
+  *** @stmt E10 @d307d952 a line that names an outcome in its start when starts only for a run settled with it
+  ceq holds("routing:E10", routingAlertStarted(RUN) SOUP) = false
+    if not has(runEvent(RUN, settledEvent(Outcome.failed)), SOUP) .
+  eq holds("routing:E10", SOUP) = true [owise] .
+
+  *** @skip @8f605779 the shared words tell no kind of a start item apart, and an event of the model has no payload
+
+  eq called(Line.approval) = "the approval line" .
+  eq described(DispatchStanding.dropped) = "is dropped, since nobody claimed it" .
+  eq say(routingFollowerStarted(RUN, OUTCOME)) = "An assembly line that declares internal.run.settled starts." .
+  eq say(routingAlertStarted(RUN)) = "An assembly line that starts on runs settled as failed starts." .
+  eq say(routingExtraLeft) = "" .
+  eq say(routingClaimedOpen(CALL)) = "" .
+  eq act('routing-person-reports) = "A person reports on the human node, and the walk moves on." .
+  eq act('routing-worker-claims-dispatch) = "A worker claims the dispatch of a visit." .
+  eq act('routing-follower-line-starts) = "The event internal.run.settled is handled." .
+  eq act('routing-alert-line-starts) = "The event internal.run.settled of a failed run is handled." .
+  eq claim("routing:E2") = "no dispatch is enqueued for a visit at a human node." .
+  eq claim("routing:E3") =
+    "a reported visit has an abort only when a worker claimed its dispatch or a stop posted the abort." .
+  eq claim("routing:E4") = "a settled run has an internal.run.settled that carries its outcome." .
+  eq claim("routing:E6") = "a cancelled run has no dispatch left on the queue that nobody claimed." .
+  eq claim("routing:E10") = "a line that starts on failed runs started only for a run that settled as failed." .
+endm

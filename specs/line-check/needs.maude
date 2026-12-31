@@ -1,0 +1,41 @@
+*** What the check of a line requires of the needs of a node, and which needs it leaves alone.
+*** @spec line-check spec.md#Needs
+mod LINE-CHECK-NEEDS is
+  including FLOOR-WORDS .
+  protecting SERVICE .
+
+  *** @stmt N1 @b4346ed0 a required need that is no argument, no line file and not produced on every path is refused
+  *** @stmt N2 @d3e859ff a git need that is not an argument of kind git is refused
+  *** @stmt N3 @607aa483 a node that sets start with a required need that is no argument and no line file is refused
+  op lineNeedsRefusedSaid : -> Sayings .
+  eq lineNeedsRefusedSaid =
+    answers("line-check:N1", "POST /assembly-lines", "says when a required need is not covered on every path",
+      "node \"X\" needs \"n\", which is not seeded at start and not produced on every path into it") ;;
+    answers("line-check:N2", "POST /assembly-lines", "says when a git need is no argument of kind git",
+      "node \"X\" needs \"n\" as kind \"git\", which nothing in the line seeds") ;;
+    answers("line-check:N3", "POST /assembly-lines", "says when a node with its own start needs what no start seeds",
+      "node \"X\" starts by its own event, so its need \"n\" must be seeded at start") .
+
+  *** @stmt N4 @92de883d the check of needs reads a need under the name the bind of its node gives it
+  *** @stmt N5 @0535e1b9 the check skips an optional need, a need with collect and the three names the floor fills
+  *** @stmt N6 @ce6b0c3a the check of needs skips every node whose station is pinned as name@hash
+  op lineNeedsSkippedSaid : -> Sayings .
+  eq lineNeedsSkippedSaid =
+    answers("line-check:N4", "POST /assembly-lines", "name the check of needs reads a need under", "the bound name") ;;
+    answers("line-check:N5", "POST /assembly-lines", "check of an optional need", "skipped") ;;
+    answers("line-check:N5", "POST /assembly-lines", "check of a need with collect", "skipped") ;;
+    answers("line-check:N5", "POST /assembly-lines", "check of a need named previous_error", "skipped") ;;
+    answers("line-check:N5", "POST /assembly-lines", "check of a need named previous_failures", "skipped") ;;
+    answers("line-check:N5", "POST /assembly-lines", "check of a need named item", "skipped") ;;
+    answers("line-check:N6", "POST /assembly-lines", "check of the needs of a pinned station", "skipped") .
+
+  *** @stmt N7 @40fbf64b the check counts a station as producing every item it declares, whatever outcome it reports
+  *** @stmt N8 @366c97ee the check does not know when a person acts, so it accepts a fresh need nothing produces after
+  op lineNeedsAcceptedSaid : -> Sayings .
+  eq lineNeedsAcceptedSaid =
+    answers("line-check:N7", "POST /assembly-lines", "a need its producer leaves out on some outcome", "accepted") ;;
+    answers("line-check:N8", "POST /assembly-lines", "a fresh need nothing produces after a human node", "accepted") .
+
+  op lineCheckNeedsSaid : -> Sayings .
+  eq lineCheckNeedsSaid = lineNeedsRefusedSaid ;; lineNeedsSkippedSaid ;; lineNeedsAcceptedSaid .
+endm

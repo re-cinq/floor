@@ -1,0 +1,157 @@
+*** The versions of a station and of an agent definition: what a put makes, what stays, what the routes answer.
+*** @spec definitions spec.md#Versions
+mod DEFINITIONS-VERSIONS is
+  including STATION-CONTRACT-OPENING .
+  including PROMISE .
+  including FLOOR-DEFINITIONS .
+
+  *** what a put carries, measured against the latest version: new settings with the variants the floor holds, as
+  *** applying a collection puts them; the same content; the content of the version before; new content whose body
+  *** holds no variants; and content that differs only under a key the author named description, such as an MCP server
+  sort DefinitionPut .
+  ops DefinitionPut.newContent DefinitionPut.sameContent DefinitionPut.earlierContent DefinitionPut.noVariants
+    DefinitionPut.underDescriptionKey : -> DefinitionPut [ctor] .
+  *** the agent definition the first station of the sample line names
+  op AgentDefinition.writer : -> AgentDefinition [ctor] .
+  eq agentOf(Station.first) = AgentDefinition.writer .
+
+  *** a version of an agent definition the floor holds that came after the one that is the latest again
+  op definitionKeeps : AgentDefinition Nat -> Fact [ctor] .
+  *** bookkeeping: a put of an agent definition that waits to be taken, and a stored version whose body a put
+  *** overwrote
+  op definitionPutAsked : AgentDefinition DefinitionPut -> Fact [ctor] .
+  op versionRewritten : AgentDefinition Nat -> Fact [ctor] .
+
+  vars DEFINITION : AgentDefinition .
+  vars STATION : Station .
+  vars PUT : DefinitionPut .
+  vars VERSION LATEST : Nat .
+  vars SOUP : Soup .
+
+  *** the floor holds that version of the agent definition, and of the station
+  op definitionHolds : AgentDefinition Nat Soup -> Bool .
+  eq definitionHolds(DEFINITION, VERSION, definitionLatest(DEFINITION, LATEST) SOUP) =
+    (VERSION > 0 and VERSION <= LATEST) or has(definitionKeeps(DEFINITION, VERSION), SOUP) .
+  eq definitionHolds(DEFINITION, VERSION, SOUP) = false [owise] .
+  op stationHolds : Station Nat Soup -> Bool .
+  eq stationHolds(STATION, VERSION, stationLatest(STATION, LATEST) SOUP) = VERSION > 0 and VERSION <= LATEST .
+  eq stationHolds(STATION, VERSION, SOUP) = false [owise] .
+
+  *** @stmt V1 @9cf0470f a version is named by the hash of its content, and never changes or goes away
+  op definitionKept : AgentDefinition Nat -> Prop [ctor] .
+  op stationKept : Station Nat -> Prop [ctor] .
+  eq { SOUP } |= definitionKept(DEFINITION, VERSION) = definitionHolds(DEFINITION, VERSION, SOUP) .
+  eq { SOUP } |= stationKept(STATION, VERSION) = stationHolds(STATION, VERSION, SOUP) .
+  eq promise("definitions:V1") =
+    [] (definitionKept(AgentDefinition.writer, 1) -> [] definitionKept(AgentDefinition.writer, 1)) /\
+    [] (stationKept(Station.first, 1) -> [] stationKept(Station.first, 1)) .
+  eq holds("definitions:V1", versionRewritten(DEFINITION, VERSION) SOUP) = false .
+  eq holds("definitions:V1", SOUP) = true [owise] .
+
+  *** @stmt V2 @5fed3706 a put with new content makes a new latest version, and the latest content again changes nothing
+  op definitionPutTakes : AgentDefinition DefinitionPut Soup -> Soup .
+  eq definitionPutTakes(DEFINITION, DefinitionPut.newContent, definitionLatest(DEFINITION, LATEST) SOUP) =
+    definitionLatest(DEFINITION, s LATEST) SOUP .
+  eq definitionPutTakes(DEFINITION, PUT, SOUP) = SOUP [owise] .
+  rl [definitions-new-content-is-put] :
+    { definitionPutAsked(DEFINITION, DefinitionPut.newContent) definitionLatest(DEFINITION, LATEST) SOUP } =>
+    { definitionPutTakes(DEFINITION, DefinitionPut.newContent, definitionLatest(DEFINITION, LATEST) SOUP) } .
+  rl [definitions-same-content-is-put] :
+    { definitionPutAsked(DEFINITION, DefinitionPut.sameContent) definitionLatest(DEFINITION, LATEST) SOUP } =>
+    { definitionPutTakes(DEFINITION, DefinitionPut.sameContent, definitionLatest(DEFINITION, LATEST) SOUP) } .
+  eq scenario("definitions:V2") =
+    definitionPutTakes(AgentDefinition.writer, DefinitionPut.sameContent,
+      definitionPutTakes(AgentDefinition.writer, DefinitionPut.sameContent,
+        definitionPutTakes(AgentDefinition.writer, DefinitionPut.newContent,
+          definitionLatest(AgentDefinition.writer, 1)))) == definitionLatest(AgentDefinition.writer, 2) .
+  op definitionsSameSaid : -> Sayings .
+  eq definitionsSameSaid =
+    answers("definitions:V2", "PUT /agent-definitions/{id}", "created when the content is the latest", "false") .
+
+  *** @stmt V5 @60eb7765 the content of an earlier version, put again, makes that version the latest again
+  eq definitionPutTakes(DEFINITION, DefinitionPut.earlierContent, definitionLatest(DEFINITION, s s LATEST) SOUP) =
+    definitionLatest(DEFINITION, s LATEST) definitionKeeps(DEFINITION, s s LATEST) SOUP .
+  rl [definitions-earlier-content-is-put] :
+    { definitionPutAsked(DEFINITION, DefinitionPut.earlierContent) definitionLatest(DEFINITION, s s LATEST) SOUP } =>
+    { definitionPutTakes(DEFINITION, DefinitionPut.earlierContent, definitionLatest(DEFINITION, s s LATEST) SOUP) } .
+  eq scenario("definitions:V5") =
+    definitionHolds(AgentDefinition.writer, 2, definitionPutTakes(AgentDefinition.writer, DefinitionPut.earlierContent,
+      definitionLatest(AgentDefinition.writer, 2))) and
+    has(definitionLatest(AgentDefinition.writer, 1), definitionPutTakes(AgentDefinition.writer,
+      DefinitionPut.earlierContent, definitionLatest(AgentDefinition.writer, 2))) .
+  op definitionsEarlierSaid : -> Sayings .
+  eq definitionsEarlierSaid = answers("definitions:V5", "PUT /agent-definitions/{id}",
+    "created when the content is an earlier version's", "true") .
+
+  *** @stmt V6 @c6780755 the hash leaves out every key named description, so such a put overwrites the stored version
+  eq definitionPutTakes(DEFINITION, DefinitionPut.underDescriptionKey, definitionLatest(DEFINITION, LATEST) SOUP) =
+    versionRewritten(DEFINITION, LATEST) definitionLatest(DEFINITION, LATEST) SOUP .
+  rl [definitions-content-under-description-key-is-put] :
+    { definitionPutAsked(DEFINITION, DefinitionPut.underDescriptionKey) definitionLatest(DEFINITION, LATEST) SOUP } =>
+    { definitionPutTakes(DEFINITION, DefinitionPut.underDescriptionKey,
+        definitionLatest(DEFINITION, LATEST) SOUP) } .
+
+  *** @stmt V3 @6368ad54 a new version of an agent definition makes no new version of a station that names it
+  eq scenario("definitions:V3") =
+    definitionPutTakes(AgentDefinition.writer, DefinitionPut.newContent,
+      definitionLatest(AgentDefinition.writer, 1) stationLatest(Station.first, 1)) ==
+    definitionLatest(AgentDefinition.writer, 2) stationLatest(Station.first, 1) .
+
+  *** @stmt V4 @a4283b38 the routes of a definition answer its latest version, every version, or the one a hash names
+  op definitionsVersionsSaid : Soup -> Sayings .
+  eq definitionsVersionsSaid(definitionLatest(DEFINITION, LATEST) SOUP) =
+    answers("definitions:V4", "GET /agent-definitions/{id}", "version of " + called(DEFINITION),
+      string(LATEST, 10)) ;; definitionsVersionsSaid(SOUP) .
+  eq definitionsVersionsSaid(stationLatest(STATION, LATEST) SOUP) =
+    answers("definitions:V4", "GET /stations/{id}", "version of " + called(STATION), string(LATEST, 10)) ;;
+    definitionsVersionsSaid(SOUP) .
+  eq definitionsVersionsSaid(SOUP) =
+    answers("definitions:V4", "GET /agent-definitions/{id}/versions", "lists", "every version") ;;
+    answers("definitions:V4", "GET /stations/{id}/versions", "lists", "every version") ;;
+    answers("definitions:V4", "GET /agent-definitions/{id}/versions/{hash}", "version", "the one the hash names") ;;
+    answers("definitions:V4", "GET /stations/{id}/versions/{hash}", "version", "the one the hash names") ;;
+    definitionsListsSaid [owise] .
+
+  *** @stmt V7 @ee3dd7eb two definitions with the same content under different ids have one hash, and a visit records it
+  *** @stmt V8 @29512379 versions are listed newest first by their last put, and latest definitions by id in code points
+  *** @stmt V9 @a094f017 the lists of latest definitions leave out what is archived, and name narrows them to one id
+  op definitionsListsSaid : -> Sayings .
+  eq definitionsListsSaid =
+    says("definitions:V7", "two definitions of one kind with the same content under different ids", "hash",
+      "the same") ;;
+    says("definitions:V7", "visit", "records of its station and its agent definition", "only the hash") ;;
+    answers("definitions:V8", "GET /agent-definitions/{id}/versions", "order", "newest first by the last put") ;;
+    answers("definitions:V8", "GET /stations/{id}/versions", "order", "newest first by the last put") ;;
+    answers("definitions:V8", "GET /agent-definitions/{id}/versions", "archived versions", "listed") ;;
+    answers("definitions:V8", "GET /stations/{id}/versions", "archived versions", "listed") ;;
+    answers("definitions:V8", "GET /agent-definitions", "order", "by id in code-point order") ;;
+    answers("definitions:V8", "GET /stations", "order", "by id in code-point order") ;;
+    answers("definitions:V9", "GET /agent-definitions", "archived definitions", "left out") ;;
+    answers("definitions:V9", "GET /stations", "archived definitions", "left out") ;;
+    answers("definitions:V9", "GET /agent-definitions", "lists when name is given", "the one id") ;;
+    answers("definitions:V9", "GET /stations", "lists when name is given", "the one id") ;;
+    definitionsSameSaid ;; definitionsEarlierSaid .
+
+  eq called(AgentDefinition.writer) = "the writer's agent definition" .
+  eq say(definitionPutAsked(DEFINITION, DefinitionPut.newContent)) =
+    "A put of " + called(DEFINITION) + " with new content waits." .
+  eq say(definitionPutAsked(DEFINITION, DefinitionPut.sameContent)) =
+    "A put of " + called(DEFINITION) + " with the content of its latest version waits." .
+  eq say(definitionPutAsked(DEFINITION, DefinitionPut.earlierContent)) =
+    "A put of " + called(DEFINITION) + " with the content of the version before its latest waits." .
+  eq say(definitionPutAsked(DEFINITION, DefinitionPut.noVariants)) =
+    "A put of " + called(DEFINITION) + " with new content and no variants waits." .
+  eq say(definitionPutAsked(DEFINITION, DefinitionPut.underDescriptionKey)) = "A put of " + called(DEFINITION) +
+    " waits, which changes the url of an MCP server that the author named description, and nothing else." .
+  eq say(definitionKeeps(DEFINITION, VERSION)) =
+    "The floor still holds version " + string(VERSION, 10) + " of " + called(DEFINITION) + "." .
+  eq say(versionRewritten(DEFINITION, VERSION)) = "The put made no new version, and the body of version " +
+    string(VERSION, 10) + " of " + called(DEFINITION) + " was overwritten." .
+  eq act('definitions-earlier-content-is-put) =
+    "The put of earlier content makes the version before the latest again." .
+  eq act('definitions-content-under-description-key-is-put) =
+    "The put that differs only under a key named description is hashed as the version it matches." .
+  eq act('definitions-new-content-is-put) = "The put with new content makes a new latest version." .
+  eq act('definitions-same-content-is-put) = "The put with the same content changes nothing." .
+  eq claim("definitions:V1") = "a version the floor holds never changes or goes away." .
+endm

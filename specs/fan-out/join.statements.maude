@@ -1,0 +1,97 @@
+*** What always holds of the join of a fan-out and of what a later node collects, and the examples of them.
+*** @spec fan-out spec.md#The+join,Collecting
+mod FAN-OUT-JOIN-STATEMENTS is
+  including FAN-OUT-JOIN .
+
+  vars RUN : Run .
+  vars STATION OTHER : Station .
+  vars ROUND NEXT BRANCH PLACE COUNT : Nat .
+  vars STATE : RunState .
+  vars STANDING LATER : VisitState .
+  vars CALL : Visit .
+  vars GATHERED : Collected .
+  vars SOUP : Soup .
+
+  eq holds("fan-out:J1", fanoutFolded(RUN, STATION, ROUND, STANDING)
+      visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) = false .
+  ceq holds("fan-out:J1", visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open)
+      visit(stationRun(RUN, OTHER, NEXT), VisitState.open) SOUP) = false
+    if not has(openedByHand(stationRun(RUN, OTHER, NEXT)), SOUP) .
+  eq holds("fan-out:J1", SOUP) = true [owise] .
+
+  eq holds("fan-out:J2", fanoutFolded(RUN, STATION, ROUND, STANDING) fanoutFolded(RUN, STATION, ROUND, LATER) SOUP) =
+    false .
+  eq holds("fan-out:J2", SOUP) = true [owise] .
+
+  ceq holds("fan-out:J3", fanoutFolded(RUN, STATION, ROUND, STANDING) SOUP) = false
+    if STANDING =/= fanoutOutcome(RUN, STATION, ROUND, SOUP) .
+  eq holds("fan-out:J3", SOUP) = true [owise] .
+  eq scenario("fan-out:J3") = fanoutOutcome(Run.one, Station.fanBody, 1,
+      visit(branchRun(Run.one, Station.fanBody, 1, 1), VisitState.succeeded)
+      visit(branchRun(Run.one, Station.fanBody, 1, 2), VisitState.cancelled)) == VisitState.failed .
+
+  *** @stmt J4 @1fbfc9ea the outcome is decided when all have reported, so a failed branch does not cancel the others
+  eq holds("fan-out:J4", visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.failed)
+      visit(branchRun(RUN, STATION, ROUND, PLACE), VisitState.cancelled) SOUP) = false .
+  eq holds("fan-out:J4", SOUP) = true [owise] .
+
+  *** how many visits the join of the fanned line had, and how many times the walk went on from its body
+  op fanoutJoinVisits : Run Soup -> Nat .
+  eq fanoutJoinVisits(RUN, visit(stationRun(RUN, Station.fanJoin, ROUND), STANDING) SOUP) =
+    s fanoutJoinVisits(RUN, SOUP) .
+  eq fanoutJoinVisits(RUN, SOUP) = 0 [owise] .
+  op fanoutWentOn : Run Soup -> Nat .
+  eq fanoutWentOn(RUN, fanoutFolded(RUN, STATION, ROUND, STANDING) SOUP) = s fanoutWentOn(RUN, SOUP) .
+  eq fanoutWentOn(RUN, fanoutEmptyPass(RUN, STATION, ROUND) SOUP) = s fanoutWentOn(RUN, SOUP) .
+  eq fanoutWentOn(RUN, SOUP) = 0 [owise] .
+
+  *** @stmt J5 @7df84feb of branches that report together the last sees them all, and the next node is launched once
+  ceq holds("fan-out:J5", run(RUN, Line.fanned, STATE) SOUP) = false
+    if fanoutJoinVisits(RUN, SOUP) > fanoutWentOn(RUN, SOUP) .
+  eq holds("fan-out:J5", SOUP) = true [owise] .
+
+  eq holds("fan-out:J6", fanoutEmptyPass(RUN, STATION, ROUND)
+      visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) = false .
+  *** after a pass the node the body's success leads to has a visit, unless the ceiling of visits refused it
+  ceq holds("fan-out:J6", fanoutEmptyPass(RUN, STATION, ROUND) SOUP) = false
+    if settledAs(RUN, Outcome.error, SOUP) /\ visitsUnattended(RUN, SOUP) < visitLimit /\
+       toNode(OTHER) := edgeFrom(lineOf(RUN, SOUP), STATION, VisitState.succeeded) /\ nextRound(RUN, OTHER, SOUP) == 1 .
+  eq holds("fan-out:J6", SOUP) = true [owise] .
+  eq scenario("fan-out:J6") = has(visit(stationRun(Run.one, Station.fanJoin, 1), VisitState.open),
+    fanoutSourceLists(stationRun(Run.one, Station.fanSource, 1), listOf(0, 0),
+      run(Run.one, Line.fanned, RunState.open))) .
+
+  ceq holds("fan-out:J7", fanoutCeilingHit(RUN) SOUP) = false if visitsUnattended(RUN, SOUP) < visitLimit .
+  eq holds("fan-out:J7", SOUP) = true [owise] .
+
+  eq holds("fan-out:J8", fanoutEmptyPass(RUN, STATION, ROUND) fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = false .
+  eq holds("fan-out:J8", fanoutEmptyPass(RUN, STATION, ROUND) fanoutEmptyPass(RUN, STATION, ROUND) SOUP) = false .
+  eq holds("fan-out:J8", SOUP) = true [owise] .
+  eq scenario("fan-out:J8") = fanoutRound(Run.one, Station.fanBody, fanoutEmptyPass(Run.one, Station.fanBody, 1)) == 2 .
+
+  ceq holds("fan-out:C1", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) = false
+    if fanoutCollector(STATION) /\ not has(fanoutCollected(stationRun(RUN, STATION, ROUND),
+      fanoutLatest(RUN, fanoutCollectedBody(STATION), SOUP)), SOUP) .
+  eq holds("fan-out:C1", SOUP) = true [owise] .
+  eq scenario("fan-out:C1") = fanoutLatest(Run.one, Station.fanBody,
+      fanoutRegion(Run.one, Station.fanBody, 1, 1) fanoutRegion(Run.one, Station.fanBody, 2, 2)
+      producedItem(branchRun(Run.one, Station.fanBody, 1, 1), ItemName.summary)
+      producedItem(branchRun(Run.one, Station.fanBody, 2, 2), ItemName.summary)
+      producedItem(branchRun(Run.one, Station.fanBody, 2, 1), ItemName.summary)) ==
+    collectedThen(branchRun(Run.one, Station.fanBody, 2, 1),
+      collectedThen(branchRun(Run.one, Station.fanBody, 2, 2), Collected.nothing)) .
+
+  *** every visit a collect names produced a summary
+  op fanoutAllProduced : Collected Soup -> Bool .
+  eq fanoutAllProduced(Collected.nothing, SOUP) = true .
+  eq fanoutAllProduced(collectedThen(CALL, GATHERED), SOUP) =
+    has(producedItem(CALL, ItemName.summary), SOUP) and fanoutAllProduced(GATHERED, SOUP) .
+
+  ceq holds("fan-out:C3", fanoutCollected(CALL, GATHERED) SOUP) = false if not fanoutAllProduced(GATHERED, SOUP) .
+  eq holds("fan-out:C3", SOUP) = true [owise] .
+  eq scenario("fan-out:C3") = fanoutGathers(branchRun(Run.one, Station.fanBody, 1, 1), 3,
+      producedItem(branchRun(Run.one, Station.fanBody, 1, 1), ItemName.summary)
+      producedItem(branchRun(Run.one, Station.fanBody, 1, 3), ItemName.summary)) ==
+    collectedThen(branchRun(Run.one, Station.fanBody, 1, 1),
+      collectedThen(branchRun(Run.one, Station.fanBody, 1, 3), Collected.nothing)) .
+endm

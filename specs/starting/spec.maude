@@ -1,0 +1,167 @@
+*** How a start is asked through a door, checked and begun: the repo, the entry, the arguments, the version.
+*** @spec starting spec.md
+mod STARTING is
+  including RUNS .
+  including FLOOR-STARTING .
+  including FLOOR-ACCESS .
+
+  sorts StartDoor StartAsk StartEntry StartFault .
+
+  *** the two doors a start comes through
+  ops StartDoor.api StartDoor.event : -> StartDoor [ctor] .
+  *** what a start asks for, one thing at a time: nothing more than the declared arguments; a repo for a line
+  *** with no git argument; a line with a git argument, with its repo and without; an item the line does not
+  *** declare; a version by its hash; a hash that is no version of the line
+  ops StartAsk.plain StartAsk.repoNamed StartAsk.gitArgument StartAsk.gitArgumentNoRepo : -> StartAsk [ctor] .
+  ops StartAsk.extraItem StartAsk.pinned StartAsk.strangeHash : -> StartAsk [ctor] .
+  *** an event whose payload names the repo, a repo spelled in another case, and an event whose start template
+  *** fills an argument the line does not declare
+  ops StartAsk.payloadRepo StartAsk.repoRespelled StartAsk.templateUndeclared : -> StartAsk [ctor] .
+  *** a start with that many declared arguments missing and that many held as another kind
+  op argsOff : Nat Nat -> StartAsk [ctor] .
+  *** a start that names an entry: the line's own, the second station, the exit, the fail node, no node at all
+  op atEntry : StartEntry -> StartAsk [ctor] .
+  ops StartEntry.ownEntry StartEntry.second StartEntry.exit StartEntry.failNode StartEntry.unknown :
+    -> StartEntry [ctor] .
+  *** why a start is refused; a refusal for arguments says how many it names
+  ops StartFault.nothing StartFault.noRepo StartFault.badEntry StartFault.notAVersion : -> StartFault [ctor] .
+  op StartFault.templateArgUndeclared : -> StartFault [ctor] .
+  op argsNamed : Nat -> StartFault [ctor] .
+
+  *** a line that declares the settling of a run as its start event, a repo, and a version before the latest
+  op Line.watcher : -> Line [ctor] .
+  op FloorRepo.app : -> FloorRepo [ctor] .
+  op LineVersion.earlier : -> LineVersion [ctor] .
+
+  *** a start that came through a door and waits to be checked
+  op startAsked : StartDoor StartAsk -> Fact [ctor] .
+  *** a line that declares internal.run.settled as a start event
+  op startsOnSettling : Line -> Fact [ctor] .
+  *** a line that declares internal.cost.missing as a start event
+  op startsOnCostMissing : Line -> Fact [ctor] .
+  *** bookkeeping: what became of a start, the undeclared item a run's bag keeps, the settling a line has
+  *** reacted to, and the run whose settling started a run
+  op startBegan : Run StartDoor StartAsk -> Fact [ctor] .
+  op startJoined : StartDoor StartAsk -> Fact [ctor] .
+  op startRefused : StartDoor StartAsk StartFault -> Fact [ctor] .
+  op startItemKept : Run -> Fact [ctor] .
+  op settlingHeard : Run Line -> Fact [ctor] .
+  op startedOnSettling : Run Run -> Fact [ctor] .
+  *** bookkeeping: the run whose visit with no cost started a run, and a run whose missing cost was heard
+  op startedOnCostMissing : Run Run -> Fact [ctor] .
+  op costMissingHeard : Run -> Fact [ctor] .
+  *** bookkeeping: the version a start with no lineHash would have run when the run began
+  op latestAtStart : Run LineVersion -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars MISSING MISKIND : Nat .
+  vars STANDING : VisitState .
+  vars DOOR : StartDoor .
+  vars ASK : StartAsk .
+  vars SOUP : Soup .
+
+  *** the watcher line has the nodes, the edges and the limits of the sample line
+  eq edgeOn(Line.watcher, STATION, STANDING) = edgeOn(Line.sample, STATION, STANDING) .
+  eq edgeAlways(Line.watcher, STATION) = edgeAlways(Line.sample, STATION) .
+  eq iterationMax(Line.watcher, STATION, STANDING) = iterationMax(Line.sample, STATION, STANDING) .
+
+  *** what the check finds wrong with a start
+  op startFault : StartAsk -> StartFault .
+  eq startFault(StartAsk.gitArgumentNoRepo) = StartFault.noRepo .
+  eq startFault(argsOff(MISSING, MISKIND)) = argsNamed(MISSING + MISKIND) .
+  eq startFault(atEntry(StartEntry.exit)) = StartFault.badEntry .
+  eq startFault(atEntry(StartEntry.failNode)) = StartFault.badEntry .
+  eq startFault(atEntry(StartEntry.unknown)) = StartFault.badEntry .
+  eq startFault(StartAsk.strangeHash) = StartFault.notAVersion .
+  eq startFault(StartAsk.templateUndeclared) = StartFault.templateArgUndeclared .
+  eq startFault(ASK) = StartFault.nothing [owise] .
+
+  *** the start names a repo, itself or through the line's git argument
+  op namesRepo : StartAsk -> Bool .
+  eq namesRepo(StartAsk.repoNamed) = true .
+  eq namesRepo(StartAsk.gitArgument) = true .
+  eq namesRepo(StartAsk.payloadRepo) = true .
+  eq namesRepo(StartAsk.repoRespelled) = true .
+  eq namesRepo(ASK) = false [owise] .
+
+  *** the latest version of the line, which a spec that stores versions says, and the start names a lineHash
+  op latestVersion : Soup -> LineVersion .
+  eq latestVersion(SOUP) = LineVersion.latest [owise] .
+  op namesHash : StartAsk -> Bool .
+  eq namesHash(StartAsk.pinned) = true .
+  eq namesHash(ASK) = false [owise] .
+  *** the version a start through that door runs
+  op versionFor : StartDoor StartAsk Soup -> LineVersion .
+  eq versionFor(StartDoor.api, StartAsk.pinned, SOUP) = LineVersion.earlier .
+  eq versionFor(DOOR, ASK, SOUP) = versionUnpinned(ASK, SOUP) [owise] .
+  *** the version a start that names no lineHash runs: the own version of its repository where a spec that stores
+  *** one says so, and the latest floor-wide version otherwise
+  op versionUnpinned : StartAsk Soup -> LineVersion .
+  eq versionUnpinned(ASK, SOUP) = latestVersion(SOUP) [owise] .
+  *** what a start that begins a run writes of the version: the one the run executes, and which was the latest
+  op startBegins : Run StartDoor StartAsk Soup -> Soup .
+  eq startBegins(RUN, DOOR, ASK, SOUP) = runVersion(RUN, versionFor(DOOR, ASK, SOUP)) startBegan(RUN, DOOR, ASK)
+    latestAtStart(RUN, versionUnpinned(ASK, SOUP)) .
+
+  *** the station a start begins at
+  op entryStation : StartAsk -> Station .
+  eq entryStation(atEntry(StartEntry.second)) = Station.second .
+  eq entryStation(ASK) = Station.first [owise] .
+
+  *** what the bag of the run keeps of a start beyond the declared arguments
+  op keptItems : Run StartAsk -> Soup .
+  eq keptItems(RUN, StartAsk.extraItem) = startItemKept(RUN) .
+  eq keptItems(RUN, ASK) = none [owise] .
+
+  *** the start went on past the check: it began a run or joined one
+  op startWentOn : StartAsk Soup -> Bool .
+  eq startWentOn(ASK, startBegan(RUN, DOOR, ASK) SOUP) = true .
+  eq startWentOn(ASK, startJoined(DOOR, ASK) SOUP) = true .
+  eq startWentOn(ASK, SOUP) = false [owise] .
+
+  op repoFor : StartAsk -> FloorRepo .
+  eq repoFor(ASK) = if namesRepo(ASK) then FloorRepo.app else FloorRepo.none fi .
+
+  *** @stmt D2 @cefe9e1f the start route answers 201 when it begins a run, 200 with joined true when it returns one
+  *** @stmt R3 @253e87a3 a line with a git argument is refused a start without a repo, through either door, with 400
+  *** @stmt A2 @e7dbab38 a start with arguments missing or of another kind gets one refusal naming each, with 400
+  *** @stmt P2 @14324d93 a lineHash that is not a version of the line refuses the start, with 400
+  op startingSaid : Soup -> Sayings .
+  eq startingSaid(SOUP) =
+    (if openOn(SubjectKey.one, SOUP)
+     then answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that passes the check", "200")
+       ;; answers("starting:D2", "POST /assembly-lines/{id}/start", "joined", "true")
+     else answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that passes the check", "201")
+     fi) ;;
+    answers("starting:R3", "POST /assembly-lines/{id}/start",
+      "status when the line has a git argument and no repo is named", "400") ;;
+    answers("starting:A2", "POST /assembly-lines/{id}/start",
+      "status when a declared argument is missing or of another kind", "400") ;;
+    answers("starting:P2", "POST /assembly-lines/{id}/start",
+      "status when the lineHash is not a version of the line", "400") ;; startingBodySaid ;; startingVisitSaid .
+
+  *** @stmt D4 @68ec955e the start route answers 400 for a line the floor does not hold, never 404
+  *** @stmt D5 @62c26e17 the start route requires startItems, each with a kind, a ref and a by
+  *** @stmt R4 @d59ad6c0 a repo that is empty text is refused with 400
+  op startingBodySaid : -> Sayings .
+  eq startingBodySaid =
+    answers("starting:D4", "POST /assembly-lines/{id}/start", "status when the floor does not hold the line", "400") ;;
+    answers("starting:D5", "POST /assembly-lines/{id}/start", "status when the body holds no startItems", "400") ;;
+    answers("starting:D5", "POST /assembly-lines/{id}/start",
+      "status when a start item lacks its kind, its ref or its by", "400") ;;
+    answers("starting:R4", "POST /assembly-lines/{id}/start", "status when repo is empty text", "400") .
+
+  *** @stmt V1 @9488f397 a visit of a service station may start any line, on any repository, with any start items
+  *** @stmt V2 @4807dfc1 the start route answers a visit token 404 when its visit is gone
+  op startingVisitSaid : -> Sayings .
+  eq startingVisitSaid =
+    answersTo("starting:V1", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start", "access",
+      accessNamed(Access.open)) ;;
+    answersTo("starting:V1", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
+      "lines the open visit of a service station may start", "every line") ;;
+    answersTo("starting:V1", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
+      "check of the line against the run of the visit", "none") ;;
+    answersTo("starting:V2", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
+      "status when the visit of the token is gone", "404") .
+endm

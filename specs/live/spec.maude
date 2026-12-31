@@ -1,0 +1,11 @@
+*** The live spec as a whole: who opens the feed of a run, what a viewer is sent, when it is closed, the list socket.
+*** @spec live spec.md
+mod LIVE is
+  including LIVE-OPENING .
+  including LIVE-OPENING-WORDS .
+  including LIVE-FOLLOWING .
+  including LIVE-FOLLOWING-WORDS .
+  including LIVE-CLOSING .
+  including LIVE-CLOSING-WORDS .
+  including LIVE-LIST .
+endm

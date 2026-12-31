@@ -1,0 +1,123 @@
+*** Cluster tokens: what one reaches, how a new one is minted, and when the token it replaces stops working.
+*** @spec distribution spec.md#Cluster+tokens
+mod DISTRIBUTION-TOKENS is
+  including DISTRIBUTION-CLUSTERS .
+  including PROMISE .
+
+  *** what a mint says of the token it replaces: nothing, or revokePrevious
+  sort TokenMint .
+  ops TokenMint.keepPrevious TokenMint.revokePrevious : -> TokenMint [ctor] .
+  *** bookkeeping: a mint a caller may still ask for, and a minted token the cluster's agent has not used yet
+  op tokenMintAsked : Cluster TokenMint -> Fact [ctor] .
+  op tokenUnused : Cluster Nat -> Fact [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars MINT : TokenMint .
+  vars COUNT OTHER THIRD LIMIT NEWEST : Nat .
+  vars SOUP : Soup .
+  vars STATEMENT ROUTE : String .
+  vars ROUTES : RouteList .
+  vars HOW : Access .
+
+  *** the number of the newest token of a cluster that works, 0 for a cluster on the service token
+  op tokenNewest : Cluster Soup -> Nat .
+  eq tokenNewest(CLUSTER, clusterToken(CLUSTER, COUNT) SOUP) = max(COUNT, tokenNewest(CLUSTER, SOUP)) .
+  eq tokenNewest(CLUSTER, SOUP) = 0 [owise] .
+  *** every token of the cluster below that number stops working, and no token of it waits for its first use
+  op tokensStopped : Cluster Nat Soup -> Soup .
+  eq tokensStopped(CLUSTER, LIMIT, tokenUnused(CLUSTER, COUNT) SOUP) = tokensStopped(CLUSTER, LIMIT, SOUP) .
+  ceq tokensStopped(CLUSTER, LIMIT, clusterToken(CLUSTER, COUNT) SOUP) = tokensStopped(CLUSTER, LIMIT, SOUP)
+    if COUNT < LIMIT .
+  eq tokensStopped(CLUSTER, LIMIT, SOUP) = SOUP [owise] .
+  eq clusterRemoved(CLUSTER, tokenUnused(CLUSTER, COUNT) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  *** the newest token, which was never used, stops working when an older token of the cluster is still in use
+  op unusedStopped : Cluster Nat Soup -> Soup .
+  eq unusedStopped(CLUSTER, NEWEST, tokenUnused(CLUSTER, NEWEST) clusterToken(CLUSTER, NEWEST)
+    clusterToken(CLUSTER, OTHER) SOUP) = clusterToken(CLUSTER, OTHER) SOUP .
+  eq unusedStopped(CLUSTER, NEWEST, tokenUnused(CLUSTER, NEWEST) SOUP) = SOUP .
+  eq unusedStopped(CLUSTER, NEWEST, SOUP) = SOUP [owise] .
+  *** the brief of a visit answers the agent of the cluster: the service token reaches it, a cluster token does not
+  op briefReached : Cluster Soup -> Bool .
+  eq briefReached(CLUSTER, SOUP) = not distributionOwnToken(CLUSTER, SOUP) .
+
+  *** @stmt T1 @9b2145b5 a cluster token is one cluster's, and it reaches only the nine routes the cluster agent calls
+  *** @stmt T10 @d332c00e the recipes route answers any cluster token for any agent definition
+  op distributionReachSaid : -> Sayings .
+  eq distributionReachSaid =
+    clusterReach("distribution:T1", "POST /clusters" & "GET /clusters" & "PUT /clusters/{id}/paused" &
+      "POST /clusters/{id}/token" & "DELETE /clusters/{id}" & "GET /station-runs/{id}/brief" &
+      "POST /station-runs/{id}/sink" & "GET /agent-definitions/presence" & "GET /agent-definitions/{id}/clusters",
+      Access.forbidden) ;;
+    clusterReach("distribution:T1", "PUT /clusters/{id}" & "POST /events" & "POST /events/claim" &
+      "POST /events/{id}/ack" & "POST /events/{id}/fail", Access.own) ;;
+    clusterReach("distribution:T1", "PUT /clusters/{id}/repository-secrets" &
+      "GET /clusters/{id}/repository-secret-changes" &
+      "POST /clusters/{id}/repository-secret-changes/{changeId}/settled", Access.own) ;;
+    clusterReach("distribution:T10", "GET /agent-definitions/{id}/recipes", Access.open) ;;
+    answersTo("distribution:T10", callerNamed(Caller.cluster), "GET /agent-definitions/{id}/recipes",
+      "agent definitions it is answered for", "any, whatever the tags of its cluster") .
+  op clusterReach : String RouteList Access -> Sayings .
+  eq clusterReach(STATEMENT, noRoute, HOW) = nothingSaid .
+  eq clusterReach(STATEMENT, ROUTE & ROUTES, HOW) =
+    answersTo(STATEMENT, callerNamed(Caller.cluster), ROUTE, "access", accessNamed(HOW)) ;;
+    clusterReach(STATEMENT, ROUTES, HOW) .
+
+  *** @stmt T4 @096cf9ad the token in use works until the new one is first used; a second mint stops the unused one
+  op tokenMinted : Cluster TokenMint Nat Soup -> Soup .
+  eq tokenMinted(CLUSTER, TokenMint.keepPrevious, NEWEST, SOUP) =
+    clusterToken(CLUSTER, s NEWEST) tokenUnused(CLUSTER, s NEWEST) unusedStopped(CLUSTER, NEWEST, SOUP) .
+  ceq holds("distribution:T4", clusterToken(CLUSTER, COUNT) clusterToken(CLUSTER, OTHER) SOUP) = false
+    if not has(tokenUnused(CLUSTER, max(COUNT, OTHER)), SOUP) .
+  eq holds("distribution:T4",
+    clusterToken(CLUSTER, COUNT) clusterToken(CLUSTER, OTHER) clusterToken(CLUSTER, THIRD) SOUP) = false .
+  eq holds("distribution:T4", SOUP) = true [owise] .
+  eq scenario("distribution:T4") =
+    tokenMinted(Cluster.internal, TokenMint.keepPrevious, 2,
+      clusterToken(Cluster.internal, 1) clusterToken(Cluster.internal, 2) tokenUnused(Cluster.internal, 2)) ==
+    clusterToken(Cluster.internal, 1) clusterToken(Cluster.internal, 3) tokenUnused(Cluster.internal, 3) .
+
+  *** @stmt T5 @31a335e1 a mint with revokePrevious stops the old token at once
+  eq tokenMinted(CLUSTER, TokenMint.revokePrevious, NEWEST, SOUP) =
+    clusterToken(CLUSTER, s NEWEST) tokenUnused(CLUSTER, s NEWEST) tokensStopped(CLUSTER, s NEWEST, SOUP) .
+  eq scenario("distribution:T5") =
+    tokenMinted(Cluster.internal, TokenMint.revokePrevious, 1, clusterToken(Cluster.internal, 1)) ==
+    clusterToken(Cluster.internal, 2) tokenUnused(Cluster.internal, 2) .
+
+  *** @stmt T6 @980b5f38 a cluster on the service token gets its first own token this way, limited to the tags it holds
+  *** @stmt T7 @dd672a74 POST /clusters/{id}/token answers 404 for an id the floor does not know
+  *** @stmt T8 @a2849c66 a cluster token posts only agent_definition.reported, for its own cluster
+  eq scenario("distribution:T6") =
+    tokenMinted(Cluster.satellite, TokenMint.keepPrevious, tokenNewest(Cluster.satellite, none), none) ==
+    clusterToken(Cluster.satellite, 1) tokenUnused(Cluster.satellite, 1) .
+  op distributionTokensSaid : -> Sayings .
+  eq distributionTokensSaid = distributionReachSaid ;;
+    answers("distribution:T3", "POST /clusters/{id}/token", "answers", "the new token, once") ;;
+    answers("distribution:T3", "POST /clusters/{id}/token", "status for a body with a key other than revokePrevious",
+      "400") ;;
+    answers("distribution:T6", "POST /clusters/{id}/token", "tags of the first token of a cluster on the service token",
+      "the tags the cluster holds") ;;
+    answers("distribution:T7", "POST /clusters/{id}/token", "status for an unknown id", "404") ;;
+    answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "event it may post",
+      "agent_definition.reported with its own cluster id") ;;
+    answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "status for any other post", "403") .
+
+  *** @stmt T11 @9baba196 a cluster agent on its own token dispatches a visit it claimed
+  eq promise("distribution:T11") =
+    [] (there(visitDispatch(deskVisit, DispatchStanding.queued)) -> <> there(agentResource(deskVisit))) .
+
+  eq say(tokenMintAsked(CLUSTER, MINT)) = "" .
+  eq say(tokenUnused(CLUSTER, COUNT)) =
+    "The agent of " + called(CLUSTER) + " has not used token " + string(COUNT, 10) + " yet." .
+  eq unsay(clusterToken(CLUSTER, COUNT), SOUP) =
+    "Token " + string(COUNT, 10) + " of " + called(CLUSTER) + " stops working." .
+  eq act('distribution-token-is-minted) = "A service mints a new token for a cluster." .
+  eq act('distribution-new-token-is-first-used) = "The agent of the cluster uses its new token for the first time." .
+  eq act('distribution-agent-claims-dispatch) = "The agent of the cluster claims the dispatch of the visit." .
+  eq act('distribution-agent-launches-visit) =
+    "The agent reads the brief of the visit with the service token, launches its pod and acks the dispatch." .
+  eq act('distribution-agent-is-refused-brief) =
+    "The agent asks for the brief with its cluster token, is answered 403, and fails the dispatch back." .
+  eq claim("distribution:T4") =
+    "a cluster has two tokens that work only while its agent has not used the newer one, and never three." .
+  eq claim("distribution:T11") = "a visit whose dispatch a cluster agent claimed gets its pod." .
+endm

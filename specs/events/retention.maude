@@ -1,0 +1,71 @@
+*** How long the events of a run are kept, and which events are never deleted.
+*** @spec events spec.md#Retention
+mod EVENTS-RETENTION is
+  including EVENTS-REPORTS .
+
+  vars KEY : QueuedEvent .
+  vars STANDING : EventStanding .
+  vars RUN ANOTHER : Run .
+  vars STATE : RunState .
+  vars LINE : Line .
+  vars OUTCOME : Outcome .
+  vars ABOUT : RunEvent .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  *** @stmt T4 @98727da2 an event of a run that settled long enough ago is deleted whatever its standing
+  *** what the retention does to a run: every event of it that is not exempt is deleted
+  op runEventsReaped : Run Soup -> Soup .
+  ceq runEventsReaped(RUN, queuedEvent(KEY, STANDING) SOUP) =
+    queuedEvent(KEY, EventStanding.deleted) runEventsReaped(RUN, SOUP)
+    if eventOfRun(KEY, RUN) /\ STANDING =/= EventStanding.deleted .
+  eq runEventsReaped(RUN, SOUP) = SOUP [owise] .
+  eq scenario("events:T4") =
+    runEventsReaped(Run.one, queuedEvent(reportOn(stationRun(Run.one, Station.first, 1)), eventWaiting(0))) ==
+    queuedEvent(reportOn(stationRun(Run.one, Station.first, 1)), EventStanding.deleted) .
+
+  *** the event belongs to the run and is not an internal one: a report on a visit of it, or what a report caused
+  op eventOfRun : QueuedEvent Run -> Bool .
+  eq eventOfRun(reportOn(CALL), RUN) = runOf(CALL) == RUN .
+  eq eventOfRun(causedByVisit(CALL), RUN) = runOf(CALL) == RUN .
+  eq eventOfRun(postedFor(ANOTHER), RUN) = ANOTHER == RUN .
+  eq eventOfRun(KEY, RUN) = false [owise] .
+
+  *** the event belongs to no run
+  op eventOfNoRun : QueuedEvent -> Bool .
+  eq eventOfNoRun(QueuedEvent.outside) = true .
+  eq eventOfNoRun(QueuedEvent.stray) = true .
+  eq eventOfNoRun(KEY) = false [owise] .
+
+  *** @stmt T1 @9087be4e a run's events are kept until 30 days after it settles, and a reopening brings none back
+  crl [events-retention-reaps-settled-run] : { run(RUN, LINE, settled(OUTCOME)) SOUP } =>
+    { run(RUN, LINE, settled(OUTCOME)) runEventsReaped(RUN, SOUP) }
+    if runEventsReaped(RUN, SOUP) =/= SOUP .
+  ceq holds("events:T1", queuedEvent(KEY, EventStanding.deleted) run(RUN, LINE, STATE) SOUP) = false
+    if eventOfRun(KEY, RUN) /\ not settledBefore(RUN, SOUP) .
+  eq holds("events:T1", SOUP) = true [owise] .
+
+  *** @stmt T2 @03a1edeb an internal event is never deleted
+  eq holds("events:T2", queuedEvent(internalAbout(RUN, ABOUT), EventStanding.deleted) SOUP) = false .
+  eq holds("events:T2", SOUP) = true [owise] .
+
+  *** @stmt T3 @f5342915 an event that belongs to no run is never deleted
+  ceq holds("events:T3", queuedEvent(KEY, EventStanding.deleted) SOUP) = false if eventOfNoRun(KEY) .
+  eq holds("events:T3", SOUP) = true [owise] .
+
+  *** the floor holds the run
+  op runHeld : Run Soup -> Bool .
+  eq runHeld(RUN, run(RUN, LINE, STATE) SOUP) = true .
+  eq runHeld(RUN, SOUP) = false [owise] .
+
+  *** @stmt T5 @f4e95da7 an event that names a run the floor does not hold is never deleted
+  ceq holds("events:T5", queuedEvent(postedFor(RUN), EventStanding.deleted) SOUP) = false if not runHeld(RUN, SOUP) .
+  eq holds("events:T5", SOUP) = true [owise] .
+
+  eq act('events-retention-reaps-settled-run) =
+    "Thirty days pass since the run settled, and the retention deletes its events." .
+  eq claim("events:T1") = "no event of a run is deleted before the run has settled." .
+  eq claim("events:T5") = "an event that names a run the floor does not hold is never deleted." .
+  eq claim("events:T2") = "an internal event is never deleted." .
+  eq claim("events:T3") = "an event that belongs to no run is never deleted." .
+endm

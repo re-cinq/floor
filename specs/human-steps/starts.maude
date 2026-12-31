@@ -1,0 +1,104 @@
+*** Human steps, a start by hand while a run waits, and what a person's action starts counting again.
+*** @spec human-steps spec.md#A+start,Counting
+mod HUMAN-STEPS-STARTS is
+  including HUMAN-STEPS-WAITING .
+  including ROUTING-OUTSIDE .
+
+  *** bookkeeping: the one start by hand a person may still make on an open run, and the open visit such a start
+  *** found at the node it named and returned
+  op humanHandStartLeft : -> Fact [ctor] .
+  op humanStartReturned : Visit -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars STATION : Station .
+  vars ROUND COUNT : Nat .
+  vars CALL OTHER : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** a run of the planning line that waits at the reviewer, in a world that holds those facts besides
+  op humanAtReviewer : Soup -> Soup .
+  eq humanAtReviewer(SOUP) = run(Run.one, Line.planning, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) SOUP .
+
+  *** the visits of the run at the station that stand so, and the visits of the run in all
+  op humanVisitsStanding : Run Station VisitState Soup -> Nat .
+  eq humanVisitsStanding(RUN, STATION, STANDING, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
+    s humanVisitsStanding(RUN, STATION, STANDING, SOUP) .
+  eq humanVisitsStanding(RUN, STATION, STANDING, SOUP) = 0 [owise] .
+  op humanVisitsMade : Run Soup -> Nat .
+  eq humanVisitsMade(RUN, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) = s humanVisitsMade(RUN, SOUP) .
+  eq humanVisitsMade(RUN, SOUP) = 0 [owise] .
+  *** the visits of human stations of the run that a report closed
+  op humanVisitsReported : Run Soup -> Nat .
+  ceq humanVisitsReported(RUN, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
+      s humanVisitsReported(RUN, SOUP)
+    if kindOf(STATION) == StationKind.human /\ (STANDING == VisitState.succeeded or STANDING == VisitState.failed) .
+  eq humanVisitsReported(RUN, SOUP) = 0 [owise] .
+
+  *** @stmt M1 @f9d1ae28 a start by hand of another node goes on from that node and takes no edge of the human node
+  crl [human-person-starts-checker-by-hand] : { humanHandStartLeft run(RUN, LINE, RunState.open)
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
+    { routingHandArrives(stationRun(RUN, STATION, ROUND), Station.second,
+        run(RUN, LINE, RunState.open) visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
+    if kindOf(STATION) == StationKind.human .
+  eq scenario("human-steps:M1") =
+    has(visit(stationRun(Run.one, Station.reviewer, 1), VisitState.cancelled),
+      routingHandStarts(Run.one, Station.second, humanAtReviewer(none))) and
+    has(visit(stationRun(Run.one, Station.second, 1), VisitState.open),
+      routingHandStarts(Run.one, Station.second, humanAtReviewer(none))) and
+    not standsAt(Run.one, Station.signoff, routingHandStarts(Run.one, Station.second, humanAtReviewer(none))) and
+    not standsAt(Run.one, Station.first, routingHandStarts(Run.one, Station.second, humanAtReviewer(none))) .
+
+  *** @stmt M2 @915067cc when the node started by hand reports and its edge leads back, the human node opens once more
+  eq scenario("human-steps:M2") = has(visit(stationRun(Run.one, Station.reviewer, 2), VisitState.open),
+    reported(stationRun(Run.one, Station.second, 1), VisitState.succeeded,
+      routingHandStarts(Run.one, Station.second, humanAtReviewer(none)))) .
+
+  *** @stmt M3 @821aef16 a human visit open at the node a start by hand names stays open, and nothing else opens
+  crl [human-person-starts-waiting-node-by-hand] : { humanHandStartLeft run(RUN, LINE, RunState.open)
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
+    { humanStartReturned(stationRun(RUN, STATION, ROUND)) routingHandArrives(stationRun(RUN, STATION, ROUND), STATION,
+        run(RUN, LINE, RunState.open) visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
+    if kindOf(STATION) == StationKind.human .
+  ceq holds("human-steps:M3", humanStartReturned(CALL) openedByHand(OTHER) SOUP) = false
+    if runOf(CALL) == runOf(OTHER) .
+  eq holds("human-steps:M3", humanStartReturned(CALL) visit(CALL, VisitState.cancelled) SOUP) = false .
+  eq holds("human-steps:M3", SOUP) = true [owise] .
+  eq scenario("human-steps:M3") =
+    routingHandStarts(Run.one, Station.reviewer, humanAtReviewer(none)) == humanAtReviewer(none) .
+
+  *** @stmt U1 @342c96cc the count of unattended visits starts again when a human visit reports or a start by hand comes
+  ceq holds("human-steps:U1", unattendedVisits(RUN, COUNT) SOUP) = false
+    if COUNT + humanVisitsReported(RUN, SOUP) > humanVisitsMade(RUN, SOUP) .
+  eq holds("human-steps:U1", SOUP) = true [owise] .
+  eq scenario("human-steps:U1") =
+    has(visit(stationRun(Run.one, Station.signoff, 1), VisitState.open),
+      reported(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded,
+        humanAtReviewer(unattendedVisits(Run.one, visitLimit)))) and
+    has(visit(stationRun(Run.one, Station.second, 1), VisitState.open),
+      routingHandStarts(Run.one, Station.second, humanAtReviewer(unattendedVisits(Run.one, visitLimit)))) .
+
+  *** @stmt U2 @15479599 a human visit's report does not start the count of an iteration_max again, a start by hand does
+  ceq holds("human-steps:U2", run(RUN, LINE, STATE) visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) = false
+    if iterationMax(LINE, STATION, STANDING) > 0 /\ not humanStartedByHand(RUN, SOUP) /\
+       humanVisitsStanding(RUN, STATION, STANDING, SOUP) > iterationMax(LINE, STATION, STANDING) .
+  eq holds("human-steps:U2", SOUP) = true [owise] .
+  eq scenario("human-steps:U2") = settledAs(Run.one, Outcome.iterationMax,
+    reported(stationRun(Run.one, Station.reviewer, 2), VisitState.failed,
+      reported(stationRun(Run.one, Station.first, 2), VisitState.succeeded,
+        reported(stationRun(Run.one, Station.reviewer, 1), VisitState.failed, humanAtReviewer(none))))) .
+
+  eq say(humanHandStartLeft) = "" .
+  eq say(humanStartReturned(CALL)) =
+    "A start by hand names the node of " + visitCalled(CALL) + ", finds that visit open and returns it." .
+  eq act('human-person-starts-checker-by-hand) = "A person starts the second station by hand while the run waits." .
+  eq act('human-person-starts-waiting-node-by-hand) = "A person starts by hand the human node the run waits at." .
+  eq claim("human-steps:M3") = "a start by hand that returned an open visit opened nothing and closed nothing." .
+  eq claim("human-steps:U1") = "the count of unattended visits holds no visit made before a human visit reported." .
+  eq claim("human-steps:U2") = "without a start by hand, an edge is taken no more often than its iteration_max." .
+endm

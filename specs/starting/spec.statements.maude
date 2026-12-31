@@ -1,0 +1,89 @@
+*** What always holds of a start: what it never begins, which repo, entry and version its run gets.
+*** @spec starting spec.md
+mod STARTING-STATEMENTS is
+  including STARTING .
+
+  vars RUN OTHER : Run .
+  vars LINE : Line .
+  vars STATE LATER : RunState .
+  vars ROUND MISSING MISKIND : Nat .
+  vars STANDING : VisitState .
+  vars DOOR : StartDoor .
+  vars ASK : StartAsk .
+  vars FAULT : StartFault .
+  vars REPO : FloorRepo .
+  vars VERSION LATEST : LineVersion .
+  vars SOUP : Soup .
+
+  *** the statements R3, A2 and P2 are tagged at what the start route answers, in spec.maude
+  eq holds("starting:R3", SOUP) = not startWentOn(StartAsk.gitArgumentNoRepo, SOUP) .
+  ceq holds("starting:A2", startRefused(DOOR, argsOff(MISSING, MISKIND), FAULT) SOUP) = false
+    if FAULT =/= argsNamed(MISSING + MISKIND) .
+  eq holds("starting:A2", SOUP) = true [owise] .
+  eq holds("starting:P2", SOUP) = not startWentOn(StartAsk.strangeHash, SOUP) .
+
+  *** @stmt D3 @31c2aaa8 a run an event started executes the version a start with no lineHash runs
+  ceq holds("starting:D3", startBegan(RUN, StartDoor.event, ASK) runVersion(RUN, VERSION)
+      latestAtStart(RUN, LATEST) SOUP) = false
+    if VERSION =/= LATEST .
+  eq holds("starting:D3", SOUP) = true [owise] .
+
+  *** @stmt R1 @1c93257b a run has a repo when its line has a git argument or whoever starts it names one
+  ceq holds("starting:R1", startBegan(RUN, DOOR, ASK) runRepo(RUN, FloorRepo.none) SOUP) = false if namesRepo(ASK) .
+  eq holds("starting:R1", SOUP) = true [owise] .
+
+  *** @stmt R2 @46e8ee0f a start naming no repo on a line with no git argument begins a run with no repo
+  ceq holds("starting:R2", startBegan(RUN, DOOR, ASK) runRepo(RUN, REPO) SOUP) = false
+    if not namesRepo(ASK) /\ REPO =/= FloorRepo.none .
+  eq holds("starting:R2", SOUP) = true [owise] .
+
+  *** @stmt I1 @a5ce4060 a line never starts on an internal event of its own runs
+  eq holds("starting:I1", startedOnSettling(OTHER, RUN) run(RUN, LINE, STATE) run(OTHER, LINE, LATER) SOUP) = false .
+  eq holds("starting:I1", startedOnCostMissing(OTHER, RUN) run(RUN, LINE, STATE) run(OTHER, LINE, LATER) SOUP) =
+    false .
+  eq holds("starting:I1", SOUP) = true [owise] .
+
+  *** @stmt R5 @50e85db3 a run an event starts takes its repo from the git argument, else from the payload
+  eq holds("starting:R5", startBegan(RUN, StartDoor.event, StartAsk.payloadRepo) runRepo(RUN, FloorRepo.none) SOUP) =
+    false .
+  eq holds("starting:R5", SOUP) = true [owise] .
+
+  *** @stmt R6 @2c0d6974 the name of a repository is read with its case folded
+  ceq holds("starting:R6", startBegan(RUN, DOOR, StartAsk.repoRespelled) runRepo(RUN, REPO) SOUP) = false
+    if REPO =/= FloorRepo.app .
+  eq holds("starting:R6", SOUP) = true [owise] .
+
+  *** @stmt A4 @2a3f6e91 a start template may fill only an argument the line declares
+  eq holds("starting:A4", SOUP) = not startWentOn(StartAsk.templateUndeclared, SOUP) .
+
+  *** @stmt E1 @d7f28b79 a start may name an entry other than the line's own, and the run begins at that node
+  eq holds("starting:E1", startBegan(RUN, DOOR, atEntry(StartEntry.second))
+      visit(stationRun(RUN, Station.first, ROUND), STANDING) SOUP) = false .
+  eq holds("starting:E1", SOUP) = true [owise] .
+
+  *** @stmt E2 @966b7e27 a start is refused when its entry does not exist or is a node that ends a run
+  eq holds("starting:E2", SOUP) = not (startWentOn(atEntry(StartEntry.exit), SOUP) or
+    startWentOn(atEntry(StartEntry.failNode), SOUP) or startWentOn(atEntry(StartEntry.unknown), SOUP)) .
+
+  *** @stmt E3 @7d01f414 a start that names the line's own entry is always allowed
+  eq holds("starting:E3", startRefused(DOOR, atEntry(StartEntry.ownEntry), FAULT) SOUP) = false .
+  eq holds("starting:E3", SOUP) = true [owise] .
+
+  *** @stmt A1 @5a4f5d2c a start is checked before anything is written and before the join, whichever the door
+  eq holds("starting:A1", startBegan(RUN, DOOR, argsOff(MISSING, MISKIND)) SOUP) = false .
+  eq holds("starting:A1", startJoined(DOOR, argsOff(MISSING, MISKIND)) SOUP) = false .
+  eq holds("starting:A1", SOUP) = true [owise] .
+
+  *** @stmt A3 @d05504fd a start item the line does not declare is allowed and kept in the run's bag
+  eq holds("starting:A3", startRefused(DOOR, StartAsk.extraItem, FAULT) SOUP) = false .
+  eq holds("starting:A3", startBegan(RUN, DOOR, StartAsk.extraItem) SOUP) = has(startItemKept(RUN), SOUP) [owise] .
+  eq holds("starting:A3", SOUP) = true [owise] .
+
+  *** @stmt P1 @22212eb3 a start that names a lineHash runs that version
+  *** a start that names none runs what versionUnpinned answers, which assembly-lines:R4 states
+  eq holds("starting:P1", startBegan(RUN, StartDoor.api, StartAsk.pinned) runVersion(RUN, LineVersion.latest) SOUP) =
+    false .
+  ceq holds("starting:P1", startBegan(RUN, DOOR, ASK) runVersion(RUN, VERSION) latestAtStart(RUN, LATEST) SOUP) = false
+    if not namesHash(ASK) /\ VERSION =/= LATEST .
+  eq holds("starting:P1", SOUP) = true [owise] .
+endm

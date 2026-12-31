@@ -1,0 +1,114 @@
+*** The conversation an agent visit continues, and where it is saved.
+*** @spec agent-pods spec.md#Conversations
+mod AGENT-PODS-CONVERSATIONS is
+  including AGENT-PODS-FALLBACK .
+
+  *** the conversation a visit is given: a new one, or the one an earlier visit saved
+  sort ConversationSource .
+  op ConversationSource.new : -> ConversationSource [ctor] .
+  op restoredFrom : Visit -> ConversationSource [ctor] .
+  *** the station sets conversation: continue, and the station sets a conversation_key
+  op conversationContinues : Station -> Fact [ctor] .
+  op conversationKeyed : Station -> Fact [ctor] .
+  *** the value the bag of a run holds under the name the conversation_key gives
+  op conversationKeyValue : Run Nat -> Fact [ctor] .
+  *** the conversation the brief of a visit names
+  op conversationOf : Visit ConversationSource -> Fact [ctor] .
+
+  vars RUN OTHER : Run .
+  vars STATION : Station .
+  vars ROUND LATER NEXT VALUE : Nat .
+  vars VISIT EARLIER : Visit .
+  vars STANDING : VisitState .
+  vars SOURCE : ConversationSource .
+  vars SOUP : Soup .
+
+  op conversationDecided : Visit Soup -> Bool .
+  eq conversationDecided(VISIT, conversationOf(VISIT, SOURCE) SOUP) = true .
+  eq conversationDecided(VISIT, SOUP) = false [owise] .
+  *** the open visit of an agent station that continues, whose conversation is not decided yet
+  op conversationAsked : Visit Soup -> Bool .
+  eq conversationAsked(VISIT, SOUP) = kindOf(stationOf(VISIT)) == StationKind.agent and
+    has(conversationContinues(stationOf(VISIT)), SOUP) and not conversationDecided(VISIT, SOUP) .
+  *** the visit reported an outcome other than failed, or the store closed it as cancelled
+  op unfailed : VisitState -> Bool .
+  eq unfailed(STANDING) = visitOver(STANDING) and STANDING =/= VisitState.failed .
+
+  *** the earlier visit is the latest of its node in its run that did not fail, before the visit
+  op conversationLatest : Visit Visit Soup -> Bool .
+  eq conversationLatest(stationRun(RUN, STATION, NEXT), stationRun(RUN, STATION, ROUND), SOUP) =
+    ROUND < NEXT and not conversationOutdone(stationRun(RUN, STATION, ROUND), stationRun(RUN, STATION, NEXT), SOUP) .
+  eq conversationLatest(VISIT, EARLIER, SOUP) = false [owise] .
+  op conversationOutdone : Visit Visit Soup -> Bool .
+  ceq conversationOutdone(stationRun(RUN, STATION, ROUND), stationRun(RUN, STATION, NEXT),
+      visit(stationRun(RUN, STATION, LATER), STANDING) SOUP) = true
+    if unfailed(STANDING) /\ LATER > ROUND /\ LATER < NEXT .
+  eq conversationOutdone(EARLIER, VISIT, SOUP) = false [owise] .
+  *** the bags of the two runs hold the same value under the key
+  op conversationSameValue : Run Run Soup -> Bool .
+  eq conversationSameValue(RUN, RUN, conversationKeyValue(RUN, VALUE) SOUP) = true .
+  eq conversationSameValue(RUN, OTHER,
+    conversationKeyValue(RUN, VALUE) conversationKeyValue(OTHER, VALUE) SOUP) = true .
+  eq conversationSameValue(RUN, OTHER, SOUP) = false [owise] .
+
+  *** the earlier visit, which did not fail, is the one the visit continues: without a key the latest of the node
+  *** in the run, when it kept a conversation, and with a key one of the node that kept a conversation, in a run
+  *** on the same repository whose bag holds the same value
+  op conversationFits : Visit Visit Soup -> Bool .
+  eq conversationFits(VISIT, EARLIER, SOUP) = conversationKept(EARLIER, SOUP) and VISIT =/= EARLIER and
+    (if has(conversationKeyed(stationOf(VISIT)), SOUP)
+     then stationOf(VISIT) == stationOf(EARLIER) and
+       repoOfRun(runOf(VISIT), SOUP) == repoOfRun(runOf(EARLIER), SOUP) and
+       conversationSameValue(runOf(VISIT), runOf(EARLIER), SOUP)
+     else conversationLatest(VISIT, EARLIER, SOUP) fi) .
+  *** the soup holds the earlier visit as one that did not fail, and it is the one the visit continues
+  op conversationRight : Visit Visit Soup -> Bool .
+  eq conversationRight(VISIT, EARLIER, visit(EARLIER, STANDING) SOUP) =
+    unfailed(STANDING) and conversationFits(VISIT, EARLIER, visit(EARLIER, STANDING) SOUP) .
+  eq conversationRight(VISIT, EARLIER, SOUP) = false [owise] .
+  op conversationWaiting : Visit Soup -> Bool .
+  ceq conversationWaiting(VISIT, visit(EARLIER, STANDING) SOUP) = true
+    if conversationRight(VISIT, EARLIER, visit(EARLIER, STANDING) SOUP) .
+  eq conversationWaiting(VISIT, SOUP) = false [owise] .
+  *** an earlier visit of the node in the run did not fail and kept a conversation
+  op conversationOwed : Visit Soup -> Bool .
+  ceq conversationOwed(stationRun(RUN, STATION, NEXT), visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) = true
+    if unfailed(STANDING) /\ ROUND < NEXT /\ conversationKept(stationRun(RUN, STATION, ROUND), SOUP) .
+  eq conversationOwed(VISIT, SOUP) = false [owise] .
+
+  *** @stmt C1 @766df49c with no key, the node's latest visit in the run that did not fail is the one resumed
+  crl [conversation-continues-in-run] : { visit(VISIT, VisitState.open) SOUP } =>
+    { visit(VISIT, VisitState.open) conversationOf(VISIT, restoredFrom(EARLIER)) SOUP }
+    if conversationAsked(VISIT, SOUP) /\ not has(conversationKeyed(stationOf(VISIT)), SOUP) /\
+       visit(EARLIER, STANDING) SOUP':Soup := SOUP /\ conversationRight(VISIT, EARLIER, SOUP) .
+  ceq holds("agent-pods:C1", conversationOf(VISIT, restoredFrom(EARLIER)) SOUP) = false
+    if not has(conversationKeyed(stationOf(VISIT)), SOUP) /\ not conversationRight(VISIT, EARLIER, SOUP) .
+  eq holds("agent-pods:C1", SOUP) = true [owise] .
+
+  *** which of several such visits is the latest one is not modelled: the worlds hold one
+  *** @stmt C2 @9e6b6ff6 with a key, a visit of the node that did not fail, kept one and has the value is resumed
+  crl [conversation-continues-by-key] : { visit(VISIT, VisitState.open) SOUP } =>
+    { visit(VISIT, VisitState.open) conversationOf(VISIT, restoredFrom(EARLIER)) SOUP }
+    if conversationAsked(VISIT, SOUP) /\ has(conversationKeyed(stationOf(VISIT)), SOUP) /\
+       visit(EARLIER, STANDING) SOUP':Soup := SOUP /\ conversationRight(VISIT, EARLIER, SOUP) .
+  ceq holds("agent-pods:C2", conversationOf(VISIT, restoredFrom(EARLIER)) SOUP) = false
+    if has(conversationKeyed(stationOf(VISIT)), SOUP) /\ not conversationRight(VISIT, EARLIER, SOUP) .
+  eq holds("agent-pods:C2", SOUP) = true [owise] .
+
+  *** what the code does without a key: it reads the latest visit that did not fail, and when that one kept no
+  *** conversation it looks no further back
+  *** @stmt C3 @4bc728e3 with no conversation to resume, the agent starts a new conversation
+  crl [conversation-starts-new] : { visit(VISIT, VisitState.open) SOUP } =>
+    { visit(VISIT, VisitState.open) conversationOf(VISIT, ConversationSource.new) SOUP }
+    if conversationAsked(VISIT, SOUP) /\ not conversationWaiting(VISIT, SOUP) .
+
+  *** @stmt C7 @e58bea94 a visit with a conversation to resume resumes it, and a cancelled visit hides none
+  ceq holds("agent-pods:C7", conversationOf(VISIT, ConversationSource.new) SOUP) = false
+    if not has(conversationKeyed(stationOf(VISIT)), SOUP) /\ conversationOwed(VISIT, SOUP) .
+  eq holds("agent-pods:C7", SOUP) = true [owise] .
+
+  *** @stmt C5 @90cf2ae1 a visit's conversation is saved as a blob and noted on the visit, the first round too
+  crl [conversation-archive-saved] : { conversationOf(VISIT, SOURCE) SOUP } =>
+    { conversationOf(VISIT, SOURCE) recordOf(VISIT, RecordType.session) SOUP }
+    if sinkTakes(VISIT, SOUP) /\ not has(recordOf(VISIT, RecordType.session), SOUP) .
+endm

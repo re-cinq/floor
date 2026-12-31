@@ -1,0 +1,62 @@
+*** Presence, concurrency: what holds when two things happen to one run at once.
+*** @spec presence spec.md#Concurrency
+mod PRESENCE-CONCURRENCY is
+  including RUNS .
+  including FLOOR-JOURNAL .
+
+  *** bookkeeping: a start event that may still be delivered again, a late report that may still arrive
+  ops startRedeliveryLeft lateReportLeft : -> Fact [ctor] .
+  *** bookkeeping: a report that says something else was refused on that visit, which had one already
+  op reportTurnedAway : Visit -> Fact [ctor] .
+  *** an entry of which this spec says only that it is written; what the journal records is the costs spec's to say
+  op JournalEntry.written : -> JournalEntry [ctor] .
+
+  vars NUMBER : Nat .
+  vars RUN : Run .
+  vars CALL : Visit .
+  vars STANDING LATER : VisitState .
+  vars ENTRY OTHER : JournalEntry .
+  vars SOUP : Soup .
+
+  *** @stmt C1 @be0daf39 a run has at most one visit for a node and an iteration
+  eq holds("presence:C1", visit(CALL, STANDING) visit(CALL, LATER) SOUP) = false .
+  eq holds("presence:C1", SOUP) = true [owise] .
+
+  *** @stmt C2 @4bd2b8b7 a redelivered start event finds the visit it already opened and opens no second one
+  op concurrencyOpen : Visit Soup -> Soup .
+  eq concurrencyOpen(CALL, visit(CALL, STANDING) SOUP) = visit(CALL, STANDING) SOUP .
+  eq concurrencyOpen(CALL, SOUP) = visit(CALL, VisitState.open) SOUP [owise] .
+
+  *** @stmt C3 @764b6fbe a visit takes one report: the same again writes nothing, another is refused and dead-lettered
+  eq holds("presence:C3", reportTurnedAway(CALL) visit(CALL, VisitState.open) SOUP) = false .
+  eq holds("presence:C3", SOUP) = true [owise] .
+  *** what a second report that says the same as the first leaves: what was there
+  op sameReportAgain : Visit Soup -> Soup .
+  eq sameReportAgain(CALL, SOUP) = SOUP .
+  eq scenario("presence:C3") = sameReportAgain(stationRun(Run.one, Station.first, 1),
+      visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)) ==
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded) .
+
+  *** @stmt C5 @16303a8a the entries of a run's journal are numbered one after the other, no number skipped
+  op presenceJournalLength : Run Soup -> Nat .
+  eq presenceJournalLength(RUN, journalled(RUN, NUMBER, ENTRY) SOUP) =
+    max(NUMBER, presenceJournalLength(RUN, SOUP)) .
+  eq presenceJournalLength(RUN, SOUP) = 0 [owise] .
+  eq holds("presence:C5", journalled(RUN, NUMBER, ENTRY) journalled(RUN, NUMBER, OTHER) SOUP) = false .
+  ceq holds("presence:C5", journalled(RUN, NUMBER, ENTRY) SOUP) = false
+    if NUMBER > 1 /\ not journalHas(RUN, sd(NUMBER, 1), SOUP) .
+  eq holds("presence:C5", SOUP) = true [owise] .
+
+  eq journalSays(JournalEntry.written) = "an entry was written" .
+  eq say(startRedeliveryLeft) = "" .
+  eq say(lateReportLeft) = "" .
+  eq say(reportTurnedAway(CALL)) =
+    "A second report that says something else was refused on a visit, and its event is dead." .
+  eq act('concurrency-start-event-is-redelivered) = "A start event of a node is delivered a second time." .
+  eq act('concurrency-late-report-is-turned-away) =
+    "A second report that says something else arrives on a visit that has one." .
+  eq act('concurrency-journal-entry-is-numbered) = "An entry is written to the run's journal." .
+  eq claim("presence:C1") = "a run has at most one visit for a node and an iteration." .
+  eq claim("presence:C3") = "a visit that refused a second report is not open." .
+  eq claim("presence:C5") = "a run's journal is numbered one after the other, and no number is skipped." .
+endm

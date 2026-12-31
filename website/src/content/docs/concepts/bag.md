@@ -16,7 +16,7 @@ Each item has a name and four fields.
 | --- | --- |
 | `kind` | `value`, `file` or `git` |
 | `ref` | For `value`, the text. For `file`, the hash of the stored file. For `git`, `host/owner/name@branch`. |
-| `by` | Who put the item in the bag. The name of the event that started the run, `line` for one of the line's files, or the id of the visit that produced it. |
+| `by` | Who put the item in the bag. The name of the event that started the run, `line` for one of the line's files, `fanout` for a fan-out's entry and its collected list, or the id of the visit that produced it. An item a caller passes at start keeps the `by` the caller wrote. |
 | `sha` | `git` only. What the branch pointed at when the item was written. |
 
 A produce's `enum` limits the values a `value` item may hold, and its `description` tells a person what to fill in. A report with another value is refused. See [Station](/floor/concepts/station/#describing-what-a-person-fills-in).
