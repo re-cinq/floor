@@ -122,7 +122,7 @@ GET    /assembly-runs                    // filter required: line, open, repo, w
                                          // `withoutRepo=true` lists the runs that have no repo, and is refused together with `repo`;
                                          // each run with its createdAt; `cursor` is opaque, and one that is not a cursor this returned is 400
 GET    /assembly-runs/:id                // run + bag + currentNode (the open visit's node, else the last opened; null) + cost (null if nothing counted)
-POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued events that no worker has claimed, and posts
+POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued dispatches and node starts that nobody has claimed, and posts
                                          // station_run.abort for each open visit. It writes no report: an open visit of an agent or a
                                          // service stays open until its deadline, when it has failed with `timeout`, and a human
                                          // visit stays open. The run stays cancelled
@@ -341,6 +341,8 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // A `schedule.<name>.tick` is refused with 403: the schedule posts its own,
                                          // and `POST /schedules/:id/trigger` sends one now. An `internal.*` event
                                          // is refused with 403 too: only the floor posts one.
+                                         // A `dedupeKey` that begins with `schedule:`, `station_run.` or `internal.`
+                                         // is refused with 400, save `station_run.reported:<visitId>` on that visit's report.
                                          // A report is stamped with the run of the visit it names
 ```
 
