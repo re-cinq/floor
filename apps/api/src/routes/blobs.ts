@@ -34,7 +34,9 @@ export function registerBlobRoutes(server: Server, deps: Deps): void {
       try {
         const contentType = request.headers["content-type"];
 
-        return toolkit.response(await deps.blobs.put(raw, typeof contentType === "string" ? contentType : undefined)).code(HTTP_CREATED);
+        const receipt = await storeUpload(deps, request.auth.credentials as Credentials, raw, typeof contentType === "string" ? contentType : undefined);
+
+        return toolkit.response(receipt).code(HTTP_CREATED);
       } catch (error) {
         return badRequest(toolkit, error instanceof Error ? error.message : "could not store the blob");
       }
@@ -42,20 +44,17 @@ export function registerBlobRoutes(server: Server, deps: Deps): void {
   });
 }
 
-const NOTED_UPLOADS = 200;
+function storeUpload(deps: Deps, credentials: Credentials, bytes: Buffer, contentType?: string) {
+  if (credentials.kind !== "visit") return deps.blobs.put(bytes, contentType);
 
-// A service reads any blob. A visit reads the files it was given and the ones it has itself uploaded, and is told of no other that it exists.
+  return deps.blobs.putForVisit(credentials.visitId, bytes, contentType);
+}
+
+// A service reads any blob. A visit reads the files it was given and the ones it uploaded with its token, and is told of no other that it exists.
 async function covers(deps: Deps, credentials: Credentials, hash: string): Promise<boolean> {
   if (credentials.kind !== "visit") return true;
   const given = await deps.briefs.briefFor(credentials.visitId, deps.config.baseUrl);
   if (wasGivenBlob(hash, given?.needs ?? [])) return true;
-  const uploads = await deps.records.list(credentials.visitId, "produced", { limit: NOTED_UPLOADS });
 
-  return refsOf(uploads.items).includes(hash);
-}
-
-function refsOf(uploads: { body: unknown }[]): string[] {
-  const refs = uploads.map((upload) => (upload.body as { ref?: string }).ref);
-
-  return refs.filter((ref): ref is string => ref !== undefined);
+  return deps.blobs.wasUploadedBy(credentials.visitId, hash);
 }

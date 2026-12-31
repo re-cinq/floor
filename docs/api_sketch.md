@@ -320,7 +320,9 @@ GET    /costs                            // service token only. filter required:
 GET    /blobs/:hash                      // 404 unless the caller's token covers this hash: a service reads any, a
                                          // visit the files it was given and the ones it has uploaded
 POST   /blobs                            // body bytes, 64 MiB at most; 201 { hash: "sha256-<hex>", size }, and the same
-                                         // answer for the same bytes again; 413 above the cap
+                                         // answer for the same bytes again; 413 above the cap.
+                                         // A visit token's upload is recorded against its visit, which reads it at
+                                         // once and keeps it from the reaper while the visit is open
 ```
 
 ## Events - the queue that drives everything

@@ -91,7 +91,7 @@ export function createMemoryStores({
   const runLock = new MemoryRunLock();
   const notifier = new MemoryRunNotifier();
   const events = (now = defaultNow) => new MemoryEventStore({ state: state.events, now, settledAt: (runId) => settledAtOf(state.runs, runId), onDispatchChanged: (kind, runId, visitId) => findRun(state.runs, runId) && appendToJournal(state.journal, runId, { kind, visitId }, { enteredAt: now(), onEntered: notifier.entered }) });
-  const blobs = () => new MemoryBlobStorage({ state: state.blobs, now: defaultNow, namedBlobs: () => namedBlobs({ runs: state.runs, records: state.records, definitions: state.definitions }) });
+  const blobs = () => new MemoryBlobStorage({ state: state.blobs, now: defaultNow, namedBlobs: () => namedBlobs({ runs: state.runs, records: state.records, definitions: state.definitions, blobs: state.blobs }) });
   const definitions = () => new MemoryDefinitionCatalog({ state: state.definitions, now: defaultNow });
   const records = () => new MemoryRecordTrail({ state: state.records, onAppended: (appended) => appendRecordsToJournal(state.journal, (visitId) => runOfVisit(state.runs, visitId), appended, { enteredAt: defaultNow(), onEntered: notifier.entered }) });
   const runs = (now = defaultNow) => new MemoryRunStore({ state: state.runs, lock: runLock, now, definitions: definitions(), events: events(now), blobs: blobs(), records: records(), journal: state.journal, onEntered: notifier.entered, eventState: state.events, recordState: state.records, clusterState: state.clusters });

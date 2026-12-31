@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { runScenarios } from "./assembly-run-store.fixtures.js";
+import { runScenarios, startReviewRunOn } from "./assembly-run-store.fixtures.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 import type { LineBody } from "./types.js";
 
@@ -112,5 +112,39 @@ describeOnEachStore("BlobStorage.reapUnreferenced", (harness) => {
     await harness.records().append(visitId, [{ kind: "produced", body: { name: "note", ref: hash }, occurredAt: new Date("2026-01-01T00:00:00Z") }]);
 
     expect(await harness.blobs().reapUnreferenced(LATER)).not.toContain(hash);
+  });
+
+  it("reaps note.md once the visit that uploaded it reported without naming it", async () => {
+    const { visitId } = await openEntryVisit();
+    const { hash } = await harness.blobs().putForVisit(visitId, Buffer.from("note.md"));
+    await store().report(visitId, { outcome: "success", produced: {} });
+
+    expect(await harness.blobs().reapUnreferenced(LATER)).toEqual([hash]);
+  });
+
+  it("reaps note.md once its run was cancelled with the uploading visit left open", async () => {
+    const { runId, visitId } = await openEntryVisit();
+    const { hash } = await harness.blobs().putForVisit(visitId, Buffer.from("note.md"));
+    await store().cancel(runId, "no longer needed");
+
+    expect(await harness.blobs().reapUnreferenced(LATER)).toEqual([hash]);
+  });
+
+  it("keeps note.md uploaded by a visit still open", async () => {
+    const { visitId } = await openEntryVisit();
+    await harness.blobs().putForVisit(visitId, Buffer.from("note.md"));
+
+    expect(await harness.blobs().reapUnreferenced(LATER)).toEqual([]);
+  });
+
+  it("keeps note.md two visits uploaded while one of them is still open", async () => {
+    const { visitId } = await openEntryVisit();
+    const runId = await startReviewRunOn(store, "github.com/re-cinq/lore", "https://github.com/re-cinq/lore/pull/413");
+    const { visit } = await store().openVisit(runId, "review", 1);
+    await harness.blobs().putForVisit(visitId, Buffer.from("note.md"));
+    await harness.blobs().putForVisit(visit.id, Buffer.from("note.md"));
+    await store().report(visitId, { outcome: "success", produced: {} });
+
+    expect(await harness.blobs().reapUnreferenced(LATER)).toEqual([]);
   });
 }, { needs: ["blobs", "runs", "definitions", "records"] });

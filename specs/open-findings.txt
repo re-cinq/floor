@@ -7,7 +7,6 @@ HOLE agent-pods:C7
 HOLE agent-pods:F4
 HOLE assembly-lines:A2
 HOLE assembly-lines:C7
-HOLE blobs:R3
 HOLE blobs:S3
 HOLE costs:C2
 HOLE costs:G17
@@ -56,5 +55,4 @@ HOLE security:V5
 HOLE station-contract:D2
 HOLE station-contract:D5
 HOLE station-contract:K1
-HOLE sweep:R4
 HOLE sweep:S6
