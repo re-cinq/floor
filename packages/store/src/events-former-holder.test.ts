@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { EventQueue } from "./events.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 
 describeOnEachStore("EventStore calls by a former holder", ({ events: store }) => {
@@ -19,26 +20,36 @@ describeOnEachStore("EventStore calls by a former holder", ({ events: store }) =
     return event;
   }
 
-  it("leaves a dispatch worker B took at 12:06 unchanged when worker A acks it at 12:07", async () => {
-    const event = await dispatchTakenOverByB();
+  const at1207 = new Date("2025-03-01T12:07:00Z");
+  const acks = { does: "acks", act: (queue: EventQueue, id: string, worker?: string) => queue.ack(id, worker), outcome: "acked", changed: { ackedAt: at1207 } };
+  const fails = { does: "fails", act: (queue: EventQueue, id: string, worker?: string) => queue.fail(id, "boom", worker), outcome: "requeued", changed: { claimedAt: null, attempts: 1, lastError: "boom" } };
+  const deadLetters = { does: "dead-letters", act: (queue: EventQueue, id: string, worker?: string) => queue.deadLetter(id, "boom", worker), outcome: "dead", changed: { deadAt: at1207, attempts: 1, lastError: "boom" } };
+
+  it.each([
+    { ...acks, history: "no failed attempt", failedAttempts: 0 },
+    { ...fails, history: "no failed attempt", failedAttempts: 0 },
+    { ...fails, history: "seven failed attempts", failedAttempts: 7 },
+    { ...deadLetters, history: "no failed attempt", failedAttempts: 0 },
+  ])("leaves a dispatch with $history that worker B took at 12:06 unchanged when worker A $does it at 12:07", async ({ act, failedAttempts }) => {
+    const event = await dispatchTakenOverByB(failedAttempts);
     const before = await storeAt("12:07").get(event.id);
 
-    await storeAt("12:07").ack(event.id, "worker-a");
+    await act(storeAt("12:07"), event.id, "worker-a");
     const after = await storeAt("12:07").get(event.id);
 
     expect(after).toEqual(before);
   });
 
-  it.each([
-    { history: "no failed attempt", failedAttempts: 0 },
-    { history: "seven failed attempts", failedAttempts: 7 },
-  ])("leaves a dispatch with $history that worker B took at 12:06 unchanged when worker A fails it at 12:07", async ({ failedAttempts }) => {
-    const event = await dispatchTakenOverByB(failedAttempts);
-    const before = await storeAt("12:07").get(event.id);
+  const callers = [
+    { caller: "worker B naming itself", worker: "worker-b" },
+    { caller: "a call naming no worker", worker: undefined },
+  ];
 
-    await storeAt("12:07").fail(event.id, "boom", "worker-a");
-    const after = await storeAt("12:07").get(event.id);
+  it.each(callers.flatMap((caller) => [acks, fails, deadLetters].map((call) => ({ ...caller, ...call }))))("leaves a dispatch worker B holds $outcome when $caller $does it at 12:07", async ({ act, worker, changed }) => {
+    const event = await dispatchTakenOverByB();
 
-    expect(after).toEqual(before);
+    await act(storeAt("12:07"), event.id, worker);
+
+    expect(await storeAt("12:07").get(event.id)).toMatchObject(changed);
   });
 });

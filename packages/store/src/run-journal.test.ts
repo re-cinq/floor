@@ -152,6 +152,16 @@ describeOnEachStore(
       expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed", "3 visit_gave_up"]);
     });
 
+    it("journals no visit_gave_up when worker-1 dead-letters at 00:07 a dispatch worker-2 took at 00:06", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+      const dispatch = await dispatchClaimedByWorker(harness, { runId, visitId });
+      await harness.events(() => new Date("2026-01-01T00:06:00Z")).claim({ names: ["station_run.dispatch"], tags: ["kind:agent"], limit: 1, claimedBy: "worker-2" });
+
+      await harness.events(() => new Date("2026-01-01T00:07:00Z")).deadLetter(dispatch.id, "no such station", "worker-1");
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed", "3 visit_claimed"]);
+    });
+
     it("tells a visit given up when failing its dispatch the last allowed time", async () => {
       const { runId, visitId } = await reviewStarted(harness);
 

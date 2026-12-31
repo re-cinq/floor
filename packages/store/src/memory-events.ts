@@ -162,9 +162,11 @@ export class MemoryEventStore implements EventQueue {
     const { state, settledAt } = this.deps;
     const runIds = new Set(state.events.flatMap((event) => (event.runId === null ? [] : [event.runId])));
     const settledAtByRun = new Map([...runIds].map((runId) => [runId, settledAt(runId)]));
-    const kept = state.events.filter((event) => !isReapableEvent(event, settledAtByRun.get(event.runId ?? ""), settledBefore));
+    const isReaped = (event: FloorEvent) => isReapableEvent(event, settledAtByRun.get(event.runId ?? ""), settledBefore);
+    const kept = state.events.filter((event) => !isReaped(event));
     const reaped = state.events.length - kept.length;
 
+    for (const event of state.events.filter(isReaped)) state.renewals?.delete(event.id);
     state.events = kept;
 
     return reaped;
