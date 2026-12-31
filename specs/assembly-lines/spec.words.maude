@@ -2,8 +2,8 @@
 *** @spec assembly-lines spec.md
 mod ASSEMBLY-LINES-WORDS is
   including ASSEMBLY-LINES .
+  including STARTING-WORDS .
 
-  vars RUN : Run .
   vars SCOPE : LineScope .
   vars BODY : LineBody .
   vars VERSION : LineVersion .
@@ -15,6 +15,7 @@ mod ASSEMBLY-LINES-WORDS is
   eq called(Line.stored) = "the stored line" .
   eq called(FloorRepo.widgets) = "the widgets repo" .
   eq called(FloorRepo.gadgets) = "the gadgets repo" .
+  eq called(hashOf(BODY)) = lineVersionName(hashOf(BODY)) .
 
   op lineScopeName : LineScope -> String .
   eq lineScopeName(LineScope.floorWide) = "the floor-wide line" .
@@ -28,12 +29,11 @@ mod ASSEMBLY-LINES-WORDS is
   eq lineBodyName(LineBody.strangeOutcome) = "a content with an edge on an outcome its station does not list" .
   eq lineBodyName(BODY) = "the content of " + lineVersionName(hashOf(BODY)) [owise] .
 
-  op lineAskName : LineStartAsk -> String .
-  eq lineAskName(startFor(FloorRepo.none)) = "A start with no repo and no lineHash" .
-  eq lineAskName(startFor(REPO)) = "A start for " + called(REPO) + " with no lineHash" [owise] .
-  eq lineAskName(eventFor(REPO)) = "An event that names " + called(REPO) .
-  eq lineAskName(pinnedFor(REPO, VERSION)) =
-    "A start for " + called(REPO) + " whose lineHash names " + lineVersionName(VERSION) .
+  eq startAskName(startFor(FloorRepo.none)) = "with no repo and no lineHash" .
+  eq startAskName(startFor(REPO)) = "for " + called(REPO) + " with no lineHash" [owise] .
+  eq startAskName(eventFor(REPO)) = "by an event that names " + called(REPO) .
+  eq startAskName(pinnedFor(REPO, VERSION)) =
+    "for " + called(REPO) + " whose lineHash names " + lineVersionName(VERSION) .
 
   eq say(lineVersionStored(SCOPE, VERSION)) =
     "The store holds " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + "." .
@@ -42,10 +42,9 @@ mod ASSEMBLY-LINES-WORDS is
   eq say(lineArchived(SCOPE)) = "The versions of " + lineScopeName(SCOPE) + " are archived." .
   eq say(lineDraft(SCOPE, BODY)) = "" .
   eq say(lineStartOffer(ASK)) = "" .
-  eq say(lineRunBegan(RUN, ASK)) = lineAskName(ASK) + " began " + called(RUN) + "." .
   eq say(lineOwnPutRefused(REPO)) = "The put of a version for " + called(REPO) + " is refused." .
   eq say(lineArchiveRefused(SCOPE)) = "Archiving " + lineScopeName(SCOPE) + " is refused." .
-  eq say(lineStartTurnedAway(ASK)) = lineAskName(ASK) + " is refused." .
+  eq say(lineStartTurnedAway(ASK)) = "The start " + startAskName(ASK) + " is refused." .
   eq say(lineRefusal(BODY, COUNT)) =
     "The put of " + lineBodyName(BODY) + " is refused, and " + string(COUNT, 10) + " problems are named." .
 

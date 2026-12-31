@@ -1,0 +1,24 @@
+*** Routing, the events a happening carries: what a person, a worker and a line that follows a run may do.
+*** @spec routing spec.md#Events
+mod ROUTING-EVENTS-RULES is
+  including ROUTING-EVENTS .
+
+  vars RUN : Run .
+  vars OUTCOME : Outcome .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  crl [routing-person-reports] : { visit(CALL, VisitState.open) SOUP } =>
+    { reported(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.human /\ working(runOf(CALL), SOUP) .
+
+  rl [routing-worker-claims-dispatch] : { routingExtraLeft visitDispatch(CALL, DispatchStanding.queued) SOUP } =>
+    { visitDispatch(CALL, DispatchStanding.claimed) SOUP } .
+
+  *** @stmt E9 @acf76a35 whatever follows a run is an assembly line that starts on internal.run.settled
+  rl [routing-follower-line-starts] : { routingExtraLeft runEvent(RUN, settledEvent(OUTCOME)) SOUP } =>
+    { runEvent(RUN, settledEvent(OUTCOME)) routingFollowerStarted(RUN, OUTCOME) SOUP } .
+
+  rl [routing-alert-line-starts] : { routingExtraLeft runEvent(RUN, settledEvent(Outcome.failed)) SOUP } =>
+    { runEvent(RUN, settledEvent(Outcome.failed)) routingAlertStarted(RUN) SOUP } .
+endm

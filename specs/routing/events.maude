@@ -16,12 +16,14 @@ mod ROUTING-EVENTS is
   *** bookkeeping: the one thing from outside the walk that may still happen: a worker's claim, a follower's
   *** start, an event that fits nothing
   op routingExtraLeft : -> Fact [ctor] .
+  *** bookkeeping: a worker claimed the dispatch of the visit while the visit was open
+  op routingClaimedOpen : Visit -> Fact [ctor] .
 
   vars RUN : Run .
   vars LINE : Line .
   vars STATE : RunState .
   vars OUTCOME : Outcome .
-  vars ROUND : Nat .
+  vars STATION : Station .
   vars CALL : Visit .
   vars STANDING : VisitState .
   vars HELD : DispatchStanding .
@@ -33,10 +35,7 @@ mod ROUTING-EVENTS is
 
   *** a worker does the work of the station: it is an agent's or a service's
   op routingWorked : Station -> Bool .
-  eq routingWorked(Station.first) = true .
-  eq routingWorked(Station.second) = true .
-  eq routingWorked(Station.reviewer) = false .
-  eq routingWorked(Station.gate) = false .
+  eq routingWorked(STATION) = kindOf(STATION) == StationKind.agent or kindOf(STATION) == StationKind.service .
 
   *** a dispatch was enqueued for the visit, wherever it stands now
   op routingDispatched : Visit Soup -> Bool .
@@ -58,22 +57,21 @@ mod ROUTING-EVENTS is
     if routingWorked(stationOf(CALL)) /\ not routingDispatched(CALL, SOUP) .
 
   *** @stmt E2 @02a5f188 a human visit enqueues no dispatch, and the run waits until a person or an event reports
-  crl [routing-person-reports] : { visit(stationRun(RUN, Station.reviewer, ROUND), VisitState.open) SOUP } =>
-    { reported(stationRun(RUN, Station.reviewer, ROUND), VisitState.succeeded,
-        visit(stationRun(RUN, Station.reviewer, ROUND), VisitState.open) SOUP) }
-    if working(RUN, SOUP) .
   ceq holds("routing:E2", visitDispatch(CALL, HELD) SOUP) = false
     if kindOf(stationOf(CALL)) == StationKind.human .
   eq holds("routing:E2", SOUP) = true [owise] .
 
   *** @stmt E3 @ff01fdca a report on a visit whose dispatch a worker claimed enqueues an abort, an unclaimed one none
-  rl [routing-worker-claims-dispatch] : { routingExtraLeft visitDispatch(CALL, DispatchStanding.queued) SOUP } =>
-    { visitDispatch(CALL, DispatchStanding.claimed) SOUP } .
-  ceq { visit(CALL, STANDING) visitDispatch(CALL, DispatchStanding.claimed) SOUP } =
-    { visit(CALL, STANDING) visitDispatch(CALL, DispatchStanding.claimed) visitAbort(CALL) SOUP }
+  *** the claim is remembered from while the visit was open, since a worker may ack its dispatch before the report
+  *** and may claim the dispatch of a visit that is reported already
+  ceq { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.claimed) SOUP } =
+    { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.claimed) routingClaimedOpen(CALL) SOUP }
+    if not has(routingClaimedOpen(CALL), SOUP) .
+  ceq { visit(CALL, STANDING) routingClaimedOpen(CALL) SOUP } =
+    { visit(CALL, STANDING) routingClaimedOpen(CALL) visitAbort(CALL) SOUP }
     if routingReported(STANDING) /\ not has(visitAbort(CALL), SOUP) .
   ceq holds("routing:E3", visitAbort(CALL) visit(CALL, STANDING) SOUP) = false
-    if routingReported(STANDING) /\ not has(visitDispatch(CALL, DispatchStanding.claimed), SOUP) .
+    if routingReported(STANDING) /\ not has(routingClaimedOpen(CALL), SOUP) .
   eq holds("routing:E3", SOUP) = true [owise] .
 
   *** @stmt E4 @8f26f90b settling a run enqueues internal.run.settled with the outcome, in the same transaction
@@ -108,13 +106,7 @@ mod ROUTING-EVENTS is
     { run(RUN, LINE, RunState.open) runEvent(RUN, settledEvent(OUTCOME)) runEvent(RUN, RunEvent.reopened) SOUP }
     if not has(runEvent(RUN, RunEvent.reopened), SOUP) .
 
-  *** @stmt E9 @acf76a35 whatever follows a run is an assembly line that starts on internal.run.settled
-  rl [routing-follower-line-starts] : { routingExtraLeft runEvent(RUN, settledEvent(OUTCOME)) SOUP } =>
-    { runEvent(RUN, settledEvent(OUTCOME)) routingFollowerStarted(RUN, OUTCOME) SOUP } .
-
   *** @stmt E10 @d307d952 a line that names an outcome in its start when starts only for a run settled with it
-  rl [routing-alert-line-starts] : { routingExtraLeft runEvent(RUN, settledEvent(Outcome.failed)) SOUP } =>
-    { runEvent(RUN, settledEvent(Outcome.failed)) routingAlertStarted(RUN) SOUP } .
   ceq holds("routing:E10", routingAlertStarted(RUN) SOUP) = false
     if not has(runEvent(RUN, settledEvent(Outcome.failed)), SOUP) .
   eq holds("routing:E10", SOUP) = true [owise] .
@@ -126,6 +118,7 @@ mod ROUTING-EVENTS is
   eq say(routingFollowerStarted(RUN, OUTCOME)) = "An assembly line that declares internal.run.settled starts." .
   eq say(routingAlertStarted(RUN)) = "An assembly line that starts on runs settled as failed starts." .
   eq say(routingExtraLeft) = "" .
+  eq say(routingClaimedOpen(CALL)) = "" .
   eq act('routing-person-reports) = "A person reports on the human node, and the walk moves on." .
   eq act('routing-worker-claims-dispatch) = "A worker claims the dispatch of a visit." .
   eq act('routing-follower-line-starts) = "The event internal.run.settled is handled." .

@@ -9,6 +9,9 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load clusters.maude
+load concurrency.maude
+load concurrency.rules.maude
 load spec.maude
 
 mod PRESENCE-CHECK is

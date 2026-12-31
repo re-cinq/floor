@@ -1,0 +1,36 @@
+*** What the check of the distribution spec runs: the kernel, the shared words, the parts, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load clusters.maude
+load tokens.maude
+load distributing.maude
+load recipes.maude
+load spec.maude
+
+mod DISTRIBUTION-CHECK is
+  including DISTRIBUTION .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "distribution" .
+  eq horizon = 1 .
+  *** a cluster nobody created yet and a cluster on the service token, with the mints and the removal to come
+  eq start("tokens") = now(0) clusterNotOnRecord(Cluster.internal) cluster(Cluster.satellite, Seen.never)
+    tokenMintAsked(Cluster.internal, TokenMint.keepPrevious) tokenMintAsked(Cluster.satellite, TokenMint.keepPrevious)
+    tokenMintAsked(Cluster.satellite, TokenMint.revokePrevious) clusterRemovalAsked(Cluster.internal) .
+  *** a cluster that holds version 1 and a cluster never seen, with a put, a pause and a removal to come
+  eq start("definitions") = now(0) cluster(Cluster.internal, seenAt(0)) cluster(Cluster.satellite, Seen.never)
+    definitionLatest(AgentDefinition.shared, 1) clusterHolds(Cluster.internal, AgentDefinition.shared, 1)
+    distributionPutAsked(AgentDefinition.shared) clusterPauseAsked(Cluster.internal)
+    clusterRemovalAsked(Cluster.satellite) .
+  *** the local agents, which register as a cluster of their own
+  eq start("local agents") = now(0) cluster(Cluster.satellite, Seen.never) localAgents(Cluster.satellite)
+    definitionLatest(AgentDefinition.shared, 1) .
+  *** one cluster whose agent has three visits to launch: two that run the same settings and one of another repository
+  eq start("recipes") = recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.none), 1)
+    recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.none), 2)
+    recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.shop), 3) .
+  eq said(SOUP) = distributionClustersSaid(SOUP) ;; distributionTokensSaid ;; distributionPausedSaid(SOUP) ;;
+    distributionHeldSaid(SOUP) ;; distributionRecipesSaid .
+endm

@@ -10,7 +10,9 @@ load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
 load events.maude
+load events.rules.maude
 load outside.maude
+load outside.rules.maude
 load spec.maude
 
 mod ROUTING-CHECK is
@@ -23,8 +25,8 @@ mod ROUTING-CHECK is
   *** a run from its start on the sample line, with a reopening still to come
   eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) routingExtraLeft .
   *** two runs of the approval line on one subject: one with no repo at its first station, and one in the shop
-  *** repo that waits for a person
-  eq start("approval") = routingExtraLeft
+  *** repo that waits for a person, with a start by hand of another node and one of that person's node to come
+  eq start("approval") = routingExtraLeft routingHandLeft(Station.second) routingHandLeft(Station.reviewer)
     run(Run.one, Line.approval, RunState.open) runAbout(Run.one, SubjectKey.one)
     visit(stationRun(Run.one, Station.first, 1), VisitState.open)
     run(Run.two, Line.approval, RunState.open) runAbout(Run.two, SubjectKey.one) runRepo(Run.two, FloorRepo.shop)

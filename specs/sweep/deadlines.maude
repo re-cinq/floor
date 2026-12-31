@@ -1,8 +1,8 @@
 *** The deadline of a visit, and what the sweeper does with a visit past it and with a dispatch nobody claimed.
 *** @spec sweep spec.md#Deadlines,The+sweeper
 mod SWEEP-DEADLINES is
-  including RUNS .
-  including FLOOR-EVENTS .
+  including ROUTING-EVENTS .
+  including ROUTING-EVENTS-RULES .
   including FLOOR-RECORDS .
   including CLOCK .
   including PROMISE .
@@ -21,7 +21,6 @@ mod SWEEP-DEADLINES is
   vars STATION : Station .
   vars VISIT : Visit .
   vars TIME OPENED DEADLINE LATER : Nat .
-  vars STANDING : DispatchStanding .
   vars ERROR : SweepError .
   vars SOUP : Soup .
 
@@ -32,15 +31,9 @@ mod SWEEP-DEADLINES is
   eq sweepAgentTimeout = 20 [owise] .
   eq sweepServiceDeadline = 60 [owise] .
 
-  *** a worker does the work of the station, so its visits are dispatched and get a deadline
-  op sweepWorked : Station -> Bool .
-  eq sweepWorked(STATION) = kindOf(STATION) == StationKind.agent or kindOf(STATION) == StationKind.service .
   op sweepTimed : Visit Soup -> Bool .
   eq sweepTimed(VISIT, sweepTimes(VISIT, OPENED, DEADLINE) SOUP) = true .
   eq sweepTimed(VISIT, SOUP) = false [owise] .
-  op sweepDispatched : Visit Soup -> Bool .
-  eq sweepDispatched(VISIT, visitDispatch(VISIT, STANDING) SOUP) = true .
-  eq sweepDispatched(VISIT, SOUP) = false [owise] .
   *** a worker took the dispatch of the visit
   op sweepTaken : Visit Soup -> Bool .
   eq sweepTaken(VISIT, SOUP) = has(visitDispatch(VISIT, DispatchStanding.claimed), SOUP) or
@@ -49,11 +42,6 @@ mod SWEEP-DEADLINES is
   op sweepOpen : Visit Soup -> Bool .
   eq sweepOpen(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) .
 
-  *** the dispatch that opening such a visit puts on the queue, which the dispatch spec states, as the shared fact
-  ceq { visit(VISIT, VisitState.open) SOUP } =
-    { visit(VISIT, VisitState.open) visitDispatch(VISIT, DispatchStanding.queued) SOUP }
-    if sweepWorked(stationOf(VISIT)) /\ not sweepDispatched(VISIT, SOUP) .
-
   *** @stmt D1 @cc87b84c the deadline of a visit is the moment it opened plus its queue wait plus its timeout
   *** @stmt D2 @f03aeda7 an agent visit has the queue wait plus its agent's timeout_minutes, a service visit 60 minutes
   op sweepAllowed : Station -> Nat .
@@ -61,7 +49,7 @@ mod SWEEP-DEADLINES is
     then sweepQueueWait + sweepAgentTimeout else sweepServiceDeadline fi .
   ceq { now(TIME) visit(VISIT, VisitState.open) SOUP } =
     { now(TIME) visit(VISIT, VisitState.open) sweepTimes(VISIT, TIME, TIME + sweepAllowed(stationOf(VISIT))) SOUP }
-    if sweepWorked(stationOf(VISIT)) /\ not sweepTimed(VISIT, SOUP) .
+    if routingWorked(stationOf(VISIT)) /\ not sweepTimed(VISIT, SOUP) .
   ceq holds("sweep:D1", sweepTimes(VISIT, OPENED, DEADLINE) SOUP) = false
     if DEADLINE < OPENED + sweepQueueWait /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
   eq holds("sweep:D1", SOUP) = true [owise] .
@@ -100,9 +88,6 @@ mod SWEEP-DEADLINES is
     <> ~ sweepOverdue(stationRun(Run.two, Station.first, 1))) .
 
   *** @stmt S2 @9dd041f8 both reports of the sweeper go through the store's report, so the walk takes the failed edge
-  crl [sweep-worker-claims-dispatch] : { visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.claimed) SOUP }
-    if sweepOpen(VISIT, SOUP) .
   crl [sweep-fails-unclaimed-visit] :
     { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
     { sweepError(VISIT, SweepError.unclaimed) reported(VISIT, VisitState.failed,
@@ -131,7 +116,6 @@ mod SWEEP-DEADLINES is
     "The sweeper reports " + visitCalled(VISIT) + " failed, with the error " + sweepErrorCalled(ERROR) + "." .
   eq act('sweep-agent-restarts-on-fallback) = "The subsystem restarts the agent of the visit on its fallback model." .
   eq act('sweep-fails-overdue-visit) = "The sweeper finds the visit past its deadline." .
-  eq act('sweep-worker-claims-dispatch) = "A worker claims the dispatch of the visit." .
   eq act('sweep-fails-unclaimed-visit) = "The sweeper finds the dispatch past its queue wait with nobody holding it." .
   eq claim("sweep:D1") = "a deadline is no earlier than the opening of its visit plus the queue wait." .
   eq claim("sweep:S1") = "a visit that is open past its deadline is failed in the end." .

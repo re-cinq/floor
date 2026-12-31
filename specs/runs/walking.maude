@@ -126,6 +126,9 @@ mod RUNS-WALKING is
   *** and with a run that made its last unattended visit, which the part on settling says, as it says where the
   *** walk arrives at an end of the line
   op visitOpened : Visit Soup -> Soup .
+  *** what the store writes of a visit it records as open, to which a later spec adds what the visit records
+  op visitWritten : Visit Soup -> Soup .
+  eq visitWritten(CALL, SOUP) = visit(CALL, VisitState.open) SOUP [owise] .
   op openRefused : Run Station Soup -> Soup .
   op visitsRanOut : Run Soup -> Soup .
   *** the most visits a run makes with no person acting: 200, unless a check walks a smaller world

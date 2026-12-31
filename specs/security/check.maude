@@ -11,6 +11,7 @@ load ../runs/reopening.maude
 load ../runs/spec.maude
 load callers.maude
 load visit-tokens.maude
+load visit-tokens.rules.maude
 load git-credentials.maude
 load gateway-tokens.maude
 load spec.maude

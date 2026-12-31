@@ -1,4 +1,4 @@
-*** What the check of the assembly-lines spec runs: the kernel, the shared words, the runs, the parts, the starts.
+*** What the check of the assembly-lines spec runs: the kernel, the shared words, runs, starting, the parts.
 load spec-proof.maude
 load ../vocabulary/all.maude
 load ../runs/walking.maude
@@ -9,6 +9,8 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../starting/spec.maude
+load ../starting/spec.words.maude
 load versions.maude
 load repositories.maude
 load archiving.maude
@@ -61,6 +63,6 @@ mod ASSEMBLY-LINES-CHECK is
     lineDraft(LineScope.floorWide, pinnedPast(LineFlaw.outcomeWithoutEdge))
     lineDraft(LineScope.floorWide, pinnedPast(LineFlaw.unguardedCycle))
     lineDraft(LineScope.floorWide, LineBody.unknownKey) lineDraft(LineScope.floorWide, LineBody.strangeOutcome) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; linesVersionsSaid(SOUP) ;; linesRepositoriesSaid ;;
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; startingSaid(SOUP) ;; linesVersionsSaid(SOUP) ;; linesRepositoriesSaid ;;
     linesArchivingSaid(SOUP) ;; linesCheckingSaid .
 endm

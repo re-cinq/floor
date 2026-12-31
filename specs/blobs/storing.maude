@@ -1,0 +1,147 @@
+*** How a blob is stored and read: what names it, what an upload is refused for, and who reads which blob.
+*** @spec blobs spec.md#Storing,Reading
+mod BLOBS-STORING is
+  including FLOOR-BLOBS .
+  protecting SERVICE .
+
+  sorts BlobBytes BlobCaller .
+
+  *** the bytes the worlds upload: a guide, a report, and a dump that is above the bound of 64 MB
+  ops BlobBytes.guide BlobBytes.report BlobBytes.dump : -> BlobBytes [ctor] .
+  *** the sha256 of each of them
+  ops BlobHash.guide BlobHash.report BlobHash.dump : -> BlobHash [ctor] .
+  *** who calls a blob route: the service token, or the token of a visit
+  op BlobCaller.service : -> BlobCaller [ctor] .
+  op blobVisitToken : Visit -> BlobCaller [ctor] .
+  *** the station whose visits hold the visit tokens of the worlds
+  op Station.scribe : -> Station [ctor] .
+
+  *** the bytes the store holds under a hash
+  op blobHolds : BlobHash BlobBytes -> Fact [ctor] .
+  *** a file need of the visit was filled with the blob of that hash, and the token of the visit uploaded that blob
+  op blobGivenTo : Visit BlobHash -> Fact [ctor] .
+  op blobUploadedBy : Visit BlobHash -> Fact [ctor] .
+  *** bookkeeping: an upload and a read a caller may still make, an upload that was refused, and what became of a read
+  op blobUploadLeft : BlobCaller BlobBytes -> Fact [ctor] .
+  op blobUploadRefused : BlobCaller BlobBytes -> Fact [ctor] .
+  op blobReadLeft : BlobCaller BlobHash -> Fact [ctor] .
+  op blobReadBy : BlobCaller BlobHash -> Fact [ctor] .
+  op blobReadRefused : BlobCaller BlobHash -> Fact [ctor] .
+
+  vars CALLER : BlobCaller .
+  vars BYTES OTHERBYTES : BlobBytes .
+  vars HASH : BlobHash .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  eq blobUploadedBy(CALL, HASH) blobUploadedBy(CALL, HASH) = blobUploadedBy(CALL, HASH) .
+
+  *** the sha256 of the bytes, and whether they are above the bound
+  op blobSha : BlobBytes -> BlobHash .
+  eq blobSha(BlobBytes.guide) = BlobHash.guide .
+  eq blobSha(BlobBytes.report) = BlobHash.report .
+  eq blobSha(BlobBytes.dump) = BlobHash.dump .
+  op blobAboveBound : BlobBytes -> Bool .
+  eq blobAboveBound(BlobBytes.dump) = true .
+  eq blobAboveBound(BYTES) = false [owise] .
+
+  *** what storing bytes does to the store, and what the upload leaves about the visit whose token made it
+  op blobStores : BlobBytes Soup -> Soup .
+  eq blobStores(BYTES, SOUP) = if has(blobStored(blobSha(BYTES)), SOUP) then SOUP
+    else blobStored(blobSha(BYTES)) blobHolds(blobSha(BYTES), BYTES) SOUP fi [owise] .
+  op blobUploadNoted : BlobCaller BlobHash -> Soup .
+  eq blobUploadNoted(blobVisitToken(CALL), HASH) = blobUploadedBy(CALL, HASH) .
+  eq blobUploadNoted(CALLER, HASH) = none [owise] .
+
+  *** the token of the caller covers the hash
+  op blobCovered : BlobCaller BlobHash Soup -> Bool .
+  eq blobCovered(BlobCaller.service, HASH, SOUP) = true .
+  eq blobCovered(blobVisitToken(CALL), HASH, SOUP) =
+    has(blobGivenTo(CALL, HASH), SOUP) or has(blobUploadedBy(CALL, HASH), SOUP) .
+
+  *** @stmt U1 @56fb8388 POST /blobs stores the bytes of its body as a blob and answers their sha256
+  crl [blobs-caller-uploads] : { blobUploadLeft(CALLER, BYTES) SOUP } =>
+    { blobStores(BYTES, blobUploadNoted(CALLER, blobSha(BYTES)) SOUP) }
+    if not blobAboveBound(BYTES) .
+  op blobsUploadSaid : -> Sayings .
+  eq blobsUploadSaid = answers("blobs:U1", "POST /blobs", "body", "the sha256 of the bytes it stored") .
+
+  *** @stmt U2 @8db93b9e a blob is named by the sha256 of its content and by nothing else
+  ceq holds("blobs:U2", blobHolds(HASH, BYTES) SOUP) = false if HASH =/= blobSha(BYTES) .
+  eq holds("blobs:U2", blobHolds(HASH, BYTES) blobHolds(HASH, OTHERBYTES) SOUP) = false .
+  eq holds("blobs:U2", SOUP) = true [owise] .
+
+  *** @stmt U3 @1d3e813b storing bytes the floor already holds creates no second blob
+  eq holds("blobs:U3", blobStored(HASH) blobStored(HASH) SOUP) = false .
+  eq holds("blobs:U3", SOUP) = true [owise] .
+
+  *** @stmt U4 @0dcb9f62 a blob is at most 64 MB, and POST /blobs answers 413 for a body above that bound
+  crl [blobs-upload-above-bound-is-refused] : { blobUploadLeft(CALLER, BYTES) SOUP } =>
+    { blobUploadRefused(CALLER, BYTES) SOUP }
+    if blobAboveBound(BYTES) .
+  op blobsBoundSaid : -> Sayings .
+  eq blobsBoundSaid = answers("blobs:U4", "POST /blobs", "status when the body is above 64 MB", "413") .
+
+  *** @stmt U5 @b77f8e50 a body above the bound is refused whole, so nothing of it is stored
+  ceq holds("blobs:U5", blobHolds(HASH, BYTES) SOUP) = false if blobAboveBound(BYTES) .
+  eq holds("blobs:U5", SOUP) = true [owise] .
+
+  *** @stmt R1 @08e1cea4 GET /blobs/{hash} answers the bytes stored under that hash
+  crl [blobs-caller-reads] : { blobReadLeft(CALLER, HASH) SOUP } => { blobReadBy(CALLER, HASH) SOUP }
+    if has(blobStored(HASH), SOUP) /\ blobCovered(CALLER, HASH, SOUP) .
+  op blobsReadSaid : -> Sayings .
+  eq blobsReadSaid = answers("blobs:R1", "GET /blobs/{hash}", "body", "the bytes stored under the hash") .
+
+  *** @stmt R2 @89881a4d the service token reads any blob
+  op blobsServiceSaid : -> Sayings .
+  eq blobsServiceSaid = answersTo("blobs:R2", "the service token", "GET /blobs/{hash}", "blobs it reads", "any") .
+  eq holds("blobs:R2", blobReadRefused(BlobCaller.service, HASH) SOUP) = false .
+  eq holds("blobs:R2", SOUP) = true [owise] .
+
+  *** @stmt R3 @e77b6d2a a visit token reads only the blobs its visit was given and the blobs it uploaded itself
+  ceq holds("blobs:R3", blobReadBy(blobVisitToken(CALL), HASH) SOUP) = false
+    if not blobCovered(blobVisitToken(CALL), HASH, SOUP) .
+  eq holds("blobs:R3", SOUP) = true [owise] .
+
+  *** @stmt R4 @ea08e0c8 GET /blobs/{hash} answers a visit token 404 for any other hash
+  crl [blobs-visit-read-is-refused] : { blobReadLeft(blobVisitToken(CALL), HASH) SOUP } =>
+    { blobReadRefused(blobVisitToken(CALL), HASH) SOUP }
+    if not blobCovered(blobVisitToken(CALL), HASH, SOUP) .
+  op blobsOtherHashSaid : -> Sayings .
+  eq blobsOtherHashSaid = answersTo("blobs:R4", "a visit token", "GET /blobs/{hash}",
+    "status for a blob its visit was neither given nor uploaded", "404") .
+
+  *** everything this part says of the two blob routes
+  op blobsStoreSaid : -> Sayings .
+  eq blobsStoreSaid = blobsUploadSaid ;; blobsBoundSaid ;; blobsReadSaid ;; blobsServiceSaid ;; blobsOtherHashSaid .
+
+  op blobBytesCalled : BlobBytes -> String .
+  eq blobBytesCalled(BlobBytes.guide) = "the guide" .
+  eq blobBytesCalled(BlobBytes.report) = "the report" .
+  eq blobBytesCalled(BlobBytes.dump) = "the dump" .
+  eq called(BlobHash.guide) = "the blob of the guide" .
+  eq called(BlobHash.report) = "the blob of the report" .
+  eq called(BlobHash.dump) = "the blob of the dump" .
+  op blobCallerCalled : BlobCaller -> String .
+  eq blobCallerCalled(BlobCaller.service) = "The service token" .
+  eq blobCallerCalled(blobVisitToken(CALL)) = "The token of " + visitCalled(CALL) .
+  eq called(Station.scribe) = "the scribe" .
+  eq say(blobHolds(HASH, BYTES)) = "" .
+  eq say(blobGivenTo(CALL, HASH)) = "A file need of " + visitCalled(CALL) + " was filled with " + called(HASH) + "." .
+  eq say(blobUploadedBy(CALL, HASH)) = "The token of " + visitCalled(CALL) + " uploaded " + called(HASH) + "." .
+  eq say(blobUploadLeft(CALLER, BYTES)) = "" .
+  eq say(blobUploadRefused(CALLER, BYTES)) =
+    blobCallerCalled(CALLER) + " is refused the upload of " + blobBytesCalled(BYTES) + "." .
+  eq say(blobReadLeft(CALLER, HASH)) = "" .
+  eq say(blobReadBy(CALLER, HASH)) = blobCallerCalled(CALLER) + " reads " + called(HASH) + "." .
+  eq say(blobReadRefused(CALLER, HASH)) = blobCallerCalled(CALLER) + " is refused " + called(HASH) + "." .
+  eq act('blobs-caller-uploads) = "A caller uploads bytes." .
+  eq act('blobs-upload-above-bound-is-refused) = "A caller uploads bytes above the bound and is refused." .
+  eq act('blobs-caller-reads) = "A caller reads a blob its token covers." .
+  eq act('blobs-visit-read-is-refused) = "A visit token asks for a blob it does not cover and is refused." .
+  eq claim("blobs:U2") = "every blob is stored under the sha256 of its own bytes." .
+  eq claim("blobs:U3") = "the store holds no blob twice." .
+  eq claim("blobs:U5") = "nothing of a body above the bound is stored." .
+  eq claim("blobs:R2") = "the service token is refused no blob." .
+  eq claim("blobs:R3") = "a visit token read only blobs its visit was given or uploaded." .
+endm

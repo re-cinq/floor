@@ -1,0 +1,35 @@
+*** The words of how a replica reads the numbers of its metrics.
+*** @spec health spec.md#Reading+the+numbers
+mod HEALTH-READING-WORDS is
+  including HEALTH-READING .
+
+  vars REPLICA : HealthReplica .
+  vars KEPT : HealthKept .
+  vars LAST : HealthLast .
+  vars THEN : HealthThen .
+  vars TIME AGE : Nat .
+
+  eq say(healthNumbers(REPLICA, HealthKept.nothing)) = "No numbers are kept by " + healthCalled(REPLICA) + "." .
+  eq say(healthNumbers(REPLICA, keptFrom(TIME))) =
+    "The numbers read at step " + string(TIME, 10) + " are kept by " + healthCalled(REPLICA) + "." .
+  eq say(healthLastRead(REPLICA, HealthLast.never)) = "" .
+  eq say(healthLastRead(REPLICA, endedAt(TIME))) =
+    "The last read of " + healthCalled(REPLICA) + " ended at step " + string(TIME, 10) + "." .
+  eq say(healthReading(REPLICA)) = "A read of " + healthCalled(REPLICA) + " runs in the background." .
+  eq say(healthScraped(REPLICA, numbersAged(AGE), THEN)) =
+    "A scrape of " + healthCalled(REPLICA) + " gets numbers " + string(AGE, 10) + " steps old." .
+  eq say(healthScraped(REPLICA, HealthAnswer.error, THEN)) =
+    "A scrape of " + healthCalled(REPLICA) + " gets the error of its read." .
+  eq say(healthScraped(REPLICA, HealthAnswer.unavailable, THEN)) =
+    "A scrape of " + healthCalled(REPLICA) + " gets 503." .
+  eq say(healthReadBegan(REPLICA, TIME, LAST)) =
+    "A read of " + healthCalled(REPLICA) + " begins at step " + string(TIME, 10) + "." .
+  eq say(healthReadFailed(REPLICA, KEPT)) = "A read of " + healthCalled(REPLICA) + " fails." .
+  eq act('health-metrics-scraped) = "GET /metrics is scraped on a replica." .
+  eq act('health-background-read-ends) = "The read in the background ends." .
+  eq claim("health:N1") = "no read begins less than a minute after the read before it ended." .
+  eq claim("health:N2") = "a scrape of a replica that keeps numbers gets numbers." .
+  eq claim("health:N3") = "a scrape that waits for a read gets what that read read, or its error." .
+  eq claim("health:N4") = "a scrape gets 503 when no numbers are kept and no read is due." .
+  eq claim("health:N5") = "numbers that are kept stay when a read fails." .
+endm

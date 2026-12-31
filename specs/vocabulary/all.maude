@@ -7,3 +7,7 @@ load bag.maude
 load events.maude
 load records.maude
 load definitions.maude
+load journal.maude
+load dispatch.maude
+load blobs.maude
+load distribution.maude

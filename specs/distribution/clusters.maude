@@ -1,0 +1,105 @@
+*** The clusters of a floor: how one is created, listed, registered and removed, and who its routes answer.
+*** @spec distribution spec.md#Clusters,Registering
+mod DISTRIBUTION-CLUSTERS is
+  including FLOOR-DISTRIBUTION .
+  including CLOCK .
+  protecting SERVICE .
+
+  *** bookkeeping: a cluster nobody created yet, and a removal a caller may still ask for
+  op clusterNotOnRecord : Cluster -> Fact [ctor] .
+  op clusterRemovalAsked : Cluster -> Fact [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars DEFINITION : AgentDefinition .
+  vars SEEN : Seen .
+  vars MINUTE TIME COUNT VERSION : Nat .
+  vars HELD : DispatchStanding .
+  vars SOUP : Soup .
+
+  *** the floor has the cluster on record, the cluster has a token of its own, and the cluster is live
+  op distributionOnRecord : Cluster Soup -> Bool .
+  eq distributionOnRecord(CLUSTER, cluster(CLUSTER, SEEN) SOUP) = true .
+  eq distributionOnRecord(CLUSTER, SOUP) = false [owise] .
+  op distributionOwnToken : Cluster Soup -> Bool .
+  eq distributionOwnToken(CLUSTER, clusterToken(CLUSTER, COUNT) SOUP) = true .
+  eq distributionOwnToken(CLUSTER, SOUP) = false [owise] .
+  op distributionLive : Cluster Soup -> Bool .
+  ceq distributionLive(CLUSTER, cluster(CLUSTER, seenAt(MINUTE)) now(TIME) SOUP) = true if TIME <= MINUTE + 5 .
+  eq distributionLive(CLUSTER, SOUP) = false [owise] .
+  op distributionYesNo : Bool -> String .
+  eq distributionYesNo(true) = "yes" .
+  eq distributionYesNo(false) = "no" .
+
+  *** @stmt C1 @012d9bd7 POST /clusters creates a cluster and answers its own token once
+  rl [distribution-cluster-is-created] : { clusterNotOnRecord(CLUSTER) SOUP } =>
+    { cluster(CLUSTER, Seen.never) clusterToken(CLUSTER, 1) SOUP } .
+  op distributionCreateSaid : -> Sayings .
+  eq distributionCreateSaid = answers("distribution:C1", "POST /clusters", "answers", "the cluster's own token, once") .
+
+  *** @stmt C2 @4f1c2bb0 GET /clusters lists every cluster, offline and never seen too, with live, paused and own token
+  op clusterListed : Cluster Soup -> Sayings .
+  ceq clusterListed(CLUSTER, SOUP) = answers("distribution:C2", "GET /clusters", "lists " + called(CLUSTER), "yes") ;;
+    answers("distribution:C2", "GET /clusters", "live of " + called(CLUSTER),
+      distributionYesNo(distributionLive(CLUSTER, SOUP))) ;;
+    answers("distribution:C2", "GET /clusters", "paused of " + called(CLUSTER),
+      distributionYesNo(has(clusterPaused(CLUSTER), SOUP))) ;;
+    answers("distribution:C2", "GET /clusters", "ownToken of " + called(CLUSTER),
+      distributionYesNo(distributionOwnToken(CLUSTER, SOUP)))
+    if distributionOnRecord(CLUSTER, SOUP) .
+  eq clusterListed(CLUSTER, SOUP) =
+    answers("distribution:C2", "GET /clusters", "lists " + called(CLUSTER), "no") [owise] .
+
+  *** @stmt C3 @95688f9e DELETE /clusters/{id} removes a cluster with what it holds, and its tokens stop working
+  rl [distribution-cluster-is-removed] : { clusterRemovalAsked(CLUSTER) cluster(CLUSTER, SEEN) SOUP } =>
+    { clusterRemoved(CLUSTER, SOUP) } .
+  op clusterRemoved : Cluster Soup -> Soup .
+  eq clusterRemoved(CLUSTER, clusterToken(CLUSTER, COUNT) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, clusterPaused(CLUSTER) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, clusterHolds(CLUSTER, DEFINITION, VERSION) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, HELD) SOUP) =
+    clusterRemoved(CLUSTER, SOUP) .
+  eq clusterRemoved(CLUSTER, SOUP) = SOUP [owise] .
+  ceq holds("distribution:C3", clusterToken(CLUSTER, COUNT) SOUP) = false
+    if not distributionOnRecord(CLUSTER, SOUP) .
+  ceq holds("distribution:C3", clusterHolds(CLUSTER, DEFINITION, VERSION) SOUP) = false
+    if not distributionOnRecord(CLUSTER, SOUP) .
+  eq holds("distribution:C3", SOUP) = true [owise] .
+
+  *** @stmt C4 @4aedf8a0 creating, listing, pausing, minting for and removing a cluster answer the service token alone
+  op distributionServiceSaid : -> Sayings .
+  eq distributionServiceSaid =
+    answersTo("distribution:C4", "the service token", "POST /clusters", "access", "open") ;;
+    answersTo("distribution:C4", "the service token", "GET /clusters", "access", "open") ;;
+    answersTo("distribution:C4", "the service token", "PUT /clusters/{id}/paused", "access", "open") ;;
+    answersTo("distribution:C4", "the service token", "POST /clusters/{id}/token", "access", "open") ;;
+    answersTo("distribution:C4", "the service token", "DELETE /clusters/{id}", "access", "open") .
+
+  *** @stmt R1 @fb660f18 PUT /clusters/{id} registers a cluster with its tags, build, subsystem and model catalog
+  crl [distribution-cluster-registers] : { cluster(CLUSTER, SEEN) now(TIME) SOUP } =>
+    { clusterRegistered(CLUSTER, TIME, cluster(CLUSTER, SEEN) now(TIME) SOUP) }
+    if SEEN =/= seenAt(TIME) .
+  op clusterRegistered : Cluster Nat Soup -> Soup .
+  eq clusterRegistered(CLUSTER, TIME, cluster(CLUSTER, SEEN) SOUP) = cluster(CLUSTER, seenAt(TIME)) SOUP .
+  eq clusterRegistered(CLUSTER, TIME, SOUP) = SOUP [owise] .
+
+  *** @stmt R2 @01c71503 a cluster token registers only the id of its own cluster, within the tags of that cluster
+  *** @stmt R3 @f5935881 a cluster that has no token of its own registers with the service token
+  op distributionRegisterSaid : -> Sayings .
+  eq distributionRegisterSaid =
+    answersTo("distribution:R2", "a cluster token", "PUT /clusters/{id}", "access",
+      "its own id, within its tags") ;;
+    answersTo("distribution:R3", "the service token", "PUT /clusters/{id}", "access", "open") .
+
+  op distributionClustersSaid : Soup -> Sayings .
+  eq distributionClustersSaid(SOUP) = distributionCreateSaid ;; distributionServiceSaid ;; distributionRegisterSaid ;;
+    clusterListed(Cluster.internal, SOUP) ;; clusterListed(Cluster.satellite, SOUP) .
+
+  eq say(clusterNotOnRecord(CLUSTER)) = "" .
+  eq say(clusterRemovalAsked(CLUSTER)) = "" .
+  eq unsay(cluster(CLUSTER, SEEN), SOUP) =
+    if distributionOnRecord(CLUSTER, SOUP) then "" else "No longer on record: " + called(CLUSTER) + "." fi .
+  eq act('distribution-cluster-is-created) = "A service creates a cluster, and is answered its token once." .
+  eq act('distribution-cluster-is-removed) = "A service removes a cluster." .
+  eq act('distribution-cluster-registers) = "The agent of a cluster registers it." .
+  eq claim("distribution:C3") = "a cluster that is not on record has no token that works and holds nothing." .
+endm

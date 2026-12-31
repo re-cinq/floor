@@ -10,10 +10,12 @@ load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
 load spec.maude
+load spec.rules.maude
 load spec.words.maude
 
 mod STARTING-CHECK is
   including STARTING-WORDS .
+  including STARTING-RULES .
   including STORY .
 
   vars SOUP : Soup .

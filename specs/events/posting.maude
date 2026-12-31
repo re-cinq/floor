@@ -1,8 +1,7 @@
 *** Posting an event: the queue, when two posts are one event, what POST /events answers, what the store posts.
 *** @spec events spec.md#Posting
 mod EVENTS-POSTING is
-  including RUNS .
-  including FLOOR-EVENTS .
+  including ROUTING-EVENTS .
 
   sorts QueuedEvent EventStanding .
 
@@ -63,9 +62,6 @@ mod EVENTS-POSTING is
   *** @stmt P5 @69b6b092 only the store posts an internal event, and POST /events refuses one with 403
   ceq { runEvent(RUN, ABOUT) SOUP } = { runEvent(RUN, ABOUT) eventEnqueued(internalAbout(RUN, ABOUT), SOUP) }
     if not eventQueued(internalAbout(RUN, ABOUT), SOUP) .
-  ceq { run(RUN, LINE, settled(OUTCOME)) SOUP } =
-    { run(RUN, LINE, settled(OUTCOME)) runEvent(RUN, settledEvent(OUTCOME)) SOUP }
-    if not has(runEvent(RUN, settledEvent(OUTCOME)), SOUP) .
   ceq holds("events:P5", queuedEvent(internalAbout(RUN, ABOUT), STANDING) SOUP) = false
     if not has(runEvent(RUN, ABOUT), SOUP) .
   eq holds("events:P5", SOUP) = true [owise] .
@@ -78,10 +74,7 @@ mod EVENTS-POSTING is
   eq settledBefore(RUN, SOUP) = false [owise] .
 
   *** @stmt P6 @b2858050 the store posts internal.run.started at a start, internal.run.reopened at a reopening
-  ceq { run(RUN, LINE, STATE) SOUP } = { run(RUN, LINE, STATE) runEvent(RUN, RunEvent.started) SOUP }
-    if not has(runEvent(RUN, RunEvent.started), SOUP) .
-  ceq { run(RUN, LINE, RunState.open) SOUP } = { run(RUN, LINE, RunState.open) runEvent(RUN, RunEvent.reopened) SOUP }
-    if settledBefore(RUN, SOUP) /\ not has(runEvent(RUN, RunEvent.reopened), SOUP) .
+  *** the store's posts are the ones routing:E4, routing:E7 and routing:E8 state
   ceq holds("events:P6", run(RUN, LINE, STATE) SOUP) = false
     if not has(runEvent(RUN, RunEvent.started), SOUP) or
        (STATE == RunState.open and settledBefore(RUN, SOUP) and not has(runEvent(RUN, RunEvent.reopened), SOUP)) .

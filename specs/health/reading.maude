@@ -1,0 +1,115 @@
+*** How a replica reads the numbers of its metrics and what a scrape is answered.
+*** @spec health spec.md#Reading+the+numbers
+mod HEALTH-READING is
+  including HEALTH-ROUTES .
+  including CLOCK .
+
+  sorts HealthKept HealthLast HealthAnswer HealthThen .
+
+  *** the numbers a replica keeps: none, or the ones read at a step
+  op HealthKept.nothing : -> HealthKept [ctor] .
+  op keptFrom : Nat -> HealthKept [ctor] .
+  *** when the last read of a replica ended: never, or at a step
+  op HealthLast.never : -> HealthLast [ctor] .
+  op endedAt : Nat -> HealthLast [ctor] .
+  *** what a scrape is answered: numbers of an age, the error of a read, or 503
+  ops HealthAnswer.error HealthAnswer.unavailable : -> HealthAnswer [ctor] .
+  op numbersAged : Nat -> HealthAnswer [ctor] .
+  *** what held when a scrape came: the numbers kept, and whether a read was due
+  op heldThen : HealthKept Bool -> HealthThen [ctor] .
+
+  *** the numbers a replica keeps, and when its last read ended
+  op healthNumbers : HealthReplica HealthKept -> Fact [ctor] .
+  op healthLastRead : HealthReplica HealthLast -> Fact [ctor] .
+  *** a read of a replica that runs in the background
+  op healthReading : HealthReplica -> Fact [ctor] .
+  *** bookkeeping: what the last scrape of a replica was answered and what held then; the step a read began at
+  *** and when the read before it ended; a read that failed and what was kept then
+  op healthScraped : HealthReplica HealthAnswer HealthThen -> Fact [ctor] .
+  op healthReadBegan : HealthReplica Nat HealthLast -> Fact [ctor] .
+  op healthReadFailed : HealthReplica HealthKept -> Fact [ctor] .
+
+  vars REPLICA : HealthReplica .
+  vars KEPT : HealthKept .
+  vars LAST : HealthLast .
+  vars ANSWER : HealthAnswer .
+  vars THEN : HealthThen .
+  vars TIME READ ENDED BEGAN AGE : Nat .
+  vars DUE : Bool .
+  vars FACT : Fact .
+  vars SOUP : Soup .
+
+  *** a minute, in steps, unless a check walks a smaller world
+  op healthMinute : -> Nat .
+  eq healthMinute = 60 [owise] .
+
+  op healthNoted : Fact Soup -> Soup .
+  eq healthNoted(FACT, SOUP) = if has(FACT, SOUP) then SOUP else FACT SOUP fi .
+
+  *** the next read of the replica is due: none runs, and a minute has passed since the last one ended
+  op healthDue : HealthReplica Nat Soup -> Bool .
+  eq healthDue(REPLICA, TIME, healthReading(REPLICA) SOUP) = false .
+  eq healthDue(REPLICA, TIME, healthLastRead(REPLICA, endedAt(ENDED)) SOUP) = TIME >= ENDED + healthMinute .
+  eq healthDue(REPLICA, TIME, SOUP) = true [owise] .
+
+  *** @stmt N1 @82da8bc9 a replica reads again no sooner than a minute after its last read ended, failed or not
+  op healthReadEnds : HealthReplica Nat Soup -> Soup .
+  eq healthReadEnds(REPLICA, TIME, healthLastRead(REPLICA, LAST) healthNumbers(REPLICA, KEPT) SOUP) =
+    healthLastRead(REPLICA, endedAt(TIME))
+    (if healthReaches(SOUP) then healthNumbers(REPLICA, keptFrom(TIME)) SOUP
+     else healthNumbers(REPLICA, KEPT) healthNoted(healthReadFailed(REPLICA, KEPT), SOUP) fi) .
+  ceq holds("health:N1", healthReadBegan(REPLICA, BEGAN, endedAt(ENDED)) SOUP) = false
+    if BEGAN < ENDED + healthMinute .
+  eq holds("health:N1", SOUP) = true [owise] .
+
+  *** @stmt N2 @867a214c a scrape of a replica that keeps numbers gets them at once, a due read starts behind it
+  *** @stmt N3 @5385e47a a scrape of a replica that keeps none waits for a due read and gets its error if it fails
+  *** @stmt N4 @31921d71 a scrape of a replica that keeps no numbers gets 503 while the next read is not due yet
+  crl [health-metrics-scraped] : { now(TIME) healthReplica(REPLICA, HealthStanding.serving) SOUP } =>
+    { now(TIME) healthReplica(REPLICA, HealthStanding.serving) healthScrapes(REPLICA, TIME, SOUP) }
+    if healthScrapes(REPLICA, TIME, SOUP) =/= SOUP .
+  rl [health-background-read-ends] : { now(TIME) healthReading(REPLICA) SOUP } =>
+    { now(TIME) healthReadEnds(REPLICA, TIME, SOUP) } .
+  op healthScrapes : HealthReplica Nat Soup -> Soup .
+  eq healthScrapes(REPLICA, TIME, healthScraped(REPLICA, ANSWER, THEN) SOUP) = healthScrapes(REPLICA, TIME, SOUP) .
+  ceq healthScrapes(REPLICA, TIME, healthNumbers(REPLICA, keptFrom(READ)) healthLastRead(REPLICA, LAST) SOUP) =
+    healthScraped(REPLICA, numbersAged(sd(TIME, READ)), heldThen(keptFrom(READ), DUE))
+    healthNumbers(REPLICA, keptFrom(READ)) healthLastRead(REPLICA, LAST)
+    (if DUE then healthReading(REPLICA) healthNoted(healthReadBegan(REPLICA, TIME, LAST), SOUP) else SOUP fi)
+    if DUE := healthDue(REPLICA, TIME, healthLastRead(REPLICA, LAST) SOUP) .
+  ceq healthScrapes(REPLICA, TIME, healthNumbers(REPLICA, HealthKept.nothing) healthLastRead(REPLICA, LAST) SOUP) =
+    if DUE
+    then healthScraped(REPLICA, if healthReaches(SOUP) then numbersAged(0) else HealthAnswer.error fi,
+           heldThen(HealthKept.nothing, true))
+         healthReadEnds(REPLICA, TIME, healthLastRead(REPLICA, LAST) healthNumbers(REPLICA, HealthKept.nothing)
+           healthNoted(healthReadBegan(REPLICA, TIME, LAST), SOUP))
+    else healthScraped(REPLICA, HealthAnswer.unavailable, heldThen(HealthKept.nothing, false))
+         healthNumbers(REPLICA, HealthKept.nothing) healthLastRead(REPLICA, LAST) SOUP fi
+    if DUE := healthDue(REPLICA, TIME, healthLastRead(REPLICA, LAST) SOUP) .
+  eq healthScrapes(REPLICA, TIME, SOUP) = SOUP [owise] .
+  eq holds("health:N2", healthScraped(REPLICA, HealthAnswer.error, heldThen(keptFrom(READ), DUE)) SOUP) = false .
+  eq holds("health:N2", healthScraped(REPLICA, HealthAnswer.unavailable, heldThen(keptFrom(READ), DUE)) SOUP) = false .
+  eq holds("health:N2", SOUP) = true [owise] .
+  eq holds("health:N3", healthScraped(REPLICA, HealthAnswer.unavailable, heldThen(HealthKept.nothing, true)) SOUP) =
+    false .
+  eq holds("health:N3", healthScraped(REPLICA, numbersAged(s AGE), heldThen(HealthKept.nothing, true)) SOUP) = false .
+  eq holds("health:N3", SOUP) = true [owise] .
+  ceq holds("health:N4", healthScraped(REPLICA, ANSWER, heldThen(HealthKept.nothing, false)) SOUP) = false
+    if ANSWER =/= HealthAnswer.unavailable .
+  eq holds("health:N4", SOUP) = true [owise] .
+
+  *** @stmt N5 @e7d00a83 a read that fails once numbers are kept leaves them in place
+  eq holds("health:N5",
+    healthReadFailed(REPLICA, keptFrom(READ)) healthNumbers(REPLICA, HealthKept.nothing) SOUP) = false .
+  eq holds("health:N5", SOUP) = true [owise] .
+
+  *** @stmt N6 @f2a6347a floor_metrics_age_seconds says how many seconds old the numbers are at the scrape
+  op healthReadingSaid : Soup -> Sayings .
+  eq healthReadingSaid(SOUP) = healthUnreadSaid(SOUP) ;;
+    answers("health:N6", "GET /metrics", "floor_metrics_age_seconds", "the seconds since the numbers were read") .
+  op healthUnreadSaid : Soup -> Sayings .
+  ceq healthUnreadSaid(now(TIME) healthReplica(REPLICA, HealthStanding.serving)
+      healthNumbers(REPLICA, HealthKept.nothing) SOUP) =
+    answers("health:N4", "GET /metrics", "status", "503") if not healthDue(REPLICA, TIME, SOUP) .
+  eq healthUnreadSaid(SOUP) = nothingSaid [owise] .
+endm

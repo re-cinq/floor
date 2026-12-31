@@ -1,4 +1,4 @@
-*** What the check of the human-steps spec runs: the kernel, the shared words, the runs spec, where a search starts.
+*** What the check of the human-steps spec runs: the kernel, the shared words, runs, routing, where a search starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
 load ../runs/walking.maude
@@ -9,6 +9,8 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../routing/events.maude
+load ../routing/outside.maude
 load waiting.maude
 load events.maude
 load starts.maude

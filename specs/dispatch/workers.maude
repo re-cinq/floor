@@ -3,8 +3,7 @@
 mod DISPATCH-WORKERS is
   including DISPATCH-CLAIMING .
 
-  *** bookkeeping: the Agent resource a cluster agent created for a visit, a visit whose service handler threw
-  op agentResource : Visit -> Fact [ctor] .
+  *** bookkeeping: a visit whose service handler threw
   op handlerThrew : Visit -> Fact [ctor] .
 
   vars VISIT : Visit .
@@ -45,7 +44,6 @@ mod DISPATCH-WORKERS is
     { handedBack(VISIT, SOUP) }
     if launchable(VISIT, StationKind.service, SOUP) .
 
-  eq say(agentResource(VISIT)) = "An Agent resource exists for " + visitCalled(VISIT) + "." .
   eq say(handlerThrew(VISIT)) = "The service's handler threw on " + visitCalled(VISIT) + "." .
   eq act('dispatch-cluster-agent-creates-agent) =
     "The cluster agent creates the Agent resource and acks the dispatch." .

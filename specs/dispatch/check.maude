@@ -9,6 +9,7 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../routing/events.maude
 load queue.maude
 load claiming.maude
 load workers.maude

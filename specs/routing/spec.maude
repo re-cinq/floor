@@ -2,5 +2,7 @@
 *** @spec routing spec.md
 mod ROUTING is
   including ROUTING-EVENTS .
+  including ROUTING-EVENTS-RULES .
   including ROUTING-OUTSIDE .
+  including ROUTING-OUTSIDE-RULES .
 endm

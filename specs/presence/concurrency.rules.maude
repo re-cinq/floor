@@ -1,0 +1,23 @@
+*** Presence, concurrency: the things that may happen to a run a second time, and a journal that gets an entry.
+*** @spec presence spec.md#Concurrency
+mod PRESENCE-CONCURRENCY-RULES is
+  including PRESENCE-CONCURRENCY .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  rl [concurrency-start-event-is-redelivered] : { startRedeliveryLeft visit(CALL, STANDING) SOUP } =>
+    { concurrencyOpen(CALL, visit(CALL, STANDING) SOUP) } .
+
+  crl [concurrency-late-report-is-turned-away] : { lateReportLeft visit(CALL, STANDING) SOUP } =>
+    { reportTurnedAway(CALL) visit(CALL, STANDING) SOUP }
+    if visitOver(STANDING) .
+
+  crl [concurrency-journal-entry-is-numbered] : { run(RUN, LINE, STATE) SOUP } =>
+    { journalled(RUN, s presenceJournalLength(RUN, SOUP), JournalEntry.written) run(RUN, LINE, STATE) SOUP }
+    if presenceJournalLength(RUN, SOUP) < 2 .
+endm

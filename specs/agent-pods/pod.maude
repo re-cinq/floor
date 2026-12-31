@@ -2,6 +2,7 @@
 *** @spec agent-pods spec.md#The+brief,The+pod
 mod AGENT-PODS-POD is
   including DISPATCH .
+  including SECURITY-VISIT-TOKENS .
   including FLOOR-RECORDS .
 
   vars VISIT : Visit .

@@ -1,4 +1,4 @@
-*** What the check of the events spec runs: the kernel, the shared words, the runs spec, where a search starts.
+*** What the check of the events spec runs: the kernel, the shared words, runs, routing, where a search starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
 load ../runs/walking.maude
@@ -9,12 +9,14 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../routing/events.maude
 load posting.maude
 load posting.words.maude
 load reports.maude
 load loop.maude
 load loop.words.maude
 load retention.maude
+load limits.maude
 load spec.maude
 
 mod EVENTS-CHECK is
@@ -29,8 +31,9 @@ mod EVENTS-CHECK is
     outsidePostsLeft(2) deadRetryLeft .
   *** an event posted for a later time that nobody takes
   eq start("stray") = loopInstance(LoopInstance.one) queuedEvent(QueuedEvent.stray, EventStanding.notDue) .
-  *** a whole walk with a start by hand, an outside event of no run, and no loop: what the retention deletes
-  eq start("retention") = idleRun(Run.one) reopenLeft(Run.one)
+  *** a whole walk with a start by hand whose ack may be lost, an outside event of no run, and no loop: what the
+  *** retention deletes
+  eq start("retention") = idleRun(Run.one) reopenLeft(Run.one) handAckLossLeft
     queuedEvent(QueuedEvent.outside, EventStanding.acked) .
   *** the second station's visit after the first produced the draft, a report posted for it, and one posted for
   *** a visit the floor does not have
@@ -39,5 +42,7 @@ mod EVENTS-CHECK is
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
     visit(stationRun(Run.one, Station.second, 1), VisitState.open)
     reportPostLeft(stationRun(Run.one, Station.second, 1)) reportPostLeft(stationRun(Run.two, Station.second, 1)) .
+  *** an event that starts a line with no subject, and two runs it may begin
+  eq start("lost ack") = idleRun(Run.one) idleRun(Run.two) subjectlessStartWaits .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; eventsSaid(SOUP) .
 endm

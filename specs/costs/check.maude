@@ -1,4 +1,4 @@
-*** What the check of the costs spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
+*** What the check of the costs spec runs: the kernel, the shared words, the specs it builds on, the parts, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
 load ../runs/walking.maude
@@ -9,6 +9,10 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../routing/events.maude
+load ../dispatch/queue.maude
+load ../dispatch/claiming.maude
+load ../presence/concurrency.maude
 load collecting.maude
 load missing.maude
 load journal.maude
@@ -21,6 +25,7 @@ mod COSTS-CHECK is
   vars SOUP : Soup .
 
   eq checked = "costs" .
+  eq launchAttemptLimit = 1 .
   *** the whole walk of one run: the agent calls two models that say tokens, the definition may come to state
   *** a price for one of them, and the service calls a model that says its price
   eq start("prices") = idleRun(Run.one) costPriceLeft(CostModel.given)
@@ -35,7 +40,11 @@ mod COSTS-CHECK is
     visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.queued)
     costBatchLeft(stationRun(Run.one, Station.first, 1)) journalSessionLeft(stationRun(Run.one, Station.first, 1))
     reopenLeft(Run.one) .
+  *** the first visit of a run and two cluster agents, so that the dispatch is claimed, failed back and dead-lettered
+  eq start("claims") = run(Run.one, Line.sample, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.otherClusterAgent) .
   *** a run from before the floor kept a journal
   eq start("old run") = idleRun(Run.two) runBeforeJournal(Run.two) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; costsSaid(SOUP) ;; journalSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; dispatchSaid(SOUP) ;; costsSaid(SOUP) ;; journalSaid(SOUP) .
 endm

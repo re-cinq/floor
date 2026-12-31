@@ -38,7 +38,7 @@ mod DEFINITIONS-VISITS is
   op settingsFor : AgentDefinition FloorRepo Soup -> DefinitionSettings .
 
   *** @stmt R1 @4b3749fb a visit of an agent station runs the latest version of its definition, as it is at the open
-  ceq visitOpened(CALL, SOUP) = visit(CALL, VisitState.open)
+  ceq visitWritten(CALL, SOUP) = visit(CALL, VisitState.open)
       visitDefinition(CALL, latestOf(agentOf(stationOf(CALL)), SOUP))
       visitSettings(CALL, settingsFor(agentOf(stationOf(CALL)), repoOfRun(runOf(CALL), SOUP), SOUP)) SOUP
     if kindOf(stationOf(CALL)) == StationKind.agent .

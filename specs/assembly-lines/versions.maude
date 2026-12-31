@@ -1,10 +1,11 @@
 *** The versions of an assembly line: how a line is created, put again and read, and the version a run keeps.
 *** @spec assembly-lines spec.md#Versions
 mod ASSEMBLY-LINES-VERSIONS is
-  including RUNS .
+  including STARTING .
   including PROMISE .
 
   sorts LineScope LineBody LineStartAsk .
+  subsort LineStartAsk < StartAsk .
 
   *** the line whose definition the worlds store; its nodes, edges and limits are those of the sample line
   op Line.stored : -> Line [ctor] .
@@ -27,11 +28,9 @@ mod ASSEMBLY-LINES-VERSIONS is
   op lineVersionStored : LineScope LineVersion -> Fact [ctor] .
   op lineLatest : LineScope LineVersion -> Fact [ctor] .
   op lineArchived : LineScope -> Fact [ctor] .
-  *** bookkeeping: a content a caller may put, any number of times; a start a caller may make; the start that
-  *** began a run
+  *** bookkeeping: a content a caller may put, any number of times; a start a caller may make
   op lineDraft : LineScope LineBody -> Fact [ctor] .
   op lineStartOffer : LineStartAsk -> Fact [ctor] .
-  op lineRunBegan : Run LineStartAsk -> Fact [ctor] .
 
   vars RUN : Run .
   vars STATE : RunState .
@@ -42,6 +41,7 @@ mod ASSEMBLY-LINES-VERSIONS is
   vars VERSION OLDER : LineVersion .
   vars REPO : FloorRepo .
   vars ASK : LineStartAsk .
+  vars DOOR : StartDoor .
   vars SOUP : Soup .
 
   eq entryOf(Line.stored) = entryOf(Line.sample) .
@@ -76,15 +76,19 @@ mod ASSEMBLY-LINES-VERSIONS is
   eq lineNewest(SCOPE, VERSION, lineLatest(SCOPE, OLDER) SOUP) = lineLatest(SCOPE, VERSION) SOUP .
   eq lineNewest(SCOPE, VERSION, SOUP) = lineLatest(SCOPE, VERSION) SOUP [owise] .
 
-  *** the repository a start names, and the version it runs: the one its lineHash names, and with none the
-  *** newest floor-wide version, unless the part on a repository's own version says otherwise
+  *** the repository a start names and the door it comes through; the version it runs is the one its lineHash
+  *** names, and with none the latest, which is the newest floor-wide version
   op lineStartRepo : LineStartAsk -> FloorRepo .
   eq lineStartRepo(startFor(REPO)) = REPO .
   eq lineStartRepo(eventFor(REPO)) = REPO .
   eq lineStartRepo(pinnedFor(REPO, VERSION)) = REPO .
-  op lineStartVersion : LineStartAsk Soup -> LineVersion .
-  eq lineStartVersion(pinnedFor(REPO, VERSION), SOUP) = VERSION .
-  eq lineStartVersion(ASK, lineLatest(LineScope.floorWide, VERSION) SOUP) = VERSION [owise] .
+  op lineDoor : LineStartAsk -> StartDoor .
+  eq lineDoor(eventFor(REPO)) = StartDoor.event .
+  eq lineDoor(ASK) = StartDoor.api [owise] .
+  eq namesRepo(ASK) = lineStartRepo(ASK) =/= FloorRepo.none .
+  eq namesHash(pinnedFor(REPO, VERSION)) = true .
+  eq versionFor(DOOR, pinnedFor(REPO, VERSION), SOUP) = VERSION .
+  eq latestVersion(lineLatest(LineScope.floorWide, VERSION) SOUP) = VERSION .
   *** the start can be made at all: the line exists, an event is one the line declares, a lineHash names a
   *** version; and the start is turned away, which the part on archiving says
   op lineStartKnown : LineStartAsk Soup -> Bool .
@@ -131,7 +135,7 @@ mod ASSEMBLY-LINES-VERSIONS is
   crl [lines-start-begins-run] : { lineStartOffer(ASK) idleRun(RUN) SOUP } =>
     { lineStartOffer(ASK) visitOpens(RUN, entryOf(Line.stored), run(RUN, Line.stored, RunState.open)
         runAbout(RUN, SubjectKey.one) runRepo(RUN, lineStartRepo(ASK))
-        runVersion(RUN, lineStartVersion(ASK, SOUP)) lineRunBegan(RUN, ASK) SOUP) }
+        startBegins(RUN, lineDoor(ASK), ASK, SOUP) SOUP) }
     if lineStartKnown(ASK, SOUP) /\ not lineStartRefused(ASK, SOUP) /\
        not openOnIn(SubjectKey.one, lineStartRepo(ASK), SOUP) .
   eq promise("assembly-lines:V5") =

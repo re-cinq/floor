@@ -23,7 +23,6 @@ mod SECURITY-VISIT-TOKENS is
   vars STANDING : TokenStanding .
   vars SOUP : Soup .
 
-
   *** the world: the first station is a service station, the second is an agent's
   op mayStartRuns : Station -> Bool .
   eq mayStartRuns(Station.first) = true .
@@ -50,11 +49,6 @@ mod SECURITY-VISIT-TOKENS is
   eq briefCarries(VISIT) = visitToken(VISIT, TokenStanding.good) [owise] .
   eq afterDeadline(VISIT, SOUP) = SOUP [owise] .
 
-  *** @stmt V1 @f7552f32 a visit token is minted when the brief of its visit is asked for
-  crl [security-brief-mints-visit-token] : { visit(VISIT, VisitState.open) SOUP } =>
-    { visit(VISIT, VisitState.open) briefCarries(VISIT) SOUP }
-    if tokenBriefAnswered(VISIT, SOUP) /\ not tokenMinted(VISIT, SOUP) .
-
   *** @stmt V2 @ab7ad903 a visit token reaches eleven routes
   op securityReachSaid : -> Sayings .
   eq securityReachSaid = answersEach("security:V2", "a visit token", visitRoutes, "access", "its own visit") .
@@ -69,9 +63,6 @@ mod SECURITY-VISIT-TOKENS is
     "status for the token of another visit", "403") .
 
   *** @stmt V5 @292cd4be a visit token stops working at the deadline of its visit
-  rl [security-visit-deadline-passes] :
-    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
-    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired) afterDeadline(VISIT, SOUP) } .
   eq promise("security:V5") =
     [] ((there(visitToken(stationRun(Run.one, Station.first, 1), TokenStanding.expired)) /\
          ~ there(startAskedBy(stationRun(Run.one, Station.first, 1)))) ->
@@ -88,12 +79,6 @@ mod SECURITY-VISIT-TOKENS is
     answers("security:V6", "GET /station-runs/{id}/brief", "status once its run has ended", "409") .
 
   *** @stmt V7 @d44945b6 the start route answers the open visit of a service station, not an agent's or a reported one
-  crl [security-service-visit-starts-run] :
-    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
-    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) startAskedBy(VISIT)
-      startArrived(SubjectKey.one) SOUP }
-    if mayStartRuns(stationOf(VISIT)) /\ not has(startAskedBy(VISIT), SOUP) /\
-       not has(startArrived(SubjectKey.one), SOUP) .
   eq holds("security:V7", startAskedBy(VISIT) SOUP) = mayStartRuns(stationOf(VISIT)) and holds("security:V7", SOUP) .
   eq holds("security:V7", SOUP) = true [owise] .
   op securityStartSaid : -> Sayings .

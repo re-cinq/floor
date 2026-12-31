@@ -1,0 +1,31 @@
+*** What may happen to a start: it begins a run, joins one, is refused, and a line starts on a settling.
+*** @spec starting spec.md
+mod STARTING-RULES is
+  including STARTING .
+
+  vars RUN OTHER : Run .
+  vars LINE ANOTHER : Line .
+  vars OUTCOME : Outcome .
+  vars DOOR : StartDoor .
+  vars ASK : StartAsk .
+  vars SOUP : Soup .
+
+  *** @stmt D1 @e5750d12 a run is started through the route or by a declared event, and both doors call the same start
+  crl [starting-start-begins-run] : { startAsked(DOOR, ASK) idleRun(RUN) SOUP } =>
+    { visitOpens(RUN, entryStation(ASK), run(RUN, Line.sample, RunState.open) runAbout(RUN, SubjectKey.one)
+        runRepo(RUN, repoFor(ASK)) startBegins(RUN, DOOR, ASK, SOUP) keptItems(RUN, ASK) SOUP) }
+    if startFault(ASK) == StartFault.nothing /\ not openOn(SubjectKey.one, SOUP) .
+  crl [starting-start-joins-open-run] : { startAsked(DOOR, ASK) SOUP } => { startJoined(DOOR, ASK) SOUP }
+    if startFault(ASK) == StartFault.nothing /\ openOn(SubjectKey.one, SOUP) .
+
+  *** @stmt I2 @6de1a91f a line starts on an internal event of another line's run, so two lines start each other
+  crl [starting-line-starts-on-settling] :
+    { run(RUN, LINE, settled(OUTCOME)) startsOnSettling(ANOTHER) idleRun(OTHER) SOUP } =>
+    { run(RUN, LINE, settled(OUTCOME)) startsOnSettling(ANOTHER) settlingHeard(RUN, ANOTHER)
+      run(OTHER, ANOTHER, RunState.open) visit(stationRun(OTHER, Station.first, 1), VisitState.open)
+      startedOnSettling(OTHER, RUN) SOUP }
+    if LINE =/= ANOTHER /\ not has(settlingHeard(RUN, ANOTHER), SOUP) .
+
+  crl [starting-start-is-refused] : { startAsked(DOOR, ASK) SOUP } =>
+    { startRefused(DOOR, ASK, startFault(ASK)) SOUP } if startFault(ASK) =/= StartFault.nothing .
+endm

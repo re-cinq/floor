@@ -1,10 +1,8 @@
 *** The queue of dispatches: the dispatch of a visit, the tags it carries and which worker offers them.
 *** @spec dispatch spec.md#The+queue
 mod DISPATCH-QUEUE is
-  including RUNS .
-  including FLOOR-EVENTS .
-
-  sort DispatchWorker .
+  including ROUTING-EVENTS .
+  including FLOOR-DISPATCH .
 
   *** two cluster agents that offer the tags of the agent station, and the service of the second station
   ops DispatchWorker.clusterAgent DispatchWorker.otherClusterAgent DispatchWorker.service : -> DispatchWorker [ctor] .
@@ -18,14 +16,6 @@ mod DISPATCH-QUEUE is
   vars WORKER : DispatchWorker .
   vars SOUP : Soup .
 
-  *** a worker pulls the visits of the station: an agent's or a service's, never a person's or a marker's
-  op dispatchedKind : Station -> Bool .
-  eq dispatchedKind(STATION) = kindOf(STATION) == StationKind.agent or kindOf(STATION) == StationKind.service .
-
-  op dispatchExists : Visit Soup -> Bool .
-  eq dispatchExists(VISIT, visitDispatch(VISIT, HELD) SOUP) = true .
-  eq dispatchExists(VISIT, SOUP) = false [owise] .
-
   *** the dispatch is on the queue, for the first time or again
   op dispatchWaits : DispatchStanding -> Bool .
   eq dispatchWaits(DispatchStanding.queued) = true .
@@ -37,16 +27,12 @@ mod DISPATCH-QUEUE is
   eq briefAnswered(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) .
 
   *** @stmt Q1 @f4a198d4 an agent visit's dispatch carries kind:agent and its agent's tags, a service's its station
-  *** the dispatch itself is the one routing says an opening enqueues; a cluster agent offers every tag of an
+  *** the dispatch itself is the one routing:E1 enqueues; a cluster agent offers every tag of an
   *** agent visit's dispatch, and the service offers the tag of its station
-  ceq { visit(VISIT, VisitState.open) SOUP } =
-    { visit(VISIT, VisitState.open) visitDispatch(VISIT, DispatchStanding.queued) SOUP }
-    if dispatchedKind(stationOf(VISIT)) /\ not dispatchExists(VISIT, SOUP) .
   op offersTagsOf : DispatchWorker Station -> Bool .
   eq offersTagsOf(DispatchWorker.service, STATION) = kindOf(STATION) == StationKind.service .
   eq offersTagsOf(WORKER, STATION) = kindOf(STATION) == StationKind.agent [owise] .
 
-  op workerCalled : DispatchWorker -> String .
   eq workerCalled(DispatchWorker.clusterAgent) = "the cluster agent" .
   eq workerCalled(DispatchWorker.otherClusterAgent) = "the other cluster agent" .
   eq workerCalled(DispatchWorker.service) = "the service" .

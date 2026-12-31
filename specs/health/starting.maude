@@ -1,0 +1,129 @@
+*** What a replica does with the schema when it starts, and what it refuses to start on.
+*** @spec health spec.md#Starting
+mod HEALTH-STARTING is
+  including HEALTH-ROUTES .
+
+  sort HealthConfig .
+
+  *** what a replica is configured with: every key in order, no gateway key at all, a git credential provider
+  *** with no token for it, a signing key of another kind, a retired key that is no public Ed25519 key, and a
+  *** retired key that carries its private member
+  ops HealthConfig.sound HealthConfig.noGatewayKeys HealthConfig.providerWithoutToken
+    HealthConfig.signingKeyOfOtherKind HealthConfig.retiredKeyNotPublic HealthConfig.retiredKeyWithPrivateMember :
+    -> HealthConfig [ctor] .
+
+  *** the configuration of a replica
+  op healthConfig : HealthReplica HealthConfig -> Fact [ctor] .
+  *** the lock a migration holds for its whole run, and the replica that holds it
+  op healthLock : HealthReplica -> Fact [ctor] .
+  *** bookkeeping: the start of a replica ran the migration, and how many migrations it had left to apply
+  op healthMigrated : HealthReplica Nat -> Fact [ctor] .
+
+  vars REPLICA OTHER : HealthReplica .
+  vars STANDING : HealthStanding .
+  vars CONFIG : HealthConfig .
+  vars COUNT APPLIED : Nat .
+  vars SOUP : Soup .
+
+  op healthKeyFlaw : HealthConfig -> Bool .
+  eq healthKeyFlaw(HealthConfig.signingKeyOfOtherKind) = true .
+  eq healthKeyFlaw(HealthConfig.retiredKeyNotPublic) = true .
+  eq healthKeyFlaw(HealthConfig.retiredKeyWithPrivateMember) = true .
+  eq healthKeyFlaw(CONFIG) = false [owise] .
+
+  op healthLocked : Soup -> Bool .
+  eq healthLocked(healthLock(REPLICA) SOUP) = true .
+  eq healthLocked(SOUP) = false [owise] .
+
+  op healthRanMigration : HealthReplica Soup -> Bool .
+  eq healthRanMigration(REPLICA, healthMigrated(REPLICA, APPLIED) SOUP) = true .
+  eq healthRanMigration(REPLICA, SOUP) = false [owise] .
+
+  *** the replica came up: it is past the check of its configuration
+  op healthCameUp : HealthStanding -> Bool .
+  eq healthCameUp(HealthStanding.stopped) = false .
+  eq healthCameUp(HealthStanding.refusedToStart) = false .
+  eq healthCameUp(STANDING) = true [owise] .
+
+  *** @stmt S1 @6833da32 every replica of the api migrates the schema of its database when it starts
+  crl [health-replica-starts] :
+    { healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, CONFIG) SOUP } =>
+    { healthConfig(REPLICA, CONFIG) healthBegins(REPLICA, SOUP) }
+    if not healthKeyFlaw(CONFIG) /\ CONFIG =/= HealthConfig.providerWithoutToken .
+  rl [health-migration-ends] :
+    { healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) healthSchema(COUNT) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.serving) healthSchema(healthMigrations)
+      healthMigrated(REPLICA, sd(healthMigrations, COUNT)) SOUP } .
+  ceq holds("health:S1", healthReplica(REPLICA, HealthStanding.serving) SOUP) = false
+    if not healthRanMigration(REPLICA, SOUP) .
+  eq holds("health:S1", SOUP) = true [owise] .
+
+  *** @stmt S2 @881cb611 a migration holds a lock for its whole run, so the second waits and finds nothing left to do
+  op healthBegins : HealthReplica Soup -> Soup .
+  eq healthBegins(REPLICA, SOUP) =
+    if healthLocked(SOUP) then healthReplica(REPLICA, HealthStanding.waiting) SOUP
+    else healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) SOUP fi .
+  crl [health-waiting-replica-takes-lock] : { healthReplica(REPLICA, HealthStanding.waiting) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) SOUP }
+    if not healthLocked(SOUP) .
+  ceq holds("health:S2", healthLock(REPLICA) healthLock(OTHER) SOUP) = false if REPLICA =/= OTHER .
+  ceq holds("health:S2", healthReplica(REPLICA, HealthStanding.migrating) SOUP) = false
+    if not has(healthLock(REPLICA), SOUP) .
+  ceq holds("health:S2", healthMigrated(REPLICA, APPLIED) healthMigrated(OTHER, COUNT) SOUP) = false
+    if REPLICA =/= OTHER /\ APPLIED > 0 /\ COUNT > 0 .
+  eq holds("health:S2", SOUP) = true [owise] .
+
+  *** @stmt S3 @ab1cc7c0 a floor with a URL for its git credential provider and no token for it refuses to start
+  rl [health-replica-refuses-provider] :
+    { healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, HealthConfig.providerWithoutToken) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.refusedToStart) healthConfig(REPLICA, HealthConfig.providerWithoutToken)
+      SOUP } .
+  ceq holds("health:S3",
+    healthReplica(REPLICA, STANDING) healthConfig(REPLICA, HealthConfig.providerWithoutToken) SOUP) = false
+    if healthCameUp(STANDING) .
+  eq holds("health:S3", SOUP) = true [owise] .
+
+  *** @stmt S4 @529670a9 the floor does not start with a signing key or a retired key it does not accept
+  crl [health-replica-refuses-key] :
+    { healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, CONFIG) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.refusedToStart) healthConfig(REPLICA, CONFIG) SOUP }
+    if healthKeyFlaw(CONFIG) .
+  ceq holds("health:S4", healthReplica(REPLICA, STANDING) healthConfig(REPLICA, CONFIG) SOUP) = false
+    if healthKeyFlaw(CONFIG) /\ healthCameUp(STANDING) .
+  eq holds("health:S4", SOUP) = true [owise] .
+
+  *** @stmt S5 @17416162 a floor with no gateway key starts, and the key set route answers an empty key set
+  eq holds("health:S5",
+    healthReplica(REPLICA, HealthStanding.refusedToStart) healthConfig(REPLICA, HealthConfig.noGatewayKeys) SOUP) =
+    false .
+  eq holds("health:S5", SOUP) = true [owise] .
+  op healthStartingSaid : Soup -> Sayings .
+  eq healthStartingSaid(
+    healthReplica(REPLICA, HealthStanding.serving) healthConfig(REPLICA, HealthConfig.noGatewayKeys) SOUP) =
+    answers("health:S5", "GET /.well-known/jwks.json", "keys", "an empty key set") .
+  eq healthStartingSaid(SOUP) = nothingSaid [owise] .
+
+  op healthHolds : HealthConfig -> String .
+  eq healthHolds(HealthConfig.sound) = "every key it needs" .
+  eq healthHolds(HealthConfig.noGatewayKeys) = "no gateway signing key and no retired key" .
+  eq healthHolds(HealthConfig.providerWithoutToken) = "a URL for its git credential provider and no token for it" .
+  eq healthHolds(HealthConfig.signingKeyOfOtherKind) = "a gateway signing key that is not Ed25519" .
+  eq healthHolds(HealthConfig.retiredKeyNotPublic) = "a retired key that is not a public Ed25519 key" .
+  eq healthHolds(HealthConfig.retiredKeyWithPrivateMember) = "a retired key that carries its private member" .
+  eq say(healthConfig(REPLICA, CONFIG)) =
+    "The configuration of " + healthCalled(REPLICA) + " has " + healthHolds(CONFIG) + "." .
+  eq say(healthLock(REPLICA)) = "The migration lock is held by " + healthCalled(REPLICA) + "." .
+  eq say(healthMigrated(REPLICA, 0)) = "The migration of " + healthCalled(REPLICA) + " found nothing left to do." .
+  eq say(healthMigrated(REPLICA, s COUNT)) =
+    "The migration of " + healthCalled(REPLICA) + " applied " + string(s COUNT, 10) + " migrations." .
+  eq act('health-replica-starts) = "A replica starts and asks for the migration lock." .
+  eq act('health-migration-ends) = "A replica ends its migration, lets go of the lock and serves." .
+  eq act('health-waiting-replica-takes-lock) = "A replica that waited takes the migration lock." .
+  eq act('health-replica-refuses-provider) = "A replica refuses to start without a token for its provider." .
+  eq act('health-replica-refuses-key) = "A replica refuses to start on a key it does not accept." .
+  eq claim("health:S1") = "a replica that serves ran the migration when it started." .
+  eq claim("health:S2") = "one migration runs at a time, and only one of two replicas has anything to apply." .
+  eq claim("health:S3") = "no replica comes up with a provider URL and no token for it." .
+  eq claim("health:S4") = "no replica comes up with a gateway key the floor does not accept." .
+  eq claim("health:S5") = "a replica with no gateway key does not refuse to start." .
+endm

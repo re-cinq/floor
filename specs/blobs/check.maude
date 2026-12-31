@@ -1,0 +1,34 @@
+*** What the check of the blobs spec runs: the kernel, the shared words, the parts of the spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load storing.maude
+load seeding.maude
+load spec.maude
+
+mod BLOBS-CHECK is
+  including BLOBS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "blobs" .
+  *** the service and the visit of run one upload, one body is above the bound, and three tokens read: the visit
+  *** of run one was given the guide, and the visit of run two was given nothing
+  eq start("store") = blobUploadLeft(BlobCaller.service, BlobBytes.guide)
+    blobUploadLeft(BlobCaller.service, BlobBytes.report)
+    blobUploadLeft(blobVisitToken(stationRun(Run.one, Station.scribe, 1)), BlobBytes.report)
+    blobUploadLeft(BlobCaller.service, BlobBytes.dump)
+    blobGivenTo(stationRun(Run.one, Station.scribe, 1), BlobHash.guide)
+    blobReadLeft(BlobCaller.service, BlobHash.report)
+    blobReadLeft(blobVisitToken(stationRun(Run.one, Station.scribe, 1)), BlobHash.guide)
+    blobReadLeft(blobVisitToken(stationRun(Run.one, Station.scribe, 1)), BlobHash.report)
+    blobReadLeft(blobVisitToken(stationRun(Run.two, Station.scribe, 1)), BlobHash.report) .
+  *** the line names the guide as a file, which the service may still upload; the start of run one gives a value and
+  *** a git item, and the start of run two gives its own file under the name of the line's file
+  eq start("seeding") = blobUploadLeft(BlobCaller.service, BlobBytes.guide)
+    lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) bagStartGives(Run.one, ItemName.ticket, ItemKind.value)
+    bagStartGives(Run.one, ItemName.checkout, ItemKind.git)
+    bagStartLeft(Run.two, Line.guided) bagStartGives(Run.two, ItemName.styleGuide, ItemKind.file) .
+  eq said(SOUP) = blobsStoreSaid ;; blobsBagSaid .
+endm

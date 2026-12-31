@@ -39,3 +39,8 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 - The events of a run are kept while the run is open and for 30 days after it settles, and the age counts from the run settling, never from the event.
 - An `internal.*` event is never deleted.
 - An event that belongs to no run is never deleted.
+
+## Known limits
+
+- An event that starts an assembly line with no subject starts it twice when its ack is lost after the start, because a run has no dedupe key.
+- A start by hand whose ack is lost after the run it reopened has settled again reopens that run a second time.

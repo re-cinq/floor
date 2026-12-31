@@ -1,0 +1,85 @@
+*** Filling a prompt: when the placeholders of an agent's prompt are filled, by whom, and what is left as written.
+*** @spec placeholders spec.md#Filling+a+prompt
+mod PLACEHOLDERS-FILLING is
+  including PLACEHOLDERS-TEMPLATES .
+
+  sorts PromptName PromptText .
+
+  *** what a prompt may hold in braces: a name nothing fills, previous_error, and a ${NAME} of the environment
+  ops PromptName.unknown PromptName.previousError PromptName.envVariable : -> PromptName [ctor] .
+  *** what stands in the rendered prompt in place of a name: the placeholder itself, as it was written
+  op PromptText.asWritten : -> PromptText [ctor] .
+
+  *** the placeholders of the prompt of a visit were filled when it opened, with that many failed visits of its
+  *** node to tell of
+  op promptFilled : Visit Nat -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND COUNT OTHER : Nat .
+  vars CALL : Visit .
+  vars NAME : PromptName .
+  vars SHAPE : NameShape .
+  vars SOUP : Soup .
+
+  *** the visits of the node by the run that failed
+  op failuresAt : Run Station Soup -> Nat .
+  eq failuresAt(RUN, STATION, visit(stationRun(RUN, STATION, ROUND), VisitState.failed) SOUP) =
+    s failuresAt(RUN, STATION, SOUP) .
+  eq failuresAt(RUN, STATION, SOUP) = 0 [owise] .
+
+  op promptIsFilled : Visit Soup -> Bool .
+  eq promptIsFilled(CALL, promptFilled(CALL, COUNT) SOUP) = true .
+  eq promptIsFilled(CALL, SOUP) = false [owise] .
+
+  *** what the prompt of the visit holds in place of the name
+  op promptHolds : PromptName Visit Soup -> PromptText .
+
+  *** @stmt F1 @65d295c0 a name in an agent's prompt is filled when a visit opens at a node that runs the agent
+  ceq { visit(CALL, VisitState.open) SOUP } =
+    { promptFilled(CALL, failuresAt(runOf(CALL), stationOf(CALL), SOUP)) visit(CALL, VisitState.open) SOUP }
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ not promptIsFilled(CALL, SOUP) .
+  ceq holds("placeholders:F1", visit(CALL, VisitState.open) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ not promptIsFilled(CALL, SOUP) .
+  ceq holds("placeholders:F1", promptFilled(CALL, COUNT) SOUP) = false
+    if kindOf(stationOf(CALL)) =/= StationKind.agent .
+  eq holds("placeholders:F1", SOUP) = true [owise] .
+
+  *** @stmt F2 @854e502f the prompt is rendered once, in the pod, by the subsystem, and not by the floor again
+  *** @stmt F5 @3acd7aba nothing is escaped in a prompt
+  *** @stmt F7 @69561c1b no placeholder has conditions, loops or defaults, and a template is filled in a single pass
+  op placeholdersSaid : Soup -> Sayings .
+  eq placeholdersSaid(SOUP) =
+    says("placeholders:F2", "prompt of a visit", "rendered by", "the ai-agent-subsystem in the pod") ;;
+    says("placeholders:F2", "prompt of a visit", "rendered", "once") ;;
+    says("placeholders:F5", "value put into a prompt", "escaping", "none") ;;
+    says("placeholders:F7", "placeholder", "conditions, loops and defaults", "none") ;;
+    says("placeholders:F7", "template", "passes", "one") .
+  eq holds("placeholders:F2", promptFilled(CALL, COUNT) promptFilled(CALL, OTHER) SOUP) = false .
+  eq holds("placeholders:F2", SOUP) = true [owise] .
+
+  *** @stmt F3 @dd1e78e7 a name in a prompt placeholder is made of letters, digits, underscore, dot and hyphen
+  op promptNames : NameShape -> Bool .
+  eq promptNames(SHAPE) = SHAPE =/= NameShape.spaced .
+  eq scenario("placeholders:F3") = promptNames(NameShape.word) and promptNames(NameShape.digitFirst) and
+    promptNames(NameShape.dotted) and not promptNames(NameShape.spaced) .
+
+  *** @stmt F4 @663f8407 a placeholder with nothing to fill it is left as written, as previous_error is on a first visit
+  eq promptHolds(NAME, CALL, SOUP) = PromptText.asWritten [owise] .
+  eq holds("placeholders:F4", promptFilled(stationRun(RUN, STATION, 1), s COUNT) SOUP) = false .
+  eq holds("placeholders:F4", SOUP) = true [owise] .
+  eq scenario("placeholders:F4") =
+    promptHolds(PromptName.unknown, stationRun(Run.one, Station.first, 1),
+      promptFilled(stationRun(Run.one, Station.first, 1), 0)) == PromptText.asWritten and
+    promptHolds(PromptName.previousError, stationRun(Run.one, Station.first, 1),
+      promptFilled(stationRun(Run.one, Station.first, 1), 0)) == PromptText.asWritten .
+
+  *** @stmt F6 @1c939295 a ${NAME} in a prompt is never filled and reaches the agent as written
+  eq promptHolds(PromptName.envVariable, CALL, SOUP) = PromptText.asWritten .
+
+  eq say(promptFilled(CALL, COUNT)) = "The prompt of " + visitCalled(CALL) + " is filled, with " +
+    string(COUNT, 10) + " failed visits of its node to tell of." .
+  eq claim("placeholders:F1") = "the prompt of every open visit of an agent's station is filled, and no other." .
+  eq claim("placeholders:F2") = "the prompt of a visit is filled once." .
+  eq claim("placeholders:F4") = "the prompt of the first visit of a node tells of no earlier failure." .
+endm

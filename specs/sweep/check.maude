@@ -9,6 +9,8 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../routing/events.maude
+load ../routing/events.rules.maude
 load deadlines.maude
 load pods.maude
 load reaping.maude
@@ -31,9 +33,9 @@ mod SWEEP-CHECK is
   eq sweepReapEvery = 1 .
   eq sweepDay = 2 .
   *** the whole walk of the sample line, with a start by hand still to come
-  eq start("walk") = now(0) idleRun(Run.one) reopenLeft(Run.one) .
+  eq start("walk") = now(0) routingExtraLeft idleRun(Run.one) reopenLeft(Run.one) .
   *** an agent visit that nobody reports on, of a run no start joins
-  eq start("silent") = now(0) run(Run.two, Line.sample, RunState.open)
+  eq start("silent") = now(0) routingExtraLeft run(Run.two, Line.sample, RunState.open)
     visit(stationRun(Run.two, Station.first, 1), VisitState.open)
     sweepFallbackNamed(stationRun(Run.two, Station.first, 1)) sweepSilentAgent(stationRun(Run.two, Station.first, 1)) .
   *** a person's visit that waits, two replicas, and the blobs: one a succeeded visit's report names, one the line

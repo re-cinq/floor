@@ -1,0 +1,8 @@
+*** The distribution spec as a whole: clusters, their tokens, pausing, recipes and how definitions reach clusters.
+*** @spec distribution spec.md
+mod DISTRIBUTION is
+  including DISTRIBUTION-CLUSTERS .
+  including DISTRIBUTION-TOKENS .
+  including DISTRIBUTION-DISTRIBUTING .
+  including DISTRIBUTION-RECIPES .
+endm

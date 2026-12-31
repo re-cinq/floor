@@ -1,0 +1,24 @@
+*** The token of a visit: the brief that mints it, the deadline that ends it, the start it may ask for.
+*** @spec security spec.md#Visit+tokens
+mod SECURITY-VISIT-TOKENS-RULES is
+  including SECURITY-VISIT-TOKENS .
+
+  vars VISIT : Visit .
+  vars SOUP : Soup .
+
+  *** @stmt V1 @f7552f32 a visit token is minted when the brief of its visit is asked for
+  crl [security-brief-mints-visit-token] : { visit(VISIT, VisitState.open) SOUP } =>
+    { visit(VISIT, VisitState.open) briefCarries(VISIT) SOUP }
+    if tokenBriefAnswered(VISIT, SOUP) /\ not tokenMinted(VISIT, SOUP) .
+
+  rl [security-visit-deadline-passes] :
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired) afterDeadline(VISIT, SOUP) } .
+
+  crl [security-service-visit-starts-run] :
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) startAskedBy(VISIT)
+      startArrived(SubjectKey.one) SOUP }
+    if mayStartRuns(stationOf(VISIT)) /\ not has(startAskedBy(VISIT), SOUP) /\
+       not has(startArrived(SubjectKey.one), SOUP) .
+endm

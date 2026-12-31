@@ -10,13 +10,10 @@ mod DISPATCH-OUTCOME is
   op markerSays : VisitState -> ResultMarker [ctor] .
   *** the text of an agent's result: its LORE_NODE_RESULT marker, then its REVIEW_RESULT marker
   op agentResult : ResultMarker ResultMarker -> AgentResult [ctor] .
-  *** a station with result_required: true
-  op resultRequired : Station -> Fact [ctor] .
   *** bookkeeping: an agent that ended having printed neither marker
   op agentSilent : Visit -> Fact [ctor] .
 
   vars VISIT : Visit .
-  vars STATION : Station .
   vars STANDING : VisitState .
   vars MARKER : ResultMarker .
   vars RESULT : AgentResult .
@@ -62,7 +59,6 @@ mod DISPATCH-OUTCOME is
     if has(resultRequired(stationOf(VISIT)), SOUP) .
   eq holds("dispatch:O3", SOUP) = true [owise] .
 
-  eq say(resultRequired(STATION)) = "" .
   eq say(agentSilent(VISIT)) = "The agent of " + visitCalled(VISIT) + " ended without a marker." .
   eq act('dispatch-agent-ends-with-node-result) =
     "The agent ends with LORE_NODE_RESULT naming failed and REVIEW_RESULT naming success, and the first is read." .

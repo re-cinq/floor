@@ -1,0 +1,28 @@
+*** What the check of the placeholders spec runs: the kernel, the shared words, the runs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load templates.maude
+load filling.maude
+load replacing.maude
+load spec.maude
+
+mod PLACEHOLDERS-CHECK is
+  including PLACEHOLDERS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "placeholders" .
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) templateEvent(TemplatePayload.flat) .
+  eq start("refused events") = templateEvent(TemplatePayload.lacking) templateEvent(TemplatePayload.nested)
+    templateEvent(TemplatePayload.objectField) templateEvent(TemplatePayload.oversized) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; placeholdersSaid(SOUP) .
+endm

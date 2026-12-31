@@ -3,7 +3,10 @@
 mod ROUTING-OUTSIDE is
   including ROUTING-EVENTS .
 
-  *** a repo a run may have, beside the runs that have none
+  *** bookkeeping: a start by hand that names that node may still come, and a start by hand that named that node
+  *** arrived while that human visit of its run was open
+  op routingHandLeft : Station -> Fact [ctor] .
+  op routingHandFound : Visit Station -> Fact [ctor] .
   *** the start event of the visit a start by hand opened came a second time
   op routingHandRedelivered : Visit -> Fact [ctor] .
   *** a start naming that visit was refused as VisitAlreadyOpen and its event dead-lettered
@@ -19,68 +22,38 @@ mod ROUTING-OUTSIDE is
   op routingUnknownRunDeadLettered : Run -> Fact [ctor] .
 
   vars RUN : Run .
-  vars LINE : Line .
   vars KEY : SubjectKey .
-  vars OUTCOME : Outcome .
   vars STATION : Station .
-  vars ROUND : Nat .
   vars CALL OTHER : Visit .
   vars SOUP : Soup .
 
   *** @skip @5e4a196c runs opens the next visit in the step of the report, so the start event between them is no step
 
+  *** every open human visit of the run is closed as cancelled
+  op routingHumanClosed : Run Soup -> Soup .
+  ceq routingHumanClosed(RUN, visit(CALL, VisitState.open) SOUP) =
+      routingHumanClosed(RUN, visitCloses(CALL, VisitState.cancelled, visit(CALL, VisitState.open) SOUP))
+    if runOf(CALL) == RUN /\ kindOf(stationOf(CALL)) == StationKind.human .
+  eq routingHumanClosed(RUN, SOUP) = SOUP [owise] .
+
   *** @stmt H1 @4d1e665f a start by hand on an open run closes its open human visits as cancelled, then opens the node
-  crl [routing-hand-start-closes-human-visit] :
-    { visit(stationRun(RUN, Station.reviewer, ROUND), VisitState.open) SOUP } =>
-    { handOpens(RUN, Station.second, visitCloses(stationRun(RUN, Station.reviewer, ROUND), VisitState.cancelled,
-        visit(stationRun(RUN, Station.reviewer, ROUND), VisitState.open) SOUP)) }
-    if working(RUN, SOUP) .
+  op routingHandStarts : Run Station Soup -> Soup .
+  eq routingHandStarts(RUN, STATION, SOUP) = handOpens(RUN, STATION, routingHumanClosed(RUN, SOUP)) [owise] .
   ceq holds("routing:H1", openedByHand(CALL) visit(CALL, VisitState.open) visit(OTHER, VisitState.open) SOUP) = false
     if runOf(CALL) == runOf(OTHER) /\ kindOf(stationOf(OTHER)) == StationKind.human .
+  op routingHandArrives : Visit Station Soup -> Soup .
+  eq routingHandArrives(CALL, STATION, SOUP) =
+    routingHandFound(CALL, STATION) routingHandStarts(runOf(CALL), STATION, SOUP) .
+  eq holds("routing:H1", routingHandFound(CALL, STATION) visit(CALL, VisitState.open) SOUP) = false .
   eq holds("routing:H1", SOUP) = true [owise] .
 
-  *** @stmt H2 @0aeb4c33 a redelivered start by hand finds the visit it opened and opens nothing
-  crl [routing-hand-start-redelivered] : { openedByHand(CALL) visit(CALL, VisitState.open) SOUP } =>
-    { openedByHand(CALL) visit(CALL, VisitState.open) routingHandRedelivered(CALL) SOUP }
-    if not has(routingHandRedelivered(CALL), SOUP) .
-
-  *** @stmt H3 @7c336e3c a start naming an iteration, for a node with another one open, is refused and dead-lettered
-  *** @stmt H4 @8b9a1b18 the refusal does not fail the run, which keeps its open visit
-  crl [routing-stray-start-refused] :
-    { routingExtraLeft visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
-    { routingVisitAlreadyOpen(stationRun(RUN, STATION, s ROUND))
-      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP }
-    if working(RUN, SOUP) .
-
-  *** @stmt H5 @3017ffe7 a start that names an iteration is refused on a finished run
-  rl [routing-walk-start-refused-on-finished-run] : { routingExtraLeft run(RUN, LINE, settled(OUTCOME)) SOUP } =>
-    { routingRefusedOnFinished(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } .
-
-  *** @stmt A1 @e2e55113 an event a human node declares writes the declared outcome as the report on its open visit
-  *** @stmt A2 @1bd68201 an event names its run by id, or by a subject and repo that find the open run holding it
   *** @stmt A3 @f0f64118 an event that names a subject and no repo finds the open run among the runs with no repo
-  crl [routing-event-answers-for-person] :
-    { runAbout(RUN, SubjectKey.one) visit(stationRun(RUN, Station.reviewer, ROUND), VisitState.open) SOUP } =>
-    { routingAnswered(stationRun(RUN, Station.reviewer, ROUND))
-      reported(stationRun(RUN, Station.reviewer, ROUND), VisitState.succeeded,
-        runAbout(RUN, SubjectKey.one) visit(stationRun(RUN, Station.reviewer, ROUND), VisitState.open) SOUP) }
-    if working(RUN, SOUP) /\ repoOfRun(RUN, SOUP) == FloorRepo.none .
   ceq holds("routing:A3", routingAnswered(CALL) SOUP) = false if repoOfRun(runOf(CALL), SOUP) =/= FloorRepo.none .
   eq holds("routing:A3", SOUP) = true [owise] .
 
-  *** @stmt A4 @5f5cabf6 a report from an event that finds no open visit at its node changes nothing
-  crl [routing-event-report-finds-no-visit] : { routingExtraLeft run(RUN, LINE, RunState.open) SOUP } =>
-    { routingReportFoundNoVisit(RUN) run(RUN, LINE, RunState.open) SOUP }
-    if not standsAt(RUN, Station.reviewer, SOUP) .
-
-  *** @stmt A5 @bb842d54 an event whose subject finds no open run is acked and changes nothing
-  crl [routing-event-finds-no-open-run] : { routingExtraLeft SOUP } => { routingUnfoundAcked(SubjectKey.one) SOUP }
-    if not openOnIn(SubjectKey.one, FloorRepo.none, SOUP) .
-
-  *** @stmt A6 @bd815b54 an event whose run id finds no run is dead-lettered
-  rl [routing-event-names-unknown-run] : { routingExtraLeft idleRun(RUN) SOUP } =>
-    { routingUnknownRunDeadLettered(RUN) idleRun(RUN) SOUP } .
-
+  eq say(routingHandLeft(STATION)) = "" .
+  eq say(routingHandFound(CALL, STATION)) = "A start by hand that names " + called(STATION) + " finds " +
+    visitCalled(CALL) + " open." .
   eq say(routingHandRedelivered(CALL)) = "The start by hand was delivered again and opened nothing." .
   eq say(routingVisitAlreadyOpen(CALL)) = "A start is refused as VisitAlreadyOpen and its event is dead-lettered." .
   eq say(routingRefusedOnFinished(RUN)) =
@@ -89,7 +62,7 @@ mod ROUTING-OUTSIDE is
   eq say(routingReportFoundNoVisit(RUN)) = "A report from an event found no open visit at its node." .
   eq say(routingUnfoundAcked(KEY)) = "An event on " + called(KEY) + ", which no open run holds, is acked." .
   eq say(routingUnknownRunDeadLettered(RUN)) = "An event that names a run id no run has is dead-lettered." .
-  eq act('routing-hand-start-closes-human-visit) = "A person starts the second station by hand while the run waits." .
+  eq act('routing-hand-start-closes-human-visit) = "A person starts a node by hand while the run waits for a person." .
   eq act('routing-hand-start-redelivered) = "The start by hand is delivered a second time." .
   eq act('routing-stray-start-refused) = "A start naming another iteration arrives for a node whose visit is open." .
   eq act('routing-walk-start-refused-on-finished-run) = "A start naming an iteration arrives for a finished run." .
@@ -97,6 +70,6 @@ mod ROUTING-OUTSIDE is
   eq act('routing-event-report-finds-no-visit) = "The event a human node declares arrives while no visit waits there." .
   eq act('routing-event-finds-no-open-run) = "An event arrives on a subject that no open run holds." .
   eq act('routing-event-names-unknown-run) = "An event arrives that names a run id no run has." .
-  eq claim("routing:H1") = "no human visit of a run is open beside a visit a start by hand opened." .
+  eq claim("routing:H1") = "a start by hand leaves no human visit of its run open." .
   eq claim("routing:A3") = "an event that names no repo answers only on a run that has no repo." .
 endm

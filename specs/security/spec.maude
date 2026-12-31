@@ -3,6 +3,7 @@
 mod SECURITY is
   including SECURITY-CALLERS .
   including SECURITY-VISIT-TOKENS .
+  including SECURITY-VISIT-TOKENS-RULES .
   including SECURITY-GIT-CREDENTIALS .
   including SECURITY-GATEWAY-TOKENS .
 endm

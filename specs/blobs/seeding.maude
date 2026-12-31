@@ -1,0 +1,158 @@
+*** The fields an item of the bag carries, and how a start and the files of an assembly line seed the bag of a run.
+*** @spec blobs spec.md#An+item,Seeding
+mod BLOBS-SEEDING is
+  including BLOBS-STORING .
+  including FLOOR-BAG .
+
+  sorts ItemRef ItemSource .
+
+  *** what the ref of an item is: a text, the hash of a blob, or a branch of a repository
+  ops ItemRef.text ItemRef.branch : -> ItemRef [ctor] .
+  op blobRef : BlobHash -> ItemRef [ctor] .
+  *** who put an item in the bag: a start or the assembly line; the worlds walk no report, so no visit does
+  ops ItemSource.start ItemSource.line : -> ItemSource [ctor] .
+  *** the line the worlds start, which names the guide as its one file, and the names its runs hold items under
+  op Line.guided : -> Line [ctor] .
+  ops ItemName.styleGuide ItemName.ticket ItemName.checkout : -> ItemName [ctor] .
+
+  *** the assembly line names a file under that item name as that blob hash
+  op lineFile : Line ItemName BlobHash -> Fact [ctor] .
+  *** an item of the bag of a run with its kind, its ref and its by, and the sha an item carries
+  op bagItemIs : Run ItemName ItemKind ItemRef ItemSource -> Fact [ctor] .
+  op bagItemSha : Run ItemName -> Fact [ctor] .
+  *** a start of the line that waits, with the run it would begin, and an item the caller of that start gives
+  op bagStartLeft : Run Line -> Fact [ctor] .
+  op bagStartGives : Run ItemName ItemKind -> Fact [ctor] .
+  *** bookkeeping: the start began the run on the line, and the start was refused naming that file
+  op bagStartBegan : Run Line -> Fact [ctor] .
+  op bagStartRefused : Run ItemName -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars NAME OTHER : ItemName .
+  vars KIND : ItemKind .
+  vars REF : ItemRef .
+  vars SOURCE : ItemSource .
+  vars HASH : BlobHash .
+  vars SOUP : Soup .
+
+  *** the ref an item of that kind is given by the caller of a start, who gives the report as a file
+  op bagCallerRef : ItemKind -> ItemRef .
+  eq bagCallerRef(ItemKind.value) = ItemRef.text .
+  eq bagCallerRef(ItemKind.file) = blobRef(BlobHash.report) .
+  eq bagCallerRef(ItemKind.git) = ItemRef.branch .
+
+  *** the ref is what an item of that kind holds
+  op bagRefFits : ItemKind ItemRef -> Bool .
+  eq bagRefFits(ItemKind.value, ItemRef.text) = true .
+  eq bagRefFits(ItemKind.file, blobRef(HASH)) = true .
+  eq bagRefFits(ItemKind.git, ItemRef.branch) = true .
+  eq bagRefFits(KIND, REF) = false [owise] .
+
+  *** the bag of the run holds the name with its fields
+  op bagDescribes : Run ItemName Soup -> Bool .
+  eq bagDescribes(RUN, NAME, bagItemIs(RUN, NAME, KIND, REF, SOURCE) SOUP) = true .
+  eq bagDescribes(RUN, NAME, SOUP) = false [owise] .
+
+  *** the assembly line names a file the floor holds no blob for
+  op bagLineLacksBlob : Line Soup -> Bool .
+  ceq bagLineLacksBlob(LINE, lineFile(LINE, NAME, HASH) SOUP) = true if not has(blobStored(HASH), SOUP) .
+  eq bagLineLacksBlob(LINE, SOUP) = false [owise] .
+
+  *** what a start puts in the bag: first each item its caller gives, then each file of the line whose name the
+  *** bag does not hold yet
+  op bagSeeds : Run Line Soup -> Soup .
+  eq bagSeeds(RUN, LINE, SOUP) = bagLineSeeds(RUN, LINE, bagCallerSeeds(RUN, SOUP)) [owise] .
+  op bagCallerSeeds : Run Soup -> Soup .
+  eq bagCallerSeeds(RUN, bagStartGives(RUN, NAME, KIND) SOUP) =
+    bagStartGives(RUN, NAME, KIND) startItem(RUN, NAME) bagItemIs(RUN, NAME, KIND, bagCallerRef(KIND), ItemSource.start)
+    (if KIND == ItemKind.git then bagItemSha(RUN, NAME) else none fi) bagCallerSeeds(RUN, SOUP) .
+  eq bagCallerSeeds(RUN, SOUP) = SOUP [owise] .
+  op bagLineSeeds : Run Line Soup -> Soup .
+  ceq bagLineSeeds(RUN, LINE, lineFile(LINE, NAME, HASH) SOUP) =
+    lineFile(LINE, NAME, HASH) startItem(RUN, NAME)
+    bagItemIs(RUN, NAME, ItemKind.file, blobRef(HASH), ItemSource.line) bagLineSeeds(RUN, LINE, SOUP)
+    if not bagHas(RUN, NAME, SOUP) .
+  eq bagLineSeeds(RUN, LINE, SOUP) = SOUP [owise] .
+
+  *** @stmt I1 @8573917a each item of the bag has a name, a kind, a ref and a by
+  ceq holds("blobs:I1", startItem(RUN, NAME) SOUP) = false if not bagDescribes(RUN, NAME, SOUP) .
+  eq holds("blobs:I1", SOUP) = true [owise] .
+
+  *** @stmt I2 @008f4596 the ref of a value is its text, of a file the hash of its blob, of a git item its branch
+  ceq holds("blobs:I2", bagItemIs(RUN, NAME, KIND, REF, SOURCE) SOUP) = false if not bagRefFits(KIND, REF) .
+  eq holds("blobs:I2", SOUP) = true [owise] .
+
+  *** @stmt I3 @792fcf7e a git item also carries a sha, and no item of another kind carries one
+  ceq holds("blobs:I3", bagItemIs(RUN, NAME, KIND, REF, SOURCE) SOUP) = false
+    if (KIND == ItemKind.git) =/= has(bagItemSha(RUN, NAME), SOUP) .
+  eq holds("blobs:I3", SOUP) = true [owise] .
+
+  *** @stmt I4 @de6dae7a the by of an item is start for an item a start gave and line for a file of the line
+  ceq holds("blobs:I4", bagItemIs(RUN, NAME, KIND, REF, ItemSource.start) SOUP) = false
+    if not has(bagStartGives(RUN, NAME, KIND), SOUP) .
+  ceq holds("blobs:I4", bagStartBegan(RUN, LINE) bagItemIs(RUN, NAME, KIND, REF, ItemSource.line) SOUP) = false
+    if blobRef(HASH) := REF /\ not has(lineFile(LINE, NAME, HASH), SOUP) .
+  eq holds("blobs:I4", SOUP) = true [owise] .
+
+  *** @stmt I5 @d12f40fc GET /assembly-runs/{id} answers the bag of the run, which holds its items by name
+  op blobsBagSaid : -> Sayings .
+  eq blobsBagSaid = answers("blobs:I5", "GET /assembly-runs/{id}", "bag", "the items of the run by name") .
+
+  *** @stmt S1 @8f2f85d4 a start gives one item for each argument, and each becomes an item of the bag under its name
+  crl [blobs-start-seeds-bag] : { bagStartLeft(RUN, LINE) SOUP } =>
+    { bagStartBegan(RUN, LINE) bagSeeds(RUN, LINE, SOUP) }
+    if not bagLineLacksBlob(LINE, SOUP) .
+  ceq holds("blobs:S1", bagStartBegan(RUN, LINE) bagStartGives(RUN, NAME, KIND) SOUP) = false
+    if not has(bagItemIs(RUN, NAME, KIND, bagCallerRef(KIND), ItemSource.start), SOUP) or
+      not bagHas(RUN, NAME, SOUP) .
+  eq holds("blobs:S1", SOUP) = true [owise] .
+
+  *** @stmt S2 @726d5729 each file of the line is seeded into the bag of every run at its start, as a file item by line
+  ceq holds("blobs:S2", bagStartBegan(RUN, LINE) lineFile(LINE, NAME, HASH) SOUP) = false
+    if not bagHas(RUN, NAME, SOUP) .
+  ceq holds("blobs:S2", bagItemIs(RUN, NAME, KIND, REF, ItemSource.line) SOUP) = false if KIND =/= ItemKind.file .
+  eq holds("blobs:S2", SOUP) = true [owise] .
+
+  *** @stmt S3 @4606e5c0 a start item the caller gave under the name of a file of the line wins
+  eq holds("blobs:S3", bagStartGives(RUN, NAME, KIND) bagItemIs(RUN, NAME, ItemKind.file, REF, ItemSource.line) SOUP) =
+    false .
+  eq holds("blobs:S3", SOUP) = true [owise] .
+
+  *** @stmt S4 @7d8bf166 a start is refused when the line names a file the floor holds no blob for, naming the file
+  crl [blobs-start-is-refused-for-missing-blob] : { bagStartLeft(RUN, LINE) lineFile(LINE, NAME, HASH) SOUP } =>
+    { lineFile(LINE, NAME, HASH) bagStartRefused(RUN, NAME) SOUP }
+    if not has(blobStored(HASH), SOUP) .
+  ceq holds("blobs:S4", bagStartBegan(RUN, LINE) lineFile(LINE, NAME, HASH) SOUP) = false
+    if not has(blobStored(HASH), SOUP) .
+  eq holds("blobs:S4", bagStartRefused(RUN, NAME) startItem(RUN, OTHER) SOUP) = false .
+  eq holds("blobs:S4", SOUP) = true [owise] .
+
+  eq called(Line.guided) = "the guided line" .
+  eq called(ItemName.styleGuide) = "the style guide" .
+  eq called(ItemName.ticket) = "the ticket" .
+  eq called(ItemName.checkout) = "the checkout" .
+  op bagSourceCalled : ItemSource -> String .
+  eq bagSourceCalled(ItemSource.start) = "a start" .
+  eq bagSourceCalled(ItemSource.line) = "the assembly line" .
+  eq say(lineFile(LINE, NAME, HASH)) = "The line names " + called(NAME) + " as a file, " + called(HASH) + "." .
+  eq say(bagItemIs(RUN, NAME, KIND, REF, SOURCE)) = "The bag of " + called(RUN) + " holds " + called(NAME) +
+    " as " + described(KIND) + " put there by " + bagSourceCalled(SOURCE) + "." .
+  eq say(bagItemSha(RUN, NAME)) = "" .
+  eq say(bagStartLeft(RUN, LINE)) = "" .
+  eq say(bagStartGives(RUN, NAME, KIND)) =
+    "The caller of the start of " + called(RUN) + " gives " + called(NAME) + " as " + described(KIND) + "." .
+  eq say(bagStartBegan(RUN, LINE)) = "The start begins " + called(RUN) + " on " + called(LINE) + "." .
+  eq say(bagStartRefused(RUN, NAME)) = "The start of " + called(RUN) + " is refused, naming " + called(NAME) + "." .
+  eq act('blobs-start-seeds-bag) = "A start seeds the bag of its run." .
+  eq act('blobs-start-is-refused-for-missing-blob) = "A start is refused for a file the floor holds no blob for." .
+  eq claim("blobs:I1") = "every item of the bag has its kind, its ref and its by." .
+  eq claim("blobs:I2") = "the ref of every item is what its kind holds." .
+  eq claim("blobs:I3") = "an item carries a sha exactly when it is a git item." .
+  eq claim("blobs:I4") = "an item by a start was given by the start, and an item by the line is a file of the line." .
+  eq claim("blobs:S1") = "every item the caller of a start gave is in the bag of the run it began." .
+  eq claim("blobs:S2") = "the bag of every run holds each file of its line, and what the line put there is a file." .
+  eq claim("blobs:S3") = "no file of the line is seeded over an item the caller gave under its name." .
+  eq claim("blobs:S4") = "no start begins on a line with a file the floor holds no blob for, and a refused start " +
+    "puts nothing in the bag." .
+endm

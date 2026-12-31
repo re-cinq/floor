@@ -1,0 +1,91 @@
+*** Cluster tokens: what one reaches, how a new one is minted, and when the token it replaces stops working.
+*** @spec distribution spec.md#Cluster+tokens
+mod DISTRIBUTION-TOKENS is
+  including DISTRIBUTION-CLUSTERS .
+
+  *** what a mint says of the token it replaces: nothing, or revokePrevious
+  sort TokenMint .
+  ops TokenMint.keepPrevious TokenMint.revokePrevious : -> TokenMint [ctor] .
+  *** bookkeeping: a mint a caller may still ask for, and a minted token the cluster's agent has not used yet
+  op tokenMintAsked : Cluster TokenMint -> Fact [ctor] .
+  op tokenUnused : Cluster Nat -> Fact [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars SEEN : Seen .
+  vars MINT : TokenMint .
+  vars COUNT OTHER THIRD LIMIT NEWEST : Nat .
+  vars SOUP : Soup .
+
+  *** the number of the newest token of a cluster that works, 0 for a cluster on the service token
+  op tokenNewest : Cluster Soup -> Nat .
+  eq tokenNewest(CLUSTER, clusterToken(CLUSTER, COUNT) SOUP) = max(COUNT, tokenNewest(CLUSTER, SOUP)) .
+  eq tokenNewest(CLUSTER, SOUP) = 0 [owise] .
+  *** every token of the cluster below that number stops working, and no token of it waits for its first use
+  op tokensStopped : Cluster Nat Soup -> Soup .
+  eq tokensStopped(CLUSTER, LIMIT, tokenUnused(CLUSTER, COUNT) SOUP) = tokensStopped(CLUSTER, LIMIT, SOUP) .
+  ceq tokensStopped(CLUSTER, LIMIT, clusterToken(CLUSTER, COUNT) SOUP) = tokensStopped(CLUSTER, LIMIT, SOUP)
+    if COUNT < LIMIT .
+  eq tokensStopped(CLUSTER, LIMIT, SOUP) = SOUP [owise] .
+  eq clusterRemoved(CLUSTER, tokenUnused(CLUSTER, COUNT) SOUP) = clusterRemoved(CLUSTER, SOUP) .
+
+  *** @stmt T1 @491013df a cluster token is one cluster's, and it reaches only the routes the cluster agent calls
+  *** @stmt T2 @b41da9a7 the three repository secret routes of a cluster take its own token for its own id
+  op distributionReachSaid : -> Sayings .
+  eq distributionReachSaid =
+    answersTo("distribution:T1", "a cluster token", "POST /clusters", "access", "closed") ;;
+    answersTo("distribution:T1", "a cluster token", "GET /clusters", "access", "closed") ;;
+    answersTo("distribution:T1", "a cluster token", "PUT /clusters/{id}/paused", "access", "closed") ;;
+    answersTo("distribution:T1", "a cluster token", "POST /clusters/{id}/token", "access", "closed") ;;
+    answersTo("distribution:T1", "a cluster token", "DELETE /clusters/{id}", "access", "closed") ;;
+    answersTo("distribution:T2", "a cluster token", "PUT /clusters/{id}/repository-secrets", "access",
+      "its own id") ;;
+    answersTo("distribution:T2", "a cluster token", "GET /clusters/{id}/repository-secret-changes", "access",
+      "its own id") ;;
+    answersTo("distribution:T2", "a cluster token",
+      "POST /clusters/{id}/repository-secret-changes/{changeId}/settled", "access", "its own id") .
+
+  *** @stmt T3 @9d9518d3 POST /clusters/{id}/token mints a new token for the cluster and answers it once
+  rl [distribution-token-is-minted] : { tokenMintAsked(CLUSTER, MINT) cluster(CLUSTER, SEEN) SOUP } =>
+    { cluster(CLUSTER, SEEN) tokenMinted(CLUSTER, MINT, tokenNewest(CLUSTER, SOUP), SOUP) } .
+
+  *** @stmt T4 @548d0cc7 the token a new one replaces keeps working until the new token is first used
+  op tokenMinted : Cluster TokenMint Nat Soup -> Soup .
+  eq tokenMinted(CLUSTER, TokenMint.keepPrevious, NEWEST, SOUP) =
+    clusterToken(CLUSTER, s NEWEST) tokenUnused(CLUSTER, s NEWEST) tokensStopped(CLUSTER, NEWEST, SOUP) .
+  rl [distribution-new-token-is-first-used] : { tokenUnused(CLUSTER, COUNT) SOUP } =>
+    { tokensStopped(CLUSTER, COUNT, SOUP) } .
+  ceq holds("distribution:T4", clusterToken(CLUSTER, COUNT) clusterToken(CLUSTER, OTHER) SOUP) = false
+    if not has(tokenUnused(CLUSTER, max(COUNT, OTHER)), SOUP) .
+  eq holds("distribution:T4",
+    clusterToken(CLUSTER, COUNT) clusterToken(CLUSTER, OTHER) clusterToken(CLUSTER, THIRD) SOUP) = false .
+  eq holds("distribution:T4", SOUP) = true [owise] .
+
+  *** @stmt T5 @31a335e1 a mint with revokePrevious stops the old token at once
+  eq tokenMinted(CLUSTER, TokenMint.revokePrevious, NEWEST, SOUP) =
+    clusterToken(CLUSTER, s NEWEST) tokenUnused(CLUSTER, s NEWEST) tokensStopped(CLUSTER, s NEWEST, SOUP) .
+  eq scenario("distribution:T5") =
+    tokenMinted(Cluster.internal, TokenMint.revokePrevious, 1, clusterToken(Cluster.internal, 1)) ==
+    clusterToken(Cluster.internal, 2) tokenUnused(Cluster.internal, 2) .
+
+  *** @stmt T6 @980b5f38 a cluster on the service token gets its first own token this way, limited to the tags it holds
+  *** @stmt T7 @dd672a74 POST /clusters/{id}/token answers 404 for an id the floor does not know
+  eq scenario("distribution:T6") =
+    tokenMinted(Cluster.satellite, TokenMint.keepPrevious, tokenNewest(Cluster.satellite, none), none) ==
+    clusterToken(Cluster.satellite, 1) tokenUnused(Cluster.satellite, 1) .
+  op distributionTokensSaid : -> Sayings .
+  eq distributionTokensSaid = distributionReachSaid ;;
+    answers("distribution:T3", "POST /clusters/{id}/token", "answers", "the new token, once") ;;
+    answers("distribution:T6", "POST /clusters/{id}/token", "tags of the first token of a cluster on the service token",
+      "the tags the cluster holds") ;;
+    answers("distribution:T7", "POST /clusters/{id}/token", "status for an unknown id", "404") .
+
+  eq say(tokenMintAsked(CLUSTER, MINT)) = "" .
+  eq say(tokenUnused(CLUSTER, COUNT)) =
+    "The agent of " + called(CLUSTER) + " has not used token " + string(COUNT, 10) + " yet." .
+  eq unsay(clusterToken(CLUSTER, COUNT), SOUP) =
+    "Token " + string(COUNT, 10) + " of " + called(CLUSTER) + " stops working." .
+  eq act('distribution-token-is-minted) = "A service mints a new token for a cluster." .
+  eq act('distribution-new-token-is-first-used) = "The agent of the cluster uses its new token for the first time." .
+  eq claim("distribution:T4") =
+    "a cluster has two tokens that work only while its agent has not used the newer one, and never three." .
+endm

@@ -1,0 +1,73 @@
+*** Presence of clusters: how a cluster registers, when it is live, what the floor answers about clusters and claims.
+*** @spec presence spec.md#Registering,Live,What
+mod PRESENCE-CLUSTERS is
+  including FLOOR-PRESENCE .
+  including SERVICE .
+  including CLOCK .
+
+  *** bookkeeping: a cluster nobody created yet, a cluster whose agent is an older one that sends its tags alone
+  op clusterToCreate : Cluster -> Fact [ctor] .
+  op olderAgent : Cluster -> Fact [ctor] .
+  *** who last claimed the tag kind:agent
+  op agentTagClaimedBy : Cluster -> Fact [ctor] .
+
+  vars CLUSTER OTHER : Cluster .
+  vars SEEN : Seen .
+  vars MINUTE TIME : Nat .
+  vars SOUP : Soup .
+
+  *** @stmt R1 @382c45f4 a created cluster has no last-seen time until its agent first registers
+  rl [cluster-is-created] : { clusterToCreate(CLUSTER) SOUP } => { cluster(CLUSTER, Seen.never) SOUP } .
+
+  *** @stmt R2 @939a4e76 a cluster agent registers on start and every minute after, which sets the last-seen time
+  crl [cluster-agent-registers] : { cluster(CLUSTER, SEEN) now(TIME) SOUP } =>
+    { cluster(CLUSTER, seenAt(TIME)) now(TIME) SOUP }
+    if SEEN =/= seenAt(TIME) .
+
+  *** @stmt L1 @7ed70944 a cluster is live while it was seen within the last five minutes
+  op presenceLive : Cluster Soup -> Bool .
+  ceq presenceLive(CLUSTER, cluster(CLUSTER, seenAt(MINUTE)) now(TIME) SOUP) = true if TIME <= MINUTE + 5 .
+  eq presenceLive(CLUSTER, SOUP) = false [owise] .
+  eq scenario("presence:L1") = presenceLive(Cluster.internal, cluster(Cluster.internal, seenAt(1)) now(3))
+    and not presenceLive(Cluster.internal, cluster(Cluster.internal, seenAt(1)) now(8)) .
+
+  *** @stmt V1 @81b195fe GET /version lists every live cluster and no cluster that is offline or was never seen
+  *** @stmt V2 @c7d28fec for a live cluster GET /version answers the build its agent registered
+  *** @stmt V3 @4e1baa1b for a live cluster whose older agent sent its tags alone GET /version answers null as build
+  op versionSaid : Cluster Soup -> Sayings .
+  ceq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "yes") ;;
+    answers("presence:V3", "GET /version", "build of " + called(CLUSTER), "null")
+    if presenceLive(CLUSTER, SOUP) /\ has(olderAgent(CLUSTER), SOUP) .
+  ceq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "yes") ;;
+    answers("presence:V2", "GET /version", "build of " + called(CLUSTER), "the build its agent registered")
+    if presenceLive(CLUSTER, SOUP) .
+  eq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "no") [owise] .
+
+  *** @stmt K1 @0d45d77a every valid claim records who last claimed its tag, a claim that claims nothing too
+  crl [presence-worker-claims-by-tag] : { cluster(CLUSTER, SEEN) SOUP } =>
+    { agentTagClaimedBy(CLUSTER) cluster(CLUSTER, SEEN) presenceForget(SOUP) }
+    if not has(agentTagClaimedBy(CLUSTER), SOUP) .
+  op presenceForget : Soup -> Soup .
+  eq presenceForget(agentTagClaimedBy(CLUSTER) SOUP) = presenceForget(SOUP) .
+  eq presenceForget(SOUP) = SOUP [owise] .
+  eq holds("presence:K1", agentTagClaimedBy(CLUSTER) agentTagClaimedBy(OTHER) SOUP) = false .
+  eq holds("presence:K1", SOUP) = true [owise] .
+
+  *** @stmt K2 @2b0764d4 GET /workers answers the service token with the last claim each tag saw
+  op workersSaid : Soup -> Sayings .
+  eq workersSaid(agentTagClaimedBy(CLUSTER) SOUP) =
+    answersTo("presence:K2", "the service token", "GET /workers", "claimedBy of kind:agent", called(CLUSTER)) .
+  eq workersSaid(SOUP) = nothingSaid [owise] .
+
+  op presenceSaid : Soup -> Sayings .
+  eq presenceSaid(SOUP) =
+    versionSaid(Cluster.internal, SOUP) ;; versionSaid(Cluster.satellite, SOUP) ;; workersSaid(SOUP) .
+
+  eq say(clusterToCreate(CLUSTER)) = "" .
+  eq say(olderAgent(CLUSTER)) = "The agent of " + called(CLUSTER) + " is an older one that sends its tags alone." .
+  eq say(agentTagClaimedBy(CLUSTER)) = "The tag kind:agent was last claimed by " + called(CLUSTER) + "." .
+  eq act('cluster-is-created) = "A cluster is created." .
+  eq act('cluster-agent-registers) = "The cluster's agent registers." .
+  eq act('presence-worker-claims-by-tag) = "A cluster agent claims by the tag kind:agent." .
+  eq claim("presence:K1") = "a tag keeps one last claim." .
+endm

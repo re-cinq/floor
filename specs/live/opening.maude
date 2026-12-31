@@ -1,0 +1,113 @@
+*** Opening the live feed of a run: who is let in, who is closed with which code, and how many may watch one run.
+*** @spec live spec.md#Opening+the+feed
+mod LIVE-OPENING is
+  including RUNS .
+
+  sorts Viewer LiveCaller LiveTarget LiveAfter LiveStanding .
+
+  *** Viewer is whoever holds one connection to the feed of a run: two any world may use
+  ops Viewer.one Viewer.two : -> Viewer [ctor] .
+  *** what a caller presents when it asks for the upgrade: the service token, a visit token, or nothing
+  ops LiveCaller.service LiveCaller.visitToken LiveCaller.nobody : -> LiveCaller [ctor] .
+  *** the run the id of the request names, or no run at all
+  op watchedRun : Run -> LiveTarget [ctor] .
+  op LiveTarget.unknown : -> LiveTarget [ctor] .
+  *** the `after` of the request: the number of the last entry the viewer saw, 0 when it is absent, or something
+  *** that is not a whole number
+  op afterEntry : Nat -> LiveAfter [ctor] .
+  op LiveAfter.notWhole : -> LiveAfter [ctor] .
+  *** how a connection stands: in the replay, past it, closed by the floor with a code, or cut with no code
+  ops LiveStanding.replaying LiveStanding.following LiveStanding.dropped : -> LiveStanding [ctor] .
+  op closedWith : Nat -> LiveStanding [ctor] .
+
+  *** bookkeeping: a connection somebody may still ask for
+  op liveDial : Viewer LiveCaller LiveTarget LiveAfter -> Fact [ctor] .
+  *** the connection of a viewer to the feed of a run: the number of the last entry it was sent, how it stands
+  op liveSocket : Viewer Run Nat LiveStanding -> Fact [ctor] .
+  *** a caller whose upgrade was taken up and then closed with that code
+  op liveRefused : Viewer Nat -> Fact [ctor] .
+
+  vars VIEWER : Viewer .
+  vars CALLER : LiveCaller .
+  vars TARGET : LiveTarget .
+  vars AFTER : LiveAfter .
+  vars STANDING LATER : LiveStanding .
+  vars RUN OTHER : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars CURSOR CODE : Nat .
+  vars SOUP : Soup .
+
+  *** the connection is one the floor still sends on
+  op liveOpen : LiveStanding -> Bool .
+  eq liveOpen(LiveStanding.replaying) = true .
+  eq liveOpen(LiveStanding.following) = true .
+  eq liveOpen(STANDING) = false [owise] .
+
+  *** how many viewers the run has
+  op liveViewers : Run Soup -> Nat .
+  ceq liveViewers(RUN, liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) = s liveViewers(RUN, SOUP)
+    if liveOpen(STANDING) .
+  eq liveViewers(RUN, SOUP) = 0 [owise] .
+
+  *** the most viewers a run has at once: 16, unless a check walks a smaller world
+  op liveViewerLimit : -> Nat .
+  eq liveViewerLimit = 16 [owise] .
+
+  *** @stmt O1 @b9998a0a the live route is a WebSocket on which one connection follows one run
+  crl [live-viewer-connects] :
+    { liveDial(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) run(RUN, LINE, STATE) SOUP } =>
+    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) run(RUN, LINE, STATE) SOUP }
+    if liveViewers(RUN, SOUP) < liveViewerLimit .
+  eq holds("live:O1", liveSocket(VIEWER, RUN, CURSOR, STANDING) liveSocket(VIEWER, OTHER, CODE, LATER) SOUP) =
+    false .
+  eq holds("live:O1", SOUP) = true [owise] .
+
+  *** @stmt O2 @051572b8 the upgrade of every caller is taken up, and a refusal is a close code, never a status
+  *** @stmt O3 @3796aa36 a caller with no service token is closed with 4401, a visit token too
+  op liveOpeningSaid : -> Sayings .
+  eq liveOpeningSaid =
+    answers("live:O2", "GET /assembly-runs/{id}/live", "status", "the upgrade is taken up") ;;
+    answersTo("live:O3", "nobody", "GET /assembly-runs/{id}/live", "close code", "4401") ;;
+    answersTo("live:O3", "a visit token", "GET /assembly-runs/{id}/live", "close code", "4401") .
+  crl [live-caller-without-service-token-is-closed] : { liveDial(VIEWER, CALLER, TARGET, AFTER) SOUP } =>
+    { liveRefused(VIEWER, 4401) SOUP }
+    if CALLER =/= LiveCaller.service .
+
+  *** @stmt O4 @91bcc950 no run under the id is closed with 4404, an after that is no whole number with 4400
+  rl [live-unknown-run-is-closed] :
+    { liveDial(VIEWER, LiveCaller.service, LiveTarget.unknown, AFTER) SOUP } => { liveRefused(VIEWER, 4404) SOUP } .
+  rl [live-after-not-whole-is-closed] :
+    { liveDial(VIEWER, LiveCaller.service, watchedRun(RUN), LiveAfter.notWhole) SOUP } =>
+    { liveRefused(VIEWER, 4400) SOUP } .
+
+  *** @stmt O5 @4e5883ac a run has at most 16 viewers at once, and one more is closed with 4429
+  crl [live-viewer-is-one-too-many] :
+    { liveDial(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) run(RUN, LINE, STATE) SOUP } =>
+    { liveRefused(VIEWER, 4429) run(RUN, LINE, STATE) SOUP }
+    if liveViewers(RUN, SOUP) >= liveViewerLimit .
+  ceq holds("live:O5", run(RUN, LINE, STATE) SOUP) = false if liveViewers(RUN, SOUP) > liveViewerLimit .
+  eq holds("live:O5", SOUP) = true [owise] .
+
+  op viewerCalled : Viewer -> String .
+  eq viewerCalled(Viewer.one) = "viewer one" .
+  eq viewerCalled(Viewer.two) = "viewer two" .
+  op liveStandingSays : LiveStanding -> String .
+  eq liveStandingSays(LiveStanding.replaying) = "is in the replay" .
+  eq liveStandingSays(LiveStanding.following) = "was told caught_up and follows the run" .
+  eq liveStandingSays(LiveStanding.dropped) = "was dropped with no close code" .
+  eq liveStandingSays(closedWith(CODE)) = "was closed with " + string(CODE, 10) .
+  eq say(liveDial(VIEWER, CALLER, TARGET, AFTER)) = "" .
+  eq say(liveSocket(VIEWER, RUN, CURSOR, STANDING)) = "The connection of " + viewerCalled(VIEWER) +
+    " to the feed of the " + called(RUN) + " " + liveStandingSays(STANDING) + ", after entry " +
+    string(CURSOR, 10) + "." .
+  eq say(liveRefused(VIEWER, CODE)) =
+    "The floor takes up the upgrade of " + viewerCalled(VIEWER) + " and closes it with " + string(CODE, 10) + "." .
+  eq act('live-viewer-connects) = "A viewer with the service token opens the feed of a run." .
+  eq act('live-caller-without-service-token-is-closed) = "A caller with no service token asks for the feed." .
+  eq act('live-unknown-run-is-closed) = "A viewer asks for the feed of a run that does not exist." .
+  eq act('live-after-not-whole-is-closed) = "A viewer asks for the feed with an after that is no whole number." .
+  eq act('live-viewer-is-one-too-many) = "A viewer asks for the feed of a run that has all its viewers." .
+  eq claim("live:O1") = "a connection follows one run and stands one way." .
+  eq claim("live:O5") = "a run has no more viewers than it may." .
+endm

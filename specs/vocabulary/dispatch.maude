@@ -1,0 +1,53 @@
+*** The words the specs of Floor share about the work on a dispatch: who holds it, the Agent made for a visit, what
+*** the catalog of a cluster answers for a model, and a station that requires a result. It names things and states
+*** nothing.
+fmod FLOOR-DISPATCH is
+  protecting FLOOR-PRESENCE .
+
+  sorts DispatchWorker AgentModel CatalogAnswer .
+
+  *** DispatchWorker is a worker that pulls from the queue: a spec declares the workers it speaks of
+  *** the model an agent names, and the fallback it may name
+  ops AgentModel.named AgentModel.fallback : -> AgentModel [ctor] .
+  *** what the catalog of a cluster answers for a model: it lists it, it does not, or it cannot tell
+  ops CatalogAnswer.listed CatalogAnswer.notListed CatalogAnswer.unverified : -> CatalogAnswer [ctor] .
+
+  *** the worker that holds the dispatch of a visit
+  op dispatchClaim : Visit DispatchWorker -> Fact [ctor] .
+  *** the Agent resource a cluster agent created for a visit
+  op agentResource : Visit -> Fact [ctor] .
+  *** what the catalog of a live cluster that covers the dispatch's tags answers for a model of the agent
+  op catalogAnswer : Cluster AgentModel CatalogAnswer -> Fact [ctor] .
+  *** a station with result_required: true
+  op resultRequired : Station -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STATION : Station .
+  vars WORKER : DispatchWorker .
+  vars CLUSTER : Cluster .
+  vars MODEL : AgentModel .
+  vars ANSWER : CatalogAnswer .
+  vars SOUP : Soup .
+
+  *** the agent names a fallback model: some catalog answers for it
+  op fallbackNamed : Soup -> Bool .
+  eq fallbackNamed(catalogAnswer(CLUSTER, AgentModel.fallback, ANSWER) SOUP) = true .
+  eq fallbackNamed(SOUP) = false [owise] .
+
+  op workerCalled : DispatchWorker -> String .
+  eq workerCalled(WORKER) = "a worker" [owise] .
+  op modelCalled : AgentModel -> String .
+  eq modelCalled(AgentModel.named) = "the model the agent names" .
+  eq modelCalled(AgentModel.fallback) = "the agent's fallback model" .
+  op catalogDescribed : CatalogAnswer -> String .
+  eq catalogDescribed(CatalogAnswer.listed) = "lists" .
+  eq catalogDescribed(CatalogAnswer.notListed) = "does not list" .
+  eq catalogDescribed(CatalogAnswer.unverified) = "cannot verify" .
+
+  eq say(dispatchClaim(VISIT, WORKER)) =
+    "The dispatch of " + visitCalled(VISIT) + " is held by " + workerCalled(WORKER) + "." .
+  eq say(agentResource(VISIT)) = "An Agent resource exists for " + visitCalled(VISIT) + "." .
+  eq say(catalogAnswer(CLUSTER, MODEL, ANSWER)) =
+    "The catalog of " + called(CLUSTER) + " " + catalogDescribed(ANSWER) + " " + modelCalled(MODEL) + "." .
+  eq say(resultRequired(STATION)) = "" .
+endfm

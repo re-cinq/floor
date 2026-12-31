@@ -1,0 +1,55 @@
+*** Routing, what comes from outside: the starts and the events that may arrive for a run.
+*** @spec routing spec.md#Starts,Answering
+mod ROUTING-OUTSIDE-RULES is
+  including ROUTING-OUTSIDE .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars OUTCOME : Outcome .
+  vars STATION : Station .
+  vars ROUND : Nat .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  crl [routing-hand-start-closes-human-visit] : { routingHandLeft(STATION) visit(CALL, VisitState.open) SOUP } =>
+    { routingHandArrives(CALL, STATION, visit(CALL, VisitState.open) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.human /\ working(runOf(CALL), SOUP) .
+
+  *** @stmt H2 @0aeb4c33 a redelivered start by hand finds the visit it opened and opens nothing
+  crl [routing-hand-start-redelivered] : { openedByHand(CALL) visit(CALL, VisitState.open) SOUP } =>
+    { openedByHand(CALL) visit(CALL, VisitState.open) routingHandRedelivered(CALL) SOUP }
+    if not has(routingHandRedelivered(CALL), SOUP) .
+
+  *** @stmt H3 @7c336e3c a start naming an iteration, for a node with another one open, is refused and dead-lettered
+  *** @stmt H4 @8b9a1b18 the refusal does not fail the run, which keeps its open visit
+  crl [routing-stray-start-refused] :
+    { routingExtraLeft visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
+    { routingVisitAlreadyOpen(stationRun(RUN, STATION, s ROUND))
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP }
+    if working(RUN, SOUP) .
+
+  *** @stmt H5 @3017ffe7 a start that names an iteration is refused on a finished run
+  rl [routing-walk-start-refused-on-finished-run] : { routingExtraLeft run(RUN, LINE, settled(OUTCOME)) SOUP } =>
+    { routingRefusedOnFinished(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } .
+
+  *** @stmt A1 @e2e55113 an event a human node declares writes the declared outcome as the report on its open visit
+  *** @stmt A2 @1bd68201 an event names its run by id, or by a subject and repo that find the open run holding it
+  crl [routing-event-answers-for-person] : { runAbout(RUN, SubjectKey.one) visit(CALL, VisitState.open) SOUP } =>
+    { routingAnswered(CALL)
+      reported(CALL, VisitState.succeeded, runAbout(RUN, SubjectKey.one) visit(CALL, VisitState.open) SOUP) }
+    if runOf(CALL) == RUN /\ kindOf(stationOf(CALL)) == StationKind.human /\ working(RUN, SOUP) /\
+       repoOfRun(RUN, SOUP) == FloorRepo.none .
+
+  *** @stmt A4 @5f5cabf6 a report from an event that finds no open visit at its node changes nothing
+  crl [routing-event-report-finds-no-visit] : { routingExtraLeft run(RUN, LINE, RunState.open) SOUP } =>
+    { routingReportFoundNoVisit(RUN) run(RUN, LINE, RunState.open) SOUP }
+    if not standsAt(RUN, Station.reviewer, SOUP) .
+
+  *** @stmt A5 @bb842d54 an event whose subject finds no open run is acked and changes nothing
+  crl [routing-event-finds-no-open-run] : { routingExtraLeft SOUP } => { routingUnfoundAcked(SubjectKey.one) SOUP }
+    if not openOnIn(SubjectKey.one, FloorRepo.none, SOUP) .
+
+  *** @stmt A6 @bd815b54 an event whose run id finds no run is dead-lettered
+  rl [routing-event-names-unknown-run] : { routingExtraLeft idleRun(RUN) SOUP } =>
+    { routingUnknownRunDeadLettered(RUN) idleRun(RUN) SOUP } .
+endm

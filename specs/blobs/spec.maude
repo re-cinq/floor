@@ -1,0 +1,6 @@
+*** Blobs and the bag: how a blob is stored and read, what an item of the bag carries and how a start seeds a bag.
+*** @spec blobs spec.md
+mod BLOBS is
+  including BLOBS-STORING .
+  including BLOBS-SEEDING .
+endm

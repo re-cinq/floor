@@ -8,3 +8,6 @@ BREAKS station-contract:P1
 HOLE station-contract:P1
 HOLE sweep:R4
 HOLE sweep:S1
+BREAKS routing:H1
+BREAKS starting:D3
+BREAKS starting:P1

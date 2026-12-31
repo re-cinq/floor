@@ -1,4 +1,4 @@
-*** The whole events spec: posting, reports posted as events, the loop, and the retention of a run's events.
+*** The whole events spec: posting, reports posted as events, the loop, retention and the known limits.
 *** @spec events spec.md
 mod EVENTS is
   including EVENTS-POSTING .
@@ -7,6 +7,7 @@ mod EVENTS is
   including EVENTS-LOOP .
   including EVENTS-LOOP-WORDS .
   including EVENTS-RETENTION .
+  including EVENTS-LIMITS .
 
   vars SOUP : Soup .
 

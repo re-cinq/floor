@@ -3,9 +3,8 @@
 mod DISPATCH-CLAIMING is
   including DISPATCH-QUEUE .
 
-  *** a worker that pulls from the queue, and the worker that holds the dispatch of a visit
+  *** a worker that pulls from the queue
   op dispatchWorker : DispatchWorker -> Fact [ctor] .
-  op dispatchClaim : Visit DispatchWorker -> Fact [ctor] .
   *** bookkeeping: a claim more than five minutes old, the launches of a visit that failed, a worker told to stop
   op staleClaim : Visit -> Fact [ctor] .
   op failedLaunches : Visit Nat -> Fact [ctor] .
@@ -98,8 +97,6 @@ mod DISPATCH-CLAIMING is
     if WORKER =/= DispatchWorker.service .
 
   eq say(dispatchWorker(WORKER)) = "" .
-  eq say(dispatchClaim(VISIT, WORKER)) =
-    "The dispatch of " + visitCalled(VISIT) + " is held by " + workerCalled(WORKER) + "." .
   eq say(staleClaim(VISIT)) = "The claim on the dispatch of " + visitCalled(VISIT) + " is five minutes old." .
   eq say(failedLaunches(VISIT, COUNT)) =
     string(COUNT, 10) + " launches of " + visitCalled(VISIT) + " have failed." .

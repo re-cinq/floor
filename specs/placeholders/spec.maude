@@ -1,0 +1,7 @@
+*** The placeholders spec as a whole: start templates, when a prompt is filled and what each name is replaced with.
+*** @spec placeholders spec.md
+mod PLACEHOLDERS is
+  including PLACEHOLDERS-TEMPLATES .
+  including PLACEHOLDERS-FILLING .
+  including PLACEHOLDERS-REPLACING .
+endm

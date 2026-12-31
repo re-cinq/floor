@@ -13,6 +13,7 @@ mod ASSEMBLY-LINES-REPOSITORIES is
   vars VERSION : LineVersion .
   vars REPO : FloorRepo .
   vars ASK : LineStartAsk .
+  vars DOOR : StartDoor .
   vars SOUP : Soup .
 
   *** what the model checker sees of a state: a scope that can be used, a run that a start of the line began,
@@ -22,7 +23,7 @@ mod ASSEMBLY-LINES-REPOSITORIES is
   op lineBegun : Run -> Prop [ctor] .
   eq { SOUP } |= lineBegun(RUN) = lineHasBegun(RUN, SOUP) .
   op lineHasBegun : Run Soup -> Bool .
-  eq lineHasBegun(RUN, lineRunBegan(RUN, ASK) SOUP) = true .
+  eq lineHasBegun(RUN, startBegan(RUN, DOOR, ASK) SOUP) = true .
   eq lineHasBegun(RUN, SOUP) = false [owise] .
   op Prop.lineListensToEvents : -> Prop [ctor] .
   eq { SOUP } |= Prop.lineListensToEvents = lineStartsOnEvent(SOUP) .
@@ -56,18 +57,18 @@ mod ASSEMBLY-LINES-REPOSITORIES is
       "status when the name of the repository holds an @", "400") .
 
   *** @stmt R4 @b74ed5d6 a start with no lineHash runs the repository's own version when it has one not archived
-  ceq lineStartVersion(startFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
+  ceq versionFor(DOOR, startFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
     if not has(lineArchived(ownOf(REPO)), SOUP) .
-  ceq lineStartVersion(eventFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
+  ceq versionFor(DOOR, eventFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
     if not has(lineArchived(ownOf(REPO)), SOUP) .
   eq promise("assembly-lines:R4") =
     [] ((lineIsUsable(ownOf(FloorRepo.widgets)) /\ ~ lineBegun(Run.one)) ->
-        O (there(lineRunBegan(Run.one, startFor(FloorRepo.widgets))) ->
+        O (there(startBegan(Run.one, StartDoor.api, startFor(FloorRepo.widgets))) ->
            there(runVersion(Run.one, hashOf(LineBody.forWidgets))))) /\
     [] ((~ lineIsUsable(ownOf(FloorRepo.widgets)) /\ ~ lineBegun(Run.one)) ->
-        O (there(lineRunBegan(Run.one, startFor(FloorRepo.widgets))) ->
+        O (there(startBegan(Run.one, StartDoor.api, startFor(FloorRepo.widgets))) ->
            ~ there(runVersion(Run.one, hashOf(LineBody.forWidgets))))) /\
-    [] ~ (there(lineRunBegan(Run.one, startFor(FloorRepo.gadgets))) /\
+    [] ~ (there(startBegan(Run.one, StartDoor.api, startFor(FloorRepo.gadgets))) /\
           there(runVersion(Run.one, hashOf(LineBody.forWidgets)))) .
 
   *** @stmt R5 @e5b218f9 what starts a line is read from the floor-wide line alone, never from a repository's version
@@ -79,14 +80,14 @@ mod ASSEMBLY-LINES-REPOSITORIES is
   eq lineStartsOnEvent(SOUP) = false [owise] .
   eq lineStartKnown(eventFor(REPO), SOUP) = lineStartsOnEvent(SOUP) .
   eq promise("assembly-lines:R5") =
-    [] ((~ Prop.lineListensToEvents /\ ~ there(lineRunBegan(Run.one, eventFor(FloorRepo.widgets)))) ->
-        O ~ there(lineRunBegan(Run.one, eventFor(FloorRepo.widgets)))) .
+    [] ((~ Prop.lineListensToEvents /\ ~ there(startBegan(Run.one, StartDoor.event, eventFor(FloorRepo.widgets)))) ->
+        O ~ there(startBegan(Run.one, StartDoor.event, eventFor(FloorRepo.widgets)))) .
 
   *** @stmt R6 @ea8adb07 a lineHash may name a version of the floor-wide line or of the repository's own
   eq lineStartKnown(pinnedFor(REPO, VERSION), SOUP) = lineHeld(LineScope.floorWide, SOUP) and
     (has(lineVersionStored(LineScope.floorWide, VERSION), SOUP) or
      has(lineVersionStored(ownOf(REPO), VERSION), SOUP)) .
-  eq holds("assembly-lines:R6", lineRunBegan(RUN, pinnedFor(REPO, VERSION)) SOUP) =
+  eq holds("assembly-lines:R6", startBegan(RUN, DOOR, pinnedFor(REPO, VERSION)) SOUP) =
     has(runVersion(RUN, VERSION), SOUP) and (has(lineVersionStored(LineScope.floorWide, VERSION), SOUP) or
       has(lineVersionStored(ownOf(REPO), VERSION), SOUP)) .
   eq holds("assembly-lines:R6", SOUP) = true [owise] .

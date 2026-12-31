@@ -1,0 +1,51 @@
+*** What a handful of the metrics count: the runs, the visits and the events.
+*** @spec health spec.md#What+the+metrics+count
+mod HEALTH-COUNTS is
+  including FLOOR-WORDS .
+  protecting SERVICE .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars VISIT : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  op healthCount : Bool -> Nat .
+  eq healthCount(true) = 1 .
+  eq healthCount(false) = 0 .
+
+  *** the runs that have not settled, and the runs that have
+  ops healthRunsOpen healthRunsSettled : Soup -> Nat .
+  eq healthRunsOpen(run(RUN, LINE, STATE) SOUP) = healthCount(notSettled(STATE)) + healthRunsOpen(SOUP) .
+  eq healthRunsOpen(SOUP) = 0 [owise] .
+  eq healthRunsSettled(run(RUN, LINE, STATE) SOUP) = healthCount(not notSettled(STATE)) + healthRunsSettled(SOUP) .
+  eq healthRunsSettled(SOUP) = 0 [owise] .
+
+  *** the visits with no report yet, and the visits a report or the store closed
+  ops healthVisitsOpen healthVisitsFinished : Soup -> Nat .
+  eq healthVisitsOpen(visit(VISIT, STANDING) SOUP) = healthCount(not visitOver(STANDING)) + healthVisitsOpen(SOUP) .
+  eq healthVisitsOpen(SOUP) = 0 [owise] .
+  eq healthVisitsFinished(visit(VISIT, STANDING) SOUP) =
+    healthCount(visitOver(STANDING)) + healthVisitsFinished(SOUP) .
+  eq healthVisitsFinished(SOUP) = 0 [owise] .
+
+  *** @stmt C1 @5f5c533b GET /metrics answers in the Prometheus text format
+  *** @stmt C2 @c4e2cde7 floor_runs_open counts the runs that have not settled
+  *** @stmt C3 @aac761eb floor_runs_settled_total counts the settled runs, by their outcome
+  *** @stmt C4 @e2101f0a floor_visits_open counts the visits with no report yet
+  *** @stmt C5 @258c7615 floor_visits_total counts the finished visits
+  *** @stmt C6 @6d823a10 floor_events_queue_depth counts the events still to handle, floor_events_dead_total the dead
+  *** @stmt C7 @a8ec96fd a metric ending in _total counts the rows still stored, so it goes down when runs are pruned
+  op healthCountsSaid : Soup -> Sayings .
+  eq healthCountsSaid(SOUP) =
+    answers("health:C1", "GET /metrics", "content type", "text/plain; version=0.0.4") ;;
+    answers("health:C2", "GET /metrics", "floor_runs_open", string(healthRunsOpen(SOUP), 10)) ;;
+    answers("health:C3", "GET /metrics", "floor_runs_settled_total", string(healthRunsSettled(SOUP), 10)) ;;
+    answers("health:C3", "GET /metrics", "labels of floor_runs_settled_total", "outcome") ;;
+    answers("health:C4", "GET /metrics", "floor_visits_open", string(healthVisitsOpen(SOUP), 10)) ;;
+    answers("health:C5", "GET /metrics", "floor_visits_total", string(healthVisitsFinished(SOUP), 10)) ;;
+    answers("health:C6", "GET /metrics", "floor_events_queue_depth", "the events not yet acked, dead or dropped") ;;
+    answers("health:C6", "GET /metrics", "floor_events_dead_total", "the dead events") ;;
+    answers("health:C7", "GET /metrics", "a metric ending in _total", "a gauge of the rows still stored") .
+endm

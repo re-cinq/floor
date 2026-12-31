@@ -4,6 +4,7 @@ mod STARTING-WORDS is
   including STARTING .
 
   vars RUN OTHER : Run .
+  vars VERSION : LineVersion .
   vars LINE : Line .
   vars DOOR : StartDoor .
   vars ASK : StartAsk .
@@ -44,6 +45,7 @@ mod STARTING-WORDS is
 
   eq say(startAsked(DOOR, ASK)) = "A start " + startAskName(ASK) + " comes through " + startDoorName(DOOR) + "." .
   eq say(startsOnSettling(LINE)) = "The settling of a run is a start event of " + called(LINE) + "." .
+  eq say(latestAtStart(RUN, VERSION)) = "" .
   eq say(startBegan(RUN, DOOR, ASK)) = "The start " + startAskName(ASK) + " began " + called(RUN) + "." .
   eq say(startJoined(DOOR, ASK)) = "The start " + startAskName(ASK) + " was given the open run." .
   eq say(startRefused(DOOR, ASK, FAULT)) =
