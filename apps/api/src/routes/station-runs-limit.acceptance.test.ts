@@ -47,7 +47,7 @@ describe("GET /station-runs/{id}/records limit", () => {
     expect(response.statusCode).toBe(HTTP_BAD_REQUEST);
   });
 
-  it("answers 50 records by default, pages with a valid limit, and caps limit at 200", async () => {
+  it("answers 50 records by default, pages with a valid limit, caps limit at 200, and answers null nextCursor on a partial page", async () => {
     const { visitId } = await workStarted(deps());
 
     await seedLogs(visitId, TOTAL_LOGS);
@@ -56,10 +56,14 @@ describe("GET /station-runs/{id}/records limit", () => {
     const firstPage = await getRecords(visitId, `?kind=log&limit=${PAGE_LIMIT}`);
     const secondPage = await getRecords(visitId, `?kind=log&limit=${PAGE_LIMIT}&since=${firstPage.result.nextCursor}`);
     const cappedPage = await getRecords(visitId, `?kind=log&limit=${OVER_CAP_LIMIT}`);
+    const partialPage = await getRecords(visitId, `?kind=log&limit=${PAGE_LIMIT}&since=${cappedPage.result.nextCursor}`);
+    const emptyPage = await getRecords(visitId, `?kind=log&limit=${PAGE_LIMIT}&since=${TOTAL_LOGS}`);
     const { items: defaultItems, nextCursor: defaultNextCursor } = defaultPage.result;
     const { items: firstItems, nextCursor: firstNextCursor } = firstPage.result;
     const { items: secondItems } = secondPage.result;
     const { items: cappedItems, nextCursor: cappedNextCursor } = cappedPage.result;
+    const { items: partialItems, nextCursor: partialNextCursor } = partialPage.result;
+    const { items: emptyItems, nextCursor: emptyNextCursor } = emptyPage.result;
 
     expect({
       defaultStatus: defaultPage.statusCode,
@@ -71,6 +75,12 @@ describe("GET /station-runs/{id}/records limit", () => {
       cappedStatus: cappedPage.statusCode,
       cappedCount: cappedItems.length,
       cappedNextCursor,
+      partialStatus: partialPage.statusCode,
+      partialSeqs: partialItems.map((record) => record.seq),
+      partialNextCursor,
+      emptyStatus: emptyPage.statusCode,
+      emptySeqs: emptyItems.map((record) => record.seq),
+      emptyNextCursor,
     }).toEqual({
       defaultStatus: HTTP_OK,
       defaultCount: DEFAULT_LIMIT,
@@ -81,6 +91,12 @@ describe("GET /station-runs/{id}/records limit", () => {
       cappedStatus: HTTP_OK,
       cappedCount: MAX_LIMIT,
       cappedNextCursor: MAX_LIMIT,
+      partialStatus: HTTP_OK,
+      partialSeqs: [TOTAL_LOGS],
+      partialNextCursor: null,
+      emptyStatus: HTTP_OK,
+      emptySeqs: [],
+      emptyNextCursor: null,
     });
   });
 
