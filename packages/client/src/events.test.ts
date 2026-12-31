@@ -68,6 +68,10 @@ describe("events.feed", () => {
 });
 
 describe("events.renew", () => {
+  const renewal = (options: { fetchFn: typeof fetch; timeoutMs?: number }): Promise<boolean> =>
+    eventsApi(reach("http://floor.test", serviceToken("service-token"), options)).renew("7", "worker-1");
+  const answering = (response: Response): typeof fetch => (async () => response) as unknown as typeof fetch;
+
   it("resolves to false when the floor answers 409 to worker-1 renewing event 7", async () => {
     const asked: { url: string; method: string | undefined; worker: string | undefined }[] = [];
     const fetchFn = (async (url: string, init: RequestInit = {}) => {
@@ -76,8 +80,27 @@ describe("events.renew", () => {
       return new Response(JSON.stringify({ type: "about:blank", title: "claim lost", status: 409 }), { status: 409, headers: { "content-type": "application/problem+json" } });
     }) as unknown as typeof fetch;
 
-    const renewed = await eventsApi(reach("http://floor.test", serviceToken("service-token"), { fetchFn })).renew("7", "worker-1");
+    const renewed = await renewal({ fetchFn });
 
     expect({ renewed, asked }).toEqual({ renewed: false, asked: [{ url: "http://floor.test/events/7/renew", method: "POST", worker: "worker-1" }] });
+  });
+
+  it("resolves to true when the floor answers 204 to worker-1 renewing event 7", async () => {
+    await expect(renewal({ fetchFn: answering(new Response(null, { status: 204 })) })).resolves.toBe(true);
+  });
+
+  it.each([401, 404, 500])("rejects with a FloorProblem carrying the status when the floor answers %i", async (status) => {
+    const refusal = new Response(JSON.stringify({ type: "about:blank", title: "refused", status }), { status, headers: { "content-type": "application/problem+json" } });
+
+    await expect(renewal({ fetchFn: answering(refusal) })).rejects.toMatchObject({ name: "FloorProblem", status, method: "POST", path: "/events/7/renew" });
+  });
+
+  it("rejects with a TimeoutError when the floor does not answer within 10 ms", async () => {
+    const fetchFn = ((url: string, init: RequestInit = {}) =>
+      new Promise<Response>((resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+
+    await expect(renewal({ fetchFn, timeoutMs: 10 })).rejects.toMatchObject({ name: "TimeoutError" });
   });
 });
