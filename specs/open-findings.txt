@@ -16,8 +16,6 @@ HOLE line-check:P1
 HOLE placeholders:N1
 HOLE records:W6
 HOLE runs:E7
-HOLE schedules:C12
-HOLE schedules:C9
 HOLE station-contract:D2
 HOLE station-contract:D5
 HOLE sweep:S6

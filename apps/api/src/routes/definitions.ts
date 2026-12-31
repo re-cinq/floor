@@ -7,7 +7,7 @@ import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, notFound } from "../problem.js";
-import { agentDefinitionBodySchema, lineBodySchema, stationBodySchema } from "../schemas.js";
+import { agentDefinitionBodySchema, bodyIdSchema, lineBodySchema, stationBodySchema } from "../schemas.js";
 import { registerStartRoute } from "./start.js";
 import { definitionsQuerySchema } from "./query.js";
 
@@ -42,7 +42,7 @@ export function registerDefinitionRoutes(server: Server, deps: Deps): void {
 
 function registerKindRoutes<Body>(server: Server, deps: Deps, routes: KindRoutes<Body>): void {
   const { base, kind, bodySchema } = routes;
-  const idSchema = z.intersection(z.object({ id: z.string() }), bodySchema);
+  const idSchema = z.intersection(z.object({ id: bodyIdSchema }), bodySchema);
 
   server.route({ method: "GET", path: `/${base}`, handler: (request, toolkit) => listLatest(deps, kind, request, toolkit) });
   server.route({ method: "GET", path: `/${base}/{id}`, handler: (request, toolkit) => getLatest(deps, kind, request, toolkit) });

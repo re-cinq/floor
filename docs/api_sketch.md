@@ -368,7 +368,7 @@ Handling a schedule's tick enqueues the next occurrence first, and only then sta
 GET    /schedules
 GET    /schedules/:id                    // includes the pending event's availableAt
 POST   /schedules                        // enqueues the first occurrence
-PUT    /schedules/:id                    // replaces the one pending event with one carrying the new body, whether or not the cron changed
+PUT    /schedules/:id                    // replaces the one pending event with one carrying the new body, whether or not the cron changed; the same body again only repairs a missing one
 DELETE /schedules/:id                    // drops the one pending event
 POST   /schedules/:id/trigger            // enqueue one extra instance now
 ```

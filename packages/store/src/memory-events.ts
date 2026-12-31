@@ -287,11 +287,15 @@ export class MemoryEventStore implements EventQueue {
     }
   }
 
+  async unsettledByName(name: string): Promise<FloorEvent[]> {
+    return structuredClone(this.deps.state.events.filter((event) => event.name === name && !isSettled(event)));
+  }
+
   async pendingByName(name: string): Promise<FloorEvent | null> {
-    const pending = this.deps.state.events.filter((event) => event.name === name && !isSettled(event));
+    const pending = await this.unsettledByName(name);
     const latest = pending.reduce<FloorEvent | null>((best, event) => (best === null || event.availableAt >= best.availableAt ? event : best), null);
 
-    return latest ? structuredClone(latest) : null;
+    return latest;
   }
 
   async claimableCount(): Promise<number> {

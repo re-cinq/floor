@@ -5,10 +5,11 @@ A schedule posts a predefined event on a cadence, and that event, its tick, star
 ## A schedule
 
 - A schedule is a name, a cron, an optional timezone and an event payload, and it holds at most one pending cadence tick, besides an extra tick that a trigger sent and a tick that the loop is handling.
-- A schedule that exists always has a tick that is pending or being handled, because only the handling of a tick enqueues the next one.
+- A schedule that exists always has a tick that is pending or being handled, because only the handling of a tick enqueues the next one, unless a put of it failed halfway. ([validated by adds no second tick when put again on the 3rd while the tick of the 2nd is being handled](../../packages/store/src/schedules-repair.test.ts#L64), [validated by enqueues a pending event at the next occurrence](../../packages/store/src/schedules.test.ts#L13), [validated by leaves exactly one unacked tick, at the following occurrence, once the current one is acked](../../packages/store/src/schedules.test.ts#L107), [validated by leaves the next occurrence pending when the tick is refused for a start mapping its payload cannot fill](../../apps/api/src/engine/dispatcher.test.ts#L343))
+- A put that fails after the new version is stored leaves the schedule with no pending tick, and the same put sent again enqueues it. ([validated by enqueues the one tick and answers created false after a put with $failed stored no tick](../../packages/store/src/schedules-repair.test.ts#L44), [validated by keeps the one overdue tick of midnight on the 2nd when put again on the 3rd](../../packages/store/src/schedules-repair.test.ts#L57))
 - A schedule whose cron cannot be read or whose timezone the floor does not know is refused with 400, and its occurrences are worked out in its timezone, which is UTC when it names none.
 - A cron may carry a sixth field for seconds, so a schedule can tick every second.
-- The name of a schedule is not empty, so `POST /schedules` with an empty id is refused with 400.
+- The name of a schedule is not empty, so `POST /schedules` with an empty id is refused with 400. ([validated by is refused with 400 on $url for an id of $named, and stores nothing](../../apps/api/src/routes/blank-ids.test.ts#L39))
 - No route reads, replaces, deletes or triggers a schedule with an empty name, because `/schedules/{id}` answers 404 for an empty id.
 
 ## The routes of schedules
