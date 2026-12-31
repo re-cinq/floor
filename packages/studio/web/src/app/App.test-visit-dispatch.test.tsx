@@ -69,7 +69,7 @@ describe("App test locally run screen of a live run of a line with a service sta
 
   it("shows failed on the build row, and no ffmpeg on PATH in its visit, once the floor dead-letters the builder visit", async () => {
     await withScratchWorkspace(async (workspace) => {
-      const buildRow = await buildRowAfterClaimBy(workspace, "worker-7", (claimedId, studio) => floorOf(studio).events.deadLetter(claimedId, "no ffmpeg on PATH"));
+      const buildRow = await buildRowAfterClaimBy(workspace, "worker-7", (claimedId, studio) => floorOf(studio).events.deadLetter(claimedId, "no ffmpeg on PATH", "worker-7"));
 
       const outcome = await within(buildRow).findByText("failed");
       await userEvent.click(buildRow);
