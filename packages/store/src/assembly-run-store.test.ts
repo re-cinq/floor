@@ -220,7 +220,7 @@ describeOnEachStore("RunStore.openVisit", (harness) => {
     const visit = await store().visit(visitId);
 
     expect(JSON.stringify(visit?.brief)).toEqual(
-      '{"needs":{"pr_url":"https://github.com/re-cinq/lore/pull/412","workspace":"github.com/re-cinq/lore@main@9e1f"},"iteration":1}',
+      '{"items":{"pr_url":{"by":"start","ref":"https://github.com/re-cinq/lore/pull/412","kind":"value"},"workspace":{"by":"start","ref":"github.com/re-cinq/lore@main","sha":"9e1f","kind":"git"}},"needs":{"pr_url":"https://github.com/re-cinq/lore/pull/412","workspace":"github.com/re-cinq/lore@main@9e1f"},"iteration":1}',
     );
   });
 

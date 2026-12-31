@@ -1,8 +1,10 @@
 // Fan-out and join over the single-cursor walk: a source node reports a list of items, its body node then runs once per item (a branch), and the walk goes on only when every branch has reported. The kernel keeps its one cursor by folding a finished region's branch visits into ONE visit of the body node, whose outcome is `success` when every branch succeeded and `failed` otherwise; budgets, routing and the join edge are then the ordinary ones.
 
 import type { NodeVisit, Transition, WalkGraph } from "./transition.js";
+import { iterationOnto } from "./walk-budget.js";
 
 type Fans = Pick<WalkGraph, "fans">;
+type FanGraph = Pick<WalkGraph, "fans" | "edges">;
 
 /** One run of the body: the source visit that listed the items and the branch visits that followed it. */
 export interface FanRegion {
@@ -113,7 +115,7 @@ export function branchesToStart(
 
 /** The history with every finished region's branch visits replaced by the one visit of the body the walk routes on. */
 export function foldFans(
-  graph: Fans,
+  graph: FanGraph,
   visits: readonly NodeVisit[],
 ): NodeVisit[] {
   const regions = fanRegions(graph, visits);
@@ -125,7 +127,7 @@ export function foldFans(
 }
 
 function foldedAs(
-  graph: Fans,
+  graph: FanGraph,
   regions: readonly FanRegion[],
   visit: NodeVisit,
   folded: readonly NodeVisit[],
@@ -141,7 +143,7 @@ function foldedAs(
 
 // A region that asked for no items has no branch to fold, but the walk still passes through the body once.
 function emptyRegion(
-  graph: Fans,
+  graph: FanGraph,
   regions: readonly FanRegion[],
   visit: NodeVisit,
   folded: readonly NodeVisit[],
@@ -153,10 +155,15 @@ function emptyRegion(
     return [];
   }
 
+  // Validation guarantees the source a success edge to its body.
+  const onto = graph.edges.find((edge) => edge.from === fan.source && edge.to === fan.body && edge.on === "success")!;
   const earlier = folded.filter((prior) => prior.nodeId === fan.body);
-  const highest = Math.max(0, ...earlier.map((prior) => prior.iteration));
+  const accounting = {
+    visited: new Set(earlier.map((prior) => prior.nodeId)),
+    highestIteration: new Map([[fan.body, Math.max(0, ...earlier.map((prior) => prior.iteration))]]),
+  };
 
-  return [{ nodeId: fan.body, iteration: highest + 1, outcome: "success" }];
+  return [{ nodeId: fan.body, iteration: iterationOnto(onto, accounting, visit.iteration), outcome: "success" }];
 }
 
 function joined(region: FanRegion): NodeVisit {

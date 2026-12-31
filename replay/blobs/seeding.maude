@@ -1,0 +1,49 @@
+*** The starts of BLOBS-SEEDING, to replay against the route that starts a line and the event that starts one:
+*** seeding.replay.test.ts. It states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/security/callers.maude
+load ../../specs/blobs/storing.maude
+load ../../specs/blobs/reading.maude
+load ../../specs/blobs/items.maude
+load ../../specs/blobs/seeding.maude
+
+mod BLOBS-SEEDING-REPLAY is
+  including BLOBS-SEEDING .
+  including RUNS-WALKING-WORDS .
+  including STORY .
+
+  *** no start here leaves two files both missing and not replaced: the model then allows a refusal naming either
+  *** one file, no blob at first: the start is refused until the service uploads it, and then seeds it
+  eq start("missing") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) blobUploadLeft(BlobCaller.service, BlobBytes.guide) .
+  eq start("replacedByValue") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) bagStartGives(Run.one, ItemName.styleGuide, ItemKind.value, ItemSource.start) .
+  *** the caller's file is the report: the run begins with it whether or not the floor holds it
+  eq start("replacedByFile") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) bagStartGives(Run.one, ItemName.styleGuide, ItemKind.file, ItemSource.start)
+    blobUploadLeft(BlobCaller.service, BlobBytes.report) .
+  *** two missing files, of which the caller replaces the one a store lists first: names of files are kept shortest first
+  eq start("twoMissing") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    lineFile(Line.guided, ItemName.checkout, BlobHash.report)
+    bagStartLeft(Run.one, Line.guided) bagStartGives(Run.one, ItemName.checkout, ItemKind.value, ItemSource.start)
+    blobUploadLeft(BlobCaller.service, BlobBytes.guide) .
+  *** an event starts the run and fills the ticket
+  eq start("event") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) bagEventFills(Run.one, ItemName.ticket)
+    blobUploadLeft(BlobCaller.service, BlobBytes.guide) .
+  *** an event starts the run and fills an item under the name of the missing file
+  eq start("eventReplaces") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) bagEventFills(Run.one, ItemName.styleGuide) .
+  *** the two runs of start "seeding" of specs/blobs/check.maude
+  eq start("seeding") = blobUploadLeft(BlobCaller.service, BlobBytes.guide)
+    lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) bagEventFills(Run.one, ItemName.ticket)
+    bagStartGives(Run.one, ItemName.checkout, ItemKind.git, ItemSource.start) bagCallerSha(Run.one, ItemName.checkout)
+    bagStartLeft(Run.two, Line.guided) bagStartGives(Run.two, ItemName.styleGuide, ItemKind.file, ItemSource.line)
+    bagCallerSha(Run.two, ItemName.styleGuide) .
+endm

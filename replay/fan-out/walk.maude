@@ -1,0 +1,15 @@
+*** The starts of a first round and of a retried one.
+load small-world.maude
+
+mod FAN-OUT-REPLAY is
+  including FAN-OUT-SMALL-WORLD .
+
+  eq start("fanned") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 1)
+    visit(stationRun(Run.two, Station.fanSource, 1), VisitState.open) .
+  *** a run whose first node failed once and then succeeded, so the walk carried iteration 2 to the source
+  eq start("retried") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 3)
+    visit(stationRun(Run.two, Station.fanPrep, 1), VisitState.failed)
+    visit(stationRun(Run.two, Station.fanPrep, 2), VisitState.succeeded)
+    edgeTaken(Run.two, Station.fanPrep, VisitState.failed, 1, 1)
+    visit(stationRun(Run.two, Station.fanSource, 2), VisitState.open) .
+endm

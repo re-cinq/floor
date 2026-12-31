@@ -1,0 +1,44 @@
+*** The second run of an agent with a model fallback, replayed against the code: fallback.replay.test.ts.
+*** It states no rule. The rules are those of AGENT-PODS-FALLBACK and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/outcome.maude
+load ../../specs/security/callers.maude
+load ../../specs/security/visit-tokens.maude
+load ../../specs/agent-pods/pod.maude
+load ../../specs/agent-pods/sink.maude
+load ../../specs/agent-pods/fallback.maude
+
+mod AGENT-PODS-FALLBACK-REPLAY is
+  including AGENT-PODS-FALLBACK .
+  including STORY .
+
+  op replayedVisit : -> Visit .
+  eq replayedVisit = stationRun(Run.one, Station.first, 1) .
+
+  *** an open visit of an agent that names a fallback, whose supervisor may post its first end a second time
+  *** and a start has already arrived, so that start-arrives-for-subject never fires
+  eq start("fallback") = startArrived(SubjectKey.one) run(Run.one, Line.sample, RunState.open)
+    visit(replayedVisit, VisitState.open) agentResource(replayedVisit) sinkRepeatLeft(replayedVisit)
+    catalogAnswer(Cluster.satellite, AgentModel.fallback, CatalogAnswer.unverified) .
+
+  *** the same visit once both runs have failed, the next one open, the first end still to be posted again. The
+  *** search reaches a closed visit first by a rule the replay has no call for, so this start is how the calls a
+  *** closed visit must refuse are tried
+  eq start("both runs failed") = startArrived(SubjectKey.one) run(Run.one, Line.sample, RunState.open)
+    visit(replayedVisit, VisitState.failed) visit(stationRun(Run.one, Station.first, 2), VisitState.open)
+    recordOf(replayedVisit, RecordType.fallback) sinkRepeatLeft(replayedVisit) .
+endm

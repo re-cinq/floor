@@ -164,10 +164,12 @@ export class EventStore implements EventQueue {
          order by id
          limit $4
          for update skip locked
+       ), claimed as (
+         update events set claimed_at = $2, claimed_by = $5
+         from candidate where events.id = candidate.id
+         returning events.*
        )
-       update events set claimed_at = $2, claimed_by = $5
-       from candidate where events.id = candidate.id
-       returning events.*`,
+       select * from claimed order by id`,
       [input.nameFilterValue, now, staleBefore, input.limit, input.claimedBy, input.tags ?? null],
     );
 
