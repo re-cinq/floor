@@ -122,3 +122,56 @@ export function twoRoundsThenThirdRoundSetup(): NodeVisit[] {
     visit("validate", THIRD_ROUND, "success"),
   ];
 }
+
+export const source = (branches: number, iteration = 1): NodeVisit => ({
+  ...visit("sections", iteration, "success"),
+  branches,
+});
+
+export const branch = (
+  index: number,
+  outcome: string | null,
+  iteration = 1,
+): NodeVisit => ({ ...visit("write", iteration, outcome), branch: index });
+
+export const succeededBranches = (count: number, iteration = 1): NodeVisit[] =>
+  Array.from({ length: count }, (unused, index) => branch(index, "success", iteration));
+
+export const fanLine: WalkGraph = {
+  name: "fan",
+  entry: "sections",
+  exit: "done",
+  fail: "failed",
+  fans: [{ source: "sections", body: "write" }],
+  edges: [
+    { from: "sections", to: "write", on: "success" },
+    { from: "write", to: "assemble", on: "success" },
+    { from: "write", to: "failed", on: "failed" },
+    { from: "assemble", to: "done", on: "success" },
+    {
+      from: "assemble",
+      to: "sections",
+      on: "changes_requested",
+      iterationMax: 2,
+    },
+  ],
+};
+
+/** A fan-out behind a station that retries itself, so the walk reaches the source on a later iteration than the first; its rounds back to the source are unbudgeted. */
+export const retriedFan: WalkGraph = {
+  ...fanLine,
+  entry: "prep",
+  edges: [
+    { from: "prep", to: "prep", on: "failed", iterationMax: 500 },
+    { from: "prep", to: "sections", on: "success" },
+    ...fanLine.edges.filter((edge) => edge.iterationMax === undefined),
+    { from: "assemble", to: "sections", on: "changes_requested" },
+  ],
+};
+
+/** `prepVisits` visits of prep, the last one succeeding, then the source listing `branches` items at the iteration the walk carried to it. */
+export const listedAfterRetries = (prepVisits: number, branches: number): NodeVisit[] => [
+  ...Array.from({ length: prepVisits - 1 }, (unused, index) => visit("prep", index + 1, "failed")),
+  visit("prep", prepVisits, "success"),
+  source(branches, prepVisits),
+];

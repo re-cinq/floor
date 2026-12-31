@@ -28,8 +28,6 @@ mod FAN-OUT-BRANCHES-WORDS is
     string(ROUND, 10) + " of " + called(STATION) + ", with no branch." .
   eq say(fanoutItem(CALL, PLACE)) = "" .
   eq say(fanoutFresh(RUN)) = "" .
-  eq say(fanoutBeyondFirst(RUN, COUNT)) = "The floor counts " + string(COUNT, 10) + " more visits of " + called(RUN) +
-    " for the branches beyond the first." .
   eq say(fanoutRedelivered(CALL)) = "The start event of " + visitCalled(CALL) + " was delivered again." .
   eq say(fanoutHandLeft(RUN)) = "" .
   eq say(fanoutHandRefused(RUN)) = "The floor refuses to start the body of " + called(RUN) + " by hand." .

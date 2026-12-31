@@ -102,7 +102,7 @@ A node visited again opens a new visit. On an `agent` station, that visit is giv
 | Reaches the `fail` node | `failed` | The visit that led there |
 | Needs an edge whose `iteration_max` or `unattended_max` is spent | `iteration_max` | The edge, and which of the two |
 | Has no edge for an outcome | `error` | `AssemblyLine <line id>: no edge from "X" for outcome "O"` |
-| Makes 200 visits after the last one at which a person acted, which is a visit of a `human` station or a visit started by hand | `error` | `AssemblyLine <line id>: maxNodes (200) reached without hitting exit or a person acting` |
+| Makes 200 visits after the last one at which a person acted, which is a visit of a `human` station or a visit started by hand. The branches of one fan-out count as one visit | `error` | `AssemblyLine <line id>: maxNodes (200) reached without hitting exit or a person acting` |
 
 The floor then sends the event `internal.run.settled`, with `runId`, `lineId`, `repo`, `subjectKey`, `outcome`, `reason` and `args` in its payload. A line can start on it. A line does not start on an `internal.*` event of its own runs.
 
@@ -115,7 +115,7 @@ A node with `fanout` produces a list, and the node `fanout.to` runs once for eac
 3. Each branch is a visit of the body with the entry as its `item` need. The body's station lists `item` among its `needs`, with kind `value`.
 4. The walk goes on from the body, by the body's own edges, when every branch has reported. The branches count as one visit of the body. Its outcome is `success` when every branch reported `success`, and `failed` otherwise, whatever else a branch reported. It is decided when all have reported, so a failed branch does not cancel the others.
 5. A later need with `collect: <name>` is a JSON array of what each branch of the latest round produced under that name, in the order of the list. A produced value is taken as it is, and a produced file as its text.
-6. An empty list runs no branch, and the walk goes on as if the body reported `success`. That pass counts as one visit of the body and uses its next iteration.
+6. An empty list runs no branch, and the walk goes on as if the body reported `success`. That pass counts as one visit of the body, with the iteration a visit there would have had.
 
 Keep entries small, such as names or ids, and let the body read what it needs from the bag by them.
 
