@@ -31,6 +31,7 @@ Run from the repository root.
 - Build (required before tests; cross-package suites import `dist`): `npm run build`
 - Test everything: `npm test`; one workspace: `npm run test -w @floor/api` (vitest)
 - Release script tests: `npm run test:scripts`
+- Spec models: `npm run specs:check` (needs Maude; see `specs/README.md`), and `npm run specs:index` after a model is added or moved
 - Typecheck: `npm run typecheck`
 - Lint: `npm run lint` (autofix: `npm run lint:fix`)
 - Generated docs: `npm run docs:generate`; verify with `npm run docs:check`
