@@ -154,7 +154,7 @@ describe("late ack and fail calls", () => {
     });
   });
 
-  it.each([
+  it.each<{ caller: string; headers: Record<string, string> }>([
     { caller: "no token", headers: {} },
     { caller: "a made-up token", headers: { authorization: "Bearer made-up-token" } },
   ])("answers 401 to an ack or fail with $caller and leaves the event unchanged", async ({ headers }) => {
