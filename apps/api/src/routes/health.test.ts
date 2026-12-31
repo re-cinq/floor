@@ -45,14 +45,14 @@ describe("GET /version", () => {
     expect(response.result.runsLoop).toBe(true);
   });
 
-  it("returns schema version 19, the count of the store's migrations", async () => {
+  it("returns schema version 20, the count of the store's migrations", async () => {
     const response = await injectJson<{ schemaVersion: number }>(server(), { method: "GET", url: "/version" });
 
-    expect(response.result.schemaVersion).toBe(19);
+    expect(response.result.schemaVersion).toBe(20);
   });
 
   it("lists east with the build and subsystem it registered", async () => {
-    const subsystem = { version: "0.19.0", clis: { claude: "2.1.311", codex: "0.167.1", gemini: "0.62.0", opencode: "1.2.0" } };
+    const subsystem = { version: "0.20.0", clis: { claude: "2.1.311", codex: "0.167.1", gemini: "0.62.0", opencode: "1.2.0" } };
 
     await pool().query("truncate clusters cascade");
     await server().inject({ method: "PUT", url: "/clusters/east", headers: authHeaders(), payload: { tags: ["kind:agent"], build: "abc123", subsystem } });
