@@ -16,7 +16,7 @@ Send `authorization: Bearer <token>` with every call but the health routes, the 
 | --- | --- | --- |
 | A cluster token | The cluster agent of one cluster, from `POST /clusters` | The ten routes marked "cluster" below, and only for its own cluster: `PUT /clusters/{id}`, `GET /station-runs/{id}/brief`, `GET /agent-definitions/{id}/recipes`, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack`, `POST /events/{id}/fail`, `PUT /clusters/{id}/repository-secrets`, `GET /clusters/{id}/repository-secret-changes` and `POST /clusters/{id}/repository-secret-changes/{changeId}/settled` |
 | The service token | You, a worker, the cluster agent, the CLI | Every route |
-| A visit token | The agent pod of one visit, or the service station working it | Only the eleven routes marked "visit" below, and only for its own visit. Each read of the brief mints a fresh one. It expires at the visit's deadline, or 60 minutes after the brief for a visit that has none |
+| A visit token | The agent pod of one visit, or the service station working it | Only the eleven routes marked "visit" below, and only for its own visit. Each read of the brief mints a fresh one. It expires at the visit's deadline, the agent's `timeout_minutes` later when its definition names a model fallback, or 60 minutes after the brief for a visit that has none |
 
 On a route that asks for a token, a missing, wrong or expired one is `401`. A visit token or a cluster token on a route it does not reach, or for another visit or another cluster, is `403`. A route marked "anyone" asks for no token and answers every caller the same. A live socket takes the upgrade and then closes with code `4401` for anything but the service token. `GET /blobs/{hash}` answers a visit token `404` for a file it does not cover. A [gateway token](#gateway-tokens) is for another service, so it is `401` on a route that asks for a token and `4401` on a socket.
 
@@ -179,13 +179,13 @@ An MCP server with a [`visit_token`](/floor/specs/agent-file/) gets a token the 
 | `sub`, `run` | The visit's id and its run's |
 | `repo` | The run's repository, `host/owner/name` in lower case |
 | `scope` | The definition's scopes, joined by single spaces |
-| `iat`, `exp` | When it was signed and the visit's deadline, in seconds. Never more than 24 hours apart |
+| `iat`, `exp` | When it was signed and when it expires: at the visit's deadline, or up to `timeoutMinutes` later when the definition names a `modelFallback`. Seconds, never more than 24 hours apart |
 
 | Route | What it does | Who |
 | --- | --- | --- |
 | `GET /.well-known/jwks.json` | The public keys a token verifies with, the signing key first, then the retired ones | anyone |
 
-The cluster agent writes each token of the brief into `agent-secrets` as `Bearer <token>`, under the key `visit-<visit id>-gateway-token.<server name>`, and the pod sends it to the server as its `Authorization` header. A token is not renewed: it expires at the visit's deadline, and a visit that runs again gets a new one.
+The cluster agent writes each token of the brief into `agent-secrets` as `Bearer <token>`, under the key `visit-<visit id>-gateway-token.<server name>`, and the pod sends it to the server as its `Authorization` header. It expires with the visit token, after 24 hours at most, and a visit that runs again gets a new one.
 
 The brief is `422` when the floor has no signing key, the run names no such repository, or the deadline is more than 24 hours away. Such a visit fails with the floor's reason.
 

@@ -3,10 +3,9 @@
 mod STATION-CONTRACT-BRIEF is
   including STATION-CONTRACT-DECLARING .
 
-  *** the editor, an agent's station in the body of a fan-out: it needs the draft, which is a file, and the
-  *** verdict, which is a value, and it produces the draft
+  *** the editor, an agent's station in the body of a fan-out: it needs the draft, which is a file, and it
+  *** produces the draft
   op Station.editor : -> Station [ctor] .
-  op ItemName.verdict : -> ItemName [ctor] .
 
   *** the need of a visit was given, when the visit opened, the item that visit produced; and the brief of a visit,
   *** asked for later, gave the need the item that visit produced
@@ -15,7 +14,7 @@ mod STATION-CONTRACT-BRIEF is
 
   vars RUN : Run .
   vars STATION : Station .
-  vars ROUND BRANCH : Nat .
+  vars ROUND : Nat .
   vars CALL SOURCE OTHER : Visit .
   vars NAME : ItemName .
   vars SOUP : Soup .
@@ -24,30 +23,16 @@ mod STATION-CONTRACT-BRIEF is
   eq needsItem(Station.editor, ItemName.draft) = true .
   eq producesItem(Station.editor, ItemName.draft) = true .
 
-  *** the item is a file or a git item, which has a place in the workspace, and not a value
-  op placedItem : ItemName -> Bool .
-  eq placedItem(ItemName.draft) = true .
-  eq placedItem(NAME) = false [owise] .
-
-  *** the visit whose item the bag of the run holds under the name now: a branch that reported it, else the source
-  op bagSource : Run ItemName Visit Soup -> Visit .
-  eq bagSource(RUN, NAME, SOURCE, producedItem(branchRun(RUN, STATION, ROUND, BRANCH), NAME) SOUP) =
-    branchRun(RUN, STATION, ROUND, BRANCH) .
-  eq bagSource(RUN, NAME, SOURCE, SOUP) = SOURCE [owise] .
-
   op briefAsked : Visit ItemName Soup -> Bool .
   eq briefAsked(CALL, NAME, briefGave(CALL, NAME, SOURCE) SOUP) = true .
   eq briefAsked(CALL, NAME, SOUP) = false [owise] .
 
-  *** @stmt K1 @a401143c the brief of an open visit gives each need the item the visit was given when it opened
+  *** @stmt K1 @ab2e6778 the brief of an open visit gives each need the item the visit was given when it opened
   ceq holds("station-contract:K1", needGiven(CALL, NAME, SOURCE) briefGave(CALL, NAME, OTHER) SOUP) = false
     if SOURCE =/= OTHER .
   eq holds("station-contract:K1", SOUP) = true [owise] .
 
-  *** @stmt K2 @30d17223 the brief gives a value need the frozen text, and a file or git need the item the bag holds now
-  op briefSource : Visit ItemName Visit Soup -> Visit .
-  eq briefSource(CALL, NAME, SOURCE, SOUP) =
-    if placedItem(NAME) then bagSource(runOf(CALL), NAME, SOURCE, SOUP) else SOURCE fi .
+  *** what the brief gives a need: what the visit recorded, whatever another branch reported since
   crl [contract-branch-reports-newer-file] :
     { visit(branchRun(RUN, STATION, ROUND, 1), VisitState.open) SOUP } =>
     { visitCloses(branchRun(RUN, STATION, ROUND, 1), VisitState.succeeded,
@@ -55,19 +40,15 @@ mod STATION-CONTRACT-BRIEF is
     if producesItem(STATION, ItemName.draft) .
   crl [contract-brief-is-asked-late] :
     { visit(CALL, VisitState.open) needGiven(CALL, NAME, SOURCE) SOUP } =>
-    { briefGave(CALL, NAME, briefSource(CALL, NAME, SOURCE, SOUP))
+    { briefGave(CALL, NAME, SOURCE)
       visit(CALL, VisitState.open) needGiven(CALL, NAME, SOURCE) SOUP }
     if not briefAsked(CALL, NAME, SOUP) .
-  eq scenario("station-contract:K2") =
-    briefSource(branchRun(Run.one, Station.editor, 1, 2), ItemName.verdict, stationRun(Run.one, Station.first, 1),
-      producedItem(branchRun(Run.one, Station.editor, 1, 1), ItemName.verdict))
-      == stationRun(Run.one, Station.first, 1) and
-    briefSource(branchRun(Run.one, Station.editor, 1, 2), ItemName.draft, stationRun(Run.one, Station.first, 1),
-      producedItem(branchRun(Run.one, Station.editor, 1, 1), ItemName.draft))
-      == branchRun(Run.one, Station.editor, 1, 1) .
+  *** @stmt K2 @2f6fcffc a file or git need that was empty when the visit opened stays empty in its brief
+  op contractBriefSaid : -> Sayings .
+  eq contractBriefSaid = says("station-contract:K2", "optional file or git need that was empty when its visit opened",
+    "in the brief", "empty, whatever a later visit produced") .
 
   eq called(Station.editor) = "the editor" .
-  eq called(ItemName.verdict) = "the verdict" .
   eq say(needGiven(CALL, NAME, SOURCE)) = "When it opened, " + visitCalled(CALL) + " was given " + called(NAME) +
     " that " + visitCalled(SOURCE) + " produced." .
   eq say(briefGave(CALL, NAME, SOURCE)) = "The brief of " + visitCalled(CALL) + " gives " + called(NAME) +
