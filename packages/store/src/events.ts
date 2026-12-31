@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { addCondition } from "./rows.js";
 import { nextAttempt } from "./event-retry.js";
 import { reapSettledRunEvents } from "./events-retention.js";
+import { toEvent } from "./event-row.js";
 import type { Visit } from "./types.js";
 
 export interface EnqueueInput {
@@ -158,7 +159,11 @@ export class EventStore implements EventQueue {
   }
 
   async renew(id: string, claimedBy: string): Promise<boolean> {
-    const { rowCount } = await this.deps.connection.query(`update events set renewed_at = $2 where id = $1 and claimed_by = $3 and claimed_at is not null and acked_at is null`, [id, this.now(), claimedBy]);
+    const { rowCount } = await this.deps.connection.query(
+      `update events set renewed_at = $2
+       where id = $1 and claimed_by = $3 and claimed_at is not null and acked_at is null`,
+      [id, this.now(), claimedBy],
+    );
 
     return rowCount === 1;
   }
@@ -333,46 +338,5 @@ export interface EventsFeedPage {
   nextCursor: string | null;
 }
 
-// snake_case here mirrors Postgres's own column names verbatim, a third-party shape (the plugin's own naming-convention exemption case) rather than ours to rename.
-/* eslint-disable @typescript-eslint/naming-convention */
-interface EventRow {
-  id: number | string;
-  name: string;
-  payload: unknown;
-  dedupe_key: string | null;
-  tags: string[] | null;
-  run_id: string | null;
-  not_before: Date;
-  created_at: Date;
-  claimed_at: Date | null;
-  claimed_by: string | null;
-  acked_at: Date | null;
-  attempts: number;
-  last_error: string | null;
-  dead_at: Date | null;
-  dropped_at: Date | null;
-}
-/* eslint-enable @typescript-eslint/naming-convention */
-
 // Written back onto the event so a reader of the queue can tell which visits it answered; the visit itself only says `event:<name>`. A list, since one event can answer several waiting nodes.
 const NOTE_ANSWERED = `update events set payload = payload || jsonb_build_object('answeredVisitIds', coalesce(payload->'answeredVisitIds', '[]'::jsonb) || jsonb_build_array($2::text)) where id = $1`;
-
-function toEvent(row: EventRow): FloorEvent {
-  return {
-    id: String(row.id),
-    name: row.name,
-    payload: row.payload,
-    dedupeKey: row.dedupe_key,
-    tags: row.tags ?? [],
-    runId: row.run_id,
-    availableAt: row.not_before,
-    createdAt: row.created_at,
-    claimedAt: row.claimed_at,
-    claimedBy: row.claimed_by,
-    ackedAt: row.acked_at,
-    attempts: row.attempts,
-    lastError: row.last_error,
-    deadAt: row.dead_at,
-    droppedAt: row.dropped_at,
-  };
-}
