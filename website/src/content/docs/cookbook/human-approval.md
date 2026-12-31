@@ -68,7 +68,7 @@ stations:
 ## How it works
 
 1. The `approve-release` station has kind `human`, so its visit waits with no deadline.
-2. The node's `reports` list the events that answer it. Each entry has an `on`, a `when` and the `outcome` it reports.
+2. The node's `reports` list the events that answer it. Each entry has an `on`, the `outcome` it reports and an optional `when`.
 3. The edges `approved` and `rejected` take the run to `done` or to `declined`.
 4. To answer, post an event that names the run by `subjectKey`:
 

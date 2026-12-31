@@ -26,7 +26,7 @@ A station is the definition. A node is one use of it inside a line. A line can u
 
 A node adds what belongs to its place in the line. It can rename a need with `bind`, name its own start event, list the events that answer it in `reports`, or fan out over a list. The fields are in [Nodes](/floor/specs/pipeline-file/#23-nodes).
 
-A **marker** is a node with no station. Its visit reports `success` at once. Use one for an exit, a fail node or a join.
+A **marker** is a node with no station. Its visit reports `success` at once, and the walk goes on by its `success` or `always` edge. Use one for a join. The `exit` and the `fail` node name no station either, but no visit opens there: the run ends when the walk reaches one.
 
 ## A station in a line
 

@@ -6,7 +6,7 @@ Vocabulary from lore ADR-024: Factory ⊃ Floor ⊃ AssemblyLine ⊃ Station ⊃
 
 - **The floor holds no provider client.** No Kubernetes, no GitHub, no chat. It owns the queue, the store and this API. Everything that touches a provider is a station.
 - **The floor never calls out.** Every worker, cluster agent or service, pulls its work from the queue. There is no outbound HTTP from the floor.
-- **Auth.** Services present a bearer token. Humans present a session, which carries the repos they may act on. A station presents the visit token minted when its station run opened. That token is scoped to the visit and expires at its deadline. It is good for reading the visit's brief and its needs' blobs, writing its produces' blobs, its records and its report, and trading for a git credential when a need declares write access. A human session on the visit's repo satisfies the same check for a human visit. *Human sessions are not built yet, so a person acts through the service token.* A gateway token (see "Gateway tokens") is for a service outside the floor. The floor's own routes answer it 401.
+- **Auth.** Services present a bearer token. Humans present a session, which carries the repos they may act on. A station presents a visit token, minted afresh each time the visit's brief is read. That token is scoped to the visit and expires at its deadline, or 60 minutes after the brief for a visit that has none. It is good for reading the visit's brief and its needs' blobs, writing its produces' blobs, its records and its report, and trading for a git credential for a repository it has a `git` need for, read or write as the need declares. A human session on the visit's repo satisfies the same check for a human visit. *Human sessions are not built yet, so a person acts through the service token.* A gateway token (see "Gateway tokens") is for a service outside the floor. The floor's routes that ask for a token answer it 401, and a live socket closes it with 4401.
 - **A route is a service's alone unless it says otherwise.** A visit token is held by an agent in a pod, so it reaches eleven routes and no more. They are its brief, its sink, its git credential, its records, its conversation, and blobs, all under `/station-runs/:id`, `/conversations/:id` and `/blobs`, `POST /events` for its own report, and `POST /assembly-lines/:id/start`, which answers only the visit of a service station. Every other route answers it 403, and a route added later is closed to it without being told to be.
 - **Errors.** RFC 9457 problem details, `application/problem+json`. A refused write returns 409 and names the resource holding it in `detail`.
 - **Pagination.** Every list takes `limit` (default 50, max 200) and an opaque `cursor`, a string to hand back unchanged. The run list is ordered newest first on `(created_at, id)` and its cursor holds both, so a page never repeats or skips a run. A cursor the floor did not return is 400. Lists marked "filter required" return 400 without one. *This is built for runs, records and the events feed. The other lists return everything.*
@@ -69,8 +69,6 @@ The floor signs nothing that would live more than 24 hours, nothing for a run th
 
 **Rotation.** Set a new signing key, add the old key's public JWK to the retired keys, and restart the api. Tokens the old key signed verify until they expire. Remove a retired key once the longest visit deadline has passed since it stopped signing: 24 hours covers every token the floor can sign.
 
-*The cluster agent does not hand a gateway token to the pod yet: the brief carries it and nothing reads it.*
-
 ## Metrics
 
 ```
@@ -124,7 +122,10 @@ GET    /assembly-runs                    // filter required: line, open, repo, w
                                          // `withoutRepo=true` lists the runs that have no repo, and is refused together with `repo`;
                                          // each run with its createdAt; `cursor` is opaque, and one that is not a cursor this returned is 400
 GET    /assembly-runs/:id                // run + bag + currentNode (the open visit's node, else the last opened; null) + cost (null if nothing counted)
-POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued events, aborts open visits
+POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued events that no worker has claimed, and posts
+                                         // station_run.abort for each open visit. It writes no report: an open visit of an agent or a
+                                         // service stays open until its deadline, when it has failed with `timeout`, and a human
+                                         // visit stays open. The run stays cancelled
 
 // its visits:  GET /station-runs?run=:id        its events:  GET /events?run=:id
 // watching it as it happens:  GET /assembly-runs/:id/live, a WebSocket, below
@@ -184,7 +185,7 @@ GET    /assembly-runs/live                   // upgrade. The service token, as `
 ```
 floor sends    { type: "resync" }                 // first, once the floor listens; and after any gap: read the list again
                { type: "run_started", runId }     // a run was created
-               { type: "run_changed", runId }     // a visit opened, a visit reported, the run settled or reopened
+               { type: "run_changed", runId }     // a visit opened, was claimed, gave up or reported, the run settled or reopened
                { type: "unsupported" }            // to whatever a viewer says
 
 floor closes   1001   the floor is stopping: come back
@@ -316,7 +317,8 @@ GET    /costs                            // service token only. filter required:
 ```
 GET    /blobs/:hash                      // 404 unless the caller's token covers this hash: a service reads any, a
                                          // visit the files it was given and the ones it has uploaded
-POST   /blobs                            // body bytes; returns the sha256; 413 above the cap
+POST   /blobs                            // body bytes, 64 MiB at most; 201 { hash: "sha256-<hex>", size }, and the same
+                                         // answer for the same bytes again; 413 above the cap
 ```
 
 ## Events - the queue that drives everything
@@ -335,7 +337,7 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // A report is stamped with the run of the visit it names
 ```
 
-Workers pull. Opening a visit for an agent or service station enqueues `station_run.dispatch`. A visit ending, for any reason, enqueues `station_run.abort` for the worker that claimed it.
+Workers pull. Opening a visit for an agent or service station enqueues `station_run.dispatch`. A report enqueues `station_run.abort` for the worker that claimed the visit's dispatch, and none when no worker did. A cancel or a fail enqueues one for each open visit, claimed or not. A visit that a start by hand closes as `cancelled` gets none.
 
 ```
 POST   /events/claim                     // body: tags, limit; returns dispatch and abort events whose tags the caller offers
@@ -346,7 +348,7 @@ POST   /events/:id/fail                  // body: error, permanent; requeues wit
 
 ## Schedules - predefined events on a cadence
 
-A schedule is a name, a cron and an event payload, and holds exactly one pending event. Service token only.
+A schedule is a name, a cron and an event payload, and holds exactly one pending cadence tick. A trigger adds a second tick, due now, and a tick being handled stays an event of its own until it is acked. Service token only.
 
 Handling a schedule's tick enqueues the next occurrence first, and only then starts what the tick starts, which is an assembly line that declares `start.on: schedule.<name>.tick`. So a schedule outlives a refused tick. A tick whose assembly line cannot start (a `start.args` template the payload cannot fill, an argument the assembly line does not declare) is dead-lettered with the refusal as its `lastError`. That costs the one tick, because the next occurrence is already pending. A tick retried after any other error enqueues nothing twice, since an occurrence is one event by its dedupe key.
 
@@ -372,7 +374,7 @@ The goal is to run standalone, run lore's lines, and slot into lore's sibling se
 | events queue | names, `dedupe_key`, `not_before`, claim/ack | own table | proxy to event-router |
 | GitHub's events | `github.<event>.<action>`, fields lifted to the top | lore's webhook handler, posting to `/events` | lore's own webhook handler, posting the same events |
 | git credentials | the subsystem's broker: git in the pod trades its run credential for a repo-scoped token, minted when it asks | the floor's own endpoint, asking the provider at `FLOOR_GIT_CREDENTIAL_URL` with `FLOOR_GIT_CREDENTIAL_TOKEN` | lore's `POST /api/github-credentials` |
-| agent output | `LORE_NODE_RESULT:`, then `REVIEW_RESULT:`, then success | lore's parser, ported; outcomes are the station's own | same |
+| agent output | `LORE_NODE_RESULT:`, then `REVIEW_RESULT:`, then success, or failed with no `LORE_NODE_RESULT:` line and a `file` the station produces not written | lore's parser, ported; outcomes are the station's own | same |
 | tasks | none; `task_id` is an ordinary run argument | none | lore creates the task, starts the run, settles the task on `internal.run.settled`, which carries the run's value arguments in `args`, `task_id` among them |
 | live view | one WebSocket a run, `GET /assembly-runs/:id/live`, the service token | any WebSocket client | lore-api relays it over the socket its browser already has, opened on subscribe and closed on unsubscribe |
 | live list of runs | one WebSocket for the floor, `GET /assembly-runs/live`, ids only, the service token | any WebSocket client | lore-api keeps one while somebody looks at its run list, and tells each browser of the runs on its page |

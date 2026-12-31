@@ -37,7 +37,7 @@ A line can start on an `internal.*` or a `schedule.*` event. It never starts on 
 | `station_run.dispatch` | A visit is ready for a worker to claim. Only a worker that offers its tags sees it |
 | `internal.run.settled` | A run ends. The payload holds `runId`, `lineId`, `repo`, `subjectKey`, `outcome`, `reason` and `args` |
 | `internal.run.reopened` | A settled run is reopened |
-| `internal.cost.missing` | An agent visit made model calls that no price covers |
+| `internal.cost.missing` | An agent visit reported with no model call that states a cost, a visit that made no model call included. Sent once for a visit |
 | `schedule.<name>.tick` | A [schedule](/floor/specs/pipeline-file/#7-schedules) ticks |
 
 ## Dedupe

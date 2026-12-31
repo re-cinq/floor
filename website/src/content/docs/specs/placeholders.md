@@ -10,7 +10,7 @@ A collection has three kinds of placeholder. They look alike and are filled at d
 | Kind | Written as | Where | Filled | From |
 | --- | --- | --- | --- | --- |
 | [Start template](#1-start-templates) | `{name}` | `line.start.args` | When an event starts a run | The event's payload |
-| [Prompt placeholder](#2-prompt-placeholders) | `{name}` | The body of an agent file | When a visit opens | The visit's needs |
+| [Prompt placeholder](#2-prompt-placeholders) | `{name}` | The body of an agent file | When the agent starts, in its pod | The visit's needs, as they were when the visit opened |
 | [Environment variable](#3-environment-variables) | `${NAME}` | `assembly-line.yaml` and agent frontmatter | When the collection is applied | The environment |
 
 None of them has conditions, loops or defaults.
@@ -41,7 +41,7 @@ When a rule fails, the run does not start and the event keeps the reason.
 
 ## 2. Prompt placeholders
 
-`{name}` in an agent's prompt is filled when a visit opens at a node that runs the agent.
+`{name}` in an agent's prompt is filled when the agent starts for a visit at a node that runs it. The floor does not fill the prompt: it hands over the prompt as written and the values of the visit, and the agent's pod puts them in.
 
 | Placeholder | Filled with |
 | --- | --- |
@@ -53,7 +53,7 @@ When a rule fails, the run does not start and the event keeps the reason.
 | `{previous_failures}` | The errors of up to three failed visits at this node, newest first, with a line of `---` between them |
 | `{item}` | In the body of a fan-out, the entry of the list this branch runs for |
 
-1. A name is letters, digits, `_`, `.` and `-`.
+1. A name is a letter or `_`, then letters, digits, `_`, `.` and `-`.
 2. A placeholder with nothing to fill it is left in the prompt as written. `{previous_error}` stays as that text on a first visit, so write the prompt to read well either way.
 3. Nothing is escaped. A value is put in as it is.
 4. A `value` need wins over a path of the same name.

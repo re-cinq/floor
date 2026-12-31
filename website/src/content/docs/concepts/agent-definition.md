@@ -14,7 +14,7 @@ An **agent definition** is what an `agent` [station](/floor/concepts/station/) r
 | --- | --- |
 | `model` | The model the agent runs on |
 | `model_fallback` | A second model the run restarts on, once, when the agent CLI fails |
-| `prompt` | What the agent is told, with `{name}` filled when a visit opens |
+| `prompt` | What the agent is told. The floor keeps `{name}` as written, and the agent's pod fills it when the agent starts, from the values the visit was given |
 | `image` | The container image of the pod |
 | `timeout_minutes` | How long a visit may run |
 | `tags` | A cluster agent claims a visit only when it offers every tag |

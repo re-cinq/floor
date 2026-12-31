@@ -26,7 +26,7 @@ The plan left these open, or the running system closed them differently from the
 
 ## Events
 
-**`station_run.abort` means "let go", and is posted at every visit's end.** The plan posted it on cancel only. A cluster agent deletes a pod and its secret keys when it claims one, and nothing else tells it a visit is over, because the pod reports to the floor and not to the agent. It is posted only when a worker claimed the dispatch. A separate `station_run.ended` would be a cleaner name and was not worth a second event and a second handler.
+**`station_run.abort` means "let go", and is posted at every visit's end.** The plan posted it on cancel only. A cluster agent deletes a pod and its secret keys when it claims one, and nothing else tells it a visit is over, because the pod reports to the floor and not to the agent. After a report it is posted only when a worker claimed the dispatch. A cancel or a fail posts one for each open visit, claimed or not, and a visit that a start by hand closes as `cancelled` gets none. A separate `station_run.ended` would be a cleaner name and was not worth a second event and a second handler.
 
 **Internal events say whose run it was.** `internal.run.started` and `internal.run.settled` carry the line, repo, subject, outcome and reason. A line started by one needs a repo to run in, and had no way to learn it.
 
@@ -257,7 +257,7 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **Named after the merged settings, not the version hash.** A visit's settings are the version merged with its repository's variant, so two repositories can run two recipes of one version. The visit's `agentDefinitionHash` still names the version.
 
-**A sweep, not an owner, removes a recipe.** Many Agents share one, so no single abort may delete it. The sweep runs inside the claim loop, after a tick's dispatches, so it never removes a recipe a dispatch is about to use, and it spares a recipe younger than ten minutes.
+**A sweep, not an owner, removes a recipe.** Many Agents share one, so no single abort may delete it. The sweep runs inside the claim loop, after a tick's dispatches, so it never removes a recipe a dispatch is about to use, and it spares a recipe younger than ten minutes. It removes the floor's own Stations that no Agent names, then the floor's AgentDefinitions that no remaining Station names, and it keeps the newest pushed recipe of each definition and variant.
 
 **Not done:** the visit records no name of the recipe it ran. Its Agent's `agents.re-cinq.com/agent-definition` label says it while the Agent lives.
 
@@ -388,6 +388,6 @@ A flag on the station was chosen over failing every silent agent, because a prom
 - A start by hand whose ack is lost after the run it reopened has settled again reopens it a second time.
 - A pod killed from outside posts nothing, and its visit fails at its deadline.
 - The network policy for agent pods is rendered, installed and selects the pods, and has never been seen to bind, because minikube's default network plugin enforces none.
-- A pod that printed no `LORE_NODE_RESULT` line and wrote none of the files its station declares by path fails its visit, naming the files, whatever exit code its supervisor reported. Read as success, the next node failed on a need nobody could fill, and the run died where nothing was wrong (lore's run bce29270, a Gemini pod that ended nine seconds in). A pod that spoke a marker is believed, so a line that treats a missing file as a retry keeps working.
+- A pod that printed no `LORE_NODE_RESULT` line and left unwritten any one `file` its station produces, other than one with `from: output`, fails its visit, naming the missing files, whatever exit code its supervisor reported. Read as success, the next node failed on a need nobody could fill, and the run died where nothing was wrong (lore's run bce29270, a Gemini pod that ended nine seconds in). A pod that spoke a marker is believed, so a line that treats a missing file as a retry keeps working.
 
 **The local agents run Gemini models with the host's `gemini` CLI.** Decided 2026-12-10: 20 of lore's 35 agents name a Gemini model, and Studio's Start screen said they ran on this machine while the runner had no command for them, so each visit failed and retried until given up. The command copies the pod's (agentcore's `gemini/agent.d`) except its bypass policy file, which the pod writes and a host does not have: `--yolo` alone stands for bypass here. Studio's transcript reads Gemini's lines like Claude's: its init, its words (pieces joined), each tool call with its answer, and the result with duration, tokens and tool calls and no cost. It reads Codex's lines too, and a line of a kind it does not know shows as an event row.
