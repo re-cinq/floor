@@ -67,11 +67,15 @@ describe("App test locally run screen of a live run of a line with a service sta
     });
   });
 
-  it("shows station:builder gave up: no ffmpeg on PATH on the build row once the floor dead-letters the builder visit", async () => {
+  it("shows failed on the build row, and no ffmpeg on PATH in its visit, once the floor dead-letters the builder visit", async () => {
     await withScratchWorkspace(async (workspace) => {
       const buildRow = await buildRowAfterClaimBy(workspace, "worker-7", (claimedId, studio) => floorOf(studio).events.deadLetter(claimedId, "no ffmpeg on PATH"));
 
-      expect((await within(buildRow).findByText("station:builder gave up: no ffmpeg on PATH")).textContent).toEqual("station:builder gave up: no ffmpeg on PATH");
+      const outcome = await within(buildRow).findByText("failed");
+      await userEvent.click(buildRow);
+      const [reason] = await screen.findAllByText(/no ffmpeg on PATH/);
+
+      expect({ outcome: outcome.textContent, reason: reason.textContent }).toEqual({ outcome: "failed", reason: "no ffmpeg on PATH" });
     });
   });
 });
