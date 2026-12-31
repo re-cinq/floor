@@ -66,6 +66,7 @@
       "POST /events/claim",
       "POST /events/{id}/ack",
       "POST /events/{id}/fail",
+      "POST /events/{id}/renew",
       "POST /schedules",
       "POST /schedules/{id}/trigger",
       "POST /station-runs/{id}/git-credential",

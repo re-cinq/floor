@@ -10,7 +10,7 @@ mod DISPATCH-LATE is
   *** bookkeeping: the one late call that may still happen, an ack that a worker without the claim got through,
   *** and an ack that reached a dead dispatch
   op lateCallLeft : -> Fact [ctor] .
-  op ackedWithoutClaim : Visit -> Fact [ctor] .
+  op ackedWithoutClaim : Visit DispatchWorker -> Fact [ctor] .
   op ackedWhenDead : Visit -> Fact [ctor] .
 
   vars VISIT : Visit .
@@ -18,30 +18,57 @@ mod DISPATCH-LATE is
   vars WORKER ANOTHER : DispatchWorker .
   vars SOUP : Soup .
 
-  *** what the code does: nothing renews a claim, so the claim of a handler that is still at work grows stale by
-  *** dispatch:C3 and a second worker is given the dispatch and the brief
+  *** the worker names itself on its ack and fail: a service on the current SDK does, and a cluster agent, the local
+  *** agents and a service on an older SDK do not
+  op namesItself : DispatchWorker Soup -> Bool .
+  eq namesItself(WORKER, SOUP) = servesStation(WORKER) and not has(olderSdk(WORKER), SOUP) .
+
+  eq workEnds(VISIT, WORKER, handlerStarted(VISIT, WORKER) SOUP) = SOUP .
+
+  *** a handler that works longer than five minutes: by dispatch:C3 the claim of a worker that renews nothing grows
+  *** stale under it, and a second worker is given the dispatch and the brief
   crl [dispatch-slow-handler-starts] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) handlerStarted(VISIT, WORKER) SOUP }
     if launchable(VISIT, StationKind.service, SOUP) /\ has(slowHandler(stationOf(VISIT)), SOUP) /\
        not has(handlerStarted(VISIT, WORKER), SOUP) .
-  *** @stmt L1 @7b251fa7 a worker still at work keeps its claim, and no handler runs for one dispatch in two workers
+  *** the worker renews its claims and every renewal has reached the floor
+  op keptRenewing : DispatchWorker Soup -> Bool .
+  eq keptRenewing(WORKER, SOUP) = renewsClaim(WORKER, SOUP) and not has(renewalLost(WORKER), SOUP) .
+  *** @stmt L1 @2a208b5c a worker that renews its claim keeps it, so no handler runs for one dispatch in two of them
   ceq holds("dispatch:L1", handlerStarted(VISIT, WORKER) handlerStarted(VISIT, ANOTHER) SOUP) = false
-    if WORKER =/= ANOTHER .
+    if WORKER =/= ANOTHER /\ keptRenewing(WORKER, SOUP) /\ keptRenewing(ANOTHER, SOUP) .
   eq holds("dispatch:L1", SOUP) = true [owise] .
+  *** @stmt L4 @20f54c16 a worker that renews no claim keeps it while it works too
+  ceq holds("dispatch:L4", handlerStarted(VISIT, WORKER) handlerStarted(VISIT, ANOTHER) SOUP) = false
+    if WORKER =/= ANOTHER /\ not renewsClaim(WORKER, SOUP) .
+  eq holds("dispatch:L4", SOUP) = true [owise] .
 
-  *** what the code does: the floor compares the caller with the claimant for a cluster token only, so the ack of
-  *** any worker on the service token is taken
+  *** the worker whose claim was taken over ends its handler and acks: the floor changes nothing when the ack names
+  *** that worker, and takes an ack that names none, as the one late call that may still happen
   crl [dispatch-former-holder-acks] :
-    { lateCallLeft handlerStarted(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER)
-      visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
-    { handlerStarted(VISIT, WORKER) visitDispatch(VISIT, DispatchStanding.acked) ackedWithoutClaim(VISIT) SOUP }
-    if WORKER =/= ANOTHER .
-  *** @stmt L2 @dd8e053d an ack or a fail from a worker whose claim another worker took over changes nothing
-  eq holds("dispatch:L2", ackedWithoutClaim(VISIT) SOUP) = false .
+    { handlerStarted(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER) visitDispatch(VISIT, DispatchStanding.claimed)
+      SOUP } =>
+    { formerHolderAcks(VISIT, WORKER, handlerStarted(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER)
+        visitDispatch(VISIT, DispatchStanding.claimed) SOUP) }
+    if WORKER =/= ANOTHER /\ (namesItself(WORKER, SOUP) or has(lateCallLeft, SOUP)) .
+  op formerHolderAcks : Visit DispatchWorker Soup -> Soup .
+  ceq formerHolderAcks(VISIT, WORKER, handlerStarted(VISIT, WORKER) SOUP) = SOUP if namesItself(WORKER, SOUP) .
+  eq formerHolderAcks(VISIT, WORKER,
+      handlerStarted(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER) visitDispatch(VISIT, DispatchStanding.claimed) SOUP)
+    = handlerStarted(VISIT, WORKER) visitDispatch(VISIT, DispatchStanding.acked) ackedWithoutClaim(VISIT, WORKER)
+      lateCallSpent(SOUP) [owise] .
+  op lateCallSpent : Soup -> Soup .
+  eq lateCallSpent(lateCallLeft SOUP) = SOUP .
+  eq lateCallSpent(SOUP) = SOUP [owise] .
+  *** @stmt L2 @2f627c29 an ack or a fail that names a worker whose claim another worker took over changes nothing
+  ceq holds("dispatch:L2", ackedWithoutClaim(VISIT, WORKER) SOUP) = false if namesItself(WORKER, SOUP) .
   eq holds("dispatch:L2", SOUP) = true [owise] .
+  *** @stmt L5 @85ef82cc a former holder's ack or fail on the service token that names no worker changes nothing
+  ceq holds("dispatch:L5", ackedWithoutClaim(VISIT, WORKER) SOUP) = false if not namesItself(WORKER, SOUP) .
+  eq holds("dispatch:L5", SOUP) = true [owise] .
 
-  *** what the code does: an ack is written on the event whatever its state
+  *** what the code does: an ack that names no worker is written on the event whatever its state
   rl [dispatch-dead-dispatch-is-acked] : { lateCallLeft visitDispatch(VISIT, DispatchStanding.dead) SOUP } =>
     { visitDispatch(VISIT, DispatchStanding.dead) ackedWhenDead(VISIT) SOUP } .
   *** @stmt L3 @fed78aea an ack or a fail on a dead dispatch changes nothing, so a dead dispatch is never acked
@@ -52,14 +79,17 @@ mod DISPATCH-LATE is
   eq say(lateCallLeft) = "" .
   eq say(handlerStarted(VISIT, WORKER)) =
     "The handler of " + workerCalled(WORKER) + " is at work on " + visitCalled(VISIT) + "." .
-  eq say(ackedWithoutClaim(VISIT)) =
+  eq say(ackedWithoutClaim(VISIT, WORKER)) =
     "The dispatch of " + visitCalled(VISIT) + " was acked by a worker that no longer held it." .
   eq say(ackedWhenDead(VISIT)) = "The dead dispatch of " + visitCalled(VISIT) + " is acked too." .
   eq act('dispatch-slow-handler-starts) = "The service starts its handler, which works longer than five minutes." .
   eq act('dispatch-former-holder-acks) =
-    "The worker whose claim was taken over ends its handler and acks the dispatch, and the floor takes the ack." .
-  eq act('dispatch-dead-dispatch-is-acked) = "A worker acks the dead dispatch, and the floor takes the ack." .
-  eq claim("dispatch:L1") = "no handler runs for one dispatch in two workers at the same time." .
-  eq claim("dispatch:L2") = "an ack from a worker whose claim was taken over changes nothing." .
+    "The worker whose claim was taken over ends its handler and acks the dispatch." .
+  eq act('dispatch-dead-dispatch-is-acked) =
+    "A call that names no worker acks the dead dispatch, and the floor takes the ack." .
+  eq claim("dispatch:L1") = "no handler runs for one dispatch in two workers that renew their claims." .
+  eq claim("dispatch:L2") = "an ack that names a worker whose claim was taken over changes nothing." .
+  eq claim("dispatch:L4") = "no second worker starts on a dispatch that a worker renewing nothing still works." .
+  eq claim("dispatch:L5") = "an ack that names no worker, from a former holder, changes nothing." .
   eq claim("dispatch:L3") = "a dead dispatch is never acked." .
 endm

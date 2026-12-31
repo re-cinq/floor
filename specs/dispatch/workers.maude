@@ -37,13 +37,14 @@ mod DISPATCH-WORKERS is
   *** @stmt K2 @2f946795 a service claims the dispatches tagged with its station and runs its handler on the brief
   crl [dispatch-service-runs-handler] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
+    { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.acked) SOUP) }
     if launchable(VISIT, StationKind.service, SOUP) .
 
   *** @stmt K3 @2d1b0af2 a service handler that throws has failed its visit, which is reported failed
   crl [dispatch-service-handler-throws] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.acked) handlerThrew(VISIT) reported(VISIT, VisitState.failed, SOUP) }
+    { workEnds(VISIT, WORKER,
+        visitDispatch(VISIT, DispatchStanding.acked) handlerThrew(VISIT) reported(VISIT, VisitState.failed, SOUP)) }
     if launchable(VISIT, StationKind.service, SOUP) /\ not has(failedUnlisted(stationOf(VISIT)), SOUP) .
   ceq holds("dispatch:K3", handlerThrew(VISIT) SOUP) = false if not has(visit(VISIT, VisitState.failed), SOUP) .
   eq holds("dispatch:K3", SOUP) = true [owise] .
@@ -51,9 +52,12 @@ mod DISPATCH-WORKERS is
   *** @stmt K4 @4a8d75d3 a service that could not reach the floor fails the dispatch back, which counts as an attempt
   crl [dispatch-service-loses-floor] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { failedBack(VISIT, SOUP) }
+    { workEnds(VISIT, WORKER, failedBack(VISIT, SOUP)) }
     if launchable(VISIT, StationKind.service, SOUP) .
 
+  *** what renews a claim and names the worker is renewsClaim of dispatch:C3 and namesItself of dispatch:L2; the
+  *** model has no deadline, so the stop at the deadline of a visit is outside it
+  *** @stmt K8 @6e964740 a service names itself and renews every dispatch it holds until that dispatch is settled
   *** @stmt K5 @8006136c a cluster agent never dead-letters a dispatch itself, so the dispatch dies at its last attempt
   *** @stmt K7 @0b5e5d56 a cluster agent asks for at most 10 events in one claim and handles them all at once
   op dispatchWorkersSaid : -> Sayings .
