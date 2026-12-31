@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`sweep/` runs the floor's sweeper over a dispatch that a worker claims and fails back, or never claims, with one step of the clock just past the queue wait. It leaves out `startArrived`, `runEvent`, `producedItem`, `visitAbort`, `routingClaimedOpen` and `routingFollowerStarted`, which are about walking runs, and no visit reaches its deadline, so the overdue rule has no step; the hold of a model provider is not in the model's world, so the wait from `not_before` is tested in the store suite alone.

@@ -263,7 +263,7 @@ Opening a visit for an agent or service station enqueues `station_run.dispatch` 
 | human | not dispatched | | whoever maintains the station shows the brief, the floor serves no page |
 | marker | not dispatched | | the store reports `success` at open |
 
-A dispatch nobody claims within `queue_wait` (30 minutes by default) makes the floor report the visit `failed`, `error: unclaimed`, naming the tags no worker offers. A launch that fails is failed back to the queue and retried with backoff.
+A dispatch nobody has claimed within `queue_wait` (30 minutes) of when a worker first could makes the floor report the visit `failed`, `error: unclaimed`, naming the tags no worker offers. The wait starts when the dispatch is enqueued, or when a hold of its model provider ends. A launch that fails is failed back to the queue and retried with backoff, and a dispatch a worker once claimed is never `unclaimed`.
 
 A page built for a human station shows the needs and offers actions, each posting a report. Refine is `changes_requested` with the edited file produced, and Approve is `success`. A webhook can answer instead, for a page the station's maintainer does not own, like a GitHub PR.
 

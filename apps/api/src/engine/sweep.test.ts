@@ -97,7 +97,7 @@ async function unclaimedDispatchScenario(): Promise<{ visit: Visit; dispatchId: 
 }
 
 async function backdateEventCreatedAt(eventId: string, createdAt: Date): Promise<void> {
-  await pool().query(`update events set created_at = $1 where id = $2`, [createdAt, eventId]);
+  await pool().query(`update events set created_at = $1, not_before = $1 where id = $2`, [createdAt, eventId]);
 }
 
 describe("Sweeper: unclaimed dispatches", () => {

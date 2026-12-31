@@ -15,8 +15,8 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - The sweeper writes that report, and the report on a dispatch past its queue wait, through the store's report, so the walk takes the edge that leaves the node on `failed`.
 - The sweeper never fails a visit of a human station, which has no deadline to pass.
 - A visit that a cancel left open in a settled run is reported `failed` with `timeout` once its deadline passes, and the run keeps its outcome.
-- A dispatch that no worker claimed within 30 minutes of being enqueued fails its visit with the error `unclaimed: no worker offers <tags>`, and the dispatch is dead-lettered with the same words.
-- A dispatch that a worker claimed and failed back is tried again with a backoff, and the sweeper does not fail its visit as one that no worker offers.
+- A dispatch that no worker claimed within 30 minutes of when one first could, which is when it was enqueued or when a hold of its model provider ended, fails its visit with the error `unclaimed: no worker offers <tags>`, and the dispatch is dead-lettered with the same words. ([validated by finds the old unclaimed dispatch, but not one exactly at the window's edge nor an acked or dead one](../../packages/store/src/events-unclaimed-dispatches.test.ts#L24), [validated by lists a dispatch held until minute 35 once it is 1 ms past minute 65](../../packages/store/src/events-unclaimed-dispatches.test.ts#L107))
+- A dispatch that a worker claimed and failed back is tried again with a backoff, and the sweeper does not fail its visit as one that no worker offers. ([validated by lists nothing at minute 120 for a dispatch claimed and failed back at minute 29](../../packages/store/src/events-unclaimed-dispatches.test.ts#L82))
 - The sweeper leaves alone a visit that somebody else reported in the meantime and goes on to the next.
 
 ## An agent that ended without a report

@@ -64,13 +64,14 @@ mod SWEEP-SWEEPER is
     sweepReported(stationRun(Run.two, Station.first, 1), run(Run.two, Line.sample, settled(Outcome.cancelled))
       visit(stationRun(Run.two, Station.first, 1), VisitState.open))) .
 
-  *** the 30 minutes count from when the dispatch was enqueued, which is when its visit opened
-  *** @stmt S5 @23db4d45 a dispatch nobody claimed in 30 minutes fails its visit as unclaimed and is dead-lettered
+  *** the 30 minutes count from when the dispatch could first be claimed, which here is when its visit opened: no hold
+  *** of a model provider is in this world
+  *** @stmt S5 @b272c78a a dispatch nobody claimed in 30 minutes fails its visit as unclaimed and is dead-lettered
   crl [sweep-fails-unclaimed-visit] :
     { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
     { sweepError(VISIT, SweepError.unclaimed) sweepReported(VISIT,
         now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.dead) SOUP) }
-    if TIME >= OPENED + sweepQueueWait /\ sweepWaits(VISIT, SOUP) .
+    if TIME >= OPENED + sweepQueueWait /\ sweepWaits(VISIT, SOUP) /\ not has(sweepFailedBack(VISIT), SOUP) .
   ceq holds("sweep:S5", sweepError(VISIT, SweepError.unclaimed) SOUP) = false
     if not has(visitDispatch(VISIT, DispatchStanding.dead), SOUP) .
   eq holds("sweep:S5", SOUP) = true [owise] .
@@ -78,7 +79,7 @@ mod SWEEP-SWEEPER is
   eq sweepUnclaimedSaid = answers("sweep:S5", "GET /station-runs/{id}",
     "error of a visit whose dispatch nobody claimed", "unclaimed: no worker offers <tags>") .
 
-  *** a fail clears the claim of the dispatch, and the sweeper asks only whether a dispatch is claimed now
+  *** a fail clears the claim of the dispatch, and who made it stays on the dispatch, which is what the sweeper asks
   *** @stmt S6 @a92bab1a a dispatch a worker claimed and failed back is tried again, and is not failed as unclaimed
   crl [sweep-worker-fails-dispatch-back] :
     { sweepFailBackLeft visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
@@ -101,7 +102,8 @@ mod SWEEP-SWEEPER is
   eq say(sweepFailBackLeft) = "" .
   eq say(sweepFailedBack(VISIT)) = "A worker claimed the dispatch of " + visitCalled(VISIT) + " and failed it back." .
   eq act('sweep-fails-overdue-visit) = "The sweeper finds the visit past its deadline." .
-  eq act('sweep-fails-unclaimed-visit) = "The sweeper finds the dispatch past its queue wait with nobody holding it." .
+  eq act('sweep-fails-unclaimed-visit) =
+    "The sweeper finds the dispatch past its queue wait with no worker having claimed it." .
   eq act('sweep-worker-fails-dispatch-back) = "The launch of the worker that claimed the dispatch fails." .
   eq claim("sweep:S1") = "a visit that is open past its deadline is failed in the end." .
   eq claim("sweep:S2") = "the sweeper reports one error on a visit." .

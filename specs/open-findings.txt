@@ -48,4 +48,3 @@ HOLE security:V5
 HOLE station-contract:D2
 HOLE station-contract:D5
 HOLE station-contract:K1
-HOLE sweep:S6
