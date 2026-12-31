@@ -13,14 +13,11 @@ HOLE dispatch:L4
 HOLE dispatch:L5
 HOLE dispatch:N2
 HOLE dispatch:N3
-HOLE errors:I2
 HOLE fan-out:C1
 HOLE fan-out:L5
 HOLE line-check:P1
 HOLE placeholders:N1
-HOLE records:R4
 HOLE records:W6
-HOLE run-reads:P4
 HOLE runs:E7
 HOLE schedules:C12
 HOLE schedules:C9

@@ -1,0 +1,14 @@
+*** The pages of the list of the run-reads spec, replayed against the list route: run-reads.replay.test.ts. It states
+*** no rule. A page of the model holds 2 runs: the replay asks for that with limit=2.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/run-reads/spec.maude
+
+mod RUN-READS-REPLAY is
+  including RUN-READS .
+  including STORY .
+
+  eq start("short") = listMatches(1) listReadLeft listBadLimitLeft .
+  eq start("full") = listMatches(2) listReadLeft listBadLimitLeft .
+  eq start("long") = listMatches(3) listReadLeft listBadLimitLeft .
+endm

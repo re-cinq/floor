@@ -9,13 +9,13 @@ import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, forbidden, notFound } from "../problem.js";
 import { clusterClaimant, isClaimedBy } from "./cluster-claim.js";
-import { claimEventsSchema, enqueueEventSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
+import { claimEventsSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
+import { postedEventSchema } from "../schemas.js";
 import { routeReported } from "../engine/route.js";
+import { eventsQuerySchema, pageLimitOf } from "./query.js";
 
 
 
-const DEFAULT_FEED_LIMIT = 50;
-const MAX_FEED_LIMIT = 200;
 const UNNAMED_WORKER = "x-worker-id must name a worker";
 
 export function registerEventRoutes(server: Server, deps: Deps): void {
@@ -30,21 +30,19 @@ export function registerEventRoutes(server: Server, deps: Deps): void {
 
 async function feed(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const query = request.query as Record<string, string | undefined>;
-  const filter = { after: query.since, name: query.name, runId: query.run, visitId: query["station-run"], limit: feedLimitOf(query.limit) };
+  const filter = { after: query.since, name: query.name, runId: query.run, visitId: query["station-run"], limit: pageLimitOf(query.limit) };
 
   if (!hasFeedFilter(filter)) return badRequest(toolkit, "at least one filter is required: since, name, run, or station-run");
+
+  const parsed = parseBody(eventsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
 
   return deps.events.feed(filter);
 }
 
 function hasFeedFilter(filter: { after?: string; name?: string; runId?: string; visitId?: string }): boolean {
   return [filter.after, filter.name, filter.runId, filter.visitId].some((value) => value !== undefined);
-}
-
-function feedLimitOf(value: string | undefined): number {
-  const parsed = value ? Number(value) : DEFAULT_FEED_LIMIT;
-
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, MAX_FEED_LIMIT) : DEFAULT_FEED_LIMIT;
 }
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -54,7 +52,7 @@ async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const parsed = parseBody(enqueueEventSchema, request.payload);
+  const parsed = parseBody(postedEventSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid event", parsed.errors);
   const credentials = request.auth.credentials as Credentials;

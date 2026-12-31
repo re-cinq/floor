@@ -28,11 +28,10 @@ mod ERRORS is
     says("errors:S3", "a refusal for a missing token", "content type", "application/problem+json") ;;
     says("errors:S3", "a refusal of a route out of the caller's scope", "content type", "application/problem+json") .
 
-  *** the status the floor answers: the database refuses the text, and the floor turns that into 404 only for a
-  *** route that has a parameter in its path
+  *** the status the floor answers: a path with such an id leads nowhere, and a field with one is refused
   op errorsStatusFor : IdPlace -> Nat .
   eq errorsStatusFor(IdPlace.path) = 404 .
-  eq errorsStatusFor(IdPlace.queryOrBody) = 500 .
+  eq errorsStatusFor(IdPlace.queryOrBody) = 400 .
 
   *** @stmt I1 @5577cb36 an id in a path that cannot be an id names nothing, and the route answers 404
   rl [errors-caller-names-bad-id] : { errorsAskLeft(PLACE) SOUP } =>
@@ -41,10 +40,11 @@ mod ERRORS is
   eq holds("errors:I1", SOUP) = true [owise] .
   op errorsIdSaid : -> Sayings .
   eq errorsIdSaid = says("errors:I1", "a refusal of an id in a path that cannot be an id", "detail",
-    "nothing is at <path>") .
+    "nothing is at <path>") ;;
+    says("errors:I2", "a refusal of an id in a query or a body that cannot be an id", "names", "the field") .
 
-  *** @stmt I2 @e593e834 an id in a query or a body that cannot be an id is never answered 500
-  eq holds("errors:I2", errorsAnswered(PLACE, 500) SOUP) = false .
+  *** @stmt I2 @81b446fe an id in a query or a body that cannot be an id is answered 400, naming the field
+  ceq holds("errors:I2", errorsAnswered(IdPlace.queryOrBody, STATUS) SOUP) = false if STATUS =/= 400 .
   eq holds("errors:I2", SOUP) = true [owise] .
 
   op errorsSaid : -> Sayings .
@@ -58,5 +58,5 @@ mod ERRORS is
     " to a request with an id " + errorsPlaceText(PLACE) + " that cannot be an id." .
   eq act('errors-caller-names-bad-id) = "A caller sends a request with an id that cannot be an id." .
   eq claim("errors:I1") = "an id in a path that cannot be an id is answered 404." .
-  eq claim("errors:I2") = "an id that cannot be an id is never answered 500." .
+  eq claim("errors:I2") = "an id in a query or a body that cannot be an id is answered 400." .
 endm

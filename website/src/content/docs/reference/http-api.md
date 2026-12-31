@@ -22,7 +22,7 @@ On a route that asks for a token, a missing, wrong or expired one is `401`. A vi
 
 ## Errors
 
-An error is `application/problem+json`. `errors` lists every problem of a refused body.
+An error is `application/problem+json`. `errors` lists every problem of a refused request.
 
 ```json
 {
