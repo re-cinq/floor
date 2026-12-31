@@ -237,15 +237,15 @@ export class EventStore implements EventQueue {
     );
   }
 
-  /** Every station_run.dispatch no worker has ever claimed, aged past UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
+  /** Every unsettled station_run.dispatch no worker has ever claimed (claimed_by is never cleared), claimable for more than UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
   async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {
     const before = new Date(now.getTime() - UNCLAIMED_DISPATCH_MS);
 
     const { rows } = await this.deps.connection.query(
       `select * from events
        where name = 'station_run.dispatch'
-         and claimed_at is null and ${UNSETTLED}
-         and created_at < $1`,
+         and claimed_by is null and ${UNSETTLED}
+         and greatest(created_at, not_before) < $1`,
       [before],
     );
 

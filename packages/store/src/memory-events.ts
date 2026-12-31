@@ -96,9 +96,9 @@ function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): bo
   return offeredTags === undefined || event.tags.every((tag) => offeredTags.includes(tag));
 }
 
-/** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of its creation. */
+/** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of when it could first be claimed. */
 function isOverdueDispatch(event: FloorEvent, now: Date): boolean {
-  return event.name === "station_run.dispatch" && isUnclaimed(event) && !isSettled(event) && event.createdAt.getTime() < now.getTime() - UNCLAIMED_DISPATCH_MS;
+  return event.name === "station_run.dispatch" && event.claimedBy === null && !isSettled(event) && Math.max(event.createdAt.getTime(), event.availableAt.getTime()) < now.getTime() - UNCLAIMED_DISPATCH_MS;
 }
 
 function outlivesStop(name: string): boolean {
