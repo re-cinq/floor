@@ -54,6 +54,14 @@ describeOnEachStore("BlobStorage.reapUnreferenced", (harness) => {
     expect(await harness.blobs().reapUnreferenced(LATER)).not.toContain(hash);
   });
 
+  it.each(["llm_call", "turn", "log"] as const)("keeps a blob a record of kind %s names as storedRef", async (kind) => {
+    const { hash } = await harness.blobs().put(Buffer.from("whole record body"));
+    const { visitId } = await openEntryVisit();
+    await harness.records().append(visitId, [{ kind, body: { storedRef: hash }, occurredAt: new Date("2026-01-01T00:00:00Z") }]);
+
+    expect(await harness.blobs().reapUnreferenced(LATER)).not.toContain(hash);
+  });
+
   it("keeps a blob a repository's version of a line names as a file", async () => {
     const { hash } = await harness.blobs().put(Buffer.from("plan text"));
     await definitions().put("repo_line", "digest@github.com/acme/widgets", { ...LINE_WITH_TEMPLATE, files: { plan: hash } });

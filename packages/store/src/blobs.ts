@@ -52,6 +52,8 @@ export class BlobsStore extends CappedBlobStorage implements BlobStorage {
          union
          select body ->> 'ref' from station_run_records where kind in ('produced', 'session')
          union
+         select body ->> 'storedRef' from station_run_records where body ? 'storedRef'
+         union
          select value from definitions, jsonb_each_text(coalesce(body -> 'files', '{}'::jsonb)) as file(key, value) where kind in ('line', 'repo_line')
        )
        delete from blobs
