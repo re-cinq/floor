@@ -14,10 +14,11 @@ import { clearTheWayByHand, refuseBesideOpenRun } from "./reopen-run.js";
 import { enforce, nodeStartedBy, type Transition } from "@re-cinq/floor-assembly-lines";
 import { runReportEffects } from "./report-effects.js";
 import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
-import { enforceFilesExist, prepareStart, type PreparedStart } from "./start-line.js";
+import { enforceFilesExist, enforceStartableByHand, prepareStart, type PreparedStart } from "./start-line.js";
 import { lineOfRun } from "./line-of-run.js";
+import type { SettleInput } from "./run-settling.js";
 import { encodeRunCursor } from "./run-cursor.js";
-import { getWith, toRun, toVisit, visitsWith, withTransaction, type ListedRunRow, type Queryable, type VisitFilter } from "./rows.js";
+import { getWith, toRun, visitWith, visitsByIdsWith, visitsWith, withTransaction, type ListedRunRow, type Queryable, type VisitFilter } from "./rows.js";
 import {
   currentNodeOf,
   enforceNoOtherOpenVisit,
@@ -87,9 +88,9 @@ export class AssemblyRunStore implements RunStore {
     const inserted = await insertRun(client, { ...prepared.input, schedule }, { lineHash: prepared.lineHash, subjectKey: prepared.subjectKey, createdAt: this.now() });
 
     if (inserted) {
-      await announceStart(this.eventsOn(client), inserted, prepared.entry);
+      const ports = { events: this.eventsOn(client), settle: (settle: SettleInput) => settleRun(client, settle), definitions: this.definitions, now: this.now() };
 
-      return { run: inserted, joined: false };
+      return { run: await announceStart(ports, inserted, prepared), joined: false };
     }
 
     const existing = await openRunBySubject(client, prepared.input.repo, prepared.subjectKey!);
@@ -179,7 +180,10 @@ export class AssemblyRunStore implements RunStore {
 
   /** A start from outside the walk: the node's already-open visit if it has one (so a redelivered start opens nothing twice), otherwise its next iteration. A settled run is reopened, and a visit its settling left open was aborted, not opened by this start. */
   async openVisitByHand(runId: string, nodeId: string, requestedBy: string): Promise<OpenVisitResult> {
-    const [{ run, line }, { openVisit, highestIteration }] = await Promise.all([this.lineOf(this.deps.pool, runId), nodeVisitCount(this.deps.pool, runId, nodeId)]);
+    const { run, line } = await this.lineOf(this.deps.pool, runId);
+
+    enforceStartableByHand(line, nodeId);
+    const { openVisit, highestIteration } = await nodeVisitCount(this.deps.pool, runId, nodeId);
 
     if (openVisit && !run.finishedAt) return { visit: openVisit, created: false };
 
@@ -283,15 +287,11 @@ export class AssemblyRunStore implements RunStore {
   }
 
   async visit(visitId: string): Promise<Visit | null> {
-    const { rows } = await this.deps.pool.query(`select * from station_runs where station_run_id = $1`, [visitId]);
-
-    return rows[0] ? toVisit(rows[0]) : null;
+    return visitWith(this.deps.pool, visitId);
   }
 
   async visitsByIds(visitIds: string[]): Promise<Visit[]> {
-    const { rows } = await this.deps.pool.query(`select * from station_runs where station_run_id = any($1::uuid[])`, [visitIds]);
-
-    return rows.map(toVisit);
+    return visitsByIdsWith(this.deps.pool, visitIds);
   }
 
   async openRunBySubject(repo: string | null, subjectKey: string): Promise<Run | null> {

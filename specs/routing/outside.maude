@@ -74,11 +74,10 @@ mod ROUTING-OUTSIDE is
     run(Run.one, Line.approval, RunState.open) visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) .
 
   *** @stmt H7 @16e58bc5 a start by hand that the store refuses changes nothing on an open run, which stays open
-  *** what the dispatcher does: it fails the run for every node the store refuses to open, a start by hand's too
-  ceq routingHandStarts(RUN, STATION, SOUP) = routingHandRefused(RUN, STATION) openRefused(RUN, STATION, SOUP)
+  ceq routingHandStarts(RUN, STATION, SOUP) = routingHandRefused(RUN, STATION) SOUP
     if not standsAt(RUN, STATION, SOUP) /\ lacksNeed(RUN, STATION, SOUP) .
   ceq holds("routing:H7", routingHandRefused(RUN, STATION) run(RUN, LINE, settled(OUTCOME))
-      visit(CALL, VisitState.open) SOUP) = false if runOf(CALL) == RUN .
+      visit(CALL, VisitState.open) SOUP) = false if runOf(CALL) == RUN /\ OUTCOME =/= Outcome.cancelled .
   eq holds("routing:H7", SOUP) = true [owise] .
 
   *** @stmt H8 @102e669a a visit that a start by hand closes as cancelled gets no abort

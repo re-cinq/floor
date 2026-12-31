@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { LineBody } from "@floor/store";
 import { setupTestServer } from "../test-server.js";
-import { WORK_LINE, DispatcherScene } from "./dispatcher.fixtures.js";
+import { NEEDY_STATION, WORK_LINE, DispatcherScene } from "./dispatcher.fixtures.js";
 
 const { deps } = setupTestServer();
-const { defineLine, workOpened, postedThenHandled } = new DispatcherScene(deps);
+const { defineLine, startLine, tickUntilIdle, workOpened, postedThenHandled } = new DispatcherScene(deps);
 
 describe("Dispatcher: a start by hand", () => {
   async function checkedByHand() {
@@ -79,5 +79,65 @@ describe("Dispatcher: a start by hand on a run already ended", () => {
       error: expect.stringContaining("is open on its subject \"ticket:42\""),
       outcome: "cancelled",
     });
+  });
+});
+
+describe("Dispatcher: a start by hand at check, missing its plan, on a run waiting on a human", () => {
+  async function checkRefusedWhileWorkWaits() {
+    const runId = await startLine(WORK_LINE, { kind: "human", outcomes: ["success"], needs: [], produces: [] });
+
+    await tickUntilIdle();
+    await deps().definitions.put("station", "check", NEEDY_STATION);
+    const handled = await postedThenHandled("manual.work.check", { runId, requestedBy: "ana" });
+
+    return { runId, handled };
+  }
+
+  it("leaves the run open", async () => {
+    const { runId } = await checkRefusedWhileWorkWaits();
+    const run = await deps().runs.get(runId);
+
+    expect(run).toMatchObject({ outcome: null, finishedAt: null });
+  });
+
+  it("leaves the work visit open and posts no station_run.abort", async () => {
+    const { runId } = await checkRefusedWhileWorkWaits();
+    const visits = await deps().runs.visits(runId);
+    const runEvents = await deps().events.listByRun(runId);
+    const aborts = runEvents.filter((event) => event.name === "station_run.abort");
+
+    expect({ visits: visits.map(({ nodeId, report }) => ({ nodeId, report })), aborts }).toEqual({ visits: [{ nodeId: "work", report: null }], aborts: [] });
+  });
+
+  it("dead-letters the start with the missing need as its last error", async () => {
+    const { handled } = await checkRefusedWhileWorkWaits();
+
+    expect({ dead: handled.deadAt !== null, error: handled.lastError }).toEqual({ dead: true, error: 'node "check": missing required need(s) plan' });
+  });
+});
+
+describe("Dispatcher: a start by hand at done on a run settled as success", () => {
+  async function doneStartedByAnaAfterSuccess() {
+    const { runId, visits } = await workOpened();
+
+    await postedThenHandled("station_run.reported", { visitId: visits[0]!.id, report: { outcome: "success" } });
+    const handled = await postedThenHandled("node.done.start", { runId, requestedBy: "ana" });
+
+    return { runId, handled };
+  }
+
+  it("dead-letters the start, naming done as a node that ends a run", async () => {
+    const { handled } = await doneStartedByAnaAfterSuccess();
+
+    expect({ dead: handled.deadAt !== null, error: handled.lastError }).toEqual({ dead: true, error: 'node "done" ends a run, so it cannot be started by hand' });
+  });
+
+  it("leaves the run success and never reopened", async () => {
+    const { runId } = await doneStartedByAnaAfterSuccess();
+    const run = await deps().runs.get(runId);
+    const runEvents = await deps().events.listByRun(runId);
+    const reopened = runEvents.some((event) => event.name === "internal.run.reopened");
+
+    expect({ outcome: run!.outcome, reopened }).toEqual({ outcome: "success", reopened: false });
   });
 });
