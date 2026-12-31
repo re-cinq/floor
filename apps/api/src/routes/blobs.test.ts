@@ -55,13 +55,45 @@ describe("GET /blobs/:hash, with a visit's token", () => {
     });
   });
 
-  it("reads a file the visit has itself uploaded", async () => {
+  async function uploadedWith(headers: Record<string, string>) {
+    const put = await injectJson<PutBlobResult>(server(), { method: "POST", url: "/blobs", headers, payload: Buffer.from("note.md") });
+
+    return put.result.hash;
+  }
+
+  it("answers 404 for note.md another visit uploaded", async () => {
+    const uploader = await visitGiven("the spec");
+    const other = await visitGiven("the spec");
+    const hash = await uploadedWith(uploader.headers);
+    const response = await injectJson(server(), { method: "GET", url: `/blobs/${hash}`, headers: other.headers });
+
+    expect(response.statusCode).toEqual(404);
+  });
+
+  it("answers 404 for note.md the service token uploaded", async () => {
     const visit = await visitGiven("the spec");
+    const hash = await uploadedWith(authHeaders());
+    const response = await injectJson(server(), { method: "GET", url: `/blobs/${hash}`, headers: visit.headers });
 
-    await deps().records.append(visit.visitId, [{ kind: "produced", body: { name: "note", ref: visit.other }, occurredAt: DEADLINE }]);
-    const response = await injectJson(server(), { method: "GET", url: `/blobs/${visit.other}`, headers: visit.headers });
+    expect(response.statusCode).toEqual(404);
+  });
 
-    expect(response.statusCode).toBe(200);
+  it("answers 404 for the service's note.md the visit only named in a file event to its sink", async () => {
+    const visit = await visitGiven("the spec");
+    const hash = await uploadedWith(authHeaders());
+    const event = { kind: "file", event: "produced.note", path: "/w/note.md", uploaded: true, sha256: hash.slice("sha256-".length) };
+    const named = await injectJson(server(), { method: "POST", url: `/station-runs/${visit.visitId}/sink`, headers: visit.headers, payload: { source: { agent: "a" }, event } });
+    const response = await injectJson(server(), { method: "GET", url: `/blobs/${hash}`, headers: visit.headers });
+
+    expect({ named: named.statusCode, read: response.statusCode }).toEqual({ named: 204, read: 404 });
+  });
+
+  it("answers 200 with note.md to the visit that uploaded it", async () => {
+    const visit = await visitGiven("the spec");
+    const hash = await uploadedWith(visit.headers);
+    const response = await injectJson(server(), { method: "GET", url: `/blobs/${hash}`, headers: visit.headers });
+
+    expect({ statusCode: response.statusCode, body: response.rawPayload.toString() }).toEqual({ statusCode: 200, body: "note.md" });
   });
 });
 

@@ -570,6 +570,13 @@ create table blobs (
   content_type text, created_at timestamptz not null default now()
 );
 
+create table visit_uploads (                          -- what each visit stored with its own token
+  station_run_id uuid not null references station_runs(station_run_id),
+  hash           text not null,
+  uploaded_at    timestamptz not null default now(),
+  primary key (station_run_id, hash)
+);
+
 create table station_run_records (
   station_run_id uuid not null,
   kind           text not null,                     -- log | turn | llm_call | produced | session | fallback
@@ -594,9 +601,9 @@ create table run_feed (
 );
 ```
 
-A Postgres `bytea` blob store is the default (decided 2026-09-25). Lore uses an object bucket behind the same port. A blob is reaped when it is more than a day old and nothing names its hash, whether or not a run is open. What names a blob is a run's start items, a visit's report, its saved conversation and its `produced` records, and the `files` of an assembly line.
+A Postgres `bytea` blob store is the default (decided 2026-09-25). Lore uses an object bucket behind the same port. A blob is reaped when it is more than a day old and nothing names its hash, whether or not a run is open. What names a blob is a run's start items, a visit's report, its saved conversation and its `produced` records, the `files` of an assembly line, and the upload of a visit that is still open.
 
-The loop reaps once an hour, and only blobs more than a day old. What a visit still running has uploaded is named by nothing until it reports, and a day is longer than any visit lasts. A file an assembly line seeds into its runs is named by the assembly line, and kept.
+The loop reaps once an hour, and only blobs more than a day old. `POST /blobs` with a visit's token records the upload against the visit (`visit_uploads`), so a person's page may hold a file for a week before it reports. The upload stops naming the blob when the visit reports ([validated by reaps note.md once the visit that uploaded it reported without naming it](../packages/store/src/blobs-reap.test.ts#L117)) or its run finishes ([validated by reaps note.md once its run was cancelled with the uploading visit left open](../packages/store/src/blobs-reap.test.ts#L125)). An upload made with the service token belongs to no visit, and has a day to be named. A file an assembly line seeds into its runs is named by the assembly line, and kept.
 
 ## Mapping from lore's columns
 

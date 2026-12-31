@@ -21,7 +21,7 @@ mod BLOBS-STORING is
   *** the bytes the store holds under a hash, and the content type the blob keeps
   op blobHolds : BlobHash BlobBytes -> Fact [ctor] .
   op blobTyped : BlobHash BlobType -> Fact [ctor] .
-  *** bookkeeping: the token of the visit stored the bytes of that blob with POST /blobs
+  *** the record the floor keeps that the token of the visit stored the bytes of that blob with POST /blobs
   op blobUploadedBy : Visit BlobHash -> Fact [ctor] .
   *** bookkeeping: an upload a caller may still make, and an upload that was refused
   op blobUploadLeft : BlobCaller BlobBytes -> Fact [ctor] .
