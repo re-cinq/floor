@@ -67,6 +67,15 @@ describeOnEachStore("RunStore.start: a line's files", (harness) => {
     await expect(starting).rejects.toThrow(new Error('file "notes" names blob "sha256-missing-notes", which does not exist'));
   });
 
+  it("refuses a start naming \"constructor\" when its blob is missing and the caller replaces no file", async () => {
+    await definitions().put("line", "with-constructor", { ...lineWithFile("sha256-missing"), files: { constructor: "sha256-missing" } });
+    await definitions().put("station", "reviewer", REVIEWER_STATION);
+
+    const starting = store().start({ lineId: "with-constructor", repo: "r", startItems: {} });
+
+    await expect(starting).rejects.toThrow(new Error('file "constructor" names blob "sha256-missing", which does not exist'));
+  });
+
   async function bagReplacingMissingFile(plan: Item): Promise<Record<string, Item>> {
     await seedLineWithFile("sha256-missing");
     const { run } = await store().start({ lineId: "with-file", repo: "r", startItems: { plan } });

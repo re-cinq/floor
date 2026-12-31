@@ -36,4 +36,4 @@ A blob is the stored bytes behind every `file` item of a bag. This spec says how
 - A start gives one item for each argument of the assembly line, and each becomes an item of the bag of the run under the name of its argument.
 - An assembly line names its files by item name and blob hash, and each file is seeded into the bag of every run of the line at its start, as a `file` item whose `ref` is that hash and whose `by` is `line`.
 - A start item the caller gave under the name of one of the files of the assembly line wins, and that file is not seeded over it.
-- A start is refused with 400 when its assembly line names a file whose hash the floor holds no blob for and the caller gave no start item under that name, and the refusal names the file and the hash.
+- A start is refused with 400 when its assembly line names a file whose hash the floor holds no blob for and neither the caller nor the starting event gave an item under that name, and the refusal names the file and the hash.

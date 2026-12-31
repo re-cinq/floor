@@ -16,14 +16,15 @@ mod BLOBS-SEEDING is
   vars HASH : BlobHash .
   vars SOUP : Soup .
 
-  *** the caller of the start passes an item under that name
-  op bagCallerPasses : Run ItemName Soup -> Bool .
-  eq bagCallerPasses(RUN, NAME, bagStartGives(RUN, NAME, KIND, SOURCE) SOUP) = true .
-  eq bagCallerPasses(RUN, NAME, SOUP) = false [owise] .
+  *** the start gives an item under that name: its caller passes one, or its event fills one
+  op bagStartHas : Run ItemName Soup -> Bool .
+  eq bagStartHas(RUN, NAME, bagStartGives(RUN, NAME, KIND, SOURCE) SOUP) = true .
+  eq bagStartHas(RUN, NAME, bagEventFills(RUN, NAME) SOUP) = true .
+  eq bagStartHas(RUN, NAME, SOUP) = false [owise] .
   *** the run would be given a file of the assembly line that the floor holds no blob for
   op bagStartLacksBlob : Run Line Soup -> Bool .
   ceq bagStartLacksBlob(RUN, LINE, lineFile(LINE, NAME, HASH) SOUP) = true
-    if not has(blobStored(HASH), SOUP) /\ not bagCallerPasses(RUN, NAME, SOUP) .
+    if not has(blobStored(HASH), SOUP) /\ not bagStartHas(RUN, NAME, SOUP) .
   eq bagStartLacksBlob(RUN, LINE, SOUP) = false [owise] .
 
   *** what a start puts in the bag: each item its caller passes and each argument its event fills, then each file
@@ -72,12 +73,12 @@ mod BLOBS-SEEDING is
   eq holds("blobs:S3", bagStartRefused(RUN, NAME) bagStartGives(RUN, NAME, KIND, SOURCE) SOUP) = false .
   eq holds("blobs:S3", SOUP) = true [owise] .
 
-  *** @stmt S4 @db837f09 a start is refused with 400 for a line's file with no blob that the caller did not replace
+  *** @stmt S4 @bf493aa2 a start is refused with 400 for a line's file with no blob that the start did not replace
   crl [blobs-start-is-refused-for-missing-blob] : { bagStartLeft(RUN, LINE) lineFile(LINE, NAME, HASH) SOUP } =>
     { lineFile(LINE, NAME, HASH) bagStartRefused(RUN, NAME) SOUP }
-    if not has(blobStored(HASH), SOUP) /\ not bagCallerPasses(RUN, NAME, SOUP) .
+    if not has(blobStored(HASH), SOUP) /\ not bagStartHas(RUN, NAME, SOUP) .
   ceq holds("blobs:S4", bagStartBegan(RUN, LINE) lineFile(LINE, NAME, HASH) SOUP) = false
-    if not has(blobStored(HASH), SOUP) /\ not bagCallerPasses(RUN, NAME, SOUP) .
+    if not has(blobStored(HASH), SOUP) /\ not bagStartHas(RUN, NAME, SOUP) .
   eq holds("blobs:S4", bagStartRefused(RUN, NAME) startItem(RUN, OTHER) SOUP) = false .
   eq holds("blobs:S4", SOUP) = true [owise] .
   op blobsSeedingSaid : -> Sayings .
