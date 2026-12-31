@@ -44,7 +44,7 @@ async function listeningTo(runId: string): Promise<Heard> {
 }
 
 async function killListener(): Promise<void> {
-  await pool().query(`select pg_terminate_backend(pid) from pg_stat_activity where application_name = $1`, [LISTENER_NAME]);
+  await pool().query(`select pg_terminate_backend(pid) from pg_stat_activity where application_name = $1 and datname = current_database()`, [LISTENER_NAME]);
 }
 
 function within<Told>(told: Promise<Told>): Promise<Told | string> {

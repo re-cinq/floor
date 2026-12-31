@@ -62,7 +62,10 @@ export class RunJournal {
 function entryOf(row: FeedRow, read: Read): JournalEntry[] {
   const entered = { seq: Number(row.seq), occurredAt: row.at };
 
-  if (row.kind === "run_settled" || row.kind === "run_reopened") return [{ ...entered, kind: row.kind, run: read.run }];
+  // A run is read as it is now, and may have settled or reopened since the entry was made.
+  if (row.kind === "run_settled") return [{ ...entered, kind: "run_settled", run: { ...read.run, ...row.settling } }];
+
+  if (row.kind === "run_reopened") return [{ ...entered, kind: "run_reopened", run: { ...read.run, outcome: null, reason: null, finishedAt: null } }];
   const visit = read.visits.get(row.visit_id ?? "");
 
   return visit ? [aboutVisit(row, { entered, visit })] : [];

@@ -105,6 +105,11 @@ export interface StoreFixture extends RunScenarios {
   pool: () => PgPool;
 }
 
+/** A line whose run stays open after its start: its first node waits for the loop. */
+export function openDigestLine(args: LineBody["args"]): LineBody {
+  return { entry: "digest", exit: "done", args, nodes: [{ id: "digest", station: "digest" }, { id: "done" }], edges: [{ from: "digest", to: "done", on: "success" }] };
+}
+
 export function runScenarios(harness: StoreHarnessWith<"runs" | "definitions">): RunScenarios {
   return scenariosOn({ store: () => harness.runs(), definitions: () => harness.definitions(), events: () => harness.events() });
 }

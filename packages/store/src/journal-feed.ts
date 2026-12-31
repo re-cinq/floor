@@ -2,6 +2,7 @@
 
 import type { Pool } from "pg";
 import type { RecordKind } from "./records.js";
+import type { SettledFields } from "./run-settling.js";
 
 // snake_case mirrors Postgres's own column names verbatim, a third-party shape rather than ours to rename.
 /* eslint-disable @typescript-eslint/naming-convention */
@@ -14,6 +15,8 @@ export interface FeedRow {
   at: Date;
   record_body: unknown;
   record_at: Date | null;
+  /** How the run settled, on a run_settled row; null on the rows of an older floor. */
+  settling: SettledFields | null;
 }
 /* eslint-enable @typescript-eslint/naming-convention */
 
@@ -27,7 +30,7 @@ export class PgJournalFeed implements JournalFeed {
 
   async rowsSince(runId: string, after: number, limit: number): Promise<FeedRow[]> {
     const { rows } = await this.pool.query(
-      `select feed.seq, feed.kind, feed.visit_id, feed.record_kind, feed.record_seq, feed.at, record.body as record_body, record.at as record_at
+      `select feed.seq, feed.kind, feed.visit_id, feed.record_kind, feed.record_seq, feed.at, record.body as record_body, record.at as record_at, feed.settling
        from run_feed feed
        left join station_run_records record
          on record.station_run_id = feed.visit_id and record.kind = feed.record_kind and record.seq = feed.record_seq
@@ -37,6 +40,11 @@ export class PgJournalFeed implements JournalFeed {
       [runId, after, limit],
     );
 
-    return rows as FeedRow[];
+    return (rows as FeedRow[]).map((row) => ({ ...row, settling: row.settling && revived(row.settling) }));
   }
+}
+
+// jsonb keeps the finishing time as text.
+function revived(settling: SettledFields): SettledFields {
+  return { ...settling, finishedAt: new Date(settling.finishedAt!) };
 }

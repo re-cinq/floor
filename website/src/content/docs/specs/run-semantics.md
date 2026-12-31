@@ -125,7 +125,7 @@ An `agent` station with `conversation: continue` resumes an earlier conversation
 
 | The station sets | The conversation resumed |
 | --- | --- |
-| No `conversation_key` | The one of this node's last visit in this run that did not fail |
+| No `conversation_key` | The one of this node's last visit in this run that did not fail and kept one |
 | `conversation_key: <name>` | The one of this node in a run on the same repository whose bag holds the same value under that name |
 
 With none to resume, the agent starts a new conversation.

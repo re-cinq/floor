@@ -6,9 +6,7 @@ import type { Deps } from "../deps.js";
 import { parseBody } from "../parse.js";
 import { badRequest, notFound } from "../problem.js";
 import { dateOf } from "./date-of.js";
-
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 200;
+import { enforceCursorDate, pageLimitOf, runsQuerySchema } from "./query.js";
 
 const cancelSchema = z.object({ reason: z.string() });
 
@@ -26,8 +24,17 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
   if (!hasFilter(filter)) return badRequest(toolkit, "at least one filter is required: line, repo, withoutRepo, subject, open, or since");
 
+  const parsed = parseBody(runsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
+
+  return pageOf(deps, toolkit, filter, query);
+}
+
+async function pageOf(deps: Deps, toolkit: ResponseToolkit, filter: RunFilter, query: Record<string, string | undefined>) {
   try {
-    const page = await deps.runs.list(filter, { limit: limitOf(query.limit), cursor: query.cursor });
+    enforceCursorDate(query.cursor);
+    const page = await deps.runs.list(filter, { limit: pageLimitOf(query.limit), cursor: query.cursor });
 
     return { ...page, items: await withLineScope(deps.definitions, page.items) };
   } catch (error) {
@@ -74,10 +81,4 @@ function openFilter(value: string | undefined): boolean | undefined {
   if (value === undefined) return undefined;
 
   return value === "true";
-}
-
-function limitOf(value: string | undefined): number {
-  const parsed = value ? Number(value) : DEFAULT_LIMIT;
-
-  return Number.isFinite(parsed) ? Math.min(parsed, MAX_LIMIT) : DEFAULT_LIMIT;
 }

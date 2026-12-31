@@ -12,7 +12,7 @@ export class MemoryVisitHistory implements VisitHistory {
   }
 
   async latestSession(runId: string, nodeId: string): Promise<string | null> {
-    const latest = this.newestFirst((visit) => visit.runId === runId && visit.nodeId === nodeId && succeeded(visit)).at(0);
+    const latest = this.newestFirst((visit) => visit.runId === runId && visit.nodeId === nodeId && succeeded(visit) && Boolean(visit.report?.sessionRef)).at(0);
 
     return latest?.report?.sessionRef ?? null;
   }
