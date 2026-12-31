@@ -85,6 +85,7 @@ describe("an x-worker-id that says nothing", () => {
   it.each([
     { call: "renew", given: "without x-worker-id", headers: authHeaders(), payload: undefined },
     { call: "renew", given: "with an empty x-worker-id", headers: workerHeaders(""), payload: undefined },
+    { call: "renew", given: "with a whitespace-only x-worker-id", headers: workerHeaders("  "), payload: undefined },
     { call: "claim", given: "with an empty x-worker-id", headers: workerHeaders(""), payload: { tags: [], limit: 1 } },
     { call: "ack", given: "with an empty x-worker-id", headers: workerHeaders(""), payload: undefined },
     { call: "fail", given: "with an empty x-worker-id", headers: workerHeaders(""), payload: { error: "boom", permanent: false } },
@@ -96,5 +97,36 @@ describe("an x-worker-id that says nothing", () => {
     const response = await injectJson(server(), { method: "POST", url, headers, payload });
 
     expect({ statusCode: response.statusCode, event: await deps().events.get(id) }).toEqual({ statusCode: 400, event: before });
+  });
+});
+
+describe("a former holder settling its event", () => {
+  it.each([
+    { call: "ack", settled: "ack", payload: undefined },
+    { call: "fail", settled: "fail", payload: { error: "boom", permanent: false } },
+    { call: "fail", settled: "dead-letter", payload: { error: "boom", permanent: true } },
+  ])("answers 204 to worker-a's $settled once worker-b has taken its claim, and leaves the event as it was", async ({ call, payload }) => {
+    const id = await enqueueClaimedSixMinutesAgo("worker-a");
+    await injectJson(server(), { method: "POST", url: "/events/claim", headers: workerHeaders("worker-b"), payload: { tags: [], limit: 1 } });
+    const before = await deps().events.get(id);
+
+    const response = await injectJson(server(), { method: "POST", url: `/events/${id}/${call}`, headers: workerHeaders("worker-a"), payload });
+
+    expect({ statusCode: response.statusCode, event: await deps().events.get(id) }).toEqual({ statusCode: 204, event: before });
+  });
+});
+
+describe("a cluster token settling its event", () => {
+  it("acks the event cluster east claimed although it sends x-worker-id worker-a", async () => {
+    const headers = await clusterHeaders();
+    const { id } = await deps().events.enqueue({ name: "station_run.dispatch", payload: { visitId: "v1" } });
+    await injectJson(server(), { method: "POST", url: "/events/claim", headers, payload: { tags: [], limit: 1 } });
+
+    const response = await injectJson(server(), { method: "POST", url: `/events/${id}/ack`, headers: { ...headers, "x-worker-id": "worker-a" } });
+
+    expect({ statusCode: response.statusCode, event: await deps().events.get(id) }).toMatchObject({
+      statusCode: 204,
+      event: { claimedBy: "cluster:east", ackedAt: expect.anything() },
+    });
   });
 });

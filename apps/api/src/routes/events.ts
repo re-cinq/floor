@@ -153,7 +153,7 @@ async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const refused = await foreignClaim(deps, request, toolkit);
 
   if (refused) return refused;
-  await deps.events.ack(request.params.id as string);
+  await deps.events.ack(request.params.id as string, holderOf(request));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }
@@ -168,8 +168,9 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (refused) return refused;
   const id = request.params.id as string;
   const failure = parsed.value;
+  const holder = holderOf(request);
 
-  await (failure.permanent ? deps.events.deadLetter(id, failure.error) : deps.events.fail(id, failure.error));
+  await (failure.permanent ? deps.events.deadLetter(id, failure.error, holder) : deps.events.fail(id, failure.error, holder));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }
@@ -189,6 +190,13 @@ function workerOf(request: Request): string | undefined {
   const header = request.headers["x-worker-id"];
 
   return typeof header === "string" ? header.trim() : undefined;
+}
+
+// The worker a service token settles as: a former holder's call changes nothing. A cluster token is checked by foreignClaim instead.
+function holderOf(request: Request): string | undefined {
+  const credentials = request.auth.credentials as Credentials;
+
+  return credentials.kind === "cluster" ? undefined : workerOf(request);
 }
 
 // A cluster token settles only what its own cluster claimed.
