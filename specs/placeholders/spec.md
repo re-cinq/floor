@@ -45,5 +45,5 @@ A placeholder is a name in braces that is replaced with a value. This spec says 
 
 ## The needs the floor fills
 
-- The needs `previous_error` and `previous_failures` are the floor's to fill, so a station may list one as a need, `optional` or not, and its visit opens.
-- The failures are added to the needs of a visit before its needs are judged, and a visit with no earlier failure at its node opens without them.
+- The needs `previous_error` and `previous_failures` are the floor's to fill, so a station may list one as a need, `optional` or not, and its visit opens. ([validated by accepts a required "%s", which the floor treats as optional](../../packages/assembly-lines/src/line-run-ends.test.ts#L94))
+- The failures are added to the needs of a visit before its needs are judged, and a visit with no earlier failure at its node opens without them. ([validated by opens the first visit with no $name](../../packages/store/src/assembly-run-store-failure-needs.test.ts#L58), [validated by opens the retry with "lint failed" as $name](../../packages/store/src/assembly-run-store-failure-needs.test.ts#L70))
