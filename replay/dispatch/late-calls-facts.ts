@@ -37,6 +37,7 @@ export function isTaken(before: FloorEvent, after: FloorEvent): boolean {
   return (before.ackedAt === null && after.ackedAt !== null) || before.attempts !== after.attempts;
 }
 
+/** ackedWhenDead is a fact no rule of the model makes any more, so it is returned only when the queue has it. */
 export function factsOf(event: FloorEvent, visit: Record<string, unknown>, observed: Observed) {
   const ofVisit = (values: Set<string>) => [...values].map((value) => [visit, value]);
   const holder = holderOf(event);
@@ -47,7 +48,7 @@ export function factsOf(event: FloorEvent, visit: Record<string, unknown>, obser
     dispatchClaim: holder === null ? [] : [[visit, holder]],
     staleClaim: observed.stale ? [visit] : [],
     failedLaunches: failed > 0 ? [[visit, failed]] : [],
-    ackedWhenDead: event.deadAt !== null && event.ackedAt !== null ? [visit] : [],
+    ...(event.deadAt !== null && event.ackedAt !== null ? { ackedWhenDead: [visit] } : {}),
     handlerStarted: ofVisit(observed.working),
     ackedWithoutClaim: ofVisit(observed.ackedWithoutClaim),
     failedWithoutClaim: ofVisit(observed.failedWithoutClaim),

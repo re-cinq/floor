@@ -87,9 +87,9 @@ function isHeldBy(event: FloorEvent, worker: string): boolean {
   return event.claimedBy === worker && !isUnclaimed(event) && !isSettled(event);
 }
 
-/** A call naming no worker changes the event whoever holds it. */
+/** A settled event never changes; a call naming no worker changes any other, whoever holds it. */
 function mayBeChangedBy(event: FloorEvent, worker: string | undefined): boolean {
-  return worker === undefined || isHeldBy(event, worker);
+  return !isSettled(event) && (worker === undefined || isHeldBy(event, worker));
 }
 
 function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): boolean {

@@ -5,7 +5,7 @@ import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import type { ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { isLive, liveSince, presenceState, type AgentPresence, type ClusterHolding } from "./agent-presence.js";
 import { DefinitionsStore, type DefinitionRow, type PutResult } from "./definitions.js";
-import { EventStore, type EnqueueInput, type FloorEvent } from "./events.js";
+import { EventStore, UNSETTLED, type EnqueueInput, type FloorEvent } from "./events.js";
 import { modelAvailability } from "./model-availability.js";
 import { withTransaction } from "./rows.js";
 import { catalogsTaking } from "./unrunnable-model.js";
@@ -207,7 +207,7 @@ export class ClusterStore implements ClusterRegistry {
     return withTransaction(this.deps.pool, async (client) => {
       await client.query(
         `update events set dropped_at = $3, dedupe_key = null
-         where name = $1 and tags = array[$2]::text[] and acked_at is null and dead_at is null and dropped_at is null`,
+         where name = $1 and tags = array[$2]::text[] and ${UNSETTLED}`,
         [AGENT_DEFINITION_CHANGED, clusterTag(id), this.now()],
       );
       const { rowCount } = await client.query(`delete from clusters where id = $1`, [id]);
@@ -366,7 +366,7 @@ export class ClusterStore implements ClusterRegistry {
          and not exists (
            select 1 from events
            where name = $2 and tags = array[$3]::text[] and payload->>'id' = latest.id
-             and acked_at is null and dead_at is null and dropped_at is null
+             and ${UNSETTLED}
          )
        order by latest.id`,
       [clusterId, AGENT_DEFINITION_CHANGED, clusterTag(clusterId)],

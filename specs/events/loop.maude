@@ -13,10 +13,10 @@ mod EVENTS-LOOP is
   op storeRefused : QueuedEvent -> Fact [ctor] .
   *** a line started on the event while another line that declares it refused
   op lineStartedBeside : QueuedEvent -> Fact [ctor] .
-  *** bookkeeping: the one late fail a caller may still post on a dead event, and a dead event whose last error
-  *** such a fail replaced
-  op lateFailLeft : -> Fact [ctor] .
+  *** a dead event whose last error a later call replaced
   op deadErrorRewritten : QueuedEvent -> Fact [ctor] .
+  *** bookkeeping: the one late call a caller may still make on a settled event
+  op lateCallOnSettledLeft : -> Fact [ctor] .
 
   vars KEY : QueuedEvent .
   vars STANDING : EventStanding .
@@ -82,10 +82,13 @@ mod EVENTS-LOOP is
     == queuedEvent(QueuedEvent.outside, EventStanding.dead) .
 
   *** @stmt L9 @0401c863 a fail and an ack change only an event not yet acked, dead or dropped
-  *** what the store does: its fail and its ack name the event by id alone, whatever its standing
-  rl [events-late-fail-rewrites-dead-event] :
-    { lateFailLeft queuedEvent(KEY, EventStanding.dead) storeRefused(KEY) SOUP } =>
-    { queuedEvent(KEY, EventStanding.dead) deadErrorRewritten(KEY) SOUP } .
+  op eventSettled : EventStanding -> Bool .
+  eq eventSettled(EventStanding.acked) = true .
+  eq eventSettled(EventStanding.dead) = true .
+  eq eventSettled(EventStanding.dropped) = true .
+  eq eventSettled(STANDING) = false [owise] .
+  crl [events-late-call-changes-nothing] : { lateCallOnSettledLeft queuedEvent(KEY, STANDING) SOUP } =>
+    { queuedEvent(KEY, STANDING) SOUP } if eventSettled(STANDING) .
   eq holds("events:L9", deadErrorRewritten(KEY) SOUP) = false .
   eq holds("events:L9", SOUP) = true [owise] .
 

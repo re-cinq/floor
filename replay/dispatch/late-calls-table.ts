@@ -49,6 +49,6 @@ function settleSteps(replay: () => LateCallsReplay) {
     "dispatch-former-holder-fails-back": failBack,
     "dispatch-fails-for-good": failForGood,
     "dispatch-former-holder-fails-for-good": failForGood,
-    "dispatch-dead-dispatch-is-acked": ackDead,
+    "dispatch-ack-of-dead-changes-nothing": ackDead,
   };
 }

@@ -34,7 +34,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 - A worker that renews no claim, such as a cluster agent or a station of an older SDK, keeps its claim while it works too, so no second worker starts on a dispatch it is still working.
 - An ack or a fail that names a worker whose claim another worker has taken over changes nothing. ([validated by leaves a dispatch with $history that worker B took at 12:06 unchanged when worker A $does it at 12:07](../../packages/store/src/events-former-holder.test.ts#L33), [validated by answers 204 to worker-a's $settled once worker-b has taken its claim, and leaves the event as it was](../../apps/api/src/routes/events-renew.test.ts#L108))
 - An ack or a fail on the service token that names no worker, from a worker whose claim another worker has taken over, changes nothing.
-- An ack or a fail on a dispatch that is already dead changes nothing, so a dead dispatch keeps its last error and is never acked.
+- An ack or a fail on a dispatch that is already dead changes nothing, so a dead dispatch keeps its last error and is never acked. ([validated by keeps an event $state at 11:00 as it was when a call naming no worker $does it at 12:00](../../packages/store/src/events-settled.test.ts#L20))
 
 ## The kinds of worker
 
