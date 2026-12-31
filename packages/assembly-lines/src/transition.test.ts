@@ -119,6 +119,12 @@ describe("getNextTransition", () => {
     expect(transition).toMatchObject({ kind: "halt", outcome: "error" });
   });
 
+  it("settles by where the walk arrives when the visit that reaches maxNodes leads to the exit", () => {
+    const visits = [visit("implement", 1, "success"), visit("validate", 1, "success"), visit("review", 1, "success")];
+
+    expect(getNextTransition(reviewLoop, visits, 3)).toEqual({ kind: "finish" });
+  });
+
   it("counts only the visits since a person last acted toward maxNodes (a human station gates every pass of a human loop, so its length is not a runaway)", () => {
     const humanLoop: WalkGraph = {
       name: "human-loop",
