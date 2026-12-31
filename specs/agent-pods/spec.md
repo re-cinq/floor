@@ -51,7 +51,7 @@ A visit of an agent station is worked by a pod of the ai-agent-subsystem, which 
 - When the agent definition names a model fallback and the agent phase fails with an exit code from 1 to 127 other than 124, the sink does not end the visit: it keeps a `fallback` record and reports at the end of the second run.
 - The sink waits for a fallback run once: with the `fallback` record in place the next end is final, so a second failure is reported as `failed` and a third run is never waited for.
 - An init failure, a timeout, a kill and a failure of an agent whose definition names no fallback end the visit at once, with no `fallback` record.
-- A first end that is posted again while the fallback run is working changes nothing, so only the end of the second run ends the visit.
+- The `fallback` record names the pod of the first end when the post named one, so a first end that is posted again while the fallback run is working changes nothing, and only the end of the second run ends the visit.
 
 ## Conversations
 

@@ -30,7 +30,7 @@ mod SECURITY-GATEWAY-TOKENS is
   ceq holds("security:T1", gatewayToken(VISIT, STANDING) SOUP) = false if not asksGatewayToken(stationOf(VISIT)) .
   eq holds("security:T1", SOUP) = true [owise] .
 
-  *** @stmt T2 @35901c53 a gateway token expires at the deadline of the moment of the brief; a later brief signs anew
+  *** @stmt T2 @893d8a85 a gateway token expires with the visit token of its brief, or in a day; a later ask signs one
   eq afterDeadline(VISIT, gatewayToken(VISIT, TokenStanding.good) SOUP) =
     gatewayToken(VISIT, TokenStanding.expired) SOUP .
   eq briefForgets(VISIT, gatewayToken(VISIT, STANDING) SOUP) = SOUP .

@@ -4,7 +4,6 @@
 # A finding is listed once for every check that finds it.
 HOLE agent-pods:B8
 HOLE agent-pods:C7
-HOLE agent-pods:F4
 HOLE assembly-lines:A2
 HOLE assembly-lines:C7
 HOLE blobs:R3
@@ -50,7 +49,6 @@ HOLE schedules:C9
 HOLE schedules:K10
 HOLE secrets:V6
 HOLE security:G7
-HOLE security:V5
 HOLE station-contract:D2
 HOLE station-contract:D5
 HOLE station-contract:K1

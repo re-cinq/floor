@@ -111,7 +111,7 @@ The cluster agent hands the token to the pod. It writes `Bearer <token>` into `a
 
 Two servers of one definition that both have a `visit_token` MUST NOT have names that differ only in case or in characters other than letters and digits, such as `my-search` and `my_search`. The cluster agent then starts no pod for the visit, and its dispatch fails with an error naming both. The same happens, naming the server, when the floor's brief carries no token for a server that has a `visit_token`. The visit ends at its deadline.
 
-The token is not renewed. It expires at the visit's deadline, and the floor ends a visit at its deadline. A visit that runs again is a new visit and gets a new token.
+The token is not renewed. It expires at the visit's deadline, or up to `timeout_minutes` later when the definition names a `model_fallback`, and the floor ends a visit at its deadline. A visit that runs again is a new visit and gets a new token.
 
 An entry of `headers` or of a server's `env`:
 
