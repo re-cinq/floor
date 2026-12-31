@@ -16,10 +16,12 @@ mod SECURITY-CALLERS is
     "GET /skills/settings.json" .
   eq socketRoutes = "GET /assembly-runs/live" +& "GET /assembly-runs/{id}/live" .
 
-  *** the routes a visit token reaches for its own visit, and the two it reaches whatever it names
+  *** the routes a visit token reaches for its own visit, and the two it reaches whatever it names; the brief is one
+  *** a cluster token reaches too
   ops visitOwnRoutes visitOpenRoutes visitRoutes : -> RouteList .
-  eq visitOwnRoutes =
-    "GET /station-runs/{id}/brief" +& "POST /station-runs/{id}/sink" +& "POST /station-runs/{id}/git-credential" +&
+  eq visitOwnRoutes = "GET /station-runs/{id}/brief" +& visitAloneRoutes .
+  op visitAloneRoutes : -> RouteList .
+  eq visitAloneRoutes = "POST /station-runs/{id}/sink" +& "POST /station-runs/{id}/git-credential" +&
     "POST /station-runs/{id}/records" +& "GET /station-runs/{id}/records" +& "POST /conversations/{id}" +&
     "GET /conversations/{id}" +& "GET /blobs/{hash}" .
   eq visitOpenRoutes = "POST /blobs" +& "POST /assembly-lines/{id}/start" .
@@ -31,7 +33,8 @@ mod SECURITY-CALLERS is
     "POST /events/{id}/fail" +& "PUT /clusters/{id}/repository-secrets" +&
     "GET /clusters/{id}/repository-secret-changes" +&
     "POST /clusters/{id}/repository-secret-changes/{changeId}/settled" .
-  eq clusterRoutes = clusterOwnRoutes +& "GET /agent-definitions/{id}/recipes" +& "POST /events" .
+  eq clusterRoutes = clusterOwnRoutes +& "GET /station-runs/{id}/brief" +&
+    "GET /agent-definitions/{id}/recipes" +& "POST /events" .
 
   *** every guarded route that only the service token reaches
   op serviceRoutes : -> RouteList .
@@ -91,14 +94,17 @@ mod SECURITY-CALLERS is
     reachesEach("security:C4", Caller.nobody, socketRoutes, Access.socketClosed) ;;
     reachesEach("security:C5", Caller.nobody, guardedRoutes, Access.unauthenticated) .
 
-  *** @stmt C7 @05d81343 a cluster token reaches nine routes
-  *** @stmt C8 @490783db every other guarded route answers a cluster token 403, and so does another cluster's id
+  *** @stmt C7 @7db6cc04 a cluster token reaches ten routes
+  *** @stmt C8 @1a1c5c6d every other guarded route answers a cluster token 403, and so does another cluster's id
   op securityClusterSaid : -> Sayings [memo] .
   eq securityClusterSaid =
-    reachesEach("security:C7", Caller.cluster, clusterOwnRoutes +& "POST /events", Access.own) ;;
+    reachesEach("security:C7", Caller.cluster, clusterOwnRoutes +& "POST /events" +&
+      "GET /station-runs/{id}/brief", Access.own) ;;
     reachesEach("security:C7", Caller.cluster, "GET /agent-definitions/{id}/recipes", Access.open) ;;
-    reachesEach("security:C8", Caller.cluster, visitOwnRoutes +& visitOpenRoutes +& serviceRoutes, Access.forbidden) ;;
-    answersEach("security:C8", callerNamed(Caller.cluster), clusterOwnRoutes +& "POST /events",
+    reachesEach("security:C8", Caller.cluster, visitAloneRoutes +& visitOpenRoutes +& serviceRoutes,
+      Access.forbidden) ;;
+    answersEach("security:C8", callerNamed(Caller.cluster),
+      clusterOwnRoutes +& "POST /events" +& "GET /station-runs/{id}/brief",
       "status for what is another cluster's", "403") .
 
   op securityCallersSaid : -> Sayings .

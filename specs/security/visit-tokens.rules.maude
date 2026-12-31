@@ -3,6 +3,7 @@
 mod SECURITY-VISIT-TOKENS-RULES is
   including SECURITY-VISIT-TOKENS .
 
+  vars STATION : Station .
   vars VISIT : Visit .
   vars STANDING : TokenStanding .
   vars SOUP : Soup .
@@ -12,24 +13,29 @@ mod SECURITY-VISIT-TOKENS-RULES is
     { visit(VISIT, VisitState.open) briefCarries(VISIT) SOUP }
     if tokenBriefAnswered(VISIT, SOUP) /\ not tokenMinted(VISIT, SOUP) .
   crl [security-brief-is-asked-again] :
-    { visit(VISIT, VisitState.open) visitToken(VISIT, STANDING) deadlineBeyondToken(VISIT) SOUP } =>
-    { visit(VISIT, VisitState.open) briefCarries(VISIT) briefForgets(VISIT, SOUP) }
+    { visit(VISIT, VisitState.open) visitToken(VISIT, STANDING) fallbackRan(VISIT) SOUP } =>
+    { visit(VISIT, VisitState.open) briefCarries(VISIT) fallbackRan(VISIT) briefForgets(VISIT, SOUP) }
     if tokenBriefAnswered(VISIT, SOUP) .
   *** what a fresh brief replaces in what the model keeps: the tokens it signed before, which a newer one outlives
   op briefForgets : Visit Soup -> Soup .
   eq briefForgets(VISIT, SOUP) = SOUP [owise] .
 
-  *** @stmt V8 @bae2850f a token is signed with the deadline of the moment of the brief; a later deadline moves none
-  crl [security-fallback-moves-deadline] : { visit(VISIT, VisitState.open) visitToken(VISIT, STANDING) SOUP } =>
-    { visit(VISIT, VisitState.open) visitToken(VISIT, STANDING) deadlineBeyondToken(VISIT) fallbackRan(VISIT) SOUP }
+  *** @stmt V8 @309a2a18 a token is signed with the longest deadline a model fallback can give its visit
+  crl [security-fallback-moves-deadline] :
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) deadlineMoved(VISIT) fallbackRan(VISIT) SOUP }
     if kindOf(stationOf(VISIT)) == StationKind.agent /\ not has(fallbackRan(VISIT), SOUP) .
+  op signedForFallback : Station -> Bool .
+  eq signedForFallback(STATION) = kindOf(STATION) == StationKind.agent .
+  op deadlineMoved : Visit -> Soup .
+  eq deadlineMoved(VISIT) = if signedForFallback(stationOf(VISIT)) then none else deadlineBeyondToken(VISIT) fi .
   rl [security-token-expires] :
     { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
     { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired) afterDeadline(VISIT, SOUP) } .
   op securitySignedSaid : -> Sayings .
   eq securitySignedSaid =
     answers("security:V8", "GET /station-runs/{id}/brief", "expiry of the token it mints",
-      "the deadline the visit has at that moment") ;;
+      "the deadline the visit has at that moment, plus the agent's timeout when it names a model fallback") ;;
     answers("security:V8", "GET /station-runs/{id}/brief", "expiry of the token of a visit with no deadline",
       "60 minutes from the brief") .
 
