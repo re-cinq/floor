@@ -1,0 +1,55 @@
+*** A line of each shape the check of a line speaks of, small enough to replay against the real route and the stores:
+*** walks.replay.test.ts. It states no rule. The rules are those of LINE-CHECK and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/fan-out/branches.maude
+load ../../specs/fan-out/branches.words.maude
+load ../../specs/fan-out/join.maude
+load ../../specs/fan-out/join.words.maude
+load ../../specs/placeholders/floor-needs.maude
+load ../../specs/line-check/needs.maude
+load ../../specs/line-check/walks.maude
+load ../../specs/line-check/walks.rules.maude
+load ../../specs/line-check/walks.statements.maude
+load ../../specs/line-check/walks.words.maude
+load ../../specs/line-check/spec.maude
+
+mod LINE-CHECK-WALKS-REPLAY is
+  including LINE-CHECK .
+  including FAN-OUT-BRANCHES-WORDS .
+  including FAN-OUT-JOIN-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a start has already arrived and no other is made, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** what the route answers to a put of each shape, said for the lines of this spec alone: lineAccepted is false for
+  *** the lines of other specs, which the model does not walk here and the route may well accept
+  op routeAccepts : Line -> Bool .
+  eq routeAccepts(Line.exitStation) = lineAccepted(Line.exitStation) .
+  eq routeAccepts(Line.twinEdges) = lineAccepted(Line.twinEdges) .
+  eq routeAccepts(Line.failedMaker) = lineAccepted(Line.failedMaker) .
+  eq routeAccepts(Line.staleNeed) = lineAccepted(Line.staleNeed) .
+  eq routeAccepts(Line.wantsError) = lineAccepted(Line.wantsError) .
+  eq routeAccepts(Line.wantsFailures) = lineAccepted(Line.wantsFailures) .
+  eq routeAccepts(Line.wantsItem) = lineAccepted(Line.wantsItem) .
+
+  eq start("exit-station") = lineStartLeft(Run.one, Line.exitStation) .
+  eq start("twin-edges") = lineStartLeft(Run.one, Line.twinEdges) .
+  eq start("failed-maker") = lineStartLeft(Run.one, Line.failedMaker) .
+  eq start("stale-need") = lineStartLeft(Run.one, Line.staleNeed) .
+  eq start("wants-error") = lineStartLeft(Run.one, Line.wantsError) .
+  eq start("wants-failures") = lineStartLeft(Run.one, Line.wantsFailures) .
+  eq start("wants-item") = lineStartLeft(Run.one, Line.wantsItem) .
+endm

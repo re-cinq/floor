@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { authHeaders, injectJson, setupTestServer, VISIT_TOKEN_SECRET } from "../test-server.js";
 import { mintVisitToken } from "../visit-token.js";
+import { createClusterHeaders } from "../test-fixtures.js";
 
 const { server, pool, deps } = setupTestServer();
 
@@ -164,7 +165,7 @@ describe("cluster pause and resume", () => {
   });
 
   it("refuses a cluster token on GET /clusters and PUT /clusters/{id}/paused with 403 and leaves the cluster unpaused", async () => {
-    const headers = await createClusterHeaders("east");
+    const headers = await createClusterHeaders(server(), "east");
 
     const [getResponse, putResponse] = await Promise.all([
       server().inject({ method: "GET", url: "/clusters", headers }),
@@ -251,8 +252,8 @@ describe("cluster pause and resume", () => {
   });
 
   it("returns 204 and claims nothing when a paused cluster claims with its own cluster token", async () => {
-    const eastHeaders = await createClusterHeaders("east");
-    const westHeaders = await createClusterHeaders("west");
+    const eastHeaders = await createClusterHeaders(server(), "east");
+    const westHeaders = await createClusterHeaders(server(), "west");
     await pauseCluster("east");
     const dispatchId = await enqueueAgentDispatch("v6");
 
@@ -275,12 +276,6 @@ describe("cluster pause and resume", () => {
 
 function isOkStatus(statusCode: number): boolean {
   return statusCode === HTTP_OK || statusCode === HTTP_NO_CONTENT;
-}
-
-async function createClusterHeaders(clusterId: string): Promise<Record<string, string>> {
-  const { result } = await injectJson<{ token: string }>(server(), { method: "POST", url: "/clusters", headers: authHeaders(), payload: { id: clusterId, tags: ["kind:agent"] } });
-
-  return { authorization: `Bearer ${result.token}` };
 }
 
 function registerCluster(clusterId: string) {

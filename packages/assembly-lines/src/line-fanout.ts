@@ -15,6 +15,23 @@ export function fanoutChecks(line: LineBody, bodies: Bodies): string[] {
   ];
 }
 
+/** For each fan-out body, what leads to it besides its source's `success` edge: any of these opens it with no branch. */
+export function otherWaysIntoBodies(line: LineBody): Map<string, string[]> {
+  const sources = line.nodes.filter(isSource);
+
+  return new Map(sources.map((source) => [source.fanout.to, otherWaysInto(line, source.fanout.to, source.id)]));
+}
+
+function otherWaysInto(line: LineBody, bodyId: string, sourceId: string): string[] {
+  const edges = line.edges.filter((edge) => edge.to === bodyId && !(edge.from === sourceId && edge.on === "success"));
+  const ways = edges.map((edge) => `by the edge from "${edge.from}" on "${edge.on}"`);
+
+  if (line.entry === bodyId) ways.push("as the entry");
+  if (line.nodes.some((node) => node.id === bodyId && node.start)) ways.push("by its own start event");
+
+  return ways;
+}
+
 function isSource(node: LineNode): node is FanSource {
   return node.fanout !== undefined;
 }

@@ -36,6 +36,12 @@ describe("collectionView", () => {
     });
   });
 
+  it("reports a problem naming outcomes for a line whose station work has outcomes []", () => {
+    const mute = FLOW_LINE.text.replace("    outcomes:\n      - success\n", "    outcomes: []\n");
+
+    expect(onlyLine([{ ...FLOW_LINE, text: mute }, WORKER_AGENT]).problems).toEqual([expect.objectContaining({ message: expect.stringContaining("outcomes") })]);
+  });
+
   it("shows the description of outcome links_only on its node", () => {
     expect(onlyLine(DESCRIBED_OUTCOMES_COLLECTION).nodes[0]).toMatchObject({
       outcomes: ["links_only", "whole_diff"],

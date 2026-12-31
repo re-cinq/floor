@@ -6,10 +6,6 @@ mod LINE-CHECK-WALKS-WORDS is
   vars RUN : Run .
   vars LINE : Line .
 
-  eq called(Line.markerCycle) = "the line with a cycle of markers" .
-  eq called(Line.retriedBody) = "the line whose fan-out body has a retry edge onto itself" .
-  eq called(Line.rejoinedBody) = "the line whose join has an edge back to the fan-out body" .
-  eq called(Line.bodyFirst) = "the line whose entry is the body of a fan-out" .
   eq called(Line.exitStation) = "the line with a station at its exit" .
   eq called(Line.twinEdges) = "the line with two edges between the same two nodes" .
   eq called(Line.failedMaker) = "the line whose maker's failure leads to the user of the draft" .
@@ -17,9 +13,6 @@ mod LINE-CHECK-WALKS-WORDS is
   eq called(Line.wantsError) = "the line whose entry requires previous_error" .
   eq called(Line.wantsFailures) = "the line whose entry requires previous_failures" .
   eq called(Line.wantsItem) = "the line whose entry requires item and is no fan-out body" .
-  eq called(Line.sharedStart) = "the line in which the join answers to the start event of the user" .
-  eq called(Station.checkMark) = "the second marker" .
-  eq called(Station.checkSource) = "the source that lists one entry" .
   eq called(Station.checkBody) = "the node that requires item" .
   eq called(Station.checkJoin) = "the joining station" .
   eq called(Station.checkMaker) = "the maker of the draft" .
@@ -32,11 +25,8 @@ mod LINE-CHECK-WALKS-WORDS is
   eq act('line-check-run-starts) = "A start begins a run of the line and opens its entry." .
   eq act('line-check-visit-reports-success) = "The open visit reports success." .
   eq act('line-check-visit-reports-failed) = "The open visit reports failed." .
-  eq act('line-check-branch-reports-success) = "A branch of the accepted line reports success." .
-  eq act('line-check-branch-reports-failed) = "A branch of the accepted line reports failed." .
   eq claim("line-check:A3") = "a station named at the exit never runs." .
-  eq claim("line-check:A6") = "a node whose start event an earlier node answers to gets no visit." .
   eq claim("line-check:O2") = "no visit that is no branch is open at a node that requires item." .
-  eq claim("line-check:O3") = "a run does not go on after a visit that took the place of another node reported." .
-  eq claim("line-check:P1") = "a run of a line the check accepted does not settle as error." .
+  eq claim("line-check:P1") =
+    "a run of a line the check accepted settles as error only for what the check leaves to the run." .
 endm

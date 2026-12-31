@@ -1,0 +1,45 @@
+*** How the outcome of an agent is read from its result, small enough to replay against the sink:
+*** listed.replay.test.ts. It states no rule. The rules are those of DISPATCH-LISTED and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/security/callers.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/outcome.maude
+load ../../specs/dispatch/listed.maude
+
+mod DISPATCH-LISTED-REPLAY is
+  including DISPATCH-LISTED .
+  including STORY .
+
+  *** an agent station of its own, which no rule of a run names, so that no rule reports but the agent's; it produces
+  *** nothing, and whatever it reports the run ends and no other visit opens
+  op Station.replayed : -> Station [ctor] .
+  op Line.replayed : -> Line [ctor] .
+  eq kindOf(Station.replayed) = StationKind.agent .
+  eq entryOf(Line.replayed) = Station.replayed .
+  eq edgeOn(Line.replayed, Station.replayed, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeAlways(Line.replayed, Station.replayed) = EdgeEnd.failNode .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  op launched : -> Soup .
+  eq launched = startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open)
+    visit(stationRun(Run.one, Station.replayed, 1), VisitState.open)
+    visitDispatch(stationRun(Run.one, Station.replayed, 1), DispatchStanding.acked)
+    agentResource(stationRun(Run.one, Station.replayed, 1)) .
+  eq start("plain") = launched .
+  eq start("listed") = launched listsChangesRequested(Station.replayed) .
+  eq start("strict") = launched resultRequired(Station.replayed) .
+  eq start("strict and listed") = launched resultRequired(Station.replayed) listsChangesRequested(Station.replayed) .
+endm

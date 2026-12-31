@@ -5,8 +5,8 @@ mod DISPATCH-WORKERS is
 
   *** bookkeeping: a visit whose service handler threw
   op handlerThrew : Visit -> Fact [ctor] .
-  *** a station that does not list failed among its outcomes, so the floor answers a report of failed with 400
-  op failedUnlisted : Station -> Fact [ctor] .
+  *** a station whose handler returns an outcome the station does not list, so the floor answers its report with 400
+  op answersUnlisted : Station -> Fact [ctor] .
 
   vars VISIT : Visit .
   vars STATION : Station .
@@ -45,7 +45,7 @@ mod DISPATCH-WORKERS is
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
     { workEnds(VISIT, WORKER,
         visitDispatch(VISIT, DispatchStanding.acked) handlerThrew(VISIT) reported(VISIT, VisitState.failed, SOUP)) }
-    if launchable(VISIT, StationKind.service, SOUP) /\ not has(failedUnlisted(stationOf(VISIT)), SOUP) .
+    if launchable(VISIT, StationKind.service, SOUP) /\ not has(answersUnlisted(stationOf(VISIT)), SOUP) .
   ceq holds("dispatch:K3", handlerThrew(VISIT) SOUP) = false if not has(visit(VISIT, VisitState.failed), SOUP) .
   eq holds("dispatch:K3", SOUP) = true [owise] .
 
@@ -73,7 +73,7 @@ mod DISPATCH-WORKERS is
   *** @skip @6f8ea2a0 a claim that never reaches the floor leaves nothing behind for the model to walk
 
   eq say(handlerThrew(VISIT)) = "The service's handler threw on " + visitCalled(VISIT) + "." .
-  eq say(failedUnlisted(STATION)) = "" .
+  eq say(answersUnlisted(STATION)) = "" .
   eq act('dispatch-cluster-agent-creates-agent) =
     "The cluster agent creates the Agent resource and acks the dispatch." .
   eq act('dispatch-service-runs-handler) = "The service runs its handler on the brief and acks the dispatch." .

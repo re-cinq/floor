@@ -26,6 +26,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./outcome-refusal": {
+      "types": "./dist/outcome-refusal.d.ts",
+      "default": "./dist/outcome-refusal.js"
+    },
     "./placeholder-pattern": {
       "types": "./dist/placeholder-pattern.d.ts",
       "default": "./dist/placeholder-pattern.js"

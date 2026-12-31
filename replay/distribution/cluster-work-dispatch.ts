@@ -30,9 +30,9 @@ export class DispatchReplay {
     await this.agent.cancelsRun();
   }
 
-  /** The agent's claim by its kind, which the rules for the dispatch and for the abort both are. */
+  /** The agent's claim by its kind and its cluster, which the rules for the dispatch and for the abort both are. */
   async claim(): Promise<void> {
-    const claimed = await this.agent.claim();
+    const claimed = await this.agent.claim(`cluster:${CLUSTER}`);
 
     this.held = claimed.find(({ name }) => name === "station_run.dispatch") ?? this.held;
     const abort = claimed.find(({ name }) => name === "station_run.abort");

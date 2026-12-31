@@ -1,6 +1,7 @@
 // The queue every worker pulls from: the floor's own loop claims every name except station_run.dispatch/abort, a cluster agent claims only those, by tag.
 
 import type { Pool, PoolClient } from "pg";
+import { abortTags } from "./abort-tags.js";
 import { addCondition } from "./rows.js";
 import { nextAttempt } from "./event-retry.js";
 import { reapSettledRunEvents } from "./events-retention.js";
@@ -237,15 +238,15 @@ export class EventStore implements EventQueue {
     );
   }
 
-  /** Every station_run.dispatch no worker has ever claimed, aged past UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
+  /** Every unsettled station_run.dispatch no worker has ever claimed (claimed_by is never cleared), claimable for more than UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
   async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {
     const before = new Date(now.getTime() - UNCLAIMED_DISPATCH_MS);
 
     const { rows } = await this.deps.connection.query(
       `select * from events
        where name = 'station_run.dispatch'
-         and claimed_at is null and ${UNSETTLED}
-         and created_at < $1`,
+         and claimed_by is null and ${UNSETTLED}
+         and greatest(created_at, not_before) < $1`,
       [before],
     );
 
@@ -280,16 +281,16 @@ export class EventStore implements EventQueue {
     return rows[0] ? toEvent(rows[0]) : null;
   }
 
-  /** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. A dead dispatch has lost claimed_at, so claimed_by tells whether anybody did. */
+  /** The tags for this visit's abort, when a worker ever claimed its dispatch: only then may something of the visit exist outside the floor. Null when nobody did. A failed dispatch loses claimed_at, so claimed_by tells. */
   async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
     const { rows } = await this.deps.connection.query(
-      `select tags from events
-       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null or (dead_at is not null and claimed_by is not null))
+      `select tags, claimed_by from events
+       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and claimed_by is not null
        limit 1`,
       [visit.id, visit.runId],
     );
 
-    return rows[0] ? (rows[0].tags as string[]) : null;
+    return rows[0] ? abortTags(rows[0].tags as string[], rows[0].claimed_by as string) : null;
   }
 
   /** Pending agent dispatches only: one a worker has claimed is being worked on, and a service station's has nothing to do with a model provider. Never pulls a later `not_before` earlier. */
