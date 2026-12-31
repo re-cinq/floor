@@ -14,9 +14,9 @@ Send `authorization: Bearer <token>` with every call but the health routes, the 
 
 | Token | Who holds it | What it reaches |
 | --- | --- | --- |
-| A cluster token | The cluster agent of one cluster, from `POST /clusters` | The nine routes marked "cluster" below, and only for its own cluster: `PUT /clusters/{id}`, `GET /agent-definitions/{id}/recipes`, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack`, `POST /events/{id}/fail`, `PUT /clusters/{id}/repository-secrets`, `GET /clusters/{id}/repository-secret-changes` and `POST /clusters/{id}/repository-secret-changes/{changeId}/settled` |
+| A cluster token | The cluster agent of one cluster, from `POST /clusters` | The ten routes marked "cluster" below, and only for its own cluster: `PUT /clusters/{id}`, `GET /station-runs/{id}/brief`, `GET /agent-definitions/{id}/recipes`, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack`, `POST /events/{id}/fail`, `PUT /clusters/{id}/repository-secrets`, `GET /clusters/{id}/repository-secret-changes` and `POST /clusters/{id}/repository-secret-changes/{changeId}/settled` |
 | The service token | You, a worker, the cluster agent, the CLI | Every route |
-| A visit token | The agent pod of one visit, or the service station working it | Only the eleven routes marked "visit" below, and only for its own visit. Each read of the brief mints a fresh one. It expires at the visit's deadline, or 60 minutes after the brief for a visit that has none |
+| A visit token | The agent pod of one visit, or the service station working it | Only the eleven routes marked "visit" below, and only for its own visit. Each read of the brief mints a fresh one. It expires at the visit's deadline, the agent's `timeout_minutes` later when its definition names a model fallback, or 60 minutes after the brief for a visit that has none |
 
 On a route that asks for a token, a missing, wrong or expired one is `401`. A visit token or a cluster token on a route it does not reach, or for another visit or another cluster, is `403`. A route marked "anyone" asks for no token and answers every caller the same. A live socket takes the upgrade and then closes with code `4401` for anything but the service token. `GET /blobs/{hash}` answers a visit token `404` for a file it does not cover. A [gateway token](#gateway-tokens) is for another service, so it is `401` on a route that asks for a token and `4401` on a socket.
 
@@ -104,7 +104,7 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 | --- | --- | --- |
 | `GET /station-runs?run={id}` | Lists the visits of a run | service |
 | `GET /station-runs/{id}` | One visit, with its outcome, deadline and cost | service |
-| `GET /station-runs/{id}/brief` | What the visit needs, its settings, a fresh visit token and its gateway tokens | service, visit |
+| `GET /station-runs/{id}/brief` | What the visit needs, its settings, a fresh visit token and its gateway tokens. A cluster token reads it only while its cluster holds the claim on the visit's dispatch | service, visit, cluster |
 | `POST /station-runs/{id}/records`, `GET /station-runs/{id}/records` | Writes and reads its logs, turns and model calls | service, visit |
 | `POST /station-runs/{id}/sink` | Takes the events of an agent's supervisor | service, visit |
 | `POST /station-runs/{id}/git-credential` | A git credential for a repository the visit needs. `501` when none is configured | service, visit |
@@ -117,7 +117,7 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 | --- | --- | --- |
 | `POST /events` | Posts an event. A repeated `dedupeKey` answers `201` with the first event. A visit token may post only `station_run.reported` for its own visit, and a cluster token only `agent_definition.reported` for its own cluster. `403` for a `schedule.<name>.tick`, which only the schedule posts, and for an `internal.*` event, which only the floor posts. A `station_run.reported` is checked at once and queues nothing when refused: `404` with `no visit "<id>"` for a visit the floor does not have, `400` with `station_run.reported: <reason>` for a payload that is not a report (a `visitId` that is not a UUID included), `400` with `visit "<id>" is in run "<run>", not "<runId>"` when the event's `runId` is another run's, and `400` with the reason when the node is not in the line (`node <id> is not in the line`), is a marker (`node <id> names no station, so it takes no report`), or when the outcome or a produced name is not one the station declares, and `400` with `<name> cannot be <value>: station <id> allows <a>, <b>` for a value outside the item's `enum`. A missing need is not checked here, because it depends on the run's bag, so it is refused when the next node opens. A queued report takes its run from its visit | service, visit, cluster |
 | `GET /events`, `GET /events/{id}` | The feed, which needs `since`, `name`, `run` or `station-run`, and one event | service |
-| `POST /events/claim` | A worker claims dispatches, aborts and changed agent definitions for the `tags` it offers. A cluster token claims only within the tags of its own cluster. `204` with no body when nothing is claimed, and for a paused cluster | service, cluster |
+| `POST /events/claim` | A worker claims dispatches, aborts and changed agent definitions for the `tags` it offers. A cluster token claims only within the tags of its own cluster. `204` with no body when nothing is claimed. A paused cluster is given aborts and changed agent definitions, and no dispatch | service, cluster |
 | `GET /workers` | The last claim each tag saw: `tag`, `claimedBy` and `lastClaimAt` | service |
 | `POST /events/{id}/ack`, `POST /events/{id}/fail` | Settles a claimed event, or requeues it. A cluster token settles only an event its own cluster claimed. A call on an event already acked, dead or dropped, or a service token's call naming a former holder, answers `204` and changes nothing | service, cluster |
 | `POST /events/{id}/renew` | A claim lasts five minutes unless renewed. This renews the claim of the worker in `x-worker-id`: `204`, `409` if it does not hold it, `400` without the header. The header is optional on claim, ack and fail, and `400` when empty. Cluster agents and older station SDKs do not renew | service |
@@ -155,7 +155,7 @@ A report from station `reviewer`, whose `review_mode` has `enum: [links_only, wh
 | `POST /clusters` | Creates a cluster with its `id` and `tags` and returns its own token once | service |
 | `GET /clusters` | Every cluster, offline and never seen ones too: `tags`, `registeredAt`, `lastSeenAt` (null until it first registers), `live`, `paused`, `ownToken` (false while it uses the service token), build, subsystem and models | service |
 | `PUT /clusters/{id}` | Registers a cluster with its `tags`, its build, its subsystem and its model catalog (`models`). The cluster agent calls it, and a cluster token may register only its own id within its tags | service, cluster |
-| `PUT /clusters/{id}/paused` | `{paused: true}` takes a cluster out of rotation, `{paused: false}` puts it back. A paused cluster still registers, and its claims answer nothing | service |
+| `PUT /clusters/{id}/paused` | `{paused: true}` takes a cluster out of rotation, `{paused: false}` puts it back. A paused cluster still registers, and its claims answer no dispatch | service |
 | `POST /clusters/{id}/token` | Mints a new token for the cluster and answers `{token}` once. The old token keeps working until the new one is first used, and `{revokePrevious: true}` stops it at once. A cluster on the service token gets its first token this way. `404` for an unknown id | service |
 | `DELETE /clusters/{id}` | Removes a cluster with what it holds. Its tokens stop working | service |
 | `GET /agent-definitions/presence` | Which clusters hold which agent definitions, and whether their model catalogs can run each one's model (`modelAvailable`) | service |
@@ -179,13 +179,13 @@ An MCP server with a [`visit_token`](/floor/specs/agent-file/) gets a token the 
 | `sub`, `run` | The visit's id and its run's |
 | `repo` | The run's repository, `host/owner/name` in lower case |
 | `scope` | The definition's scopes, joined by single spaces |
-| `iat`, `exp` | When it was signed and the visit's deadline, in seconds. Never more than 24 hours apart |
+| `iat`, `exp` | When it was signed and when it expires: at the visit's deadline, or up to `timeoutMinutes` later when the definition names a `modelFallback`. Seconds, never more than 24 hours apart |
 
 | Route | What it does | Who |
 | --- | --- | --- |
 | `GET /.well-known/jwks.json` | The public keys a token verifies with, the signing key first, then the retired ones | anyone |
 
-The cluster agent writes each token of the brief into `agent-secrets` as `Bearer <token>`, under the key `visit-<visit id>-gateway-token.<server name>`, and the pod sends it to the server as its `Authorization` header. A token is not renewed: it expires at the visit's deadline, and a visit that runs again gets a new one.
+The cluster agent writes each token of the brief into `agent-secrets` as `Bearer <token>`, under the key `visit-<visit id>-gateway-token.<server name>`, and the pod sends it to the server as its `Authorization` header. It expires with the visit token, after 24 hours at most, and a visit that runs again gets a new one.
 
 The brief is `422` when the floor has no signing key, the run names no such repository, or the deadline is more than 24 hours away. Such a visit fails with the floor's reason.
 

@@ -1,0 +1,29 @@
+*** The brief of an open visit asked for late, alone, so that it can be replayed against the stores:
+*** brief.replay.test.ts. It states no rule. The rules are those of STATION-CONTRACT-BRIEF and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/station-contract/declaring.maude
+load ../../specs/station-contract/brief.maude
+
+mod STATION-CONTRACT-BRIEF-REPLAY is
+  including STATION-CONTRACT-BRIEF .
+  including STORY .
+
+  *** the start "branches" of specs/station-contract/check.maude, and a start that has arrived already, so that
+  *** start-arrives-for-subject never fires: the replay is of a brief and begins no run
+  eq start("branches") = startArrived(SubjectKey.one) visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(branchRun(Run.one, Station.editor, 1, 1), VisitState.open)
+    visit(branchRun(Run.one, Station.editor, 1, 2), VisitState.open)
+    needGiven(branchRun(Run.one, Station.editor, 1, 1), ItemName.draft, stationRun(Run.one, Station.first, 1))
+    needGiven(branchRun(Run.one, Station.editor, 1, 2), ItemName.draft, stationRun(Run.one, Station.first, 1)) .
+endm
