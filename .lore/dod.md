@@ -20,7 +20,7 @@ The red bar is CI's to show (CI job `test @floor/api` in `.github/workflows/ci.y
 ## Facets
 
 - [ ] Update `holderOf(request)` in `apps/api/src/routes/events.ts` so a service-token request without `x-worker-id` resolves to `request.info.remoteAddress` (matching `claimScopeOf`), keeping unnamed former-holder acks and fails from altering a taken-over claim.
-- [ ] Update `foreignClaim` in `apps/api/src/routes/events.ts` so a cluster-token ack or fail on an event id that does not exist returns `null` (answering 204) while still returning 403 when the event exists and was not last claimed by that cluster.
+- [x] Update `foreignClaim` in `apps/api/src/routes/events.ts` so a cluster-token ack or fail on an event id that does not exist returns `null` (answering 204) while still returning 403 when the event exists and was not last claimed by that cluster.
 
 ## Out of scope
 

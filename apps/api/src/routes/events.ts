@@ -230,7 +230,7 @@ async function foreignClaim(deps: Deps, request: Request, toolkit: ResponseToolk
   if (credentials.kind !== "cluster") return null;
   const event = await deps.events.get(request.params.id as string);
 
-  return event && isClaimedBy(event, credentials.clusterId) ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
+  return !event || isClaimedBy(event, credentials.clusterId) ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
 }
 
 function guardPost(credentials: Credentials, event: { name: string; payload: Record<string, unknown> }): string | null {
