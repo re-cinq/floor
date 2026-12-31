@@ -2,6 +2,7 @@
 *** It states no rule. The rules are those of DISPATCH-LATE and of the parts it includes.
 load spec-proof.maude
 load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
 load ../../specs/runs/walking.maude
 load ../../specs/runs/walking.statements.maude
 load ../../specs/runs/walking.words.maude

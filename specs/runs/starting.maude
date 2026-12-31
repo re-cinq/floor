@@ -55,7 +55,7 @@ mod RUNS-STARTING is
 
   *** @stmt S5 @5b60cba3 a subject does not name the line, so a start joins the open run of another line on it
   eq scenario("runs:S5") = openOnIn(SubjectKey.one, FloorRepo.none,
-    run(Run.one, Line.review, RunState.open) runAbout(Run.one, SubjectKey.one)) .
+    run(Run.one, Line.reviewed, RunState.open) runAbout(Run.one, SubjectKey.one)) .
 
   *** @stmt S6 @9cad6f0a a git subject is one subject however the case of its repository is spelled
   *** the store builds the subject from the item as it was given, before it folds the case

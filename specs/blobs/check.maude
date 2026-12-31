@@ -1,6 +1,7 @@
 *** What the check of the blobs spec runs: the kernel, the shared words, runs, the callers of security, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude

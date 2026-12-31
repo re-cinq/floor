@@ -1,6 +1,7 @@
 *** What the check of the runs spec runs: the kernel, the shared words, the parts of the spec, where a search starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load promises.maude
 load walking.maude
 load walking.statements.maude
 load walking.words.maude

@@ -50,13 +50,13 @@ mod LINE-CHECK-WALKS is
   *** the check accepted the line
   op lineAccepted : Line -> Bool .
   eq lineAccepted(Line.sample) = false .
-  eq lineAccepted(Line.review) = false .
+  eq lineAccepted(Line.reviewed) = false .
   eq lineAccepted(Line.fanned) = false .
   eq lineAccepted(LINE) = true [owise] .
 
-  eq entryOf(Line.markerCycle) = Station.gate .
-  eq edgeOn(Line.markerCycle, Station.gate, VisitState.succeeded) = toNode(Station.checkMark) .
-  eq edgeOn(Line.markerCycle, Station.checkMark, VisitState.succeeded) = toNode(Station.gate) .
+  eq entryOf(Line.markerCycle) = Station.marker .
+  eq edgeOn(Line.markerCycle, Station.marker, VisitState.succeeded) = toNode(Station.checkMark) .
+  eq edgeOn(Line.markerCycle, Station.checkMark, VisitState.succeeded) = toNode(Station.marker) .
   eq edgeOn(Line.markerCycle, Station.checkMark, VisitState.failed) = EdgeEnd.exit .
 
   eq entryOf(Line.retriedBody) = Station.checkSource .

@@ -1,6 +1,7 @@
 *** What the check of the sweep spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -51,7 +52,7 @@ mod SWEEP-CHECK is
   *** a person's visit that waits and two replicas, of which one may be told to stop and one reap may fail; the
   *** blobs: one the produced record of a visit that succeeded names, one the line names as a file, one nothing
   *** names, and one the person's page may still upload
-  eq start("reaping") = now(0) run(Run.one, Line.review, RunState.open)
+  eq start("reaping") = now(0) run(Run.one, Line.reviewed, RunState.open)
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
     visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open)
@@ -60,7 +61,7 @@ mod SWEEP-CHECK is
     blobStored(BlobHash.report) blobHolds(BlobHash.report, BlobBytes.report) blobTyped(BlobHash.report, BlobType.text)
     blobRecorded(stationRun(Run.one, Station.first, 1), BlobHash.report)
     blobStored(BlobHash.guide) blobHolds(BlobHash.guide, BlobBytes.guide) blobTyped(BlobHash.guide, BlobType.pdf)
-    lineFile(Line.review, ItemName.styleGuide, BlobHash.guide)
+    lineFile(Line.reviewed, ItemName.styleGuide, BlobHash.guide)
     blobStored(BlobHash.stray) blobHolds(BlobHash.stray, BlobBytes.stray) blobTyped(BlobHash.stray, BlobType.pdf)
     sweepUploadLeft(BlobBytes.plan, stationRun(Run.one, Station.reviewer, 1)) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; sweepSaid(SOUP) ;; sweepUnclaimedSaid ;; sweepSinkSaid ;;
