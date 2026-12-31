@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import type { EventQueue } from "./events.js";
+import { beforeEach, expect, it } from "vitest";
+import { EventStore, type EventQueue } from "./events.js";
+import { describeOnPostgres, setupTestPool } from "./pg-test-pool.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 
 describeOnEachStore("EventStore.renew", ({ events: store }) => {
@@ -58,5 +59,40 @@ describeOnEachStore("EventStore.renew", ({ events: store }) => {
       takenByB: [event.id],
       takenByC: [],
     });
+  });
+
+  it("gives worker B at 12:06 a dispatch worker A renewed at 12:04 and failed back at 12:05", async () => {
+    const event = await dispatchClaimedByA();
+    await storeAt("12:04").renew(event.id, "worker-a");
+    await storeAt("12:05").fail(event.id, "boom", "worker-a");
+
+    const takenByB = await storeAt("12:06").claim({ ...dispatch, claimedBy: "worker-b" });
+
+    expect(takenByB.map((taken) => taken.id)).toEqual([event.id]);
+  });
+});
+
+describeOnPostgres("EventStore.claim beside an API of the previous version", () => {
+  const pool = setupTestPool();
+  const dispatch = { names: ["station_run.dispatch"], limit: 10 };
+  const instant = (time: string) => new Date(`2025-03-01T${time}:00Z`);
+  const storeAt = (time: string) => new EventStore({ connection: pool(), now: () => instant(time) });
+
+  const claimAsPreviousVersion = (id: string, time: string, claimedBy: string) =>
+    pool().query("update events set claimed_at = $2, claimed_by = $3 where id = $1", [id, instant(time), claimedBy]);
+
+  beforeEach(async () => {
+    await pool().query("truncate events restart identity cascade");
+  });
+
+  it("gives worker C at 12:11 nothing when worker B claimed at 12:10 through the old version a dispatch worker A renewed at 12:04", async () => {
+    const event = await storeAt("12:00").enqueue({ name: "station_run.dispatch", payload: {} });
+    await storeAt("12:00").claim({ ...dispatch, claimedBy: "worker-a" });
+    await storeAt("12:04").renew(event.id, "worker-a");
+    await claimAsPreviousVersion(event.id, "12:10", "worker-b");
+
+    const takenByC = await storeAt("12:11").claim({ ...dispatch, claimedBy: "worker-c" });
+
+    expect(takenByC).toEqual([]);
   });
 });

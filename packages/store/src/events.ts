@@ -148,19 +148,20 @@ export class EventStore implements EventQueue {
     const now = this.now();
     const staleBefore = new Date(now.getTime() - CLAIM_STALE_MS);
 
+    // greatest() ignores a null renewed_at, and outranks a renewal older than the claim, which an API without renewals leaves behind.
     const { rows } = await this.deps.connection.query(
       `with candidate as (
          select id from events
          where ${input.nameFilter}
            and not_before <= $2
            and acked_at is null and dead_at is null and dropped_at is null
-           and (claimed_at is null or coalesce(renewed_at, claimed_at) < $3)
+           and (claimed_at is null or greatest(claimed_at, renewed_at) < $3)
            and ($6::text[] is null or tags <@ $6::text[])
          order by id
          limit $4
          for update skip locked
        )
-       update events set claimed_at = $2, claimed_by = $5, renewed_at = null
+       update events set claimed_at = $2, claimed_by = $5
        from candidate where events.id = candidate.id
        returning events.*`,
       [input.nameFilterValue, now, staleBefore, input.limit, input.claimedBy, input.tags ?? null],

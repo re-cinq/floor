@@ -13,7 +13,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 
 - `POST /events/claim` returns the dispatches whose tags the caller offers, and a caller is given a dispatch only when it offers every tag the dispatch carries.
 - A dispatch that a worker holds is not returned to another claim, so no dispatch is held by two workers at once.
-- A dispatch whose worker died is claimed again by another worker once five minutes have passed since its claim was last renewed, or since the claim when it was never renewed. ([validated by gives worker B at 12:10 a dispatch worker A last renewed at 12:04, and worker C at 12:11 nothing](../../packages/store/src/events-renew.test.ts#L50))
+- A dispatch whose worker died is claimed again by another worker once five minutes have passed since its claim was last renewed, or since the claim when it was never renewed. ([validated by gives worker B at 12:10 a dispatch worker A last renewed at 12:04, and worker C at 12:11 nothing](../../packages/store/src/events-renew.test.ts#L51))
 - `POST /events/{id}/ack` ends the work on a dispatch: an acked dispatch is never returned by a claim again.
 - `POST /events/{id}/fail` puts the dispatch back on the queue, to be tried again after a backoff, and dead-letters it at once when the failure is permanent.
 - A launch that fails is failed back to the queue and counted as an attempt, and after 8 attempts the dispatch is dead and nobody will work the visit.
@@ -30,7 +30,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 
 ## Late calls
 
-- A worker that renews its claim keeps it while it works, so no handler runs for one dispatch in two such workers at the same time. ([validated by keeps a dispatch claimed at 12:00 and renewed at 12:04 from another worker's claim at 12:06](../../packages/store/src/events-renew.test.ts#L16))
+- A worker that renews its claim keeps it while it works, so no handler runs for one dispatch in two such workers at the same time. ([validated by keeps a dispatch claimed at 12:00 and renewed at 12:04 from another worker's claim at 12:06](../../packages/store/src/events-renew.test.ts#L17))
 - A worker that renews no claim, such as a cluster agent or a station of an older SDK, keeps its claim while it works too, so no second worker starts on a dispatch it is still working.
 - An ack or a fail that names a worker whose claim another worker has taken over changes nothing. ([validated by leaves a dispatch with $history that worker B took at 12:06 unchanged when worker A $does it at 12:07](../../packages/store/src/events-former-holder.test.ts#L33), [validated by answers 204 to worker-a's $settled once worker-b has taken its claim, and leaves the event as it was](../../apps/api/src/routes/events-renew.test.ts#L108))
 - An ack or a fail on the service token that names no worker, from a worker whose claim another worker has taken over, changes nothing.
