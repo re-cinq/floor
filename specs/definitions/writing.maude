@@ -33,6 +33,8 @@ mod DEFINITIONS-WRITING is
   op descriptionStored : Station Nat -> Fact [ctor] .
   *** a body a cluster holds and reports with agent_definition.reported, which is no version the floor holds
   op definitionReported : DefinitionBody -> Fact [ctor] .
+  *** a reported body that failed the check of a put: what that cluster holds, and no version
+  op definitionNotAdopted : DefinitionBody -> Fact [ctor] .
   *** an agent station that names no agent definition, and the reason of a run's error that says so
   op agentUnnamed : Station -> Fact [ctor] .
   op noAgentNamedReason : Run Station -> Fact [ctor] .
@@ -166,6 +168,9 @@ mod DEFINITIONS-WRITING is
   eq holds("definitions:A11", SOUP) = not (anyAccepted(DefinitionBody.zeroTimeout, SOUP) or
     anyAccepted(DefinitionBody.negativePrice, SOUP)) .
 
-  *** @stmt A12 @480866c9 a body a cluster reports, which is no version the floor holds, becomes the latest unchecked
-  rl [definitions-cluster-reports-body] : { definitionReported(BODY) SOUP } => { definitionAccepted(BODY) SOUP } .
+  *** @stmt A12 @14651325 a reported body that is no version the floor holds becomes the latest if a put would take it
+  crl [definitions-cluster-reports-body] : { definitionReported(BODY) SOUP } => { definitionAccepted(BODY) SOUP }
+    if not bodyIsRefused(BODY) .
+  crl [definitions-reported-body-is-not-adopted] :
+    { definitionReported(BODY) SOUP } => { definitionNotAdopted(BODY) SOUP } if bodyIsRefused(BODY) .
 endm
