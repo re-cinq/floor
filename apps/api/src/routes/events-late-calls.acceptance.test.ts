@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { HTTP_NO_CONTENT } from "../http-status.js";
 import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
+import { SETTLE_CASES } from "./events-settle-fixtures.js";
 
 const HTTP_FORBIDDEN = 403;
 const HTTP_UNAUTHORIZED = 401;
@@ -34,17 +35,12 @@ async function settleStatuses(
   headers: Record<string, string>,
   remoteAddress?: string,
 ): Promise<number[]> {
-  const calls = [
-    { url: `/events/${eventId}/ack`, payload: undefined },
-    { url: `/events/${eventId}/fail`, payload: { error: "late", permanent: false } },
-    { url: `/events/${eventId}/fail`, payload: { error: "late", permanent: true } },
-  ];
   const statuses: number[] = [];
 
-  for (const call of calls) {
+  for (const call of SETTLE_CASES) {
     const response = await injectJson(server(), {
       method: "POST",
-      url: call.url,
+      url: `/events/${eventId}/${call.url}`,
       headers,
       payload: call.payload,
       remoteAddress,
@@ -55,6 +51,33 @@ async function settleStatuses(
 
   return statuses;
 }
+
+type SettledKind = "acked" | "dead" | "dropped";
+type ForeignStanding = "waiting unclaimed" | "last claimed by worker-a" | "last claimed by cluster west" | "claimed by cluster east and then taken over by cluster west";
+
+interface SettledScenario {
+  state: string;
+  kind: SettledKind;
+  byCluster: boolean;
+}
+
+const ALREADY_SETTLED: SettledScenario[] = [
+  { state: "acked by worker-a", kind: "acked", byCluster: false },
+  { state: "dead-lettered by worker-a", kind: "dead", byCluster: false },
+  { state: "acked by cluster east", kind: "acked", byCluster: true },
+  { state: "dead-lettered by cluster east", kind: "dead", byCluster: true },
+  { state: "dropped", kind: "dropped", byCluster: false },
+];
+const FOREIGN_STANDINGS: { standing: ForeignStanding; expectedClaimedBy: string | null }[] = [
+  { standing: "waiting unclaimed", expectedClaimedBy: null },
+  { standing: "last claimed by worker-a", expectedClaimedBy: "worker-a" },
+  { standing: "last claimed by cluster west", expectedClaimedBy: "cluster:west" },
+  { standing: "claimed by cluster east and then taken over by cluster west", expectedClaimedBy: "cluster:west" },
+];
+const UNAUTHENTICATED: { caller: string; headers: Record<string, string> }[] = [
+  { caller: "no token", headers: {} },
+  { caller: "a made-up token", headers: { authorization: "Bearer made-up-token" } },
+];
 
 async function enqueueTagged(tags: string[]): Promise<string> {
   const event = await deps().events.enqueue({ name: "station_run.dispatch", payload: { visitId: "v1" }, tags });
@@ -74,72 +97,128 @@ async function settleAndCompare(id: string, headers: Record<string, string>, rem
   return { statuses, claimedBy: before?.claimedBy, after, before };
 }
 
-describe("late ack and fail calls", () => {
-  it("leaves a dispatch taken over by worker-b unchanged when the former address acks or fails without x-worker-id", async () => {
-    const { id } = await deps().events.enqueue({ name: "station_run.dispatch", payload: { visitId: "v1" } });
+async function enqueueAlreadySettled({ kind, byCluster }: SettledScenario): Promise<{ id: string; headers: Record<string, string> }> {
+  if (kind === "dropped") {
+    const event = await deps().events.enqueue({ name: "node.settled-check.start", payload: {} });
+    await deps().events.dropByName(event.name);
 
-    await injectJson(server(), {
-      method: "POST",
-      url: "/events/claim",
-      headers: authHeaders(),
-      payload: { tags: [], limit: CLAIM_LIMIT },
-      remoteAddress: FORMER_ADDRESS,
-    });
+    return { id: event.id, headers: authHeaders() };
+  }
 
+  const headers = byCluster ? await clusterHeaders("east") : { ...authHeaders(), "x-worker-id": "worker-a" };
+  const tags = byCluster ? ["kind:agent"] : [];
+  const id = await enqueueTagged(tags);
+  await claimAs(headers, tags);
+  const url = kind === "acked" ? `/events/${id}/ack` : `/events/${id}/fail`;
+  const payload = kind === "acked" ? undefined : { error: "done", permanent: true };
+  await injectJson(server(), { method: "POST", url, headers, payload });
+
+  return { id, headers };
+}
+
+async function enqueueForeignToEast(standing: ForeignStanding, eastHeaders: Record<string, string>, westHeaders: Record<string, string>): Promise<string> {
+  const id = await enqueueTagged(["kind:agent"]);
+
+  if (standing === "waiting unclaimed") return id;
+
+  if (standing === "last claimed by worker-a") {
+    await claimAs({ ...authHeaders(), "x-worker-id": "worker-a" }, ["kind:agent"]);
+
+    return id;
+  }
+
+  if (standing === "claimed by cluster east and then taken over by cluster west") {
+    await claimAs(eastHeaders, ["kind:agent"]);
     clock = AFTER_STALE;
+  }
 
-    await injectJson(server(), {
-      method: "POST",
-      url: "/events/claim",
-      headers: { ...authHeaders(), "x-worker-id": "worker-b" },
-      payload: { tags: [], limit: CLAIM_LIMIT },
-      remoteAddress: TAKEOVER_ADDRESS,
-    });
+  await claimAs(westHeaders, ["kind:agent"]);
 
-    const before = await deps().events.get(id);
-    const statuses = await settleStatuses(id, authHeaders(), FORMER_ADDRESS);
+  return id;
+}
 
-    expect({ statuses, event: await deps().events.get(id) }).toEqual({
-      statuses: [HTTP_NO_CONTENT, HTTP_NO_CONTENT, HTTP_NO_CONTENT],
-      event: before,
-    });
-  });
-
-  it("answers 204 when a cluster token acks or fails an event id the floor does not have", async () => {
+describe("late ack and fail calls", () => {
+  it.each(SETTLE_CASES)("answers 204 and settles a claimed dispatch when its holder $action it", async ({ url, payload, expected }) => {
+    const workerHeaders = { ...authHeaders(), "x-worker-id": "worker-a" };
     const eastHeaders = await clusterHeaders("east");
-    const statuses = await settleStatuses(UNKNOWN_EVENT_ID, eastHeaders);
+    const workerId = await enqueueTagged([]);
+    await claimAs(workerHeaders, []);
+    const clusterId = await enqueueTagged(["kind:agent"]);
+    await claimAs(eastHeaders, ["kind:agent"]);
 
-    expect(statuses).toEqual([HTTP_NO_CONTENT, HTTP_NO_CONTENT, HTTP_NO_CONTENT]);
+    const [workerRes, clusterRes] = await Promise.all([
+      injectJson(server(), { method: "POST", url: `/events/${workerId}/${url}`, headers: workerHeaders, payload }),
+      injectJson(server(), { method: "POST", url: `/events/${clusterId}/${url}`, headers: eastHeaders, payload }),
+    ]);
+
+    expect({
+      statuses: [workerRes.statusCode, clusterRes.statusCode],
+      workerEvent: await deps().events.get(workerId),
+      clusterEvent: await deps().events.get(clusterId),
+    }).toMatchObject({
+      statuses: [HTTP_NO_CONTENT, HTTP_NO_CONTENT],
+      workerEvent: { claimedBy: "worker-a", ...expected },
+      clusterEvent: { claimedBy: "cluster:east", ...expected },
+    });
   });
 
-  it("answers 403 and leaves the event unchanged when a cluster token acks or fails an event last claimed by another cluster", async () => {
+  it("answers 204 when a cluster token or service token acks or fails an event id the floor does not have", async () => {
+    const eastHeaders = await clusterHeaders("east");
+    const [clusterStatuses, serviceStatuses] = await Promise.all([
+      settleStatuses(UNKNOWN_EVENT_ID, eastHeaders),
+      settleStatuses(UNKNOWN_EVENT_ID, authHeaders()),
+    ]);
+
+    expect({ clusterStatuses, serviceStatuses }).toEqual({
+      clusterStatuses: [HTTP_NO_CONTENT, HTTP_NO_CONTENT, HTTP_NO_CONTENT],
+      serviceStatuses: [HTTP_NO_CONTENT, HTTP_NO_CONTENT, HTTP_NO_CONTENT],
+    });
+  });
+
+  it.each(ALREADY_SETTLED)("answers 204 and leaves a settled event unchanged when ack or fail is called on an event that is already $state", async (scenario) => {
+    const { id, headers } = await enqueueAlreadySettled(scenario);
+    const settled = await settleAndCompare(id, headers);
+
+    expect(settled).toEqual({
+      statuses: [HTTP_NO_CONTENT, HTTP_NO_CONTENT, HTTP_NO_CONTENT],
+      claimedBy: settled.before?.claimedBy,
+      after: settled.before,
+      before: settled.before,
+    });
+  });
+
+  it.each(FOREIGN_STANDINGS)("answers 403 and leaves the event unchanged when cluster east's token acks or fails an event $standing", async ({ standing, expectedClaimedBy }) => {
     const [eastHeaders, westHeaders] = await Promise.all([clusterHeaders("east"), clusterHeaders("west")]);
-    const { id } = await deps().events.enqueue({
-      name: "station_run.dispatch",
-      payload: { visitId: "v1" },
-      tags: ["kind:agent"],
-    });
+    const id = await enqueueForeignToEast(standing, eastHeaders, westHeaders);
+    const settled = await settleAndCompare(id, eastHeaders);
 
-    await injectJson(server(), {
-      method: "POST",
-      url: "/events/claim",
-      headers: westHeaders,
-      payload: { tags: ["kind:agent"], limit: CLAIM_LIMIT },
-    });
-
-    const before = await deps().events.get(id);
-    const statuses = await settleStatuses(id, eastHeaders);
-
-    expect({ statuses, event: await deps().events.get(id) }).toEqual({
+    expect(settled).toEqual({
       statuses: [HTTP_FORBIDDEN, HTTP_FORBIDDEN, HTTP_FORBIDDEN],
-      event: before,
+      claimedBy: expectedClaimedBy,
+      after: settled.before,
+      before: settled.before,
+    });
+  });
+
+  it("leaves a dispatch taken over by worker-b unchanged when the former address acks or fails without x-worker-id", async () => {
+    const id = await enqueueTagged([]);
+    await claimAs(authHeaders(), [], FORMER_ADDRESS);
+    clock = AFTER_STALE;
+    await claimAs({ ...authHeaders(), "x-worker-id": "worker-b" }, [], TAKEOVER_ADDRESS);
+
+    const settled = await settleAndCompare(id, authHeaders(), FORMER_ADDRESS);
+
+    expect(settled).toEqual({
+      statuses: [HTTP_NO_CONTENT, HTTP_NO_CONTENT, HTTP_NO_CONTENT],
+      claimedBy: "worker-b",
+      after: settled.before,
+      before: settled.before,
     });
   });
 
   it("leaves a dispatch cluster east took over unchanged when the former address acks or fails without x-worker-id", async () => {
     const eastHeaders = await clusterHeaders("east");
     const id = await enqueueTagged(["kind:agent"]);
-
     await claimAs(authHeaders(), ["kind:agent"], FORMER_ADDRESS);
     clock = AFTER_STALE;
     await claimAs(eastHeaders, ["kind:agent"], TAKEOVER_ADDRESS);
@@ -154,12 +233,8 @@ describe("late ack and fail calls", () => {
     });
   });
 
-  it.each<{ caller: string; headers: Record<string, string> }>([
-    { caller: "no token", headers: {} },
-    { caller: "a made-up token", headers: { authorization: "Bearer made-up-token" } },
-  ])("answers 401 to an ack or fail with $caller and leaves the event unchanged", async ({ headers }) => {
+  it.each(UNAUTHENTICATED)("answers 401 to an ack or fail with $caller and leaves the event unchanged", async ({ headers }) => {
     const id = await enqueueTagged([]);
-
     await claimAs({ ...authHeaders(), "x-worker-id": "worker-a" }, []);
 
     const settled = await settleAndCompare(id, headers);

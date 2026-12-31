@@ -126,8 +126,23 @@ describe("events x-worker-id header", () => {
     ["ack of event 7", (api) => api.ack("7", "worker-1"), { "x-worker-id": "worker-1" }],
     ["fail of event 7", (api) => api.fail("7", "boom", "worker-1"), { "x-worker-id": "worker-1" }],
     ["deadLetter of event 7", (api) => api.deadLetter("7", "boom", "worker-1"), { "x-worker-id": "worker-1" }],
+    ["ack of event 7 for cluster east", (api) => api.ack("7", "worker-1", "east"), { "x-floor-cluster": "east", "x-worker-id": "worker-1" }],
+    ["fail of event 7 for cluster east", (api) => api.fail("7", "boom", "worker-1", "east"), { "x-floor-cluster": "east", "x-worker-id": "worker-1" }],
+    ["deadLetter of event 7 for cluster east", (api) => api.deadLetter("7", "boom", "worker-1", "east"), { "x-floor-cluster": "east", "x-worker-id": "worker-1" }],
   ])("sends x-worker-id worker-1 on the %s when given worker-1", async (label, call, expected) => {
     expect(await headersSent(call)).toMatchObject([expected]);
+  });
+
+  it.each<{ operation: string; call: Call }>([
+    { operation: "ack of event 7", call: (api) => api.ack("7", undefined, "east") },
+    { operation: "fail of event 7", call: (api) => api.fail("7", "boom", undefined, "east") },
+    { operation: "deadLetter of event 7", call: (api) => api.deadLetter("7", "boom", undefined, "east") },
+  ])("sends x-floor-cluster east without x-worker-id on the $operation when only cluster east is named", async ({ call }) => {
+    const sent = await headersSent(call);
+
+    expect(sent.map((headers) => ({ cluster: headers["x-floor-cluster"], hasWorker: "x-worker-id" in headers }))).toEqual([
+      { cluster: "east", hasWorker: false },
+    ]);
   });
 
   it("sends an empty x-worker-id header on the ack of event 7 when the worker id is empty", async () => {
@@ -139,9 +154,11 @@ describe("events x-worker-id header", () => {
     ["ack of event 7", (api) => api.ack("7")],
     ["fail of event 7", (api) => api.fail("7", "boom")],
     ["deadLetter of event 7", (api) => api.deadLetter("7", "boom")],
-  ])("leaves the x-worker-id header out of the %s when no worker is named", async (label, call) => {
+  ])("leaves the x-worker-id and x-floor-cluster headers out of the %s when neither is named", async (label, call) => {
     const sent = await headersSent(call);
 
-    expect(sent.map((headers) => "x-worker-id" in headers)).toEqual([false]);
+    expect(sent.map((headers) => ({ hasWorker: "x-worker-id" in headers, hasCluster: "x-floor-cluster" in headers }))).toEqual([
+      { hasWorker: false, hasCluster: false },
+    ]);
   });
 });
