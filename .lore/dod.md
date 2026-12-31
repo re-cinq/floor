@@ -27,3 +27,4 @@ The red bar is CI's to show (CI job `test @floor/api` in `.github/workflows/ci.y
 - Changing store-level `EventStore` / `MemoryEventStore` `mayBeChangedBy` semantics when `claimedBy` is `undefined` (already tested in `packages/store/src/events-former-holder.test.ts` and `packages/store/src/events-settled.test.ts`).
 - Claim renewal timeout behaviour for non-renewing workers (`HOLE dispatch:L4` in `specs/open-findings.txt`) or `specs/open-findings.txt` / `replay/` updates unless CI requires them separately.
 - [x] Unnamed service-token ack/fail settles as its remote address unless it names the sole cluster itself (a cluster that took over the claim is not borrowed).
+- [x] Split `holderOf` so `unnamedHolder` carries the unnamed branch (lint complexity 6).

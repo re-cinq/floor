@@ -221,9 +221,11 @@ async function holderOf(deps: Deps, request: Request): Promise<string | undefine
   const credentials = request.auth.credentials as Credentials;
 
   if (credentials.kind === "cluster") return undefined;
-  const worker = workerOf(request);
 
-  if (worker) return worker;
+  return workerOf(request) || (await unnamedHolder(deps, request));
+}
+
+async function unnamedHolder(deps: Deps, request: Request): Promise<string | undefined> {
   const event = await deps.events.get(request.params.id as string);
 
   if (!event?.claimedBy) return undefined;
