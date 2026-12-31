@@ -195,7 +195,7 @@ export class AssemblyRunStore implements RunStore {
 
     return withTransaction(this.deps.pool, async (client) => {
       if (!request.requestedBy) await this.enforceNoOtherOpenVisitUnderLock(client, request);
-      if (request.requestedBy) await clearTheWayByHand(client, { runId: request.run.id, requestedBy: request.requestedBy, now: this.now(), events: this.eventsOn(client) });
+      if (request.requestedBy) await clearTheWayByHand(client, { runId: request.run.id, requestedBy: request.requestedBy, now: this.now(), events: this.eventsOn(client), records: this.recordsOn(client) });
       const inserted = await insertVisit(client, { runId: request.run.id, context, openedAt: this.now() });
 
       if (!inserted.created) return inserted;
@@ -229,12 +229,16 @@ export class AssemblyRunStore implements RunStore {
     return withTransaction(this.deps.pool, (client) => this.reportInClient(client, visitId, report, worker));
   }
 
+  private recordsOn(client: PoolClient): RecordsStore {
+    return new RecordsStore({ pool: this.deps.pool, connection: client });
+  }
+
   private async reportInClient(client: PoolClient, visitId: string, report: Report, worker?: string): Promise<Visit> {
     const visit = await writeReport(client, { visitId, report, worker, now: this.now() });
 
     await runReportEffects({
       events: this.eventsOn(client),
-      records: new RecordsStore({ pool: this.deps.pool, connection: client }),
+      records: this.recordsOn(client),
       now: this.now(),
       visit,
       report,

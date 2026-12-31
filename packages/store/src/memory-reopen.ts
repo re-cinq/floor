@@ -3,8 +3,10 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { DefinitionCatalog } from "./definitions.js";
 import type { EventQueue } from "./events.js";
+import type { RecordTrail } from "./records.js";
+import { noteMissingCost } from "./report-effects.js";
 import { appendToJournal, type EnteredListener, type MemoryJournalState } from "./memory-journal-feed.js";
-import { isClosedByHand } from "./memory-open-visit.js";
+import { isClosedByHand, visitOf } from "./memory-open-visit.js";
 import { openRunBySubject, storedRunOf, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { runReopenedEvent } from "./run-args.js";
 import { reopened } from "./run-settling.js";
@@ -14,6 +16,7 @@ export interface HandClearing {
   state: MemoryRunState;
   definitions: DefinitionCatalog;
   events: EventQueue;
+  records: RecordTrail;
   now: () => Date;
   requestedBy: string;
   journal: MemoryJournalState;
@@ -30,13 +33,15 @@ export async function clearTheWayByHand(run: Run, clearing: HandClearing): Promi
   const reopenedRun = reopenStored(state, run.id);
 
   if (reopenedRun) appendToJournal(journal, run.id, { kind: "run_reopened" }, { enteredAt: now(), onEntered });
-  visitsOfRun(state, run.id)
-    .filter((visit) => isClosedByHand(visit, { reopened: reopenedRun !== null, humanStationHashes }))
-    .forEach((visit) => {
-      Object.assign(visit, { report: { outcome: "cancelled" }, finishedAt: now() });
-      appendToJournal(journal, run.id, { kind: "visit_reported", visitId: visit.id }, { enteredAt: now(), onEntered });
-    });
-  if (reopenedRun) await events.enqueue(runReopenedEvent(reopenedRun, requestedBy));
+  const closed = visitsOfRun(state, run.id).filter((visit) => isClosedByHand(visit, { reopened: reopenedRun !== null, humanStationHashes }));
+
+  closed.forEach((visit) => {
+    Object.assign(visit, { report: { outcome: "cancelled" }, finishedAt: now() });
+    appendToJournal(journal, run.id, { kind: "visit_reported", visitId: visit.id }, { enteredAt: now(), onEntered });
+  });
+  if (!reopenedRun) return;
+  await noteMissingCost({ events, records: clearing.records, visits: closed.map(visitOf), runById: async () => reopenedRun });
+  await events.enqueue(runReopenedEvent(reopenedRun, requestedBy));
 }
 
 function reopenStored(state: MemoryRunState, runId: string): Run | null {

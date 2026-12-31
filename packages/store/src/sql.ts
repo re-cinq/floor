@@ -210,13 +210,16 @@ export interface OpenVisitsToClose {
 }
 
 /** A start from outside closes the run's open visits first, so the kernel's replay never sees a node left open behind the one a person just started. No walk advance: the visit opened next is what moves the run. */
-export async function closeOpenVisits(client: PoolClient, closing: OpenVisitsToClose): Promise<void> {
-  await client.query(
+export async function closeOpenVisits(client: PoolClient, closing: OpenVisitsToClose): Promise<Visit[]> {
+  const { rows } = await client.query(
     `update station_runs set report = '{"outcome":"cancelled"}'::jsonb, finished_at = $2
      where assembly_run_id = $1 and report is null
-       and (not $3 or station_hash in (select hash from definitions where kind = 'station' and body->>'kind' = 'human'))`,
+       and (not $3 or station_hash in (select hash from definitions where kind = 'station' and body->>'kind' = 'human'))
+     returning *`,
     [closing.runId, closing.now, closing.humanOnly],
   );
+
+  return rows.map(toVisit);
 }
 
 /** Every open visit whose deadline has passed; a human visit's deadline is null, so it never matches. */

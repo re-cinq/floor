@@ -26,7 +26,7 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 - An agent visit that ends with no `llm_call` record stating a cost, also one that called no model at all, raises `internal.cost.missing`, which names the visit, its node, its run and the assembly line of that run. ([validated by carries the open code-review run, its pr_url arg and the review visit in the event](../../packages/store/src/assembly-run-store-report.test.ts#L364))
 - A missing cost never fails the visit.
 - A report that is replayed raises `internal.cost.missing` once.
-- The count of visits with missing cost in `GET /costs` is the same reading as `internal.cost.missing`, so the two never disagree.
+- The count of visits with missing cost in `GET /costs` is the same reading as `internal.cost.missing`, so the two never disagree. ([validated by raises internal.cost.missing for the review visit with no llm_call record, and GET /costs counts that one](../../packages/store/src/missing-cost-by-hand.test.ts#L32), [validated by raises nothing when the closed visit's llm_call states 0.0125 USD](../../packages/store/src/missing-cost-by-hand.test.ts#L74))
 - An `llm_call` record that states a cost of 0 states a cost, so its visit raises no `internal.cost.missing`.
 
 ## What the routes answer
@@ -46,7 +46,7 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 - Grouped by `billing_mode`, a visit counts as `subscription` when the first init turn of its agent says `apiKeySource: none`, as `api_key` when it says anything else, and as `unknown` when it says nothing.
 - Grouped by `day`, a visit counts on the day it opened.
 - A filtered summary sums only the records of the visits its filter picks, so the cost of one run reads no record of another run.
-- A visit is counted once in every sum, whatever other station has the same content as its station.
+- A visit is counted once in every sum, whatever other station has the same content as its station. ([validated by counts the 1 USD visit and its 100 and 20 tokens once, grouped by %s](../../packages/store/src/costs-twin-stations.test.ts#L57), [validated by answers 1 USD and 100 and 20 tokens as the cost of the run](../../packages/store/src/costs-twin-stations.test.ts#L63), [validated by files the visit under %s, the station its line names for the node](../../packages/store/src/costs-twin-stations.test.ts#L69))
 - `GET /assembly-runs/{id}` answers the run with its cost, which is null when its visits counted no cost, no tokens and no unpriced model, and `GET /station-runs/{id}` answers the visit with what its latest `llm_call` record states, without what the agent said.
 
 ## The run journal

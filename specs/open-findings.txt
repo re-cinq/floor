@@ -4,8 +4,6 @@
 # A finding is listed once for every check that finds it.
 HOLE assembly-lines:C7
 HOLE costs:C2
-HOLE costs:G17
-HOLE costs:M4
 HOLE dispatch:A4
 HOLE dispatch:K3
 HOLE dispatch:L4
