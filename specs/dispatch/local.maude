@@ -61,7 +61,7 @@ mod DISPATCH-LOCAL is
   *** @stmt G4 @d84259de the local agents that claim an abort end the command of the visit
   crl [local-agents-abort] : { visitAbort(VISIT) dispatchWorker(DispatchWorker.localAgents) SOUP } =>
     { visitAbort(VISIT) dispatchWorker(DispatchWorker.localAgents) abortAcked(VISIT) commandsEnded(VISIT, SOUP) }
-    if abortWaits(VISIT, StationKind.agent, SOUP) .
+    if abortWaits(VISIT, StationKind.agent, SOUP) /\ not has(agentResource(VISIT), SOUP) .
 
   *** @stmt G5 @595dfc92 the local agents told to stop end every command in flight and post nothing more
   rl [local-agents-stop] : { dispatchWorker(DispatchWorker.localAgents) SOUP } =>

@@ -11,3 +11,7 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`dispatch/aborts` replays the aborts of `aborts.maude` and `local.maude` through the claim, ack and fail routes, with two clusters that offer the same tags and the local agents. Every start is after the visit ended, by a report or a cancel, since no rule of a station of its own reports. The two rules of a cluster agent make no call for the local agents, whose claim of an abort is the step of `local-agents-abort`, and the two rules that stop a worker have no function. The reader leaves out `startArrived`, which every start holds only so that no run is started, `stoppedWorker`, `runEvent`, and `run` in the starts that hold no run.
+
+`routing/abort-claims` replays the two claims of `routing/aborts.rules.maude`: by the worker that claimed the dispatch, and by another cluster that offers the same tags. Its start with no Agent has a dispatch claimed by a worker that names no cluster, because the floor gives the abort of a dispatch a cluster claimed to nobody else, with or without an Agent. The reader leaves out `startArrived`.

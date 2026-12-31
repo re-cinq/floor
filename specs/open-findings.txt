@@ -10,7 +10,6 @@ HOLE blobs:S3
 HOLE costs:C2
 HOLE costs:G17
 HOLE costs:M4
-HOLE dispatch:A4
 HOLE dispatch:G3
 HOLE dispatch:K3
 HOLE dispatch:L4

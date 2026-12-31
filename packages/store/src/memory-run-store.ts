@@ -17,7 +17,7 @@ import { stationKindsOfVisits } from "./memory-station-kinds.js";
 import { findRun, givenUpVisitsOf, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
-import { currentNodeOfVisits, existingOrRefuse, isOverdue, newVisit, visitOf, visitsMatching, type StoredVisit } from "./memory-open-visit.js";
+import { currentNodeOfVisits, existingOrRefuse, isOverdue, newVisit, toOpenVisit, visitOf, visitsMatching, type StoredVisit } from "./memory-open-visit.js";
 import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
 import type { RunMetrics } from "./metrics-sql.js";
 import type { GivenUpVisit, OpenVisitResult, RunStore } from "./run-store.js";
@@ -137,7 +137,9 @@ export class MemoryRunStore implements RunStore {
       const run = this.settleRun({ ...stop, now: this.deps.now() });
       const openVisits = visitsOfRun(this.deps.state, stop.runId).filter((visit) => visit.report === null);
 
-      await announceStop(this.deps.events, run, openVisits.map(({ id, dispatchTags }) => ({ visitId: id, dispatchTags })));
+      const runEvents = await this.deps.events.listByRun(stop.runId);
+
+      await announceStop(this.deps.events, run, openVisits.map((visit) => toOpenVisit(visit, runEvents)));
 
       return run;
     });

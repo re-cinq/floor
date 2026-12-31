@@ -343,7 +343,7 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // A report is stamped with the run of the visit it names
 ```
 
-Workers pull. Opening a visit for an agent or service station enqueues `station_run.dispatch`. A report enqueues `station_run.abort` for the worker that claimed the visit's dispatch, and none when no worker did. A cancel or a fail enqueues one for each open visit, claimed or not. A visit that a start by hand closes as `cancelled` gets none.
+Workers pull. Opening a visit for an agent or service station enqueues `station_run.dispatch`. A report enqueues `station_run.abort` for the worker that claimed the visit's dispatch, and none when no worker did. When a cluster claimed it, the abort also carries `cluster:<id>`, so no other worker can take it. A cancel or a fail enqueues one for each open visit, claimed or not. A visit that a start by hand closes as `cancelled` gets none.
 
 ```
 POST   /events/claim                     // body: tags, limit; returns dispatch and abort events whose tags the caller offers
