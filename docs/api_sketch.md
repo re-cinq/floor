@@ -338,6 +338,8 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // A `schedule.<name>.tick` is refused with 403: the schedule posts its own,
                                          // and `POST /schedules/:id/trigger` sends one now. An `internal.*` event
                                          // is refused with 403 too: only the floor posts one.
+                                         // A `dedupeKey` that begins with `schedule:`, `station_run.` or `internal.`
+                                         // is refused with 400, save `station_run.reported:<visitId>` on that visit's report.
                                          // A report is stamped with the run of the visit it names
 ```
 

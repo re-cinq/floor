@@ -22,7 +22,6 @@ HOLE distribution:P5
 HOLE distribution:R4
 HOLE distribution:T11
 HOLE errors:I2
-HOLE events:R8
 HOLE fan-out:C1
 HOLE fan-out:J6
 HOLE fan-out:J7
@@ -41,7 +40,6 @@ HOLE runs:E7
 HOLE runs:S6
 HOLE schedules:C12
 HOLE schedules:C9
-HOLE schedules:K10
 HOLE secrets:V6
 HOLE security:G7
 HOLE security:V5

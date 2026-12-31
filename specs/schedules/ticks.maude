@@ -73,13 +73,15 @@ mod SCHEDULES-TICKS is
       scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.claimed)) ==
     scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.claimed) .
 
-  *** the code lets a visit token choose the dedupe key of the event it posts, the key of an occurrence too
   *** @stmt K10 @acc269b5 the dedupe key of an occurrence is the schedule's alone
   crl [visit-posts-under-tick-key] :
     { keyPostLeft(SCHEDULE) scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP } =>
-    { tickKeyTaken(SCHEDULE, s MOMENT) scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP }
+    { tickKeyRefused(SCHEDULE, s MOMENT) scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP }
     if not tickEnqueued(SCHEDULE, s MOMENT, SOUP) .
-  eq holds("schedules:K10", tickKeyTaken(SCHEDULE, MOMENT) SOUP) = false .
+  *** a schedule put since the tick was made has other ticks, and schedules:C9 speaks for them
+  ceq holds("schedules:K10", tickKeyRefused(SCHEDULE, s MOMENT) schedule(SCHEDULE, CARRIED)
+      scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.acked) SOUP) = false
+    if not tickEnqueued(SCHEDULE, s MOMENT, SOUP) .
   eq holds("schedules:K10", SOUP) = true [owise] .
 
   *** @stmt K1 @f5628b7e only the schedule posts its tick: one posted to POST /events is refused with 403
@@ -101,9 +103,9 @@ mod SCHEDULES-TICKS is
     "The claimed tick is handled: the next occurrence is enqueued if the schedule is there, then the line refuses." .
   eq act('schedule-tick-fails-and-waits) = "Handling the claimed tick fails after its next occurrence is enqueued." .
   eq act('visit-posts-under-tick-key) =
-    "A visit posts an event of its own under the dedupe key of the schedule's next occurrence." .
+    "A visit posts an event of its own under the dedupe key of the schedule's next occurrence, and is refused." .
   eq claim("schedules:K4") = "no occurrence of a schedule is enqueued twice." .
   eq claim("schedules:K6") = "no occurrence of a schedule is skipped." .
   eq claim("schedules:K9") = "no tick is pending for a schedule that was deleted." .
-  eq claim("schedules:K10") = "no event but the schedule's tick holds the dedupe key of an occurrence." .
+  eq claim("schedules:K10") = "a schedule goes on after an event asked for the dedupe key of its next occurrence." .
 endm
