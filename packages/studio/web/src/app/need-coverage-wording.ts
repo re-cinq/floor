@@ -19,6 +19,9 @@ const gitUnseeded: Wording<"git-unseeded"> = () => "a git checkout no line argum
 
 const floorFilled: Wording<"floor-filled"> = () => "filled by floor on a retry or fan-out";
 
+const branchOnly: Wording<"branch-only"> = ({ alsoReachedBy }) =>
+  ["only a branch of a fan-out is given this", ...alsoReachedBy.map((way) => `it is also reached ${way}`)].join("; ");
+
 const WORDINGS: { [Kind in CoverageKind]: Wording<Kind> } = {
   filled: filledBy,
   seeded: () => "given when the run starts",
@@ -28,6 +31,7 @@ const WORDINGS: { [Kind in CoverageKind]: Wording<Kind> } = {
   "git-unseeded": gitUnseeded,
   optional: () => "optional",
   "floor-filled": floorFilled,
+  "branch-only": branchOnly,
   collected: () => "collected from the fan-out branches",
 };
 

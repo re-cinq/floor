@@ -87,6 +87,7 @@ const pipelineSchema = z
                 // A node a person starts by hand needs no edge into it.
                 start: z.string().optional(),
                 bind: z.record(z.string(), z.string()).optional(),
+                fanout: z.object({ over: z.string(), to: z.string() }).loose().optional().catch(undefined),
               })
               .loose(),
           )
