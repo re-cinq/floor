@@ -33,7 +33,7 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 - A run settles as `failed` when the walk arrives at the line's fail node.
 - A run settles as `error` when no edge leaves a node for the outcome its visit reported.
 - When a node cannot be opened, because a required need is not in the bag or because its station or its agent definition is gone, no visit is recorded and the run settles as `error`.
-- A run that has made 200 visits with no person acting opens no further visit and settles as `error`, and a walk whose 200th visit leads to the exit or to the fail node settles by where it arrives.
+- A run that has made 200 visits with no person acting opens no further visit and settles as `error`, and a walk whose 200th visit leads to the exit or to the fail node settles by where it arrives. ([validated by $ending when $lastStep](../../packages/assembly-lines/src/transition-ceiling-end.test.ts#L35), [validated by halts a machine loop through a fan-out at its 200th counted visit, not its 199th](../../packages/assembly-lines/src/transition-fanout-ceiling.test.ts#L53))
 - A cancel settles an open run as `cancelled`.
 - A run is open or settled with one outcome, never both.
 - The 200 visits count every visit the run made since a person last acted, the visit of a marker included.

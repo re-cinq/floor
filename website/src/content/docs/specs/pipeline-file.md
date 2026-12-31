@@ -149,6 +149,7 @@ The floor checks a line when it is put, against the stations it holds at that mo
 | A node's `station` MUST be a station the floor holds. | `node "X" names unknown station "S"` |
 | A node with `reports` MUST name a station. | `node "X" declares reports but names no station to wait at` |
 | Every outcome a station lists MUST have an edge, or the node an `always` edge. | `node "X" has no edge for outcome "O"` |
+| Two nodes MUST NOT start by the same event name. | `nodes "X" and "Y" both start by "<event>"` |
 | A cycle MUST contain an edge with `iteration_max` or `unattended_max`, or a `human` station. | `cycle through "A", "B" has no iteration_max, no unattended_max and no human node` |
 | A key of `start.args` MUST be a declared argument. | `start.args names "X", which is not a declared argument` |
 | At most one argument is the subject. | `more than one argument is marked subject` |
@@ -218,12 +219,13 @@ A need is filled from the run's [bag](/floor/concepts/bag/), the items a run has
 | --- | --- |
 | A need MUST be an argument, a line file, or produced on every path into the node. | `node "X" needs "n", which is not seeded at start and not produced on every path into it` |
 | A `git` need MUST be a `git` argument. | `node "X" needs "n" as kind "git", which nothing in the line seeds` |
+| A need `item` MUST be at the body of a fan-out that only its source's `success` edge leads to, or be an argument, a line file or produced. | `node "X" needs "item", which only a branch of a fan-out is given` |
 | A need of a node that sets `start` MUST be an argument or a line file. | `node "X" starts by its own event, so its need "n" must be seeded at start` |
 | A need MUST NOT set both `fresh` and `collect`. | `fresh is for a bag item, and takes no collect` |
 
-These rules skip a need with `optional: true`, a need with `collect`, and the needs `previous_error`, `previous_failures` and `item`, which the floor fills.
+These rules skip a need with `optional: true`, a need with `collect`, and the needs `previous_error` and `previous_failures`, which the floor fills and which are always optional.
 
-These rules do not know when a person acts. A required need with `fresh: true` that nothing produces after a person last acted passes them, and is found when its visit opens. See [A visit](/floor/specs/run-semantics/#3-a-visit).
+These rules count a station as producing what it lists on every outcome. When it reports `failed` without the item, or is the body of a fan-out over an empty list, the run ends as `error` at the node that needs the item. They do not know when a person acts. A required need with `fresh: true` that nothing produces after a person last acted passes them, and is found when its visit opens. See [A visit](/floor/specs/run-semantics/#3-a-visit).
 
 ## 6. Rules of a fan-out
 
@@ -356,7 +358,7 @@ stations:
 ## 10. Limits
 
 - Inside `line`, a station or a schedule, the floor drops a key it does not know and says nothing. A misspelt `iteration-max` is an edge with no limit. The JSON Schema refuses unknown keys, and so does `floor-pipeline lint` on a [collection](/floor/specs/collection/#2-rules), as `unknown-key`. Check a file with one of them. An agent definition put through the API loses an unknown key at its top level, in a variant and in a price, keeps one directly under `config`, and is refused with `400` for one inside `config.pod_resources` or an MCP server's `visit_token`.
-- A visit can end as `failed` whether its station lists it or not: the floor reports it for a visit past its deadline, and for an agent that fails. A report posted to `/events` with an outcome the station does not list, `failed` included, is refused. A node with no edge for `failed` ends the run as `error` when that happens. List `failed` in `outcomes`.
+- A visit can end as `failed` whether its station lists it or not: a worker may report it, and the floor does for a visit past its deadline and for an agent that fails. A node with no edge for `failed` ends the run as `error` when that happens. List `failed` in `outcomes`.
 - `must_change` and `url` are accepted and do nothing. `route` is stored and never read by the floor.
 - An edge's `on` is not checked against the station's outcomes by the floor. A collection's lint checks it.
 - An agent station's `agent_definition` is checked when a visit opens, not when the station is put.

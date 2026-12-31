@@ -58,7 +58,7 @@ A need with `fresh: true` is filled only by an item produced since a person last
 | `service` | 60 minutes |
 | `human` | None |
 
-A visit past its deadline has `failed`. A visit no worker claims in 30 minutes has `failed` with `unclaimed: no worker offers ...`.
+A visit past its deadline has `failed`. A visit no worker has ever claimed, 30 minutes after one first could, has `failed` with `unclaimed: no worker offers ...`.
 
 ### 3.1 Reporting a visit
 
@@ -76,7 +76,7 @@ A visit ends when it is reported. An agent's visit is reported from what the age
 }
 ```
 
-1. `outcome` MUST be one the station lists. A report with any other outcome, `failed` included when the station does not list it, is refused with `400` and `N cannot report O: its station S has the outcomes ...`, and nothing is queued.
+1. `outcome` MUST be `failed` or one the station lists. A report with any other outcome is refused with `400` and `N cannot report O: its station S has the outcomes ...`, and nothing is queued.
 2. `produced` is name to text. A `file` is given as the hash `POST /blobs` answered.
 3. `error` MAY say why a visit `failed`. It is what a retry is given as `{previous_error}`.
 
@@ -102,7 +102,7 @@ A node visited again opens a new visit. On an `agent` station, that visit is giv
 | Reaches the `fail` node | `failed` | The visit that led there |
 | Needs an edge whose `iteration_max` or `unattended_max` is spent | `iteration_max` | The edge, and which of the two |
 | Has no edge for an outcome | `error` | `AssemblyLine <line id>: no edge from "X" for outcome "O"` |
-| Makes 200 visits after the last one at which a person acted, which is a visit of a `human` station or a visit started by hand. The branches of one fan-out count as one visit | `error` | `AssemblyLine <line id>: maxNodes (200) reached without hitting exit or a person acting` |
+| Would open another visit when it has made 200 after the last one at which a person acted, which is a visit of a `human` station or a visit started by hand. The branches of one fan-out count as one visit | `error` | `AssemblyLine <line id>: maxNodes (200) reached without hitting exit or a person acting` |
 
 The floor then sends the event `internal.run.settled`, with `runId`, `lineId`, `repo`, `subjectKey`, `outcome`, `reason` and `args` in its payload. A line can start on it. A line does not start on an `internal.*` event of its own runs.
 
@@ -115,7 +115,7 @@ A node with `fanout` produces a list, and the node `fanout.to` runs once for eac
 3. Each branch is a visit of the body with the entry as its `item` need. The body's station lists `item` among its `needs`, with kind `value`.
 4. The walk goes on from the body, by the body's own edges, when every branch has reported. The branches count as one visit of the body. Its outcome is `success` when every branch reported `success`, and `failed` otherwise, whatever else a branch reported. It is decided when all have reported, so a failed branch does not cancel the others.
 5. A later need with `collect: <name>` is a JSON array of what each branch of the latest round produced under that name, in the order of the list. A produced value is taken as it is, and a produced file as its text.
-6. An empty list runs no branch, and the walk goes on as if the body reported `success`. That pass counts as one visit of the body, with the iteration a visit there would have had.
+6. An empty list runs no branch, and the walk goes on as if the body reported `success`. A source that reports `success` without the list counts as an empty list. That pass counts as one visit of the body, with the iteration a visit there would have had.
 
 Keep entries small, such as names or ids, and let the body read what it needs from the bag by them.
 

@@ -10,8 +10,9 @@ mod ROUTING-ABORTS-RULES is
     { visitAbort(CALL) routingAbortSettled(CALL, routingLetsGo(CALL, SOUP)) }
     if routingAbortClaimable(CALL, SOUP) .
 
-  *** @stmt L1 @daa70677 an abort carries the tags of the dispatch, so any worker that offers them may claim it
+  *** @stmt L1 @0c10eadc an abort carries the tag of the cluster that claimed the dispatch, and no other claims it
+  *** the Agent stands for the cluster's claim here; the floor holds to the tag also when no Agent is left
   crl [routing-other-worker-claims-abort] : { routingExtraLeft visitAbort(CALL) SOUP } =>
     { visitAbort(CALL) routingAbortSettled(CALL, SOUP) }
-    if routingAbortClaimable(CALL, SOUP) /\ has(agentResource(CALL), SOUP) .
+    if routingAbortClaimable(CALL, SOUP) /\ not has(agentResource(CALL), SOUP) .
 endm

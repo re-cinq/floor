@@ -10,6 +10,19 @@ export function nodeStartedBy(line: LineBody, eventName: string): LineNode | nul
   return line.nodes.find((node) => startEventName(node) === eventName) ?? null;
 }
 
+export function sharedStartChecks(line: LineBody): string[] {
+  const firstByEvent = new Map<string, string>();
+
+  return line.nodes.flatMap((node) => {
+    const event = startEventName(node);
+    const first = firstByEvent.get(event) ?? node.id;
+
+    firstByEvent.set(event, first);
+
+    return first === node.id ? [] : [`nodes "${first}" and "${node.id}" both start by "${event}"`];
+  });
+}
+
 export function requireNode(line: LineBody, nodeId: string): LineNode {
   const node = line.nodes.find((candidate) => candidate.id === nodeId);
 

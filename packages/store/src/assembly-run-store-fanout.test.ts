@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { FAN_STATIONS, fanLine } from "@re-cinq/floor-assembly-lines";
-import { runScenarios } from "./assembly-run-store.fixtures.js";
+import { runScenarios, startPayloadsOf } from "./assembly-run-store.fixtures.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 
 describeOnEachStore("RunStore across a fan-out", (harness) => {
@@ -29,13 +29,7 @@ describeOnEachStore("RunStore across a fan-out", (harness) => {
       await definitions().put("station", id, body);
   }
 
-  async function startsOf(runId: string, node: string) {
-    const all = await events().listByRun(runId);
-
-    return all
-      .filter((event) => event.name === `node.${node}.start`)
-      .map((event) => event.payload);
-  }
+  const startsOf = (runId: string, node: string) => startPayloadsOf(events, runId, node);
 
   async function openBranches(runId: string, count: number): Promise<string[]> {
     const opened = await Promise.all(

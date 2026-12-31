@@ -92,6 +92,35 @@ describe("readAgentVerdict", () => {
     expect(readAgentVerdict("REVIEW_RESULT: CHANGES_REQUESTED", OUTCOMES).outcome).toBe("changes_requested");
   });
 
+  it("fails REVIEW_RESULT: CHANGES_REQUESTED, naming it and the listed success and needs_human, when changes_requested is not listed", () => {
+    expect(readAgentVerdict("REVIEW_RESULT: CHANGES_REQUESTED", ["success", "needs_human"])).toMatchObject({
+      outcome: "failed",
+      error: expect.stringMatching(/changes_requested\b.*\bsuccess, needs_human\b/),
+    });
+  });
+
+  it("fails REVIEW_RESULT: APPROVED, naming success and the listed approved, when success is not listed", () => {
+    expect(readAgentVerdict("REVIEW_RESULT: APPROVED", ["approved"])).toMatchObject({
+      outcome: "failed",
+      error: expect.stringMatching(/success\b.*\bapproved\b/),
+    });
+  });
+
+  it("reads success from silence on a station that lists only approved", () => {
+    expect(readAgentVerdict("Looks fine to me.", ["approved"]).outcome).toBe("success");
+  });
+
+  it.each([
+    { said: "CHANGES_REQUESTED then, on a later line, APPROVED", output: "REVIEW_RESULT: CHANGES_REQUESTED\nAfter the fix:\nREVIEW_RESULT: APPROVED", outcome: "success" },
+    { said: "CHANGES_REQUESTED then a lowercase approved", output: "REVIEW_RESULT: CHANGES_REQUESTED\nreview_result: approved", outcome: "success" },
+    { said: "CHANGES_REQUESTED then APPROVED on one line", output: "Was REVIEW_RESULT: CHANGES_REQUESTED, now REVIEW_RESULT: APPROVED", outcome: "success" },
+    { said: "APPROVED then, on a later line, CHANGES_REQUESTED", output: "REVIEW_RESULT: APPROVED\nOn reflection:\nREVIEW_RESULT: CHANGES_REQUESTED", outcome: "changes_requested" },
+    { said: "APPROVED then CHANGES_REQUESTED on one line", output: "Was REVIEW_RESULT: APPROVED, now REVIEW_RESULT: CHANGES_REQUESTED", outcome: "changes_requested" },
+    { said: "a LORE_NODE_RESULT of needs_human before both verdicts", output: "LORE_NODE_RESULT: needs_human\nREVIEW_RESULT: CHANGES_REQUESTED\nREVIEW_RESULT: APPROVED", outcome: "needs_human" },
+  ])("reads $outcome from $said", ({ output, outcome }) => {
+    expect(readAgentVerdict(output, OUTCOMES).outcome).toBe(outcome);
+  });
+
   it("reads REVIEW_RESULT: APPROVED as success", () => {
     expect(readAgentVerdict("REVIEW_RESULT: APPROVED", OUTCOMES).outcome).toBe("success");
   });

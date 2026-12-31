@@ -19,7 +19,12 @@ export interface World {
   visitDispatch: [VisitName, string][];
 }
 
-export const WORKER = "the-holder";
+/** A visit with an Agent is held by a cluster, which claims under its tag; any other worker names no cluster. */
+export function holderOf({ agentResource }: { agentResource: VisitName[] }): string {
+  return agentResource.length > 0 ? "cluster:east" : "the-holder";
+}
+
+export const OTHER_WORKER = "cluster:west";
 
 /** The id of the run, its first node opened as the loop opens it. */
 export async function begin(stores: ReplayedStores): Promise<string> {
@@ -43,9 +48,9 @@ function startedOn(name: string): LineBody {
 }
 
 /** Reports the first visit as a worker that claimed and acked its dispatch does. */
-export async function reportFirst(stores: ReplayedStores, runId: string): Promise<void> {
+export async function reportFirst(stores: ReplayedStores, runId: string, holder: string): Promise<void> {
   const [first] = await stores.runs.visits(runId);
-  const dispatch = await claimOfVisit(stores.events, DISPATCH, first!, WORKER);
+  const dispatch = await claimOfVisit(stores.events, DISPATCH, first!, holder);
 
   await stores.events.ack(dispatch!.id);
   await stores.runs.report(first!.id, { outcome: "success" });

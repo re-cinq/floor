@@ -51,4 +51,4 @@ Routing is what the store enqueues when something happens to a run, and what an 
 
 ## What an abort does
 
-- A `station_run.abort` carries the tags of the visit's dispatch, so any worker that offers those tags may claim it, and the abort of a human visit carries no tag.
+- A `station_run.abort` carries the tags of the visit's dispatch and, when a cluster claimed that dispatch, the tag of that cluster, so another worker that offers the tags of the dispatch may claim it only when no cluster did, and the abort of a human visit carries no tag. ([validated by carries kind:agent and cluster:east after $ending](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L52), [validated by carries only kind:agent after a cancel when nobody claimed the dispatch](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L153), [validated by is claimed by cluster:east and not by cluster:west, which offers kind:agent and claims first](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L90), [validated by aborts an open human visit with no tags](../../packages/store/src/assembly-run-store-hand.test.ts#L208))

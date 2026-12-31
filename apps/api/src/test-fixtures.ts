@@ -1,8 +1,10 @@
 // Definitions shared by more than one route/engine test file, so a fixture literal lives once.
+import type { Server } from "@hapi/hapi";
 import type { LineBody, StationBody } from "@floor/store";
 import type { Deps } from "./deps.js";
 import { Dispatcher } from "./engine/dispatcher.js";
 import { buildServer } from "./server.js";
+import { authHeaders, injectJson } from "./test-server.js";
 
 const MAX_DISPATCH_TICKS = 20;
 
@@ -41,4 +43,11 @@ export async function freshMetricsResponse(deps: Deps, holdsLease: () => boolean
   const response = await (await buildServer(deps, holdsLease)).inject({ method: "GET", url: "/metrics" });
 
   return { statusCode: response.statusCode, payload: response.payload };
+}
+
+/** Creates a cluster with the tag `kind:agent`; returns the headers that carry its own token. */
+export async function createClusterHeaders(server: Server, clusterId: string): Promise<Record<string, string>> {
+  const { result } = await injectJson<{ token: string }>(server, { method: "POST", url: "/clusters", headers: authHeaders(), payload: { id: clusterId, tags: ["kind:agent"] } });
+
+  return { authorization: `Bearer ${result.token}` };
 }

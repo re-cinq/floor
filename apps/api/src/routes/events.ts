@@ -1,6 +1,6 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
-import { enforce, scheduleOfTick, versionOfRun, type StationBody, type Visit } from "@floor/store";
+import { clusterTag, enforce, scheduleOfTick, versionOfRun, type StationBody, type Visit } from "@floor/store";
 import { PAUSED_WORKER_EVENT_NAMES, WORKER_EVENT_NAMES, keyRefusalOf, reportRefusalOf } from "@re-cinq/floor-assembly-lines";
 import type { Report } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
@@ -134,14 +134,16 @@ async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 // A cluster token names its own cluster; a service-token claim names it in x-floor-cluster, and a paused cluster's claim takes no dispatch.
 async function pausedClusterOf(deps: Deps, request: Request, credentials: Credentials): Promise<boolean> {
   if (credentials.kind === "cluster") return deps.clusters.isPaused(credentials.clusterId);
-  const named = request.headers["x-floor-cluster"];
-
-  if (named === undefined) return false;
-  // A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster counts as paused.
-  const names = (Array.isArray(named) ? named : [named]).flatMap((value) => value.split(",")).map((value) => value.trim());
-  const verdicts = await Promise.all(names.filter((name) => name !== "").map((name) => deps.clusters.isPaused(name)));
+  const verdicts = await Promise.all(namedClusters(request).map((name) => deps.clusters.isPaused(name)));
 
   return verdicts.some(Boolean);
+}
+
+// A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster counts as paused.
+function namedClusters(request: Request): string[] {
+  const named = String(request.headers["x-floor-cluster"] ?? "");
+
+  return named.split(",").map((value) => value.trim()).filter(Boolean);
 }
 
 function claimScopeOf(request: Request, credentials: Credentials, offered: string[]): { claimedBy: string; tags: string[] } {
@@ -151,7 +153,13 @@ function claimScopeOf(request: Request, credentials: Credentials, offered: strin
     return { claimedBy: clusterClaimant(credentials.clusterId), tags: offered.filter((tag) => allowed.has(tag)) };
   }
 
-  return { claimedBy: workerOf(request) ?? request.info.remoteAddress, tags: offered };
+  return { claimedBy: workerOf(request) ?? soleClusterClaimer(request) ?? request.info.remoteAddress, tags: offered };
+}
+
+function soleClusterClaimer(request: Request): string | undefined {
+  const [cluster, ...others] = namedClusters(request);
+
+  return cluster && others.length === 0 ? clusterTag(cluster) : undefined;
 }
 
 async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {

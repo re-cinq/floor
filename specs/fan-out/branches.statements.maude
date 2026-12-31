@@ -40,9 +40,11 @@ mod FAN-OUT-BRANCHES-STATEMENTS is
     if s fanoutStarted(RUN, STATION, SOUP) > fanoutSucceeded(RUN, fanoutSourceOf(lineOf(RUN, SOUP), STATION), SOUP) .
   eq holds("fan-out:L4", SOUP) = true [owise] .
 
-  *** a run that goes on as for an empty list does not end as error where its source's newest visit left no list
+  *** a run that goes on as for an empty list does not end as error where its source's newest visit left no list,
+  *** unless the ceiling of visits ended it
   ceq holds("fan-out:L5", visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.succeeded) SOUP) = false
-    if settledAs(RUN, Outcome.error, SOUP) /\ nextRound(RUN, Station.fanSource, SOUP) <= ROUND /\
+    if settledAs(RUN, Outcome.error, SOUP) /\ visitsUnattended(RUN, SOUP) < visitLimit /\
+       nextRound(RUN, Station.fanSource, SOUP) <= ROUND /\
        not has(producedItem(stationRun(RUN, Station.fanSource, ROUND), ItemName.sections), SOUP) .
   eq holds("fan-out:L5", SOUP) = true [owise] .
 

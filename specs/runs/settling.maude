@@ -53,12 +53,12 @@ mod RUNS-SETTLING is
   eq scenario("runs:E7") = settledAs(Run.one, Outcome.error,
     reported(stationRun(Run.one, Station.first, 1), VisitState.succeeded, unattendedVisits(Run.one, 200)
       run(Run.one, Line.sample, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open))) .
-  *** the store judges the 200 visits when a report arrives, before it looks at where the report leads
+  *** the walk looks where the 200th report leads first, and judges the ceiling only where a visit would open
   crl [two-hundredth-visit-reports] :
     { ceilingLeft(RUN) visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP } =>
     { ceilingJudgedAt(RUN, edgeFrom(lineOf(RUN, SOUP), Station.second, VisitState.succeeded))
-      visitsRanOut(RUN, visitCloses(stationRun(RUN, Station.second, ROUND), VisitState.succeeded,
-        visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP)) }
+      reported(stationRun(RUN, Station.second, ROUND), VisitState.succeeded,
+        visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP) }
     if working(RUN, SOUP) /\ visitsUnattended(RUN, SOUP) >= visitLimit .
   eq holds("runs:E7", ceilingJudgedAt(RUN, EdgeEnd.exit) SOUP) = settledAs(RUN, Outcome.success, SOUP) .
   eq holds("runs:E7", SOUP) = true [owise] .
@@ -98,7 +98,7 @@ mod RUNS-SETTLING is
   eq act('next-node-cannot-open) = "The first station reports success, and the second cannot be opened." .
   eq act('person-cancels-run) = "A person cancels the run." .
   eq act('two-hundredth-visit-reports) =
-    "The second station reports success, and the store judges the 200 visits before it looks where that leads." .
+    "The second station reports success on the 200th visit, and the walk looks where that leads." .
   eq act('report-arrives-on-settled-run) = "A report arrives on an open visit of the settled run." .
   eq say(settledReportLeft(RUN)) = "" .
   eq say(ceilingLeft(RUN)) = "" .

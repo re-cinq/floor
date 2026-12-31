@@ -1,0 +1,30 @@
+*** The node that lists a need the floor fills, on its first visit and on a retry, small enough to replay against the
+*** stores: floor-needs.replay.test.ts. It states no rule. The rules are those of PLACEHOLDERS-FLOOR-NEEDS-RULES and of
+*** the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/placeholders/floor-needs.maude
+load ../../specs/placeholders/floor-needs.rules.maude
+
+mod PLACEHOLDERS-FLOOR-NEEDS-REPLAY is
+  including PLACEHOLDERS-FLOOR-NEEDS-RULES .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a start has already arrived and no other is made, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  eq start("first visit") = run(Run.one, Line.retrying, RunState.open) nodeDue(Run.one, Station.retrier) .
+  eq start("retry") = run(Run.one, Line.retrying, RunState.open)
+    visit(stationRun(Run.one, Station.retrier, 1), VisitState.failed) nodeDue(Run.one, Station.retrier) .
+endm

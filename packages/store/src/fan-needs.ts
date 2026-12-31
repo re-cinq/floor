@@ -8,7 +8,9 @@ export function itemNeed(line: LineBody, node: LineNode, branch: number | undefi
   const source = fanSourceOf(line, node);
 
   if (branch === undefined || source === undefined) return {};
-  const entry = itemsOf(newestListing(visits, source.id, source.over) ?? "").at(branch);
+  const listing = newestListing(visits, source.id);
+  const listed = listing && producedValue(listing, source.over);
+  const entry = itemsOf(listed ?? "").at(branch);
 
   enforce(entry !== undefined, `node "${node.id}": the list "${source.over}" has no entry ${branch}`);
 
@@ -23,10 +25,9 @@ function fanSourceOf(line: LineBody, node: LineNode): { id: string; over: string
   return undefined;
 }
 
-function newestListing(visits: readonly Visit[], sourceId: string, over: string): string | undefined {
-  const listings = visits.filter((visit) => visit.nodeId === sourceId && visit.report?.outcome === "success").map((visit) => producedValue(visit, over));
-
-  return listings.filter((listed) => listed !== undefined).at(-1);
+/** The newest successful visit of a fanning-out node, with or without a list: the round that every branch after it belongs to. */
+function newestListing(visits: readonly Visit[], sourceId: string): Visit | undefined {
+  return visits.findLast((visit) => visit.nodeId === sourceId && visit.report?.outcome === "success");
 }
 
 /** How a collected output is read back: what kind a station produces a name as, and the text of a file's blob. */
@@ -36,11 +37,11 @@ export interface CollectReaders {
 }
 
 /** Each `collect` need of the station, filled with a JSON array of what the newest round of branches produced under that name, in branch order: a value as it is, a file as its text. */
-export async function collectNeeds(node: LineNode, station: StationBody, visits: readonly Visit[], readers: CollectReaders): Promise<Record<string, Item>> {
+export async function collectNeeds({ line, node }: { line: LineBody; node: LineNode }, station: StationBody, visits: readonly Visit[], readers: CollectReaders): Promise<Record<string, Item>> {
   const collecting = station.needs.filter((need) => need.collect !== undefined);
   const filled = await Promise.all(
     collecting.map(async (need): Promise<[string, Item]> => {
-      const texts = await collected(visits, need.collect!, readers);
+      const texts = await collected(newestRound(line, visits, need.collect!), need.collect!, readers);
 
       return [node.bind?.[need.name] ?? need.name, { kind: "value", ref: JSON.stringify(texts), by: "fanout" }];
     }),
@@ -49,11 +50,21 @@ export async function collectNeeds(node: LineNode, station: StationBody, visits:
   return Object.fromEntries(filled);
 }
 
-async function collected(visits: readonly Visit[], name: string, readers: CollectReaders): Promise<string[]> {
-  const branches = visits.filter((visit) => visit.branch !== null && producedValue(visit, name) !== undefined);
-  const newest = Math.max(0, ...branches.map((visit) => visit.iteration));
-  const round = branches.filter((visit) => visit.iteration === newest);
-  const ordered = round.sort((first, second) => first.branch! - second.branch!);
+/** The branch visits of the newest round of the fan-out whose body produces `name`; none when no branch ever produced it. */
+function newestRound(line: LineBody, visits: readonly Visit[], name: string): Visit[] {
+  const producer = visits.find((visit) => visit.branch !== null && producedValue(visit, name) !== undefined);
+  const source = line.nodes.find((candidate) => producer && candidate.fanout?.to === producer.nodeId);
+
+  if (!source) return [];
+  const listing = newestListing(visits, source.id);
+  const since = visits.slice(visits.indexOf(listing!) + 1);
+
+  return since.filter((visit) => visit.nodeId === producer!.nodeId && visit.branch !== null);
+}
+
+async function collected(round: readonly Visit[], name: string, readers: CollectReaders): Promise<string[]> {
+  const producing = round.filter((visit) => producedValue(visit, name) !== undefined);
+  const ordered = producing.sort((first, second) => first.branch! - second.branch!);
 
   return Promise.all(ordered.map((visit) => textOf(visit, name, readers)));
 }

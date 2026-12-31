@@ -12,18 +12,21 @@ const listed = (strings: number, others: number) => JSON.stringify([...Array.fro
 export function fanOutTable(backend: FanOutBackend, { nearCeiling }: { nearCeiling: boolean }) {
   let replay: FanOutReplay;
 
-  const start = async (run: [string][], visit: [SourceTerm, string][]) => {
-    const [source] = visit.filter(([, state]) => state === "open").map(([term]) => term.stationRun[2]);
+  const start = async (run: [string][], visit: [SourceTerm, string][], openedByHand: SourceTerm[]) => {
+    const [iteration] = visit.filter(([, state]) => state === "open").map(([term]) => term.stationRun[2]);
 
-    replay = await FanOutReplay.open(backend, { name: run[0]![0], sourceIteration: source!, nearCeiling });
+    replay = await FanOutReplay.open(backend, { name: run[0]![0], source: { iteration: iteration!, afterRound: openedByHand.length > 0 }, nearCeiling });
   };
+
+  // No start near the ceiling has a visit opened by hand, and the start may only ask for facts of its starts.
+  const startNearCeiling = (run: [string][], visit: [SourceTerm, string][]) => start(run, visit, []);
 
   const redeliver = (call: BranchTerm) => replay.redeliver(call);
 
   return {
     read: () => replay.read(),
     table: {
-      start,
+      start: nearCeiling ? startNearCeiling : start,
       ...sourceSteps(() => replay),
       ...branchSteps(() => replay),
       // A run near the ceiling walks no redelivery.
@@ -37,12 +40,14 @@ function sourceSteps(replay: () => FanOutReplay) {
   const lists = (sections: string) => reports({ outcome: "success", produced: { sections } });
   const entries = { two: lists(listed(2, 1)), three: lists(listed(LONGEST_LIST, 0)), none: lists("no list") };
   const failed = reports({ outcome: "failed" });
+  const unlisted = reports({ outcome: "success" });
 
   return {
     "fan-out-source-lists-two-entries": entries.two,
     "fan-out-source-lists-three-entries": entries.three,
     "fan-out-source-lists-nothing": entries.none,
     "fan-out-source-reports-failed": failed,
+    "fan-out-source-reports-without-list": unlisted,
   };
 }
 

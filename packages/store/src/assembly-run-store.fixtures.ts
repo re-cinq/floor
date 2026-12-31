@@ -101,6 +101,13 @@ export interface RunScenarios extends RunPorts {
   reviewSucceedsIntoRetrospective: () => Promise<RetrospectiveOpened>;
 }
 
+/** The payloads of the start events the run has posted for `node`, oldest first. */
+export async function startPayloadsOf(events: () => EventQueue, runId: string, node: string): Promise<unknown[]> {
+  const all = await events().listByRun(runId);
+
+  return all.filter((event) => event.name === `node.${node}.start`).map((event) => event.payload);
+}
+
 export interface StoreFixture extends RunScenarios {
   pool: () => PgPool;
 }

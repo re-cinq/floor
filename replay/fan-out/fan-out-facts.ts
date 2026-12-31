@@ -18,7 +18,7 @@ interface Branch {
   branch: number;
 }
 
-const STATES: Record<string, string> = { success: "succeeded", failed: "failed" };
+const STATES: Record<string, string> = { success: "succeeded", failed: "failed", cancelled: "cancelled" };
 
 export async function factsOf({ floor, runId, name, nearCeiling }: Reading) {
   const [run, visits, started] = await Promise.all([floor.runs().get(runId), floor.runs().visits(runId), branchesStarted(floor, runId)]);
@@ -38,7 +38,8 @@ export async function factsOf({ floor, runId, name, nearCeiling }: Reading) {
     fanoutFolded: (ranOut ? [] : passes.folded).map((pass) => [name, BODY, pass.iteration, STATES[pass.outcome!]]),
     fanoutEmptyPass: passes.empty.map((pass) => [name, BODY, pass.iteration]),
     fanoutCollected: shown.filter((visit) => visit.nodeId === JOIN).map((visit) => [termOf(visit), collected(name, visit)]),
-    ...(nearCeiling && { fanoutCeilingHit: ranOut ? [name] : [] }),
+    // Only a run near the ceiling can hit it, and only the other starts hold a visit opened by hand.
+    ...(nearCeiling ? { fanoutCeilingHit: ranOut ? [name] : [] } : { openedByHand: shown.filter((visit) => visit.requestedBy).map(termOf) }),
   };
 }
 

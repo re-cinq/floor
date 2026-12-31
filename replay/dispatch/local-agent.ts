@@ -64,7 +64,7 @@ export class LocalAgent {
     return runClaimLoop({
       floor: createFloorClient({ url: FLOOR_URL, token: serviceToken(bearerToken()), fetchFn: this.fetchOver(beforeBrief) }),
       clusterId: "east",
-      tags: ["kind:agent"],
+      tags: ["kind:agent", "cluster:east"],
       launcher: this.launcher,
       logName: "replay",
       sleep: async () => {

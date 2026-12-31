@@ -3,13 +3,12 @@
 mod STATION-CONTRACT-DECLARING is
   including RUNS .
 
-  *** two stations of a service on lines of their own: the inspector lists the outcomes success and cancelled and
-  *** not failed, and the mute station lists no outcome at all
-  ops Station.inspector Station.mute : -> Station [ctor] .
-  *** a line whose one node is the inspector, and a line whose one node is the mute station: success leads to the
-  *** exit, and anything else to the fail node
-  ops Line.strict Line.silent : -> Line [ctor] .
-  *** an outcome that none of these stations lists
+  *** a station of a service on a line of its own: the inspector lists the outcomes success and cancelled and not
+  *** failed
+  op Station.inspector : -> Station [ctor] .
+  *** a line whose one node is the inspector: success leads to the exit, and anything else to the fail node
+  op Line.strict : -> Line [ctor] .
+  *** an outcome that no station here lists
   op VisitState.unlisted : -> VisitState [ctor] .
   *** bookkeeping: the deadline of a visit passed, and a report with that outcome on that visit was answered 400
   op deadlinePassed : Visit -> Fact [ctor] .
@@ -21,32 +20,24 @@ mod STATION-CONTRACT-DECLARING is
   vars SOUP : Soup .
 
   eq kindOf(Station.inspector) = StationKind.service .
-  eq kindOf(Station.mute) = StationKind.service .
   eq entryOf(Line.strict) = Station.inspector .
-  eq entryOf(Line.silent) = Station.mute .
   eq edgeOn(Line.strict, Station.inspector, VisitState.succeeded) = EdgeEnd.exit .
   eq edgeAlways(Line.strict, Station.inspector) = EdgeEnd.failNode .
-  eq edgeOn(Line.silent, Station.mute, VisitState.succeeded) = EdgeEnd.exit .
-  eq edgeAlways(Line.silent, Station.mute) = EdgeEnd.failNode .
   eq visitOver(VisitState.unlisted) = true .
   eq described(VisitState.unlisted) = "was closed with an outcome its station does not list" .
 
   *** @stmt D1 @ff3371c4 a station version declares by name its needs, what it produces and its outcomes
+  *** what a report on a visit of the station may carry: the outcomes it lists, and failed whether listed or not
   op stationTakes : Station VisitState -> Bool .
-  eq stationTakes(Station.inspector, STANDING) =
-    STANDING == VisitState.succeeded or STANDING == VisitState.cancelled .
-  eq stationTakes(Station.mute, STANDING) = false .
+  eq stationTakes(Station.inspector, STANDING) = STANDING == VisitState.succeeded or
+    STANDING == VisitState.cancelled or STANDING == VisitState.failed .
   eq stationTakes(STATION, STANDING) = STANDING == VisitState.succeeded or STANDING == VisitState.failed [owise] .
 
   op anyReportRefused : Soup -> Bool .
   eq anyReportRefused(reportRefused(CALL, STANDING) SOUP) = true .
   eq anyReportRefused(SOUP) = false [owise] .
 
-  *** @stmt D2 @80aaf9d1 a station that declares no outcomes can report success and failed
-  ceq holds("station-contract:D2", reportRefused(CALL, STANDING) SOUP) = false
-    if stationOf(CALL) == Station.mute /\ (STANDING == VisitState.succeeded or STANDING == VisitState.failed) .
-  eq holds("station-contract:D2", SOUP) = true [owise] .
-
+  *** @stmt D2 @55276ea7 a station lists at least one outcome, and a put of one that lists none is answered 400
   *** @stmt D3 @1d901675 a report with a value outside the enum of its item is answered 400
   *** @stmt D6 @e24047f9 a report that produces a name its station does not declare as an output is answered 400
   *** @stmt D7 @25d5da08 a produced item has the kind its station declares for the name, and is a value with none
@@ -54,6 +45,7 @@ mod STATION-CONTRACT-DECLARING is
   *** @stmt D9 @0a0cccb7 a produce from output is what the agent said last, and wins over an upload of the same name
   op stationContractSaid : Soup -> Sayings .
   eq stationContractSaid(SOUP) =
+    answers("station-contract:D2", "PUT /stations/{id}", "status when outcomes is an empty list", "400") ;;
     answers("station-contract:D3", "POST /events", "status when a produced value is outside its enum", "400") ;;
     answers("station-contract:D6", "POST /events", "status when a produced name is not an output of the station",
       "400") ;;
@@ -83,9 +75,7 @@ mod STATION-CONTRACT-DECLARING is
   eq leftByReport(STANDING) = visitOver(STANDING) and STANDING =/= VisitState.cancelled .
 
   eq called(Station.inspector) = "the inspector" .
-  eq called(Station.mute) = "the station that lists no outcome" .
   eq called(Line.strict) = "the inspector's line" .
-  eq called(Line.silent) = "the line of the station that lists no outcome" .
   op outcomeCalled : VisitState -> String .
   eq outcomeCalled(VisitState.succeeded) = "success" .
   eq outcomeCalled(VisitState.failed) = "failed" .
@@ -95,6 +85,5 @@ mod STATION-CONTRACT-DECLARING is
   eq say(reportRefused(CALL, STANDING)) = "POST /events answered 400 to a report of " + outcomeCalled(STANDING) +
     " on " + visitCalled(CALL) + ", and wrote nothing." .
   eq act('contract-agent-gives-value-outside-enum) = "An agent gives a value outside the enum of its item." .
-  eq claim("station-contract:D2") = "a station that declares no outcomes can report success and failed." .
   eq claim("station-contract:D5") = "a station can report failed whether it lists failed or not." .
 endm
