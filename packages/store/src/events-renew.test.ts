@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { EventQueue } from "./events.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 
 const CLAIM_INSTANT = new Date("2025-03-01T12:00:00Z");
@@ -34,5 +35,20 @@ describeOnEachStore("EventStore.renew", ({ events: store }) => {
     const takenByC = await store(() => THIRD_CLAIM_INSTANT).claim({ ...dispatch, claimedBy: "worker-c" });
 
     expect({ renewed, takenByC: takenByC.map((taken) => taken.id) }).toEqual({ renewed: false, takenByC: [event.id] });
+  });
+
+  const endedClaims = [
+    { target: "a dispatch it acked", end: async (queue: EventQueue, id: string) => queue.ack(id) },
+    { target: "a dispatch it failed back to the queue", end: async (queue: EventQueue, id: string) => queue.fail(id, "boom") },
+    { target: "a dispatch it dead-lettered", end: async (queue: EventQueue, id: string) => queue.deadLetter(id, "boom") },
+  ];
+
+  it.each(endedClaims)("answers false to worker A renewing at 12:04 $target", async ({ end }) => {
+    const event = await dispatchClaimedByA();
+    await end(store(() => CLAIM_INSTANT), event.id);
+
+    const renewed = await store(() => RENEW_INSTANT).renew(event.id, "worker-a");
+
+    expect(renewed).toEqual(false);
   });
 });

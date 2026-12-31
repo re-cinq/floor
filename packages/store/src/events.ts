@@ -158,7 +158,7 @@ export class EventStore implements EventQueue {
   }
 
   async renew(id: string, claimedBy: string): Promise<boolean> {
-    const { rowCount } = await this.deps.connection.query(`update events set renewed_at = $2 where id = $1 and claimed_by = $3`, [id, this.now(), claimedBy]);
+    const { rowCount } = await this.deps.connection.query(`update events set renewed_at = $2 where id = $1 and claimed_by = $3 and claimed_at is not null and acked_at is null`, [id, this.now(), claimedBy]);
 
     return rowCount === 1;
   }

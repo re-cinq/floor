@@ -69,7 +69,7 @@ interface ClaimRequest {
 }
 
 function isClaimable(event: FloorEvent, request: ClaimRequest): boolean {
-  return request.matchesName(event.name) && isDue(event, request.now) && !isSettled(event) && !isHeld(event, request) && offersAllTags(event, request.offeredTags);
+  return request.matchesName(event.name) && isDue(event, request.now) && !isSettled(event) && !hasFreshClaim(event, request) && offersAllTags(event, request.offeredTags);
 }
 
 function isDue(event: FloorEvent, now: Date): boolean {
@@ -77,10 +77,14 @@ function isDue(event: FloorEvent, now: Date): boolean {
 }
 
 /** A claim made or renewed within CLAIM_STALE_MS still belongs to its worker; otherwise it is up for grabs again. */
-function isHeld(event: FloorEvent, { now, renewals }: ClaimRequest): boolean {
+function hasFreshClaim(event: FloorEvent, { now, renewals }: ClaimRequest): boolean {
   if (event.claimedAt === null) return false;
 
   return (renewals?.get(event.id) ?? event.claimedAt).getTime() >= now.getTime() - CLAIM_STALE_MS;
+}
+
+function isHeldBy(event: FloorEvent, worker: string): boolean {
+  return event.claimedBy === worker && !isUnclaimed(event) && !isSettled(event);
 }
 
 function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): boolean {
@@ -184,8 +188,9 @@ export class MemoryEventStore implements EventQueue {
 
   async renew(id: string, claimedBy: string): Promise<boolean> {
     const { state } = this.deps;
+    const event = this.find(id);
 
-    if (this.find(id)?.claimedBy !== claimedBy) return false;
+    if (!event || !isHeldBy(event, claimedBy)) return false;
 
     state.renewals ??= new Map();
     state.renewals.set(id, this.deps.now());
