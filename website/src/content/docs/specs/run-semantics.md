@@ -76,7 +76,7 @@ A visit ends when it is reported. An agent's visit is reported from what the age
 }
 ```
 
-1. `outcome` MUST be one the station lists. A report with any other outcome, `failed` included when the station does not list it, is refused with `400` and `N cannot report O: its station S has the outcomes ...`, and nothing is queued.
+1. `outcome` MUST be `failed` or one the station lists. A report with any other outcome is refused with `400` and `N cannot report O: its station S has the outcomes ...`, and nothing is queued.
 2. `produced` is name to text. A `file` is given as the hash `POST /blobs` answered.
 3. `error` MAY say why a visit `failed`. It is what a retry is given as `{previous_error}`.
 

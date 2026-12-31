@@ -304,6 +304,7 @@
             "description": "With `conversation: continue`. The name of a bag item. The conversation resumed is one from a run on the same repo that holds the same value under that name."
           },
           "outcomes": {
+            "minItems": 1,
             "type": "array",
             "items": {
               "type": "string"

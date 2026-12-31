@@ -356,7 +356,7 @@ stations:
 ## 10. Limits
 
 - Inside `line`, a station or a schedule, the floor drops a key it does not know and says nothing. A misspelt `iteration-max` is an edge with no limit. The JSON Schema refuses unknown keys, and so does `floor-pipeline lint` on a [collection](/floor/specs/collection/#2-rules), as `unknown-key`. Check a file with one of them. An agent definition put through the API loses an unknown key at its top level, in a variant and in a price, keeps one directly under `config`, and is refused with `400` for one inside `config.pod_resources` or an MCP server's `visit_token`.
-- A visit can end as `failed` whether its station lists it or not: the floor reports it for a visit past its deadline, and for an agent that fails. A report posted to `/events` with an outcome the station does not list, `failed` included, is refused. A node with no edge for `failed` ends the run as `error` when that happens. List `failed` in `outcomes`.
+- A visit can end as `failed` whether its station lists it or not: a worker may report it, and the floor does for a visit past its deadline and for an agent that fails. A node with no edge for `failed` ends the run as `error` when that happens. List `failed` in `outcomes`.
 - `must_change` and `url` are accepted and do nothing. `route` is stored and never read by the floor.
 - An edge's `on` is not checked against the station's outcomes by the floor. A collection's lint checks it.
 - An agent station's `agent_definition` is checked when a visit opens, not when the station is put.

@@ -48,14 +48,15 @@ const stationSchema = z
   .object({
     kind: z.string().optional(),
     agent_definition: z.string().optional(),
-    outcomes: z.array(z.string()).default([]),
+    outcomes: z.array(z.string()).optional(),
     outcome_descriptions: z.unknown().optional(),
     needs: z.array(bagItemSchema).optional(),
     produces: z.array(bagItemSchema).optional(),
     conversation: z.string().optional(),
     conversation_key: z.string().optional(),
   })
-  .loose();
+  .loose()
+  .transform((station) => ({ ...station, outcomes: station.outcomes ?? [], emptyOutcomes: station.outcomes?.length === 0 }));
 
 // Every optional part is defaulted here rather than at each use.
 const pipelineSchema = z

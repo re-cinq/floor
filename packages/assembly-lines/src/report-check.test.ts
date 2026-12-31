@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LineBody, Report, StationBody } from "@re-cinq/floor-contracts";
-import { checkReport, enumValueRefusalOf } from "./report-check.js";
+import { checkReport, enumValueRefusalOf, reportRefusalOf } from "./report-check.js";
 import { Refusal } from "./refusal.js";
 
 const publisher: StationBody = { kind: "agent", outcomes: ["success", "failed"], needs: [], produces: [{ name: "notes", kind: "value" }] };
@@ -46,6 +46,17 @@ describe("checkReport", () => {
     expect(() => checkReport({ line, nodeId: "publish", stationOf, report: { outcome: "shipped" } })).toThrow(
       new Refusal("publish cannot report shipped: its station publisher has the outcomes success, failed"),
     );
+  });
+
+  it("takes outcome failed from node review, whose station reviewer lists only links_only and whole_diff", () => {
+    expect(reportRefusalOf({ line: reviewLine, nodeId: "review", stationOf: () => reviewer, report: { outcome: "failed" } })).toBeUndefined();
+  });
+
+  it.each([
+    { nodeId: "done", report: { outcome: "failed" }, reason: "node done names no station, so it takes no report" },
+    { nodeId: "review", report: { outcome: "failed", produced: { extra: "x" } }, reason: "extra is not an output of station reviewer" },
+  ])("refuses outcome failed from node $nodeId with the reason '$reason'", ({ nodeId, report, reason }) => {
+    expect(reportRefusalOf({ line: reviewLine, nodeId, stationOf: () => reviewer, report })).toBe(reason);
   });
 
   it("refuses produce extra, which station publisher does not declare", () => {

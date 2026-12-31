@@ -20,7 +20,7 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 
 - A `station_run.reported` posted to `POST /events` is checked at once, and one that is refused queues nothing.
 - `POST /events` answers 404 for a `station_run.reported` that names a visit the floor does not have.
-- `POST /events` answers 400 for a `station_run.reported` whose payload is not a report, whose `runId` is another run's, whose node is not in the line or is a marker, or whose outcome or produced name the station does not declare.
+- `POST /events` answers 400 for a `station_run.reported` whose payload is not a report, whose `runId` is another run's, whose node is not in the line or is a marker, whose outcome is neither `failed` nor one the station declares, or whose produced name the station does not declare.
 - A payload is a report when it names its visit by a UUID, carries an outcome that is not empty, and every item it produced is text.
 - A `station_run.reported` that is posted belongs to the run of the visit it names, whatever `runId` the post left out.
 - `POST /events` answers 201 for a report on a visit that has already reported and for a report on a visit whose run has ended.

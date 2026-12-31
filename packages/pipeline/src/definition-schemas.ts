@@ -98,7 +98,7 @@ function stationBodyOf(object: ObjectOf) {
     agentDefinition: z.string().describe("Agent stations only. The id of the agent definition the station runs.").optional(),
     conversation: z.enum(["new", "continue"]).describe("Agent stations only. `continue` resumes the conversation of this node's last visit in the run that did not fail.").optional(),
     conversationKey: z.string().describe("With `conversation: continue`. The name of a bag item. The conversation resumed is one from a run on the same repo that holds the same value under that name.").optional(),
-    outcomes: z.array(z.string()).describe("The outcomes the station reports. `failed` can be reported whether it is listed or not."),
+    outcomes: z.array(z.string()).min(1).describe("The outcomes the station reports. `failed` can be reported whether it is listed or not."),
     outcomeDescriptions: z.record(z.string(), z.string()).describe("Outcome to what picking it means, for a person who reports for the station. `failed` may be described whether it is listed or not. The floor does not act on it, and changing it makes no new version.").optional(),
     mustChange: z.boolean().describe("Accepted and not acted on.").optional(),
     resultRequired: z.boolean().describe("Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success` when every file the station produces by path is there, and as `failed` when one is missing.").optional(),

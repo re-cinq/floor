@@ -37,6 +37,12 @@ describe("standInReport", () => {
     );
   });
 
+  it("reports failed for review, though reviewer lists only approved and changes_requested", async () => {
+    const answered = Promise.resolve().then(() => standInReport(reviewLoopLine, "review", { outcome: "failed", produced: {} }));
+
+    await expect(answered).resolves.toEqual({ outcome: "failed" });
+  });
+
   it.each<Record<string, string>>([{}, { review_feedback: "" }, { review_feedback: "   " }])(
     "refuses review requesting changes when the reason is given as %j",
     (produced) => {

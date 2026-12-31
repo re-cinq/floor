@@ -31,7 +31,6 @@ mod DISPATCH-LISTED is
     verdictOf(stationRun(Run.one, Station.first, 1),
       agentResult(markerSays(VisitState.failed), ResultMarker.absent), none) == VisitState.failed .
 
-  *** what the code does: the verdict is mapped to changes_requested with no look at the outcomes of the station
   crl [dispatch-agent-requests-changes] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
       agentEnds(VISIT, agentResult(ResultMarker.absent, markerSays(VisitState.changesRequested)), SOUP) }
     if briefAnswered(VISIT, SOUP) .
@@ -40,9 +39,8 @@ mod DISPATCH-LISTED is
     if not has(listsChangesRequested(stationOf(VISIT)), SOUP) .
   eq holds("dispatch:N2", SOUP) = true [owise] .
 
-  *** what the code does: CHANGES_REQUESTED anywhere in the text wins over an APPROVED that follows it
   crl [dispatch-agent-approves-last] : { agentResource(VISIT) SOUP } => { agentResource(VISIT) approvedLast(VISIT)
-      agentEnds(VISIT, agentResult(ResultMarker.absent, markerSays(VisitState.changesRequested)), SOUP) }
+      agentEnds(VISIT, agentResult(ResultMarker.absent, markerSays(VisitState.succeeded)), SOUP) }
     if briefAnswered(VISIT, SOUP) /\ has(listsChangesRequested(stationOf(VISIT)), SOUP) .
   *** @stmt N3 @edebae46 of several REVIEW_RESULT verdicts in an agent's text the last one decides
   eq holds("dispatch:N3", approvedLast(VISIT) visit(VISIT, VisitState.changesRequested) SOUP) = false .
@@ -54,9 +52,9 @@ mod DISPATCH-LISTED is
   eq act('dispatch-agent-marks-changes-requested) =
     "The agent ends with LORE_NODE_RESULT naming changes_requested, which is checked against the station." .
   eq act('dispatch-agent-requests-changes) =
-    "The agent ends with only REVIEW_RESULT: CHANGES_REQUESTED, and the floor reports changes_requested." .
+    "The agent ends with only REVIEW_RESULT: CHANGES_REQUESTED, which is checked against the station." .
   eq act('dispatch-agent-approves-last) = "The agent's text holds REVIEW_RESULT: CHANGES_REQUESTED and ends " +
-    "with REVIEW_RESULT: APPROVED, and the floor reports changes_requested." .
+    "with REVIEW_RESULT: APPROVED, and the floor reads the last." .
   eq claim("dispatch:N2") = "no visit ends as changes_requested at a station that does not list that outcome." .
   eq claim("dispatch:N3") = "an agent whose last verdict was APPROVED does not end as changes_requested." .
 endm

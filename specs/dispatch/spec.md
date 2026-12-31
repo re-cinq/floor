@@ -103,5 +103,5 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 ## The outcomes a station lists
 
 - An agent may always report `failed` by its marker, whether or not its station lists it, and a marker that names any other outcome the station does not list makes the outcome `failed`.
-- The outcome the floor reads from an agent's result is `failed` or one of the outcomes the agent's station lists, by either marker, so a `REVIEW_RESULT: CHANGES_REQUESTED` from an agent whose station does not list `changes_requested` fails the visit.
+- The outcome the floor reads from an agent's result is `failed` or one of the outcomes the agent's station lists, by either marker, so a `REVIEW_RESULT: CHANGES_REQUESTED` from an agent whose station does not list `changes_requested` fails the visit. ([validated by fails the visit, naming changes_requested and the listed approved, when the station does not list changes_requested](../../apps/api/src/routes/sink-review-verdict.test.ts#L36))
 - When an agent's text holds more than one `REVIEW_RESULT:` verdict the last one decides, as it does for the marker.

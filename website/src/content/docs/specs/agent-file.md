@@ -231,8 +231,8 @@ An agent says how its visit ended on a line of its own in its last reply.
 | A line `LORE_NODE_RESULT: <outcome>`, where the outcome is one the station lists, or `failed` | That outcome |
 | A line `LORE_NODE_RESULT: {"outcome": "<outcome>", "produced": {"<name>": "<text>"}}` | That outcome, and each named `value` the station produces |
 | A `LORE_NODE_RESULT:` line with anything else | `failed` |
-| No such line, and `REVIEW_RESULT: CHANGES_REQUESTED` | `changes_requested` |
-| No such line, and `REVIEW_RESULT: APPROVED` | `success` |
+| No such line, and a last verdict of `REVIEW_RESULT: CHANGES_REQUESTED` | `changes_requested`, or `failed` when the station does not list it |
+| No such line, and a last verdict of `REVIEW_RESULT: APPROVED` | `success`, or `failed` when the station does not list it |
 | None of these | `success`, or `failed` when the station sets `result_required` |
 
 Every value of `produced` MUST be text. A value that is not text (a number, a list, an object, `true`, `null`) under a `value` the station produces fails the visit, and the error names it: `produced review_mode is 3, not text`. ([validated by `sink.test.ts:290`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink.test.ts#L290)) The error is cut to its first 300 characters. ([validated by `sink.test.ts:294`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink.test.ts#L294)) Under a name the station does not produce, it is dropped. ([validated by `sink.test.ts:300`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink.test.ts#L300)) A list for a fan-out is a JSON array written as text, such as `"topics": "[\"billing\", \"search\"]"`.
