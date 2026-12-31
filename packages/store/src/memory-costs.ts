@@ -1,6 +1,7 @@
 // The cost rollups in memory, for runs with no database: its behaviour mirrors the SQL in costs.ts and changes with it.
 
 import { compareText } from "./memory-collation.js";
+import { stationIdOfVisit } from "./memory-costs-station.js";
 import { costOfRun, type CostLedger, type CostsFilter, type CostsGroupBy, type CostsRow } from "./costs.js";
 import { billingModeOf, modelCostRows, rollup, unpricedOf, visitCostRows } from "./memory-cost-fold.js";
 import type { MemoryDefinitionState } from "./memory-definitions.js";
@@ -10,7 +11,7 @@ import { storedRunOf, type MemoryRunState, type StoredRun } from "./memory-run-s
 import type { StationRunRecord } from "./records.js";
 import { canonicalRepo } from "./repo-name.js";
 
-/** What the fold reads: the visits and runs, the llm_call and init records of each visit, and the station versions that name a visit's station id. */
+/** What the fold reads: the visits and runs, the llm_call and init records of each visit, and the station and line versions that name a visit's station id. */
 export interface MemoryCostLedgerDeps {
   runs: MemoryRunState;
   records: MemoryRecordState;
@@ -23,9 +24,9 @@ export class MemoryCostLedger implements CostLedger {
   async summary(filter: CostsFilter, groupBy: CostsGroupBy): Promise<CostsRow[]> {
     const { runs, records, definitions } = this.deps;
     const trails = trailsByVisit(records);
-    const stationIds = stationIdsByHash(definitions);
+    const stationOf = stationIdOfVisit(definitions);
     const costRowsOf = groupBy === "model" ? modelCostRows : visitCostRows;
-    const costs = scopedVisits(runs, stationIds)
+    const costs = scopedVisits(runs, stationOf)
       .filter((scoped) => isKept(filter, scoped))
       .flatMap((scoped) => {
         const trail = trails.get(scoped.visit.id) ?? [];
@@ -64,15 +65,13 @@ export function trailsByVisit(state: MemoryRecordState): Map<string, StationRunR
   return trails;
 }
 
-function stationIdsByHash(state: MemoryDefinitionState): Map<string, string> {
-  const stations = [...state.histories.values()].flat().filter(({ kind }) => kind === "station");
+/** One row a visit joined to its run, and the id of the station it belongs to. */
+function scopedVisits(runs: MemoryRunState, stationOf: ReturnType<typeof stationIdOfVisit>): ScopedVisit[] {
+  return runs.visits.map((visit) => {
+    const stored = storedRunOf(runs, visit.runId);
 
-  return new Map(stations.reverse().map(({ hash, id }) => [hash, id]));
-}
-
-/** One row a visit joined to its run, and the id of the station version it ran. */
-function scopedVisits(runs: MemoryRunState, stationIds: Map<string, string>): ScopedVisit[] {
-  return runs.visits.map((visit) => ({ visit, stored: storedRunOf(runs, visit.runId), stationId: stationIds.get(visit.stationHash ?? "") ?? null }));
+    return { visit, stored, stationId: stationOf(visit, stored.run) };
+  });
 }
 
 function isKept(filter: CostsFilter, { visit, stored, stationId }: ScopedVisit): boolean {

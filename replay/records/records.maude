@@ -1,0 +1,13 @@
+*** The read of the records of the records spec, replayed against the route that reads them: records.replay.test.ts.
+*** It states no rule. The start holds no post: the rules of the write are not replayed here.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/records/spec.maude
+
+mod RECORDS-REPLAY is
+  including RECORDS .
+  including STORY .
+
+  eq start("read") = visit(stationRun(Run.one, Station.recorded, 1), VisitState.open)
+    recordOf(stationRun(Run.one, Station.recorded, 1), RecordType.log) recordsZeroLimitLeft .
+endm

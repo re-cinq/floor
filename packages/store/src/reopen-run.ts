@@ -1,6 +1,8 @@
 // A start by hand on a finished run (docs/decisions.md, "A start by hand reopens a finished run"): the run keeps its bag and its history, and what its settling left open is closed so the walk does not wait on it.
 import postgres, { type PoolClient } from "pg";
 import type { EventStore } from "./events.js";
+import type { RecordTrail } from "./records.js";
+import { noteMissingCost } from "./report-effects.js";
 import { Refusal } from "@re-cinq/floor-assembly-lines";
 import type { Queryable } from "./rows.js";
 import { runReopenedEvent } from "./run-args.js";
@@ -12,14 +14,17 @@ export interface HandStart {
   requestedBy: string;
   now: Date;
   events: EventStore;
+  records: RecordTrail;
 }
 
 /** Before a start by hand opens its node: an open run has its human visits closed; a finished run is reopened and has every open visit closed. */
 export async function clearTheWayByHand(client: PoolClient, start: HandStart): Promise<void> {
   const reopened = await reopenRun(client, start.runId);
 
-  await closeOpenVisits(client, { runId: start.runId, now: start.now, humanOnly: !reopened });
+  const closed = await closeOpenVisits(client, { runId: start.runId, now: start.now, humanOnly: !reopened });
+
   if (!reopened) return;
+  await noteMissingCost({ events: start.events, records: start.records, visits: closed, runById: async () => reopened });
 
   await start.events.enqueue(runReopenedEvent(reopened, start.requestedBy));
 }

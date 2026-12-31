@@ -14,7 +14,7 @@ The floor answers what runs it holds and what visits a run made through four rea
 - `GET /assembly-runs` lists the newest run first, 50 runs a page unless `limit` says otherwise, and never more than 200.
 - `GET /assembly-runs` answers a cursor to read on from only when the page is full.
 - A cursor that `GET /assembly-runs` did not hand out is answered 400.
-- A `limit` that is not a whole number above 0 is refused with 400 or read as the default, and `GET /assembly-runs` never answers 500 for it.
+- `GET /assembly-runs` reads a `limit` that is not a whole number above 0 as the default. ([validated by answers the default page of 50 of 51 when limit=%s](../../apps/api/src/routes/bad-requests.test.ts#L71))
 
 ## One run
 

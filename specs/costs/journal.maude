@@ -13,6 +13,8 @@ mod COSTS-JOURNAL is
   op JournalEntry.nothing : -> JournalEntry [ctor] .
   *** a run from before the floor kept a journal
   op runBeforeJournal : Run -> Fact [ctor] .
+  *** what the entry of a settling keeps: how the run stood then
+  op journalOutcome : Run Nat RunState -> Fact [ctor] .
   *** bookkeeping: a session record the sink may still save on the visit
   op journalSessionLeft : Visit -> Fact [ctor] .
 
@@ -50,10 +52,15 @@ mod COSTS-JOURNAL is
     journalFirst(journalOpeningDue(RUN, SOUP), journalFirst(journalSettlingDue(RUN, SOUP),
     journalFirst(journalDispatchDue(RUN, SOUP), journalRecordDue(RUN, SOUP)))))) .
 
+  op journalKeeps : JournalEntry Run Nat RunState -> Soup .
+  eq journalKeeps(JournalEntry.runSettled, RUN, NUMBER, STATE) = journalOutcome(RUN, NUMBER, STATE) .
+  eq journalKeeps(ENTRY, RUN, NUMBER, STATE) = none [owise] .
+
   *** Postgres writes an entry by trigger, so it is part of the step that makes it due
   *** @stmt J1 @30b07e17 a run has one journal, in one order, each entry under a number of its own
   ceq { run(RUN, LINE, STATE) SOUP } =
-    { journalled(RUN, s journalLength(RUN, SOUP), ENTRY) run(RUN, LINE, STATE) SOUP }
+    { journalKeeps(ENTRY, RUN, s journalLength(RUN, SOUP), STATE)
+      journalled(RUN, s journalLength(RUN, SOUP), ENTRY) run(RUN, LINE, STATE) SOUP }
     if not has(runBeforeJournal(RUN), SOUP) /\ ENTRY := journalDue(RUN, run(RUN, LINE, STATE) SOUP) /\
       ENTRY =/= JournalEntry.nothing .
   eq holds("costs:J1", journalled(RUN, NUMBER, ENTRY) journalled(RUN, NUMBER, OTHER) SOUP) = false .
@@ -128,6 +135,7 @@ mod COSTS-JOURNAL is
   eq journalSays(JournalEntry.runReopened) = "the run was reopened" .
   eq journalSays(JournalEntry.runStarted) = "the run started" .
   eq say(runBeforeJournal(RUN)) = "The " + called(RUN) + " is from before the floor kept a journal." .
+  eq say(journalOutcome(RUN, NUMBER, STATE)) = "" .
   eq say(journalSessionLeft(CALL)) = "" .
   eq act('journal-session-record-saved) = "The sink saves a session record on an open visit." .
   eq claim("costs:J1") = "no two entries of a run's journal share a number." .

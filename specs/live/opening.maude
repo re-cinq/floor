@@ -36,8 +36,8 @@ mod LIVE-OPENING is
   *** that may still leave while the floor reads its run, and a connection that was sent nothing yet
   op liveFullWith : Viewer Nat -> Fact [ctor] .
   ops liveLeaveLeft liveFresh : Viewer -> Fact [ctor] .
-  *** the listener of the replica keeps the failure of its first try at listening
-  op liveListenStuck : -> Fact [ctor] .
+  *** bookkeeping: a try of the replica at listening failed
+  op liveListenFailed : -> Fact [ctor] .
 
   vars VIEWER : Viewer .
   vars REPLICA : LiveReplica .
@@ -55,13 +55,15 @@ mod LIVE-OPENING is
   eq liveVia(Viewer.three) = LiveReplica.far .
   eq liveVia(VIEWER) = LiveReplica.near [owise] .
 
-  *** the connection is one the floor still sends on, and one the replica counts among the viewers of its run:
-  *** the floor counts a viewer once it has read the run, and takes one off the count when its connection closes
-  ops liveOpen liveCounts : LiveStanding -> Bool .
+  *** the connection is one the floor still sends on, one whose viewer is there, and one the replica counts among
+  *** the viewers of its run: the floor counts a viewer before it reads the run, and takes one off the count when
+  *** its connection closes, whenever that is
+  ops liveOpen liveHere liveCounts : LiveStanding -> Bool .
   eq liveOpen(LiveStanding.replaying) = true .
   eq liveOpen(LiveStanding.following) = true .
   eq liveOpen(STANDING) = false [owise] .
-  eq liveCounts(STANDING) = liveOpen(STANDING) or STANDING == LiveStanding.gone .
+  eq liveHere(STANDING) = liveOpen(STANDING) or STANDING == LiveStanding.admitted .
+  eq liveCounts(STANDING) = liveHere(STANDING) .
 
   *** how many viewers the replica counts for the run, and how many of its connections watch the run
   ops liveCounted liveWatching : LiveReplica Run Soup -> Nat .
@@ -69,7 +71,7 @@ mod LIVE-OPENING is
     (if liveVia(VIEWER) == REPLICA and liveCounts(STANDING) then 1 else 0 fi) .
   eq liveCounted(REPLICA, RUN, SOUP) = 0 [owise] .
   eq liveWatching(REPLICA, RUN, liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) = liveWatching(REPLICA, RUN, SOUP) +
-    (if liveVia(VIEWER) == REPLICA and liveOpen(STANDING) then 1 else 0 fi) .
+    (if liveVia(VIEWER) == REPLICA and liveHere(STANDING) then 1 else 0 fi) .
   eq liveWatching(REPLICA, RUN, SOUP) = 0 [owise] .
 
   *** the most viewers a replica lets watch one run at once: 16, unless a check walks a smaller world
@@ -119,17 +121,14 @@ mod LIVE-OPENING is
     { liveAsked(VIEWER, LiveCaller.service, TARGET, AFTER) liveRefused(VIEWER, 4400) SOUP }
     if liveFirstRefusal(LiveCaller.service, AFTER) == 4400 .
 
-  *** the floor counts a viewer only after it has read the run, so the check of the limit sees no viewer whose
-  *** run is still being read
   *** @stmt O5 @38a25281 a replica lets at most 16 viewers watch one run at once, and one more is closed with 4429
   crl [live-viewer-is-one-too-many] :
     { liveDial(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) run(RUN, LINE, STATE) SOUP } =>
     { liveAsked(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) liveRefused(VIEWER, 4429)
       liveFullWith(VIEWER, liveWatching(liveVia(VIEWER), RUN, SOUP)) run(RUN, LINE, STATE) SOUP }
     if liveCounted(liveVia(VIEWER), RUN, SOUP) >= liveViewerLimit .
-  crl [live-run-is-read] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
-    { liveFresh(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP }
-    if not has(liveListenStuck, SOUP) .
+  rl [live-run-is-read] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
+    { liveFresh(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } .
   ceq holds("live:O5", liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) = false
     if liveWatching(liveVia(VIEWER), RUN, liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) > liveViewerLimit .
   eq holds("live:O5", SOUP) = true [owise] .
@@ -142,7 +141,6 @@ mod LIVE-OPENING is
   eq holds("live:O6", liveAsked(VIEWER, CALLER, LiveTarget.unknown, AFTER) liveRefused(VIEWER, 4429) SOUP) = false .
   eq holds("live:O6", SOUP) = true [owise] .
 
-  *** a connection that closes while the floor reads its run is counted afterwards, and nothing takes it off
   *** @stmt O8 @f465096b a viewer that is gone is not counted among the viewers of its run
   rl [live-viewer-leaves-during-read] :
     { liveLeaveLeft(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>

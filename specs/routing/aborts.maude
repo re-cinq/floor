@@ -9,8 +9,7 @@ mod ROUTING-ABORTS is
 
   *** the abort of the visit is on the queue for a worker to claim
   op routingAbortClaimable : Visit Soup -> Bool .
-  eq routingAbortClaimable(CALL, SOUP) =
-    not has(routingAbortAcked(CALL), SOUP) and not has(routingAbortDropped(CALL), SOUP) .
+  eq routingAbortClaimable(CALL, SOUP) = not has(routingAbortAcked(CALL), SOUP) .
 
   *** what the ack of an abort leaves: the abort waits no more
   op routingAbortSettled : Visit Soup -> Soup .

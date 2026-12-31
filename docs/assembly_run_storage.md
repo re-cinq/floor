@@ -72,7 +72,7 @@ The bag is the only channel between stations and it is write-forward only.
 
 > **Not built yet.** `must_change` is accepted and ignored.
 
-**Conversation.** With `continue`, the previous visit is the latest finished visit of the same node in the same run that did not fail. When the station sets `conversation_key` to a bag item name, it is the latest finished visit of that node that did not fail and kept a session, with the same value for that item across runs of the same repo. The store resolves that visit's `sessionRef`.
+**Conversation.** With `continue`, the previous visit is the latest finished visit of the same node in the same run that did not fail and kept a session. When the station sets `conversation_key` to a bag item name, it is the latest finished visit of that node that did not fail and kept a session, with the same value for that item across runs of the same repo. The store resolves that visit's `sessionRef`.
 
 **Failure context.** Any agent prompt may reference two built-in optional needs, filled from earlier visits of the same node. They are `previous_error` (capped at 2500 characters) and `previous_failures` (up to three).
 
@@ -153,7 +153,7 @@ If an open run in the same repo already holds the subject, `start` returns that 
 
 An assembly line's `files` (name to blob hash) are seeded into the run's bag at start, each as a `file` item `by: "line"`. An item under the same name from the caller, or from the event that starts the line, wins, and the hash of that file is not looked up. The hash of any other file, when the blobs table does not hold it, refuses the start with 400, naming the file: `file "<name>" names blob "<hash>", which does not exist`.
 
-A start is checked against the assembly line's `args` before anything is written and before the subject join. Every declared arg must be in `startItems` with the same `kind`, and one refusal names every arg that is missing or of another kind. A start item the assembly line does not declare is allowed and kept in the bag. An optional `lineHash` pins the version, and the args checked are that version's. Absent, the start takes the repository's own latest version of the line when `repo` has one that is not archived, and the latest floor-wide version otherwise. A line whose floor-wide version is archived is refused either way. A hash that is not a version of the assembly line refuses the start. Event-started runs pass through the same check.
+A start is checked against the assembly line's `args` before anything is written and before the subject join. Every declared arg must be in `startItems` with the same `kind`, and one refusal names every arg that is missing or of another kind. A start item the assembly line does not declare is allowed and kept in the bag. An optional `lineHash` pins the version, and the args checked are that version's. Absent, the start takes the repository's own latest version of the line when `repo` has one that is not archived, and the latest floor-wide version otherwise. A line whose floor-wide version is archived is refused either way, also with a `lineHash` that names a repository's own version. A hash that is not a version of the assembly line refuses the start. Event-started runs pass through the same check.
 
 ## Routing: the kernel decides, events carry
 
@@ -173,7 +173,7 @@ Lore's `getNextTransition` stays the sole routing definition and enforces `itera
 | a finished run, reopened by a start by hand | `internal.run.reopened` |
 | a cancel, or a fail | `station_run.abort` for each open visit, and `internal.run.settled` |
 
-`station_run.abort` means "let go of this visit". A worker deletes what it holds for it, a pod and its secret keys. It is posted when a visit ends for any reason, not only when it is cut short, because nothing else tells a cluster agent that a pod's visit is over. After a report, a dispatch nobody claimed gets none, since nothing exists to let go of. A cancel or a fail posts one for each open visit, claimed or not, a human visit's included, and that one carries no tags. A visit that a start by hand closes as `cancelled` gets none. A cancel also drops the run's queued events that no worker has claimed. A dispatch a worker holds at that moment is not dropped, and may be failed back to the queue and claimed again. The brief of a visit whose run has ended is refused, so such a dispatch is acked and starts nothing, whichever of it and the abort arrives first.
+`station_run.abort` means "let go of this visit". A worker deletes what it holds for it, a pod and its secret keys. It is posted when a visit ends for any reason, not only when it is cut short, because nothing else tells a cluster agent that a pod's visit is over. After a report, a dispatch nobody claimed gets none, since nothing exists to let go of. A cancel or a fail posts one for each open visit, claimed or not, a human visit's included, and that one carries no tags. A visit that a start by hand closes as `cancelled` gets none. A cancel, or a fail, also drops the run's queued dispatches and node starts that nobody has claimed, and any event posted for the run. It leaves a queued `station_run.reported`, which is written as a late report, a queued abort, and the run's `internal.*` events. A dispatch a worker holds at that moment is not dropped, and may be failed back to the queue and claimed again. The brief of a visit whose run has ended is refused, so such a dispatch is acked and starts nothing, whichever of it and the abort arrives first.
 
 `internal.run.settled` is what everything after a run hangs on, such as a failure notice, a check run, or settling a task in lore. Each is an assembly line that declares it as its start event. The floor has no hooks.
 
@@ -431,6 +431,8 @@ create index events_dead_idx on events (id) where dead_at is not null;  -- /metr
 | `schedule.<name>.tick` | the schedule, and no one else: one posted to `/events` is refused | the floor |
 | `github.*`, `manual.*`, anything else | outside | the floor |
 
+The floor finds its own events by their dedupe keys, which begin with `schedule:`, `station_run.` or `internal.`. `POST /events` refuses such a key with 400, except `station_run.reported:<visit id>` on the report of that visit.
+
 Events say which visit they came from or answered. `station_run.dispatch`, `station_run.abort`, `station_run.reported` and `internal.cost.missing` carry `payload.visitId`. Every event a visit's report enqueues (the next nodes' start events, a fan-out's branch starts, `internal.run.settled`) carries `payload.causedBy: { visitId }`. An outside event that answers a waiting node is written back with `payload.answeredVisitIds` (every visit it answered). A visit's own start event carries `nodeId` and `iteration`, which match it to the visit it opened.
 
 The floor's loop runs on the instance holding the single-instance lease, a Postgres advisory lock on a dedicated session.
@@ -492,7 +494,7 @@ A record's `seq` counts within one visit and one kind. A run had no single order
 | `run_reopened` | a start by hand clears it again |
 
 - **Postgres writes it, by trigger.** Records, visits and runs are written in at least seven places. A trigger cannot be forgotten by the eighth.
-- **An entry points, it does not copy.** It holds the visit's id and the record's key. The body is joined in when the journal is read, so nothing is stored twice.
+- **An entry points, it does not copy.** It holds the visit's id and the record's key. The body is joined in when the journal is read, so nothing is stored twice. A `run_settled` entry is the exception: it keeps its settling's outcome, reason and finishing time, since a run can settle more than once.
 - **A `session` record is left out.** It is the sink's own note of where a conversation was saved.
 - **Every entry is announced.** The trigger calls `pg_notify` on channel `floor_run_feed` with the schema, the run's id and the entry's kind, and no body, because a notice holds 8000 bytes. Whoever hears it reads the journal from its own cursor. The notice is sent when the transaction commits, so what it announces can be read.
 - **A run starting is announced and not journalled.** A trigger on `assembly_runs` sends the same notice with the kind `run_started` and writes no entry. The journal is a run's, and a start is the floor's news. A listener of the whole floor hears every kind but `record`.
@@ -596,6 +598,7 @@ create table run_feed (
   visit_id    uuid,
   record_kind text,
   record_seq  int,
+  settling    jsonb,                                -- of a run_settled entry: the outcome, reason and finishedAt of that settling
   at          timestamptz not null default now(),
   primary key (run_id, seq)
 );
