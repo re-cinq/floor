@@ -49,8 +49,8 @@ The station contract is all a station author sees of Floor: a brief going in and
 
 ## Asking for the brief
 
-- The brief of an open visit gives each need the item the visit was given when it opened, however late the brief is asked for.
-- The brief of an open visit gives a `value` need the text that was frozen when the visit opened, and it gives a `file` need and a `git` need the item the bag holds at the moment the brief is asked for.
+- The brief of an open visit gives each need the item the visit was given when it opened, however late the brief is asked for. ([validated by gives branch 1 the doc blob it opened with after branch 0 reported a new doc](../../packages/store/src/dispatch-brief-given.test.ts#L96), [validated by gives branch 1 plan, bound to draft, the blob it opened with after branch 0 reported a new draft](../../packages/store/src/dispatch-brief-given.test.ts#L104), [validated by gives branch 1 the workspace at sha 9e1f after branch 0 reported another repo](../../packages/store/src/dispatch-brief-given.test.ts#L112), [validated by gives branch 1 the item "second" after branch 0 reported an item of its own](../../packages/store/src/dispatch-brief-given.test.ts#L127), [validated by gives the join the collected results ["a","b"] after a later visit produced results](../../packages/store/src/dispatch-brief-given.test.ts#L135))
+- A need that was empty when the visit opened stays empty in its brief, whatever a later visit produced under its name. ([validated by gives branch 1 no notes, empty when it opened, after branch 0 produced notes](../../packages/store/src/dispatch-brief-given.test.ts#L88))
 
 ## The handler of a service
 

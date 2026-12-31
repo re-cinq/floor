@@ -37,6 +37,6 @@ mod STATION-CONTRACT-CHECK is
     visit(branchRun(Run.one, Station.editor, 1, 2), VisitState.open)
     needGiven(branchRun(Run.one, Station.editor, 1, 1), ItemName.draft, stationRun(Run.one, Station.first, 1))
     needGiven(branchRun(Run.one, Station.editor, 1, 2), ItemName.draft, stationRun(Run.one, Station.first, 1)) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) ;; contractReportsSaid ;; contractBagSaid ;;
-    contractHandlerSaid .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) ;; contractReportsSaid ;;
+    contractBagSaid ;; contractBriefSaid ;; contractHandlerSaid .
 endm

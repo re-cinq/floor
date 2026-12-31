@@ -2,17 +2,15 @@
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import type { VisitCost } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
-import { namesBlob } from "../engine/oversized-record.js";
 import { VISITS_TOO, refusalForVisit, type Credentials } from "../auth.js";
 import { HTTP_CREATED } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, forbidden, notFound } from "../problem.js";
-import { createRecordsSchema, readableRecordKindSchema } from "@re-cinq/floor-pipeline/wire-schemas";
+import { readableRecordKindSchema, recordListSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { dateOf } from "./date-of.js";
 import { isUuid } from "./own-visit.js";
-
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 200;
+import { readBatch, type RecordBatch } from "./record-batch.js";
+import { pageLimitOf, recordsQuerySchema, visitsQuerySchema } from "./query.js";
 
 export function registerStationRunRoutes(server: Server, deps: Deps): void {
   server.route({ method: "GET", path: "/station-runs", handler: (request, toolkit) => list(deps, request, toolkit) });
@@ -25,6 +23,9 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const query = request.query as Record<string, string | undefined>;
 
   if (!query.run) return badRequest(toolkit, "filter required: run");
+  const parsed = parseBody(visitsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
   const visits = await deps.runs.visits(query.run, { station: query.station, since: dateOf(query.since) });
 
   const listed = visits.filter((visit) => matches(visit, query));
@@ -54,24 +55,28 @@ function costOfLatest(latest: { body: unknown } | null | undefined): VisitCost |
 }
 
 async function createRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const parsed = parseBody(createRecordsSchema, request.payload);
+  const parsed = parseBody(recordListSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid records", parsed.errors);
   const visitId = request.params.id as string;
   const guarded = refusalForVisit(request.auth.credentials as Credentials, visitId);
 
   if (guarded) return forbidden(toolkit, guarded);
-  const { records } = parsed.value;
-
-  if (records.some((record) => namesBlob(record.body))) return badRequest(toolkit, "a record body cannot have a storedRef: it is the sink's own to write");
 
   try {
-    const appended = await deps.records.append(visitId, records);
-
-    return toolkit.response({ items: appended }).code(HTTP_CREATED);
+    return await writeBatch(deps, toolkit, visitId, readBatch(parsed.value.records));
   } catch (error) {
     return badRequest(toolkit, error instanceof Error ? error.message : "could not append the record(s)");
   }
+}
+
+// A batch with a refused record still has its sound llm_call records written: what a model call cost is never dropped.
+async function writeBatch(deps: Deps, toolkit: ResponseToolkit, visitId: string, batch: RecordBatch) {
+  if (batch.errors.length === 0) return toolkit.response({ items: await deps.records.append(visitId, batch.sound) }).code(HTTP_CREATED);
+  const calls = batch.sound.filter((record) => record.kind === "llm_call");
+  const written = calls.length > 0 ? await deps.records.append(visitId, calls) : [];
+
+  return badRequest(toolkit, `records were refused: ${written.length} llm_call record(s) of the batch written, the rest left out`, batch.errors);
 }
 
 async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -86,19 +91,15 @@ async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolki
 
   if (guarded) return forbidden(toolkit, guarded);
 
-  return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit: limitOf(query.limit) });
+  const parsed = parseBody(recordsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
+
+  return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit: pageLimitOf(query.limit) });
 }
 
 function sinceOf(value: string | undefined): number | undefined {
-  const parsed = value === undefined ? undefined : Number(value);
-
-  return parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function limitOf(value: string | undefined): number {
-  const parsed = value ? Number(value) : DEFAULT_LIMIT;
-
-  return Number.isFinite(parsed) ? Math.min(parsed, MAX_LIMIT) : DEFAULT_LIMIT;
+  return value === undefined ? undefined : Number(value);
 }
 
 function matches(visit: { nodeId: string; report: unknown }, query: Record<string, string | undefined>): boolean {

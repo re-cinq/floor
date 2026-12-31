@@ -89,7 +89,7 @@ export class OpenVisitResolver {
     const visits = await this.deps.visits(request.run.id);
     const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds(node, station.body, visits, this.collectReaders())) };
     const failures = station.body.kind === "agent" ? await this.failureContext(request.run.id, node.id) : {};
-    const { needs: resolvedNeeds, missing } = resolveNeeds(
+    const { needs, items: givenItems, missing } = resolveNeeds(
       withFailuresOptional(station.body.needs, node.bind),
       node.bind,
       { ...bag, ...fanned, ...floorItems(failures) },
@@ -100,7 +100,7 @@ export class OpenVisitResolver {
       throw new Refusal(`node "${node.id}": missing required need(s) ${missing.join(", ")}`);
     }
 
-    return this.finishStationContext(request, station, { ...resolvedNeeds, ...failures });
+    return this.finishStationContext(request, station, { needs: { ...needs, ...failures }, items: givenItems });
   }
 
   private async producedSincePerson(request: OpenRequest, station: StationBody, visits: Visit[]): Promise<ReadonlySet<string> | undefined> {
@@ -114,7 +114,7 @@ export class OpenVisitResolver {
   private async finishStationContext(
     request: OpenRequest,
     station: ResolvedStation,
-    resolvedNeeds: Record<string, string>,
+    given: Required<Pick<Brief, "needs" | "items">>,
   ): Promise<OpenContext> {
     const { run, nodeId, iteration } = request;
     const settings = await this.resolveAgentSettings(station.body, run.repo);
@@ -130,7 +130,7 @@ export class OpenVisitResolver {
       stationHash: station.hash,
       agentDefinitionHash: fields.hash,
       agentId: station.body.agentDefinition ?? null,
-      brief: { needs: resolvedNeeds, iteration },
+      brief: { ...given, iteration },
       agentSettings: fields.body,
       resumedFrom,
       deadline: deadlineFor(station.body.kind, settings, this.deps.now()),

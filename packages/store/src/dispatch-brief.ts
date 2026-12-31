@@ -33,6 +33,8 @@ export interface NeedSources {
   bag: Record<string, Item>;
   /** The visit's frozen needs: every value the visit was promised, the built-in ones included. */
   frozen: Record<string, string>;
+  /** The visit's recorded items, by need name; when present, the bag is not read. */
+  given?: Record<string, Item>;
   baseUrl: string;
 }
 
@@ -56,6 +58,7 @@ function placedNeed(spec: NeedSpec, sources: NeedSources): DispatchNeed[] {
 }
 
 function heldFor(spec: NeedSpec, sources: NeedSources): Item | undefined {
+  if (sources.given) return sources.given[spec.name];
   const bag = sources.bag as Partial<Record<string, Item>>;
 
   return bag[sources.bind?.[spec.name] ?? spec.name];
@@ -102,10 +105,14 @@ export class DispatchBriefs implements BriefSource {
     const run = await this.deps.runs.get(visit.runId);
 
     enforce(run, `run "${visit.runId}" is gone`);
-    const [bind, bag, conversation] = await Promise.all([this.bindOf(visit, run), this.deps.runs.bagOf(run), this.conversationOf(visit, station.body)]);
-    const needs = dispatchNeeds({ station: station.body, bind, bag, frozen: visit.brief.needs, baseUrl });
+    const [bind, bag, conversation] = await Promise.all([this.bindOf(visit, run), this.bagFor(visit, run), this.conversationOf(visit, station.body)]);
+    const needs = dispatchNeeds({ station: station.body, bind, bag, frozen: visit.brief.needs, given: visit.brief.items, baseUrl });
 
     return { visit, lineId: run.lineId, repo: run.repo, station: station.body, settings: visit.agentSettings, needs, produces: station.body.produces, conversation, runFinishedAt: run.finishedAt };
+  }
+
+  private async bagFor(visit: Visit, run: Run): Promise<Record<string, Item>> {
+    return visit.brief.items ? {} : this.deps.runs.bagOf(run);
   }
 
   private async bindOf(visit: Visit, run: Run): Promise<Record<string, string> | undefined> {

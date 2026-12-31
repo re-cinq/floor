@@ -1,0 +1,20 @@
+*** The world in which a cluster registers with fewer tags than it was created with and then with all of them, small
+*** enough to replay against the cluster routes: registering.replay.test.ts. It states no rule. The rules are those of
+*** DISTRIBUTION-REGISTERING and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/registering.maude
+
+mod DISTRIBUTION-REGISTERING-REPLAY is
+  including DISTRIBUTION-REGISTERING .
+  including STORY .
+
+  *** the clock stands at minute 0 and the cluster was seen at it: a registration with other tags sets the last-seen
+  *** time in the code, and the model's rules for one leave the time alone
+  eq horizon = 0 .
+
+  eq start("narrowing") = now(0) cluster(Cluster.internal, seenAt(0)) clusterToken(Cluster.internal, 1)
+    clusterTags(Cluster.internal, TagReach.created) clusterRemovalAsked(Cluster.internal) .
+endm

@@ -37,12 +37,12 @@ A line can start on an `internal.*` or a `schedule.*` event. It never starts on 
 | `station_run.dispatch` | A visit is ready for a worker to claim. Only a worker that offers its tags sees it |
 | `internal.run.settled` | A run ends. The payload holds `runId`, `lineId`, `repo`, `subjectKey`, `outcome`, `reason` and `args` |
 | `internal.run.reopened` | A settled run is reopened |
-| `internal.cost.missing` | An agent visit reported with no model call that states a cost, a visit that made no model call included. Sent once for a visit. The payload holds `visitId`, `nodeId` and what `internal.run.settled` holds |
+| `internal.cost.missing` | An agent visit that ended with no model call that states a cost: one that made no model call, or was closed by a start by hand, included. Sent once for a visit. The payload holds `visitId`, `nodeId` and what `internal.run.settled` holds |
 | `schedule.<name>.tick` | A [schedule](/floor/specs/pipeline-file/#7-schedules) ticks |
 
 ## Dedupe
 
-`dedupeKey` makes a post safe to repeat. Two events with one key are one event, so a webhook that retries starts one run.
+`dedupeKey` makes a post safe to repeat. Two events with one key are one event, so a webhook that retries starts one run. Keys that begin with `schedule:`, `station_run.` or `internal.` are the floor's own, and a post that takes one is refused.
 
 ## Workers pull
 

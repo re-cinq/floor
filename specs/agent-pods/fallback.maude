@@ -35,11 +35,16 @@ mod AGENT-PODS-FALLBACK is
   ceq holds("agent-pods:F3", recordOf(VISIT, RecordType.fallback) SOUP) = false if not fallbackNamed(SOUP) .
   eq holds("agent-pods:F3", SOUP) = true [owise] .
 
-  *** what the code does: with the fallback record in place the sink reads any end as the end of the second run
+  *** the record keeps the pod of the first end, so an end that names that pod is known for a repeat
+  op podKept : -> Bool .
+  eq podKept = true .
+  op afterRepeat : Visit Soup -> Soup .
+  eq afterRepeat(VISIT, SOUP) =
+    if podKept then SOUP else endedByRepeat(VISIT) reported(VISIT, VisitState.failed, SOUP) fi .
   crl [sink-first-end-posted-again] : { sinkRepeatLeft(VISIT) recordOf(VISIT, RecordType.fallback) SOUP } =>
-    { recordOf(VISIT, RecordType.fallback) endedByRepeat(VISIT) reported(VISIT, VisitState.failed, SOUP) }
+    { recordOf(VISIT, RecordType.fallback) afterRepeat(VISIT, SOUP) }
     if briefAnswered(VISIT, SOUP) .
-  *** @stmt F4 @cc4ef0d2 a first end posted again while the fallback run works changes nothing
+  *** @stmt F4 @c55e97bf a first end posted again while the fallback run works changes nothing
   eq holds("agent-pods:F4", endedByRepeat(VISIT) SOUP) = false .
   eq holds("agent-pods:F4", SOUP) = true [owise] .
 
@@ -49,8 +54,7 @@ mod AGENT-PODS-FALLBACK is
   eq act('sink-waits-for-fallback-run) =
     "The agent's CLI fails, and the subsystem restarts the agent on the model fallback." .
   eq act('sink-fallback-run-fails) = "The fallback run fails too, and the pod posts its end." .
-  eq act('sink-first-end-posted-again) = "The supervisor posts the first end again while the fallback run " +
-    "works, and the sink reports the visit failed." .
+  eq act('sink-first-end-posted-again) = "The supervisor posts the first end again, and the sink knows its pod." .
   eq claim("agent-pods:F1") = "a fallback record is kept on a visit the floor has." .
   eq claim("agent-pods:F2") = "a visit has one fallback record at most." .
   eq claim("agent-pods:F3") = "only an agent that names a model fallback has a fallback record." .
