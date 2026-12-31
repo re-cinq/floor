@@ -28,7 +28,6 @@ HOLE fan-out:J7
 HOLE fan-out:L5
 HOLE line-check:P1
 HOLE live:C11
-HOLE live:F9
 HOLE live:O5
 HOLE live:O8
 HOLE placeholders:N1

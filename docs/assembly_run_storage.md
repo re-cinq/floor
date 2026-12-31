@@ -492,7 +492,7 @@ A record's `seq` counts within one visit and one kind. A run had no single order
 | `run_reopened` | a start by hand clears it again |
 
 - **Postgres writes it, by trigger.** Records, visits and runs are written in at least seven places. A trigger cannot be forgotten by the eighth.
-- **An entry points, it does not copy.** It holds the visit's id and the record's key. The body is joined in when the journal is read, so nothing is stored twice.
+- **An entry points, it does not copy.** It holds the visit's id and the record's key. The body is joined in when the journal is read, so nothing is stored twice. A `run_settled` entry is the exception: it keeps its settling's outcome, reason and finishing time, since a run can settle more than once.
 - **A `session` record is left out.** It is the sink's own note of where a conversation was saved.
 - **Every entry is announced.** The trigger calls `pg_notify` on channel `floor_run_feed` with the schema, the run's id and the entry's kind, and no body, because a notice holds 8000 bytes. Whoever hears it reads the journal from its own cursor. The notice is sent when the transaction commits, so what it announces can be read.
 - **A run starting is announced and not journalled.** A trigger on `assembly_runs` sends the same notice with the kind `run_started` and writes no entry. The journal is a run's, and a start is the floor's news. A listener of the whole floor hears every kind but `record`.
@@ -596,6 +596,7 @@ create table run_feed (
   visit_id    uuid,
   record_kind text,
   record_seq  int,
+  settling    jsonb,                                -- of a run_settled entry: the outcome, reason and finishedAt of that settling
   at          timestamptz not null default now(),
   primary key (run_id, seq)
 );
