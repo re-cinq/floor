@@ -72,7 +72,7 @@ The bag is the only channel between stations and it is write-forward only.
 
 > **Not built yet.** `must_change` is accepted and ignored.
 
-**Conversation.** With `continue`, the previous visit is the latest finished visit of the same node in the same run that did not fail. When the station sets `conversation_key` to a bag item name, it is the latest finished visit of that node that did not fail and kept a session, with the same value for that item across runs of the same repo. The store resolves that visit's `sessionRef`.
+**Conversation.** With `continue`, the previous visit is the latest finished visit of the same node in the same run that did not fail and kept a session. When the station sets `conversation_key` to a bag item name, it is the latest finished visit of that node that did not fail and kept a session, with the same value for that item across runs of the same repo. The store resolves that visit's `sessionRef`.
 
 **Failure context.** Any agent prompt may reference two built-in optional needs, filled from earlier visits of the same node. They are `previous_error` (capped at 2500 characters) and `previous_failures` (up to three).
 

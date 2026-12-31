@@ -407,6 +407,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **Archiving a line stops a pinned start too.** Decided 2026-12-31 (#495). A start whose `lineHash` named a repository's own version of an archived line still ran, because archiving touches the floor-wide versions alone. It is refused like a start with no hash. A repository's version replaces a line that exists.
 
+**A visit that kept no conversation hides none.** Decided 2026-12-31 (#489). A `continue` station with no key took the newest visit that did not fail and then found it had saved nothing, as a visit closed by a start by hand has not, and began anew. It now takes the newest one that kept a conversation, as a station with a key does. A failed visit is still passed over, also when it kept one.
+
 **A settled event never changes again.** Decided 2026-12-31 (#506, #508). A late call that named no worker replaced the error a dead event died with, moved its time of death, or left it both dead and acked. An ack or a fail on an event that is acked, dead or dropped now changes nothing and answers `204`, as a former holder's does and for the same reason ([validated by keeps an event $state at 11:00 as it was when a call naming no worker $does it at 12:00](../packages/store/src/events-settled.test.ts#L20), [validated by answers 204 to $settled of an event dead since 23:00 and leaves it as it was](../apps/api/src/routes/events-settled.test.ts#L22)).
 
 ## Events too long for a record
