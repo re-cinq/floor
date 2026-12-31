@@ -71,9 +71,11 @@ describe("App test locally run screen of a live run of a line with a service sta
     await withScratchWorkspace(async (workspace) => {
       const buildRow = await buildRowAfterClaimBy(workspace, "worker-7", (claimedId, studio) => floorOf(studio).events.deadLetter(claimedId, "no ffmpeg on PATH"));
 
-      expect((await within(buildRow).findByText("failed")).textContent).toEqual("failed");
+      const outcome = await within(buildRow).findByText("failed");
       await userEvent.click(buildRow);
-      expect((await screen.findAllByText(/no ffmpeg on PATH/)).length).toBeGreaterThan(0);
+      const [reason] = await screen.findAllByText(/no ffmpeg on PATH/);
+
+      expect({ outcome: outcome.textContent, reason: reason.textContent }).toEqual({ outcome: "failed", reason: "no ffmpeg on PATH" });
     });
   });
 });
