@@ -266,7 +266,7 @@ export class MemoryRunStore implements RunStore {
       if (isFirstReport) this.appendToRunJournal(stored.runId, { kind: "visit_reported", visitId });
       const visit = visitOf(stored);
 
-      await runReportEffects({ events: this.deps.events, records: this.deps.records, now: this.deps.now(), visit, report });
+      await runReportEffects({ events: this.deps.events, records: this.deps.records, now: this.deps.now(), visit, report, runById: (id) => this.get(id) });
       await this.advance(visit.runId, { visitId });
 
       return visit;

@@ -232,6 +232,7 @@ export class AssemblyRunStore implements RunStore {
       now: this.now(),
       visit,
       report,
+      runById: (id) => getWith(client, id),
     });
     await this.advance(client, visit.runId, { visitId: visit.id });
 

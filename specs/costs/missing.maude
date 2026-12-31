@@ -3,7 +3,7 @@
 mod COSTS-MISSING is
   including COSTS-SUMS .
 
-  *** internal.cost.missing raised for a visit, which names its node, and how the visit stood when it was raised
+  *** internal.cost.missing raised for a visit, which names its node and its run, and how the visit stood then
   op costMissing : Visit VisitState -> Fact [ctor] .
   *** another station id has the same content as the station, and so the same hash
   op costTwinStation : Station -> Fact [ctor] .
@@ -45,7 +45,7 @@ mod COSTS-MISSING is
   eq costRaisedCount(SOUP) = 0 [owise] .
 
   *** the event is raised as the report is written, once the calls of the visit are priced
-  *** @stmt M1 @8e3e6258 an agent visit that ends with no record stating a cost raises internal.cost.missing
+  *** @stmt M1 @8f6d16aa an agent visit that ends with no record stating a cost raises internal.cost.missing
   ceq { visit(CALL, STANDING) SOUP } = { costMissing(CALL, STANDING) visit(CALL, STANDING) SOUP }
     if costIsMissing(CALL, STANDING, SOUP) /\ not costPending(CALL, SOUP) /\ not costRaised(CALL, SOUP) .
 
