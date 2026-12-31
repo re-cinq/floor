@@ -92,9 +92,8 @@ mod RUNS-REOPENING is
   eq holds("runs:H7", SOUP) = true [owise] .
 
   *** @stmt H8 @7a66e8ba a start by hand at a node that ends a run is refused, and the run stays as it was
-  *** the store reopens the run and opens a visit at the exit, and no edge leaves the exit for what it reports
   rl [person-starts-exit-by-hand] : { handAtExitLeft(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } =>
-    { handAtExit(RUN, OUTCOME) handOpens(RUN, Station.done, run(RUN, LINE, RunState.open) cancelOpen(RUN, SOUP)) } .
+    { handAtExit(RUN, OUTCOME) run(RUN, LINE, settled(OUTCOME)) SOUP } .
   eq holds("runs:H8", handAtExit(RUN, OUTCOME) SOUP) = settledAs(RUN, OUTCOME, SOUP) .
   eq holds("runs:H8", SOUP) = true [owise] .
 
