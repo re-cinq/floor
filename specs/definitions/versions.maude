@@ -7,7 +7,7 @@ mod DEFINITIONS-VERSIONS is
 
   *** what a put carries, measured against the latest version: new settings with the variants the floor holds, as
   *** applying a collection puts them; the same content; the content of the version before; new content whose body
-  *** holds no variants; and content that differs only under a key the author named description, such as an MCP server
+  *** holds no variants; and content that differs only under a key the author named description, such as a variable
   sort DefinitionPut .
   ops DefinitionPut.newContent DefinitionPut.sameContent DefinitionPut.earlierContent DefinitionPut.noVariants
     DefinitionPut.underDescriptionKey : -> DefinitionPut [ctor] .
@@ -17,10 +17,8 @@ mod DEFINITIONS-VERSIONS is
 
   *** a version of an agent definition the floor holds that came after the one that is the latest again
   op definitionKeeps : AgentDefinition Nat -> Fact [ctor] .
-  *** bookkeeping: a put of an agent definition that waits to be taken, and a stored version whose body a put
-  *** overwrote
+  *** bookkeeping: a put of an agent definition that waits to be taken
   op definitionPutAsked : AgentDefinition DefinitionPut -> Fact [ctor] .
-  op versionRewritten : AgentDefinition Nat -> Fact [ctor] .
 
   vars DEFINITION : AgentDefinition .
   vars STATION : Station .
@@ -45,8 +43,6 @@ mod DEFINITIONS-VERSIONS is
   eq promise("definitions:V1") =
     [] (definitionKept(AgentDefinition.writer, 1) -> [] definitionKept(AgentDefinition.writer, 1)) /\
     [] (stationKept(Station.first, 1) -> [] stationKept(Station.first, 1)) .
-  eq holds("definitions:V1", versionRewritten(DEFINITION, VERSION) SOUP) = false .
-  eq holds("definitions:V1", SOUP) = true [owise] .
 
   *** @stmt V2 @5fed3706 a put with new content makes a new latest version, and the latest content again changes nothing
   op definitionPutTakes : AgentDefinition DefinitionPut Soup -> Soup .
@@ -83,9 +79,9 @@ mod DEFINITIONS-VERSIONS is
   eq definitionsEarlierSaid = answers("definitions:V5", "PUT /agent-definitions/{id}",
     "created when the content is an earlier version's", "true") .
 
-  *** @stmt V6 @c6780755 the hash leaves out every key named description, so such a put overwrites the stored version
+  *** @stmt V6 @116469a2 the hash leaves out a description near the top of the body, and one any deeper is content
   eq definitionPutTakes(DEFINITION, DefinitionPut.underDescriptionKey, definitionLatest(DEFINITION, LATEST) SOUP) =
-    versionRewritten(DEFINITION, LATEST) definitionLatest(DEFINITION, LATEST) SOUP .
+    definitionLatest(DEFINITION, s LATEST) SOUP .
   rl [definitions-content-under-description-key-is-put] :
     { definitionPutAsked(DEFINITION, DefinitionPut.underDescriptionKey) definitionLatest(DEFINITION, LATEST) SOUP } =>
     { definitionPutTakes(DEFINITION, DefinitionPut.underDescriptionKey,
@@ -142,15 +138,13 @@ mod DEFINITIONS-VERSIONS is
   eq say(definitionPutAsked(DEFINITION, DefinitionPut.noVariants)) =
     "A put of " + called(DEFINITION) + " with new content and no variants waits." .
   eq say(definitionPutAsked(DEFINITION, DefinitionPut.underDescriptionKey)) = "A put of " + called(DEFINITION) +
-    " waits, which changes the url of an MCP server that the author named description, and nothing else." .
+    " waits, which changes an environment variable that the author named description, and nothing else." .
   eq say(definitionKeeps(DEFINITION, VERSION)) =
     "The floor still holds version " + string(VERSION, 10) + " of " + called(DEFINITION) + "." .
-  eq say(versionRewritten(DEFINITION, VERSION)) = "The put made no new version, and the body of version " +
-    string(VERSION, 10) + " of " + called(DEFINITION) + " was overwritten." .
   eq act('definitions-earlier-content-is-put) =
     "The put of earlier content makes the version before the latest again." .
   eq act('definitions-content-under-description-key-is-put) =
-    "The put that differs only under a key named description is hashed as the version it matches." .
+    "The put that differs only under a key its author named description makes a new latest version." .
   eq act('definitions-new-content-is-put) = "The put with new content makes a new latest version." .
   eq act('definitions-same-content-is-put) = "The put with the same content changes nothing." .
   eq claim("definitions:V1") = "a version the floor holds never changes or goes away." .

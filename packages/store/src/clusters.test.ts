@@ -73,6 +73,17 @@ describeOnEachStore("ClusterStore.putAgentDefinition",(harness) => {
     expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash: first.hash } }]);
   });
 
+  it("writes an event for cluster east when only its env variable named description changes", async () => {
+    const describing = (description: string) => ({ settings: { ...reviewer.settings, config: { env: { description } } } });
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.putAgentDefinition("reviewer", describing("short"));
+    await drainChanged(harness);
+    const { hash } = await clusters.putAgentDefinition("reviewer", describing("long"));
+
+    expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash } }]);
+  });
+
   it("writes no event when no cluster is registered", async () => {
     await harness.clusters().putAgentDefinition("reviewer", reviewer);
 

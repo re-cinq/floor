@@ -2,11 +2,35 @@
 
 import { createHash } from "node:crypto";
 
-// Prose, at any depth — reworded documentation is not a definition change.
-const IGNORED_KEYS = new Set(["description", "outcomeDescriptions"]);
+// Prose on the body and on the entries of its lists; a key of that name anywhere else is content.
+const PROSE_KEYS = new Set(["description", "outcomeDescriptions"]);
 
 export function definitionHash(body: unknown): string {
-  return createHash("sha256").update(canonicalJson(body)).digest("hex");
+  return createHash("sha256").update(canonicalJson(definitionContent(body))).digest("hex");
+}
+
+function definitionContent(body: unknown): unknown {
+  const content = withoutProse(body);
+
+  if (!isRecord(content)) {
+    return content;
+  }
+
+  const fields = Object.entries(content).map(([key, field]) => [key, Array.isArray(field) ? field.map(withoutProse) : field]);
+
+  return Object.fromEntries(fields);
+}
+
+function withoutProse(value: unknown): unknown {
+  if (!isRecord(value)) {
+    return value;
+  }
+
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !PROSE_KEYS.has(key)));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function canonicalJson(value: unknown): string {
@@ -19,7 +43,7 @@ function canonicalJson(value: unknown): string {
   }
 
   const fields = Object.entries(value)
-    .filter(([key, fieldValue]) => fieldValue !== undefined && !IGNORED_KEYS.has(key))
+    .filter(([, fieldValue]) => fieldValue !== undefined)
     .sort(([left], [right]) => (left < right ? -1 : 1))
     .map(([key, fieldValue]) => `${JSON.stringify(key)}:${canonicalJson(fieldValue)}`);
 
