@@ -53,7 +53,6 @@ HOLE schedules:K10
 HOLE secrets:V6
 HOLE security:G7
 HOLE security:V5
-HOLE starting:I1
 HOLE station-contract:D2
 HOLE station-contract:D5
 HOLE station-contract:K1

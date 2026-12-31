@@ -1,0 +1,37 @@
+*** A line that starts on internal.cost.missing, small enough to replay against the in-memory stores:
+*** own-events.replay.test.ts. It states no rule. The rules are those of STARTING-RULES and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/starting/spec.maude
+load ../../specs/starting/spec.rules.maude
+load ../../specs/starting/spec.words.maude
+
+mod STARTING-OWN-EVENTS-REPLAY is
+  including STARTING-RULES .
+  including STARTING-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a start has already arrived and no other is made, so that no rule of a start on a subject fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  *** the loop, which opens the visits of a run, does not run here: the run an event starts has none
+  eq visitOpens(Run.two, Station.first, SOUP) = SOUP .
+
+  *** the run begun by hand is past its agent visit, which reported with no cost; one run is left to be started
+  op raised : Line -> Soup .
+  eq raised(LINE:Line) = run(Run.one, LINE:Line, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded) idleRun(Run.two)
+    startsOnCostMissing(Line.sample) startsOnCostMissing(Line.watcher) .
+  eq start("raised by the sample line") = raised(Line.sample) .
+  eq start("raised by the watcher line") = raised(Line.watcher) .
+endm
