@@ -42,7 +42,7 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 - A dead event stays visible with the time it died and its last error, and nothing brings it back: the floor has no route and no method that retries a dead event.
 - A claim that is more than 5 minutes old can be claimed again, which is how an event survives a crash of the loop.
 - An event that has no handler and that no assembly line starts on is acked, and nothing counts it or tells it from any other acked event.
-- `POST /events/{id}/fail` and `POST /events/{id}/ack` change only an event that is not yet acked, dead or dropped, so a dead event keeps its last error and the time it died.
+- `POST /events/{id}/fail` and `POST /events/{id}/ack` change only an event that is not yet acked, dead or dropped, so a dead event keeps its last error and the time it died. ([validated by keeps an event $state at 11:00 as it was when a call naming no worker $does it at 12:00](../../packages/store/src/events-settled.test.ts#L20), [validated by answers 204 to $settled of an event dead since 23:00 and leaves it as it was](../../apps/api/src/routes/events-settled.test.ts#L22))
 - A pass of the loop drains the queue in at most 50 batches of 20 events, then sweeps when a sweep is due and reaps when a reap is due, so a queue that never empties cannot hold the sweep back.
 - The loop handles the events of a batch one after the other, in the order of their ids.
 - An instance that loses the lease during a pass finishes that pass, and only its next pass does no work.
