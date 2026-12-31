@@ -2,6 +2,7 @@
 *** @spec line-check spec.md#What+the+check,When+a+visit,The+promise
 mod LINE-CHECK-WALKS is
   including FAN-OUT-JOIN .
+  including PLACEHOLDERS-FLOOR-NEEDS .
 
   *** the shapes, each a line the check accepts: a cycle of two markers; a fan-out whose body has a retry edge onto
   *** itself; one whose join has an edge back to the body; one whose body is the entry; a line with a station at
@@ -16,7 +17,6 @@ mod LINE-CHECK-WALKS is
   *** and the stations that require previous_error and previous_failures
   ops Station.checkMark Station.checkSource Station.checkBody Station.checkJoin Station.checkMaker Station.checkUser
     Station.checkBuilder Station.checkAtExit Station.checkWantsError Station.checkWantsFailures : -> Station [ctor] .
-  ops ItemName.previousError ItemName.previousFailures : -> ItemName [ctor] .
 
   *** bookkeeping: a start of a run of a line that may still come
   op lineStartLeft : Run Line -> Fact [ctor] .
@@ -139,11 +139,6 @@ mod LINE-CHECK-WALKS is
     if walkWaits(RUN, SOUP) then SOUP else visitOpens(RUN, lineAnswersFor(lineOf(RUN, SOUP), STATION), SOUP) fi
     if lineStartShared(lineOf(RUN, SOUP), STATION) .
 
-  *** @stmt O1 @81861ea1 a required need named previous_error or previous_failures is judged missing at open
-  ceq lacksNeed(RUN, STATION, SOUP) = true
-    if needsItem(STATION, ItemName.previousError) /\ not bagHas(RUN, ItemName.previousError, SOUP) .
-  ceq lacksNeed(RUN, STATION, SOUP) = true
-    if needsItem(STATION, ItemName.previousFailures) /\ not bagHas(RUN, ItemName.previousFailures, SOUP) .
   *** the builder's fresh need is not filled once a person's visit has closed after the draft was produced
   ceq lacksNeed(RUN, Station.checkBuilder, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) = true
     if kindOf(STATION) == StationKind.human /\ visitOver(STANDING) .

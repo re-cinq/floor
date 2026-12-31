@@ -1,0 +1,8 @@
+*** The world a check of a spec that builds on runs walks first: the sample line from its start.
+*** @spec runs spec.md
+mod RUNS-WORLDS is
+  including RUNS .
+
+  *** the whole walk of the sample line by one run, with a start by hand still to come
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) .
+endm

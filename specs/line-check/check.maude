@@ -9,10 +9,12 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../runs/spec.worlds.maude
 load ../fan-out/branches.maude
 load ../fan-out/branches.words.maude
 load ../fan-out/join.maude
 load ../fan-out/join.words.maude
+load ../placeholders/floor-needs.maude
 load needs.maude
 load walks.maude
 load walks.rules.maude
@@ -24,15 +26,14 @@ mod LINE-CHECK-CHECK is
   including LINE-CHECK .
   including FAN-OUT-BRANCHES-WORDS .
   including FAN-OUT-JOIN-WORDS .
+  including RUNS-WORLDS .
   including STORY .
 
   vars SOUP : Soup .
 
   eq checked = "line-check" .
-  *** a run makes 4 visits with no person acting, so that the cycle of markers ends soon
-  eq visitLimit = 4 .
-  *** the walk of the sample line, which the rules of runs need
-  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) .
+  *** a run makes 3 visits with no person acting, so that the cycle of markers ends soon
+  eq visitLimit = 3 .
   *** one world for each shape the check accepts
   eq start("marker-cycle") = lineStartLeft(Run.one, Line.markerCycle) .
   eq start("retried-body") = lineStartLeft(Run.one, Line.retriedBody) .

@@ -1,6 +1,6 @@
 # The check of needs and what the check of a line lets pass
 
-The floor checks an assembly line when it is put, and [assembly-lines](../assembly-lines/spec.md) lists the rules of that check about nodes, edges, stations and cycles, while [fan-out](../fan-out/spec.md) lists the rules about a fan-out. This spec says what the check requires of the needs of a node, which needs it leaves alone, which shapes of a line it accepts though the walk cannot run them, and what a person who puts a line may rely on once the check has accepted it. The website's page [pipeline file](../../website/src/content/docs/specs/pipeline-file.md) describes the check for whoever writes a line. How a run walks its line is in [runs](../runs/spec.md).
+The floor checks an assembly line when it is put, and [assembly-lines](../assembly-lines/spec.md) lists the rules of that check about nodes, edges, stations and cycles, while [fan-out](../fan-out/spec.md) lists the rules about a fan-out. This spec says what the check requires of the needs of a node, which needs it leaves alone, which shapes of a line it accepts though the walk cannot run them, and what a person who puts a line may rely on once the check has accepted it. The website's page [pipeline file](../../website/src/content/docs/specs/pipeline-file.md) describes the check for whoever writes a line. How a run walks its line is in [runs](../runs/spec.md). That a required need named `previous_error` or `previous_failures` refuses its visit when it opens is in [placeholders](../placeholders/spec.md).
 
 ## Needs
 
@@ -24,7 +24,6 @@ The floor checks an assembly line when it is put, and [assembly-lines](../assemb
 
 ## When a visit opens
 
-- A required need named `previous_error` or `previous_failures` is judged missing when its visit opens, because the floor adds what failed before only after it has judged the needs.
 - A required need named `item` at a node that is not opened as a branch of a fan-out is judged missing when its visit opens, unless the bag itself holds an `item`.
 - A visit that the floor opened in the place of another node ends its run as `error` when it reports, because the walk expects the other node.
 

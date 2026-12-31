@@ -2,6 +2,7 @@
 *** @spec health spec.md#The+health+routes,The+version
 mod HEALTH-ROUTES is
   including FLOOR-WORDS .
+  including FLOOR-ACCESS .
   protecting SERVICE .
 
   sorts HealthReplica HealthStanding .
@@ -57,10 +58,10 @@ mod HEALTH-ROUTES is
   op healthOpenSaid : -> Sayings .
   eq healthOpenSaid =
     answers("health:H1", "GET /healthz", "answers", "while the process is up") ;;
-    answersTo("health:H4", "nobody", "GET /healthz", "access", "open") ;;
-    answersTo("health:H4", "nobody", "GET /readyz", "access", "open") ;;
-    answersTo("health:H4", "nobody", "GET /version", "access", "open") ;;
-    answersTo("health:H4", "nobody", "GET /metrics", "access", "open") .
+    answers("health:H4", "GET /healthz", "access", accessNamed(Access.open)) ;;
+    answers("health:H4", "GET /readyz", "access", accessNamed(Access.open)) ;;
+    answers("health:H4", "GET /version", "access", accessNamed(Access.open)) ;;
+    answers("health:H4", "GET /metrics", "access", accessNamed(Access.open)) .
 
   *** what asking GET /readyz of a replica leaves: the answer is whether the database is reached, whatever the
   *** request pool holds
@@ -85,15 +86,12 @@ mod HEALTH-ROUTES is
 
   *** @stmt V1 @db48e8b3 GET /version answers the build of the instance that answers
   *** @stmt V4 @ff5f6f53 GET /version answers dev as the build of an instance that was given none
-  *** @stmt V5 @3a68bb4f GET /version lists the live clusters only, a paused one that is live included
   *** @stmt V6 @b9d39418 GET /version asks the database for the live clusters, so it fails without the database
   *** @stmt V3 @f952ca68 GET /version answers a live cluster's subsystem and models, null for one its agent cannot read
   op healthVersionSaid : Soup -> Sayings .
   eq healthVersionSaid(SOUP) = healthSchemaSaid(SOUP) ;;
     answers("health:V1", "GET /version", "sha", "the build of the instance that answers") ;;
     answers("health:V4", "GET /version", "sha of an instance that was given no build", "dev") ;;
-    answers("health:V5", "GET /version", "clusters",
-      "the clusters whose agent was seen within the last five minutes, a paused one included") ;;
     answers("health:V6", "GET /version", "when the database cannot be reached", "fails") ;;
     answers("health:V3", "GET /version", "subsystem of a live cluster",
       "the agent subsystem the cluster runs, or null when its agent cannot read it") ;;

@@ -1,6 +1,6 @@
 # Starting a run
 
-A start is what begins an assembly run. This spec says through which doors a start comes, what is checked before anything is written, which repo and which version of the assembly line the run gets, and where on the line it begins. The join of a start with an open run on the same subject is in [runs](../runs/spec.md). The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, and [api_sketch](../../docs/api_sketch.md) describes the route.
+A start is what begins an assembly run. This spec says through which doors a start comes, what is checked before anything is written, which repo and which version of the assembly line the run gets, and where on the line it begins. The join of a start with an open run on the same subject is in [runs](../runs/spec.md), and which version a start that names no `lineHash` runs is in [assembly-lines](../assembly-lines/spec.md). The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, and [api_sketch](../../docs/api_sketch.md) describes the route.
 
 ## The two doors
 
@@ -39,7 +39,7 @@ A start is what begins an assembly run. This spec says through which doors a sta
 
 ## The pinned version
 
-- A start that names a `lineHash` runs that version of the assembly line, and a start that names none runs the own version of its repository when the repository has one that is not archived, and the latest floor-wide version otherwise.
+- A start that names a `lineHash` runs that version of the assembly line.
 - A start whose `lineHash` is not a version of the assembly line is refused, and the start route answers 400.
 
 ## A start by a visit

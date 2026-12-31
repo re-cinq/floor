@@ -5,9 +5,9 @@ This folder holds Floor's specs and a model of each one. A spec is prose, in `sp
 ## What is here
 
 - `vocabulary/` holds the words every spec shares, and `subjects.json`, the register that spells each route once. Its files are listed under "The vocabulary" below.
-- `runs/` says how an assembly run starts, walks its line, opens its visits, settles and is reopened. The other specs build on it. Its model is split by the sections of the spec: `walking.maude` with `walking.statements.maude` and `walking.words.maude`, then `visits.maude`, `settling.maude`, `starting.maude` and `reopening.maude`, and `spec.maude` is the module `RUNS` that includes them all.
+- `runs/` says how an assembly run starts, walks its line, opens its visits, settles and is reopened, and what the route that cancels a run answers. The other specs build on it. Its model is split by the sections of the spec: `walking.maude` with `walking.statements.maude` and `walking.words.maude`, then `visits.maude`, `settling.maude`, `starting.maude` and `reopening.maude`, and `spec.maude` is the module `RUNS` that includes them all. `spec.worlds.maude` holds the module `RUNS-WORLDS` with the start `floor`, the walk of the sample line by one run, which the check of a spec that builds on runs includes and does not write again.
 - `starting/` says what a start checks and what it gives a run: its repo, its entry and the version of its line.
-- `routing/` says which events each happening carries, and how a start from outside and an event that answers for a person move a run.
+- `routing/` says which events each happening carries, how a start from outside and an event that answers for a person move a run, what a stop leaves in the queue and who may claim an abort.
 - `station-contract/` says what a station declares, what a report carries, how the bag fills a need and what is frozen when a visit opens.
 - `dispatch/` says how work is queued by tags, claimed, acked and given up, and how an agent visit's outcome is read.
 - `events/` says who may post which event, how redelivery and dead-lettering work, and how long a run's events are kept.
@@ -21,17 +21,17 @@ This folder holds Floor's specs and a model of each one. A spec is prose, in `sp
 - `human-steps/` says how the visit of a human station waits, how a person or an event that answers for one completes it, and what a start by hand does to it.
 - `agent-pods/` says what the brief of an agent visit holds, how the pod's ending becomes the report, when the fallback model restarts it and which conversation it resumes.
 - `sweep/` says what deadline a visit gets, what the floor does with a visit past it and with an agent that ended without a report, what the hourly pass reaps and which replica runs the loop.
-- `placeholders/` says which placeholders a start template and a prompt may hold, what each is replaced with and what is refused.
+- `placeholders/` says which placeholders a start template and a prompt may hold, what each is replaced with and what is refused, and that a required need named `previous_error` or `previous_failures` refuses its visit. That last part, `floor-needs.maude`, includes runs alone, so another spec can build on it.
 - `distribution/` says how a cluster is created and removed, what its own token reaches, what pausing does, and how an agent definition reaches a cluster as a recipe.
 - `secrets/` says which repository secrets a visit receives, how a key is set and removed, how a value is sealed for a cluster and what the listing shows.
 - `blobs/` says how a blob is stored and read, what an item of the bag carries and how a start seeds the bag.
 - `live/` says what a viewer of a run's live feed receives, how it replays, what closes it and what the list of runs sends.
 - `health/` says what the health, version and metrics routes answer, what a replica does when it starts and what the metrics count.
-- `line-check/` says what the check of a line requires of the needs of a node, which shapes of a line it accepts though the walk cannot run them, and what a person may rely on once the check has accepted a line. It builds on the parts `branches.maude` and `join.maude` of `fan-out/`.
+- `line-check/` says what the check of a line requires of the needs of a node, which shapes of a line it accepts though the walk cannot run them, and what a person may rely on once the check has accepted a line. It builds on the parts `branches.maude` and `join.maude` of `fan-out/` and on the part `floor-needs.maude` of `placeholders/`. What the check requires of needs is stated here and not in `assembly-lines/`.
 - `run-reads/` says which filters the list of runs requires and takes, how it pages, and what the routes of one run and of the visits of a run answer.
 - `records/` says what the route that writes the records of a visit takes and refuses, and what the route that reads them answers.
 - `errors/` says what a refusal carries and what the floor answers for an id that cannot be one.
-- `migrations/` says how the floor remembers a pipeline file that ran and what the three routes of migrations answer.
+- `migrations/` says how the floor remembers a pipeline file that ran, what the three routes of migrations answer and who they answer.
 - `local-floor/` says what an embedded floor listens on and lacks, how the state file of a floor with no database is written and read, and how the local agents run a visit on the same machine.
 - `open-findings.txt` lists the findings the checks report. Each one pairs a statement of what Floor is meant to do with a short story in which the code does otherwise, so each waits for a fix of the code or a decision that the statement is wrong.
 - `all.maude` and `exports.maude` are generated by `npm run specs:index`. Nobody edits them.
@@ -42,7 +42,7 @@ A vocabulary file names things and states nothing. `vocabulary/all.maude` loads 
 
 - `floor.maude` holds the module `FLOOR-WORDS`: lines, runs with their state and outcome, subjects, stations and their kind (`StationKind`, `kindOf`), visits (`stationRun`, and `branchRun` for a branch of a fan-out), how a visit stands, the fact `openedByHand` for a visit a start by hand opened, and the helpers `working`, `settledAs`, `openOn`, `standsAt`, `stationOf` and `runOf`.
 - `starting.maude` holds `FLOOR-STARTING`: the repo of a run (`FloorRepo`, `runRepo`, `repoOfRun`, and the repo `FloorRepo.shop` that several specs walk), the version of its line (`LineVersion`, `runVersion`), and `openOnIn`, which says that an open run holds a subject in a repo.
-- `bag.maude` holds `FLOOR-BAG`: the name of an item (`ItemName`), an item a run was started with (`startItem`), an item the report of a visit produced (`producedItem`), what a station needs and produces (`needsItem`, `producesItem`), and `bagHas`, which says that the bag of a run holds a name.
+- `bag.maude` holds `FLOOR-BAG`: the name of an item (`ItemName`), an item a run was started with (`startItem`), an item the report of a visit produced (`producedItem`), what a station needs and produces (`needsItem`, `producesItem`), `bagHas`, which says that the bag of a run holds a name, and the two names the floor fills itself, `ItemName.previousError` and `ItemName.previousFailures`.
 - `events.maude` holds `FLOOR-EVENTS`: the dispatch of a visit and how it stands (`visitDispatch` with `DispatchStanding.queued`, `.claimed`, `.acked` and `.dead`), the abort of a visit (`visitAbort`), and the internal events about a run (`runEvent` with `RunEvent.started`, `RunEvent.reopened` and `settledEvent(Outcome)`).
 - `records.maude` holds `FLOOR-RECORDS`: a record appended to a visit (`recordOf`) and its kind (`RecordType.log`, `.turn`, `.llmCall`, `.produced`, `.session` and `.fallback`).
 - `definitions.maude` holds `FLOOR-DEFINITIONS`: an agent definition (`AgentDefinition`, `agentOf`), its latest version and a repository's variant of it (`definitionLatest`, `definitionVariant`), and the version a visit recorded (`visitDefinition`).
@@ -51,7 +51,7 @@ A vocabulary file names things and states nothing. `vocabulary/all.maude` loads 
 - `presence.maude` holds `FLOOR-PRESENCE`: a cluster and when its agent was last seen.
 - `schedules.maude` holds `FLOOR-SCHEDULES`: a schedule, and the schedule a run remembers it was started by.
 - `journal.maude` holds `FLOOR-JOURNAL`: an entry of a run's journal under its number (`journalled`, with the sort `JournalEntry` whose entries a spec declares), and `journalHas`, which says that a journal holds an entry under a number.
-- `access.maude` holds `FLOOR-ACCESS`: the kinds of caller (`Caller.service`, `.visit`, `.cluster`, `.gateway` and `.nobody`, read with `callerNamed`) and the ways a route answers one (`Access.open`, `.own`, `.forbidden`, `.unauthenticated` and `.socketClosed`, read with `accessNamed`). A spec states who a route answers under the one property `"access"`, so that the checks compare what two specs say of the same route.
+- `access.maude` holds `FLOOR-ACCESS`: the kinds of caller (`Caller.service`, `.visit`, `.cluster`, `.gateway` and `.nobody`, read with `callerNamed`) and the ways a route answers one (`Access.open`, `.own`, `.forbidden`, `.unauthenticated` and `.socketClosed`, read with `accessNamed`). A spec states who a route answers under the one property `"access"`, so that the checks compare what two specs say of the same route. Its check loads `../security/callers.maude`, includes `SECURITY-CALLERS` and joins into `said` the half of security it speaks of: `securityOpenSaid` for the service token, a gateway token, nobody, the open routes and the sockets, `securityClusterSaid` for a cluster token, or `securityCallersSaid` for both. A spec that speaks of a visit token loads `../security/visit-tokens.maude` as well and joins `securityReachSaid` and `securityClosedSaid`. A route that two specs answer differently for one caller is then reported as a `CONFLICT`.
 - `dispatch.maude` holds `FLOOR-DISPATCH`: the worker that holds a dispatch (`DispatchWorker`, `dispatchClaim`), the Agent resource made for a visit (`agentResource`), what the catalog of a cluster answers for a model (`catalogAnswer`, with `fallbackNamed`), and a station that requires a result (`resultRequired`).
 
 A spec that tells apart a state the vocabulary lacks declares one more constructor of the vocabulary's sort in its own module, as a spec may add a way a dispatch stands to `DispatchStanding`. It never declares a sort, a fact or an operator under a name the vocabulary has.
@@ -77,7 +77,7 @@ load ../runs/reopening.maude
 load ../runs/spec.maude
 ```
 
-The model then writes `including RUNS .`, and its check module joins `floorRunsSaid(SOUP)` into `said(SOUP)`.
+The model then writes `including RUNS .`, and its check module joins `floorRunsSaid(SOUP)` into `said(SOUP)`. A check that needs the walk of the sample line as a start loads `../runs/spec.worlds.maude` after these and includes `RUNS-WORLDS`, which gives it the start `floor`.
 
 ### The effect operators
 

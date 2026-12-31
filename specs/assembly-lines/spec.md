@@ -1,6 +1,6 @@
 # Assembly lines
 
-An assembly line is a definition: it lists nodes, the edges between them, the arguments a run starts with and the events that start one, and it describes work and does none. This spec says how an assembly line is stored as versions named by their content, what a repository's own version of a line is and which version a start then runs, what archiving does, and which lines are refused when they are written. The version a start pins with a `lineHash` is in [starting](../starting/spec.md), and how a run walks its line is in [runs](../runs/spec.md). The design pages [api_sketch](../../docs/api_sketch.md), [assembly_run_storage](../../docs/assembly_run_storage.md) and [decisions](../../docs/decisions.md) hold the details, and the website's pages [assembly line](../../website/src/content/docs/concepts/assembly-line.md) and [pipeline file](../../website/src/content/docs/specs/pipeline-file.md) say the same for whoever writes a line.
+An assembly line is a definition: it lists nodes, the edges between them, the arguments a run starts with and the events that start one, and it describes work and does none. This spec says how an assembly line is stored as versions named by their content, what a repository's own version of a line is and which version a start then runs, what archiving does, and which lines are refused when they are written. What the check of a line requires of the needs of a node, and which shapes it accepts though the walk cannot run them, is in [line-check](../line-check/spec.md). The version a start pins with a `lineHash` is in [starting](../starting/spec.md), and how a run walks its line is in [runs](../runs/spec.md). The design pages [api_sketch](../../docs/api_sketch.md), [assembly_run_storage](../../docs/assembly_run_storage.md) and [decisions](../../docs/decisions.md) hold the details, and the website's pages [assembly line](../../website/src/content/docs/concepts/assembly-line.md) and [pipeline file](../../website/src/content/docs/specs/pipeline-file.md) say the same for whoever writes a line.
 
 ## Versions
 
@@ -19,7 +19,7 @@ An assembly line is a definition: it lists nodes, the edges between them, the ar
 - `PUT /assembly-lines/{id}/repos/{repo}` stores a version of the assembly line for that repository alone, and it leaves the floor-wide versions as they were.
 - A repository's own version is refused with 409 when the assembly line has no floor-wide version that is not archived, and with 400 when its body is not a valid assembly line or the repository's name holds an `@`.
 - The routes of a repository's own version read the repository's name with its case folded.
-- A start that names no `lineHash` runs the repository's own version when the repository of the start has one that is not archived, and the floor-wide version otherwise.
+- A start that names no `lineHash` runs the repository's own version when the repository of the start has one that is not archived, and the latest floor-wide version otherwise.
 - The events that start an assembly line are read from the floor-wide line alone, so a repository's own version changes what runs and never what starts it.
 - The `lineHash` of a start may name a version of the floor-wide line or of the own version of the start's repository.
 - `GET /assembly-lines/{id}/repos/{repo}` answers the repository's latest version, or 404 when the repository has none, and `GET /assembly-lines/{id}/repos/{repo}/versions` answers the repository's versions, newest first.
@@ -46,11 +46,4 @@ An assembly line is a definition: it lists nodes, the edges between them, the ar
 - A cycle must contain an edge with `iteration_max` or `unattended_max`, a `human` station or a station pinned as `name@hash`.
 - Every key of `start.args` must be a declared argument, and at most one argument may be marked as the subject.
 - Inside a line the floor drops a key it does not know and says nothing, and it does not check the `on` of an edge against the outcomes of the station.
-- A required need of a node must be an argument, a file of the line, or an item that a station produces on every path from the entry, or from a node that sets `start`, into that node.
-- A need of kind `git` must be an argument of kind `git`.
-- A required need of a node that sets `start` must be an argument or a file of the line.
-- The check of the needs follows the `bind` of the node, and it skips a need that is optional, a need with `collect`, a need whose name in the bag is `previous_error`, `previous_failures` or `item`, and every node whose station is pinned as `name@hash`.
-- The check of the needs counts a station as producing every item it declares whatever outcome it reports, and it does not know when a person acts, so a required `fresh` need that nothing produces after a human node passes the check and is refused when its visit opens.
-- A line may hold two edges that leave one node on the same outcome, and the walk always takes the one listed first.
-- A line may name a station on its exit or on its fail node, and that station never runs, because the walk opens no visit there.
 - A line must hold `args`, its `start` must hold `args` when it has a `start`, each `iteration_max` and `unattended_max` must be a whole number above 0, and a line may leave out `fail`.

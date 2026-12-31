@@ -39,9 +39,6 @@ mod EVENTS-LOOP is
   eq holds("events:L1", leaseHeld(INSTANCE) leaseHeld(OTHER) SOUP) = false .
   eq holds("events:L1", SOUP) = true [owise] .
 
-  *** @stmt L14 @d5264ae3 a floor that is stopping gives the lease up, so another instance takes the loop over
-  rl [events-floor-stops-and-gives-lease-up] : { leaseHeld(INSTANCE) SOUP } => { SOUP } .
-
   *** @stmt L15 @be50c6e0 an instance that loses the connection its lease is held on has lost the lease
   rl [events-lease-is-lost] : { leaseHeld(INSTANCE) SOUP } => { SOUP } .
 

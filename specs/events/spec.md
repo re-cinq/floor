@@ -47,7 +47,6 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 - The loop handles the events of a batch one after the other, in the order of their ids.
 - An instance that loses the lease during a pass finishes that pass, and only its next pass does no work.
 - A pass that throws is tried again at the next poll, which comes 500 ms later by default.
-- A floor that is stopping waits for the pass in flight and then gives the lease up, so another instance takes the loop over at its next pass.
 - An instance that loses the database connection its lease is held on has lost the lease, and it runs no pass until it takes the lease again.
 - A `station_run.reported` for a visit that already holds a different report is a refusal of the store, and the event is dead with `visit "<id>" already has a different report`.
 - An event that starts several assembly lines gives each its turn: a line that refuses does not stop the others, and the event is then dead with every refusal in its last error.

@@ -9,6 +9,7 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../security/callers.maude
 load clusters.maude
 load claims.maude
 load concurrency.maude
@@ -18,6 +19,7 @@ load spec.maude
 mod PRESENCE-CHECK is
   including PRESENCE .
   including STORY .
+  including SECURITY-CALLERS .
 
   vars SOUP : Soup .
 
@@ -28,5 +30,5 @@ mod PRESENCE-CHECK is
   eq start("paused cluster") = now(0) cluster(Cluster.satellite, seenAt(0)) clusterPaused(Cluster.satellite)
     cluster(Cluster.internal, seenAt(0)) .
   eq start("floor") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one) startRedeliveryLeft lateReportLeft .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; presenceSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityOpenSaid ;; presenceSaid(SOUP) .
 endm

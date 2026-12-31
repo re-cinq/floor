@@ -59,4 +59,3 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 - A run that starts is announced and gets no journal entry.
 - A run from before the journal has none, and it stays readable by `GET /station-runs` and `GET /station-runs/{id}/records`.
 - A record of a visit that nobody opened is kept and gets no journal entry.
-- An entry of the journal shows its visit and its run as they are when the journal is read, except the entry of a visit's opening, which shows the visit with no report and no worker.

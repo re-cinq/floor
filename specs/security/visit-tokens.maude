@@ -52,12 +52,12 @@ mod SECURITY-VISIT-TOKENS is
   eq afterDeadline(VISIT, SOUP) = SOUP [owise] .
 
   *** @stmt V2 @ab7ad903 a visit token reaches eleven routes
-  op securityReachSaid : -> Sayings .
+  op securityReachSaid : -> Sayings [memo] .
   eq securityReachSaid = reachesEach("security:V2", Caller.visit, visitOwnRoutes & "POST /events", Access.own) ;;
     reachesEach("security:V2", Caller.visit, visitOpenRoutes, Access.open) .
 
   *** @stmt V3 @c11383c7 every other guarded route answers a visit token 403
-  op securityClosedSaid : -> Sayings .
+  op securityClosedSaid : -> Sayings [memo] .
   eq securityClosedSaid = reachesEach("security:V3", Caller.visit,
     clusterOwnRoutes & "GET /agent-definitions/{id}/recipes" & serviceRoutes, Access.forbidden) .
 

@@ -1,6 +1,6 @@
 # Distribution
 
-A floor serves several clusters, and each cluster runs a cluster agent that pulls what it needs from the floor. This spec says how a cluster is created and removed, what a cluster token is and what it reaches, what pausing a cluster does, what a recipe is, and how a new version of an agent definition reaches the clusters. The page [HTTP API](../../website/src/content/docs/reference/http-api.md) lists the routes, the page [Install on a cluster](../../website/src/content/docs/reference/install.md) says how a cluster joins, and the design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, under "Distribution and presence". When a cluster is live and what registering sets are in [presence](../presence/spec.md), what the other kinds of caller are answered is in [security](../security/spec.md), how a dispatch is claimed is in [dispatch](../dispatch/spec.md), and how an agent definition is versioned is in [definitions](../definitions/spec.md).
+A floor serves several clusters, and each cluster runs a cluster agent that pulls what it needs from the floor. This spec says how a cluster is created and removed, what a cluster token is and what it reaches, what pausing a cluster does, what a recipe is, and how a new version of an agent definition reaches the clusters. The page [HTTP API](../../website/src/content/docs/reference/http-api.md) lists the routes, the page [Install on a cluster](../../website/src/content/docs/reference/install.md) says how a cluster joins, and the design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, under "Distribution and presence". When a cluster is live and what registering sets are in [presence](../presence/spec.md), what the other kinds of caller are answered is in [security](../security/spec.md), how a dispatch is claimed, and what a claim, an ack and a fail made with a cluster token are cut to, is in [dispatch](../dispatch/spec.md), what the cluster agent does with an Agent a day old is in [sweep](../sweep/spec.md), and how an agent definition is versioned is in [definitions](../definitions/spec.md).
 
 ## Clusters
 
@@ -23,14 +23,12 @@ A floor serves several clusters, and each cluster runs a cluster agent that pull
 ## Cluster tokens
 
 - A cluster token is the token of one cluster, and it reaches only the nine routes the cluster agent calls: `PUT /clusters/{id}`, `GET /agent-definitions/{id}/recipes`, the three repository secret routes, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail`.
-- `PUT /clusters/{id}/repository-secrets`, `GET /clusters/{id}/repository-secret-changes` and `POST /clusters/{id}/repository-secret-changes/{changeId}/settled` take a cluster's own token for its own id, beside the service token.
 - `POST /clusters/{id}/token` mints a new token for the cluster and answers it once, and it takes no body or a body with `revokePrevious` alone.
 - The token that is in use when a new one is minted keeps working until the new token is first used, and when a second token is minted before the first new one was used, that first new token stops working at once and the token in use keeps working.
 - `POST /clusters/{id}/token` with `revokePrevious: true` stops the old token at once.
 - A cluster on the service token gets its first token of its own from `POST /clusters/{id}/token`, and that token is limited to the tags the cluster holds.
 - `POST /clusters/{id}/token` answers 404 for an id the floor does not know.
 - A cluster token posts only `agent_definition.reported` to `POST /events`, and only with its own cluster id in the payload, and any other post is answered 403.
-- A claim made with a cluster token is cut to the tags of its cluster and `cluster:<id>`, a tag beyond those is dropped without a refusal, and the token acks or fails only an event its own cluster claimed.
 - `GET /agent-definitions/{id}/recipes` answers any cluster token for any agent definition, whatever the tags of its cluster.
 - A cluster agent on its own token dispatches a visit it claimed: it reads the brief of the visit and launches its pod.
 
@@ -50,7 +48,6 @@ A floor serves several clusters, and each cluster runs a cluster agent that pull
 - `GET /agent-definitions/{id}/recipes` answers the id, the hash and the body of the definition's latest version, the floor's base URL, and one recipe for the base settings and one for each repository variant, each with the settings a visit gets and its model secret key, and it answers 404 for an id the floor does not know.
 - A recipe that already exists under the name is taken as the one the visit runs, and it is not compared or rewritten.
 - A cluster agent sweeps when it starts and every ten minutes after, after the dispatches of the tick and never beside one, and the sweep touches only what carries the floor's recipe label or is named `floor-<uuid>`.
-- The sweep removes the Agent of a visit that is finished and was created a day or more ago, because its abort was lost.
 - A recipe that the cluster agent pushes for an `agent_definition.changed` event carries the agent definition's id as a label and the version, the variant and the whole body as annotations, and a recipe that a visit made first is marked in place.
 - A recipe that was pushed before any visit names, for an MCP server that asks for a gateway token, a Secret key that nothing writes, so a pod started from it by hand does not start.
 

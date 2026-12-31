@@ -70,11 +70,8 @@ mod HUMAN-STEPS-EVENTS is
     if humanReports(lineOf(runOf(CALL), SOUP), stationOf(CALL), EVENT, DECISION) =/= humanOutcome(STANDING) .
   eq holds("human-steps:R1", SOUP) = true [owise] .
 
-  *** @stmt R2 @66bb071e a report from an event needs a visit open at the node, and with none nothing happens
+  *** with no visit open at the node the event changes nothing, as routing:A4 states
   eq humanEventAnswers(RUN, EVENT, DECISION, SOUP) = SOUP [owise] .
-  eq scenario("human-steps:R2") = humanEventAnswers(Run.one, HumanEvent.productDecided, HumanDecision.approved,
-    humanAtSignoff(visit(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded))) ==
-    humanAtSignoff(visit(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded)) .
 
   *** @stmt R3 @0de17929 a node answers to the events of its own reports, not to those another node of the station names
   ceq holds("human-steps:R3", humanReportByEvent(CALL, EVENT, DECISION) SOUP) = false

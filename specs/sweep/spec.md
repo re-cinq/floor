@@ -29,7 +29,7 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - The failed end says `the agent ended (<phase>) and its report never arrived`, with the failure reason and the exit code when the Agent gives them.
 - The cluster agent tells the floor of an ended Agent once while the Agent stays listed, and it tells again only a visit the floor could not be reached for.
 - The cluster agent remembers what it told only in its process, so after a restart it posts once more for every finished Agent still listed, and the floor answers 409 for those that have reported.
-- `POST /station-runs/{id}/sink` answers 409 for a uuid that names no visit, and 204 for a visit whose report is still in the queue.
+- `POST /station-runs/{id}/sink` answers 204 for a visit whose report is still in the queue.
 - A cluster agent removes the Agent of a visit that is finished and was created a day or more ago, since the abort that would have removed it was lost.
 
 ## Reaping
@@ -50,4 +50,4 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - `GET /metrics` gives `floor_loop_holds_lease` as 1 on the replica that runs the loop and as 0 on any other.
 - `GET /metrics` gives `floor_visits_overdue` as the number of open visits past their deadline.
 - The loop sweeps every 30 seconds by default, and a sweep or a reap that fails is not tried again before the next one is due.
-- A replica that is told to stop waits for the pass in flight and then gives up the lease, so another replica takes over at once.
+- A replica that is told to stop waits for the pass in flight and then gives up the lease, so another replica takes the loop over at its next pass.

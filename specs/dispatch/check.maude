@@ -9,7 +9,9 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../runs/spec.worlds.maude
 load ../routing/events.maude
+load ../security/callers.maude
 load queue.maude
 load claiming.maude
 load workers.maude
@@ -26,7 +28,9 @@ load spec.maude
 
 mod DISPATCH-CHECK is
   including DISPATCH .
+  including RUNS-WORLDS .
   including STORY .
+  including SECURITY-CALLERS .
 
   vars RUN : Run .
   vars SOUP : Soup .
@@ -45,8 +49,6 @@ mod DISPATCH-CHECK is
 
   eq checked = "dispatch" .
   eq launchAttemptLimit = 2 .
-  *** the whole walk and a start by hand, with no worker: what the store does by itself
-  eq start("walk") = idleRun(Run.one) reopenLeft(Run.one) .
   *** one cluster agent and the last visit of the agent station, which requires a result
   eq start("strict") = secondVisit(Run.one) resultRequired(Station.first)
     dispatchWorker(DispatchWorker.clusterAgent) .
@@ -81,5 +83,5 @@ mod DISPATCH-CHECK is
     catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.notListed)
     catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.notListed)
     catalogAnswer(Cluster.satellite, AgentModel.fallback, CatalogAnswer.listed) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; dispatchWholeSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityClusterSaid ;; dispatchWholeSaid(SOUP) .
 endm

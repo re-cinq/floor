@@ -37,9 +37,6 @@ mod PRESENCE-CONCURRENCY is
       visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)) ==
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded) .
 
-  *** @skip @ecb119d3 the model takes each report in one step and the shared words have no branches, so no two
-  *** reports are ever taken together
-
   *** @stmt C5 @16303a8a the entries of a run's journal are numbered one after the other, no number skipped
   op presenceJournalLength : Run Soup -> Nat .
   eq presenceJournalLength(RUN, journalled(RUN, NUMBER, ENTRY) SOUP) =

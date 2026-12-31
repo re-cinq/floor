@@ -61,12 +61,11 @@ mod SWEEP-PODS is
   eq holds("sweep:P4", SOUP) = true [owise] .
 
   *** @stmt P6 @48dfefa4 the failed end says that the agent ended and its report never arrived
-  *** @stmt P9 @fe4f2e4a the sink answers 409 for a uuid that names no visit, 204 for a visit whose report is queued
+  *** @stmt P9 @eabbab88 the sink answers 204 for a visit whose report is still in the queue
   op sweepSinkSaid : -> Sayings .
   eq sweepSinkSaid = answers("sweep:P4", "POST /station-runs/{id}/sink", "status for a visit that reported", "409") ;;
     answers("sweep:P6", "POST /station-runs/{id}/sink", "error of the failed end a cluster agent posts",
       "the agent ended (<phase>) and its report never arrived") ;;
-    answers("sweep:P9", "POST /station-runs/{id}/sink", "status for a uuid that names no visit", "409") ;;
     answers("sweep:P9", "POST /station-runs/{id}/sink", "status for a visit whose report is still in the queue",
       "204") .
 

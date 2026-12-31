@@ -56,7 +56,7 @@ mod ASSEMBLY-LINES-REPOSITORIES is
     answers("assembly-lines:R2", "PUT /assembly-lines/{id}/repos/{repo}",
       "status when the name of the repository holds an @", "400") .
 
-  *** @stmt R4 @b74ed5d6 a start with no lineHash runs the repository's own version when it has one not archived
+  *** @stmt R4 @c3fae06f a start with no lineHash runs the repository's own version when it has one not archived
   ceq versionUnpinned(startFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
     if not has(lineArchived(ownOf(REPO)), SOUP) .
   ceq versionUnpinned(eventFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION

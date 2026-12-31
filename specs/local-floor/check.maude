@@ -9,18 +9,18 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../runs/spec.worlds.maude
 load spec.maude
 load spec.words.maude
 
 mod LOCAL-FLOOR-CHECK is
   including LOCAL-FLOOR-WORDS .
+  including RUNS-WORLDS .
   including STORY .
 
   vars SOUP : Soup .
 
   eq checked = "local-floor" .
-  *** the walk of the sample line, which the rules of runs need
-  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) .
   *** a saved state in which a run stands at its first station, an agent's, with no report
   eq start("saved") = localSavedState run(Run.two, Line.sample, RunState.open) unattendedVisits(Run.two, 1)
     visit(stationRun(Run.two, Station.first, 1), VisitState.open) .

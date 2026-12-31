@@ -9,7 +9,6 @@ mod LOCAL-FLOOR-WORDS is
 
   *** @stmt A1 @977687d2 the local agents register as the cluster local, and claim kind:agent and cluster:<id>
   *** @stmt A2 @5b355adb the tool is claude by default, gemini for a gemini model, codex for a codex or gpt, o1, o3, o4
-  *** @stmt A3 @4eef5541 a visit whose model has no local command cannot be launched, and its dispatch is failed back
   *** @stmt A4 @d2160187 a local visit runs in <root>/<visit id>, with file needs downloaded and git needs linked
   *** @stmt A6 @cd2e335e each JSON line of standard output is posted in order, and the rest is dropped
   *** @stmt A10 @bdb94da1 a local visit gets no secrets, MCP servers, environment, fallback model or conversation
@@ -21,8 +20,6 @@ mod LOCAL-FLOOR-WORDS is
     says("local-floor:A2", "the local agents", "tool by default", "claude") ;;
     says("local-floor:A2", "the local agents", "tool for a model whose name holds gemini", "gemini") ;;
     says("local-floor:A2", "the local agents", "tool for a model named codex, gpt, o1, o3 or o4", "codex") ;;
-    says("local-floor:A3", "the local agents", "a visit whose model is of opencode or exec",
-      "its dispatch is failed back") ;;
     says("local-floor:A4", "a local visit", "folder", "<root>/<visit id>") ;;
     says("local-floor:A4", "a local visit", "a file need", "downloaded") ;;
     says("local-floor:A4", "a local visit", "a git need", "a link to the configured checkout, never a clone") ;;
@@ -42,7 +39,6 @@ mod LOCAL-FLOOR-WORDS is
   eq localPhaseText(LocalPhase.running) = "has its tool running" .
   eq localPhaseText(LocalPhase.endedWell) = "had its tool exit with 0" .
   eq localPhaseText(LocalPhase.endedBadly) = "had its tool exit with another code than 0" .
-  eq localPhaseText(LocalPhase.stopped) = "had its tool ended because the agents were told to stop" .
   op localReportText : LocalReport -> String .
   eq localReportText(LocalReport.initFailed) = "its init failed" .
   eq localReportText(LocalReport.succeeded) = "its agent succeeded" .
@@ -62,10 +58,8 @@ mod LOCAL-FLOOR-WORDS is
   eq act('local-floor-end-is-posted) = "The end of the local visit is posted." .
   eq act('local-floor-end-is-lost) = "The post of the end fails." .
   eq act('local-floor-ended-check-fails-visit) = "The check of ended agents fails the visit." .
-  eq act('local-floor-agents-are-stopped) = "The local agents are told to stop." .
   eq claim("local-floor:S4") = "a start from a saved state reports failed the agent visit it found unreported." .
   eq claim("local-floor:A5") = "no tool is started for a local visit whose init failed." .
   eq claim("local-floor:A7") = "the end of a local visit is posted as succeeded only for exit code 0." .
   eq claim("local-floor:A8") = "a local visit whose end was lost is failed by the check of ended agents." .
-  eq claim("local-floor:A9") = "nothing more is posted for a local visit whose tool the stop ended." .
 endm

@@ -1,6 +1,6 @@
 # Health
 
-The floor says of itself whether it is up, what it runs and how much work it holds. This spec says what the health routes, the version route and the metrics route answer and who may call them, what a replica does with its database schema when it starts and what it refuses to start on, what the metrics count, how old the numbers of a scrape can be, and how the floor remembers the pipeline files that ran. The [API sketch](../../docs/api_sketch.md) lists the routes, [decisions](../../docs/decisions.md) records why, and the website's pages [HTTP API](../../website/src/content/docs/reference/http-api.md) and [metrics](../../website/src/content/docs/reference/metrics.md) say the same for whoever runs a floor. Which replica runs the loop, and what the routes say about it, is in [sweep](../sweep/spec.md), the clusters that `GET /version` lists are in [presence](../presence/spec.md), and what every other route answers each kind of caller is in [security](../security/spec.md).
+The floor says of itself whether it is up, what it runs and how much work it holds. This spec says what the health routes, the version route and the metrics route answer and who may call them, what a replica does with its database schema when it starts and what it refuses to start on, what the metrics count and how old the numbers of a scrape can be. The [API sketch](../../docs/api_sketch.md) lists the routes, [decisions](../../docs/decisions.md) records why, and the website's pages [HTTP API](../../website/src/content/docs/reference/http-api.md) and [metrics](../../website/src/content/docs/reference/metrics.md) say the same for whoever runs a floor. Which replica runs the loop, and what the routes say about it, is in [sweep](../sweep/spec.md), the clusters that `GET /version` lists are in [presence](../presence/spec.md), how the floor remembers the pipeline files that ran is in [migrations](../migrations/spec.md), and what every other route answers each kind of caller is in [security](../security/spec.md).
 
 ## The health routes
 
@@ -16,7 +16,6 @@ The floor says of itself whether it is up, what it runs and how much work it hol
 - `GET /version` answers `dev` as the build of an instance that was given none.
 - `GET /version` answers the schema version, which is the number of migration files the build ships and not what the database holds.
 - For a live cluster, `GET /version` answers the agent subsystem the cluster runs and the models the cluster can run, and it answers null for either one that the cluster agent cannot read.
-- `GET /version` lists the live clusters only, where a cluster is live when its agent was seen within the last five minutes, and a paused cluster that is live is still listed.
 - `GET /version` asks the database for the live clusters, so it fails when the database cannot be reached, unlike `GET /healthz`.
 
 ## Starting
@@ -62,12 +61,3 @@ The floor says of itself whether it is up, what it runs and how much work it hol
 - `floor_metrics_age_seconds` says how many seconds old the numbers are at the scrape.
 - Scrapes that arrive while a read is running share that one read and start none of their own.
 - Every number of a scrape comes from the numbers the replica keeps, except `floor_metrics_age_seconds` and `floor_loop_holds_lease`, which are worked out at the scrape.
-
-## Pipeline migrations
-
-- `PUT /migrations/{name}` with the sha256 of a pipeline file remembers that the file ran, and answers 201.
-- `PUT /migrations/{name}` with the sha256 the name already ran as changes nothing and answers 201 again.
-- `PUT /migrations/{name}` with another sha256 than the name ran as is refused with 409, and the answer names the sha256 it ran as.
-- A sha256 that is not 64 lowercase hex characters is refused with 400.
-- `GET /migrations` lists every file that ran, and `GET /migrations/{name}` answers the sha256 it ran as, or 404 for a name that has not run.
-- Only the service token may use the routes of migrations.

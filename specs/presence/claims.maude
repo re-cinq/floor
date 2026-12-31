@@ -35,7 +35,8 @@ mod PRESENCE-CLAIMS is
     answersTo("presence:K2", callerNamed(Caller.service), "GET /workers", "claimedBy of kind:agent", called(CLUSTER)) .
   eq workersSaid(SOUP) = workersOrderSaid [owise] .
   op workersOrderSaid : -> Sayings .
-  eq workersOrderSaid = answers("presence:K2", "GET /workers", "order", "by tag") .
+  eq workersOrderSaid = answers("presence:K2", "GET /workers", "order", "by tag") ;;
+    answersTo("presence:K2", callerNamed(Caller.service), "GET /workers", "access", accessNamed(Access.open)) .
 
   *** @stmt K3 @7a784eca a cluster claim is recorded under cluster:<id>, another under x-worker-id or its address
   op claimNameSaid : -> Sayings .

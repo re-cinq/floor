@@ -7,9 +7,9 @@ mod LOCAL-FLOOR is
   sorts LocalPhase LocalReport .
 
   *** where a local visit stands: claimed, its init failed, its tool is running, its tool ended with exit code 0
-  *** or with another, or the agents were told to stop while its tool ran
-  ops LocalPhase.claimed LocalPhase.initFailed LocalPhase.running LocalPhase.endedWell LocalPhase.endedBadly
-    LocalPhase.stopped : -> LocalPhase [ctor] .
+  *** or with another
+  ops LocalPhase.claimed LocalPhase.initFailed LocalPhase.running LocalPhase.endedWell LocalPhase.endedBadly :
+    -> LocalPhase [ctor] .
   *** what the floor was told of a local visit: that its init failed, that it succeeded or failed, or that its
   *** agent ended and its report never arrived
   ops LocalReport.initFailed LocalReport.succeeded LocalReport.failed LocalReport.neverArrived : -> LocalReport [ctor] .
@@ -89,10 +89,4 @@ mod LOCAL-FLOOR is
     { localEndLost localTold(LocalReport.neverArrived) SOUP } if not localHeard(SOUP) .
   ceq holds("local-floor:A8", localEndLost localTold(REPORT) SOUP) = false if REPORT =/= LocalReport.neverArrived .
   eq holds("local-floor:A8", SOUP) = true [owise] .
-
-  *** @stmt A9 @74722592 agents told to stop end every tool in flight and post nothing more for those visits
-  rl [local-floor-agents-are-stopped] : { localVisit(LocalPhase.running) SOUP } =>
-    { localVisit(LocalPhase.stopped) SOUP } .
-  eq holds("local-floor:A9", localVisit(LocalPhase.stopped) localTold(REPORT) SOUP) = false .
-  eq holds("local-floor:A9", SOUP) = true [owise] .
 endm

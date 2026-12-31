@@ -34,9 +34,6 @@ mod LINE-CHECK-WALKS-STATEMENTS is
     not lineStartShared(lineOf(RUN, SOUP), STATION) .
   eq holds("line-check:A6", SOUP) = true [owise] .
 
-  eq holds("line-check:O1", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) =
-    not (needsItem(STATION, ItemName.previousError) or needsItem(STATION, ItemName.previousFailures)) .
-  eq holds("line-check:O1", SOUP) = true [owise] .
   *** @stmt O2 @05a43135 a required need named item at a node that is no branch of a fan-out is judged missing at open
   eq holds("line-check:O2", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) =
     not needsItem(STATION, ItemName.item) or bagHas(RUN, ItemName.item, SOUP) .

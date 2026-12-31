@@ -109,15 +109,10 @@ mod COSTS-JOURNAL is
   eq holds("costs:J7", runBeforeJournal(RUN) journalled(RUN, NUMBER, ENTRY) SOUP) = false .
   eq holds("costs:J7", SOUP) = true [owise] .
   *** @stmt J8 @e367ee46 a record of a visit that nobody opened is kept and gets no journal entry
-  *** @stmt J9 @74dc2d93 an entry shows its visit and run as they are when read, except the entry of an opening
   op journalReadSaid : -> Sayings .
   eq journalReadSaid =
     answers("costs:J8", "POST /station-runs/{id}/records", "a record of a visit that nobody opened",
-      "kept, with no journal entry") ;;
-    answers("costs:J9", "GET /assembly-runs/{id}/live", "the visit and the run of a journal entry",
-      "as they are when the journal is read") ;;
-    answers("costs:J9", "GET /assembly-runs/{id}/live", "the visit of the entry of its opening",
-      "shown with no report and no worker") .
+      "kept, with no journal entry") .
   op journalSaid : Soup -> Sayings .
   eq journalSaid(runBeforeJournal(RUN) SOUP) = journalReadSaid ;;
     answers("costs:J7", "GET /station-runs", "a run from before the journal", "its visits are read") ;;

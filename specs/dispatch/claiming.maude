@@ -88,9 +88,11 @@ mod DISPATCH-CLAIMING is
     answers("dispatch:C9", "POST /events/claim", "requires", "a list of tags and a whole limit above zero") ;;
     answers("dispatch:C9", "POST /events/claim", "upper bound of the limit", "none") ;;
     answers("dispatch:C9", "POST /events/claim", "status when it claims nothing", "204") ;;
-    answersTo("dispatch:C10", "a cluster token", "POST /events/claim", "tags it offers",
+    answersTo("dispatch:C10", callerNamed(Caller.cluster), "POST /events/claim", "access",
+      accessNamed(Access.own)) ;;
+    answersTo("dispatch:C10", callerNamed(Caller.cluster), "POST /events/claim", "tags it offers",
       "those it names among the tags of its cluster and cluster:<id>") ;;
-    answersTo("dispatch:C10", "a cluster token", "POST /events/claim", "status when it names another tag",
+    answersTo("dispatch:C10", callerNamed(Caller.cluster), "POST /events/claim", "status when it names another tag",
       "not refused") ;;
     answers("dispatch:C11", "POST /events/{id}/ack", "status", "204") ;;
     answers("dispatch:C11", "POST /events/{id}/ack", "status for an id the floor does not have", "204") ;;
@@ -98,9 +100,13 @@ mod DISPATCH-CLAIMING is
     answers("dispatch:C11", "POST /events/{id}/fail", "status for an id the floor does not have", "204") ;;
     answers("dispatch:C12", "POST /events/{id}/fail", "requires", "an error text and a permanent flag") ;;
     answers("dispatch:C12", "POST /events/{id}/fail", "last error of the event", "the error of the fail") ;;
-    answersTo("dispatch:C13", "a cluster token", "POST /events/{id}/ack",
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/ack", "access",
+      accessNamed(Access.own)) ;;
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/fail", "access",
+      accessNamed(Access.own)) ;;
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/ack",
       "status for an event its cluster was not the last to claim", "403") ;;
-    answersTo("dispatch:C13", "a cluster token", "POST /events/{id}/fail",
+    answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/fail",
       "status for an event its cluster was not the last to claim", "403") .
 
   *** @stmt C6 @bf71500c a failed launch is failed back and counted, and after 8 attempts the dispatch is dead

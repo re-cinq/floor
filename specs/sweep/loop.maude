@@ -42,7 +42,7 @@ mod SWEEP-LOOP is
     if TIME >= LAST + sweepReapEvery .
 
   *** a replica that stops forgets when it last reaped, since it kept that in its process
-  *** @stmt L6 @c6fccdcb a replica told to stop gives up the lease, so another replica takes over at once
+  *** @stmt L6 @00f2e8a5 a replica told to stop gives up the lease, so another replica takes over at its next pass
   op sweepForgotten : SweepReplica Soup -> Soup .
   eq sweepForgotten(REPLICA, sweepReapPass(REPLICA, LAST) SOUP) = SOUP .
   eq sweepForgotten(REPLICA, SOUP) = SOUP [owise] .

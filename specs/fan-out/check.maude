@@ -9,6 +9,7 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../runs/spec.worlds.maude
 load branches.maude
 load branches.rules.maude
 load branches.statements.maude
@@ -22,6 +23,7 @@ load spec.maude
 
 mod FAN-OUT-CHECK is
   including FAN-OUT .
+  including RUNS-WORLDS .
   including STORY .
 
   vars SOUP : Soup .
@@ -29,8 +31,6 @@ mod FAN-OUT-CHECK is
   eq checked = "fan-out" .
   *** a run makes 4 visits with no person acting, so that a fan-out over three entries reaches the ceiling
   eq visitLimit = 4 .
-  *** the walk of the sample line, which the rules of runs need
-  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) .
   *** a run of the fanned line that a start began at the source, whose visit is open
   eq start("fanned") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 1) fanoutHandLeft(Run.two)
     visit(stationRun(Run.two, Station.fanSource, 1), VisitState.open) .

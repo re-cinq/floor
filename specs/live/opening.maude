@@ -2,6 +2,7 @@
 *** @spec live spec.md#Opening+the+feed
 mod LIVE-OPENING is
   including RUNS .
+  including FLOOR-ACCESS .
 
   sorts Viewer LiveReplica LiveCaller LiveTarget LiveAfter LiveStanding .
 
@@ -94,13 +95,17 @@ mod LIVE-OPENING is
   *** @stmt O2 @051572b8 the upgrade of every caller is taken up, and a refusal is a close code, never a status
   *** @stmt O3 @34ba7635 a caller with no service token is closed with 4401, whatever other token it presents
   *** @stmt O7 @14709dac an after that is given and empty is refused with 4400
+  *** the socket takes the upgrade of that caller and closes with 4401
+  op liveClosed : String Caller String -> Sayings .
+  eq liveClosed(STATEMENT:String, WHO:Caller, ROUTE:String) = answersTo(STATEMENT:String, callerNamed(WHO:Caller),
+    ROUTE:String, "access", accessNamed(Access.socketClosed)) .
   op liveOpeningSaid : -> Sayings .
   eq liveOpeningSaid =
     answers("live:O2", "GET /assembly-runs/{id}/live", "status", "the upgrade is taken up") ;;
-    answersTo("live:O3", "nobody", "GET /assembly-runs/{id}/live", "close code", "4401") ;;
-    answersTo("live:O3", "a visit token", "GET /assembly-runs/{id}/live", "close code", "4401") ;;
-    answersTo("live:O3", "a cluster token", "GET /assembly-runs/{id}/live", "close code", "4401") ;;
-    answersTo("live:O3", "a gateway token", "GET /assembly-runs/{id}/live", "close code", "4401") ;;
+    liveClosed("live:O3", Caller.nobody, "GET /assembly-runs/{id}/live") ;;
+    liveClosed("live:O3", Caller.visit, "GET /assembly-runs/{id}/live") ;;
+    liveClosed("live:O3", Caller.cluster, "GET /assembly-runs/{id}/live") ;;
+    liveClosed("live:O3", Caller.gateway, "GET /assembly-runs/{id}/live") ;;
     answers("live:O7", "GET /assembly-runs/{id}/live", "close code when after is given and empty", "4400") .
   crl [live-caller-without-service-token-is-closed] : { liveDial(VIEWER, CALLER, TARGET, AFTER) SOUP } =>
     { liveAsked(VIEWER, CALLER, TARGET, AFTER) liveRefused(VIEWER, 4401) SOUP }

@@ -2,6 +2,7 @@
 *** @spec blobs spec.md#Reading
 mod BLOBS-READING is
   including BLOBS-STORING .
+  including FLOOR-ACCESS .
 
   *** a file need of the visit was filled with the blob of that hash
   op blobGivenTo : Visit BlobHash -> Fact [ctor] .
@@ -62,8 +63,9 @@ mod BLOBS-READING is
     answers("blobs:R1", "GET /blobs/{hash}", "body", "the bytes stored under the hash") ;;
     answers("blobs:R1", "GET /blobs/{hash}", "content type", "the one of the first upload") ;;
     answers("blobs:R1", "GET /blobs/{hash}", "content type of a blob that keeps none", "application/octet-stream") ;;
-    answersTo("blobs:R2", "the service token", "GET /blobs/{hash}", "blobs it reads", "any") ;;
-    answersTo("blobs:R4", "a visit token", "GET /blobs/{hash}",
+    answersTo("blobs:R2", callerNamed(Caller.service), "GET /blobs/{hash}", "access", accessNamed(Access.open)) ;;
+    answersTo("blobs:R3", callerNamed(Caller.visit), "GET /blobs/{hash}", "access", accessNamed(Access.own)) ;;
+    answersTo("blobs:R4", callerNamed(Caller.visit), "GET /blobs/{hash}",
       "status for a blob its visit was neither given nor uploaded", "404") ;;
     answers("blobs:R6", "GET /blobs/{hash}", "status for a hash the floor holds no blob under", "404") ;;
     answers("blobs:R7", "GET /blobs/{hash}", "status for an empty blob", "200") .

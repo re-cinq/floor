@@ -31,5 +31,4 @@ A cluster agent tells the floor that its cluster is there, and the floor answers
 - A run has at most one visit for a node and an iteration.
 - A redelivered start event of a node finds the visit it already opened, and it opens no second visit.
 - A visit takes one report: a second report that says the same writes nothing, and a second report that says something else is refused and its event is dead-lettered.
-- Of several branches of a run that report together, the last to commit sees them all, and the join is launched once.
 - The entries of a run's journal are numbered one after the other, and a number is never skipped.

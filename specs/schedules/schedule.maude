@@ -3,6 +3,7 @@
 mod SCHEDULES-SCHEDULE is
   including RUNS .
   including FLOOR-SCHEDULES .
+  including FLOOR-ACCESS .
 
   *** the world: one schedule, whose tick starts the sample line on subject one, and one made with an empty name
   ops Schedule.nightly Schedule.unnamed : -> Schedule [ctor] .

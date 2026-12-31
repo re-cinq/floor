@@ -24,7 +24,6 @@ mod EVENTS-LOOP-WORDS is
   eq act('events-store-refuses-event) = "The store refuses what the event asks for." .
   eq act('events-late-fail-rewrites-dead-event) = "A worker that held the event earlier fails it after it died." .
   eq act('events-one-line-refuses-beside-another) = "One line the event starts refuses, and another starts." .
-  eq act('events-floor-stops-and-gives-lease-up) = "The floor stops and gives the lease up." .
   eq act('events-loop-crashes-on-claim) = "The loop crashes while it holds the claim, and 5 minutes pass." .
   eq act('events-loop-reclaims-stale-claim) = "The loop claims the event again." .
   eq act('events-loop-acks-unhandled-event) = "No handler and no line takes the event, and the loop acks it." .

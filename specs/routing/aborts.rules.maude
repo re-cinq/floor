@@ -14,9 +14,4 @@ mod ROUTING-ABORTS-RULES is
   crl [routing-other-worker-claims-abort] : { routingExtraLeft visitAbort(CALL) SOUP } =>
     { visitAbort(CALL) routingAbortSettled(CALL, SOUP) }
     if routingAbortClaimable(CALL, SOUP) /\ has(agentResource(CALL), SOUP) .
-
-  *** @stmt L4 @d479e58d an abort whose Agent cannot be deleted is failed back to the queue and tried again
-  crl [routing-abort-fails-back] : { routingExtraLeft visitAbort(CALL) agentResource(CALL) SOUP } =>
-    { visitAbort(CALL) agentResource(CALL) routingAbortFailedBack(CALL) SOUP }
-    if routingAbortClaimable(CALL, SOUP) /\ not has(routingAbortFailedBack(CALL), SOUP) .
 endm

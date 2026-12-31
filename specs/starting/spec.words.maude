@@ -82,6 +82,5 @@ mod STARTING-WORDS is
   eq claim("starting:E3") = "a start that names the line's own entry is never refused." .
   eq claim("starting:A1") = "a start with a wrong argument writes nothing and joins nothing." .
   eq claim("starting:A3") = "a start with an undeclared item is not refused, and the bag keeps the item." .
-  eq claim("starting:P1") = "a run executes the version its start named, or with none named the own version " +
-    "of its repository or the latest." .
+  eq claim("starting:P1") = "a run executes the version its start named." .
 endm

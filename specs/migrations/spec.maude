@@ -54,6 +54,7 @@ mod MIGRATIONS is
     answers("migrations:R1", "PUT /migrations/{name}", "status for a name that has not run", "201") ;;
     answers("migrations:R2", "PUT /migrations/{name}", "status for the sha256 the name ran as", "201") ;;
     answers("migrations:R3", "PUT /migrations/{name}", "status for another sha256 than the name ran as", "409") ;;
+    answers("migrations:R3", "PUT /migrations/{name}", "the refusal names", "the sha256 the name ran as") ;;
     answers("migrations:R5", "PUT /migrations/{name}", "status for a sha256 that is not 64 lowercase hex", "400") ;;
     answers("migrations:G1", "GET /migrations", "lists", "every file that ran") ;;
     answers("migrations:G2", "GET /migrations/{name}", "status for a name that has not run", "404") ;;

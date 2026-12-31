@@ -1,6 +1,17 @@
-*** What the check of the blobs spec runs: the kernel, the shared words, the parts of the spec, where a search starts.
+*** What the check of the blobs spec runs: the kernel, the shared words, runs, the callers of security, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../runs/spec.worlds.maude
+load ../security/callers.maude
+load ../security/visit-tokens.maude
 load storing.maude
 load reading.maude
 load items.maude
@@ -9,6 +20,8 @@ load spec.maude
 
 mod BLOBS-CHECK is
   including BLOBS .
+  including SECURITY-VISIT-TOKENS .
+  including RUNS-WORLDS .
   including STORY .
 
   vars SOUP : Soup .
@@ -40,5 +53,6 @@ mod BLOBS-CHECK is
   *** that name
   eq start("override") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
     bagStartLeft(Run.one, Line.guided) bagStartGives(Run.one, ItemName.styleGuide, ItemKind.file, ItemSource.start) .
-  eq said(SOUP) = blobsStoreSaid ;; blobsReadSaid ;; blobsBagSaid ;; blobsSeedingSaid .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityOpenSaid ;; securityReachSaid ;; securityClosedSaid ;;
+    blobsStoreSaid ;; blobsReadSaid ;; blobsBagSaid ;; blobsSeedingSaid .
 endm

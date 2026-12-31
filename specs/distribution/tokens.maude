@@ -41,7 +41,6 @@ mod DISTRIBUTION-TOKENS is
   eq briefReached(CLUSTER, SOUP) = not distributionOwnToken(CLUSTER, SOUP) .
 
   *** @stmt T1 @9b2145b5 a cluster token is one cluster's, and it reaches only the nine routes the cluster agent calls
-  *** @stmt T2 @b41da9a7 the three repository secret routes of a cluster take its own token for its own id
   *** @stmt T10 @d332c00e the recipes route answers any cluster token for any agent definition
   op distributionReachSaid : -> Sayings .
   eq distributionReachSaid =
@@ -51,7 +50,7 @@ mod DISTRIBUTION-TOKENS is
       Access.forbidden) ;;
     clusterReach("distribution:T1", "PUT /clusters/{id}" & "POST /events" & "POST /events/claim" &
       "POST /events/{id}/ack" & "POST /events/{id}/fail", Access.own) ;;
-    clusterReach("distribution:T2", "PUT /clusters/{id}/repository-secrets" &
+    clusterReach("distribution:T1", "PUT /clusters/{id}/repository-secrets" &
       "GET /clusters/{id}/repository-secret-changes" &
       "POST /clusters/{id}/repository-secret-changes/{changeId}/settled", Access.own) ;;
     clusterReach("distribution:T10", "GET /agent-definitions/{id}/recipes", Access.open) ;;
@@ -87,7 +86,6 @@ mod DISTRIBUTION-TOKENS is
   *** @stmt T6 @980b5f38 a cluster on the service token gets its first own token this way, limited to the tags it holds
   *** @stmt T7 @dd672a74 POST /clusters/{id}/token answers 404 for an id the floor does not know
   *** @stmt T8 @a2849c66 a cluster token posts only agent_definition.reported, for its own cluster
-  *** @stmt T9 @bef8eb5c a cluster token's claim is cut to its tags, and it settles only what its cluster claimed
   eq scenario("distribution:T6") =
     tokenMinted(Cluster.satellite, TokenMint.keepPrevious, tokenNewest(Cluster.satellite, none), none) ==
     clusterToken(Cluster.satellite, 1) tokenUnused(Cluster.satellite, 1) .
@@ -101,13 +99,7 @@ mod DISTRIBUTION-TOKENS is
     answers("distribution:T7", "POST /clusters/{id}/token", "status for an unknown id", "404") ;;
     answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "event it may post",
       "agent_definition.reported with its own cluster id") ;;
-    answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "status for any other post", "403") ;;
-    answersTo("distribution:T9", callerNamed(Caller.cluster), "POST /events/claim", "tags of its claim",
-      "cut to the tags of its cluster and cluster:<id>, without a refusal") ;;
-    answersTo("distribution:T9", callerNamed(Caller.cluster), "POST /events/{id}/ack",
-      "status for an event its cluster did not claim", "403") ;;
-    answersTo("distribution:T9", callerNamed(Caller.cluster), "POST /events/{id}/fail",
-      "status for an event its cluster did not claim", "403") .
+    answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "status for any other post", "403") .
 
   *** @stmt T11 @9baba196 a cluster agent on its own token dispatches a visit it claimed
   eq promise("distribution:T11") =

@@ -65,6 +65,4 @@ A visit of an agent station is worked by a pod of the ai-agent-subsystem, which 
 
 ## What the visit routes answer
 
-- `GET /station-runs` requires a run, and a node, a station, whether the visit is open, and a floor on when it opened narrow the list.
 - Each visit that `GET /station-runs` lists carries its cost, which is what the latest `llm_call` record of the visit states, or null when nothing was counted for the visit.
-- `GET /station-runs/{id}/records` requires a filter by kind, which is `log`, `turn`, `llm_call` or `fallback`, and takes an optional cursor to follow a visit live.

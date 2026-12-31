@@ -1,6 +1,6 @@
 # Routing
 
-Routing is what the store enqueues when something happens to a run, and what an event from outside may do to a run that waits. This spec says which event each happening carries, how a start from outside and a stray start are handled, how an event answers for a person, what a stop of a run leaves in the queue and what an abort does. How a run walks, settles and is reopened is in [runs](../runs/spec.md), how a dispatch is claimed is in [dispatch](../dispatch/spec.md), and how the queue handles an event is in [events](../events/spec.md). The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, in the section "Routing: the kernel decides, events carry", and the website's pages [run semantics](../../website/src/content/docs/specs/run-semantics.md) and [events](../../website/src/content/docs/concepts/events.md) say the same for whoever writes a line.
+Routing is what the store enqueues when something happens to a run, and what an event from outside may do to a run that waits. This spec says which event each happening carries, how a start from outside and a stray start are handled, how an event answers for a person, what a stop of a run leaves in the queue and who may claim an abort. How a run walks, settles and is reopened is in [runs](../runs/spec.md), how a dispatch is claimed and what a worker does with an abort it claims is in [dispatch](../dispatch/spec.md), and how the queue handles an event is in [events](../events/spec.md). The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, in the section "Routing: the kernel decides, events carry", and the website's pages [run semantics](../../website/src/content/docs/specs/run-semantics.md) and [events](../../website/src/content/docs/concepts/events.md) say the same for whoever writes a line.
 
 ## Events a happening carries
 
@@ -52,6 +52,3 @@ Routing is what the store enqueues when something happens to a run, and what an 
 ## What an abort does
 
 - A `station_run.abort` carries the tags of the visit's dispatch, so any worker that offers those tags may claim it, and the abort of a human visit carries no tag.
-- A cluster agent that claims an abort deletes the visit's `Agent` and removes the visit's token key and its gateway token keys from the Secret, and an `Agent` that is already gone, or a key that cannot be removed, is no error.
-- The abort of a visit reaches the worker that holds the visit's `Agent`, so once the abort is acked no `Agent` of that visit is left running.
-- An abort whose `Agent` cannot be deleted is failed back to the queue and tried again like a dispatch.

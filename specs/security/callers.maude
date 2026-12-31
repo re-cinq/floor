@@ -77,8 +77,8 @@ mod SECURITY-CALLERS is
   *** @stmt C3 @55fcd126 the six routes served with no credential answer every caller the same
   *** @stmt C4 @5a4c5a8f both live sockets take the upgrade and close with 4401 for every caller but the service token
   *** @stmt C5 @ab5ace32 a guarded route answers 401 with no header, another scheme or an unknown token
-  *** @stmt C6 @f3f3a573 every refusal is application/problem+json with a title, a status and a detail
-  op securityOpenSaid : -> Sayings .
+  *** the sayings below are the same in every state, so each is worked out once
+  op securityOpenSaid : -> Sayings [memo] .
   eq securityOpenSaid =
     reachesEach("security:C1", Caller.service, guardedRoutes & socketRoutes & openRoutes, Access.open) ;;
     reachesEach("security:C2", Caller.gateway, guardedRoutes, Access.unauthenticated) ;;
@@ -87,13 +87,11 @@ mod SECURITY-CALLERS is
     reachesEach("security:C4", Caller.cluster, socketRoutes, Access.socketClosed) ;;
     reachesEach("security:C4", Caller.gateway, socketRoutes, Access.socketClosed) ;;
     reachesEach("security:C4", Caller.nobody, socketRoutes, Access.socketClosed) ;;
-    reachesEach("security:C5", Caller.nobody, guardedRoutes, Access.unauthenticated) ;;
-    answersAll("security:C6", guardedRoutes & openRoutes, "body of a refusal",
-      "application/problem+json with a title, a status and a detail") .
+    reachesEach("security:C5", Caller.nobody, guardedRoutes, Access.unauthenticated) .
 
   *** @stmt C7 @05d81343 a cluster token reaches nine routes
   *** @stmt C8 @490783db every other guarded route answers a cluster token 403, and so does another cluster's id
-  op securityClusterSaid : -> Sayings .
+  op securityClusterSaid : -> Sayings [memo] .
   eq securityClusterSaid =
     reachesEach("security:C7", Caller.cluster, clusterOwnRoutes & "POST /events", Access.own) ;;
     reachesEach("security:C7", Caller.cluster, "GET /agent-definitions/{id}/recipes", Access.open) ;;

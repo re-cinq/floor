@@ -9,6 +9,8 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../security/callers.maude
+load ../security/visit-tokens.maude
 load spec.maude
 load spec.statements.maude
 load spec.rules.maude
@@ -18,6 +20,7 @@ mod STARTING-CHECK is
   including STARTING-WORDS .
   including STARTING-STATEMENTS .
   including STARTING-RULES .
+  including SECURITY-VISIT-TOKENS .
   including STORY .
 
   vars SOUP : Soup .
@@ -41,5 +44,5 @@ mod STARTING-CHECK is
     startsOnSettling(Line.sample) startsOnSettling(Line.watcher) .
   eq start("turns") = run(Run.one, Line.watcher, settled(Outcome.success)) idleRun(Run.two)
     startsOnSettling(Line.sample) startsOnSettling(Line.watcher) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; startingSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityReachSaid ;; securityClosedSaid ;; startingSaid(SOUP) .
 endm

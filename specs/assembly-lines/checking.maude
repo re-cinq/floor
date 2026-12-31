@@ -13,7 +13,6 @@ mod ASSEMBLY-LINES-CHECKING is
   ops LineFlaw.unreachableNode LineFlaw.unknownStation LineFlaw.reportsWithoutStation : -> LineFlaw [ctor] .
   ops LineFlaw.outcomeWithoutEdge LineFlaw.unguardedCycle LineFlaw.startArgUndeclared LineFlaw.twoSubjects :
     -> LineFlaw [ctor] .
-  ops LineFlaw.needNotSeeded LineFlaw.gitNeedNotArgument LineFlaw.startNodeNeedNotSeeded : -> LineFlaw [ctor] .
   ops LineFlaw.noArgs LineFlaw.startWithoutArgs LineFlaw.limitNotPositive : -> LineFlaw [ctor] .
   *** a content that breaks one rule, and one that breaks two
   op flawedBy : LineFlaw -> LineBody [ctor] .
@@ -22,11 +21,8 @@ mod ASSEMBLY-LINES-CHECKING is
   op pinnedPast : LineFlaw -> LineBody [ctor] .
   *** a content with a key the floor does not know, and one whose edge is on an outcome its station does not list
   ops LineBody.unknownKey LineBody.strangeOutcome : -> LineBody [ctor] .
-  *** contents the check lets pass: an unseeded need that is optional, collected or under a name the floor fills;
-  *** a fresh need that nothing produces after a human node; two edges from one node on one outcome; a station
-  *** on the exit; no fail node; and a cycle of markers with no guard
-  ops LineBody.exemptNeed LineBody.freshAfterHuman LineBody.twoEdgesOneOutcome LineBody.stationOnExit
-    LineBody.noFail LineBody.markerCycle : -> LineBody [ctor] .
+  *** contents the check lets pass: no fail node, and a cycle of markers with no guard
+  ops LineBody.noFail LineBody.markerCycle : -> LineBody [ctor] .
 
   *** bookkeeping: the last refusal of a put, with the number of problems it named
   op lineRefusal : LineBody Nat -> Fact [ctor] .
@@ -109,28 +105,6 @@ mod ASSEMBLY-LINES-CHECKING is
   *** @stmt C9 @c1f3a8c2 the floor drops a key it does not know, and does not check an edge's on against the outcomes
   eq holds("assembly-lines:C9", SOUP) = not (lineWasRefused(LineBody.unknownKey, SOUP) or
     lineWasRefused(LineBody.strangeOutcome, SOUP)) .
-
-  *** @stmt C10 @a4b23df0 a required need is an argument, a line file, or produced on every path into its node
-  eq holds("assembly-lines:C10", SOUP) = not lineKeepsFlaw(LineFlaw.needNotSeeded, SOUP) .
-
-  *** @stmt C11 @0434716e a need of kind git is an argument of kind git
-  eq holds("assembly-lines:C11", SOUP) = not lineKeepsFlaw(LineFlaw.gitNeedNotArgument, SOUP) .
-
-  *** @stmt C12 @f26c0991 a required need of a node that sets start is an argument or a line file
-  eq holds("assembly-lines:C12", SOUP) = not lineKeepsFlaw(LineFlaw.startNodeNeedNotSeeded, SOUP) .
-
-  *** @stmt C13 @25d50d5f the check of needs skips optional, collected and floor-filled needs and pinned stations
-  eq holds("assembly-lines:C13", SOUP) = not (lineWasRefused(LineBody.exemptNeed, SOUP) or
-    lineWasRefused(pinnedPast(LineFlaw.needNotSeeded), SOUP)) .
-
-  *** @stmt C14 @26b2c709 a fresh need that nothing produces after a human node passes the check
-  eq holds("assembly-lines:C14", SOUP) = not lineWasRefused(LineBody.freshAfterHuman, SOUP) .
-
-  *** @stmt C15 @c9b4d66e two edges may leave one node on the same outcome, and the walk takes the first listed
-  eq holds("assembly-lines:C15", SOUP) = not lineWasRefused(LineBody.twoEdgesOneOutcome, SOUP) .
-
-  *** @stmt C16 @a004714a a station may be named on the exit or the fail node, and it never runs
-  eq holds("assembly-lines:C16", SOUP) = not lineWasRefused(LineBody.stationOnExit, SOUP) .
 
   *** @stmt C17 @9304bc37 a line holds args, its start holds args, a limit is above 0, fail may be left out
   eq holds("assembly-lines:C17", SOUP) = not (lineKeepsFlaw(LineFlaw.noArgs, SOUP) or

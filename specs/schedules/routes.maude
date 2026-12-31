@@ -89,14 +89,22 @@ mod SCHEDULES-ROUTES is
   *** @stmt R4 @3615dde0 a trigger answers the event it enqueued, and 404 for a schedule that is missing or deleted
   *** @stmt C8 @76f4d2f9 GET /schedules/{id} includes as pending the unresolved tick due furthest out, or null
   *** @stmt R5 @95ca1633 GET /schedules lists the schedules not deleted, and GET /schedules/{id} answers 404 if gone
+  *** what each of the six routes of schedules answers that kind of caller
+  op scheduleReach : Caller Access -> Sayings .
+  eq scheduleReach(WHO:Caller, HOW:Access) = scheduleAnswers(WHO:Caller, "GET /schedules", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "GET /schedules/{id}", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "POST /schedules", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "PUT /schedules/{id}", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "DELETE /schedules/{id}", HOW:Access) ;;
+    scheduleAnswers(WHO:Caller, "POST /schedules/{id}/trigger", HOW:Access) .
+  op scheduleAnswers : Caller String Access -> Sayings .
+  eq scheduleAnswers(WHO:Caller, ROUTE:String, HOW:Access) =
+    answersTo("schedules:C2", callerNamed(WHO:Caller), ROUTE:String, "access", accessNamed(HOW:Access)) .
   op scheduleRoutesSaid : -> Sayings .
   eq scheduleRoutesSaid =
-    answers("schedules:C2", "GET /schedules", "open to", "the service token only") ;;
-    answers("schedules:C2", "GET /schedules/{id}", "open to", "the service token only") ;;
-    answers("schedules:C2", "POST /schedules", "open to", "the service token only") ;;
-    answers("schedules:C2", "PUT /schedules/{id}", "open to", "the service token only") ;;
-    answers("schedules:C2", "DELETE /schedules/{id}", "open to", "the service token only") ;;
-    answers("schedules:C2", "POST /schedules/{id}/trigger", "open to", "the service token only") ;;
+    scheduleReach(Caller.service, Access.open) ;; scheduleReach(Caller.visit, Access.forbidden) ;;
+    scheduleReach(Caller.cluster, Access.forbidden) ;; scheduleReach(Caller.gateway, Access.unauthenticated) ;;
+    scheduleReach(Caller.nobody, Access.unauthenticated) ;;
     answers("schedules:R1", "POST /schedules", "status when the schedule exists", "201") ;;
     answers("schedules:R1", "PUT /schedules/{id}", "when the floor has no schedule of that name", "makes it") ;;
     answers("schedules:R3", "DELETE /schedules/{id}", "status", "204") ;;

@@ -1,0 +1,11 @@
+*** What can happen at a node that lists a need the floor fills: the walk opens it.
+*** @spec placeholders spec.md#The+needs+the+floor+fills
+mod PLACEHOLDERS-FLOOR-NEEDS-RULES is
+  including PLACEHOLDERS-FLOOR-NEEDS .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars SOUP : Soup .
+
+  rl [placeholder-walk-opens-node] : { nodeDue(RUN, STATION) SOUP } => { visitOpens(RUN, STATION, SOUP) } .
+endm

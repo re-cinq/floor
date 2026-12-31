@@ -13,6 +13,7 @@ load templates.maude
 load filling.maude
 load replacing.maude
 load floor-needs.maude
+load floor-needs.rules.maude
 load spec.maude
 
 mod PLACEHOLDERS-CHECK is

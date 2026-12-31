@@ -59,7 +59,7 @@ mod HUMAN-STEPS-STARTS is
     reported(stationRun(Run.one, Station.second, 1), VisitState.succeeded,
       routingHandStarts(Run.one, Station.second, humanAtReviewer(none)))) .
 
-  *** @stmt M3 @1cf91edb a start by hand that names a node whose visit is open returns that visit and opens nothing
+  *** @stmt M3 @821aef16 a human visit open at the node a start by hand names stays open, and nothing else opens
   crl [human-person-starts-waiting-node-by-hand] : { humanHandStartLeft run(RUN, LINE, RunState.open)
       visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
     { humanStartReturned(stationRun(RUN, STATION, ROUND)) routingHandArrives(stationRun(RUN, STATION, ROUND), STATION,

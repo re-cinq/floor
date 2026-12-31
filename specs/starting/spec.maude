@@ -3,6 +3,7 @@
 mod STARTING is
   including RUNS .
   including FLOOR-STARTING .
+  including FLOOR-ACCESS .
 
   sorts StartDoor StartAsk StartEntry StartFault .
 
@@ -155,10 +156,12 @@ mod STARTING is
   *** @stmt V2 @4807dfc1 the start route answers a visit token 404 when its visit is gone
   op startingVisitSaid : -> Sayings .
   eq startingVisitSaid =
-    answersTo("starting:V1", "a visit token", "POST /assembly-lines/{id}/start",
+    answersTo("starting:V1", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start", "access",
+      accessNamed(Access.open)) ;;
+    answersTo("starting:V1", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
       "lines the open visit of a service station may start", "every line") ;;
-    answersTo("starting:V1", "a visit token", "POST /assembly-lines/{id}/start",
+    answersTo("starting:V1", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
       "check of the line against the run of the visit", "none") ;;
-    answersTo("starting:V2", "a visit token", "POST /assembly-lines/{id}/start",
+    answersTo("starting:V2", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
       "status when the visit of the token is gone", "404") .
 endm

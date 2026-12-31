@@ -1,11 +1,24 @@
-*** What the check of the migrations spec runs: the kernel, the shared words, the spec, where a search starts.
+*** What the check of the migrations spec runs: the kernel, the shared words, runs, the callers of security, the spec.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../runs/spec.worlds.maude
+load ../security/callers.maude
+load ../security/visit-tokens.maude
 load spec.maude
 
 mod MIGRATIONS-CHECK is
   including MIGRATIONS .
   including STORY .
+  including SECURITY-VISIT-TOKENS .
+  including RUNS-WORLDS .
 
   vars SOUP : Soup .
 
@@ -14,5 +27,5 @@ mod MIGRATIONS-CHECK is
   eq start("puts") = migrationPutLeft(MigrationName.first, MigrationSum.first)
     migrationPutLeft(MigrationName.first, MigrationSum.first)
     migrationPutLeft(MigrationName.first, MigrationSum.changed) .
-  eq said(SOUP) = migrationsSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityCallersSaid ;; securityClosedSaid ;; migrationsSaid(SOUP) .
 endm

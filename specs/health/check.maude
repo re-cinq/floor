@@ -9,10 +9,11 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../runs/spec.worlds.maude
+load ../security/callers.maude
 load routes.maude
 load starting.maude
 load starting.words.maude
-load migrations.maude
 load counts.maude
 load reading.maude
 load reading.words.maude
@@ -21,16 +22,16 @@ load spec.maude
 mod HEALTH-CHECK is
   including RUNS .
   including HEALTH .
+  including RUNS-WORLDS .
   including STORY .
+  including SECURITY-CALLERS .
 
   vars SOUP : Soup .
 
   eq checked = "health" .
   *** one step is half a minute, so a read is due again two steps after the last one ended
-  eq horizon = 3 .
   eq healthMinute = 2 .
-  *** the whole walk of the sample line, with a start by hand still to come, which the counts follow
-  eq start("walk") = idleRun(Run.one) reopenLeft(Run.one) .
+  eq horizon = healthMinute + 1 .
   *** two replicas that start at once on a schema with no migration yet, one of them with no gateway key
   eq start("boot") = healthDatabase(true) healthSchema(0)
     healthReplica(HealthReplica.first, HealthStanding.stopped) healthConfig(HealthReplica.first, HealthConfig.sound)
@@ -65,12 +66,9 @@ mod HEALTH-CHECK is
   *** a replica that starts while its database cannot be reached
   eq start("no database") = healthDatabase(false) healthSchema(0)
     healthReplica(HealthReplica.first, HealthStanding.stopped) healthConfig(HealthReplica.first, HealthConfig.sound) .
-  *** a pipeline file that a service tells the floor of twice as it ran, and once as changed
-  eq start("pipeline") = pipelineTellLeft(PipelineSha.first) pipelineTellLeft(PipelineSha.first)
-    pipelineTellLeft(PipelineSha.changed) .
   *** one replica that serves and has read no numbers yet, and a database that may stop answering once
   eq start("scrapes") = now(0) healthDatabase(true) healthOutageLeft healthSchema(2)
     healthReplica(HealthReplica.first, HealthStanding.serving) healthMigrated(HealthReplica.first, 0)
     healthNumbers(HealthReplica.first, HealthKept.nothing) healthLastRead(HealthReplica.first, HealthLast.never) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; healthSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityOpenSaid ;; healthSaid(SOUP) .
 endm

@@ -1,6 +1,6 @@
 # Security
 
-Every request to the floor comes from one kind of caller: a service with the service token, an agent's pod with a visit token, a cluster agent with a cluster token, a service outside the floor with a gateway token, or somebody with no credential. This spec says what each of them reaches, when a visit token stops working, which git credential a pod may ask for, and what a gateway token is. The design page [assembly_run_storage](../../docs/assembly_run_storage.md) says how the rules are enforced, and the [API sketch](../../docs/api_sketch.md) lists the routes. How a cluster token is minted and replaced is in [distribution](../distribution/spec.md).
+Every request to the floor comes from one kind of caller: a service with the service token, an agent's pod with a visit token, a cluster agent with a cluster token, a service outside the floor with a gateway token, or somebody with no credential. This spec says what each of them reaches, when a visit token stops working, which git credential a pod may ask for, and what a gateway token is. The design page [assembly_run_storage](../../docs/assembly_run_storage.md) says how the rules are enforced, and the [API sketch](../../docs/api_sketch.md) lists the routes. How a cluster token is minted and replaced is in [distribution](../distribution/spec.md), and the shape of a refusal is in [errors](../errors/spec.md).
 
 ## Callers
 
@@ -9,7 +9,6 @@ Every request to the floor comes from one kind of caller: a service with the ser
 - `GET /healthz`, `GET /readyz`, `GET /version`, `GET /metrics`, `GET /.well-known/jwks.json` and `GET /skills/settings.json` are served with no credential, and each of the six answers every caller the same, whatever token the caller presents.
 - `GET /assembly-runs/live` and `GET /assembly-runs/{id}/live` take the upgrade from every caller, and they close the socket with 4401 for every caller but the service token.
 - A guarded route answers 401 to a request with no `Authorization` header, with a scheme other than `Bearer`, or with a token the floor does not know.
-- Every refusal of the floor is `application/problem+json` with a title, a status and a detail.
 - A cluster token reaches nine routes: `PUT /clusters/{id}`, `GET /agent-definitions/{id}/recipes`, the three repository secret routes under `/clusters/{id}`, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail`.
 - Every other guarded route answers a cluster token 403, and so does a route of the nine that names the id of another cluster.
 

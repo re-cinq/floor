@@ -11,7 +11,6 @@ A human station is a station of kind `human`: a person does its work, and no wor
 ## An event that answers
 
 - An entry of a node's `reports` may carry a `when`, and an event whose name is the entry's `on` reports the entry's `outcome` for the visit waiting at the node only when its payload matches that `when`.
-- A report from an event needs a visit that is open at the node, and with none nothing happens.
 - A `when` compares each field it names with the top-level field of the payload as text, so `true` matches `"true"` and `1` matches `"1"`, and a field that the payload lacks does not match.
 - Of several entries of a node's `reports` that one event satisfies, the entry listed first gives the outcome.
 - Each node answers to the events of its own `reports`, so when two nodes use one human station an event that one node names does not report on a visit that waits at the other.
@@ -20,7 +19,7 @@ A human station is a station of kind `human`: a person does its work, and no wor
 
 - When a person starts another node by hand while a run waits at a human node, the walk goes on from the node the person named and takes no edge that leaves the human node whose visit was closed.
 - When the node a person started by hand reports and its edge leads back to the human node, that node opens at its next iteration.
-- A start by hand that names a node whose visit is already open returns that visit and opens nothing, so a human visit that is open at the named node stays open.
+- A human visit that is open at the node a start by hand names stays open, and that start opens no other visit.
 
 ## Counting from a person's action
 

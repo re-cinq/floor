@@ -22,6 +22,10 @@ mod AGENT-PODS-CONVERSATIONS-WORDS is
       "the archive as a blob, noted on the visit") ;;
     answers("agent-pods:C6", "GET /conversations/{visitId}", "returns", "the archive that visit saved") ;;
     answers("agent-pods:C6", "GET /conversations/{visitId}", "answers an archive", "once that visit has reported") ;;
+    answersTo("agent-pods:C6", callerNamed(Caller.service), "GET /conversations/{visitId}", "access",
+      accessNamed(Access.open)) ;;
+    answersTo("agent-pods:C6", callerNamed(Caller.visit), "GET /conversations/{visitId}", "access",
+      accessNamed(Access.own)) ;;
     answers("agent-pods:C8", "POST /conversations/{visitId}", "status", "201") ;;
     answers("agent-pods:C8", "POST /conversations/{visitId}", "returns", "the hash and the size of the archive") ;;
     answers("agent-pods:C8", "POST /conversations/{visitId}", "largest archive", "256 MiB") ;;

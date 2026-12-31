@@ -34,7 +34,7 @@ mod DISPATCH-LOCAL is
     if localLaunchable(VISIT, SOUP) /\ not commandRuns(VISIT, SOUP) /\
        not has(vendorNotLocal(stationOf(VISIT)), SOUP) .
 
-  *** @stmt G2 @2ceb8ed2 a visit whose model has no local command is not launched, and its dispatch is failed back
+  *** @stmt G2 @4eef5541 a visit whose model has no local command is not launched, and its dispatch is failed back
   crl [local-agents-have-no-command] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents) SOUP } =>
     { failedBack(VISIT, SOUP) }

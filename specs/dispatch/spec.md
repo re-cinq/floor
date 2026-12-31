@@ -63,7 +63,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 ## The local agents
 
 - The local agents, which [local-floor](../local-floor/spec.md) describes, run the claim loop of a cluster agent and start the agent's command on the host where a cluster agent creates an `Agent`.
-- A visit whose model belongs to a vendor with no local command cannot be launched locally, and its dispatch is failed back.
+- A visit whose model belongs to a vendor with no local command, which is `opencode` or `exec`, cannot be launched locally, and its dispatch is failed back.
 - A dispatch that is delivered again for a visit the local agents already run starts no second command.
 - The local agents that claim `station_run.abort` end the command of the visit.
 - The local agents that are told to stop end every command in flight and post nothing more for those visits, which then wait for their deadline.

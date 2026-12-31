@@ -92,7 +92,8 @@ mod DISTRIBUTION-RECIPES is
   eq recipeHeld(CLUSTER, SETTINGS, clusterRecipe(CLUSTER, SETTINGS, AGE) SOUP) = true .
   eq recipeHeld(CLUSTER, SETTINGS, SOUP) = false [owise] .
 
-  *** @stmt X7 @20a4002c the sweep removes the Agent of a finished visit that was created a day or more ago
+  *** the cluster agent removes the Agent of a finished visit a day old, which sweep:P10 states; the recipe it
+  *** named is then one that no Agent names
   rl [recipe-sweep-removes-abandoned-agent] : { agentAbandoned(COUNT) recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP } =>
     { SOUP } .
 

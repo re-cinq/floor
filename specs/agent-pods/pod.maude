@@ -35,7 +35,7 @@ mod AGENT-PODS-POD is
       "read unless the need declares another") ;;
     answers("agent-pods:B7", "GET /station-runs/{id}/brief", "an optional file or git need the bag does not hold",
       "left out") ;;
-    answersTo("agent-pods:P2", "nobody", "GET /skills/settings.json", "access", "open") .
+    answers("agent-pods:P2", "GET /skills/settings.json", "access", accessNamed(Access.open)) .
 
   *** @stmt B2 @699f66b3 with no git credential provider the brief of a visit that would write is refused
   ceq briefWithheld(VISIT, SOUP) = true if has(briefUngrantable(stationOf(VISIT)), SOUP) .

@@ -9,6 +9,8 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../security/callers.maude
+load ../security/visit-tokens.maude
 load schedule.maude
 load routes.maude
 load ticks.maude
@@ -18,6 +20,7 @@ load spec.maude
 mod SCHEDULES-CHECK is
   including SCHEDULES .
   including STORY .
+  including SECURITY-VISIT-TOKENS .
 
   vars SOUP : Soup .
 
@@ -35,5 +38,6 @@ mod SCHEDULES-CHECK is
   *** a schedule with its first occurrence pending, and a visit that may post under the key of the next one
   eq start("key") = idleRun(Run.one) schedule(Schedule.nightly, ScheduleBody.first) keyPostLeft(Schedule.nightly)
     scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.pending) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; floorSchedulesSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityCallersSaid ;; securityClosedSaid ;;
+    floorSchedulesSaid(SOUP) .
 endm

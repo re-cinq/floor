@@ -1,6 +1,6 @@
 # Runs
 
-An assembly run is one execution of one assembly line. This spec says how a run starts, how it walks its line and opens its visits, how it settles and how it is reopened. The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, and the website's page [run semantics](../../website/src/content/docs/specs/run-semantics.md) says the same for whoever writes a line. What a start checks is in [starting](../starting/spec.md), the events a happening carries are in [routing](../routing/spec.md), and what a station declares and how the bag fills a need are in [station-contract](../station-contract/spec.md).
+An assembly run is one execution of one assembly line. This spec says how a run starts, how it walks its line and opens its visits, how it settles and how it is reopened. The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, and the website's page [run semantics](../../website/src/content/docs/specs/run-semantics.md) says the same for whoever writes a line. What a start checks is in [starting](../starting/spec.md), the events a happening carries are in [routing](../routing/spec.md), what the routes that read runs and visits answer is in [run-reads](../run-reads/spec.md), and what a station declares and how the bag fills a need are in [station-contract](../station-contract/spec.md).
 
 ## Starting
 
@@ -55,12 +55,5 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 
 ## The run routes
 
-- `GET /assembly-runs` requires at least one of the filters `line`, `repo`, `withoutRepo`, `subject`, `open` and `since`, and answers 400 without one.
-- `GET /assembly-runs` with `withoutRepo=true` lists only the runs that have no repo, and answers 400 when `repo` is asked for beside it.
-- `GET /assembly-runs` lists the newest run first, 50 runs a page unless `limit` says otherwise and never more than 200, and it answers a cursor to read on from only when the page is full.
-- `GET /assembly-runs` answers 400 for a cursor it did not hand out.
-- A `since` that is no date is ignored and does not count as the one filter that is required.
-- `open=true` lists the open runs, and any other value of `open` lists the settled ones.
-- `GET /assembly-runs/{id}` answers the node the run is at as `currentNode`, which is null when no visit is open, and answers 404 for an id that names no run.
 - `POST /assembly-runs/{id}/cancel` requires a body with a `reason`, which is kept on the run, and answers the settled run.
 - `POST /assembly-runs/{id}/cancel` answers 400 for a run that has already settled and for an id that names no run.

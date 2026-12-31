@@ -79,7 +79,8 @@ mod STARTING-STATEMENTS is
   eq holds("starting:A3", startBegan(RUN, DOOR, StartAsk.extraItem) SOUP) = has(startItemKept(RUN), SOUP) [owise] .
   eq holds("starting:A3", SOUP) = true [owise] .
 
-  *** @stmt P1 @3b4e86f8 a lineHash runs that version, and none runs the repository's own version or the latest
+  *** @stmt P1 @22212eb3 a start that names a lineHash runs that version
+  *** a start that names none runs what versionUnpinned answers, which assembly-lines:R4 states
   eq holds("starting:P1", startBegan(RUN, StartDoor.api, StartAsk.pinned) runVersion(RUN, LineVersion.latest) SOUP) =
     false .
   ceq holds("starting:P1", startBegan(RUN, DOOR, ASK) runVersion(RUN, VERSION) latestAtStart(RUN, LATEST) SOUP) = false
