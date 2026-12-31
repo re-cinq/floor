@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`live/` replays viewers of a run's feed through the real server and live socket, on memory stores. The read of a run is held until a step lets it go, so that viewers open together and one leaves during the read, and the replay of the journal is held for good, so the rules past it are not replayed. On memory a refused try at listening is put in front of the store's notifier; with `FLOOR_TEST_PG=1` the Postgres notifier listens under a role that is not let in, which alone shows that a try that failed is forgotten. The reader leaves out `startArrived`, `runEvent`, `journalled` and `liveSettledFrame`: they are about the walk and the frames past the replay.

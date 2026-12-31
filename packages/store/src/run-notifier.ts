@@ -60,16 +60,14 @@ export class PgRunNotifier implements RunNotifier {
 
     ofRun.add(listener);
     this.runListeners.set(runId, ofRun);
-    this.listening ??= this.listen();
-    await this.listening;
+    await this.listenOnce();
 
     return () => this.forget(runId, listener);
   }
 
   async subscribeFloor(listener: FloorListener): Promise<() => void> {
     this.floorListeners.add(listener);
-    this.listening ??= this.listen();
-    await this.listening;
+    await this.listenOnce();
 
     return () => void this.floorListeners.delete(listener);
   }
@@ -88,18 +86,31 @@ export class PgRunNotifier implements RunNotifier {
     if (ofRun?.size === 0) this.runListeners.delete(runId);
   }
 
+  // Until a first listen succeeds, every listener is waiting on the one try: when it is refused, none of them is left.
+  private listenOnce(): Promise<void> {
+    this.listening ??= this.listen().catch((error: unknown) => {
+      this.listening = null;
+      this.runListeners.clear();
+      this.floorListeners.clear();
+      throw error;
+    });
+
+    return this.listening;
+  }
+
   private async listen(): Promise<void> {
     const client = new postgres.Client({ connectionString: this.deps.connectionString, application_name: LISTENER_NAME });
 
     client.on("notification", (notice) => this.heard(notice.payload ?? ""));
     client.on("error", (error) => this.deps.onError?.(error));
-    client.on("end", () => this.lost());
     await client.connect();
-    const found = await client.query(`select current_schema() as schema`);
-
-    this.schema = (found.rows[0] as { schema: string }).schema;
-    await client.query(`listen ${CHANNEL}`);
+    this.schema = await listenOn(client).catch(async (error: unknown) => {
+      await client.end();
+      throw error;
+    });
     this.client = client;
+    // Only a connection that listened is lost: a try that failed is its caller's to retry.
+    client.on("end", () => this.lost());
   }
 
   // A database holds more than one floor, a schema each, and a notice is the database's: one from another schema is another floor's.
@@ -133,4 +144,13 @@ export class PgRunNotifier implements RunNotifier {
       this.lost();
     }
   }
+}
+
+/** Returns the schema the connection listens from. */
+async function listenOn(client: postgres.Client): Promise<string> {
+  const found = await client.query(`select current_schema() as schema`);
+
+  await client.query(`listen ${CHANNEL}`);
+
+  return (found.rows[0] as { schema: string }).schema;
 }

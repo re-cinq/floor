@@ -111,6 +111,13 @@ function toldOf(type: string, heard: Heard): Promise<Told | null> {
   });
 }
 
+/** "served" for a viewer that caught up, else the code the floor closed it with. */
+export function answerTo(viewer: Watched): Promise<string> {
+  const served = viewer.told("caught_up").then((frame) => (frame ? "served" : "nothing"));
+
+  return Promise.race([served, viewer.closed.then(String)]);
+}
+
 export function typesOf(watched: Watched): string[] {
   return watched.frames.map((frame) => `${frame.seq ?? ""} ${frame.type}`.trim());
 }
