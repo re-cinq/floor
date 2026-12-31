@@ -29,14 +29,14 @@ mod STARTING-RULES is
       startedOnSettling(OTHER, RUN) SOUP }
     if LINE =/= ANOTHER /\ not has(settlingHeard(RUN, ANOTHER), SOUP) .
 
-  *** internal.cost.missing names no line, so the store cannot tell that the event is of the line's own run
-  crl [starting-line-starts-on-own-cost-missing] :
-    { startsOnCostMissing(LINE) run(RUN, LINE, STATE) visit(stationRun(RUN, Station.first, ROUND), STANDING)
+  *** internal.cost.missing says whose run it was, so only another line starts on it
+  crl [starting-line-starts-on-cost-missing] :
+    { startsOnCostMissing(ANOTHER) run(RUN, LINE, STATE) visit(stationRun(RUN, Station.first, ROUND), STANDING)
       idleRun(OTHER) SOUP } =>
-    { startsOnCostMissing(LINE) run(RUN, LINE, STATE) visit(stationRun(RUN, Station.first, ROUND), STANDING)
+    { startsOnCostMissing(ANOTHER) run(RUN, LINE, STATE) visit(stationRun(RUN, Station.first, ROUND), STANDING)
       costMissingHeard(RUN) startedOnCostMissing(OTHER, RUN)
-      visitOpens(OTHER, Station.first, run(OTHER, LINE, RunState.open) SOUP) }
-    if visitOver(STANDING) /\ not has(costMissingHeard(RUN), SOUP) .
+      visitOpens(OTHER, Station.first, run(OTHER, ANOTHER, RunState.open) SOUP) }
+    if LINE =/= ANOTHER /\ visitOver(STANDING) /\ not has(costMissingHeard(RUN), SOUP) .
 
   crl [starting-start-is-refused] : { startAsked(DOOR, ASK) SOUP } =>
     { startRefused(DOOR, ASK, startFault(ASK)) SOUP } if startFault(ASK) =/= StartFault.nothing .
