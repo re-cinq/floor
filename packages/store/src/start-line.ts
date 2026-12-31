@@ -29,8 +29,15 @@ export async function prepareStart(definitions: DefinitionCatalog, input: StartR
 
   enforce(entry.id === line.body.entry || !isTerminalNode(line.body, entry.id), `line "${input.lineId}": node "${entry.id}" ends a run, so a run cannot start there`);
 
+<<<<<<< HEAD
   if (line.body.files && Object.keys(line.body.files).length > 0) await checkFiles(line.body.files);
   const startItems: Record<string, Item> = canonicalItems(foldLineFiles(line.body.files, input.startItems));
+=======
+  const shippedFiles = Object.entries(line.body.files ?? {}).filter(([name]) => !Object.hasOwn(input.startItems, name));
+
+  if (shippedFiles.length > 0) await checkFiles(Object.fromEntries(shippedFiles));
+  const startItems: Record<string, Item> = foldLineFiles(line.body.files, input.startItems);
+>>>>>>> origin/main
 
   return { input: { ...input, startItems }, lineHash: line.hash, line: line.body, entry, subjectKey: deriveSubjectKey(line.body, startItems) };
 }
