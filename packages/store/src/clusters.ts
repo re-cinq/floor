@@ -213,7 +213,7 @@ export class ClusterStore implements ClusterRegistry {
   async remove(id: string): Promise<boolean> {
     return withTransaction(this.deps.pool, async (client) => {
       await client.query(
-        `update events set dropped_at = $3, dedupe_key = null
+        `update events set dropped_at = $3
          where name = $1 and tags = array[$2]::text[] and ${UNSETTLED}`,
         [AGENT_DEFINITION_CHANGED, clusterTag(id), this.now()],
       );

@@ -270,12 +270,7 @@ export class MemoryEventStore implements EventQueue {
   }
 
   async dropByName(name: string): Promise<void> {
-    this.dropUnclaimed(
-      (event) => event.name === name,
-      (event) => {
-        event.dedupeKey = null;
-      },
-    );
+    this.dropUnclaimed((event) => event.name === name, () => undefined);
   }
 
   private dropUnclaimed(isTarget: (event: FloorEvent) => boolean, alsoUpdate: (event: FloorEvent) => void): void {
