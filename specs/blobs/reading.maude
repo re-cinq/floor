@@ -23,11 +23,11 @@ mod BLOBS-READING is
   vars CALL : Visit .
   vars SOUP : Soup .
 
-  *** the token of the caller covers the hash: the floor asks the needs of the visit and its produced records
+  *** the token of the caller covers the hash: the floor asks the needs of the visit and its uploads
   op blobCovered : BlobCaller BlobHash Soup -> Bool .
   eq blobCovered(BlobCaller.service, HASH, SOUP) = true .
   eq blobCovered(blobVisitToken(CALL), HASH, SOUP) =
-    has(blobGivenTo(CALL, HASH), SOUP) or has(blobRecorded(CALL, HASH), SOUP) .
+    has(blobGivenTo(CALL, HASH), SOUP) or has(blobUploadedBy(CALL, HASH), SOUP) .
 
   *** @stmt R1 @1b759d95 GET /blobs/{hash} answers the bytes under the hash with the content type the blob keeps
   crl [blobs-caller-reads] : { blobReadLeft(CALLER, HASH) SOUP } => { blobReadBy(CALLER, HASH) SOUP }
@@ -49,7 +49,7 @@ mod BLOBS-READING is
       (if has(blobUploadedBy(CALL, HASH), SOUP) then blobOwnRefused(CALL, HASH) else none fi) }
     if not blobCovered(blobVisitToken(CALL), HASH, SOUP) .
 
-  *** @stmt R5 @d0153e25 a blob counts as a visit's upload once a file event of its own sink names its hash
+  *** @stmt R5 @473328c2 a blob is a visit's upload when its token stored it, and a file event makes no upload
   crl [blobs-visit-names-blob-in-file-event] : { blobNameLeft(CALL, HASH) SOUP } => { blobRecorded(CALL, HASH) SOUP }
     if has(blobStored(HASH), SOUP) .
 

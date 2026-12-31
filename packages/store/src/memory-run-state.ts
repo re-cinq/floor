@@ -28,6 +28,13 @@ export function blobsNamedByRuns(state: MemoryRunState): string[] {
   return [...startRefs, ...reportRefs].filter((hash): hash is string => typeof hash === "string");
 }
 
+/** A visit is open while it has no report and its run has not finished. */
+export function openVisitIds({ runs, visits }: MemoryRunState): Set<string> {
+  const openRunIds = new Set(runs.filter(({ run }) => run.finishedAt === null).map(({ run }) => run.id));
+
+  return new Set(visits.filter((visit) => visit.report === null && openRunIds.has(visit.runId)).map((visit) => visit.id));
+}
+
 export function findRun(state: MemoryRunState, runId: string): StoredRun | undefined {
   return state.runs.find((candidate) => candidate.run.id === runId);
 }

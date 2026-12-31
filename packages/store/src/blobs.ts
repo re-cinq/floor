@@ -20,6 +20,8 @@ export interface BlobsStoreDeps {
 /** Where content-addressed bytes live, whatever holds them. */
 export interface BlobStorage {
   put(bytes: Buffer, contentType?: string): Promise<{ hash: string; size: number }>;
+  putForVisit(visitId: string, bytes: Buffer, contentType?: string): Promise<{ hash: string; size: number }>;
+  wasUploadedBy(visitId: string, hash: string): Promise<boolean>;
   putArchive(bytes: Buffer): Promise<{ hash: string; size: number }>;
   get(hash: string): Promise<Blob | null>;
   reapUnreferenced(storedBefore: Date): Promise<string[]>;
@@ -34,13 +36,27 @@ export class BlobsStore extends CappedBlobStorage implements BlobStorage {
     await this.deps.connection.query(`insert into blobs (hash, bytes, size, content_type) values ($1, $2, $3, $4) on conflict (hash) do nothing`, [hash, bytes, size, contentType]);
   }
 
+  protected async saveForVisit(visitId: string, { hash, bytes, size, contentType }: BlobToSave): Promise<void> {
+    await this.deps.connection.query(
+      `with stored as (insert into blobs (hash, bytes, size, content_type) values ($1, $2, $3, $4) on conflict (hash) do nothing)
+       insert into visit_uploads (station_run_id, hash) values ($5, $1) on conflict do nothing`,
+      [hash, bytes, size, contentType, visitId],
+    );
+  }
+
+  async wasUploadedBy(visitId: string, hash: string): Promise<boolean> {
+    const { rows } = await this.deps.connection.query(`select 1 from visit_uploads where station_run_id = $1 and hash = $2`, [visitId, hash]);
+
+    return rows.length > 0;
+  }
+
   async get(hash: string): Promise<Blob | null> {
     const { rows } = await this.deps.connection.query(`select * from blobs where hash = $1`, [hash]);
 
     return rows[0] ? toBlob(rows[0]) : null;
   }
 
-  /** Deletes every blob nothing names, stored before `storedBefore`. The age is what protects a visit still running: what it has uploaded is named by nothing until it reports, and it reports before its deadline. */
+  /** Deletes every blob nothing names, stored before `storedBefore`. A visit's upload names its blob while the visit is open: it has no report and its run has not finished. The age protects an upload made with the service token, which nothing names until a report or a start does. */
   async reapUnreferenced(storedBefore: Date): Promise<string[]> {
     const { rows } = await this.deps.connection.query(
       `with named as (
@@ -55,6 +71,11 @@ export class BlobsStore extends CappedBlobStorage implements BlobStorage {
          select body ->> 'storedRef' from station_run_records where body ? 'storedRef'
          union
          select value from definitions, jsonb_each_text(coalesce(body -> 'files', '{}'::jsonb)) as file(key, value) where kind in ('line', 'repo_line')
+         union
+         select hash from visit_uploads
+           join station_runs using (station_run_id)
+           join assembly_runs on assembly_runs.id = station_runs.assembly_run_id
+           where station_runs.report is null and assembly_runs.finished_at is null
        )
        delete from blobs
        where created_at < $1 and not exists (select 1 from named where named.hash = blobs.hash)

@@ -72,7 +72,7 @@ async function seedLoopScenario({ deps, advance }: FloorHarness): Promise<void> 
   advance();
   await deps.runs.cancel(cancelledRun, "cancelled by caller");
   advance();
-  await deps.runs.openVisitByHand(cancelledRun, "done", "ana");
+  await deps.runs.openVisitByHand(cancelledRun, "validate", "ana");
 }
 
 describe("GET /metrics loop metrics", () => {

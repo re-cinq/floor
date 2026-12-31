@@ -138,7 +138,7 @@ export class Dispatcher {
     try {
       await this.open(start);
     } catch (error) {
-      await this.failRunThatCannotGoOn(start.runId, error);
+      await this.failRunThatCannotGoOn(start, error);
       throw error;
     }
   }
@@ -152,9 +152,9 @@ export class Dispatcher {
     if (opened.created) console.log(`floor dispatcher: run ${start.runId} opened node ${start.nodeId}`);
   }
 
-  // A node the store refuses to open would leave its run with nothing open and nothing queued, waiting forever, unless the refusal is a visit already open.
-  private async failRunThatCannotGoOn(runId: string, error: unknown): Promise<void> {
-    if (!(error instanceof Refusal) || error instanceof VisitAlreadyOpen) return;
+  // A node the walk posted that the store refuses to open would leave its run with nothing open and nothing queued, waiting forever, unless the refusal is a visit already open. A refused start by hand changes nothing.
+  private async failRunThatCannotGoOn({ runId, iteration }: NodeStart, error: unknown): Promise<void> {
+    if (!iteration || !(error instanceof Refusal) || error instanceof VisitAlreadyOpen) return;
     const run = await this.deps.runs.get(runId);
 
     if (run && !run.finishedAt) await this.deps.runs.fail(runId, error.message);

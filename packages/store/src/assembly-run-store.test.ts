@@ -143,7 +143,13 @@ describeOnEachStore("RunStore.start", (harness) => {
   });
 
   it("joins the open run holding the subject when both starts have a null repo", async () => {
-    await seedDigestLine({ channel: { kind: "value", subject: true } });
+    await definitions().put("line", "digest", {
+      entry: "post",
+      exit: "done",
+      args: { channel: { kind: "value", subject: true } },
+      nodes: [{ id: "post", station: "poster" }, { id: "done" }],
+      edges: [{ from: "post", to: "done", on: "success" }],
+    } satisfies LineBody);
     const startItemsForChannel = { channel: { kind: "value", ref: "C123", by: "start" } } as const;
     const first = await store().start({ lineId: "digest", repo: null, startItems: { ...startItemsForChannel } });
 

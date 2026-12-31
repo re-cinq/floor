@@ -149,7 +149,7 @@ start:
 
 **An assembly line never starts on an internal event of its own runs.** An assembly line declaring `internal.run.settled` would otherwise start again on its own settling, forever. Two assembly lines can still start each other in turn. Nothing stops that.
 
-If an open run in the same repo already holds the subject, `start` returns that run. The runs that have no repo count as one repo of their own. `entry` starts at a node other than the assembly line's entry. The node must exist, and it may not be one that ends a run. A visit opens on neither the exit nor the fail node, so a run cannot begin at one. Naming the assembly line's own entry is always allowed, even on a one-node line whose entry is its exit.
+If an open run in the same repo already holds the subject, `start` returns that run. The runs that have no repo count as one repo of their own. `entry` starts at a node other than the assembly line's entry. The node must exist, and it may not be one that ends a run. A visit opens on neither the exit nor the fail node, so a run cannot begin at one. Naming the assembly line's own entry is always allowed, even on a one-node line whose entry is its exit. A start there settles the run as `success` at once, with `internal.run.started` and `internal.run.settled` and no visit.
 
 An assembly line's `files` (name to blob hash) are seeded into the run's bag at start, each as a `file` item `by: "line"`. A start item the caller gave under the same name wins. A named hash the blobs table does not hold refuses the start with 400, naming the file: `file "<name>" names blob "<hash>", which does not exist`.
 
@@ -181,13 +181,13 @@ The internal run events say whose run it was with `runId`, `lineId`, `repo`, `su
 
 **An assembly line may end its run as failed.** A run settles as `success` when the walk arrives at the assembly line's `exit`, whatever outcome led there. An assembly line that names a `fail` node has a second ending. A walk arriving there settles the run as `failed`, with the reason `AssemblyLine <line>: node "<node>" reported "<outcome>"`, the node being the one whose edge led there. No visit opens on either terminal. That is the only ending an assembly line chooses. `iteration_max` and `error` are the engine's own verdicts, and `cancelled` a person's. The outcome and the reason are on the run and in `internal.run.settled`.
 
-**A run that cannot go on is failed.** When the store refuses to open a node (a required need is not in the bag, its station is gone), the run is settled as `error` with the refusal as its reason. Otherwise it would have nothing open and nothing queued, and wait forever.
+**A run that cannot go on is failed.** When the store refuses to open a node (a required need is not in the bag, its station is gone), the run is settled as `error` with the refusal as its reason. Otherwise it would have nothing open and nothing queued, and wait forever. That holds for the walk's own start alone. A start by hand that the store refuses dead-letters its event with the refusal and leaves the run as it was, since the run waits where it waited before.
 
 **A start from outside closes open human visits first.** The walk posts a start event with an iteration. A person or an outside system posts one without. A start without one is a start by hand, whatever its name. When the node it names has no open visit, the store closes any open human visit of that run as `cancelled`, opens the node at its next iteration, and records who asked. The edge back then opens the human node at its next iteration, which keeps the kernel's replay consistent. A start by hand that names a node with an open visit, of any kind, returns that visit and closes and opens nothing, so a redelivered start by hand finds the visit it already opened.
 
 **A node has one open visit, outside a fan-out.** A start that names an iteration is the walk's own, and the walk posts none while a visit is open. One that arrives anyway for a node whose visit of another iteration is open, such as an event posted with full credentials, is refused as `VisitAlreadyOpen` and its event dead-lettered. It is the one refusal that does not fail the run: the run has a visit open and goes on when that visit reports. Without the guard a second visit opened on the node, a state the walk never makes. The check runs twice. Once before anything is resolved, so that a stray start is refused as this and not for a need it happens to lack, which would fail the run. Once more inside the transaction that inserts the visit, under the run's lock, because two starts for two iterations of one node handled at the same instant both pass the first.
 
-**A start by hand reopens a finished run.** Whatever it settled as, the same transaction clears its `finished_at`, `outcome` and `reason`, closes as `cancelled` every visit its settling left open (a cancel aborts pods and writes no report), posts `internal.run.reopened` with who asked, and opens the node. The walk goes on from there and settles the run again, with a second `internal.run.settled`. Another open run on the same subject refuses it, by that run's id, and nothing changes. A start with an iteration, the walk's own, is still refused on a finished run. The run is named by its id, because a subject finds open runs only.
+**A start by hand reopens a finished run.** Whatever it settled as, the same transaction clears its `finished_at`, `outcome` and `reason`, closes as `cancelled` every visit its settling left open (a cancel aborts pods and writes no report), posts `internal.run.reopened` with who asked, and opens the node. The walk goes on from there and settles the run again, with a second `internal.run.settled`. Another open run on the same subject refuses it, by that run's id, and nothing changes. A start with an iteration, the walk's own, is still refused on a finished run. The run is named by its id, because a subject finds open runs only. A start by hand that names the exit or the fail node is refused, on an open run and on a finished one, and the run stays as it is.
 
 **An event may answer for a person.** A human node may declare `reports`, which is an event name, an optional `when`, and an outcome. When that event arrives for the run, the store writes the report on the node's open visit. That is how a merged PR or a green CI moves a waiting run on.
 
@@ -570,6 +570,13 @@ create table blobs (
   content_type text, created_at timestamptz not null default now()
 );
 
+create table visit_uploads (                          -- what each visit stored with its own token
+  station_run_id uuid not null references station_runs(station_run_id),
+  hash           text not null,
+  uploaded_at    timestamptz not null default now(),
+  primary key (station_run_id, hash)
+);
+
 create table station_run_records (
   station_run_id uuid not null,
   kind           text not null,                     -- log | turn | llm_call | produced | session | fallback
@@ -594,9 +601,9 @@ create table run_feed (
 );
 ```
 
-A Postgres `bytea` blob store is the default (decided 2026-09-25). Lore uses an object bucket behind the same port. A blob is reaped when it is more than a day old and nothing names its hash, whether or not a run is open. What names a blob is a run's start items, a visit's report, its saved conversation and its `produced` records, and the `files` of an assembly line.
+A Postgres `bytea` blob store is the default (decided 2026-09-25). Lore uses an object bucket behind the same port. A blob is reaped when it is more than a day old and nothing names its hash, whether or not a run is open. What names a blob is a run's start items, a visit's report, its saved conversation and its `produced` records, the `files` of an assembly line, and the upload of a visit that is still open.
 
-The loop reaps once an hour, and only blobs more than a day old. What a visit still running has uploaded is named by nothing until it reports, and a day is longer than any visit lasts. A file an assembly line seeds into its runs is named by the assembly line, and kept.
+The loop reaps once an hour, and only blobs more than a day old. `POST /blobs` with a visit's token records the upload against the visit (`visit_uploads`), so a person's page may hold a file for a week before it reports. The upload stops naming the blob when the visit reports ([validated by reaps note.md once the visit that uploaded it reported without naming it](../packages/store/src/blobs-reap.test.ts#L117)) or its run finishes ([validated by reaps note.md once its run was cancelled with the uploading visit left open](../packages/store/src/blobs-reap.test.ts#L125)). An upload made with the service token belongs to no visit, and has a day to be named. A file an assembly line seeds into its runs is named by the assembly line, and kept.
 
 ## Mapping from lore's columns
 

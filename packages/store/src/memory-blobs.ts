@@ -6,6 +6,13 @@ import { isReapableBlob } from "./memory-named-blobs.js";
 
 export interface MemoryBlobState {
   blobs: Map<string, Blob>;
+  /** Which visit stored which blob. Optional: a snapshot saved before uploads were recorded has none. */
+  uploads?: Map<string, VisitUpload>;
+}
+
+export interface VisitUpload {
+  visitId: string;
+  hash: string;
 }
 
 export function createMemoryBlobState(): MemoryBlobState {
@@ -30,6 +37,16 @@ export class MemoryBlobStorage extends CappedBlobStorage implements BlobStorage 
     }
   }
 
+  protected async saveForVisit(visitId: string, blob: BlobToSave): Promise<void> {
+    await this.save(blob);
+    this.deps.state.uploads ??= new Map();
+    this.deps.state.uploads.set(uploadKey(visitId, blob.hash), { visitId, hash: blob.hash });
+  }
+
+  async wasUploadedBy(visitId: string, hash: string): Promise<boolean> {
+    return this.deps.state.uploads?.has(uploadKey(visitId, hash)) ?? false;
+  }
+
   async get(hash: string): Promise<Blob | null> {
     const blob = this.deps.state.blobs.get(hash);
 
@@ -44,4 +61,8 @@ export class MemoryBlobStorage extends CappedBlobStorage implements BlobStorage 
 
     return reaped;
   }
+}
+
+function uploadKey(visitId: string, hash: string): string {
+  return `${visitId}/${hash}`;
 }

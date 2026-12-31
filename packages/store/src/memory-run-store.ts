@@ -23,7 +23,7 @@ import type { RunMetrics } from "./metrics-sql.js";
 import type { OpenVisitResult, RunStore } from "./run-store.js";
 import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 import { announceStart, scheduleOfNewRun } from "./start-args.js";
-import { enforceFilesHeld, prepareStart, type PreparedStart } from "./start-line.js";
+import { enforceFilesHeld, enforceStartableByHand, prepareStart, type PreparedStart } from "./start-line.js";
 import { advanceRun, announceSettled, announceStop, nextTransitionOf, settleInputFor } from "./run-advance.js";
 import { settled, type SettleInput } from "./run-settling.js";
 import type { RecordTrail } from "./records.js";
@@ -83,7 +83,7 @@ export class MemoryRunStore implements RunStore {
   }
 
   private async joinOrCreateRun(input: StartRunInput, prepared: PreparedStart): Promise<StartResult> {
-    const { entry, subjectKey } = prepared;
+    const { subjectKey } = prepared;
     const existing = subjectKey === null ? undefined : openRunBySubject(this.deps.state, input.repo, subjectKey);
 
     if (existing) return { run: structuredClone(existing.run), joined: true };
@@ -93,9 +93,10 @@ export class MemoryRunStore implements RunStore {
 
     this.deps.state.runs.push({ run, schedule });
     this.deps.onEntered(run.id, "run_started");
-    await announceStart(this.deps.events, run, entry);
+    const ports = { events: this.deps.events, settle: async (settle: SettleInput) => this.settleRun(settle), definitions: this.deps.definitions, now: this.deps.now() };
+    const announced = await announceStart(ports, run, prepared);
 
-    return { run: structuredClone(run), joined: false };
+    return { run: structuredClone(announced), joined: false };
   }
 
   async startOf(runId: string): Promise<RunStart | null> {
@@ -194,6 +195,8 @@ export class MemoryRunStore implements RunStore {
   async openVisitByHand(runId: string, nodeId: string, requestedBy: string): Promise<OpenVisitResult> {
     const { visit, context } = await this.deps.lock.run(runId, async () => {
       const { run, line } = await this.lineOf(runId);
+
+      enforceStartableByHand(line, nodeId);
       const nodeVisits = visitsOfRun(this.deps.state, runId).filter((candidate) => candidate.nodeId === nodeId);
       const openVisit = nodeVisits.find((candidate) => candidate.report === null);
 
