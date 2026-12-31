@@ -2,6 +2,7 @@
 import { enumValueRefusalOf, readAgentVerdict, requiredVerdict, type AgentVerdict } from "@re-cinq/floor-assembly-lines";
 import { enforce, type DefinitionRow, type RecordKind, type Report, type StationBody, type Visit } from "@floor/store";
 import type { Deps } from "../deps.js";
+import { STUBS, staysInRecord, type NotedKind } from "./oversized-record.js";
 import { pricedBy } from "./pricing.js";
 import { peel, readSinkEvent, spokenIn, startsFallback, type SinkEvent } from "./sink-event.js";
 
@@ -44,7 +45,10 @@ export class Sink {
   }
 
   private async note(visit: Visit, event: SinkEvent, payload: unknown): Promise<void> {
-    await this.append(visit.id, recordKindOf(event), noteOf(await this.ranWith(visit, event), event, payload));
+    const kind = recordKindOf(event);
+    const noted = noteOf(await this.ranWith(visit, event), event, payload);
+
+    await this.append(visit.id, kind, await this.recordBodyOf(kind, noted));
     if (event.kind !== "file" || !event.ref) return;
 
     if (await this.deps.blobs.get(event.ref)) await this.append(visit.id, "produced", { name: event.name, ref: event.ref });
@@ -60,6 +64,24 @@ export class Sink {
 
   private async append(visitId: string, kind: RecordKind, body: unknown): Promise<void> {
     await this.deps.records.append(visitId, [{ kind, body, occurredAt: this.deps.now() }]);
+  }
+
+  private async recordBodyOf(kind: NotedKind, body: unknown): Promise<unknown> {
+    if (staysInRecord(body)) return body;
+    const stored = await this.deps.blobs.put(Buffer.from(JSON.stringify(body)), "application/json");
+
+    return STUBS[kind](body, stored.hash);
+  }
+
+  private async wholeBody(visitId: string, body: unknown): Promise<unknown> {
+    const storedRef = (body as { storedRef?: string } | null)?.storedRef;
+
+    if (!storedRef) return body;
+    const blob = await this.deps.blobs.get(storedRef);
+
+    enforce(blob, `visit "${visitId}" has a record whose blob "${storedRef}" is gone`);
+
+    return JSON.parse(String(blob.bytes));
   }
 
   // Deduplicated on the visit: the supervisor retries a post it thinks was lost, and a visit reports once.
@@ -109,7 +131,7 @@ export class Sink {
     const latest = await this.deps.records.latest(visitId, "llm_call");
 
     if (!latest) return null;
-    const note = latest.body as ResultNote;
+    const note = (await this.wholeBody(visitId, latest.body)) as ResultNote;
 
     return note.text ? note : { ...note, text: spokenIn(await this.turnsOf(visitId)) };
   }
@@ -117,7 +139,7 @@ export class Sink {
   // Every turn the visit recorded, a page after a page: how many there are is known only when one comes back short.
   private async turnsOf(visitId: string, after = 0): Promise<unknown[]> {
     const page = await this.deps.records.list(visitId, "turn", { limit: MAX_NOTES, after });
-    const turns = page.items.map((record) => record.body);
+    const turns = await Promise.all(page.items.map(({ body }) => ((body as { spoken?: boolean } | null)?.spoken ? this.wholeBody(visitId, body) : body)));
 
     return page.nextCursor === null ? turns : [...turns, ...(await this.turnsOf(visitId, page.nextCursor))];
   }
@@ -148,7 +170,7 @@ export class Sink {
   }
 }
 
-function recordKindOf(event: SinkEvent): RecordKind {
+function recordKindOf(event: SinkEvent): NotedKind {
   if (event.kind === "turn") return "turn";
 
   return event.kind === "result" ? "llm_call" : "log";

@@ -17,12 +17,16 @@ import { mintVisitToken } from "../visit-token.js";
 
 const MS_PER_MINUTE = 60_000;
 const UNDATED_TOKEN_MINUTES = 60;
+const BYTES_PER_KIB = 1024;
+// The body is parsed before the handler runs, and parsed JSON takes many times its size in memory.
+const MAX_SINK_MIB = 8;
+const MAX_SINK_BYTES = MAX_SINK_MIB * BYTES_PER_KIB * BYTES_PER_KIB;
 
 export function registerSinkRoutes(server: Server, deps: Deps): void {
   const sink = new Sink(deps);
 
   server.route({ method: "GET", path: "/station-runs/{id}/brief", options: { auth: VISITS_TOO }, handler: forOwnVisit((visitId, request, toolkit) => brief(deps, visitId, toolkit)) });
-  server.route({ method: "POST", path: "/station-runs/{id}/sink", options: { auth: VISITS_TOO }, handler: forOwnVisit((visitId, request, toolkit) => takeEvent(sink, { visitId, body: request.payload }, toolkit)) });
+  server.route({ method: "POST", path: "/station-runs/{id}/sink", options: { auth: VISITS_TOO, payload: { maxBytes: MAX_SINK_BYTES } }, handler: forOwnVisit((visitId, request, toolkit) => takeEvent(sink, { visitId, body: request.payload }, toolkit)) });
 }
 
 async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {

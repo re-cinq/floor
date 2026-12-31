@@ -86,6 +86,21 @@ describe("POST /station-runs/{id}/records", () => {
 
     expect(response.statusCode).toBe(201);
   });
+
+  describe.each([
+    { poster: "a service token", headersOf: () => authHeaders() },
+    { poster: "a visit token", headersOf: visitAuth },
+  ])("from $poster", ({ headersOf }) => {
+    it.each(["llm_call", "turn", "log"])("answers 400 to a batch whose %s record has a storedRef in its body, and writes none of it", async (kind) => {
+      const visitId = await openVisit();
+      const forged = { kind, body: { storedRef: `sha256-${"0".repeat(64)}` } };
+
+      const { statusCode } = await postRecords(visitId, [{ kind: "log", body: {} }, forged], headersOf(visitId));
+      const written = await Promise.all([deps().records.latest(visitId, "log"), deps().records.latest(visitId, kind as StationRunRecord["kind"])]);
+
+      expect({ statusCode, written }).toEqual({ statusCode: 400, written: [null, null] });
+    });
+  });
 });
 
 describe("GET /station-runs", () => {
