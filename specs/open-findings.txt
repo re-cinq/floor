@@ -2,7 +2,6 @@
 # Each waits for a fix of the code, or for a decision that the statement is wrong.
 # scripts/check-specs.sh fails when the checks find anything else, or no longer find one of these.
 # A finding is listed once for every check that finds it.
-HOLE agent-pods:B8
 HOLE agent-pods:C7
 HOLE agent-pods:F4
 HOLE assembly-lines:A2
@@ -18,9 +17,7 @@ HOLE dispatch:L4
 HOLE dispatch:L5
 HOLE dispatch:N2
 HOLE dispatch:N3
-HOLE distribution:P5
 HOLE distribution:R4
-HOLE distribution:T11
 HOLE errors:I2
 HOLE events:R8
 HOLE fan-out:C1
@@ -39,7 +36,6 @@ HOLE runs:S6
 HOLE schedules:C12
 HOLE schedules:C9
 HOLE schedules:K10
-HOLE secrets:V6
 HOLE security:G7
 HOLE security:V5
 HOLE station-contract:D2

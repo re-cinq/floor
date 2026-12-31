@@ -13,7 +13,7 @@ import { announceStart, scheduleOfNewRun } from "./start-args.js";
 import { clearTheWayByHand, refuseBesideOpenRun } from "./reopen-run.js";
 import { enforce, nodeStartedBy, type Transition } from "@re-cinq/floor-assembly-lines";
 import { runReportEffects } from "./report-effects.js";
-import { OpenVisitResolver, enforceNoOtherOpenIteration, type OpenContext, type OpenRequest } from "./open-visit.js";
+import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
 import { enforceFilesExist, enforceStartableByHand, prepareStart, type PreparedStart } from "./start-line.js";
 import { lineOfRun } from "./line-of-run.js";
 import type { SettleInput } from "./run-settling.js";
@@ -21,6 +21,8 @@ import { encodeRunCursor } from "./run-cursor.js";
 import { getWith, toRun, visitWith, visitsByIdsWith, visitsWith, withTransaction, type ListedRunRow, type Queryable, type VisitFilter } from "./rows.js";
 import {
   currentNodeOf,
+  enforceNoOtherOpenVisit,
+  givenUpVisitRows,
   insertRun,
   insertVisit,
   listQuery,
@@ -38,10 +40,10 @@ import {
 } from "./sql.js";
 import { runMetricsSnapshot, type RunMetrics } from "./metrics-sql.js";
 import type { LineBody, Report, Run, Visit } from "./types.js";
-import type { OpenVisitResult, RunStore } from "./run-store.js";
+import type { GivenUpVisit, OpenVisitResult, RunStore } from "./run-store.js";
 import type { Page, PageOf, RunFilter, RunStart, StartResult, StartRunInput } from "./run-shapes.js";
 
-export type { OpenVisitResult, RunStore } from "./run-store.js";
+export type { GivenUpVisit, OpenVisitResult, RunStore } from "./run-store.js";
 
 export interface AssemblyRunStoreDeps {
   pool: Pool;
@@ -272,6 +274,10 @@ export class AssemblyRunStore implements RunStore {
     return overdueVisitRows(this.deps.pool, now);
   }
 
+  async visitsGivenUp(): Promise<GivenUpVisit[]> {
+    return givenUpVisitRows(this.deps.pool);
+  }
+
   async extendDeadline(visitId: string, deadline: Date): Promise<void> {
     await extendVisitDeadline(this.deps.pool, visitId, deadline);
   }
@@ -291,10 +297,4 @@ export class AssemblyRunStore implements RunStore {
   async openRunBySubject(repo: string | null, subjectKey: string): Promise<Run | null> {
     return openRunBySubject(this.deps.pool, repo, subjectKey);
   }
-}
-
-async function enforceNoOtherOpenVisit(connection: Queryable, runId: string, nodeId: string, iteration: number): Promise<void> {
-  const { openVisit } = await nodeVisitCount(connection, runId, nodeId);
-
-  enforceNoOtherOpenIteration(openVisit, { nodeId, iteration });
 }

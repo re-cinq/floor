@@ -1,6 +1,6 @@
 // The launcher of the deployed agent: a visit's Agent is a Kubernetes resource, and its tokens live in one Secret.
 import type { SubsystemVersions, VisitBrief } from "@re-cinq/floor-contracts";
-import type { AgentLauncher, EndedAgent } from "@floor/agent-runner";
+import { LaunchRefused, type AgentLauncher, type EndedAgent } from "@floor/agent-runner";
 import { agentNameOf, buildAgentTriple, visitIdOf } from "../domain/agent-triple.js";
 import { gatewayTokenKeyPrefix, gatewayTokenKeys } from "../domain/gateway-token-keys.js";
 import { modelSecretKeyFor } from "../domain/model-secret.js";
@@ -46,7 +46,7 @@ export class KubeLauncher implements AgentLauncher {
   async launch(visitId: string, brief: VisitBrief): Promise<void> {
     const { resources, secrets, secretName, modelSecretKeys, skillsTokenServer, secretsProvider = kubernetesSecretsProvider } = this.deps;
 
-    if (!brief.settings) throw new Error(`station run "${visitId}" dispatched an agent with no settings, so there is no image to run`);
+    if (!brief.settings) throw new LaunchRefused(`station run "${visitId}" dispatched an agent with no settings, so there is no image to run`);
     const settings = brief.settings;
     // Before anything is written: a server that asks for a gateway token the brief does not carry fails the dispatch here, with no secret key and no pod.
     const gatewayTokens = gatewayTokenKeys({ visitId, servers: settings.mcpServers, serverTokens: brief.serverTokens });
@@ -78,7 +78,7 @@ export class KubeLauncher implements AgentLauncher {
     if (agentSecrets.length === 0) return;
     const problem = secretsSubsystemProblem((await this.deps.readSubsystem?.()) ?? null);
 
-    if (problem) throw new Error(`station run "${visitId}" names the secret "${agentSecrets[0]!.name}", and ${problem}`);
+    if (problem) throw new LaunchRefused(`station run "${visitId}" names the secret "${agentSecrets[0]!.name}", and ${problem}`);
   }
 
   async abort(visitId: string): Promise<void> {

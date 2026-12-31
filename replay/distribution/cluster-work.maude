@@ -1,0 +1,36 @@
+*** What the cluster agent does for the visit of the desk station, replayed against the server:
+*** cluster-work.replay.test.ts. It states no rule, it only adds starts. A changed definition is a world of its own, in
+*** cluster-change.maude: DISTRIBUTION-TOKENS-RULES claims a dispatch alone, while clusterClaimed hands a claim the
+*** dispatch and the change together. The readers return every fact of this world. The change that registering writes
+*** is not one of them, and no claim here offers its tag.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/pausing.maude
+load ../../specs/distribution/tokens.maude
+load ../../specs/distribution/tokens.rules.maude
+
+mod DISTRIBUTION-DISPATCH-REPLAY is
+  including DISTRIBUTION-TOKENS-RULES .
+  including DISTRIBUTION-PAUSING .
+  including STORY .
+
+  *** the agent's cluster on record, and a pause and a putting back that a caller may ask for
+  *** a putting back is asked only of a paused cluster: asked of one in rotation it would be a call with no effect
+  ops deskOnRecord deskPaused : -> Soup .
+  eq deskOnRecord = cluster(deskCluster, seenAt(0)) clusterPauseAsked(deskCluster) .
+  eq deskPaused = cluster(deskCluster, seenAt(0)) clusterPaused(deskCluster) clusterResumeAsked(deskCluster) .
+
+  *** the agent on its own token, and the agent on the service token, which names its cluster in x-floor-cluster
+  eq start("dispatched on the own token") = deskOnRecord clusterToken(deskCluster, 1)
+    visitDispatch(deskVisit, DispatchStanding.queued) .
+  eq start("dispatched on the service token") = deskOnRecord visitDispatch(deskVisit, DispatchStanding.queued) .
+  eq start("paused on the own token") = deskPaused clusterToken(deskCluster, 1)
+    visitDispatch(deskVisit, DispatchStanding.queued) .
+  eq start("paused on the service token") = deskPaused visitDispatch(deskVisit, DispatchStanding.queued) .
+  eq start("cancelled on the own token") = deskOnRecord clusterToken(deskCluster, 1)
+    visitDispatch(deskVisit, DispatchStanding.acked) agentResource(deskVisit) visitAbort(deskVisit) .
+  eq start("cancelled on the service token") = deskOnRecord visitDispatch(deskVisit, DispatchStanding.acked)
+    agentResource(deskVisit) visitAbort(deskVisit) .
+endm
