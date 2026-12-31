@@ -43,15 +43,15 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 - A service names itself with a worker id of its own and renews the claim of every dispatch it holds each minute until that dispatch is settled, and it stops renewing at the deadline of the visit in hand. ([validated by runs each of two claimed visits once when the first takes six minutes and the other replica polls](../../apps/api/src/station-sdk-renewal.test.ts#L112), [validated by sends no renewal for event-1 or the waiting event-2 once the deadline of visit-1 has passed with its handler still working](../../packages/station/src/renewal.test.ts#L182))
 - A service handler that throws has failed its visit, which is reported `failed` with what was thrown.
 - A service whose brief or report could not reach the floor has failed nothing on the visit: it fails the dispatch back to the queue, which counts as an attempt, and its handler runs again when the dispatch is delivered again.
-- A cluster agent never dead-letters a dispatch itself: every failure of a launch, also one that can never succeed, is failed back as one to try again, and the dispatch dies only at its eighth attempt.
-- A launch is refused, and its dispatch failed back, when the brief carries no settings, when an MCP server asks for a gateway token the brief does not carry, when two MCP servers that ask for a gateway token have names that fold to one pod variable, and when the definition names secrets and the brief names no repository Secret.
+- A cluster agent dead-letters a dispatch itself when the launch is refused for a reason no other attempt can change, and every other failure of a launch is failed back as one to try again. ([validated by dead-letters the dispatch of v1 with the message of a LaunchRefused](../../packages/agent-runner/src/claim-loop-refused.test.ts#L46))
+- A launch is refused, and its dispatch dead-lettered with the reason, when the brief carries no settings, when an MCP server asks for a gateway token the brief does not carry, when two MCP servers that ask for a gateway token have names that fold to one pod variable, and when the definition names secrets and the brief names no repository Secret. ([validated by rejects with a LaunchRefused](../../apps/cluster-agent/src/kube/kube-launcher.test.ts#L133))
 - A cluster agent asks for at most 10 events in one claim and handles them all at once, and it holds no limit on how many Agents run in its cluster at a time.
 - A cluster agent that claimed nothing rests 5 seconds before it claims again, and one that claimed something claims again at once.
 - A cluster agent that cannot reach the floor treats the claim as one that found nothing and goes on, so it survives a floor that is down or not yet up.
 
 ## A service that is refused or told to stop
 
-- A service whose report the floor refuses with 400 dead-letters its dispatch with the floor's reason, and the visit then stays open until its deadline.
+- A service whose report the floor refuses with 400 dead-letters its dispatch with the floor's reason, and the sweeper then fails the visit with that reason.
 - A service that is told to stop lets the visit in hand finish and claims nothing more.
 
 ## A dispatch delivered again

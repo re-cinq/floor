@@ -1,6 +1,6 @@
 import { verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { VisitBrief } from "@re-cinq/floor-contracts";
+import type { Problem, VisitBrief } from "@re-cinq/floor-contracts";
 import { FILES_MCP, askDispatched } from "../gateway-fixtures.js";
 import { loadGatewayKeys } from "../gateway-keys.js";
 import { ed25519TestKey, partsOf } from "../gateway-test-keys.js";
@@ -11,7 +11,9 @@ const gatewayKeys = loadGatewayKeys({ FLOOR_GATEWAY_SIGNING_KEY: KEY.pem });
 const MS_PER_SECOND = 1000;
 const NOW_SECONDS = 1_767_225_600;
 
-const { server, deps, loop } = setupTestServer({ gatewayKeys, baseUrl: "https://floor.example.com" });
+const SECONDS_PER_HOUR = 3600;
+
+const { server, deps, loop, pool } = setupTestServer({ gatewayKeys, baseUrl: "https://floor.example.com" });
 
 async function briefOf(visitId: string) {
   return injectJson<VisitBrief>(server(), { method: "GET", url: `/station-runs/${visitId}/brief`, headers: authHeaders() });
@@ -70,7 +72,16 @@ describe("GET /station-runs/:id/brief, for a definition that asks for a gateway 
     const { visitId } = await askDispatched({ deps: deps(), loop: loop() }, "widgets");
     const response = await briefOf(visitId);
 
-    expect(response.statusCode).toBe(409);
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("returns 422 with the reason for a visit whose deadline is 25 hours away", async () => {
+    const { visitId } = await askDispatched({ deps: deps(), loop: loop() }, "github.com/acme/widgets");
+    await pool().query("update station_runs set deadline = $1 where station_run_id = $2", [new Date((NOW_SECONDS + 25 * SECONDS_PER_HOUR) * MS_PER_SECOND), visitId]);
+
+    const response = await injectJson<Problem>(server(), { method: "GET", url: `/station-runs/${visitId}/brief`, headers: authHeaders() });
+
+    expect({ statusCode: response.statusCode, detail: response.result.detail }).toEqual({ statusCode: 422, detail: "a gateway token cannot be signed for a visit whose deadline is more than 24 hours away" });
   });
 });
 
