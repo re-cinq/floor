@@ -40,7 +40,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 
 - A cluster agent that claims the dispatch of an agent visit creates one `Agent` resource for that visit.
 - A service claims the dispatches tagged with its station and runs its handler on the brief.
-- A service names itself with a worker id of its own and renews the claim of every dispatch it holds each minute until that dispatch is settled, and it stops renewing at the deadline of the visit in hand.
+- A service names itself with a worker id of its own and renews the claim of every dispatch it holds each minute until that dispatch is settled, and it stops renewing at the deadline of the visit in hand. ([validated by runs each of two claimed visits once when the first takes six minutes and the other replica polls](../../apps/api/src/station-sdk-renewal.test.ts#L112), [validated by sends no renewal for event-1 or the waiting event-2 once the deadline of visit-1 has passed with its handler still working](../../packages/station/src/renewal.test.ts#L182))
 - A service handler that throws has failed its visit, which is reported `failed` with what was thrown.
 - A service whose brief or report could not reach the floor has failed nothing on the visit: it fails the dispatch back to the queue, which counts as an attempt, and its handler runs again when the dispatch is delivered again.
 - A cluster agent never dead-letters a dispatch itself: every failure of a launch, also one that can never succeed, is failed back as one to try again, and the dispatch dies only at its eighth attempt.

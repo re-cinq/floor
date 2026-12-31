@@ -17,7 +17,7 @@ mod DISPATCH-CLAIMING is
   vars VISIT : Visit .
   vars COUNT : Nat .
   vars HELD : DispatchStanding .
-  vars WORKER ANOTHER : DispatchWorker .
+  vars WORKER ANOTHER HOLDER : DispatchWorker .
   vars SOUP : Soup .
 
   op dispatchIsHeld : Visit Soup -> Bool .
@@ -77,9 +77,9 @@ mod DISPATCH-CLAIMING is
     { dispatchClaim(VISIT, WORKER) staleClaim(VISIT) renewalLost(WORKER) SOUP }
     if renewsClaim(WORKER, SOUP) /\ not has(staleClaim(VISIT), SOUP) /\ not has(renewalLost(WORKER), SOUP) .
   crl [dispatch-stale-claim-is-taken] :
-    { staleClaim(VISIT) dispatchClaim(VISIT, WORKER) dispatchWorker(ANOTHER) SOUP } =>
-    { dispatchClaim(VISIT, ANOTHER) dispatchWorker(ANOTHER) SOUP }
-    if ANOTHER =/= WORKER /\ offersTagsOf(ANOTHER, stationOf(VISIT)) .
+    { staleClaim(VISIT) dispatchClaim(VISIT, HOLDER) dispatchWorker(WORKER) SOUP } =>
+    { dispatchClaim(VISIT, WORKER) dispatchWorker(WORKER) SOUP }
+    if offersTagsOf(WORKER, stationOf(VISIT)) .
 
   *** @stmt C4 @a5ccc4cb an acked dispatch is never returned by a claim again
   eq holds("dispatch:C4", visitDispatch(VISIT, DispatchStanding.acked) dispatchClaim(VISIT, WORKER) SOUP) = false .
@@ -174,7 +174,7 @@ mod DISPATCH-CLAIMING is
     "Five minutes pass, and the worker has neither acked, failed nor renewed the dispatch." .
   eq act('dispatch-renewals-are-lost) =
     "The worker dies or cannot reach the floor, its claim is renewed no more, and five minutes pass." .
-  eq act('dispatch-stale-claim-is-taken) = "Another worker that offers the tags claims the stale dispatch." .
+  eq act('dispatch-stale-claim-is-taken) = "A worker that offers the tags claims the stale dispatch." .
   eq act('dispatch-fails-for-good) = "The worker fails the dispatch as permanent, and it is dead-lettered." .
   eq act('dispatch-launch-fails-back) = "The launch fails, and the worker fails the dispatch back to the queue." .
   eq act('dispatch-acked-for-ended-visit) = "The worker is refused the brief, launches nothing and acks the dispatch." .

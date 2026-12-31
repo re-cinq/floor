@@ -12,6 +12,8 @@ mod DISPATCH-LATE is
   op lateCallLeft : -> Fact [ctor] .
   op ackedWithoutClaim : Visit DispatchWorker -> Fact [ctor] .
   op ackedWhenDead : Visit -> Fact [ctor] .
+  *** bookkeeping: a fail that a worker without the claim got through
+  op failedWithoutClaim : Visit DispatchWorker -> Fact [ctor] .
 
   vars VISIT : Visit .
   vars STATION : Station .
@@ -68,6 +70,26 @@ mod DISPATCH-LATE is
   ceq holds("dispatch:L5", ackedWithoutClaim(VISIT, WORKER) SOUP) = false if not namesItself(WORKER, SOUP) .
   eq holds("dispatch:L5", SOUP) = true [owise] .
 
+  *** a fail from the former holder goes as its ack does: named it changes nothing, and nameless it releases the claim
+  *** of the worker that holds the dispatch now, or dead-letters what that worker holds
+  crl [dispatch-former-holder-fails-back] :
+    { handlerStarted(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER) visitDispatch(VISIT, DispatchStanding.claimed)
+      SOUP } =>
+    { if namesItself(WORKER, SOUP)
+      then dispatchClaim(VISIT, ANOTHER) visitDispatch(VISIT, DispatchStanding.claimed) SOUP
+      else handlerStarted(VISIT, WORKER) failedWithoutClaim(VISIT, WORKER) failedBack(VISIT, lateCallSpent(SOUP)) fi }
+    if WORKER =/= ANOTHER /\ (namesItself(WORKER, SOUP) or has(lateCallLeft, SOUP)) .
+  crl [dispatch-former-holder-fails-for-good] :
+    { handlerStarted(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER) visitDispatch(VISIT, DispatchStanding.claimed)
+      SOUP } =>
+    { if namesItself(WORKER, SOUP)
+      then dispatchClaim(VISIT, ANOTHER) visitDispatch(VISIT, DispatchStanding.claimed) SOUP
+      else handlerStarted(VISIT, WORKER) failedWithoutClaim(VISIT, WORKER)
+        visitDispatch(VISIT, DispatchStanding.dead) lateCallSpent(SOUP) fi }
+    if WORKER =/= ANOTHER /\ (namesItself(WORKER, SOUP) or has(lateCallLeft, SOUP)) .
+  ceq holds("dispatch:L2", failedWithoutClaim(VISIT, WORKER) SOUP) = false if namesItself(WORKER, SOUP) .
+  ceq holds("dispatch:L5", failedWithoutClaim(VISIT, WORKER) SOUP) = false if not namesItself(WORKER, SOUP) .
+
   *** what the code does: an ack that names no worker is written on the event whatever its state
   rl [dispatch-dead-dispatch-is-acked] : { lateCallLeft visitDispatch(VISIT, DispatchStanding.dead) SOUP } =>
     { visitDispatch(VISIT, DispatchStanding.dead) ackedWhenDead(VISIT) SOUP } .
@@ -81,15 +103,21 @@ mod DISPATCH-LATE is
     "The handler of " + workerCalled(WORKER) + " is at work on " + visitCalled(VISIT) + "." .
   eq say(ackedWithoutClaim(VISIT, WORKER)) =
     "The dispatch of " + visitCalled(VISIT) + " was acked by a worker that no longer held it." .
+  eq say(failedWithoutClaim(VISIT, WORKER)) =
+    "The dispatch of " + visitCalled(VISIT) + " was failed by a worker that no longer held it." .
   eq say(ackedWhenDead(VISIT)) = "The dead dispatch of " + visitCalled(VISIT) + " is acked too." .
   eq act('dispatch-slow-handler-starts) = "The service starts its handler, which works longer than five minutes." .
   eq act('dispatch-former-holder-acks) =
     "The worker whose claim was taken over ends its handler and acks the dispatch." .
+  eq act('dispatch-former-holder-fails-back) =
+    "The worker whose claim was taken over fails the dispatch back to the queue." .
+  eq act('dispatch-former-holder-fails-for-good) =
+    "The worker whose claim was taken over fails the dispatch as permanent." .
   eq act('dispatch-dead-dispatch-is-acked) =
     "A call that names no worker acks the dead dispatch, and the floor takes the ack." .
   eq claim("dispatch:L1") = "no handler runs for one dispatch in two workers that renew their claims." .
-  eq claim("dispatch:L2") = "an ack that names a worker whose claim was taken over changes nothing." .
+  eq claim("dispatch:L2") = "an ack or a fail that names a worker whose claim was taken over changes nothing." .
   eq claim("dispatch:L4") = "no second worker starts on a dispatch that a worker renewing nothing still works." .
-  eq claim("dispatch:L5") = "an ack that names no worker, from a former holder, changes nothing." .
+  eq claim("dispatch:L5") = "an ack or a fail that names no worker, from a former holder, changes nothing." .
   eq claim("dispatch:L3") = "a dead dispatch is never acked." .
 endm
