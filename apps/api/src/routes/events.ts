@@ -15,6 +15,7 @@ import { routeReported } from "../engine/route.js";
 
 const DEFAULT_FEED_LIMIT = 50;
 const MAX_FEED_LIMIT = 200;
+const UNNAMED_WORKER = "x-worker-id must name a worker";
 
 export function registerEventRoutes(server: Server, deps: Deps): void {
   server.route({ method: "GET", path: "/events", handler: (request, toolkit) => feed(deps, request, toolkit) });
@@ -110,6 +111,7 @@ async function stationOfVisit(deps: Deps, visit: Visit): Promise<StationBody | u
 }
 
 async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  if (workerOf(request) === "") return badRequest(toolkit, UNNAMED_WORKER);
   const parsed = parseBody(claimEventsSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid claim request", parsed.errors);
@@ -143,12 +145,11 @@ function claimScopeOf(request: Request, credentials: Credentials, offered: strin
     return { claimedBy: `cluster:${credentials.clusterId}`, tags: offered.filter((tag) => allowed.has(tag)) };
   }
 
-  const workerHeader = request.headers["x-worker-id"];
-
-  return { claimedBy: typeof workerHeader === "string" ? workerHeader : request.info.remoteAddress, tags: offered };
+  return { claimedBy: workerOf(request) ?? request.info.remoteAddress, tags: offered };
 }
 
 async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  if (workerOf(request) === "") return badRequest(toolkit, UNNAMED_WORKER);
   const refused = await foreignClaim(deps, request, toolkit);
 
   if (refused) return refused;
@@ -158,6 +159,7 @@ async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  if (workerOf(request) === "") return badRequest(toolkit, UNNAMED_WORKER);
   const parsed = parseBody(failEventSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid fail request", parsed.errors);
@@ -174,11 +176,19 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
 async function renew(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const id = request.params.id as string;
-  const worker = request.headers["x-worker-id"];
+  const worker = workerOf(request);
 
-  if (typeof worker === "string" && (await deps.events.renew(id, worker))) return toolkit.response().code(HTTP_NO_CONTENT);
+  if (!worker) return badRequest(toolkit, UNNAMED_WORKER);
+  if (await deps.events.renew(id, worker)) return toolkit.response().code(HTTP_NO_CONTENT);
 
   return conflict(toolkit, `this worker does not hold the claim on event "${id}"`);
+}
+
+// Undefined when the header is left out; empty when it is sent and names nobody.
+function workerOf(request: Request): string | undefined {
+  const header = request.headers["x-worker-id"];
+
+  return typeof header === "string" ? header.trim() : undefined;
 }
 
 // A cluster token settles only what its own cluster claimed.
