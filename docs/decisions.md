@@ -242,7 +242,7 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 ## Fan-out and join
 
-**A fan-out region folds into one visit of its body.** The walk kernel keeps one cursor, and a run can now have several visits of one node open at once. The kernel does not teach every rule about branches. It folds a finished region's branch visits into a single visit of the body, `success` or `failed`, and replays as before, so routing, the join edge and `iteration_max` are unchanged. Only the new `launch-many` step knows about branches. It starts every branch at once, and starts the ones a crash left unstarted.
+**A fan-out region folds into one visit of its body.** The walk kernel keeps one cursor, and a run can now have several visits of one node open at once. The kernel does not teach every rule about branches. It folds a finished region's branch visits into a single visit of the body, `success` or `failed`, and replays as before, so routing, the join edge, `iteration_max` and the ceiling of 200 visits treat it as one. The ceiling counted every branch until 2026-12-31, so a list of 199 entries ended its run as `error` after all its work was done (#479). A pass over an empty list is one visit too, and takes the iteration the walk carried to the body: numbered by a rule of its own, it halted a run whose earlier node had been retried (#480). Only the new `launch-many` step knows about branches. It starts every branch at once, and starts the ones a crash left unstarted.
 
 **The list is a value; branch results are values or files.** A source's list rides in its report like any produced value, so the store needs no new channel to count branches, and a body reaches heavy content through the bag by entry. A join collects what the branches produced in branch order: a value as it is, a file as its text, read from the blob store when the join opens. An agent branch hands back a file far more easily than a value, which has to ride inside its one-line result marker.
 
@@ -255,7 +255,7 @@ A flag on the station was chosen over failing every silent agent, because a prom
 - A start by hand of a fan-out body opens an ordinary visit and restarts the walk there.
 - An outside event that answers a waiting node answers one open visit of a node, not a chosen branch.
 - The live feed shows branches as visits of one node.
-- There is no cap on the length of a list.
+- There is no cap on the length of a list. Its branches count as one visit toward the ceiling of 200, so a machine loop through a fan-out can make 200 rounds of any width.
 - Every report takes the run's lock, fan-out or not. That is one extra round trip a report, which a check on the line's nodes would save.
 - The lock key is a 32-bit hash of the run id, so two runs can share one, which only makes them wait for each other.
 
@@ -396,6 +396,12 @@ A flag on the station was chosen over failing every silent agent, because a prom
 ## Claim renewal
 
 **A worker keeps its claim by renewing it.** Decided 2026-12-31. A claim went stale after five minutes whatever its worker was doing, so a longer handler ran a second time beside the first. A renewal is written in `renewed_at` and not in `claimed_at`, because every change of `claimed_at` journals `visit_claimed` and the pickup metrics read it ([validated by keeps claimedAt at 00:00 and one visit_claimed entry when worker-1 renews a visit's dispatch at 00:04](../packages/store/src/run-journal.test.ts#L135)). A former holder's ack or fail answers `204` and changes nothing: its work is over either way, and a refusal would only make it try again ([validated by answers 204 to worker-a's $settled once worker-b has taken its claim, and leaves the event as it was](../apps/api/src/routes/events-renew.test.ts#L108)). Naming a worker is optional, so published SDKs and cluster agents keep working, unprotected. An empty `x-worker-id` is `400` and never counts as absent ([validated by answers 400 to $call $given and leaves the event as it was](../apps/api/src/routes/events-renew.test.ts#L92)).
+
+**A cluster token reads a brief only while its cluster holds the dispatch.** Decided 2026-12-31 (#483). A cluster agent on its own token claimed a dispatch and was then refused the brief, so it could launch nothing. The claim is the right to the brief, because a brief carries a fresh visit token and gateway tokens, and tags alone would open every visit of those tags to each cluster that offers them. An ack ends the right. The sink stays closed to it: the agent posts there with the visit's own token.
+
+**A paused cluster takes no new visits and still ends the ones it has.** Decided 2026-12-31 (#484). A pause held back every claim, so the pod of a cancelled run ran on until its cluster was resumed. A pause now holds back `station_run.dispatch` alone. Aborts are claimed, and so are changed agent definitions, so a resumed cluster launches the newest version.
+
+**A start is not refused for a line file its caller replaced.** Decided 2026-12-31 (#487). Every file of the line was checked before the items of the caller, or of the starting event, were laid over them, so a start was refused for a blob its run would never read. The files nothing replaced are the ones checked.
 
 **A settled event never changes again.** Decided 2026-12-31 (#506, #508). A late call that named no worker replaced the error a dead event died with, moved its time of death, or left it both dead and acked. An ack or a fail on an event that is acked, dead or dropped now changes nothing and answers `204`, as a former holder's does and for the same reason ([validated by keeps an event $state at 11:00 as it was when a call naming no worker $does it at 12:00](../packages/store/src/events-settled.test.ts#L20), [validated by answers 204 to $settled of an event dead since 23:00 and leaves it as it was](../apps/api/src/routes/events-settled.test.ts#L22)).
 

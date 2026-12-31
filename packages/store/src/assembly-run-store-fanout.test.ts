@@ -176,6 +176,39 @@ describeOnEachStore("RunStore across a fan-out", (harness) => {
     });
   });
 
+  it("starts the join at iteration 2 when the source lists nothing after 1 retry", async () => {
+    await seedFanLine();
+    await seedRetriedFanLine();
+    const { run } = await store().start({ lineId: "retried-fan", repo: null, startItems: {} });
+
+    for (const [node, iteration, outcome] of [["prep", 1, "failed"], ["prep", 2, "success"]] as const) {
+      const { visit } = await store().openVisit(run.id, node, iteration);
+
+      await store().report(visit.id, { outcome });
+    }
+
+    const { visit } = await store().openVisit(run.id, "split", 2);
+
+    await store().report(visit.id, { outcome: "success", produced: { items: "[]" } });
+
+    expect({
+      finishedAt: (await store().get(run.id))!.finishedAt,
+      merge: await startsOf(run.id, "merge"),
+    }).toMatchObject({ finishedAt: null, merge: [{ runId: run.id, nodeId: "merge", iteration: 2 }] });
+  });
+
+  async function seedRetriedFanLine(): Promise<void> {
+    const line = fanLine();
+
+    await definitions().put("station", "preparer", { kind: "service", outcomes: ["success", "failed"], needs: [], produces: [] });
+    await definitions().put("line", "retried-fan", {
+      ...line,
+      entry: "prep",
+      nodes: [{ id: "prep", station: "preparer" }, ...line.nodes],
+      edges: [{ from: "prep", to: "prep", on: "failed", iterationMax: 1 }, { from: "prep", to: "split", on: "success" }, ...line.edges],
+    });
+  }
+
   it("hands the join the text of each branch's file output, in branch order", async () => {
     await definitions().put("line", "fan", fanLine());
     const fileWorker = { ...FAN_STATIONS.worker!, produces: [{ name: "result", kind: "file" as const }] };

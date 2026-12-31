@@ -11,13 +11,24 @@ import type {
 // A fresh forward hop with no budget just moves on — only a revisit or a budgeted edge needs the accounting below.
 export function isUnbudgetedForwardHop(
   chosen: WalkEdge,
-  accounting: WalkAccounting,
+  accounting: Pick<WalkAccounting, "visited">,
 ): boolean {
   return (
     chosen.iterationMax === undefined &&
     chosen.unattendedMax === undefined &&
     !accounting.visited.has(chosen.to)
   );
+}
+
+/** The iteration the walk gives the visit it opens over `chosen`: the one it carried on a first forward hop, else one past the target's highest. */
+export function iterationOnto(
+  chosen: WalkEdge,
+  accounting: Pick<WalkAccounting, "visited" | "highestIteration">,
+  carried: number,
+): number {
+  return isUnbudgetedForwardHop(chosen, accounting)
+    ? carried
+    : (accounting.highestIteration.get(chosen.to) ?? 0) + 1;
 }
 
 // The budget decision for a revisited/budgeted edge: an exhausted budget halts with its own reason, otherwise the edge is spent and the walk advances to its target.
