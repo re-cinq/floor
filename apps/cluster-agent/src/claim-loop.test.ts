@@ -100,25 +100,29 @@ describe("runClaimLoop: dispatch", () => {
     expect(scenario.applied).toMatchObject([{ agentDefinition: { spec: { resources: { mcp_servers: [{ name: "search", headers_secret: "visit-v1-gateway-token.search" }] } } } }]);
   });
 
-  it("fails the dispatch of a server that asks for a token the brief does not carry, naming the server", async () => {
+  it("dead-letters the dispatch of a server that asks for a token the brief does not carry, naming the server", async () => {
     const scenario = await dispatchScenario(asking([search]));
 
-    expect(scenario.floor.fail).toHaveBeenCalledWith("e1", 'MCP server "search" asks for a gateway token, and the brief of station run "v1" carries none for it, so no pod is started');
+    expect(scenario.floor.deadLetter).toHaveBeenCalledWith("e1", 'MCP server "search" asks for a gateway token, and the brief of station run "v1" carries none for it, so no pod is started');
   });
 
-  it("creates nothing in the cluster and writes no secret key for it", async () => {
+  it("creates nothing in the cluster, writes no secret key and neither acks nor fails back the dispatch for it", async () => {
     const scenario = await dispatchScenario(asking([search]));
+    const { floor, applied, secrets } = scenario;
 
-    expect({ applied: scenario.applied, set: callsOf(scenario.secrets.setKey), replaced: callsOf(scenario.secrets.replaceKeys), acked: callsOf(scenario.floor.ack) }).toEqual({ applied: [], set: [], replaced: [], acked: [] });
+    expect({ applied, set: callsOf(secrets.setKey), replaced: callsOf(secrets.replaceKeys), acked: callsOf(floor.ack), failed: callsOf(floor.fail) }).toEqual({
+      applied: [], set: [], replaced: [["agent-secrets", "visit-v1-gateway-token.", {}]], acked: [], failed: [],
+    });
   });
 
-  it("fails the dispatch of two servers whose tokens would share a key, and creates nothing", async () => {
+  it("dead-letters the dispatch of two servers whose tokens would share a key, and creates nothing", async () => {
     const scenario = await dispatchScenario(asking([{ ...search, name: "my search" }, { ...search, name: "my_search" }], { "my search": "jwt-1", my_search: "jwt-2" }));
 
-    expect({ failed: callsOf(scenario.floor.fail), applied: scenario.applied, replaced: callsOf(scenario.secrets.replaceKeys) }).toEqual({
-      failed: [["e1", 'MCP servers "my search" and "my_search" both ask for a gateway token, and their names are too alike to keep the two tokens apart: rename one']],
+    expect({ deadLettered: callsOf(scenario.floor.deadLetter), applied: scenario.applied, replaced: callsOf(scenario.secrets.replaceKeys), acked: callsOf(scenario.floor.ack) }).toEqual({
+      deadLettered: [["e1", 'MCP servers "my search" and "my_search" both ask for a gateway token, and their names are too alike to keep the two tokens apart: rename one']],
       applied: [],
-      replaced: [],
+      replaced: [["agent-secrets", "visit-v1-gateway-token.", {}]],
+      acked: [],
     });
   });
 

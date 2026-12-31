@@ -5,7 +5,7 @@ mod SWEEP-SWEEPER is
 
   *** the error the sweeper writes on a visit it fails
   sort SweepError .
-  ops SweepError.timeout SweepError.unclaimed : -> SweepError [ctor] .
+  ops SweepError.timeout SweepError.unclaimed SweepError.givenUp : -> SweepError [ctor] .
 
   *** bookkeeping: the error the sweeper reported on a visit, and the outcome its run had already settled with
   op sweepError : Visit SweepError -> Fact [ctor] .
@@ -21,6 +21,7 @@ mod SWEEP-SWEEPER is
   vars STANDING : VisitState .
   vars TIME OPENED DEADLINE LATER : Nat .
   vars ERROR : SweepError .
+  vars WORKER : DispatchWorker .
   vars SOUP : Soup .
 
   *** what a failed report that the floor or a cluster agent writes for a visit does: the walk takes the failed
@@ -87,6 +88,28 @@ mod SWEEP-SWEEPER is
   eq holds("sweep:S6", sweepError(VISIT, SweepError.unclaimed) sweepFailedBack(VISIT) SOUP) = false .
   eq holds("sweep:S6", SOUP) = true [owise] .
 
+  *** a worker may refuse a visit for good, or fail its dispatch for the last time: either leaves the dispatch dead
+  crl [sweep-worker-gives-visit-up] :
+    { sweepFailBackLeft visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.dead) sweepUnheld(VISIT, SOUP) }
+    if sweepOpen(VISIT, SOUP) .
+  *** the claim of a dispatch ends with it, where the worker that holds it is told
+  op sweepUnheld : Visit Soup -> Soup .
+  eq sweepUnheld(VISIT, dispatchClaim(VISIT, WORKER) SOUP) = SOUP .
+  eq sweepUnheld(VISIT, SOUP) = SOUP [owise] .
+  *** @stmt S8 @dc99962c an open visit whose dispatch is dead is failed with the last error of the dispatch
+  crl [sweep-fails-given-up-visit] : { visitDispatch(VISIT, DispatchStanding.dead) SOUP } =>
+    { sweepError(VISIT, SweepError.givenUp) sweepReported(VISIT, visitDispatch(VISIT, DispatchStanding.dead) SOUP) }
+    if sweepOpen(VISIT, SOUP) .
+  ceq holds("sweep:S8", sweepError(VISIT, SweepError.givenUp) SOUP) = false
+    if not has(visitDispatch(VISIT, DispatchStanding.dead), SOUP) .
+  eq holds("sweep:S8", SOUP) = true [owise] .
+  op sweepGivenUp : Visit -> Prop [ctor] .
+  eq { SOUP } |= sweepGivenUp(VISIT) =
+    has(visitDispatch(VISIT, DispatchStanding.dead), SOUP) and sweepOpen(VISIT, SOUP) .
+  eq promise("sweep:S8") = [] (sweepGivenUp(stationRun(Run.two, Station.first, 1)) ->
+    <> ~ sweepGivenUp(stationRun(Run.two, Station.first, 1))) .
+
   *** @stmt S7 @40b26c3a the sweeper leaves alone a visit that somebody else reported in the meantime
   ceq holds("sweep:S7", sweepError(VISIT, ERROR) visit(VISIT, STANDING) SOUP) = false
     if STANDING =/= VisitState.failed .
@@ -95,6 +118,7 @@ mod SWEEP-SWEEPER is
   op sweepErrorCalled : SweepError -> String .
   eq sweepErrorCalled(SweepError.timeout) = "timeout" .
   eq sweepErrorCalled(SweepError.unclaimed) = "unclaimed" .
+  eq sweepErrorCalled(SweepError.givenUp) = "its dispatch died with" .
   eq say(sweepError(VISIT, ERROR)) =
     "The sweeper reports " + visitCalled(VISIT) + " failed, with the error " + sweepErrorCalled(ERROR) + "." .
   eq say(sweepLate(VISIT, OUTCOME)) = "The run of " + visitCalled(VISIT) + " had settled before that report." .
@@ -102,6 +126,8 @@ mod SWEEP-SWEEPER is
   eq say(sweepFailedBack(VISIT)) = "A worker claimed the dispatch of " + visitCalled(VISIT) + " and failed it back." .
   eq act('sweep-fails-overdue-visit) = "The sweeper finds the visit past its deadline." .
   eq act('sweep-fails-unclaimed-visit) = "The sweeper finds the dispatch past its queue wait with nobody holding it." .
+  eq act('sweep-worker-gives-visit-up) = "The worker that claimed the dispatch gives the visit up for good." .
+  eq act('sweep-fails-given-up-visit) = "The sweeper finds the visit open and its dispatch dead." .
   eq act('sweep-worker-fails-dispatch-back) = "The launch of the worker that claimed the dispatch fails." .
   eq claim("sweep:S1") = "a visit that is open past its deadline is failed in the end." .
   eq claim("sweep:S2") = "the sweeper reports one error on a visit." .
@@ -109,5 +135,6 @@ mod SWEEP-SWEEPER is
   eq claim("sweep:S4") = "a late report of the sweeper closes its visit and leaves the run as it settled." .
   eq claim("sweep:S5") = "the dispatch of a visit that was failed as unclaimed is dead." .
   eq claim("sweep:S6") = "no visit whose dispatch a worker claimed and failed back is failed as unclaimed." .
+  eq claim("sweep:S8") = "a visit whose dispatch died is failed in the end, and only such a visit is failed so." .
   eq claim("sweep:S7") = "a visit the sweeper reported is failed, and no other visit carries its error." .
 endm

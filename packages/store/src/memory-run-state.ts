@@ -2,7 +2,9 @@
 
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { StoredVisit } from "./memory-open-visit.js";
+import type { FloorEvent } from "./events.js";
 import { canonicalRepoOrNull } from "./repo-name.js";
+import type { GivenUpVisit } from "./run-store.js";
 import type { Run } from "./types.js";
 
 export interface StoredRun {
@@ -69,6 +71,14 @@ export function runOfVisit(state: MemoryRunState, visitId: string): string | und
   const opened = state.visits.find((visit) => visit.id === visitId);
 
   return opened?.runId;
+}
+
+/** The join in sql.ts's givenUpVisitRows. */
+export function givenUpVisitsOf(state: MemoryRunState, events: FloorEvent[]): GivenUpVisit[] {
+  const dead = events.filter((event) => event.name === "station_run.dispatch" && event.deadAt !== null);
+  const waiting = state.visits.filter((visit) => visit.report === null && settledAtOf(state, visit.runId) === null);
+
+  return waiting.flatMap((visit) => dead.filter((event) => event.runId === visit.runId && (event.payload as { visitId: string }).visitId === visit.id).map((event) => ({ visitId: visit.id, error: event.lastError! })));
 }
 
 /** The run lock's key for starts on one subject, which the unique index serialises in SQL. */
