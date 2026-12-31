@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsApi } from "./events.js";
+import { eventsApi, type EventsApi } from "./events.js";
 import { reach } from "./send.js";
 import { serviceToken } from "./tokens.js";
 
@@ -102,5 +102,42 @@ describe("events.renew", () => {
       })) as unknown as typeof fetch;
 
     await expect(renewal({ fetchFn, timeoutMs: 10 })).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+});
+
+describe("events x-worker-id header", () => {
+  type Call = (api: EventsApi) => Promise<unknown>;
+
+  async function headersSent(call: Call): Promise<Record<string, string>[]> {
+    const sent: Record<string, string>[] = [];
+    const fetchFn = (async (url: string, init: RequestInit = {}) => {
+      sent.push(init.headers as Record<string, string>);
+
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch;
+
+    await call(eventsApi(reach("http://floor.test", serviceToken("service-token"), { fetchFn })));
+
+    return sent;
+  }
+
+  it.each<[string, Call, Record<string, string>]>([
+    ["claim for cluster east", (api) => api.claim({ tags: ["agent"], limit: 4 }, "east", "worker-1"), { "x-floor-cluster": "east", "x-worker-id": "worker-1" }],
+    ["ack of event 7", (api) => api.ack("7", "worker-1"), { "x-worker-id": "worker-1" }],
+    ["fail of event 7", (api) => api.fail("7", "boom", "worker-1"), { "x-worker-id": "worker-1" }],
+    ["deadLetter of event 7", (api) => api.deadLetter("7", "boom", "worker-1"), { "x-worker-id": "worker-1" }],
+  ])("sends x-worker-id worker-1 on the %s when given worker-1", async (label, call, expected) => {
+    expect(await headersSent(call)).toMatchObject([expected]);
+  });
+
+  it.each<[string, Call]>([
+    ["claim", (api) => api.claim({ tags: ["agent"], limit: 4 })],
+    ["ack of event 7", (api) => api.ack("7")],
+    ["fail of event 7", (api) => api.fail("7", "boom")],
+    ["deadLetter of event 7", (api) => api.deadLetter("7", "boom")],
+  ])("leaves the x-worker-id header out of the %s when no worker is named", async (label, call) => {
+    const sent = await headersSent(call);
+
+    expect(sent.map((headers) => "x-worker-id" in headers)).toEqual([false]);
   });
 });
