@@ -12,4 +12,6 @@ Rules that are one call of the code must share one function in the table, with t
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
 
+`distribution/` replays what a cluster agent may claim and read, on its cluster's own token and on the service token, through the routes. It plays the agent itself, so nothing here runs `apps/cluster-agent`. `reported-holding.maude` replays what a cluster reports to hold against the in-memory store and the dispatcher. The routes have two check files, `cluster-work.maude` and `cluster-change.maude`, because the model claims a dispatch and a changed agent definition in separate steps, and one claim of the route may answer both.
+
 `starting/subjects.maude` asks for a respelled start only while a run is open, because the model has no rule for one that begins a run on a free subject, and `testModel` would read that call as forbidden. `definitions/archived-starts.maude` counts a 400 as a start turned away and does not compare the words of the refusal. Its clock goes on a millisecond with each call, which is how the reader tells a retired version from one that a second archiving archived.
