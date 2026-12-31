@@ -10,9 +10,8 @@ mod DISTRIBUTION-CLUSTERS is
   sort TagReach .
   ops TagReach.created TagReach.fewer : -> TagReach [ctor] .
   op clusterTags : Cluster TagReach -> Fact [ctor] .
-  *** bookkeeping: a removal a caller may still ask for, and a registration with the created tags that was refused
+  *** bookkeeping: a removal a caller may still ask for
   op clusterRemovalAsked : Cluster -> Fact [ctor] .
-  op createdTagsRefused : Cluster -> Fact [ctor] .
   *** the world: one visit of an agent's station, and the cluster whose agent its dispatch and its abort wait for
   op Station.desk : -> Station [ctor] .
   eq kindOf(Station.desk) = StationKind.agent .
@@ -119,8 +118,6 @@ mod DISTRIBUTION-CLUSTERS is
   eq say(clusterTags(CLUSTER, TagReach.fewer)) =
     "The tags " + called(CLUSTER) + " holds are fewer than the tags it was created with." .
   eq say(clusterRemovalAsked(CLUSTER)) = "" .
-  eq say(createdTagsRefused(CLUSTER)) =
-    "A registration of " + called(CLUSTER) + " with the tags it was created with was answered 403." .
   eq unsay(cluster(CLUSTER, SEEN), SOUP) =
     if distributionOnRecord(CLUSTER, SOUP) then "" else "No longer on record: " + called(CLUSTER) + "." fi .
   eq act('distribution-cluster-is-removed) = "A service removes a cluster." .

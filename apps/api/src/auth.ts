@@ -5,7 +5,7 @@ import Boom from "@hapi/boom";
 import { verifyVisitToken } from "./visit-token.js";
 
 /** `scope` is what hapi reads to decide which routes a caller reaches; `kind` is what a handler reads to decide which visit. */
-export type Credentials = ({ kind: "service" } | { kind: "visit"; visitId: string } | { kind: "cluster"; clusterId: string; tags: string[] }) & { scope: string[] };
+export type Credentials = ({ kind: "service" } | { kind: "visit"; visitId: string } | { kind: "cluster"; clusterId: string; claimTags: string[]; registrableTags: string[] }) & { scope: string[] };
 
 const SERVICE = "service";
 const VISIT = "visit";
@@ -27,7 +27,7 @@ export interface CallerDeps {
 }
 
 export interface AuthDeps extends CallerDeps {
-  clusters: { byTokenHash(tokenHash: string): Promise<{ id: string; tags: string[] } | null> };
+  clusters: { byTokenHash(tokenHash: string): Promise<{ id: string; tags: string[]; registrableTags: string[] } | null> };
 }
 
 export function registerAuth(server: Server, deps: AuthDeps): void {
@@ -58,7 +58,7 @@ async function clusterCaller(header: string | undefined, deps: AuthDeps): Promis
   const token = bearerToken(header);
   const cluster = token ? await deps.clusters.byTokenHash(digestOf(token).toString("hex")) : null;
 
-  return cluster ? { kind: "cluster", clusterId: cluster.id, tags: cluster.tags, scope: [CLUSTER] } : null;
+  return cluster ? { kind: "cluster", clusterId: cluster.id, claimTags: cluster.tags, registrableTags: cluster.registrableTags, scope: [CLUSTER] } : null;
 }
 
 function credentialsFor(token: string, deps: CallerDeps): Credentials | null {
@@ -94,11 +94,11 @@ export function refusalForVisit(credentials: Credentials, visitId: string): stri
   return credentials.visitId === visitId ? null : "a visit token may only touch its own visit";
 }
 
-/** Why this caller may not register this cluster with these tags, or null when it may: a cluster token only its own id, and no tag beyond those it was created with. */
+/** Why this caller may not register this cluster with these tags, or null when it may: a cluster token only its own id, and no tag beyond those the service token gave it. */
 export function refusalForCluster(credentials: Credentials, clusterId: string, tags: string[]): string | null {
   if (credentials.kind !== "cluster") return null;
   if (credentials.clusterId !== clusterId) return "a cluster token may only register its own cluster";
-  const allowed = new Set([...credentials.tags, `cluster:${clusterId}`]);
+  const allowed = new Set([...credentials.registrableTags, `cluster:${clusterId}`]);
 
-  return tags.every((tag) => allowed.has(tag)) ? null : "a cluster token may not register tags beyond those it was created with";
+  return tags.every((tag) => allowed.has(tag)) ? null : "a cluster token may not register tags beyond those the service token gave its cluster";
 }
