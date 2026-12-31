@@ -89,6 +89,8 @@ Every request carries the header `authorization: Bearer $FLOOR_SERVICE_TOKEN`. T
 {"name":"station_run.reported","payload":{"visitId":"c7aa4d2b-...","worker":"curl","report":{"outcome":"success","produced":{"shouted":"HELLO FLOOR"}}},"dedupeKey":"station_run.reported:c7aa4d2b-..."}
 ```
 
+A claim lasts five minutes. For longer work, send an `x-worker-id` header with the claim and the ack, and `POST /events/$EVENT/renew` with it before the five minutes are up. The SDK does this for you.
+
 A later claim also returns a `station_run.abort` for a visit that has ended. Ack it too.
 
 ## 4. Files

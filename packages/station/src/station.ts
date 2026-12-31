@@ -1,6 +1,7 @@
 // defineStation: the loop around one function. It claims the station's own dispatches, works each visit, and acks; the floor never calls in.
 import { isFloorProblem } from "@re-cinq/floor-client";
 import { Floor, type Claimed } from "./floor.js";
+import { BatchRenewal } from "./renewal.js";
 import type { Handle, RunningStation, StationOptions } from "./types.js";
 import { messageOf, workVisit } from "./visit.js";
 
@@ -50,11 +51,27 @@ class Station implements RunningStation {
   async once(): Promise<number> {
     const claimed = await this.floor.claim([`station:${this.name}`], this.options.claimLimit ?? DEFAULT_CLAIM_LIMIT);
 
-    for (const event of claimed) {
-      await this.take(event);
-    }
+    const renewal = new BatchRenewal(
+      claimed.map((event) => event.id),
+      (eventId) => this.floor.renew(eventId),
+      (error) => this.survived(error),
+    );
+
+    await this.takeAll(claimed, renewal).finally(() => renewal.stop());
 
     return claimed.length;
+  }
+
+  private async takeAll(claimed: Claimed[], renewal: BatchRenewal): Promise<void> {
+    for (const [place, event] of claimed.entries()) {
+      // An event that waited behind another may have been taken over meanwhile.
+      if (place > 0 && !(await renewal.renewNow(event.id))) continue;
+
+      // Renews the whole batch, waiting events too, and again after a visit that ran past its deadline stopped it.
+      renewal.start();
+      await this.take(event, () => renewal.stop());
+      renewal.settle(event.id);
+    }
   }
 
   // Rests only after finding nothing: a queue with more in it should not wait.
@@ -84,9 +101,11 @@ class Station implements RunningStation {
   }
 
   // An abort says the visit is over and asks the worker to let go. A service holds nothing between visits, so there is nothing to do but say it was heard.
-  private async take(event: Claimed): Promise<void> {
+  private async take(event: Claimed, onDeadline: () => void): Promise<void> {
     try {
-      if (event.name === "station_run.dispatch") await workVisit({ floor: this.floor, station: this.name, handle: this.handle }, event.payload.visitId);
+      const work = { floor: this.floor, station: this.name, handle: this.handle, onDeadline };
+
+      if (event.name === "station_run.dispatch") await workVisit(work, event.payload.visitId);
       await this.floor.ack(event.id);
     } catch (error) {
       await this.giveUp(event, error);

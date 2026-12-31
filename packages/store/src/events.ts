@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { addCondition } from "./rows.js";
 import { nextAttempt } from "./event-retry.js";
 import { reapSettledRunEvents } from "./events-retention.js";
+import { toEvent } from "./event-row.js";
 import type { Visit } from "./types.js";
 
 export interface EnqueueInput {
@@ -41,6 +42,16 @@ export const CLAIM_STALE_MS = CLAIM_STALE_MINUTES * MS_PER_MINUTE;
 const UNCLAIMED_DISPATCH_MINUTES = 30;
 export const UNCLAIMED_DISPATCH_MS = UNCLAIMED_DISPATCH_MINUTES * MS_PER_MINUTE;
 
+/** SQL for "the worker in this parameter, such as $3, holds the claim". A fail and a dead-letter clear claimed_at, so of the settled events only an acked one needs naming. */
+function heldBy(workerParam: string): string {
+  return `claimed_by = ${workerParam} and claimed_at is not null and acked_at is null`;
+}
+
+/** `heldBy` for a call that may name no worker: a null in the parameter lets it through. */
+function mayBeChangedBy(workerParam: string): string {
+  return `(${workerParam}::text is null or (${heldBy(workerParam)}))`;
+}
+
 export interface EventStoreDeps {
   connection: Pool | PoolClient;
   now?: () => Date;
@@ -52,9 +63,12 @@ export interface EventQueue {
   enqueue(input: EnqueueInput): Promise<FloorEvent>;
   claim(input: { names: string[]; tags?: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
   claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
-  ack(id: string): Promise<void>;
-  fail(id: string, error: string): Promise<void>;
-  deadLetter(id: string, error: string): Promise<void>;
+  /** Restarts the CLAIM_STALE_MS a claim has left, from now; claimedAt keeps the instant of the claim. True when that worker holds the claim and it was renewed; false when it does not, with nothing changed. */
+  renew(id: string, claimedBy: string): Promise<boolean>;
+  /** For ack, fail and deadLetter: naming a worker changes the event only while that worker holds the claim; naming none changes it whoever holds it. */
+  ack(id: string, claimedBy?: string): Promise<void>;
+  fail(id: string, error: string, claimedBy?: string): Promise<void>;
+  deadLetter(id: string, error: string, claimedBy?: string): Promise<void>;
   dropQueued(runId: string): Promise<void>;
   unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
   dropByName(name: string): Promise<void>;
@@ -134,13 +148,14 @@ export class EventStore implements EventQueue {
     const now = this.now();
     const staleBefore = new Date(now.getTime() - CLAIM_STALE_MS);
 
+    // greatest() ignores a null renewed_at, and outranks a renewal older than the claim, which an API without renewals leaves behind.
     const { rows } = await this.deps.connection.query(
       `with candidate as (
          select id from events
          where ${input.nameFilter}
            and not_before <= $2
            and acked_at is null and dead_at is null and dropped_at is null
-           and (claimed_at is null or claimed_at < $3)
+           and (claimed_at is null or greatest(claimed_at, renewed_at) < $3)
            and ($6::text[] is null or tags <@ $6::text[])
          order by id
          limit $4
@@ -155,29 +170,45 @@ export class EventStore implements EventQueue {
     return rows.map(toEvent);
   }
 
-  async ack(id: string): Promise<void> {
-    await this.deps.connection.query(`update events set acked_at = $2 where id = $1`, [id, this.now()]);
+  async renew(id: string, claimedBy: string): Promise<boolean> {
+    const { rowCount } = await this.deps.connection.query(
+      `update events set renewed_at = $2
+       where id = $1 and ${heldBy("$3")}`,
+      [id, this.now(), claimedBy],
+    );
+
+    return rowCount === 1;
+  }
+
+  async ack(id: string, claimedBy?: string): Promise<void> {
+    await this.deps.connection.query(
+      `update events set acked_at = $2
+       where id = $1 and ${mayBeChangedBy("$3")}`,
+      [id, this.now(), claimedBy ?? null],
+    );
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
-  async fail(id: string, error: string): Promise<void> {
+  async fail(id: string, error: string, claimedBy?: string): Promise<void> {
     const attempts = await this.attemptsOf(id);
 
     const next = nextAttempt(attempts, this.now());
 
-    if (next.kind === "dead") return this.deadLetter(id, error);
+    if (next.kind === "dead") return this.deadLetter(id, error, claimedBy);
 
     await this.deps.connection.query(
-      `update events set attempts = attempts + 1, last_error = $2, not_before = $3, claimed_at = null where id = $1`,
-      [id, error, next.availableAt],
+      `update events set attempts = attempts + 1, last_error = $2, not_before = $3, claimed_at = null
+       where id = $1 and ${mayBeChangedBy("$4")}`,
+      [id, error, next.availableAt, claimedBy ?? null],
     );
   }
 
   /** No retry: an unknown event name, for instance, would never succeed. */
-  async deadLetter(id: string, error: string): Promise<void> {
+  async deadLetter(id: string, error: string, claimedBy?: string): Promise<void> {
     await this.deps.connection.query(
-      `update events set attempts = attempts + 1, last_error = $2, dead_at = $3, claimed_at = null where id = $1`,
-      [id, error, this.now()],
+      `update events set attempts = attempts + 1, last_error = $2, dead_at = $3, claimed_at = null
+       where id = $1 and ${mayBeChangedBy("$4")}`,
+      [id, error, this.now(), claimedBy ?? null],
     );
   }
 
@@ -325,46 +356,5 @@ export interface EventsFeedPage {
   nextCursor: string | null;
 }
 
-// snake_case here mirrors Postgres's own column names verbatim, a third-party shape (the plugin's own naming-convention exemption case) rather than ours to rename.
-/* eslint-disable @typescript-eslint/naming-convention */
-interface EventRow {
-  id: number | string;
-  name: string;
-  payload: unknown;
-  dedupe_key: string | null;
-  tags: string[] | null;
-  run_id: string | null;
-  not_before: Date;
-  created_at: Date;
-  claimed_at: Date | null;
-  claimed_by: string | null;
-  acked_at: Date | null;
-  attempts: number;
-  last_error: string | null;
-  dead_at: Date | null;
-  dropped_at: Date | null;
-}
-/* eslint-enable @typescript-eslint/naming-convention */
-
 // Written back onto the event so a reader of the queue can tell which visits it answered; the visit itself only says `event:<name>`. A list, since one event can answer several waiting nodes.
 const NOTE_ANSWERED = `update events set payload = payload || jsonb_build_object('answeredVisitIds', coalesce(payload->'answeredVisitIds', '[]'::jsonb) || jsonb_build_array($2::text)) where id = $1`;
-
-function toEvent(row: EventRow): FloorEvent {
-  return {
-    id: String(row.id),
-    name: row.name,
-    payload: row.payload,
-    dedupeKey: row.dedupe_key,
-    tags: row.tags ?? [],
-    runId: row.run_id,
-    availableAt: row.not_before,
-    createdAt: row.created_at,
-    claimedAt: row.claimed_at,
-    claimedBy: row.claimed_by,
-    ackedAt: row.acked_at,
-    attempts: row.attempts,
-    lastError: row.last_error,
-    deadAt: row.dead_at,
-    droppedAt: row.dropped_at,
-  };
-}

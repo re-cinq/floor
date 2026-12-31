@@ -62,6 +62,10 @@ mod DISPATCH-CHECK is
   *** late call still to come
   eq start("slow") = serviceVisit(Run.one) slowHandler(Station.second) failedUnlisted(Station.second) lateCallLeft
     dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
+  *** the same two replicas on an older SDK
+  eq start("older") = serviceVisit(Run.one) slowHandler(Station.second) lateCallLeft
+    olderSdk(DispatchWorker.service) olderSdk(DispatchWorker.otherService)
+    dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
   *** the local agents and the last visit of the agent station, and the same for a model with no local command
   eq start("local") = secondVisit(Run.one) dispatchWorker(DispatchWorker.localAgents) .
   eq start("no local command") = secondVisit(Run.one) vendorNotLocal(Station.first)

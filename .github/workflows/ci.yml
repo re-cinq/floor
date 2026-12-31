@@ -142,6 +142,13 @@ jobs:
           echo "MAUDE=$RUNNER_TEMP/maude/maude" >> "$GITHUB_ENV"
       - name: Check the models
         run: npm run specs:check
+      # The replay runs the steps of a model against the code under replay/. Without Maude it skips, unless SPEC_PROOF_REQUIRED says that is a failure.
+      - name: Build what the replay imports
+        run: npm run build -w @re-cinq/floor-contracts -w @re-cinq/floor-assembly-lines
+      - name: Replay the models against the code
+        env:
+          SPEC_PROOF_REQUIRED: "1"
+        run: npm run specs:replay
 
   # The release scripts decide what npm receives and a published version cannot be taken back, so their tests run on every change. They need no install: node:test and a fake npm.
   scripts:

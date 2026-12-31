@@ -132,6 +132,17 @@ describeOnEachStore(
       expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed"]);
     });
 
+    it("keeps claimedAt at 00:00 and one visit_claimed entry when worker-1 renews a visit's dispatch at 00:04", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+      await dispatchClaimedByWorker(harness, { runId, visitId });
+      const heldByWorker = (await harness.events().listByRun(runId)).find((event) => event.claimedBy === "worker-1")!;
+
+      const renewed = await harness.events(() => new Date("2026-01-01T00:04:00Z")).renew(heldByWorker.id, "worker-1");
+      const claimedAt = (await harness.events().get(heldByWorker.id))?.claimedAt;
+
+      expect({ renewed, claimedAt, journal: told(await entriesOf(harness, runId)) }).toEqual({ renewed: true, claimedAt: FIXED_NOW, journal: ["1 visit_opened", "2 visit_claimed"] });
+    });
+
     it("tells a visit given up when its claimed dispatch is dead-lettered", async () => {
       const { runId, visitId } = await reviewStarted(harness);
 
@@ -139,6 +150,16 @@ describeOnEachStore(
       await harness.events().deadLetter(dispatch.id, "no such station");
 
       expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed", "3 visit_gave_up"]);
+    });
+
+    it("journals no visit_gave_up when worker-1 dead-letters at 00:07 a dispatch worker-2 took at 00:06", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+      const dispatch = await dispatchClaimedByWorker(harness, { runId, visitId });
+      await harness.events(() => new Date("2026-01-01T00:06:00Z")).claim({ names: ["station_run.dispatch"], tags: ["kind:agent"], limit: 1, claimedBy: "worker-2" });
+
+      await harness.events(() => new Date("2026-01-01T00:07:00Z")).deadLetter(dispatch.id, "no such station", "worker-1");
+
+      expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed", "3 visit_claimed"]);
     });
 
     it("tells a visit given up when failing its dispatch the last allowed time", async () => {

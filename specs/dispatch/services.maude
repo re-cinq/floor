@@ -11,7 +11,7 @@ mod DISPATCH-SERVICES is
   *** @stmt H1 @76dc5cdc a service whose report is refused with 400 dead-letters its dispatch, and the visit stays open
   crl [dispatch-service-report-is-refused] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.dead) handlerThrew(VISIT) SOUP }
+    { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.dead) handlerThrew(VISIT) SOUP) }
     if launchable(VISIT, StationKind.service, SOUP) /\ has(failedUnlisted(stationOf(VISIT)), SOUP) .
 
   *** @stmt H2 @52314028 a service that is told to stop lets the visit in hand finish and claims nothing more
