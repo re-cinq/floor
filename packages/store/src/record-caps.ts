@@ -7,10 +7,18 @@ const BYTES_PER_KIB = 1024;
 const MAX_RECORD_BODY_KIB = 64;
 export const MAX_RECORD_BODY_BYTES = MAX_RECORD_BODY_KIB * BYTES_PER_KIB;
 
+export function fitsRecord(body: unknown): boolean {
+  return bodySize(body) <= MAX_RECORD_BODY_BYTES;
+}
+
 export function enforceBodySize(body: unknown): void {
-  const size = Buffer.byteLength(JSON.stringify(body));
+  const size = bodySize(body);
 
   enforce(size <= MAX_RECORD_BODY_BYTES, `record body of ${size} bytes exceeds the ${MAX_RECORD_BODY_BYTES}-byte cap`);
+}
+
+function bodySize(body: unknown): number {
+  return Buffer.byteLength(JSON.stringify(body));
 }
 
 export function groupByKind(records: RecordInput[]): Map<RecordKind, RecordInput[]> {

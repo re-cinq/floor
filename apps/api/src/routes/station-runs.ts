@@ -2,6 +2,7 @@
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import type { VisitCost } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
+import { namesBlob } from "../engine/oversized-record.js";
 import { VISITS_TOO, refusalForVisit, type Credentials } from "../auth.js";
 import { HTTP_CREATED } from "../http-status.js";
 import { parseBody } from "../parse.js";
@@ -42,9 +43,9 @@ async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   return { ...visit, cost: costOfLatest(counted) };
 }
 
-const SAID = ["text", "failed"];
+const SAID = ["text", "failed", "storedRef"];
 
-// What the agent counted and what it cost, without what it said: that is the visit's report, and its records.
+// What the agent counted and what it cost, without what it said, or where that is stored: those are the visit's report, and its records.
 function costOfLatest(latest: { body: unknown } | null | undefined): VisitCost | null {
   if (!latest) return null;
   const kept = Object.entries(latest.body as Record<string, unknown>).filter(([name]) => !SAID.includes(name));
@@ -60,9 +61,12 @@ async function createRecords(deps: Deps, request: Request, toolkit: ResponseTool
   const guarded = refusalForVisit(request.auth.credentials as Credentials, visitId);
 
   if (guarded) return forbidden(toolkit, guarded);
+  const { records } = parsed.value;
+
+  if (records.some((record) => namesBlob(record.body))) return badRequest(toolkit, "a record body cannot have a storedRef: it is the sink's own to write");
 
   try {
-    const appended = await deps.records.append(visitId, parsed.value.records);
+    const appended = await deps.records.append(visitId, records);
 
     return toolkit.response({ items: appended }).code(HTTP_CREATED);
   } catch (error) {

@@ -144,7 +144,7 @@ jobs:
         run: npm run specs:check
       # The replay runs the steps of a model against the code under replay/. Without Maude it skips, unless SPEC_PROOF_REQUIRED says that is a failure.
       - name: Build what the replay imports
-        run: npm run build -w @re-cinq/floor-contracts -w @re-cinq/floor-assembly-lines
+        run: npm run build -w @re-cinq/floor-contracts -w @re-cinq/floor-assembly-lines -w @floor/store -w @re-cinq/floor-client -w @re-cinq/floor-graph -w @re-cinq/floor-pipeline
       - name: Replay the models against the code
         env:
           SPEC_PROOF_REQUIRED: "1"

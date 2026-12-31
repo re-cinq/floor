@@ -5,7 +5,6 @@
 HOLE agent-pods:B8
 HOLE agent-pods:C7
 HOLE agent-pods:F4
-HOLE agent-pods:S10
 HOLE assembly-lines:A2
 HOLE assembly-lines:C7
 HOLE assembly-lines:V4

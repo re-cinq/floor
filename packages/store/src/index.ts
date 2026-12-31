@@ -60,6 +60,7 @@ export {
   type RecordsPage,
   type RecordsStoreDeps,
 } from "./records.js";
+export { fitsRecord } from "./record-caps.js";
 export {
   AssemblyRunStore,
   type RunStore,

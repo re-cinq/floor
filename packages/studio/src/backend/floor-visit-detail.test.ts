@@ -161,6 +161,18 @@ describe("readFloorVisitDetail", () => {
     expect(JSON.parse(transcript?.at(-1)?.text ?? "null")).toMatchObject(resultLine);
   });
 
+  it("opens with the normal turn, both oversized turns and the first 8,192 characters of the result when three events are over 64 KiB", async () => {
+    const reading = { type: "assistant", message: { content: "reading the diff" } };
+    const longText = "a".repeat(70_000);
+    const longTurns = [{ type: "assistant", message: { content: longText } }, { type: "item.completed", item: { id: "item_1", type: "command_execution", aggregated_output: longText } }];
+    const resultLine = { type: "result", result: longText, is_error: false, num_turns: 3, duration_ms: 8400, total_cost_usd: 1.5 };
+    const visit = await startStreamedAgentVisit(rig.floor, [reading, ...longTurns, resultLine]);
+
+    const { transcript } = await detailOf(visit, AGENT_TEST_LINE);
+
+    expect(transcript?.map(({ text }) => JSON.parse(text) as unknown)).toMatchObject([reading, { type: "assistant" }, { type: "item.completed" }, { type: "result", result: "a".repeat(8192) }]);
+  });
+
   it("gives all 120 lines in order when the stream spans three record pages of 50", async () => {
     const streamed = [...Array(120).keys()].map((turn) => ({ turn, type: "assistant" }));
     const visit = await startStreamedAgentVisit(rig.floor, streamed);

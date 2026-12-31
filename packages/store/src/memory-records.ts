@@ -14,9 +14,13 @@ export function createMemoryRecordState(): MemoryRecordState {
   return { trails: new Map() };
 }
 
-/** The hashes the produced and session records name. */
+/** The hashes the produced and session records name, and those any record names as storedRef. */
 export function blobsNamedByRecords(state: MemoryRecordState): string[] {
-  const refs = [...state.trails.values()].flat().filter(({ kind }) => kind === "produced" || kind === "session").map(({ body }) => (body as { ref?: string }).ref);
+  const refs = [...state.trails.values()].flat().flatMap(({ kind, body }) => {
+    const { ref, storedRef } = (body ?? {}) as { ref?: string; storedRef?: string };
+
+    return [kind === "produced" || kind === "session" ? ref : undefined, storedRef];
+  });
 
   return refs.filter((hash): hash is string => typeof hash === "string");
 }
