@@ -19,8 +19,6 @@ HOLE dispatch:N3
 HOLE distribution:R4
 HOLE errors:I2
 HOLE events:R8
-HOLE fan-out:C1
-HOLE fan-out:L5
 HOLE line-check:P1
 HOLE live:C11
 HOLE live:F9

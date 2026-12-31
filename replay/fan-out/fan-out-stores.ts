@@ -5,7 +5,7 @@ import { DefinitionsStore } from "../../packages/store/src/definitions.js";
 import { EventStore, type EventQueue } from "../../packages/store/src/events.js";
 import { createMemoryStores, type MemoryState } from "../../packages/store/src/memory-stores.js";
 import { openTestPool, testsOnPostgres } from "../../packages/store/src/test-database.js";
-import { runAtSource, type FloorStores } from "./fan-out-lines.js";
+import { runAtSource, type FloorStores, type SourceStart } from "./fan-out-lines.js";
 
 export interface Floor extends FloorStores {
   events: () => EventQueue;
@@ -18,8 +18,8 @@ export interface Seeded {
 
 export interface FanOutBackend {
   name: string;
-  /** The stores holding only the run whose source visit has that iteration. */
-  atSource: (iteration: number) => Promise<Seeded>;
+  /** The stores holding only the run brought to that visit of its source. */
+  atSource: (source: SourceStart) => Promise<Seeded>;
   close: () => Promise<void>;
 }
 
@@ -27,21 +27,23 @@ const now = () => new Date("2026-01-01T00:00:00Z");
 
 const HELD_SCHEMA = "replay_fan_out";
 
-function memoryBackend(): FanOutBackend {
-  const held = new Map<number, { state: MemoryState; runId: string }>();
+const keyOf = ({ iteration, afterRound }: SourceStart) => `${iteration}${afterRound ? "_after_round" : ""}`;
 
-  const seed = async (iteration: number) => {
+function memoryBackend(): FanOutBackend {
+  const held = new Map<string, { state: MemoryState; runId: string }>();
+
+  const seed = async (source: SourceStart) => {
     const stores = createMemoryStores({ now });
 
-    return { state: stores.state, runId: await runAtSource(stores, iteration) };
+    return { state: stores.state, runId: await runAtSource(stores, source) };
   };
 
   return {
     name: "memory",
-    atSource: async (iteration) => {
-      const seeded = held.get(iteration) ?? (await seed(iteration));
+    atSource: async (source) => {
+      const seeded = held.get(keyOf(source)) ?? (await seed(source));
 
-      held.set(iteration, seeded);
+      held.set(keyOf(source), seeded);
 
       return { floor: createMemoryStores({ now, state: structuredClone(seeded.state) }), runId: seeded.runId };
     },
@@ -57,7 +59,7 @@ interface Table {
 }
 
 class HeldDatabase {
-  private readonly held = new Map<number, string>();
+  private readonly held = new Map<string, string>();
 
   private constructor(private readonly pool: postgres.Pool, private readonly tables: Table[]) {}
 
@@ -73,12 +75,12 @@ class HeldDatabase {
     return new HeldDatabase(pool, rows);
   }
 
-  async atSource(iteration: number): Promise<Seeded> {
-    const kept = this.held.get(iteration);
+  async atSource(source: SourceStart): Promise<Seeded> {
+    const kept = this.held.get(keyOf(source));
 
-    if (kept) await this.bringBack(iteration);
+    if (kept) await this.bringBack(keyOf(source));
 
-    return { floor: this.floor(), runId: kept ?? (await this.keep(iteration)) };
+    return { floor: this.floor(), runId: kept ?? (await this.keep(source)) };
   }
 
   async close(): Promise<void> {
@@ -95,18 +97,19 @@ class HeldDatabase {
     };
   }
 
-  private async keep(iteration: number): Promise<string> {
+  private async keep(source: SourceStart): Promise<string> {
     await this.rewrite([]);
-    const runId = await runAtSource(this.floor(), iteration);
+    const runId = await runAtSource(this.floor(), source);
+    const key = keyOf(source);
 
-    await this.pool.query(this.tables.map(({ name }) => `create table ${HELD_SCHEMA}.${name}_${iteration} as table public.${name}`).join("; "));
-    this.held.set(iteration, runId);
+    await this.pool.query(this.tables.map(({ name }) => `create table ${HELD_SCHEMA}.${name}_${key} as table public.${name}`).join("; "));
+    this.held.set(key, runId);
 
     return runId;
   }
 
-  private async bringBack(iteration: number): Promise<void> {
-    const copies = this.tables.map(({ name, columns }) => `insert into public.${name} (${columns}) overriding system value select ${columns} from ${HELD_SCHEMA}.${name}_${iteration}`);
+  private async bringBack(key: string): Promise<void> {
+    const copies = this.tables.map(({ name, columns }) => `insert into public.${name} (${columns}) overriding system value select ${columns} from ${HELD_SCHEMA}.${name}_${key}`);
     const counters = this.tables.flatMap(({ name, counted }) =>
       counted === null ? [] : [`select setval(pg_get_serial_sequence('public.${name}', '${counted}'), coalesce(max(${counted}), 0) + 1, false) from public.${name}`],
     );
@@ -127,7 +130,7 @@ function postgresBackend(): FanOutBackend {
 
   return {
     name: "postgres",
-    atSource: async (iteration) => (await (opened ??= HeldDatabase.open())).atSource(iteration),
+    atSource: async (source) => (await (opened ??= HeldDatabase.open())).atSource(source),
     close: async () => {
       await (await opened)?.close();
     },

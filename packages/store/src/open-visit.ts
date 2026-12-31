@@ -86,7 +86,7 @@ export class OpenVisitResolver {
     const station = await this.stationRef(node.station!);
     const bag = await this.deps.bag(request.run.id);
     const visits = await this.deps.visits(request.run.id);
-    const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds(node, station.body, visits, this.collectReaders())) };
+    const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds({ line: request.line, node }, station.body, visits, this.collectReaders())) };
     const { needs: resolvedNeeds, missing } = resolveNeeds(
       station.body.needs,
       node.bind,

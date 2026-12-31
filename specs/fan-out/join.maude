@@ -69,16 +69,8 @@ mod FAN-OUT-JOIN is
   eq fanoutLatest(RUN, STATION, SOUP) =
     fanoutGathers(branchRun(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), 1),
       fanoutBranches(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), SOUP), SOUP) .
-  *** the floor answers the newest round in which some branch produced a summary, which can be an older one
-  op fanoutProducing : Run Station Soup -> Nat .
-  eq fanoutProducing(RUN, STATION, producedItem(branchRun(RUN, STATION, ROUND, BRANCH), ItemName.summary) SOUP) =
-    max(ROUND, fanoutProducing(RUN, STATION, SOUP)) .
-  eq fanoutProducing(RUN, STATION, SOUP) = 0 [owise] .
-  op fanoutAnswered : Run Station Soup -> Collected .
-  eq fanoutAnswered(RUN, STATION, SOUP) = fanoutGathers(branchRun(RUN, STATION, fanoutProducing(RUN, STATION, SOUP), 1),
-    fanoutBranches(RUN, STATION, fanoutProducing(RUN, STATION, SOUP), SOUP), SOUP) .
   ceq visitOpened(stationRun(RUN, STATION, ROUND), SOUP) = visit(stationRun(RUN, STATION, ROUND), VisitState.open)
-      fanoutCollected(stationRun(RUN, STATION, ROUND), fanoutAnswered(RUN, fanoutCollectedBody(STATION), SOUP)) SOUP
+      fanoutCollected(stationRun(RUN, STATION, ROUND), fanoutLatest(RUN, fanoutCollectedBody(STATION), SOUP)) SOUP
     if fanoutCollector(STATION) .
 
   *** @stmt C3 @0b9ab24e a branch that produced nothing under the name is left out of the array
