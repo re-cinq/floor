@@ -1,29 +1,7 @@
-import type { Server } from "@hapi/hapi";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createMemoryStores } from "@floor/store";
-import { memoryDeps, type Deps } from "../deps.js";
-import { memoryConfig } from "../embed.js";
-import { buildServer } from "../server.js";
+import { describe, expect, it } from "vitest";
 import { workStarted } from "../test-fixtures.js";
-import { SERVICE_TOKEN, VISIT_TOKEN_SECRET, authHeaders, injectJson, setupTestServer } from "../test-server.js";
-
-interface Floor {
-  server: () => Server;
-  deps: () => Deps;
-}
-
-function setupMemoryServer(): Floor {
-  let deps: Deps;
-  let server: Server;
-
-  beforeEach(async () => {
-    deps = memoryDeps(createMemoryStores(), memoryConfig({ port: 0, serviceToken: SERVICE_TOKEN, visitTokenSecret: VISIT_TOKEN_SECRET, holder: "bad-requests" }));
-    server = await buildServer(deps, () => false);
-  });
-  afterEach(() => server.stop());
-
-  return { server: () => server, deps: () => deps };
-}
+import { setupMemoryServer, type MemoryFloor } from "../memory-server-fixtures.js";
+import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 const PAST_BIGINT = "99999999999999999999";
@@ -36,7 +14,7 @@ interface Page {
 }
 
 describe.each([
-  { backend: "postgres", setup: (): Floor => setupTestServer() },
+  { backend: "postgres", setup: (): MemoryFloor => setupTestServer() },
   { backend: "memory", setup: setupMemoryServer },
 ])("a request the caller got wrong, on $backend", ({ setup }) => {
   const { server, deps } = setup();

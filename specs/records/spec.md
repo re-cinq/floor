@@ -18,4 +18,4 @@ A record is something appended to a visit while it runs: a log line, a turn of t
 - `GET /station-runs/{id}/records` requires `kind`, which is `log`, `turn`, `llm_call` or `fallback`, and answers 400 without it and for any other kind.
 - `GET /station-runs/{id}/records` answers 50 records a page unless `limit` says otherwise and never more than 200, reads on from the number given as `since`, and answers a `nextCursor` only when the page is full.
 - `GET /station-runs/{id}/records` answers an empty list, and not 404, for an id that names no visit.
-- `GET /station-runs/{id}/records` reads a `limit` that is not a whole number above 0 as the default. ([validated by answers the default page of 50 of 51 when limit=%s](../../apps/api/src/routes/bad-requests.test.ts#L93))
+- `GET /station-runs/{id}/records` reads a `limit` that is not a whole number above 0 as the default. ([validated by answers the default page of 50 of 51 when limit=%s](../../apps/api/src/routes/bad-requests.test.ts#L71))
