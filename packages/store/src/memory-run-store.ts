@@ -177,8 +177,10 @@ export class MemoryRunStore implements RunStore {
   private settleRun(input: SettleInput): Run {
     const stored = storedRunOf(this.deps.state, input.runId);
 
-    Object.assign(stored.run, settled(stored.run, input));
-    this.appendToRunJournal(input.runId, { kind: "run_settled" });
+    const settling = settled(stored.run, input);
+
+    Object.assign(stored.run, settling);
+    this.appendToRunJournal(input.runId, { kind: "run_settled", settling });
 
     return structuredClone(stored.run);
   }

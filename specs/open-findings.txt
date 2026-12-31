@@ -18,7 +18,6 @@ HOLE errors:I2
 HOLE fan-out:C1
 HOLE fan-out:L5
 HOLE line-check:P1
-HOLE live:F9
 HOLE placeholders:N1
 HOLE records:R4
 HOLE records:W6
