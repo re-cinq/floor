@@ -60,8 +60,8 @@ mod STARTING-WORDS is
   eq say(startsOnCostMissing(LINE)) = "A visit with no cost stated is a start event of " + called(LINE) + "." .
   eq say(startedOnCostMissing(OTHER, RUN)) =
     "A visit of " + called(RUN) + " that stated no cost started " + called(OTHER) + "." .
-  eq act('starting-line-starts-on-own-cost-missing) =
-    "An agent visit of a run reports with no cost stated, and the line starts on that event of its own run." .
+  eq act('starting-line-starts-on-cost-missing) =
+    "An agent visit of a run reports with no cost stated, and another line starts on that event." .
   eq say(startedOnSettling(OTHER, RUN)) = "The settling of " + called(RUN) + " started " + called(OTHER) + "." .
   eq act('starting-start-begins-run) = "The start passes the check and begins a run." .
   eq act('starting-start-joins-open-run) = "The start passes the check and returns the open run on its subject." .

@@ -28,7 +28,7 @@ The plan left these open, or the running system closed them differently from the
 
 **`station_run.abort` means "let go", and is posted at every visit's end.** The plan posted it on cancel only. A cluster agent deletes a pod and its secret keys when it claims one, and nothing else tells it a visit is over, because the pod reports to the floor and not to the agent. After a report it is posted only when a worker claimed the dispatch. A cancel or a fail posts one for each open visit, claimed or not, and a visit that a start by hand closes as `cancelled` gets none. A separate `station_run.ended` would be a cleaner name and was not worth a second event and a second handler.
 
-**Internal events say whose run it was.** `internal.run.started` and `internal.run.settled` carry the line, repo, subject, outcome and reason. A line started by one needs a repo to run in, and had no way to learn it.
+**Internal events say whose run it was.** `internal.run.started`, `internal.run.reopened`, `internal.run.settled` and `internal.cost.missing` carry the run, its line, repo, subject, outcome, reason and value arguments. A line started by one needs a repo to run in, and had no way to learn it. `internal.cost.missing` named only its visit until 2026-12-31 (#492), so a line that starts on it started itself without end ([validated by never starts the audit line on the internal.cost.missing of its own run](../packages/store/src/outside-events-cost.test.ts#L47)).
 
 **A line never starts on an internal event of its own runs.** Otherwise a line declaring `internal.run.settled` starts itself without end. Two lines starting each other are not stopped.
 

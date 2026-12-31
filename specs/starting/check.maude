@@ -37,7 +37,7 @@ mod STARTING-CHECK is
   eq start("repos") = idleRun(Run.one) startAsked(StartDoor.event, StartAsk.payloadRepo)
     startAsked(StartDoor.api, StartAsk.repoRespelled) .
   eq start("own events") = idleRun(Run.one) idleRun(Run.two) startAsked(StartDoor.api, StartAsk.plain)
-    startsOnCostMissing(Line.sample) .
+    startsOnCostMissing(Line.sample) startsOnCostMissing(Line.watcher) .
   eq start("entries") = idleRun(Run.one) reopenLeft(Run.one) startAsked(StartDoor.api, atEntry(StartEntry.second))
     startAsked(StartDoor.api, atEntry(StartEntry.ownEntry)) startAsked(StartDoor.api, StartAsk.pinned)
     startAsked(StartDoor.event, StartAsk.extraItem) startAsked(StartDoor.event, StartAsk.gitArgument) .

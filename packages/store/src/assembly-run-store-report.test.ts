@@ -361,13 +361,26 @@ describeOnEachStore("RunStore.report, on an agent visit that cost nothing", (har
     expect(await costEventsAfterReport([llmCall({ usage: { input_tokens: 10 } })])).toEqual(["internal.cost.missing"]);
   });
 
-  it("names the visit and its agent definition in the event", async () => {
+  it("carries the open code-review run, its pr_url arg and the review visit in the event", async () => {
     const { runId, visitId } = await openEntryVisit();
 
     await store().report(visitId, { outcome: "success" });
     const [raised] = (await events().listByRun(runId)).filter((event) => event.name === "internal.cost.missing");
 
-    expect(raised).toMatchObject({ payload: { visitId, nodeId: "review" }, runId });
+    expect({ runId: raised!.runId, payload: raised!.payload }).toEqual({
+      runId,
+      payload: {
+        runId,
+        lineId: "code-review",
+        repo: "github.com/re-cinq/lore",
+        subjectKey: "pr_url:https://github.com/re-cinq/lore/pull/412",
+        outcome: null,
+        reason: null,
+        args: { pr_url: "https://github.com/re-cinq/lore/pull/412" },
+        visitId,
+        nodeId: "review",
+      },
+    });
   });
 
   it("raises nothing when an llm_call states a costUsd", async () => {
@@ -378,7 +391,7 @@ describeOnEachStore("RunStore.report, on an agent visit that cost nothing", (har
     const { runId } = await reviewSucceedsIntoRetrospective();
     const raised = (await events().listByRun(runId)).filter((event) => event.name === "internal.cost.missing");
 
-    expect(raised.map((event) => event.payload)).toEqual([{ visitId: expect.any(String), nodeId: "review" }]);
+    expect(raised.map((event) => event.payload)).toMatchObject([{ visitId: expect.any(String), nodeId: "review" }]);
   });
 
   it("raises it once, though the report is replayed", async () => {

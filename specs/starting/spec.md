@@ -21,7 +21,7 @@ A start is what begins an assembly run. This spec says through which doors a sta
 
 ## Internal events
 
-- An assembly line never starts on an internal event of its own runs.
+- An assembly line never starts on an internal event of its own runs. ([validated by never starts the audit line on the internal.cost.missing of its own run](../../packages/store/src/outside-events-cost.test.ts#L47))
 - An assembly line starts on an internal event of another assembly line's run, so two assembly lines can start each other in turn.
 
 ## The entry

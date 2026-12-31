@@ -23,7 +23,7 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 
 ## Missing cost
 
-- An agent visit that ends with no `llm_call` record stating a cost, also one that called no model at all, raises `internal.cost.missing`, which names the visit and its node.
+- An agent visit that ends with no `llm_call` record stating a cost, also one that called no model at all, raises `internal.cost.missing`, which names the visit, its node, its run and the assembly line of that run. ([validated by carries the open code-review run, its pr_url arg and the review visit in the event](../../packages/store/src/assembly-run-store-report.test.ts#L364))
 - A missing cost never fails the visit.
 - A report that is replayed raises `internal.cost.missing` once.
 - The count of visits with missing cost in `GET /costs` is the same reading as `internal.cost.missing`, so the two never disagree.

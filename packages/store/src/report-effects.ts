@@ -1,9 +1,11 @@
 // What a visit's report sets off beyond the visit itself: letting its worker go, raising a missing cost, pausing the queue when a provider is out of credit.
 
+import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { EventQueue } from "./events.js";
 import { CREDIT_PAUSE_MS, isProviderOutOfCredit } from "./provider-credit.js";
 import type { RecordTrail } from "./records.js";
-import type { Report, Visit } from "./types.js";
+import { aboutRun } from "./run-args.js";
+import type { Report, Run, Visit } from "./types.js";
 
 export interface ReportEffects {
   events: EventQueue;
@@ -11,6 +13,7 @@ export interface ReportEffects {
   now: Date;
   visit: Visit;
   report: Report;
+  runById: (runId: string) => Promise<Run | null>;
 }
 
 export async function runReportEffects(effects: ReportEffects): Promise<void> {
@@ -27,13 +30,17 @@ async function pauseAgentDispatchesWhenOutOfCredit({ events, visit, report, now 
 }
 
 // docs/assembly_run_storage.md, "Costs": an agent visit that ends with nothing priced is an anomaly, never a failure of the visit. Deduplicated, so a replayed report raises it once.
-async function noteMissingCost({ events, records, visit }: ReportEffects): Promise<void> {
+async function noteMissingCost({ events, records, visit, runById }: ReportEffects): Promise<void> {
   if (!visit.agentDefinitionHash) return;
   if (await records.pricedCallExists(visit.id)) return;
 
+  const run = await runById(visit.runId);
+
+  enforce(run, `no run "${visit.runId}"`);
+
   await events.enqueue({
     name: "internal.cost.missing",
-    payload: { visitId: visit.id, nodeId: visit.nodeId },
+    payload: { ...aboutRun(run), visitId: visit.id, nodeId: visit.nodeId },
     dedupeKey: `internal.cost.missing:${visit.id}`,
     runId: visit.runId,
   });
