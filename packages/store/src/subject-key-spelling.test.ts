@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { runScenarios } from "./assembly-run-store.fixtures.js";
+import { openDigestLine, runScenarios } from "./assembly-run-store.fixtures.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 import type { Item, LineBody } from "./types.js";
 
@@ -10,20 +10,16 @@ const LOWERED_KEY = "target:github.com/re-cinq/otto@main";
 const SPELLED_KEY = "target:github.com/Re-Cinq/Otto@main";
 
 const STARTED_BY_EVENT: LineBody = {
-  entry: "done",
-  exit: "done",
+  ...openDigestLine({ target: { kind: "git", subject: true } }),
   start: { on: [OPENED], args: { target: "{repository}@{head_ref}" } },
-  args: { target: { kind: "git", subject: true } },
-  nodes: [{ id: "done" }],
-  edges: [],
 };
 
 describeOnEachStore(
   "the subject key of a repository spelled two ways",
   (harness) => {
-    const { store, definitions, seedDigestLine } = runScenarios(harness);
+    const { store, definitions } = runScenarios(harness);
 
-    const seedGitSubject = () => seedDigestLine({ target: { kind: "git", subject: true } });
+    const seedSubject = (kind: Item["kind"]) => definitions().put("line", "digest", openDigestLine({ target: { kind, subject: true } }));
     const startOn = (repo: string, kind: Item["kind"], ref: string) => store().start({ lineId: "digest", repo, startItems: { target: { kind, ref, by: "start" } } });
 
     const openKeys = async () => {
@@ -33,7 +29,7 @@ describeOnEachStore(
     };
 
     it("joins Re-Cinq/Otto@main and re-cinq/otto@main into one open run keyed in lower case", async () => {
-      await seedGitSubject();
+      await seedSubject("git");
 
       const first = await startOn(SPELLED, "git", `${SPELLED}@main`);
       const second = await startOn(LOWERED, "git", `${LOWERED}@main`);
@@ -42,7 +38,7 @@ describeOnEachStore(
     });
 
     it("keeps two runs for the branches Main and main", async () => {
-      await seedGitSubject();
+      await seedSubject("git");
 
       await startOn(LOWERED, "git", `${LOWERED}@Main`);
       await startOn(LOWERED, "git", `${LOWERED}@main`);
@@ -51,7 +47,7 @@ describeOnEachStore(
     });
 
     it("keeps two runs for a value subject spelled Re-Cinq/Otto@main and re-cinq/otto@main", async () => {
-      await seedDigestLine({ target: { kind: "value", subject: true } });
+      await seedSubject("value");
 
       await startOn(LOWERED, "value", `${SPELLED}@main`);
       await startOn(LOWERED, "value", `${LOWERED}@main`);
@@ -69,7 +65,7 @@ describeOnEachStore(
     });
 
     it("finds the open run for a git subject looked up as Re-Cinq/Otto@main", async () => {
-      await seedGitSubject();
+      await seedSubject("git");
       const { run } = await startOn(LOWERED, "git", `${LOWERED}@main`);
 
       const found = await harness.outside().runFor({ repo: SPELLED, subjectKey: SPELLED_KEY });
@@ -78,14 +74,14 @@ describeOnEachStore(
     });
 
     it("finds nothing for a value subject looked up in another case", async () => {
-      await seedDigestLine({ target: { kind: "value", subject: true } });
+      await seedSubject("value");
       await startOn(LOWERED, "value", `${LOWERED}@main`);
 
       expect(await harness.outside().runFor({ repo: LOWERED, subjectKey: SPELLED_KEY })).toBeNull();
     });
 
     it("lists the open run for a git subject asked for as Re-Cinq/Otto@main", async () => {
-      await seedGitSubject();
+      await seedSubject("git");
       const { run } = await startOn(LOWERED, "git", `${LOWERED}@main`);
 
       const listed = await store().list({ subjectKey: SPELLED_KEY, open: true }, { limit: 10 });

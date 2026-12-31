@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { runScenarios } from "./assembly-run-store.fixtures.js";
+import { openDigestLine, runScenarios } from "./assembly-run-store.fixtures.js";
 import { describeOnEachStore } from "./store-harness.fixtures.js";
 import type { Item } from "./types.js";
 
@@ -9,10 +9,10 @@ const SPELLED_KEY = "target:github.com/Re-Cinq/Otto@main";
 describeOnEachStore(
   "a subject key two open runs answer to",
   (harness) => {
-    const { store, seedDigestLine } = runScenarios(harness);
+    const { store, definitions } = runScenarios(harness);
 
     const startAs = async (kind: Item["kind"], ref: string) => {
-      await seedDigestLine({ target: { kind, subject: true } });
+      await definitions().put("line", "digest", openDigestLine({ target: { kind, subject: true } }));
 
       return store().start({ lineId: "digest", repo: LOWERED, startItems: { target: { kind, ref, by: "start" } } });
     };
