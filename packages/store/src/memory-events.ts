@@ -2,7 +2,7 @@
 
 import { nextAttempt } from "./event-retry.js";
 import { toJsonForm } from "./json-form.js";
-import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
+import { CLAIM_STALE_MS, KEPT_ON_STOP, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
 import type { Visit } from "./types.js";
 
 export interface MemoryEventState {
@@ -99,6 +99,10 @@ function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): bo
 /** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of its creation. */
 function isOverdueDispatch(event: FloorEvent, now: Date): boolean {
   return event.name === "station_run.dispatch" && isUnclaimed(event) && !isSettled(event) && event.createdAt.getTime() < now.getTime() - UNCLAIMED_DISPATCH_MS;
+}
+
+function outlivesStop(name: string): boolean {
+  return KEPT_ON_STOP.names.includes(name) || name.startsWith(KEPT_ON_STOP.prefix);
 }
 
 function isSettled(event: FloorEvent): boolean {
@@ -254,7 +258,7 @@ export class MemoryEventStore implements EventQueue {
 
   /** A claimed event is left for its worker to fail or ack. */
   async dropQueued(runId: string): Promise<void> {
-    this.dropUnclaimed((event) => event.runId === runId, () => undefined);
+    this.dropUnclaimed((event) => event.runId === runId && !outlivesStop(event.name), () => undefined);
   }
 
   async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {

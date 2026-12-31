@@ -81,7 +81,7 @@ export interface OpenVisit {
   dispatchTags: string[];
 }
 
-/** A run stopped by hand: what was queued for it is dropped, each visit still open is told to let go, and the settling is announced. */
+/** A run stopped by hand: its queued starts and dispatches are dropped (KEPT_ON_STOP stays), each visit still open is told to let go, and the settling is announced. */
 export async function announceStop(events: EventQueue, run: Run, openVisits: OpenVisit[]): Promise<void> {
   await events.dropQueued(run.id);
 
