@@ -6,9 +6,9 @@ import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, notFound } from "../problem.js";
-import { scheduleBodySchema } from "../schemas.js";
+import { bodyIdSchema, scheduleBodySchema } from "../schemas.js";
 
-const idSchema = z.intersection(z.object({ id: z.string() }), scheduleBodySchema);
+const idSchema = z.intersection(z.object({ id: bodyIdSchema }), scheduleBodySchema);
 
 export function registerScheduleRoutes(server: Server, deps: Deps): void {
   server.route({ method: "GET", path: "/schedules", handler: () => listSchedules(deps) });

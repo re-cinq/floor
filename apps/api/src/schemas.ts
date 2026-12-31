@@ -5,6 +5,8 @@ import { definitionSchemas } from "@re-cinq/floor-pipeline/definition-schemas";
 
 export const { lineBodySchema, stationBodySchema, agentDefinitionBodySchema, scheduleBodySchema } = definitionSchemas(z.object, { isValidCron, isValidTimezone });
 
+export const bodyIdSchema = z.string().regex(/\S/, "an id is not blank");
+
 const subsystemVersionsSchema = z.object({ version: z.string(), clis: z.record(z.string(), z.string()) });
 
 const modelCatalogStatusSchema = z.object({

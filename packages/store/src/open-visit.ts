@@ -87,7 +87,7 @@ export class OpenVisitResolver {
     const bag = await this.deps.bag(request.run.id);
     const visits = await this.deps.visits(request.run.id);
     const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds(node, station.body, visits, this.collectReaders())) };
-    const { needs: resolvedNeeds, missing } = resolveNeeds(
+    const { needs, items: givenItems, missing } = resolveNeeds(
       station.body.needs,
       node.bind,
       { ...bag, ...fanned },
@@ -98,7 +98,7 @@ export class OpenVisitResolver {
       throw new Refusal(`node "${node.id}": missing required need(s) ${missing.join(", ")}`);
     }
 
-    return this.finishStationContext(request, station, resolvedNeeds);
+    return this.finishStationContext(request, station, { needs, items: givenItems });
   }
 
   private async producedSincePerson(request: OpenRequest, station: StationBody, visits: Visit[]): Promise<ReadonlySet<string> | undefined> {
@@ -112,13 +112,13 @@ export class OpenVisitResolver {
   private async finishStationContext(
     request: OpenRequest,
     station: ResolvedStation,
-    resolvedNeeds: Record<string, string>,
+    given: Required<Pick<Brief, "needs" | "items">>,
   ): Promise<OpenContext> {
     const { run, nodeId, iteration } = request;
     const settings = await this.resolveAgentSettings(station.body, run.repo);
     const fields = settingsFields(settings);
 
-    if (settings) await this.injectFailureContext(run.id, nodeId, resolvedNeeds);
+    if (settings) await this.injectFailureContext(run.id, nodeId, given.needs);
     const resumedFrom = await this.resolveConversation(run, nodeId, station.body);
 
     return {
@@ -129,7 +129,7 @@ export class OpenVisitResolver {
       stationHash: station.hash,
       agentDefinitionHash: fields.hash,
       agentId: station.body.agentDefinition ?? null,
-      brief: { needs: resolvedNeeds, iteration },
+      brief: { ...given, iteration },
       agentSettings: fields.body,
       resumedFrom,
       deadline: deadlineFor(station.body.kind, settings, this.deps.now()),

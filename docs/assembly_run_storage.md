@@ -114,7 +114,7 @@ Derived at read, never stored: whether a run or a visit is open, the bag, the cu
 
 A run is an audit trail. It has no PUT and no DELETE. It references its assembly line as `(line id, hash)`, and a version is immutable, so the reference is enough. The run list is ordered by `createdAt`, newest first.
 
-A visit's id is what its logs, telemetry, blobs and token key on. Its deadline is also the token's expiry.
+A visit's id is what its logs, telemetry, blobs and token key on. Its deadline is also the token's expiry, except that the token of an agent with a model fallback lives `timeoutMinutes` longer, since a fallback moves the deadline by up to that much.
 
 The bag is seeded from `startItems`. Every done visit's `produced` is then merged in visit order, and later wins.
 
@@ -321,7 +321,7 @@ The floor names a model, and the cluster agent owns the secret for it, in its ow
 - Its result line becomes an `llm_call` record with the cost.
 - An event over the 64 KiB of a record is stored whole as a blob, and its record is a stub that names the blob as `storedRef`. A result's stub keeps the cost and the first 8,192 characters of the text; the report is read from the whole ([validated by reports changes_requested and costs $1.5 when a result of 70,000 characters ends in that marker](../apps/api/src/routes/sink-oversized.test.ts#L20)).
 - A file event for an uploaded file becomes a produced item, if the station declares it and the blob is really in the store.
-- The lifecycle event that ends the visit becomes `station_run.reported`, once however often it is posted. That event is the agent phase ending either way, or the init phase failing. One exception: when the agent definition names a `modelFallback` and the agent phase fails with an exit code from 1 to 127 other than 124, the subsystem restarts the agent once on that model, so the sink keeps a `fallback` record, moves the visit's deadline to now plus `timeoutMinutes`, and reports at the second run's end instead.
+- The lifecycle event that ends the visit becomes `station_run.reported`, once however often it is posted. That event is the agent phase ending either way, or the init phase failing. One exception: when the agent definition names a `modelFallback` and the agent phase fails with an exit code from 1 to 127 other than 124, the subsystem restarts the agent once on that model, so the sink keeps a `fallback` record, moves the visit's deadline to now plus `timeoutMinutes`, and reports at the second run's end instead. The record keeps the pod the first end came from: the fallback run has a pod of its own, so an end from the first pod is the first end posted again and changes nothing.
 
 The outcome is parsed from the result's text. `LORE_NODE_RESULT:` is read first, then `REVIEW_RESULT:`, then the outcome is `success`. A marker that is there and cannot be read is `failed`. The marker starts its line of output, and one wrapped in backticks, as an agent copies it from a prompt, is read the same. A station with `result_required: true` takes no `success` from silence, so an agent that printed neither marker nor `REVIEW_RESULT:` verdict is `failed`, with the error `the agent ended without a LORE_NODE_RESULT or REVIEW_RESULT line, and its station requires one`. An agent that printed no `LORE_NODE_RESULT:` line is also `failed` when any one `file` its station produces, other than one with `from: output`, was not written, with the error `the agent ended without a LORE_NODE_RESULT line and without producing <name> (<path>)`. So silence is `success` only at a station that produces no such file. Only outcomes and produces the station declares are taken.
 
@@ -458,7 +458,7 @@ The lease is checked before every pass, because Postgres drops an advisory lock 
 The floor collects every cost itself.
 
 - **One source.** Every model call is an `llm_call` record, written as it happens, by the sink for agent pods and by the SDK for services.
-- **Cost rows are never dropped.** A batch that is oversized or partly malformed still has its `llm_call` rows written.
+- **Cost rows are never dropped.** A batch that is oversized or partly malformed still has its sound `llm_call` rows written, and is answered 400: `errors` names each refused record by its place and `detail` says how many rows were written. Send only the refused records again, since a row sent twice is counted twice. A record that arrives after the visit has reported is kept, so a late cost is still counted.
 - **Missing cost is an anomaly.** An agent visit that ends with no `llm_call` record stating a `costUsd` raises `internal.cost.missing`, naming the visit, its node and, like the other internal events, the run and its line, so another line that starts on it runs in that run's repo ([validated by starts the audit line in re-cinq/lore, as nightly, on the unpriced visit of a nightly build run](../packages/store/src/outside-events-cost.test.ts#L55)). It never fails the visit, and a replayed report raises it once. It is the same reading as the missing-cost count in `GET /costs`, so the two never disagree.
 - **Crashes still cost.** Records are written during the visit.
 - **Rollups are queries.** Visit, run and aggregate cost are sums over records, in SQL. That is `CostsStore.summary`, grouped by day, line, station or model, over `GET /costs`.
