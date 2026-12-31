@@ -44,21 +44,21 @@ mod DISTRIBUTION-TOKENS is
   *** @stmt T10 @d332c00e the recipes route answers any cluster token for any agent definition
   op distributionReachSaid : -> Sayings .
   eq distributionReachSaid =
-    clusterReach("distribution:T1", "POST /clusters" & "GET /clusters" & "PUT /clusters/{id}/paused" &
-      "POST /clusters/{id}/token" & "DELETE /clusters/{id}" & "GET /station-runs/{id}/brief" &
-      "POST /station-runs/{id}/sink" & "GET /agent-definitions/presence" & "GET /agent-definitions/{id}/clusters",
+    clusterReach("distribution:T1", "POST /clusters" +& "GET /clusters" +& "PUT /clusters/{id}/paused" +&
+      "POST /clusters/{id}/token" +& "DELETE /clusters/{id}" +& "GET /station-runs/{id}/brief" +&
+      "POST /station-runs/{id}/sink" +& "GET /agent-definitions/presence" +& "GET /agent-definitions/{id}/clusters",
       Access.forbidden) ;;
-    clusterReach("distribution:T1", "PUT /clusters/{id}" & "POST /events" & "POST /events/claim" &
-      "POST /events/{id}/ack" & "POST /events/{id}/fail", Access.own) ;;
-    clusterReach("distribution:T1", "PUT /clusters/{id}/repository-secrets" &
-      "GET /clusters/{id}/repository-secret-changes" &
+    clusterReach("distribution:T1", "PUT /clusters/{id}" +& "POST /events" +& "POST /events/claim" +&
+      "POST /events/{id}/ack" +& "POST /events/{id}/fail", Access.own) ;;
+    clusterReach("distribution:T1", "PUT /clusters/{id}/repository-secrets" +&
+      "GET /clusters/{id}/repository-secret-changes" +&
       "POST /clusters/{id}/repository-secret-changes/{changeId}/settled", Access.own) ;;
     clusterReach("distribution:T10", "GET /agent-definitions/{id}/recipes", Access.open) ;;
     answersTo("distribution:T10", callerNamed(Caller.cluster), "GET /agent-definitions/{id}/recipes",
       "agent definitions it is answered for", "any, whatever the tags of its cluster") .
   op clusterReach : String RouteList Access -> Sayings .
   eq clusterReach(STATEMENT, noRoute, HOW) = nothingSaid .
-  eq clusterReach(STATEMENT, ROUTE & ROUTES, HOW) =
+  eq clusterReach(STATEMENT, ROUTE +& ROUTES, HOW) =
     answersTo(STATEMENT, callerNamed(Caller.cluster), ROUTE, "access", accessNamed(HOW)) ;;
     clusterReach(STATEMENT, ROUTES, HOW) .
 

@@ -11,7 +11,7 @@ mod RUNS-WALKING-STATEMENTS is
   op reviewWalk : VisitState Soup -> Soup .
   eq reviewWalk(STANDING, SOUP) = reported(stationRun(Run.one, Station.first, 2), STANDING,
     reported(stationRun(Run.one, Station.first, 1), VisitState.failed, SOUP
-      run(Run.one, Line.review, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open))) .
+      run(Run.one, Line.reviewed, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open))) .
 
   *** the second station of the sample line has an edge for success and one for always
   eq scenario("runs:W4") = edgeFrom(Line.sample, Station.second, VisitState.succeeded) == EdgeEnd.exit and
