@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { DefinitionsStore } from "./definitions.js";
 import { BlobsStore } from "./blobs.js";
 import { PgVisitHistory } from "./visit-history.js";
-import { unrunnableModelError } from "./clusters.js";
+import { unrunnableModelError } from "./unrunnable-model.js";
 import { EventStore } from "./events.js";
 import { RecordsStore } from "./records.js";
 import { advanceRun, announceSettled, announceStop, nextTransitionOf, settleInputFor } from "./run-advance.js";

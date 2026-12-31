@@ -2,10 +2,13 @@ import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import { describe, expect, it } from "vitest";
 import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
 
-const { server, loop } = setupTestServer();
+const { server, loop, deps } = setupTestServer();
 
 const REVIEWER = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 } };
 const REVIEWER_EDITED_IN_KUBE = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change, line by line.", image: "agent:1", timeoutMinutes: 30 } };
+const REVIEWER_WITHOUT_PROMPT = { settings: { model: "claude-sonnet-4-6", image: "agent:1", timeoutMinutes: 30 } };
+const REVIEWER_WITH_SECRETS_AS_TEXT = { settings: { ...REVIEWER.settings, config: { secrets: "GITHUB_TOKEN" } } };
+const REVIEWER_WITH_UNKNOWN_CONFIG_KEY = { settings: { ...REVIEWER.settings, config: { warm_pool: 2 } } };
 
 interface ClaimedEvent {
   id: string;
@@ -121,6 +124,15 @@ describe("agent_definition.reported", () => {
     expect(latest.result).toMatchObject({ hash: definitionHash(REVIEWER_EDITED_IN_KUBE), createdBy: "cluster:east" });
   });
 
+  it("adopts config.warm_pool, a key the floor does not know, reported by east as reviewer's latest version", async () => {
+    await register("east");
+    await putReviewer();
+    await report("east", REVIEWER_WITH_UNKNOWN_CONFIG_KEY);
+    const latest = await injectJson<{ hash: string; createdBy: string }>(server(), { method: "GET", url: "/agent-definitions/reviewer", headers: authHeaders() });
+
+    expect(latest.result).toMatchObject({ hash: definitionHash(REVIEWER_WITH_UNKNOWN_CONFIG_KEY), createdBy: "cluster:east" });
+  });
+
   it("serves the body east read back from its kube at GET /agent-definitions/reviewer/clusters", async () => {
     await register("east");
     await putReviewer();
@@ -128,6 +140,27 @@ describe("agent_definition.reported", () => {
     const clusters = await injectJson<{ items: unknown[] }>(server(), { method: "GET", url: "/agent-definitions/reviewer/clusters", headers: authHeaders() });
 
     expect(clusters.result.items).toMatchObject([{ clusterId: "east", hash: definitionHash(REVIEWER), body: REVIEWER }]);
+  });
+
+  it.each([
+    { problem: "no prompt", body: REVIEWER_WITHOUT_PROMPT },
+    { problem: "config.secrets as text", body: REVIEWER_WITH_SECRETS_AS_TEXT },
+  ])("keeps the put version of reviewer latest and holds east's body with $problem", async ({ body }) => {
+    await register("east");
+    await putReviewer();
+    await report("east", body);
+    const latest = await injectJson<{ hash: string }>(server(), { method: "GET", url: "/agent-definitions/reviewer", headers: authHeaders() });
+    const clusters = await injectJson<{ items: unknown[] }>(server(), { method: "GET", url: "/agent-definitions/reviewer/clusters", headers: authHeaders() });
+
+    expect({ latest: latest.result.hash, holdings: clusters.result.items }).toMatchObject({ latest: definitionHash(REVIEWER), holdings: [{ clusterId: "east", hash: definitionHash(body), body }] });
+  });
+
+  it("answers 404 for reviewer, never put, after east reports it with no prompt", async () => {
+    await register("east");
+    await report("east", REVIEWER_WITHOUT_PROMPT);
+    const latest = await server().inject({ method: "GET", url: "/agent-definitions/reviewer", headers: authHeaders() });
+
+    expect(latest.statusCode).toBe(404);
   });
 });
 
@@ -140,5 +173,12 @@ describe("GET /agent-definitions/{id}/recipes", () => {
       { variant: null, settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 } },
       { variant: "github.com/re-cinq/otto", settings: { model: "gemini-3.1-pro-preview", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 } },
     ]);
+  });
+
+  it("answers 409 naming config.secrets for a stored reviewer whose secrets are text", async () => {
+    await deps().definitions.put("agent_definition", "reviewer", REVIEWER_WITH_SECRETS_AS_TEXT);
+    const recipes = await injectJson<{ detail: string }>(server(), { method: "GET", url: "/agent-definitions/reviewer/recipes", headers: authHeaders() });
+
+    expect(recipes).toMatchObject({ statusCode: 409, result: { detail: expect.stringMatching(/config cannot be read: .*secrets/) } });
   });
 });

@@ -138,16 +138,29 @@ export class MemoryClusterStore implements ClusterRegistry {
   }
 
   async recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding> {
-    enforce(this.deps.state.clusters.some((cluster) => cluster.id === clusterId), `cluster "${clusterId}" is not registered`);
+    this.requireRegistered(clusterId);
     const hash = definitionHash(body);
     const known = await this.deps.definitions.byHash("agent_definition", definitionId, hash);
 
     if (!known) await this.putAgentDefinition(definitionId, body, clusterTag(clusterId));
+    this.writeHolding({ clusterId, definitionId, hash, body });
+
+    return { hash, adopted: !known };
+  }
+
+  async recordRefusedHolding(clusterId: string, definitionId: string, body: unknown): Promise<void> {
+    this.requireRegistered(clusterId);
+    this.writeHolding({ clusterId, definitionId, hash: definitionHash(body), body });
+  }
+
+  private requireRegistered(clusterId: string): void {
+    enforce(this.deps.state.clusters.some((cluster) => cluster.id === clusterId), `cluster "${clusterId}" is not registered`);
+  }
+
+  private writeHolding({ clusterId, definitionId, hash, body }: Omit<MemoryHolding, "appliedAt">): void {
     const held: MemoryHolding = { clusterId, definitionId, hash, body: toJsonForm(body), appliedAt: this.deps.now() };
 
     upsert(this.deps.state.holdings, held, (holding) => holding.clusterId === clusterId && holding.definitionId === definitionId);
-
-    return { hash, adopted: !known };
   }
 
   async holdings(definitionId: string): Promise<ClusterHoldingRow[]> {
