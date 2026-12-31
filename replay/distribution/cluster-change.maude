@@ -1,0 +1,24 @@
+*** A definition changed while a dispatch waits, claimed by the agent of a cluster that runs and of one that is paused,
+*** replayed against the server: cluster-work.replay.test.ts. It states no rule, it only adds starts.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/pausing.maude
+load ../../specs/distribution/distributing.maude
+
+mod DISTRIBUTION-CHANGE-REPLAY is
+  including DISTRIBUTION-DISTRIBUTING .
+  including DISTRIBUTION-PAUSING .
+  including STORY .
+
+  *** a change and a dispatch wait for the cluster. No putting back is asked: after a change claimed while paused,
+  *** no rule of this world would take the dispatch that the next claim is given
+  op changeWaiting : -> Soup .
+  eq changeWaiting = cluster(deskCluster, seenAt(0)) clusterPauseAsked(deskCluster)
+    definitionLatest(AgentDefinition.shared, 1) visitDispatch(deskVisit, DispatchStanding.queued)
+    definitionChange(AgentDefinition.shared, deskCluster, 1, DispatchStanding.queued) .
+
+  eq start("changed on the own token") = changeWaiting clusterToken(deskCluster, 1) .
+  eq start("changed on the service token") = changeWaiting .
+endm
