@@ -30,9 +30,12 @@ export const recordKindSchema = z.enum(["log", "turn", "llm_call"]);
 /** What a reader may list: what a worker writes, and `fallback`, the sink's own note that the agent restarted on its fallback model. */
 export const readableRecordKindSchema = z.enum([...recordKindSchema.options, "fallback"]);
 
-export const createRecordsSchema = z.object({
-  records: z.array(z.object({ kind: recordKindSchema, body: z.unknown(), occurredAt: coercedDate })).min(1),
-});
+export const recordSchema = z.object({ kind: recordKindSchema, body: z.unknown(), occurredAt: coercedDate });
+
+/** A batch before its records are read: each is parsed on its own, so one bad record does not take the sound ones with it. */
+export const recordListSchema = z.object({ records: z.array(z.unknown()).min(1) });
+
+export const createRecordsSchema = z.object({ records: z.array(recordSchema).min(1) });
 
 export const reportedPayloadSchema = z.object({
   visitId: z.uuid(),

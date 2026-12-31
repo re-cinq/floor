@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`records/batches` replays the posts of the records route and the partly malformed batch of the costs spec, with a visit's own token, on an open and on a reported visit. No start holds the read with a limit of 0. The reader returns every fact but `startArrived`, which every start holds only so that no run is started while the posts are replayed.

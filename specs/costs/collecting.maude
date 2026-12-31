@@ -59,10 +59,9 @@ mod COSTS-COLLECTING is
     if not has(recordOf(CALL, RecordType.llmCall), SOUP) .
   eq holds("costs:C1", SOUP) = true [owise] .
 
-  *** the code refuses the whole batch with 400 when one record is malformed or over 64 KiB, and writes none of it
   *** @stmt C2 @57daca85 a batch that is oversized or partly malformed still has its llm_call rows written
   rl [cost-malformed-batch-arrives] : { costBatchLeft(CALL) visit(CALL, VisitState.open) SOUP } =>
-    { costBatchTaken(CALL) visit(CALL, VisitState.open) SOUP } .
+    { costBatchTaken(CALL) recordOf(CALL, RecordType.llmCall) visit(CALL, VisitState.open) SOUP } .
   ceq holds("costs:C2", costBatchTaken(CALL) SOUP) = false if not has(recordOf(CALL, RecordType.llmCall), SOUP) .
   eq holds("costs:C2", SOUP) = true [owise] .
 
@@ -159,7 +158,7 @@ mod COSTS-COLLECTING is
   eq say(costPriceLeft(MODEL)) = "" .
   eq act('cost-model-call-recorded) = "The agent of an open visit calls a model." .
   eq act('cost-malformed-batch-arrives) =
-    "A partly malformed batch that holds an llm_call row arrives, and the floor refuses it whole." .
+    "A partly malformed batch that holds an llm_call row arrives, and only that row is written." .
   eq act('cost-definition-states-price) = "The agent definition comes to state a price for a model." .
   eq claim("costs:C1") = "every model call is an llm_call record on its visit." .
   eq claim("costs:C2") = "a malformed batch still has its llm_call rows written." .
