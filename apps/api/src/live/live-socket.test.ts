@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WebSocket } from "ws";
 import { createPool, testDatabaseUrl } from "@floor/store";
 import { buildDeps } from "../deps.js";
 import { buildServer } from "../server.js";
@@ -12,6 +13,19 @@ const { server, deps, pool } = setupTestServer();
 const DEADLINE = new Date("2026-01-01T01:00:00Z");
 const NOBODY = "11111111-2222-3333-4444-555555555555";
 const TURN = { kind: "turn" as const, body: { said: "looking" }, occurredAt: FIXED_NOW };
+
+function upgradeStatusOf(path: string): Promise<number | undefined> {
+  const socket = new WebSocket(`ws://localhost:${server().info.port}${path}`);
+
+  return new Promise((resolve) => {
+    socket.on("unexpected-response", (request, response) => {
+      resolve(response.statusCode);
+      request.destroy();
+    });
+    socket.on("open", () => resolve(101));
+    socket.on("error", () => resolve(undefined));
+  });
+}
 
 async function cancelledThenReopenedByAna(): Promise<string> {
   const { runId } = await workStarted(deps());
@@ -55,12 +69,30 @@ describe("GET /assembly-runs/:id/live, refused", () => {
   });
 });
 
+describe("websocket upgrade to a path with no live channel", () => {
+  it("answers 404 to an upgrade of /assembly-runs/latest/feed", async () => {
+    expect(await upgradeStatusOf("/assembly-runs/latest/feed")).toBe(404);
+  });
+});
+
 describe("GET /assembly-runs/:id/live, watched", () => {
   it("replays a run from its start, and says when it has caught up", async () => {
     const { runId, visitId } = await workStarted(deps());
 
     await deps().records.append(visitId, [TURN]);
     const watched = watch({ floor: server(), runId });
+
+    await watched.told("caught_up");
+    watched.socket.close();
+
+    expect(typesOf(watched)).toEqual(["1 visit_opened", "2 record", "2 caught_up"]);
+  });
+
+  it("replays a run from its start for a viewer that sends no after", async () => {
+    const { runId, visitId } = await workStarted(deps());
+
+    await deps().records.append(visitId, [TURN]);
+    const watched = watch({ floor: server(), runId, after: null });
 
     await watched.told("caught_up");
     watched.socket.close();
