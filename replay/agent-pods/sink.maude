@@ -1,0 +1,43 @@
+*** The events a pod posts to the sink, small enough to replay against the code: sink.replay.test.ts.
+*** It states no rule. The rules are those of AGENT-PODS-SINK and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/outcome.maude
+load ../../specs/security/callers.maude
+load ../../specs/security/visit-tokens.maude
+load ../../specs/agent-pods/pod.maude
+load ../../specs/agent-pods/sink.maude
+
+mod AGENT-PODS-SINK-REPLAY is
+  including AGENT-PODS-SINK .
+  including STORY .
+
+  op replayedVisit : -> Visit .
+  eq replayedVisit = stationRun(Run.one, Station.first, 1) .
+
+  *** the soup holds no run, so no brief of the visit is answered and no rule ends it: the one other rule that can
+  *** fire then is pod-launch-undone-on-refused-brief, which is a worker's and has no step in the table
+  op podPosts : -> Soup .
+  *** and a start has already arrived, so that start-arrives-for-subject never fires
+  eq podPosts = startArrived(SubjectKey.one) visit(replayedVisit, VisitState.open) agentResource(replayedVisit) .
+
+  eq start("sink") = podPosts
+    sinkEventLeft(replayedVisit, SinkEvent.streamLine)
+    sinkEventLeft(replayedVisit, SinkEvent.resultLine)
+    sinkEventLeft(replayedVisit, SinkEvent.fileUploaded)
+    sinkEventLeft(replayedVisit, SinkEvent.fileMissing)
+    sinkEventLeft(replayedVisit, SinkEvent.plainLine) .
+  eq start("large result") = podPosts sinkEventLeft(replayedVisit, SinkEvent.oversizedResult) .
+endm

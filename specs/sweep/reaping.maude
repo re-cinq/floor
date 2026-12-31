@@ -78,7 +78,7 @@ mod SWEEP-REAPING is
     visit(VISIT, VisitState.open) SOUP) = false .
   eq holds("sweep:R4", SOUP) = true [owise] .
 
-  *** @stmt R5 @6d16b28f a start item, a report, a conversation archive, a record and a file of a line name a blob
+  *** @stmt R5 @93889182 a start item, a report, a conversation archive, a record and a file of a line name a blob
   op sweepNamed : BlobHash Soup -> Bool .
   eq sweepNamed(HASH, bagItemIs(RUN, NAME, KIND, blobRef(HASH), SOURCE) SOUP) = true .
   eq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.succeeded) SOUP) = true .

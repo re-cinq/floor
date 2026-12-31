@@ -52,6 +52,7 @@ mod RECORDS is
 
   *** @stmt W2 @27c9128c the records of a visit are numbered one after the other for each kind
   *** @stmt W4 @63246371 the body of a record is at most 64 KiB as JSON
+  *** @stmt W8 @89980acc a body with a storedRef is the sink's own, and the route refuses its batch with 400
   *** @stmt W7 @89e4ad6a a record for an id that names no visit is written, and it belongs to no run
   op recordsWritingSaid : -> Sayings .
   eq recordsWritingSaid =
@@ -61,6 +62,7 @@ mod RECORDS is
     answers("records:W3", "POST /station-runs/{id}/records", "status for a kind that is the sink's own", "400") ;;
     answers("records:W4", "POST /station-runs/{id}/records", "largest body of a record", "64 KiB as JSON") ;;
     answers("records:W5", "POST /station-runs/{id}/records", "status for a batch with one record it refuses", "400") ;;
+    answers("records:W8", "POST /station-runs/{id}/records", "status for a body with a storedRef", "400") ;;
     answers("records:W7", "POST /station-runs/{id}/records", "a record for an id that names no visit", "written") .
 
   *** @stmt R1 @3355c0ec reading requires kind, one of log, turn, llm_call and fallback, and answers 400 otherwise

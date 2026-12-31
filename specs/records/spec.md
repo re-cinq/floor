@@ -9,6 +9,7 @@ A record is something appended to a visit while it runs: a log line, a turn of t
 - A record of kind `produced`, `session` or `fallback` is the sink's own to write, and `POST /station-runs/{id}/records` refuses one with 400.
 - The body of a record is at most 64 KiB as JSON.
 - A batch that holds one malformed record or one body over 64 KiB is refused whole with 400, and none of its records is written.
+- A record whose body has a `storedRef` is the sink's own to write, and `POST /station-runs/{id}/records` refuses its whole batch with 400. ([validated by answers 400 to a batch whose %s record has a storedRef in its body, and writes none of it](../../apps/api/src/routes/station-runs.test.ts#L94))
 - A visit that has reported takes no further record.
 - A record for an id that names no visit is written, and it belongs to no run.
 
