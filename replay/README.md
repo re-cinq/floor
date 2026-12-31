@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`schedules/puts.maude` replays the schedule routes with the loop's claim and handling of a tick; a put that fails halfway is the real put on a queue that refuses its one enqueue, and a put with the new body and the same put sent again share one `PUT`. The replay's clock stands six hours past the midnight of the last tick the loop has taken, so that the next occurrence after it is the one the model counts to. It forgets a failed tick that a later put dropped, as the model does: the floor's own clock would be past that midnight, and the put that repairs the schedule would enqueue the following one. A tick of a trigger is told from a cadence tick by not naming a midnight. No post under a tick's key is made, so `visit-posts-under-tick-key` does not fire.

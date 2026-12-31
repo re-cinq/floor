@@ -76,6 +76,7 @@ export interface EventQueue {
   unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
   dropByName(name: string): Promise<void>;
   pendingByName(name: string): Promise<FloorEvent | null>;
+  unsettledByName(name: string): Promise<FloorEvent[]>;
   claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null>;
   deferPendingAgentDispatches(heldUntil: Date): Promise<void>;
   claimableCount(): Promise<number>;
@@ -252,6 +253,12 @@ export class EventStore implements EventQueue {
        where name = $1 and ${UNSETTLED} and claimed_at is null`,
       [name, this.now()],
     );
+  }
+
+  async unsettledByName(name: string): Promise<FloorEvent[]> {
+    const { rows } = await this.deps.connection.query(`select * from events where name = $1 and ${UNSETTLED}`, [name]);
+
+    return rows.map(toEvent);
   }
 
   /** The one unresolved event of this name due furthest out: a schedule's own cadence event, distinct from an extra triggered one due now. */
