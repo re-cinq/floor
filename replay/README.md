@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`station-contract/brief*` replays a brief asked for late. Its start already holds `startArrived`, only so that no run is begun, and the reader leaves that fact out. The model asks only for the brief of an open visit while `briefFor` also answers a reported one, so the replay does not ask for those. K2 is a saying, which `testModel` does not test; `packages/store/src/dispatch-brief-given.test.ts` does.
