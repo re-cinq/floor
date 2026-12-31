@@ -11,6 +11,11 @@ export interface OpenVisitResult {
   created: boolean;
 }
 
+export interface GivenUpVisit {
+  visitId: string;
+  error: string;
+}
+
 export interface RunStore {
   start(input: StartRunInput): Promise<StartResult>;
   get(runId: string): Promise<Run | null>;
@@ -32,6 +37,8 @@ export interface RunStore {
   hasOpenRunOfRepoLine(lineId: string, repo: string): Promise<boolean>;
   currentNode(runId: string): Promise<string | null>;
   overdueVisits(now: Date): Promise<Visit[]>;
+  /** The visits with no report, of runs still open, whose dispatch is dead: each with the error it died with. */
+  visitsGivenUp(): Promise<GivenUpVisit[]>;
   /** Moves the deadline of a visit still open; a reported visit keeps its own. */
   extendDeadline(visitId: string, deadline: Date): Promise<void>;
   metrics(now: Date): Promise<RunMetrics>;

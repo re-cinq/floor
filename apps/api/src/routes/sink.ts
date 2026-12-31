@@ -10,7 +10,7 @@ import { declaresWrite } from "../git-grant.js";
 import type { Deps } from "../deps.js";
 import { Sink } from "../engine/sink.js";
 import { HTTP_NO_CONTENT } from "../http-status.js";
-import { conflict, notFound } from "../problem.js";
+import { conflict, notFound, unprocessable } from "../problem.js";
 import { forOwnVisit, isUuid } from "./own-visit.js";
 import { repositorySecretName } from "../repository-secret.js";
 import { mintVisitToken } from "../visit-token.js";
@@ -43,7 +43,7 @@ async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
 
-    return conflict(toolkit, error.message);
+    return unprocessable(toolkit, error.message);
   }
 }
 

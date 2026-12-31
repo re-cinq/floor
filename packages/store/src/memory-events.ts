@@ -125,11 +125,15 @@ function isOfVisit(event: FloorEvent, visitId: string | undefined): boolean {
   return visitId === undefined || (event.payload as { visitId?: unknown }).visitId === visitId;
 }
 
+function wasTaken({ claimedAt, ackedAt, deadAt, claimedBy }: FloorEvent): boolean {
+  return claimedAt !== null || ackedAt !== null || (deadAt !== null && claimedBy !== null);
+}
+
 export class MemoryEventStore implements EventQueue {
   constructor(private readonly deps: MemoryEventStoreDeps) {}
 
   async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
-    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && event.runId === visit.runId && isOfVisit(event, visit.id) && (event.claimedAt !== null || event.ackedAt !== null));
+    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && event.runId === visit.runId && isOfVisit(event, visit.id) && wasTaken(event));
 
     return claimed ? [...claimed.tags] : null;
   }
