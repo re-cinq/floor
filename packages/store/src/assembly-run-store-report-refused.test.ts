@@ -99,17 +99,19 @@ describeOnEachStore("RunStore.settle, on a run whose walk has not ended", (harne
   });
 }, { needs: ["runs", "definitions"] });
 
-describeOnEachStore("RunStore.settle, on a run whose walk has ended", (harness) => {
+describeOnEachStore("RunStore.settle, on a one-node run settled by its start", (harness) => {
   const { store, events, seedDigestLine } = runScenarios(harness);
 
-  it("settles the run with the walk's outcome and posts one internal.run.settled", async () => {
+  it("refuses it as already finished, leaving one internal.run.settled", async () => {
     await seedDigestLine();
     const { run: started } = await store().start({ lineId: "digest", repo: null, startItems: {} });
 
-    const run = await store().settle(started.id);
+    const refusal = await store()
+      .settle(started.id)
+      .catch((error: unknown) => error);
     const settleEvents = (await events().listByRun(started.id)).filter((event) => event.name === "internal.run.settled");
 
-    expect({ run, settleCount: settleEvents.length }).toMatchObject({ run: { outcome: "success", finishedAt: FIXED_NOW }, settleCount: 1 });
+    expect({ refusal, settleCount: settleEvents.length }).toEqual({ refusal: new Refusal(`run "${started.id}" is already finished`), settleCount: 1 });
   });
 }, { needs: ["runs", "definitions"] });
 

@@ -92,7 +92,7 @@ describeOnEachStore("RunStore.metrics loop metrics", (harness) => {
     await visitAndReport(cancelledRun, "validate", 1, "failed");
     await timedRuns().openVisit(cancelledRun, "implement", 2);
     await timedRuns().cancel(cancelledRun, "stopped");
-    await timedRuns().openVisitByHand(cancelledRun, "done", "ana");
+    await timedRuns().openVisitByHand(cancelledRun, "validate", "ana");
 
     const snapshot: RunMetrics = await timedRuns().metrics(now());
 
