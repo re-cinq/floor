@@ -1,4 +1,5 @@
 // The floor, as a station reaches it: the shared client, with the service token claiming and acking and each visit's own token doing everything about that visit.
+import { randomUUID } from "node:crypto";
 import { createFloorClient, createVisitClient, serviceToken, visitToken, type FloorClient, type StartRun, type StartedRun } from "@re-cinq/floor-client";
 import type { ClaimedEvent, Report, VisitBrief } from "@re-cinq/floor-contracts";
 
@@ -13,25 +14,26 @@ export interface FloorAccess {
 
 export class Floor {
   private readonly client: FloorClient;
+  private readonly workerId = randomUUID();
 
   constructor(private readonly access: FloorAccess) {
     this.client = createFloorClient({ url: access.floorUrl, token: serviceToken(access.token) });
   }
 
   async claim(tags: string[], limit: number): Promise<Claimed[]> {
-    return this.client.events.claim({ tags, limit });
+    return this.client.events.claim({ tags, limit }, undefined, this.workerId);
   }
 
   async ack(eventId: string): Promise<void> {
-    await this.client.events.ack(eventId);
+    await this.client.events.ack(eventId, this.workerId);
   }
 
   async fail(eventId: string, error: string): Promise<void> {
-    await this.client.events.fail(eventId, error);
+    await this.client.events.fail(eventId, error, this.workerId);
   }
 
   async deadLetter(eventId: string, error: string): Promise<void> {
-    await this.client.events.deadLetter(eventId, error);
+    await this.client.events.deadLetter(eventId, error, this.workerId);
   }
 
   /** Null when the visit is already done, or gone: a dispatch delivered again after its visit reported. */
