@@ -31,14 +31,17 @@ mod RECORDS is
   op recordsPosted : Visit RecordBatch Soup -> Soup .
   eq recordsPosted(CALL, RecordBatch.sound, SOUP) = recordOf(CALL, RecordType.log) recordOf(CALL, RecordType.llmCall)
     recordsAnswer(CALL, RecordBatch.sound, 201) SOUP .
-  eq recordsPosted(CALL, BATCH, SOUP) = recordsAnswer(CALL, BATCH, 400) SOUP [owise] .
+  eq recordsPosted(CALL, RecordBatch.oversized, SOUP) = recordOf(CALL, RecordType.llmCall)
+    recordsAnswer(CALL, RecordBatch.oversized, 400) SOUP .
+  eq recordsPosted(CALL, RecordBatch.sinkKind, SOUP) = recordsAnswer(CALL, RecordBatch.sinkKind, 400) SOUP .
 
   *** @stmt W1 @559de86e the route takes one or more records of kind log, turn or llm_call, and answers 201
-  *** @stmt W5 @6a80603b a batch with one malformed record or one body over 64 KiB is refused whole, and nothing is
+  *** @stmt W5 @fc383bec of a batch with a malformed record or a body over 64 KiB only sound llm_call rows are
   rl [records-worker-posts-batch] : { recordsPostLeft(CALL, BATCH) SOUP } => { recordsPosted(CALL, BATCH, SOUP) } .
   ceq holds("records:W5", recordOf(CALL, RecordType.turn) SOUP) = false
     if has(recordsAnswer(CALL, RecordBatch.oversized, 400), SOUP) .
-  ceq holds("records:W5", recordsAnswer(CALL, RecordBatch.oversized, STATUS) SOUP) = false if STATUS =/= 400 .
+  ceq holds("records:W5", recordsAnswer(CALL, RecordBatch.oversized, STATUS) SOUP) = false
+    if STATUS =/= 400 or not has(recordOf(CALL, RecordType.llmCall), SOUP) .
   eq holds("records:W5", SOUP) = true [owise] .
 
   *** @stmt W3 @6796a9a3 a record of kind produced, session or fallback is the sink's own, and the route refuses it with
@@ -46,13 +49,14 @@ mod RECORDS is
     if TYPE == RecordType.produced or TYPE == RecordType.session or TYPE == RecordType.fallback .
   eq holds("records:W3", SOUP) = true [owise] .
 
-  *** @stmt W6 @13a8456d a visit that has reported takes no further record
-  ceq holds("records:W6", visit(CALL, STANDING) recordOf(CALL, TYPE) SOUP) = false if visitOver(STANDING) .
+  *** @stmt W6 @b812c4c6 a visit that has reported still takes records, and its report stays as it is
+  ceq holds("records:W6", visit(CALL, STANDING) recordsAnswer(CALL, RecordBatch.sound, STATUS) SOUP) = false
+    if visitOver(STANDING) /\ STATUS =/= 201 .
   eq holds("records:W6", SOUP) = true [owise] .
 
   *** @stmt W2 @27c9128c the records of a visit are numbered one after the other for each kind
   *** @stmt W4 @63246371 the body of a record is at most 64 KiB as JSON
-  *** @stmt W8 @89980acc a body with a storedRef is the sink's own, and the route refuses its batch with 400
+  *** @stmt W8 @f568b954 a body with a storedRef is the sink's own, and the route refuses its batch with 400
   *** @stmt W7 @89e4ad6a a record for an id that names no visit is written, and it belongs to no run
   op recordsWritingSaid : -> Sayings .
   eq recordsWritingSaid =
@@ -99,7 +103,7 @@ mod RECORDS is
   eq act('records-worker-posts-batch) = "A worker posts a batch of records to the visit." .
   eq act('records-caller-reads-with-limit-zero) = "A caller reads the records of a visit with a limit of 0." .
   eq claim("records:W3") = "no record of a kind that is the sink's own is written through the route." .
-  eq claim("records:W5") = "nothing of a batch that is refused is written." .
-  eq claim("records:W6") = "a visit that has reported takes no further record." .
+  eq claim("records:W5") = "of a batch that is refused, only the sound llm_call records are written." .
+  eq claim("records:W6") = "a visit that has reported still takes records." .
   eq claim("records:R4") = "the read of records answers a page for a limit of 0." .
 endm

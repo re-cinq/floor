@@ -2,7 +2,7 @@
 
 import { toJsonForm } from "./json-form.js";
 import { statesCost } from "./llm-call.js";
-import { enforceBodySize, groupByKind } from "./record-caps.js";
+import { appendWithinCaps, groupByKind } from "./record-caps.js";
 import { ListRecordsOptions, type RecordInput, type RecordKind, type RecordsPage, type RecordTrail, type StationRunRecord } from "./records.js";
 
 export interface MemoryRecordState {
@@ -42,8 +42,10 @@ export class MemoryRecordTrail implements RecordTrail {
 
   /** Copies in on the way to state, copies out on the way back: callers never share an object with the trail. */
   async append(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]> {
-    for (const record of records) enforceBodySize(record.body);
+    return appendWithinCaps(records, async (batch) => this.write(visitId, batch));
+  }
 
+  private write(visitId: string, records: RecordInput[]): StationRunRecord[] {
     const stored: StationRunRecord[] = [];
 
     for (const [kind, group] of groupByKind(records)) {
