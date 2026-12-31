@@ -1,0 +1,39 @@
+*** A start by hand on a run that waits for a person, one the store refuses and one it takes, small enough to replay
+*** against the dispatcher and the stores: refused-by-hand.replay.test.ts. It states no rule. The rules are those of
+*** ROUTING-OUTSIDE-RULES and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/routing/outside.maude
+load ../../specs/routing/outside.rules.maude
+
+mod ROUTING-REFUSED-BY-HAND-REPLAY is
+  including ROUTING-OUTSIDE-RULES .
+  including STORY .
+
+  vars SOUP : Soup .
+  vars CALL : Visit .
+
+  *** no start on a subject arrives and no start event comes a second time, which the change did not touch
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  eq has(routingHandRedelivered(CALL), SOUP) = true .
+
+  eq start("refused") = routingHandLeft(Station.second) waiting .
+  eq start("taken") = routingHandLeft(Station.second) waiting
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.queued) .
+  op waiting : -> Soup .
+  eq waiting = run(Run.one, Line.approval, RunState.open)
+    runEvent(Run.one, RunEvent.started)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) .
+endm

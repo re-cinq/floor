@@ -35,12 +35,9 @@ HOLE live:O8
 HOLE placeholders:N1
 HOLE records:R4
 HOLE records:W6
-HOLE routing:H7
 HOLE routing:S1
 HOLE run-reads:P4
 HOLE runs:E7
-HOLE runs:H8
-HOLE runs:S4
 HOLE runs:S6
 HOLE schedules:C12
 HOLE schedules:C9
