@@ -7,7 +7,7 @@ const { server, deps, loop } = setupTestServer();
 
 const REVIEW_STATION: StationBody = { kind: "human", outcomes: ["approved"], needs: [], produces: [{ name: "notes", kind: "value" }] };
 
-async function reported(outcome: string, edges: LineEdge[] = []) {
+async function reported(outcome: string | string[], edges: LineEdge[] = []) {
   await deps().definitions.put("station", "review", REVIEW_STATION);
   await deps().definitions.put("line", "review", reviewLine(edges));
   const { run } = await deps().runs.start({ lineId: "review", repo: "r", startItems: {} });
@@ -37,6 +37,12 @@ describe("POST /events, a station listing only approved", () => {
     const { posted } = await reported("changes_requested");
 
     expect(posted).toMatchObject({ status: 400, body: { detail: "review cannot report changes_requested: its station review has the outcomes approved" }, queued: [] });
+  });
+
+  it("answers 400 and queues nothing for a report of the two outcomes approved and failed", async () => {
+    const { posted } = await reported(["approved", "failed"]);
+
+    expect(posted).toMatchObject({ status: 400, body: { detail: "station_run.reported: report.outcome: Invalid input: expected string, received array" }, queued: [] });
   });
 
   it.each<{ edge: string; edges: LineEdge[]; walked: string[]; settled: string | null }>([
