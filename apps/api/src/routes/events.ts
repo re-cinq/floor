@@ -168,7 +168,7 @@ async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const refused = settlementRefusal(request, toolkit) ?? (await foreignClaim(deps, request, toolkit));
 
   if (refused) return refused;
-  await deps.events.ack(request.params.id as string, holderOf(request));
+  await deps.events.ack(request.params.id as string, await holderOf(deps, request));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }
@@ -185,7 +185,7 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   if (claimRefusal) return claimRefusal;
   const id = request.params.id as string;
   const failure = parsed.value;
-  const holder = holderOf(request);
+  const holder = await holderOf(deps, request);
 
   await (failure.permanent ? deps.events.deadLetter(id, failure.error, holder) : deps.events.fail(id, failure.error, holder));
 
@@ -216,11 +216,17 @@ function workerOf(request: Request): string | undefined {
   return typeof header === "string" ? header.trim() : undefined;
 }
 
-// The worker a service token settles as: a former holder's call changes nothing. A cluster token is checked by foreignClaim instead.
-function holderOf(request: Request): string | undefined {
+// The identity a service token settles as: its claim's, so a former holder's call changes nothing. An event nobody holds is left to any caller; a cluster token is checked by foreignClaim instead.
+async function holderOf(deps: Deps, request: Request): Promise<string | undefined> {
   const credentials = request.auth.credentials as Credentials;
 
-  return credentials.kind === "cluster" ? undefined : (workerOf(request) ?? request.info.remoteAddress);
+  if (credentials.kind === "cluster") return undefined;
+  const worker = workerOf(request);
+
+  if (worker) return worker;
+  const event = await deps.events.get(request.params.id as string);
+
+  return event?.claimedBy ? (soleClusterClaimer(request) ?? request.info.remoteAddress) : undefined;
 }
 
 // A cluster token settles only what its own cluster claimed.
