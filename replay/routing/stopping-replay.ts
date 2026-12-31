@@ -3,7 +3,7 @@ import type { Visit } from "@floor/store";
 import { factsOf, heldBy, nameOf, type Bookkeeping, type VisitName } from "./stopping-facts.js";
 import { DISPATCH, REPORTED, RUN_SETTLED, RUN_STARTED, claimOfVisit, handle } from "./stopping-queue.js";
 import type { ReplayedStores, StoreBackend } from "./stopping-stores.js";
-import { WORKER, begin, openNext, reportFirst, settleAbort, type World } from "./stopping-world.js";
+import { OTHER_WORKER, begin, holderOf, openNext, reportFirst, settleAbort, type World } from "./stopping-world.js";
 
 const START_MS = Date.parse("2026-01-01T00:00:00Z");
 const SECOND_MS = 1_000;
@@ -14,10 +14,10 @@ export class StoppingReplay {
   private runId = "";
   private readonly kept: Bookkeeping = { claimedOpen: new Set(), agents: new Set(), extraLeft: true, reportLeft: false };
 
-  private constructor() {}
+  private constructor(private readonly holder: string) {}
 
   static async open(backend: StoreBackend, world: World & { agentResource: VisitName[]; routingReportLeft: true[] }): Promise<StoppingReplay> {
-    const replay = new StoppingReplay();
+    const replay = new StoppingReplay(holderOf(world));
 
     replay.stores = await backend.empty(() => new Date(START_MS + replay.seconds * SECOND_MS));
     replay.runId = await begin(replay.stores);
@@ -36,7 +36,7 @@ export class StoppingReplay {
     const visit = await this.visitOf(call);
 
     this.seconds += 1;
-    if (!visit || !(await claimOfVisit(this.stores.events, DISPATCH, visit, WORKER))) return;
+    if (!visit || !(await claimOfVisit(this.stores.events, DISPATCH, visit, this.holder))) return;
     this.kept.extraLeft = false;
     if (visit.report === null) this.kept.claimedOpen.add(visit.id);
   }
@@ -72,14 +72,13 @@ export class StoppingReplay {
   async holderClaimsAbort(call: VisitName): Promise<void> {
     const visit = await this.visitOf(call);
 
-    if (visit && (await this.claimAbort(visit, WORKER))) this.kept.agents.delete(visit.id);
+    if (visit && (await this.claimAbort(visit, this.holder))) this.kept.agents.delete(visit.id);
   }
 
-  /** Another worker than the holder: there is one only while somebody holds an Agent for the visit. */
   async otherClaimsAbort(call: VisitName): Promise<void> {
     const visit = await this.visitOf(call);
 
-    if (visit && this.kept.agents.has(visit.id)) await this.claimAbort(visit, "another-worker");
+    if (visit) await this.claimAbort(visit, OTHER_WORKER);
   }
 
   read() {
@@ -100,7 +99,7 @@ export class StoppingReplay {
     const [first] = await this.stores.runs.visits(this.runId);
 
     this.seconds += 1;
-    await reportFirst(this.stores, this.runId);
+    await reportFirst(this.stores, this.runId, this.holder);
     this.kept.claimedOpen.add(first!.id);
   }
 
