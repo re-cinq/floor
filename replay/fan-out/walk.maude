@@ -1,4 +1,4 @@
-*** The starts of a first round and of a retried one.
+*** The starts of a first round, of a retried one and of a second one.
 load small-world.maude
 
 mod FAN-OUT-REPLAY is
@@ -12,4 +12,21 @@ mod FAN-OUT-REPLAY is
     visit(stationRun(Run.two, Station.fanPrep, 2), VisitState.succeeded)
     edgeTaken(Run.two, Station.fanPrep, VisitState.failed, 1, 1)
     visit(stationRun(Run.two, Station.fanSource, 2), VisitState.open) .
+  *** a run whose first round of two branches produced two summaries, and whose source a person then started by
+  *** hand again, which closed the visit of the join
+  eq start("second-round") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 1)
+    visit(stationRun(Run.two, Station.fanSource, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.two, Station.fanSource, 1), ItemName.sections) fanoutList(Run.two, listOf(2, 0))
+    fanoutRegion(Run.two, Station.fanBody, 1, 2) fanoutFolded(Run.two, Station.fanBody, 1, VisitState.succeeded)
+    visit(branchRun(Run.two, Station.fanBody, 1, 1), VisitState.succeeded)
+    fanoutItem(branchRun(Run.two, Station.fanBody, 1, 1), 1)
+    producedItem(branchRun(Run.two, Station.fanBody, 1, 1), ItemName.summary)
+    visit(branchRun(Run.two, Station.fanBody, 1, 2), VisitState.succeeded)
+    fanoutItem(branchRun(Run.two, Station.fanBody, 1, 2), 2)
+    producedItem(branchRun(Run.two, Station.fanBody, 1, 2), ItemName.summary)
+    visit(stationRun(Run.two, Station.fanJoin, 1), VisitState.cancelled)
+    fanoutCollected(stationRun(Run.two, Station.fanJoin, 1), collectedThen(branchRun(Run.two, Station.fanBody, 1, 1),
+      collectedThen(branchRun(Run.two, Station.fanBody, 1, 2), Collected.nothing)))
+    visit(stationRun(Run.two, Station.fanSource, 2), VisitState.open)
+    openedByHand(stationRun(Run.two, Station.fanSource, 2)) .
 endm

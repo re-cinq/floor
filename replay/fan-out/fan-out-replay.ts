@@ -4,7 +4,7 @@ import type { EventQueue } from "../../packages/store/src/events.js";
 import type { RunStore } from "../../packages/store/src/run-store.js";
 import type { Report, Visit } from "../../packages/store/src/types.js";
 import { factsOf } from "./fan-out-facts.js";
-import { BODY, SOURCE, START_EVENTS } from "./fan-out-lines.js";
+import { BODY, SOURCE, START_EVENTS, type SourceStart } from "./fan-out-lines.js";
 import type { FanOutBackend, Seeded } from "./fan-out-stores.js";
 
 export type BranchTerm = { branchRun: [string, string, number, number] };
@@ -18,7 +18,7 @@ interface NodeStart {
 
 export interface GivenRun {
   name: string;
-  sourceIteration: number;
+  source: SourceStart;
   nearCeiling: boolean;
 }
 
@@ -33,7 +33,7 @@ export class FanOutReplay {
   }
 
   static async open(backend: FanOutBackend, given: GivenRun): Promise<FanOutReplay> {
-    const replay = new FanOutReplay(await backend.atSource(given.sourceIteration), given);
+    const replay = new FanOutReplay(await backend.atSource(given.source), given);
 
     // The start events of the visits the seeding opened are taken, so that only what a step posts is delivered.
     await replay.takeStarts();

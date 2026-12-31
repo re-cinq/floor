@@ -8,7 +8,7 @@ A fan-out runs one node of an assembly line once for each entry of a list that a
 - The list is the value that `fanout.over` names among what the station of the node produces, and it is read as a JSON array of strings.
 - An entry that is not a string is dropped, and text that is not a JSON array is an empty list.
 - When a node with `fanout` reports any outcome other than `success`, the walk takes the edge of that outcome and starts no branch.
-- A node with `fanout` that reports `success` without the value that `fanout.over` names lists nothing, like text that is not a JSON array.
+- A node with `fanout` that reports `success` without the value that `fanout.over` names lists nothing, like text that is not a JSON array. ([validated by launches the join at iteration 1 and no branch](../../packages/assembly-lines/src/transition-fanout-unlisted.test.ts#L20), [validated by starts the join and no branch when the source reports success with no list](../../packages/store/src/assembly-run-store-fanout-rounds.test.ts#L114), [validated by finishes the run as success when split reports success with no items](../../apps/api/src/engine/dispatcher-fanout-rounds.test.ts#L48))
 
 ## Branches
 
@@ -33,9 +33,9 @@ A fan-out runs one node of an assembly line once for each entry of a list that a
 
 ## Collecting
 
-- A later need with `collect: <name>` is filled with a JSON array of what each branch of the latest round produced under that name, in the order of the list.
+- A later need with `collect: <name>` is filled with a JSON array of what each branch of the latest round produced under that name, in the order of the list. ([validated by collects [] at iteration 2 when the second round lists []](../../packages/store/src/assembly-run-store-fanout-rounds.test.ts#L62), [validated by collects [] at iteration 2 when the second round reports success with no list](../../packages/store/src/assembly-run-store-fanout-rounds.test.ts#L87), [validated by hands the join every branch's output in branch order, however they reported](../../packages/store/src/assembly-run-store-fanout.test.ts#L122))
 - A value that a branch produced is collected as it is, and a file that a branch produced is collected as its text.
-- A branch that produced nothing under that name is left out of the array, so the array can be shorter than the list.
+- A branch that produced nothing under that name is left out of the array, so the array can be shorter than the list. ([validated by collects r2-a and r2-c when the second of 3 branches produced nothing](../../packages/store/src/assembly-run-store-fanout-rounds.test.ts#L95))
 
 ## Rules of a fan-out
 

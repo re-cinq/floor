@@ -1,6 +1,6 @@
 // The fanned line of specs/fan-out as the catalog holds it, and a run of it brought to the open visit of its source by the store's own reports.
 import type { DefinitionCatalog } from "../../packages/store/src/definitions.js";
-import type { RunStore } from "../../packages/store/src/run-store.js";
+import type { OpenVisitResult, RunStore } from "../../packages/store/src/run-store.js";
 import type { LineBody, Report, StationBody } from "../../packages/store/src/types.js";
 
 export const PREP = "fanPrep";
@@ -48,22 +48,46 @@ export interface FloorStores {
   definitions: () => DefinitionCatalog;
 }
 
-/** A run whose source visit has the given iteration, because its first node failed every time before the one that succeeded; answers the run's id. */
-export async function runAtSource(floor: FloorStores, iteration: number): Promise<string> {
+/** Which open visit of the source a replay starts from: the first one the walk opens at that iteration, or one a person opened by hand after a first round of two branches. */
+export interface SourceStart {
+  iteration: number;
+  afterRound: boolean;
+}
+
+/** A run brought to that visit of its source; answers the run's id. */
+export async function runAtSource(floor: FloorStores, { iteration, afterRound }: SourceStart): Promise<string> {
   await Promise.all([
     floor.definitions().put("line", LINE_ID, LINE),
     ...Object.entries(STATIONS).map(([id, body]) => floor.definitions().put("station", id, body)),
   ]);
   const { run } = await floor.runs().start({ lineId: LINE_ID, repo: null, startItems: {} });
+  await (afterRound ? runAfterRound(floor.runs(), run.id) : runAfterRetries(floor.runs(), run.id, iteration));
+
+  return run.id;
+}
+
+/** The source has the given iteration because the first node failed every time before the one that succeeded. */
+async function runAfterRetries(runs: RunStore, runId: string, iteration: number): Promise<void> {
   const prepared: Report[] = Array.from({ length: iteration === 1 ? 0 : iteration }, (unused, index) => ({ outcome: index === iteration - 1 ? "success" : "failed" }));
 
   for (const [index, report] of prepared.entries()) {
-    const { visit } = await floor.runs().openVisit(run.id, PREP, index + 1);
-
-    await floor.runs().report(visit.id, report);
+    await reportOn(runs, await runs.openVisit(runId, PREP, index + 1), report);
   }
 
-  await floor.runs().openVisit(run.id, SOURCE, iteration);
+  await runs.openVisit(runId, SOURCE, iteration);
+}
 
-  return run.id;
+/** Both branches of a first round produced a summary, and a person then cancelled the run at its join and started the source by hand, which closed the join. */
+async function runAfterRound(runs: RunStore, runId: string): Promise<void> {
+  await reportOn(runs, await runs.openVisit(runId, SOURCE, 1), { outcome: "success", produced: { sections: JSON.stringify(["entry-1", "entry-2"]) } });
+
+  for (const branch of [0, 1]) await reportOn(runs, await runs.openVisit(runId, BODY, 1, branch), { outcome: "success", produced: { summary: `1 ${branch + 1}` } });
+
+  await runs.openVisit(runId, JOIN, 1);
+  await runs.cancel(runId, "a person cancelled the run");
+  await runs.openVisitByHand(runId, SOURCE, "a-person");
+}
+
+async function reportOn(runs: RunStore, { visit }: OpenVisitResult, report: Report): Promise<void> {
+  await runs.report(visit.id, report);
 }

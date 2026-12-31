@@ -61,11 +61,7 @@ function place(graph: Fans, regions: FanRegion[], visit: NodeVisit): void {
 }
 
 function opensRegion(graph: Fans, visit: NodeVisit): boolean {
-  return (
-    visit.outcome === "success" &&
-    visit.branches !== undefined &&
-    fanOf(graph, visit.nodeId) !== undefined
-  );
+  return visit.outcome === "success" && fanOf(graph, visit.nodeId) !== undefined;
 }
 
 function isBranchOf(graph: Fans, region: FanRegion, visit: NodeVisit): boolean {
