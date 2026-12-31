@@ -270,5 +270,5 @@ function dispatchTagsFor(station: ResolvedStation, settings: { body: AgentSettin
 function producedKind(station: StationBody | undefined, name: string): "value" | "file" {
   const produces = station?.produces ?? [];
 
-  return produces.find((produce) => produce.name === name)?.kind ?? "value";
+  return produces.findLast((produce) => produce.name === name)?.kind ?? "value";
 }

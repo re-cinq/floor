@@ -14,7 +14,7 @@
 
 ## Facets
 
-- [ ] Replace `produces.find(...)` with `produces.findLast(...)` in `producedKind` (`packages/store/src/open-visit.ts`), matching `kindOf` in `packages/assembly-lines/src/bag.ts`
+- [x] Replace `produces.find(...)` with `produces.findLast(...)` in `producedKind` (`packages/store/src/open-visit.ts`), matching `kindOf` in `packages/assembly-lines/src/bag.ts`
 - [ ] Run the acceptance tests (and store tests after building `@re-cinq/floor-contracts` and `@re-cinq/floor-assembly-lines` in CI/dev) to verify both `memory` and `postgres` stores pass
 
 ## Out of scope
