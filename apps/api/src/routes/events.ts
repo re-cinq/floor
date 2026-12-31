@@ -7,7 +7,7 @@ import type { Deps } from "../deps.js";
 import { CLUSTERS_TOO, VISITS_AND_CLUSTERS_TOO, type Credentials } from "../auth.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
-import { badRequest, forbidden, notFound } from "../problem.js";
+import { badRequest, conflict, forbidden, notFound } from "../problem.js";
 import { claimEventsSchema, enqueueEventSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { routeReported } from "../engine/route.js";
 
@@ -23,6 +23,7 @@ export function registerEventRoutes(server: Server, deps: Deps): void {
   server.route({ method: "POST", path: "/events/claim", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => claim(deps, request, toolkit) });
   server.route({ method: "POST", path: "/events/{id}/ack", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => ack(deps, request, toolkit) });
   server.route({ method: "POST", path: "/events/{id}/fail", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => fail(deps, request, toolkit) });
+  server.route({ method: "POST", path: "/events/{id}/renew", handler: (request, toolkit) => renew(deps, request, toolkit) });
 }
 
 async function feed(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -169,6 +170,15 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   await (failure.permanent ? deps.events.deadLetter(id, failure.error) : deps.events.fail(id, failure.error));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
+}
+
+async function renew(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const id = request.params.id as string;
+  const worker = request.headers["x-worker-id"];
+
+  if (typeof worker === "string" && (await deps.events.renew(id, worker))) return toolkit.response().code(HTTP_NO_CONTENT);
+
+  return conflict(toolkit, `this worker does not hold the claim on event "${id}"`);
 }
 
 // A cluster token settles only what its own cluster claimed.
