@@ -30,7 +30,6 @@ HOLE run-reads:P4
 HOLE runs:E7
 HOLE schedules:C12
 HOLE schedules:C9
-HOLE security:G7
 HOLE station-contract:D2
 HOLE station-contract:D5
 HOLE sweep:S6
