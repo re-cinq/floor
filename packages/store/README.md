@@ -40,7 +40,7 @@ See [the map](../../README.md) for what sits either side of it.
   - `claim` takes a batch under `FOR UPDATE SKIP LOCKED`, filtered by name and, for `station_run.dispatch`/`abort`, by tag subset.
   - `claimExcept` has the same batch semantics but takes every name other than the excluded ones, with no tag filter. It is the floor's own loop's claim.
   - `renew` restarts the five minutes a claim has, for the worker that holds it.
-  - `ack`, and `fail`/`deadLetter` (exponential backoff, or immediate dead-letter). Given a worker, they change nothing unless it holds the claim.
+  - `ack`, and `fail`/`deadLetter` (exponential backoff, or immediate dead-letter). They change nothing on an event already acked, dead or dropped, nor, given a worker, unless it holds the claim.
   - `dropQueued` is for `cancel`.
   - `listByRun`, and `feed`, the polled feed, which pages forward by id and filters by any of `after`/`name`/`runId`/`visitId`.
   - `unclaimedDispatches` is every `station_run.dispatch` no worker has claimed in 30 minutes, a sweep's cue that no worker offers its tags.

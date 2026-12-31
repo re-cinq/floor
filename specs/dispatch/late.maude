@@ -90,9 +90,8 @@ mod DISPATCH-LATE is
   ceq holds("dispatch:L2", failedWithoutClaim(VISIT, WORKER) SOUP) = false if namesItself(WORKER, SOUP) .
   ceq holds("dispatch:L5", failedWithoutClaim(VISIT, WORKER) SOUP) = false if not namesItself(WORKER, SOUP) .
 
-  *** what the code does: an ack that names no worker is written on the event whatever its state
-  rl [dispatch-dead-dispatch-is-acked] : { lateCallLeft visitDispatch(VISIT, DispatchStanding.dead) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.dead) ackedWhenDead(VISIT) SOUP } .
+  rl [dispatch-ack-of-dead-changes-nothing] : { lateCallLeft visitDispatch(VISIT, DispatchStanding.dead) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.dead) SOUP } .
   *** @stmt L3 @fed78aea an ack or a fail on a dead dispatch changes nothing, so a dead dispatch is never acked
   eq holds("dispatch:L3", ackedWhenDead(VISIT) SOUP) = false .
   eq holds("dispatch:L3", SOUP) = true [owise] .
@@ -113,8 +112,8 @@ mod DISPATCH-LATE is
     "The worker whose claim was taken over fails the dispatch back to the queue." .
   eq act('dispatch-former-holder-fails-for-good) =
     "The worker whose claim was taken over fails the dispatch as permanent." .
-  eq act('dispatch-dead-dispatch-is-acked) =
-    "A call that names no worker acks the dead dispatch, and the floor takes the ack." .
+  eq act('dispatch-ack-of-dead-changes-nothing) =
+    "A call that names no worker acks the dead dispatch, which changes nothing." .
   eq claim("dispatch:L1") = "no handler runs for one dispatch in two workers that renew their claims." .
   eq claim("dispatch:L2") = "an ack or a fail that names a worker whose claim was taken over changes nothing." .
   eq claim("dispatch:L4") = "no second worker starts on a dispatch that a worker renewing nothing still works." .

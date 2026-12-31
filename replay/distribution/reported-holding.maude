@@ -1,0 +1,25 @@
+*** The world "reported holding" of the distribution spec, small enough to replay against the dispatcher and the
+*** in-memory stores: reported-holding.replay.test.ts. It states no rule. The rules are those of
+*** DISTRIBUTION-HOLDINGS and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/pausing.maude
+load ../../specs/distribution/distributing.maude
+load ../../specs/distribution/holdings.maude
+
+mod DISTRIBUTION-HOLDINGS-REPLAY is
+  including DISTRIBUTION-HOLDINGS .
+  including STORY .
+
+  *** the clock stands at minute 1, so time-passes never fires
+  eq horizon = 1 .
+
+  *** the cluster that reports was last seen a minute ago, so it registers once more; the other one has just done so
+  eq start("reported holding") = now(1) cluster(Cluster.internal, seenAt(1)) cluster(Cluster.satellite, seenAt(0))
+    definitionLatest(AgentDefinition.shared, 1) clusterHolds(Cluster.internal, AgentDefinition.shared, 1)
+    clusterHolds(Cluster.satellite, AgentDefinition.shared, 1)
+    unknownBodyReportLeft(Cluster.satellite, ReportedBody.valid)
+    unknownBodyReportLeft(Cluster.satellite, ReportedBody.invalid) .
+endm
