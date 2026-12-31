@@ -78,13 +78,13 @@ mod RECORDS is
     answers("records:R1", "GET /station-runs/{id}/records", "kinds it reads", "log, turn, llm_call, fallback") ;;
     answers("records:R2", "GET /station-runs/{id}/records", "records a page by default", "50") ;;
     answers("records:R2", "GET /station-runs/{id}/records", "most records a page", "200") ;;
+    answers("records:R4", "GET /station-runs/{id}/records", "records a page with a limit of 0", "50") ;;
     answers("records:R2", "GET /station-runs/{id}/records", "nextCursor", "only when the page is full") ;;
     answers("records:R3", "GET /station-runs/{id}/records", "status for an id that names no visit", "200") .
 
-  *** @stmt R4 @1f88de5c a limit that is no whole number above 0 is never answered 500
-  *** a page of no records counts as full, and the route then reads the number of a last record that is not there
-  rl [records-caller-reads-with-limit-zero] : { recordsZeroLimitLeft SOUP } => { recordsReadAnswer(500) SOUP } .
-  eq holds("records:R4", recordsReadAnswer(500) SOUP) = false .
+  *** @stmt R4 @91980e88 a limit that is no whole number above 0 is read as the default
+  rl [records-caller-reads-with-limit-zero] : { recordsZeroLimitLeft SOUP } => { recordsReadAnswer(200) SOUP } .
+  ceq holds("records:R4", recordsReadAnswer(STATUS) SOUP) = false if STATUS =/= 200 .
   eq holds("records:R4", SOUP) = true [owise] .
 
   op recordsSaid : -> Sayings .
@@ -105,5 +105,5 @@ mod RECORDS is
   eq claim("records:W3") = "no record of a kind that is the sink's own is written through the route." .
   eq claim("records:W5") = "of a batch that is refused, only the sound llm_call records are written." .
   eq claim("records:W6") = "a visit that has reported still takes records." .
-  eq claim("records:R4") = "the read of records never answers 500 for a limit." .
+  eq claim("records:R4") = "the read of records answers a page for a limit of 0." .
 endm

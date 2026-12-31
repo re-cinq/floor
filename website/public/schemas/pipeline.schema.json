@@ -297,7 +297,7 @@
               "new",
               "continue"
             ],
-            "description": "Agent stations only. `continue` resumes the conversation of this node's last visit in the run that did not fail."
+            "description": "Agent stations only. `continue` resumes the conversation of this node's last visit in the run that did not fail and kept one."
           },
           "conversation_key": {
             "type": "string",

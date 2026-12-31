@@ -328,3 +328,17 @@ describe("saveSnapshot", () => {
     });
   });
 });
+
+describe("a settling in a saved snapshot", () => {
+  it("replays cancelled at 08:00 after the file is reloaded and the run reopened by hand", async () => {
+    const { stores, runId } = await seededStores();
+    await stores.runs().cancel(runId, "no longer wanted");
+    await saveSnapshot(file, stores.state);
+    const reloaded = createMemoryStores({ now: () => NOW, state: (await loadSnapshot(file)).state });
+    await reloaded.runs().openVisitByHand(runId, "review", "ana");
+
+    const page = await reloaded.journal().since(runId, 0, 100);
+
+    expect(page!.items.find((entry) => entry.kind === "run_settled")).toMatchObject({ run: { outcome: "cancelled", reason: "no longer wanted", finishedAt: NOW } });
+  });
+});

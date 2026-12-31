@@ -3,6 +3,7 @@
 import type { FeedRow, JournalFeed } from "./journal-feed.js";
 import { findRecord, type MemoryRecordState } from "./memory-records.js";
 import type { RecordKind, StationRunRecord } from "./records.js";
+import type { SettledFields } from "./run-settling.js";
 
 /** One row of run_feed; the record's body stays in the record trail, as SQL joins it in on read. */
 export interface JournalRow {
@@ -12,6 +13,7 @@ export interface JournalRow {
   recordKind: RecordKind | null;
   recordSeq: number | null;
   enteredAt: Date;
+  settling?: SettledFields;
 }
 
 export interface MemoryJournalState {
@@ -31,7 +33,7 @@ export interface Entering {
   onEntered: EnteredListener;
 }
 
-export type JournalEvent = Pick<JournalRow, "kind"> & Partial<Pick<JournalRow, "visitId" | "recordKind" | "recordSeq">>;
+export type JournalEvent = Pick<JournalRow, "kind"> & Partial<Pick<JournalRow, "visitId" | "recordKind" | "recordSeq" | "settling">>;
 
 /** floor_run_feed_append: the next number of the run's own count. */
 export function appendToJournal(state: MemoryJournalState, runId: string, event: JournalEvent, { enteredAt, onEntered }: Entering): void {
@@ -78,6 +80,7 @@ export class MemoryJournalFeed implements JournalFeed {
       at: row.enteredAt,
       record_body: structuredClone(record?.body ?? null),
       record_at: record?.occurredAt ?? null,
+      settling: structuredClone(row.settling ?? null),
     };
   }
 

@@ -147,6 +147,20 @@ describe("GET /assembly-runs/:id/live, watched", () => {
     expect(reopened).toMatchObject({ seq: 3, run: { id: runId, finishedAt: null, outcome: null } });
   });
 
+  it("replays to a later viewer the run_settled frame a live one got, once the run is reopened", async () => {
+    const { runId, watched } = await caughtUpOn(server(), deps());
+
+    await deps().runs.cancel(runId, "no longer wanted");
+    await watched.closed;
+    await deps().runs.openVisitByHand(runId, "work", "ana");
+    const later = watch({ floor: server(), runId });
+    const replayed = await later.told("run_settled");
+
+    later.socket.close();
+
+    expect(replayed).toEqual(watched.frames.at(-1));
+  });
+
   it("closes with 1000 for a run that settled before it had a journal", async () => {
     const { runId } = await workStarted(deps());
 

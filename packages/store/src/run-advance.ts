@@ -1,7 +1,7 @@
 // What a run does after a visit reports, whatever holds the runs: walk the line, then launch the next node or settle the run.
 
 import { abortTags } from "./abort-tags.js";
-import { enforce, endsRun, getNextTransition, requireNode, startEventName, type Transition } from "@re-cinq/floor-assembly-lines";
+import { abortKey, enforce, endsRun, getNextTransition, requireNode, startEventName, type Transition } from "@re-cinq/floor-assembly-lines";
 import type { DefinitionCatalog } from "./definitions.js";
 import type { EventQueue } from "./events.js";
 import { aboutRun } from "./run-args.js";
@@ -84,12 +84,12 @@ export interface OpenVisit {
   claimedBy?: string | null;
 }
 
-/** A run stopped by hand: what was queued for it is dropped, each visit still open is told to let go, and the settling is announced. */
+/** A run stopped by hand: its queued starts and dispatches are dropped (KEPT_ON_STOP stays), each visit still open is told to let go, and the settling is announced. */
 export async function announceStop(events: EventQueue, run: Run, openVisits: OpenVisit[]): Promise<void> {
   await events.dropQueued(run.id);
 
   for (const { visitId, dispatchTags, claimedBy } of openVisits) {
-    await events.enqueue({ name: "station_run.abort", payload: { visitId }, dedupeKey: `station_run.abort:${visitId}`, tags: abortTags(dispatchTags, claimedBy), runId: run.id });
+    await events.enqueue({ name: "station_run.abort", payload: { visitId }, dedupeKey: abortKey(visitId), tags: abortTags(dispatchTags, claimedBy), runId: run.id });
   }
 
   await announceSettled(events, run);

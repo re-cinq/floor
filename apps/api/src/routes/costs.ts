@@ -2,9 +2,10 @@
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import type { CostsFilter, CostsGroupBy } from "@floor/store";
 import type { Deps } from "../deps.js";
+import { parseBody } from "../parse.js";
 import { badRequest } from "../problem.js";
 import { dateOf } from "./date-of.js";
-import { isUuid } from "./own-visit.js";
+import { costsQuerySchema } from "./query.js";
 
 const GROUP_BY_VALUES: CostsGroupBy[] = ["day", "line", "station", "model", "run", "billing_mode"];
 
@@ -16,7 +17,9 @@ async function summary(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const query = request.query as Record<string, string | undefined>;
   const filter = filterFrom(query);
 
-  if (query.run && !isUuid(query.run)) return badRequest(toolkit, `"${query.run}" is no run's id`);
+  const parsed = parseBody(costsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
   if (!hasFilter(filter)) return badRequest(toolkit, "at least one filter is required: run, repo, line, station, since, or until");
   const groupBy = groupByOf(query.group);
 

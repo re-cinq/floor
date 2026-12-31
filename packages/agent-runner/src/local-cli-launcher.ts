@@ -1,5 +1,5 @@
 // Runs an agent station's CLI on the host and reports as the pod's supervisor does: each JSON line, then how it ended.
-import { mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readlink, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { needPathOf, promptParameters, runParameters } from "@re-cinq/floor-assembly-lines";
 import { createVisitClient, visitToken } from "@re-cinq/floor-client";
@@ -134,9 +134,15 @@ async function linkGitNeed(need: GitNeed, folder: string, checkoutOf: LocalCliLa
   if (!isFolder) return `git need ${need.name}: local checkout ${checkout} is not a folder`;
   const target = fileIn(folder, need);
   if (!target) return outsideFolderReason(need);
-  const isLinked = await placeAt(target, () => symlink(checkout, target, "dir"));
+  const isLinked = await placeAt(target, () => relink(checkout, target));
 
   return isLinked ? undefined : `could not link git need ${need.name}`;
+}
+
+/** Replaces the link an earlier command of the visit left; anything else at the target stays and fails the link. */
+async function relink(checkout: string, target: string): Promise<void> {
+  await readlink(target).then(() => unlink(target), () => undefined);
+  await symlink(checkout, target, "dir");
 }
 
 function outsideFolderReason(need: FileNeed | GitNeed): string {
@@ -203,6 +209,8 @@ export const LOCAL_CLI_LAUNCHER_NAME = "on this machine";
 export class LocalCliLauncher implements AgentLauncher {
   readonly name = LOCAL_CLI_LAUNCHER_NAME;
   private readonly running = new Map<string, RunningAgent>();
+  /** The preparation of each visit being prepared or run, held until its end event is posted: a visit has one command. */
+  private readonly launched = new Map<string, Promise<void>>();
   private readonly aborted = new Set<string>();
   private readonly unreported = new Map<string, EndedAgent>();
 
@@ -215,6 +223,19 @@ export class LocalCliLauncher implements AgentLauncher {
     if (!settings) throw new Error(`visit ${visitId} has no agent settings`);
     const folder = join(picks.root, visitId);
     const invocation = invocationFor(brief, settings, picks, folder);
+    const preparation = this.launched.get(visitId) ?? this.prepareOnce(invocation, { visitId, brief, folder }, picks);
+
+    this.launched.set(visitId, preparation);
+    await preparation;
+  }
+
+  private prepareOnce(invocation: Invocation, visit: Pick<EndedVisit, "visitId" | "brief" | "folder">, picks: RunPicks): Promise<void> {
+    return this.prepare(invocation, visit, picks).finally(() => {
+      if (!this.running.has(visit.visitId)) this.release(visit.visitId);
+    });
+  }
+
+  private async prepare(invocation: Invocation, { visitId, brief, folder }: Pick<EndedVisit, "visitId" | "brief" | "folder">, picks: RunPicks): Promise<void> {
     await mkdir(folder, { recursive: true });
     const visit = createVisitClient({ url: brief.floorBaseUrl, token: visitToken(brief.token), visitId });
     const post = orderedPoster(visit, () => this.aborted.has(visitId));
@@ -223,6 +244,8 @@ export class LocalCliLauncher implements AgentLauncher {
     if (initFailure !== undefined) {
       return post(initFailedEvent(initFailure));
     }
+
+    if (this.aborted.has(visitId)) return;
 
     void post(promptEventOf(invocation.prompt));
     this.start(invocation, { visitId, brief, visit, post, folder });
@@ -245,10 +268,9 @@ export class LocalCliLauncher implements AgentLauncher {
   }
 
   async abort(visitId: string): Promise<void> {
-    const agent = this.running.get(visitId);
-    if (agent) this.aborted.add(visitId);
+    if (this.launched.has(visitId)) this.aborted.add(visitId);
     this.unreported.delete(visitId);
-    agent?.cli.cancel();
+    this.running.get(visitId)?.cli.cancel();
   }
 
   async ended(): Promise<EndedAgent[]> {
@@ -263,6 +285,11 @@ export class LocalCliLauncher implements AgentLauncher {
       this.unreported.set(visitId, { visitId, phase, token: () => Promise.resolve(brief.token) });
     });
     this.running.delete(visitId);
+    this.release(visitId);
+  }
+
+  private release(visitId: string): void {
+    this.launched.delete(visitId);
     this.aborted.delete(visitId);
   }
 }

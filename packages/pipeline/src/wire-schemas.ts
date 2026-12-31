@@ -11,13 +11,17 @@ export const startRunSchema = z.object({
   lineHash: z.string().optional(),
 });
 
+// Postgres holds no moment before 4713 BC, and no text with a NUL byte.
 const coercedDate = z.coerce.date();
+const EARLIEST_STORABLE = new Date("-004712-01-01T00:00:00Z");
+export const storableDate = coercedDate.min(EARLIEST_STORABLE);
+export const storableText = z.string().refine((text) => !text.includes("\0"), "a NUL byte cannot be stored");
 
 export const enqueueEventSchema = z.object({
-  name: z.string(),
+  name: storableText,
   payload: z.record(z.string(), z.unknown()),
   dedupeKey: z.string().optional(),
-  availableAt: coercedDate.optional(),
+  availableAt: storableDate.optional(),
   runId: z.string().optional(),
 });
 
@@ -30,7 +34,7 @@ export const recordKindSchema = z.enum(["log", "turn", "llm_call"]);
 /** What a reader may list: what a worker writes, and `fallback`, the sink's own note that the agent restarted on its fallback model. */
 export const readableRecordKindSchema = z.enum([...recordKindSchema.options, "fallback"]);
 
-export const recordSchema = z.object({ kind: recordKindSchema, body: z.unknown(), occurredAt: coercedDate });
+export const recordSchema = z.object({ kind: recordKindSchema, body: z.unknown(), occurredAt: storableDate });
 
 /** A batch before its records are read: each is parsed on its own, so one bad record does not take the sound ones with it. */
 export const recordListSchema = z.object({ records: z.array(z.unknown()).min(1) });
