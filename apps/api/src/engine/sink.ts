@@ -1,5 +1,5 @@
 // The sink (docs/assembly_run_storage.md, "The agent kind runs on the ai-agent-subsystem"): each event the pod's supervisor posts becomes a record, and the one that ends the visit becomes its report.
-import { enumValueRefusalOf, readAgentVerdict, requiredVerdict, type AgentVerdict } from "@re-cinq/floor-assembly-lines";
+import { enumValueRefusalOf, readAgentVerdict, reportKey, requiredVerdict, type AgentVerdict } from "@re-cinq/floor-assembly-lines";
 import { enforce, type DefinitionRow, type RecordKind, type Report, type StationBody, type Visit } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { STUBS, staysInRecord, type NotedKind } from "./oversized-record.js";
@@ -106,7 +106,7 @@ export class Sink {
     await this.deps.events.enqueue({
       name: "station_run.reported",
       payload: { visitId: visit.id, report },
-      dedupeKey: `station_run.reported:${visit.id}`,
+      dedupeKey: reportKey(visit.id),
       runId: visit.runId,
     });
   }
