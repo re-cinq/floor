@@ -5,7 +5,7 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 ## Collecting
 
 - Every model call is an `llm_call` record on its visit, written while the visit runs, so a visit that crashes keeps the cost of the calls it made.
-- Cost rows are never dropped: a batch of records that is oversized or partly malformed still has its `llm_call` rows written.
+- Cost rows are never dropped: a batch of records that is oversized or partly malformed still has its `llm_call` rows written. ([validated by writes the llm_call of 1.5 USD sent beside $refusal](../../apps/api/src/routes/station-runs-refused.test.ts#L23), [validated by writes the llm_calls of $1 then $2 in their order around a log of an unknown kind](../../apps/api/src/routes/station-runs-refused.test.ts#L31), [validated by writes the llm_call costing $1.5 of a batch refused for an oversized log](../../packages/store/src/records.test.ts#L92))
 - The cost of a visit is the sum of its records and the cost of a run is the sum of its visits' records, worked out by a query when it is asked for and stored nowhere.
 - A model call that the handler of a station notes is written as an `llm_call` record on its visit, with the token of that visit.
 
