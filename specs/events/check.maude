@@ -29,7 +29,7 @@ mod EVENTS-CHECK is
   eq checked = "events" .
   *** the loop on two instances, an outside event posted twice, and a late fail a caller may post on a dead event
   eq start("queue") = loopInstance(LoopInstance.one) loopInstance(LoopInstance.two)
-    outsidePostsLeft(2) lateFailLeft .
+    outsidePostsLeft(2) lateCallOnSettledLeft .
   *** an event posted for a later time that nobody takes
   eq start("stray") = loopInstance(LoopInstance.one) queuedEvent(QueuedEvent.stray, EventStanding.notDue) .
   *** a whole walk with a start by hand whose ack may be lost, an outside event of no run, and no loop: what the
