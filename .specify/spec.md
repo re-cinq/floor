@@ -54,6 +54,6 @@ The behaviour of the engine is specified in `specs/`, one folder per area, each 
 ## Success metrics
 
 - Every pull request passes per-workspace tests, typecheck, lint, generated-docs check, example lint, the spec models check (`npm run specs:check`) and release-script tests.
-- Runs settle deterministically from their visits; no run is lost to a dropped worker (another worker claims its dispatch once the claim is five minutes old, and the sweeper fails a visit past its deadline).
+- Runs settle deterministically from their visits; no run is lost to a dropped worker (another worker claims its dispatch once five minutes pass without a renewal of the claim, and the sweeper fails a visit past its deadline).
 - Every workspace resolves inside the built image (`scripts/check-image.sh`) and the chart validates (`scripts/check-chart.sh`).
 - Documentation and generated field tables stay in sync with the code (`npm run docs:check`).

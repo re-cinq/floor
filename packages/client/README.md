@@ -39,6 +39,10 @@ See [the map](../../README.md).
 
 The same client has no `events.post`. It has `report()`, which fills in the event's name, its visit and its dedupe key, because none of those are the caller's to choose.
 
+### A claim is renewed by its worker
+
+A claim goes stale five minutes after it was made or last renewed. `events.renew(eventId, workerId)` answers `true` when renewed and `false` when that worker does not hold the claim, and throws on anything else. Pass the same `workerId` to `claim`, `ack`, `fail` and `deadLetter`, and a worker that lost its claim changes nothing. It is optional there.
+
 ### A status with meaning is in the return type
 
 Absence is `null`, and an empty queue is `[]`. Where a refusal is a real decision it is a named union:
