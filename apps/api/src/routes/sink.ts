@@ -26,15 +26,17 @@ const MAX_SINK_BYTES = MAX_SINK_MIB * BYTES_PER_KIB * BYTES_PER_KIB;
 export function registerSinkRoutes(server: Server, deps: Deps): void {
   const sink = new Sink(deps);
 
-  server.route({ method: "GET", path: "/station-runs/{id}/brief", options: { auth: VISITS_AND_CLUSTERS_TOO }, handler: forOwnVisit((visitId, request, toolkit) => brief(deps, { visitId, credentials: request.auth.credentials as Credentials }, toolkit)) });
+  server.route({ method: "GET", path: "/station-runs/{id}/brief", options: { auth: VISITS_AND_CLUSTERS_TOO }, handler: forOwnVisit((visitId, request, toolkit) => briefForHolder(deps, { visitId, credentials: request.auth.credentials as Credentials }, toolkit)) });
   server.route({ method: "POST", path: "/station-runs/{id}/sink", options: { auth: VISITS_TOO, payload: { maxBytes: MAX_SINK_BYTES } }, handler: forOwnVisit((visitId, request, toolkit) => takeEvent(sink, { visitId, body: request.payload }, toolkit)) });
 }
 
-async function brief(deps: Deps, asking: { visitId: string; credentials: Credentials }, toolkit: ResponseToolkit) {
-  const { visitId, credentials } = asking;
-  const unheld = await refusalForUnheldDispatch(deps, credentials, visitId);
+async function briefForHolder(deps: Deps, asking: { visitId: string; credentials: Credentials }, toolkit: ResponseToolkit) {
+  const unheld = await refusalForUnheldDispatch(deps, asking.credentials, asking.visitId);
 
-  if (unheld) return forbidden(toolkit, unheld);
+  return unheld ? forbidden(toolkit, unheld) : brief(deps, asking.visitId, toolkit);
+}
+
+async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {
   const found = isUuid(visitId) ? await deps.briefs.briefFor(visitId, deps.config.baseUrl) : null;
 
   if (!found) return notFound(toolkit, `no station run "${visitId}" to dispatch`);
