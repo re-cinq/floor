@@ -66,3 +66,18 @@ describe("events.feed", () => {
     expect(asked).toEqual(["http://floor.test/events?station-run=visit-1"]);
   });
 });
+
+describe("events.renew", () => {
+  it("resolves to false when the floor answers 409 to worker-1 renewing event 7", async () => {
+    const asked: { url: string; method: string | undefined; worker: string | undefined }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit = {}) => {
+      asked.push({ url, method: init.method, worker: (init.headers as Record<string, string>)["x-worker-id"] });
+
+      return new Response(JSON.stringify({ type: "about:blank", title: "claim lost", status: 409 }), { status: 409, headers: { "content-type": "application/problem+json" } });
+    }) as unknown as typeof fetch;
+
+    const renewed = await eventsApi(reach("http://floor.test", serviceToken("service-token"), { fetchFn })).renew("7", "worker-1");
+
+    expect({ renewed, asked }).toEqual({ renewed: false, asked: [{ url: "http://floor.test/events/7/renew", method: "POST", worker: "worker-1" }] });
+  });
+});

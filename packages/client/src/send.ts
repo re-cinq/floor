@@ -63,6 +63,16 @@ export async function done(floor: Reachable, asking: Asking, absent: number[] = 
   return (await accepted(floor, asking, absent)) !== null;
 }
 
+/** Like done, but false for the one status that declines. A 204 is true. */
+export async function doneUnless(floor: Reachable, asking: Asking, declined: number): Promise<boolean> {
+  const response = await send(floor, asking);
+
+  if (response.status === declined) return false;
+  if (response.ok) return true;
+
+  throw new FloorProblem(await problemOf(response), asking);
+}
+
 async function accepted(floor: Reachable, asking: Asking, absent: number[]): Promise<Response | null> {
   const response = await send(floor, asking);
 

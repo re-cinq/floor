@@ -1,9 +1,10 @@
 // The queue: what a worker claims from, and what anything posts to. Nothing is pushed — every worker offers its tags and takes what matches.
 import type { ClaimedEvent, FloorEventView } from "@re-cinq/floor-contracts";
 import type { EventFilter } from "./filters.js";
-import { asked, done, type Reachable } from "./send.js";
+import { asked, done, doneUnless, type Reachable } from "./send.js";
 
 const HTTP_NOT_FOUND = 404;
+const HTTP_CONFLICT = 409;
 
 export interface EnqueueEvent {
   name: string;
@@ -26,6 +27,8 @@ export interface EventsApi {
   /** Empty when nothing matching the tags is waiting. */
   claim(claiming: { tags: string[]; limit: number }, cluster?: string): Promise<ClaimedEvent[]>;
   ack(eventId: string): Promise<void>;
+  /** True when the claim was renewed, false when this worker no longer holds it. */
+  renew(eventId: string, workerId: string): Promise<boolean>;
   /** Back on the queue after a backoff, and dead-lettered once it has been tried too often. */
   fail(eventId: string, error: string): Promise<void>;
   /** Straight to the dead letters: trying again would never help. */
@@ -46,6 +49,7 @@ export function eventsApi(floor: Reachable): EventsApi {
     ack: async (eventId) => {
       await done(floor, { method: "POST", path: `/events/${eventId}/ack` });
     },
+    renew: (eventId, workerId) => doneUnless(floor, { method: "POST", path: `/events/${eventId}/renew`, headers: { "x-worker-id": workerId } }, HTTP_CONFLICT),
     fail: (eventId, error) => refused(eventId, { error, permanent: false }),
     deadLetter: (eventId, error) => refused(eventId, { error, permanent: true }),
   };
