@@ -9,7 +9,7 @@ Vocabulary from lore ADR-024: Factory ⊃ Floor ⊃ AssemblyLine ⊃ Station ⊃
 - **Auth.** Services present a bearer token. Humans present a session, which carries the repos they may act on. A station presents a visit token, minted afresh each time the visit's brief is read. That token is scoped to the visit and expires at its deadline, or 60 minutes after the brief for a visit that has none. It is good for reading the visit's brief and its needs' blobs, writing its produces' blobs, its records and its report, and trading for a git credential for a repository it has a `git` need for, read or write as the need declares. A human session on the visit's repo satisfies the same check for a human visit. *Human sessions are not built yet, so a person acts through the service token.* A gateway token (see "Gateway tokens") is for a service outside the floor. The floor's routes that ask for a token answer it 401, and a live socket closes it with 4401.
 - **A route is a service's alone unless it says otherwise.** A visit token is held by an agent in a pod, so it reaches eleven routes and no more. They are its brief, its sink, its git credential, its records, its conversation, and blobs, all under `/station-runs/:id`, `/conversations/:id` and `/blobs`, `POST /events` for its own report, and `POST /assembly-lines/:id/start`, which answers only the visit of a service station. Every other route answers it 403, and a route added later is closed to it without being told to be.
 - **Errors.** RFC 9457 problem details, `application/problem+json`. A refused write returns 409 and names the resource holding it in `detail`.
-- **Pagination.** Every list takes `limit` (default 50, max 200) and an opaque `cursor`, a string to hand back unchanged. The run list is ordered newest first on `(created_at, id)` and its cursor holds both, so a page never repeats or skips a run. A cursor the floor did not return is 400. Lists marked "filter required" return 400 without one. *This is built for runs, records and the events feed. The other lists return everything.*
+- **Pagination.** Every list takes `limit` (default 50, max 200; anything but a whole number above 0 reads as the default) and an opaque `cursor`, a string to hand back unchanged. The run list is ordered newest first on `(created_at, id)` and its cursor holds both, so a page never repeats or skips a run. A cursor the floor did not return is 400. Lists marked "filter required" return 400 without one. *This is built for runs, records and the events feed. The other lists return everything.*
 - **Creates are idempotent by their natural key**, not by a header. The key is a run's subject, the content hash of a definition or a blob, and an event's `dedupe_key`. Repeating a create returns what already exists.
 - **Type safety.** Definitions, run arguments and event payloads are typed schemas. A failing POST returns 400 with every error, not the first. An assembly line is also checked for what it refers to. Entry, exit and every edge name a real node, every node but the exit and the fail node has an outgoing edge, and every node's station is a known one. An assembly line may name a `fail` node beside its `exit`, and a run arriving there settles as `failed`.
 - **Field names.** Request and response bodies are `camelCase`, such as `runId`, `dedupeKey`, `availableAt`, `startItems`.
@@ -122,7 +122,7 @@ GET    /assembly-runs                    // filter required: line, open, repo, w
                                          // `withoutRepo=true` lists the runs that have no repo, and is refused together with `repo`;
                                          // each run with its createdAt; `cursor` is opaque, and one that is not a cursor this returned is 400
 GET    /assembly-runs/:id                // run + bag + currentNode (the open visit's node, else the last opened; null) + cost (null if nothing counted)
-POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued events that no worker has claimed, and posts
+POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued dispatches and node starts that nobody has claimed, and posts
                                          // station_run.abort for each open visit. It writes no report: an open visit of an agent or a
                                          // service stays open until its deadline, when it has failed with `timeout`, and a human
                                          // visit stays open. The run stays cancelled
@@ -213,7 +213,8 @@ GET    /station-runs/:id/brief           // for the executor: the visit's `runId
                                          // with write access and no git credential provider
 POST   /station-runs/:id/git-credential  // { repo: "owner/name" }, visit token -> { username, password } for a repository
                                          // the visit has a git need for, read or write as the need declares. 403 for
-                                         // any other repository, 501 on a floor with no provider, 502 when it refuses.
+                                         // any other repository, 409 once the visit is done or its run has ended,
+                                         // 501 on a floor with no provider, 502 when it refuses.
                                          // The provider is asked with `FLOOR_GIT_CREDENTIAL_TOKEN`, never the service token
 ```
 
@@ -340,6 +341,8 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // A `schedule.<name>.tick` is refused with 403: the schedule posts its own,
                                          // and `POST /schedules/:id/trigger` sends one now. An `internal.*` event
                                          // is refused with 403 too: only the floor posts one.
+                                         // A `dedupeKey` that begins with `schedule:`, `station_run.` or `internal.`
+                                         // is refused with 400, save `station_run.reported:<visitId>` on that visit's report.
                                          // A report is stamped with the run of the visit it names
 ```
 

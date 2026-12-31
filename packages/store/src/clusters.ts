@@ -41,6 +41,11 @@ export interface ClusterBuild {
   models?: ModelCatalogStatus | null;
 }
 
+export interface ClusterRegistration extends ClusterBuild {
+  /** True for a registration by the cluster's own token, which widens nothing; any other adds its tags to those the token may register. */
+  byOwnToken?: boolean;
+}
+
 export interface ClusterVersionsRow {
   id: string;
   build: string | null;
@@ -70,7 +75,9 @@ export interface ClusterListRow {
 /** The cluster a token's hash names. */
 export interface ClusterIdentity {
   id: string;
+  /** The tags it registered last, which bound what it may claim. */
   tags: string[];
+  registrableTags: string[];
 }
 
 export interface ClusterStoreDeps {
@@ -80,7 +87,7 @@ export interface ClusterStoreDeps {
 
 /** What the floor asks of its clusters, whatever keeps them. */
 export interface ClusterRegistry {
-  register(id: string, tags: string[], running?: ClusterBuild): Promise<void>;
+  register(id: string, tags: string[], running?: ClusterRegistration): Promise<void>;
   /** Creates a cluster before it is ever seen, known by the SHA-256 of its token; false when the id exists. */
   create(id: string, tags: string[], tokenHash: string): Promise<boolean>;
   /** The cluster either of whose tokens has this hash; a match on the current token retires the previous one. */
@@ -178,7 +185,7 @@ export class ClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     const { rowCount } = await this.deps.pool.query(
-      `insert into clusters (id, tags, registered_at, last_seen_at, token_hash) values ($1, $2::text[], $3, null, $4) on conflict (id) do nothing`,
+      `insert into clusters (id, tags, registrable_tags, registered_at, last_seen_at, token_hash) values ($1, $2::text[], $2::text[], $3, null, $4) on conflict (id) do nothing`,
       [id, tags, this.now(), tokenHash],
     );
 
@@ -187,9 +194,9 @@ export class ClusterStore implements ClusterRegistry {
 
   async byTokenHash(tokenHash: string): Promise<ClusterIdentity | null> {
     await this.deps.pool.query(`update clusters set previous_token_hash = null where token_hash = $1 and previous_token_hash is not null`, [tokenHash]);
-    const { rows } = await this.deps.pool.query(`select id, tags from clusters where token_hash = $1 or previous_token_hash = $1`, [tokenHash]);
+    const { rows } = await this.deps.pool.query(`select id, tags, coalesce(registrable_tags, tags) as registrable_tags from clusters where token_hash = $1 or previous_token_hash = $1`, [tokenHash]);
 
-    return rows[0] ? { id: rows[0].id, tags: rows[0].tags } : null;
+    return rows[0] ? { id: rows[0].id, tags: rows[0].tags, registrableTags: rows[0].registrable_tags } : null;
   }
 
   async rotateToken(id: string, tokenHash: string, options: { revokePrevious?: boolean } = {}): Promise<boolean> {
@@ -217,12 +224,13 @@ export class ClusterStore implements ClusterRegistry {
   }
 
   /** Registers or refreshes a cluster, and queues every agent definition whose latest version it does not hold, unless one is already on its way. */
-  async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
+  async register(id: string, tags: string[], running: ClusterRegistration = {}): Promise<void> {
     await withTransaction(this.deps.pool, async (client) => {
       await client.query(
-        `insert into clusters (id, tags, registered_at, last_seen_at, build, subsystem, models) values ($1, $2::text[], $3, $3, $4, $5::jsonb, $6::jsonb)
-         on conflict (id) do update set tags = excluded.tags, last_seen_at = excluded.last_seen_at, build = excluded.build, subsystem = excluded.subsystem, models = excluded.models`,
-        [id, tags, this.now(), running.build ?? null, running.subsystem ? JSON.stringify(running.subsystem) : null, running.models ? JSON.stringify(running.models) : null],
+        `insert into clusters (id, tags, registrable_tags, registered_at, last_seen_at, build, subsystem, models) values ($1, $2::text[], $2::text[], $3, $3, $4, $5::jsonb, $6::jsonb)
+         on conflict (id) do update set tags = excluded.tags,
+         registrable_tags = coalesce(clusters.registrable_tags, clusters.tags) || array(select unnest($7::text[]) except select unnest(coalesce(clusters.registrable_tags, clusters.tags))), last_seen_at = excluded.last_seen_at, build = excluded.build, subsystem = excluded.subsystem, models = excluded.models`,
+        [id, tags, this.now(), running.build ?? null, running.subsystem ? JSON.stringify(running.subsystem) : null, running.models ? JSON.stringify(running.models) : null, running.byOwnToken ? [] : tags],
       );
       await this.queueMissing(client, id);
     });

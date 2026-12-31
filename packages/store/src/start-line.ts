@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import type { Item, LineBody, LineNode } from "./types.js";
 import type { DefinitionRow, DefinitionCatalog } from "./definitions.js";
 import { enforce, isTerminalNode, requireNode } from "@re-cinq/floor-assembly-lines";
-import { repoLineId } from "./repo-name.js";
+import { canonicalItems, repoLineId } from "./repo-name.js";
 import { deriveSubjectKey, foldLineFiles } from "./resolve.js";
 import type { StartRunInput } from "./run-shapes.js";
 import { enforceStartArgs } from "./start-args.js";
@@ -32,7 +32,7 @@ export async function prepareStart(definitions: DefinitionCatalog, input: StartR
   const shippedFiles = Object.entries(line.body.files ?? {}).filter(([name]) => !Object.hasOwn(input.startItems, name));
 
   if (shippedFiles.length > 0) await checkFiles(Object.fromEntries(shippedFiles));
-  const startItems: Record<string, Item> = foldLineFiles(line.body.files, input.startItems);
+  const startItems: Record<string, Item> = canonicalItems(foldLineFiles(line.body.files, input.startItems));
 
   return { input: { ...input, startItems }, lineHash: line.hash, line: line.body, entry, subjectKey: deriveSubjectKey(line.body, startItems) };
 }
@@ -71,6 +71,8 @@ async function pinnedLineToStart(definitions: DefinitionCatalog, lineId: string,
   const pinned = found.find((version) => !version.archivedAt) ?? found[0];
 
   enforce(pinned, `"${lineHash}" is not a version of line "${lineId}"`);
+  // A live floor-wide version would have been picked over the repository's, so only then is the line itself still to be asked about.
+  enforce(pinned !== own || (await definitions.latest("line", lineId)), `no line named "${lineId}"`);
   // Archiving retires a line, and naming a version by hand must not walk around that.
   enforce(!pinned.archivedAt, `line "${lineId}" is archived`);
 

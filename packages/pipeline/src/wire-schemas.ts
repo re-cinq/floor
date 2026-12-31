@@ -11,13 +11,17 @@ export const startRunSchema = z.object({
   lineHash: z.string().optional(),
 });
 
+// Postgres holds no moment before 4713 BC, and no text with a NUL byte.
 const coercedDate = z.coerce.date();
+const EARLIEST_STORABLE = new Date("-004712-01-01T00:00:00Z");
+export const storableDate = coercedDate.min(EARLIEST_STORABLE);
+export const storableText = z.string().refine((text) => !text.includes("\0"), "a NUL byte cannot be stored");
 
 export const enqueueEventSchema = z.object({
-  name: z.string(),
+  name: storableText,
   payload: z.record(z.string(), z.unknown()),
   dedupeKey: z.string().optional(),
-  availableAt: coercedDate.optional(),
+  availableAt: storableDate.optional(),
   runId: z.string().optional(),
 });
 
@@ -31,7 +35,7 @@ export const recordKindSchema = z.enum(["log", "turn", "llm_call"]);
 export const readableRecordKindSchema = z.enum([...recordKindSchema.options, "fallback"]);
 
 export const createRecordsSchema = z.object({
-  records: z.array(z.object({ kind: recordKindSchema, body: z.unknown(), occurredAt: coercedDate })).min(1),
+  records: z.array(z.object({ kind: recordKindSchema, body: z.unknown(), occurredAt: storableDate })).min(1),
 });
 
 export const reportedPayloadSchema = z.object({

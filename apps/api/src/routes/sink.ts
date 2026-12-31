@@ -55,7 +55,7 @@ async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {
   }
 }
 
-function refusalOf(found: DispatchBrief): string | null {
+export function refusalOf(found: DispatchBrief): string | null {
   if (found.visit.report) return `station run "${found.visit.id}" is already done`;
   if (found.runFinishedAt) return `run "${found.visit.runId}" has ended, so station run "${found.visit.id}" is not dispatched`;
 

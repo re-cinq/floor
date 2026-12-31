@@ -52,12 +52,12 @@ mod RUN-READS is
     answers("run-reads:P1", "GET /assembly-runs", "order", "newest first") ;;
     answers("run-reads:P1", "GET /assembly-runs", "runs a page by default", "50") ;;
     answers("run-reads:P1", "GET /assembly-runs", "most runs a page", "200") ;;
+    answers("run-reads:P4", "GET /assembly-runs", "runs a page with a limit below 0", "50") ;;
     answers("run-reads:P3", "GET /assembly-runs", "status for a cursor it did not hand out", "400") .
 
-  *** @stmt P4 @945bd389 a limit that is no whole number above 0 is never answered 500
-  *** the route hands a limit below 0 to the database as it is, which refuses it
-  rl [run-reads-caller-asks-limit-below-zero] : { listBadLimitLeft SOUP } => { listAnswered(500) SOUP } .
-  eq holds("run-reads:P4", listAnswered(500) SOUP) = false .
+  *** @stmt P4 @80e82799 a limit that is no whole number above 0 is read as the default
+  rl [run-reads-caller-asks-limit-below-zero] : { listBadLimitLeft SOUP } => { listAnswered(200) SOUP } .
+  ceq holds("run-reads:P4", listAnswered(STATUS) SOUP) = false if STATUS =/= 200 .
   eq holds("run-reads:P4", SOUP) = true [owise] .
 
   *** @stmt O1 @aa62d6c8 GET /assembly-runs/{id} answers the run, its bag, its cost and currentNode, null with no open
@@ -93,5 +93,5 @@ mod RUN-READS is
   eq act('run-reads-caller-asks-limit-below-zero) = "A caller asks for the list with a limit below 0." .
   eq claim("run-reads:P1") = "a page holds no more runs than its limit." .
   eq claim("run-reads:P2") = "a page carries a cursor only when it is full." .
-  eq claim("run-reads:P4") = "the list never answers 500 for a limit." .
+  eq claim("run-reads:P4") = "the list answers a page for a limit below 0." .
 endm
