@@ -1,0 +1,56 @@
+*** The puts of a definition and of a line, small enough to replay against the in-memory catalog: versions.replay.test.ts.
+*** It states no rule. The rules are those of DEFINITIONS-VERSIONS, of ASSEMBLY-LINES-VERSIONS and of the parts they include.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/station-contract/declaring.maude
+load ../../specs/station-contract/opening.maude
+load ../../specs/definitions/versions.maude
+load ../../specs/starting/spec.maude
+load ../../specs/starting/spec.statements.maude
+load ../../specs/starting/spec.words.maude
+load ../../specs/assembly-lines/versions.maude
+
+mod DEFINITIONS-VERSIONS-REPLAY is
+  including DEFINITIONS-VERSIONS .
+  including STORY .
+
+  *** in every start of both modules a start has already arrived, so that start-arrives-for-subject never fires
+  *** the model numbers a version by how many came before it, so new content and content under a key named
+  *** description never wait in one start: either one is the second version there
+  eq start("new content") = startArrived(SubjectKey.one)
+    definitionLatest(AgentDefinition.writer, 1)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.newContent)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.sameContent)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.earlierContent) .
+  eq start("description key") = startArrived(SubjectKey.one)
+    definitionLatest(AgentDefinition.writer, 1)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.underDescriptionKey)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.sameContent)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.earlierContent) .
+endm
+
+mod ASSEMBLY-LINES-VERSIONS-REPLAY is
+  including ASSEMBLY-LINES-VERSIONS .
+  including STORY .
+
+  *** one content waits in each start: a draft stays after its put, and putting it again once another content is
+  *** the latest is the put of older content, which this replay leaves out
+  eq start("created") = startArrived(SubjectKey.one)
+    lineDraft(LineScope.floorWide, LineBody.first) .
+  eq start("second") = startArrived(SubjectKey.one)
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineDraft(LineScope.floorWide, LineBody.second) .
+  eq start("description") = startArrived(SubjectKey.one)
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first))
+    lineDraft(LineScope.floorWide, LineBody.otherDescriptionArg) .
+endm

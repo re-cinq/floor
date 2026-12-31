@@ -36,7 +36,7 @@ A station and an agent definition are the two definitions a line's node leads to
 - A new version of an agent definition makes no new version of a station that names it.
 - `GET /stations/{id}` and `GET /agent-definitions/{id}` answer the latest version, and the routes under `versions` answer every version or the one a hash names.
 - Putting again the content of an earlier version makes that version the latest again under the hash it had, makes no new version, and answers `created: true`.
-- The hash that names a version leaves out every key named `description` or `outcomeDescriptions` at any depth of the body, so a put that differs from a stored version only under such a key makes no new version and overwrites the body of that version.
+- The hash that names a version leaves out a `description` and an `outcomeDescriptions` on the body itself and on an entry of a list directly under it, such as an item a station produces, so a put that rewords only those makes no new version and the floor answers the newest words, and a key of one of those names any deeper, such as an environment variable named `description`, is content like any other. ([validated by writes an event for cluster east when only its env variable named description changes](../../packages/store/src/clusters.test.ts#L76))
 - Two definitions of one kind with the same content under different ids have the same hash, and a visit records only the hash.
 - The versions of a definition are listed newest first by the time each was last put, archived versions included, and the list of latest definitions is ordered by id in code-point order.
 - `GET /stations` and `GET /agent-definitions` leave out what is archived, and `?name=<id>` narrows the list to that one id.

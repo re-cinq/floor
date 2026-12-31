@@ -227,21 +227,26 @@ export class ClusterStore implements ClusterRegistry {
     return withTransaction(this.deps.pool, (client) => this.putAndFanOut(client, id, body, createdBy));
   }
 
-  /** What a cluster read back out of its kube. A body the floor never stored for this id is adopted as the newest version; an older stored one is only a cluster behind. */
+  /** What a cluster read back out of its kube. A body the floor never stored for this id is adopted as the newest version, unless the cluster only repeats what it last reported; an older stored one is only a cluster behind. */
   async recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding> {
     return withTransaction(this.deps.pool, async (client) => {
       const hash = definitionHash(body);
       const known = await new DefinitionsStore({ connection: client }).byHash("agent_definition", definitionId, hash);
 
-      if (!known) await this.putAndFanOut(client, definitionId, body, clusterTag(clusterId));
+      // A recorded hash can be unknown here: its row was written under an older hash rule.
+      const repeated = known ? undefined : await this.recordedHash(client, clusterId, definitionId, body);
+      const adopted = !known && !repeated;
+      const held = repeated ?? hash;
+
+      if (adopted) await this.putAndFanOut(client, definitionId, body, clusterTag(clusterId));
       await client.query(
         `insert into cluster_agent_definitions (cluster_id, definition_id, hash, body, applied_at)
          values ($1, $2, $3, $4::jsonb, $5)
          on conflict (cluster_id, definition_id) do update set hash = excluded.hash, body = excluded.body, applied_at = excluded.applied_at`,
-        [clusterId, definitionId, hash, JSON.stringify(body), this.now()],
+        [clusterId, definitionId, held, JSON.stringify(body), this.now()],
       );
 
-      return { hash, adopted: !known };
+      return { hash: held, adopted };
     });
   }
 
@@ -313,6 +318,12 @@ export class ClusterStore implements ClusterRegistry {
       holdings: holdings.rows.map((row) => ({ clusterId: row.cluster_id, definitionId: row.definition_id, hash: row.hash })),
       now: this.now(),
     });
+  }
+
+  private async recordedHash(client: PoolClient, clusterId: string, definitionId: string, body: unknown): Promise<string | undefined> {
+    const { rows } = await client.query<{ hash: string }>(`select hash from cluster_agent_definitions where cluster_id = $1 and definition_id = $2 and body = $3::jsonb`, [clusterId, definitionId, JSON.stringify(body)]);
+
+    return rows[0]?.hash;
   }
 
   private async putAndFanOut(client: PoolClient, id: string, body: unknown, createdBy?: string): Promise<PutResult> {
