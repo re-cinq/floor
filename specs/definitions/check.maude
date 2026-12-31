@@ -62,7 +62,7 @@ mod DEFINITIONS-CHECK is
     definitionPosted(DefinitionBody.noImage) definitionPosted(DefinitionBody.noTimeout)
     definitionPosted(DefinitionBody.badQuantity) definitionPosted(DefinitionBody.unknownConfigKey)
     definitionPosted(DefinitionBody.unknownKey) definitionPosted(DefinitionBody.unknownResourceKey)
-    definitionReported(DefinitionBody.noPrompt) .
+    definitionReported(DefinitionBody.noPrompt) definitionReported(DefinitionBody.unknownConfigKey) .
   eq start("servers and secrets") = definitionPosted(DefinitionBody.stdioNoCommand)
     definitionPosted(DefinitionBody.serverNoUrl) definitionPosted(DefinitionBody.twoAuthorizations)
     definitionPosted(DefinitionBody.stdioVisitToken) definitionPosted(DefinitionBody.secretExtraField)

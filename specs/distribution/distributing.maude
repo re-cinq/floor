@@ -26,6 +26,9 @@ mod DISTRIBUTION-DISTRIBUTING is
   ceq notBehind(CLUSTER, DEFINITION, VERSION, clusterHolds(CLUSTER, DEFINITION, OLDER) SOUP) = false
     if OLDER < VERSION .
   eq notBehind(CLUSTER, DEFINITION, VERSION, SOUP) = true [owise] .
+  *** a person edited the recipe in the cluster since, to a body a put would refuse: it is held as version 0
+  op editedByHand : Cluster AgentDefinition Soup -> Bool .
+  eq editedByHand(CLUSTER, DEFINITION, SOUP) = has(clusterHolds(CLUSTER, DEFINITION, 0), SOUP) .
   *** the floor wrote the event that tells the cluster of that version, and an event of the definition waits for it
   op changeWritten : AgentDefinition Cluster Nat Soup -> Bool .
   eq changeWritten(DEFINITION, CLUSTER, VERSION, definitionChange(DEFINITION, CLUSTER, VERSION, HELD) SOUP) = true .
@@ -51,7 +54,7 @@ mod DISTRIBUTION-DISTRIBUTING is
   eq fannedOut(DEFINITION, VERSION, SOUP) = SOUP [owise] .
   ceq holds("distribution:D1", cluster(CLUSTER, seenAt(MINUTE)) definitionLatest(DEFINITION, LATEST) SOUP) = false
     if not holdsLatest(CLUSTER, DEFINITION, definitionLatest(DEFINITION, LATEST) SOUP) /\
-      not changeWritten(DEFINITION, CLUSTER, LATEST, SOUP) .
+      not changeWritten(DEFINITION, CLUSTER, LATEST, SOUP) /\ not editedByHand(CLUSTER, DEFINITION, SOUP) .
   eq holds("distribution:D1", SOUP) = true [owise] .
   eq scenario("distribution:D1") = fannedOut(AgentDefinition.shared, 2, cluster(Cluster.satellite, Seen.never)
       clusterPaused(Cluster.satellite)) ==
@@ -96,7 +99,7 @@ mod DISTRIBUTION-DISTRIBUTING is
     { definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.acked) SOUP }
     if not definitionKnown(DEFINITION, SOUP) .
   ceq holds("distribution:D4", definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.acked) SOUP) = false
-    if definitionKnown(DEFINITION, SOUP) /\
+    if definitionKnown(DEFINITION, SOUP) /\ not editedByHand(CLUSTER, DEFINITION, SOUP) /\
       not holdsSome(CLUSTER, DEFINITION, SOUP) or not notBehind(CLUSTER, DEFINITION, VERSION, SOUP) .
   eq holds("distribution:D4", SOUP) = true [owise] .
 
