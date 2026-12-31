@@ -1,0 +1,88 @@
+*** The floor's loop: the lease, claiming and acking an event, failing and dead-lettering it, a stale claim.
+*** @spec events spec.md#The+loop
+mod EVENTS-LOOP is
+  including EVENTS-POSTING .
+
+  sort LoopInstance .
+  ops LoopInstance.one LoopInstance.two : -> LoopInstance [ctor] .
+
+  *** an instance of the floor, and the instance that holds the single-instance lease
+  op loopInstance : LoopInstance -> Fact [ctor] .
+  op leaseHeld : LoopInstance -> Fact [ctor] .
+  *** bookkeeping: the retry a person may still make, an event the store refused, an event counted as taken
+  *** by nobody
+  op deadRetryLeft : -> Fact [ctor] .
+  op storeRefused : QueuedEvent -> Fact [ctor] .
+  op unhandledCounted : QueuedEvent -> Fact [ctor] .
+
+  vars KEY : QueuedEvent .
+  vars STANDING : EventStanding .
+  vars INSTANCE OTHER : LoopInstance .
+  vars COUNT : Nat .
+  vars SOUP : Soup .
+
+  *** some handler or some line takes the event
+  op eventHasHandler : QueuedEvent -> Bool .
+  eq eventHasHandler(QueuedEvent.stray) = false .
+  eq eventHasHandler(KEY) = true [owise] .
+
+  op leaseTaken : Soup -> Bool .
+  eq leaseTaken(leaseHeld(INSTANCE) SOUP) = true .
+  eq leaseTaken(SOUP) = false [owise] .
+
+  *** @stmt L1 @e7ab88f3 the loop runs only on the instance that holds the lease, checked before every pass
+  crl [events-instance-takes-lease] : { loopInstance(INSTANCE) SOUP } =>
+    { loopInstance(INSTANCE) leaseHeld(INSTANCE) SOUP } if not leaseTaken(SOUP) .
+  rl [events-lease-is-lost] : { leaseHeld(INSTANCE) SOUP } => { SOUP } .
+  eq holds("events:L1", leaseHeld(INSTANCE) leaseHeld(OTHER) SOUP) = false .
+  eq holds("events:L1", SOUP) = true [owise] .
+
+  *** @stmt L2 @ddc95398 the loop claims a due event, dispatches it to a handler and acks it on success
+  rl [events-loop-claims-event] : { leaseHeld(INSTANCE) queuedEvent(KEY, eventWaiting(COUNT)) SOUP } =>
+    { leaseHeld(INSTANCE) queuedEvent(KEY, eventClaimed(COUNT)) SOUP } .
+  crl [events-loop-acks-handled-event] : { queuedEvent(KEY, eventClaimed(COUNT)) SOUP } =>
+    { queuedEvent(KEY, EventStanding.acked) SOUP } if eventHasHandler(KEY) .
+
+  *** the attempts an event that is still tried has behind it
+  op attemptsSpent : EventStanding -> Nat .
+  eq attemptsSpent(eventWaiting(COUNT)) = COUNT .
+  eq attemptsSpent(eventClaimed(COUNT)) = COUNT .
+  eq attemptsSpent(eventClaimStale(COUNT)) = COUNT .
+  eq attemptsSpent(STANDING) = 0 [owise] .
+
+  *** @stmt L3 @6af9386f a failed handling counts an attempt and is tried again, and after 8 the event is dead
+  crl [events-handling-fails] : { queuedEvent(KEY, eventClaimed(COUNT)) SOUP } =>
+    { queuedEvent(KEY, if s COUNT >= 8 then EventStanding.dead else eventWaiting(s COUNT) fi) SOUP }
+    if eventHasHandler(KEY) .
+  ceq holds("events:L3", queuedEvent(KEY, STANDING) SOUP) = false if attemptsSpent(STANDING) >= 8 .
+  eq holds("events:L3", SOUP) = true [owise] .
+
+  *** @stmt L4 @d5ded9e6 a refusal from the store is never retried, and the event is dead at once
+  *** @stmt L5 @f4500536 a valid post whose line cannot start is accepted, and the event is dead with the refusal
+  crl [events-store-refuses-event] : { queuedEvent(KEY, eventClaimed(COUNT)) SOUP } =>
+    { queuedEvent(KEY, EventStanding.dead) storeRefused(KEY) SOUP } if eventHasHandler(KEY) .
+  ceq holds("events:L4", storeRefused(KEY) queuedEvent(KEY, STANDING) SOUP) = false
+    if STANDING =/= EventStanding.dead .
+  eq holds("events:L4", SOUP) = true [owise] .
+
+  *** @stmt L6 @851519dc a dead event stays visible with the time it died and its last error, and a person can retry it
+  rl [events-person-retries-dead-event] : { deadRetryLeft queuedEvent(KEY, EventStanding.dead) SOUP } =>
+    { queuedEvent(KEY, eventWaiting(0)) refusalForgotten(KEY, SOUP) } .
+  op refusalForgotten : QueuedEvent Soup -> Soup .
+  eq refusalForgotten(KEY, storeRefused(KEY) SOUP) = SOUP .
+  eq refusalForgotten(KEY, SOUP) = SOUP [owise] .
+  op eventsDeadSaid : -> Sayings .
+  eq eventsDeadSaid = answers("events:L6", "GET /events/{id}", "deadAt of a dead event", "the time it died") ;;
+    answers("events:L6", "GET /events/{id}", "lastError of a dead event", "its last error") .
+
+  *** @stmt L7 @58b66ed6 a claim more than 5 minutes old can be claimed again, which survives a crash
+  rl [events-loop-crashes-on-claim] : { leaseHeld(INSTANCE) queuedEvent(KEY, eventClaimed(COUNT)) SOUP } =>
+    { queuedEvent(KEY, eventClaimStale(COUNT)) SOUP } .
+  rl [events-loop-reclaims-stale-claim] :
+    { leaseHeld(INSTANCE) queuedEvent(KEY, eventClaimStale(COUNT)) SOUP } =>
+    { leaseHeld(INSTANCE) queuedEvent(KEY, eventClaimed(COUNT)) SOUP } .
+
+  *** @stmt L8 @975221d4 an event with no handler that no line starts on is acked and counted
+  crl [events-loop-acks-unhandled-event] : { queuedEvent(KEY, eventClaimed(COUNT)) SOUP } =>
+    { queuedEvent(KEY, EventStanding.acked) unhandledCounted(KEY) SOUP } if not eventHasHandler(KEY) .
+endm

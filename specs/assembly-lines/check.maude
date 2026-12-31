@@ -1,0 +1,66 @@
+*** What the check of the assembly-lines spec runs: the kernel, the shared words, the runs, the parts, the starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load versions.maude
+load repositories.maude
+load archiving.maude
+load checking.maude
+load spec.maude
+load spec.words.maude
+
+mod ASSEMBLY-LINES-CHECK is
+  including ASSEMBLY-LINES-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "assembly-lines" .
+  *** two runs that walk the sample line, the first of which is reopened by hand once it has settled
+  eq start("walk") = reopenLeft(Run.one) idleRun(Run.one) idleRun(Run.two) .
+  *** a line nobody created yet, two contents for it, one for a repository, and a start with no repo
+  eq start("versions") = idleRun(Run.one) lineDraft(LineScope.floorWide, LineBody.first)
+    lineDraft(LineScope.floorWide, LineBody.second) lineDraft(ownOf(FloorRepo.widgets), LineBody.forWidgets)
+    lineStartOffer(startFor(FloorRepo.none)) .
+  *** a line with one version, a content a repository may put for itself, and the starts of two repositories
+  eq start("repositories") = idleRun(Run.one) lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineDraft(LineScope.floorWide, LineBody.second)
+    lineDraft(ownOf(FloorRepo.widgets), LineBody.forWidgets) lineStartOffer(startFor(FloorRepo.widgets))
+    lineStartOffer(startFor(FloorRepo.gadgets)) lineStartOffer(eventFor(FloorRepo.widgets))
+    lineStartOffer(pinnedFor(FloorRepo.widgets, hashOf(LineBody.first)))
+    lineStartOffer(pinnedFor(FloorRepo.widgets, hashOf(LineBody.forWidgets))) .
+  *** a line with one version, and contents that break each rule of a line or are let past one
+  eq start("drafts") = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.entryNotANode))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.exitNotANode))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.failNotANode))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.edgeEndNotANode))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.nodeIdTwice))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.failIsEntry))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.failIsExit))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.exitHasEdge))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.failHasEdge))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.nodeHasNoEdge))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.unreachableNode))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.unknownStation))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.reportsWithoutStation))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.outcomeWithoutEdge))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.unguardedCycle))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.startArgUndeclared))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.twoSubjects))
+    lineDraft(LineScope.floorWide, flawedByBoth(LineFlaw.exitNotANode, LineFlaw.twoSubjects))
+    lineDraft(ownOf(FloorRepo.widgets), flawedBy(LineFlaw.entryNotANode))
+    lineDraft(LineScope.floorWide, pinnedPast(LineFlaw.outcomeWithoutEdge))
+    lineDraft(LineScope.floorWide, pinnedPast(LineFlaw.unguardedCycle))
+    lineDraft(LineScope.floorWide, LineBody.unknownKey) lineDraft(LineScope.floorWide, LineBody.strangeOutcome) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; linesVersionsSaid(SOUP) ;; linesRepositoriesSaid ;;
+    linesArchivingSaid(SOUP) ;; linesCheckingSaid .
+endm

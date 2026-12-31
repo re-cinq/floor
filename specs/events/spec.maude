@@ -1,7 +1,17 @@
-*** The whole events spec: the queue with its loop, and the retention of a run's events.
+*** The whole events spec: posting, reports posted as events, the loop, and the retention of a run's events.
 *** @spec events spec.md
 mod EVENTS is
-  including EVENTS-QUEUE .
-  including EVENTS-QUEUE-WORDS .
+  including EVENTS-POSTING .
+  including EVENTS-POSTING-WORDS .
+  including EVENTS-REPORTS .
+  including EVENTS-LOOP .
+  including EVENTS-LOOP-WORDS .
   including EVENTS-RETENTION .
+
+  vars SOUP : Soup .
+
+  *** everything this spec says a route answers
+  op eventsSaid : Soup -> Sayings .
+  eq eventsSaid(SOUP) = eventsPostSaid ;; eventsPayloadSaid ;; eventsInternalSaid ;; eventsFeedSaid ;;
+    eventsReportSaid ;; eventsDeadSaid .
 endm

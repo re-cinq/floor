@@ -1,0 +1,52 @@
+*** What the check of the sweep spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load deadlines.maude
+load pods.maude
+load reaping.maude
+load spec.maude
+
+mod SWEEP-CHECK is
+  including SWEEP .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "sweep" .
+  *** one step stands for the queue wait, for an agent's timeout, for the two minutes an Agent has been finished
+  *** and for the hour between two passes; a service visit has two steps and a day is two steps
+  eq horizon = 3 .
+  eq sweepQueueWait = 1 .
+  eq sweepAgentTimeout = 1 .
+  eq sweepServiceDeadline = 2 .
+  eq sweepEndedGrace = 1 .
+  eq sweepReapEvery = 1 .
+  eq sweepDay = 2 .
+  *** the whole walk of the sample line, with a start by hand still to come
+  eq start("walk") = now(0) idleRun(Run.one) reopenLeft(Run.one) .
+  *** an agent visit that nobody reports on, of a run no start joins
+  eq start("silent") = now(0) run(Run.two, Line.sample, RunState.open)
+    visit(stationRun(Run.two, Station.first, 1), VisitState.open)
+    sweepFallbackNamed(stationRun(Run.two, Station.first, 1)) sweepSilentAgent(stationRun(Run.two, Station.first, 1)) .
+  *** a person's visit that waits, two replicas, and the blobs: one a succeeded visit's report names, one the line
+  *** seeds, one nothing names, and one the person's page may still upload
+  eq start("reaping") = now(0) run(Run.one, Line.review, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open)
+    sweepReplica(SweepReplica.leader, true) sweepReplica(SweepReplica.follower, false)
+    sweepReapPass(SweepReplica.leader, 0)
+    sweepBlobStored(SweepBlob.draft, 0) sweepBlobFrom(SweepBlob.draft, stationRun(Run.one, Station.first, 1))
+    sweepBlobStored(SweepBlob.seed, 0) sweepBlobSeeded(SweepBlob.seed, Line.review)
+    sweepBlobStored(SweepBlob.stray, 0)
+    sweepUploadLeft(SweepBlob.plan, stationRun(Run.one, Station.reviewer, 1)) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; sweepSaid(SOUP) ;; sweepSinkSaid ;; sweepLoopSaid(SOUP) .
+endm

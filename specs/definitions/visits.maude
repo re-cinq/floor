@@ -1,0 +1,107 @@
+*** What a visit runs of an agent definition: the version it records, the variant of its run's repository, the tags.
+*** @spec definitions spec.md#What+a+visit+runs,Repository+variants,Tags
+mod DEFINITIONS-VISITS is
+  including DEFINITIONS-VERSIONS .
+
+  *** the settings a visit runs: the definition's own, or a repository's variant laid over them
+  sort DefinitionSettings .
+  op DefinitionSettings.own : -> DefinitionSettings [ctor] .
+  op variantFor : FloorRepo -> DefinitionSettings [ctor] .
+  *** a repository a run works in
+
+  *** the settings a visit runs, fixed when it opened
+  op visitSettings : Visit DefinitionSettings -> Fact [ctor] .
+  *** the reason of a run's error: no agent definition of that id
+  op noDefinitionReason : Run AgentDefinition -> Fact [ctor] .
+  *** bookkeeping: an agent definition nobody created, and a put of a variant that waits to be taken
+  op definitionMissing : AgentDefinition -> Fact [ctor] .
+  op variantPutAsked : AgentDefinition FloorRepo -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars DEFINITION : AgentDefinition .
+  vars REPO : FloorRepo .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SETTINGS OTHER : DefinitionSettings .
+  vars VERSION LATEST : Nat .
+  vars SOUP : Soup .
+
+  op latestOf : AgentDefinition Soup -> Nat .
+  eq latestOf(DEFINITION, definitionLatest(DEFINITION, LATEST) SOUP) = LATEST .
+  eq latestOf(DEFINITION, SOUP) = 0 [owise] .
+  op definitionRecorded : Visit Soup -> Bool .
+  eq definitionRecorded(CALL, visitDefinition(CALL, VERSION) SOUP) = true .
+  eq definitionRecorded(CALL, SOUP) = false [owise] .
+
+  *** the settings a visit of a run in that repository runs
+  op settingsFor : AgentDefinition FloorRepo Soup -> DefinitionSettings .
+
+  *** @stmt R1 @4b3749fb a visit of an agent station runs the latest version of its definition, as it is at the open
+  ceq visitOpened(CALL, SOUP) = visit(CALL, VisitState.open)
+      visitDefinition(CALL, latestOf(agentOf(stationOf(CALL)), SOUP))
+      visitSettings(CALL, settingsFor(agentOf(stationOf(CALL)), repoOfRun(runOf(CALL), SOUP), SOUP)) SOUP
+    if kindOf(stationOf(CALL)) == StationKind.agent .
+  ceq holds("definitions:R1", visit(CALL, STANDING) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ not definitionRecorded(CALL, SOUP) .
+  ceq holds("definitions:R1", visitDefinition(CALL, VERSION) SOUP) = false
+    if not definitionHolds(agentOf(stationOf(CALL)), VERSION, SOUP) .
+  eq holds("definitions:R1", SOUP) = true [owise] .
+
+  *** @stmt R2 @d4f9fa69 a version put after a visit opened changes nothing of what the visit recorded
+  ceq holds("definitions:R2", visitDefinition(CALL, VERSION) visitDefinition(CALL, LATEST) SOUP) = false
+    if VERSION =/= LATEST .
+  eq holds("definitions:R2", SOUP) = true [owise] .
+  eq promise("definitions:R2") = [] (there(visitDefinition(stationRun(Run.one, Station.first, 1), 1)) ->
+    [] there(visitDefinition(stationRun(Run.one, Station.first, 1), 1))) .
+
+  *** @stmt R3 @8a63a2cb a visit whose agent definition does not exist is refused, and the refusal is the run's reason
+  ceq visitOpens(RUN, STATION, SOUP) = noDefinitionReason(RUN, agentOf(STATION)) openRefused(RUN, STATION, SOUP)
+    if kindOf(STATION) == StationKind.agent /\ has(definitionMissing(agentOf(STATION)), SOUP) .
+  ceq holds("definitions:R3", noDefinitionReason(RUN, DEFINITION) SOUP) = false
+    if not settledAs(RUN, Outcome.error, SOUP) .
+  ceq holds("definitions:R3", visit(CALL, VisitState.open) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ has(definitionMissing(agentOf(stationOf(CALL))), SOUP) .
+  eq holds("definitions:R3", SOUP) = true [owise] .
+
+  *** @stmt R4 @6a8d60f4 a visit records the version and not the variant, so two repositories record one version
+  eq scenario("definitions:R4") =
+    has(visitDefinition(stationRun(Run.one, Station.first, 1), 1), visitOpened(stationRun(Run.one, Station.first, 1),
+      run(Run.one, Line.sample, RunState.open) runRepo(Run.one, FloorRepo.shop)
+      definitionLatest(AgentDefinition.writer, 1) definitionVariant(AgentDefinition.writer, FloorRepo.shop))) and
+    has(visitDefinition(stationRun(Run.two, Station.first, 1), 1), visitOpened(stationRun(Run.two, Station.first, 1),
+      run(Run.two, Line.sample, RunState.open) definitionLatest(AgentDefinition.writer, 1)
+      definitionVariant(AgentDefinition.writer, FloorRepo.shop))) .
+
+  *** @stmt T1 @53004482 an agent definition can hold a variant for one repository, set by a put of the definition
+  crl [definitions-variant-is-put] :
+    { variantPutAsked(DEFINITION, REPO) definitionLatest(DEFINITION, LATEST) SOUP } =>
+    { definitionVariant(DEFINITION, REPO) definitionLatest(DEFINITION, LATEST) SOUP }
+    if not has(definitionVariant(DEFINITION, REPO), SOUP) .
+
+  *** @stmt T2 @067f7d61 a run with a repository that has a variant runs the variant laid over the definition's settings
+  ceq settingsFor(DEFINITION, REPO, definitionVariant(DEFINITION, REPO) SOUP) = variantFor(REPO)
+    if REPO =/= FloorRepo.none .
+  ceq holds("definitions:T2", visitSettings(CALL, variantFor(REPO)) SOUP) = false
+    if repoOfRun(runOf(CALL), SOUP) =/= REPO .
+  ceq holds("definitions:T2", visitSettings(CALL, SETTINGS) visitSettings(CALL, OTHER) SOUP) = false
+    if SETTINGS =/= OTHER .
+  eq holds("definitions:T2", SOUP) = true [owise] .
+  eq scenario("definitions:T2") =
+    has(visitSettings(stationRun(Run.one, Station.first, 1), variantFor(FloorRepo.shop)),
+      visitOpened(stationRun(Run.one, Station.first, 1), run(Run.one, Line.sample, RunState.open)
+        runRepo(Run.one, FloorRepo.shop) definitionLatest(AgentDefinition.writer, 1)
+        definitionVariant(AgentDefinition.writer, FloorRepo.shop))) .
+
+  *** @stmt T3 @792944de a run with no repository picks no variant and runs the definition's own settings
+  eq settingsFor(DEFINITION, REPO, SOUP) = DefinitionSettings.own [owise] .
+  ceq holds("definitions:T3", visitSettings(CALL, SETTINGS) SOUP) = false
+    if repoOfRun(runOf(CALL), SOUP) == FloorRepo.none /\ SETTINGS =/= DefinitionSettings.own .
+  eq holds("definitions:T3", SOUP) = true [owise] .
+
+  *** @stmt T4 @f3ef3d87 putting a new version of an agent definition keeps the variants the floor holds for it
+  eq promise("definitions:T4") = [] (there(definitionVariant(AgentDefinition.writer, FloorRepo.shop)) ->
+    [] there(definitionVariant(AgentDefinition.writer, FloorRepo.shop))) .
+
+  *** @skip @a3488bd1 dispatch:Q1 and dispatch:C1 state the tags of a dispatch and who claims it; this adds no behaviour
+endm

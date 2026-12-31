@@ -1,4 +1,10 @@
 # The contradictions the checks find in the specs' own words, which wait for a decision on the wording.
 # scripts/check-specs.sh fails when the checks find anything else, or no longer find one of these.
+# A finding is listed once for every check that finds it: definitions builds on station-contract and finds its P1 too.
+HOLE agent-pods:S6
 HOLE events:T1
 HOLE schedules:C1
+BREAKS station-contract:P1
+HOLE station-contract:P1
+HOLE sweep:R4
+HOLE sweep:S1

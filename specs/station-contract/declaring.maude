@@ -1,0 +1,85 @@
+*** What a station declares and what a report may say: outcomes, the enum of a value, cancelled, a report sent again.
+*** @spec station-contract spec.md#What+a+station+declares,Reports
+mod STATION-CONTRACT-DECLARING is
+  including RUNS .
+
+  *** how a visit stands that was closed by a report with an outcome its station did not declare
+  op VisitState.unlisted : -> VisitState [ctor] .
+  *** bookkeeping: the deadline of a visit passed, a report was sent a second time, a report of cancelled was refused
+  op deadlinePassed : Visit -> Fact [ctor] .
+  op reportSentAgain : Visit -> Fact [ctor] .
+  op cancelledReportRefused : -> Fact [ctor] .
+
+  vars STATION : Station .
+  vars CALL : Visit .
+  vars STANDING LATER : VisitState .
+  vars SOUP : Soup .
+
+  eq visitOver(VisitState.unlisted) = true .
+  eq described(VisitState.unlisted) = "was closed with an outcome its station did not declare" .
+
+  *** @stmt D1 @ff3371c4 a station version declares by name its needs, what it produces and its outcomes
+  *** @stmt D2 @80aaf9d1 a station that declares no outcomes can report success and failed
+  op stationTakes : Station VisitState -> Bool .
+  eq stationTakes(STATION, STANDING) = STANDING == VisitState.succeeded or STANDING == VisitState.failed [owise] .
+
+  *** @stmt D3 @1d901675 a report with a value outside the enum of its item is answered 400
+  op stationContractSaid : Soup -> Sayings .
+  eq stationContractSaid(SOUP) =
+    answers("station-contract:D3", "POST /events", "status when a produced value is outside its enum", "400") .
+
+  *** @stmt D4 @e2fa4b78 an agent that gives a value outside its enum fails its visit
+  crl [contract-agent-gives-value-outside-enum] : { visit(CALL, VisitState.open) SOUP } =>
+    { reported(CALL, VisitState.failed, visit(CALL, VisitState.open) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ working(runOf(CALL), SOUP) .
+
+  *** the visit state is one a station's report left behind
+  op leftByReport : VisitState -> Bool .
+  eq leftByReport(STANDING) = visitOver(STANDING) and STANDING =/= VisitState.cancelled .
+
+  *** @stmt P1 @166a0173 a report carries one of the outcomes the station of the visit declared
+  ceq holds("station-contract:P1", visit(CALL, STANDING) SOUP) = false
+    if leftByReport(STANDING) /\ not stationTakes(stationOf(CALL), STANDING) .
+  eq holds("station-contract:P1", SOUP) = true [owise] .
+
+  *** @stmt P5 @393c5620 the store takes a report with any outcome, and the walk takes the edge for it
+  crl [contract-station-reports-unlisted-outcome] : { visit(CALL, VisitState.open) SOUP } =>
+    { reported(CALL, VisitState.unlisted, visit(CALL, VisitState.open) SOUP) }
+    if working(runOf(CALL), SOUP) /\ not stationTakes(stationOf(CALL), VisitState.unlisted) .
+
+  *** @stmt P2 @849ab26e no station can report cancelled
+  crl [contract-station-reports-cancelled] : { visit(CALL, VisitState.open) SOUP } =>
+    { cancelledReportRefused visit(CALL, VisitState.open) SOUP }
+    if not stationTakes(stationOf(CALL), VisitState.cancelled) /\ not has(cancelledReportRefused, SOUP) .
+  ceq holds("station-contract:P2", visit(CALL, STANDING) SOUP) = false
+    if stationTakes(stationOf(CALL), VisitState.cancelled) .
+  eq holds("station-contract:P2", SOUP) = true [owise] .
+
+  op anyReportSentAgain : Soup -> Bool .
+  eq anyReportSentAgain(reportSentAgain(CALL) SOUP) = true .
+  eq anyReportSentAgain(SOUP) = false [owise] .
+
+  *** @stmt P3 @6ce99134 the sender of a report sends it again until the deadline of the visit
+  crl [contract-report-is-sent-again] : { visit(CALL, STANDING) SOUP } =>
+    { reportSentAgain(CALL) reported(CALL, STANDING, visit(CALL, STANDING) SOUP) }
+    if leftByReport(STANDING) /\ not has(deadlinePassed(CALL), SOUP) /\ not anyReportSentAgain(SOUP) .
+
+  *** @stmt P4 @aa97c497 a report that arrives again for a visit that holds an equal report changes nothing
+  eq holds("station-contract:P4", visit(CALL, STANDING) visit(CALL, LATER) SOUP) = false .
+  eq holds("station-contract:P4", SOUP) = true [owise] .
+  eq scenario("station-contract:P4") =
+    reported(stationRun(Run.one, Station.first, 1), VisitState.succeeded, run(Run.one, Line.sample, RunState.open)
+      visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)) ==
+    run(Run.one, Line.sample, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded) .
+
+  eq say(deadlinePassed(CALL)) = "The deadline of " + visitCalled(CALL) + " passed." .
+  eq say(reportSentAgain(CALL)) = "The report on " + visitCalled(CALL) + " arrived a second time." .
+  eq say(cancelledReportRefused) = "A report of cancelled was refused." .
+  eq act('contract-agent-gives-value-outside-enum) = "An agent gives a value outside the enum of its item." .
+  eq act('contract-station-reports-unlisted-outcome) = "A station reports an outcome it did not declare." .
+  eq act('contract-station-reports-cancelled) = "A station reports cancelled on its open visit." .
+  eq act('contract-report-is-sent-again) = "The sender of a report sends it again." .
+  eq claim("station-contract:P1") = "a report carries one of the outcomes the station of the visit declared." .
+  eq claim("station-contract:P2") = "no station can report cancelled." .
+  eq claim("station-contract:P4") = "a visit stands one way, and a report that arrives again changes nothing." .
+endm

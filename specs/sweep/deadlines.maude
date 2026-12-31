@@ -1,0 +1,140 @@
+*** The deadline of a visit, and what the sweeper does with a visit past it and with a dispatch nobody claimed.
+*** @spec sweep spec.md#Deadlines,The+sweeper
+mod SWEEP-DEADLINES is
+  including RUNS .
+  including FLOOR-EVENTS .
+  including FLOOR-RECORDS .
+  including CLOCK .
+  including PROMISE .
+
+  *** the error the sweeper writes on a visit it fails
+  sort SweepError .
+  ops SweepError.timeout SweepError.unclaimed : -> SweepError [ctor] .
+
+  *** the step a visit opened at and the step of its deadline
+  op sweepTimes : Visit Nat Nat -> Fact [ctor] .
+  *** bookkeeping: the error the sweeper reported on a visit
+  op sweepError : Visit SweepError -> Fact [ctor] .
+  *** the agent definition of the visit names a modelFallback
+  op sweepFallbackNamed : Visit -> Fact [ctor] .
+
+  vars STATION : Station .
+  vars VISIT : Visit .
+  vars TIME OPENED DEADLINE LATER : Nat .
+  vars STANDING : DispatchStanding .
+  vars ERROR : SweepError .
+  vars SOUP : Soup .
+
+  *** the queue wait, the timeout_minutes of the agent definition the worlds use, and the deadline of a service
+  *** visit, in minutes, unless a check walks a smaller world
+  ops sweepQueueWait sweepAgentTimeout sweepServiceDeadline : -> Nat .
+  eq sweepQueueWait = 30 [owise] .
+  eq sweepAgentTimeout = 20 [owise] .
+  eq sweepServiceDeadline = 60 [owise] .
+
+  *** a worker does the work of the station, so its visits are dispatched and get a deadline
+  op sweepWorked : Station -> Bool .
+  eq sweepWorked(STATION) = kindOf(STATION) == StationKind.agent or kindOf(STATION) == StationKind.service .
+  op sweepTimed : Visit Soup -> Bool .
+  eq sweepTimed(VISIT, sweepTimes(VISIT, OPENED, DEADLINE) SOUP) = true .
+  eq sweepTimed(VISIT, SOUP) = false [owise] .
+  op sweepDispatched : Visit Soup -> Bool .
+  eq sweepDispatched(VISIT, visitDispatch(VISIT, STANDING) SOUP) = true .
+  eq sweepDispatched(VISIT, SOUP) = false [owise] .
+  *** a worker took the dispatch of the visit
+  op sweepTaken : Visit Soup -> Bool .
+  eq sweepTaken(VISIT, SOUP) = has(visitDispatch(VISIT, DispatchStanding.claimed), SOUP) or
+    has(visitDispatch(VISIT, DispatchStanding.acked), SOUP) .
+  *** the visit is open and its run has not settled, so a report on it is written
+  op sweepOpen : Visit Soup -> Bool .
+  eq sweepOpen(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) .
+
+  *** the dispatch that opening such a visit puts on the queue, which the dispatch spec states, as the shared fact
+  ceq { visit(VISIT, VisitState.open) SOUP } =
+    { visit(VISIT, VisitState.open) visitDispatch(VISIT, DispatchStanding.queued) SOUP }
+    if sweepWorked(stationOf(VISIT)) /\ not sweepDispatched(VISIT, SOUP) .
+
+  *** @stmt D1 @cc87b84c the deadline of a visit is the moment it opened plus its queue wait plus its timeout
+  *** @stmt D2 @f03aeda7 an agent visit has the queue wait plus its agent's timeout_minutes, a service visit 60 minutes
+  op sweepAllowed : Station -> Nat .
+  eq sweepAllowed(STATION) = if kindOf(STATION) == StationKind.agent
+    then sweepQueueWait + sweepAgentTimeout else sweepServiceDeadline fi .
+  ceq { now(TIME) visit(VISIT, VisitState.open) SOUP } =
+    { now(TIME) visit(VISIT, VisitState.open) sweepTimes(VISIT, TIME, TIME + sweepAllowed(stationOf(VISIT))) SOUP }
+    if sweepWorked(stationOf(VISIT)) /\ not sweepTimed(VISIT, SOUP) .
+  ceq holds("sweep:D1", sweepTimes(VISIT, OPENED, DEADLINE) SOUP) = false
+    if DEADLINE < OPENED + sweepQueueWait /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
+  eq holds("sweep:D1", SOUP) = true [owise] .
+  eq scenario("sweep:D2") = sweepAllowed(Station.first) == sweepQueueWait + sweepAgentTimeout and
+    sweepAllowed(Station.second) == sweepServiceDeadline .
+
+  *** @stmt D3 @66feede5 a restart on the fallback model moves the deadline to that moment plus the agent's timeout
+  *** a timeout sets off no fallback, so the restart comes before the deadline, and it comes once
+  crl [sweep-agent-restarts-on-fallback] :
+    { now(TIME) sweepFallbackNamed(VISIT) sweepTimes(VISIT, OPENED, DEADLINE) SOUP } =>
+    { now(TIME) sweepFallbackNamed(VISIT) sweepTimes(VISIT, OPENED, TIME + sweepAgentTimeout)
+      recordOf(VISIT, RecordType.fallback) SOUP }
+    if kindOf(stationOf(VISIT)) == StationKind.agent /\ TIME < DEADLINE /\ sweepTaken(VISIT, SOUP) /\
+       sweepOpen(VISIT, SOUP) /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
+
+  *** @stmt D4 @a78f700b GET /station-runs/{id} answers the visit with its deadline, null for a human visit
+  op sweepSaid : Soup -> Sayings .
+  eq sweepSaid(SOUP) = answers("sweep:D4", "GET /station-runs/{id}", "deadline of an agent or service visit",
+      "the moment the floor fails the visit") ;;
+    answers("sweep:D4", "GET /station-runs/{id}", "deadline of a human visit", "null") .
+
+  *** the visit is open past its deadline
+  op sweepIsOverdue : Visit Soup -> Bool .
+  eq sweepIsOverdue(VISIT, now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) SOUP) =
+    TIME >= DEADLINE and has(visit(VISIT, VisitState.open), SOUP) .
+  eq sweepIsOverdue(VISIT, SOUP) = false [owise] .
+  op sweepOverdue : Visit -> Prop [ctor] .
+  eq { SOUP } |= sweepOverdue(VISIT) = sweepIsOverdue(VISIT, SOUP) .
+
+  *** @stmt S1 @a2e884ef the floor reports a visit past its deadline failed, with the error timeout
+  crl [sweep-fails-overdue-visit] : { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) SOUP } =>
+    { sweepError(VISIT, SweepError.timeout)
+      reported(VISIT, VisitState.failed, now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) SOUP) }
+    if TIME >= DEADLINE /\ sweepOpen(VISIT, SOUP) .
+  eq promise("sweep:S1") = [] (sweepOverdue(stationRun(Run.two, Station.first, 1)) ->
+    <> ~ sweepOverdue(stationRun(Run.two, Station.first, 1))) .
+
+  *** @stmt S2 @9dd041f8 both reports of the sweeper go through the store's report, so the walk takes the failed edge
+  crl [sweep-worker-claims-dispatch] : { visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.claimed) SOUP }
+    if sweepOpen(VISIT, SOUP) .
+  crl [sweep-fails-unclaimed-visit] :
+    { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
+    { sweepError(VISIT, SweepError.unclaimed) reported(VISIT, VisitState.failed,
+        now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.queued) SOUP) }
+    if TIME >= OPENED + sweepQueueWait /\ sweepOpen(VISIT, SOUP) .
+  ceq holds("sweep:S2", sweepError(VISIT, ERROR) SOUP) = false if not has(visit(VISIT, VisitState.failed), SOUP) .
+  eq holds("sweep:S2", sweepError(VISIT, ERROR) sweepError(VISIT, SweepError.timeout) SOUP) = false .
+  eq holds("sweep:S2", SOUP) = true [owise] .
+  eq scenario("sweep:S2") = has(visit(stationRun(Run.one, Station.first, 2), VisitState.open),
+    reported(stationRun(Run.one, Station.first, 1), VisitState.failed,
+      run(Run.one, Line.sample, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open))) .
+
+  *** @stmt S3 @bf8d038d the sweeper never fails a visit of a human station, which has no deadline to pass
+  ceq holds("sweep:S3", sweepError(VISIT, ERROR) SOUP) = false if kindOf(stationOf(VISIT)) == StationKind.human .
+  ceq holds("sweep:S3", sweepTimes(VISIT, OPENED, LATER) SOUP) = false
+    if kindOf(stationOf(VISIT)) == StationKind.human .
+  eq holds("sweep:S3", SOUP) = true [owise] .
+
+  op sweepErrorCalled : SweepError -> String .
+  eq sweepErrorCalled(SweepError.timeout) = "timeout" .
+  eq sweepErrorCalled(SweepError.unclaimed) = "unclaimed" .
+  eq say(sweepTimes(VISIT, OPENED, DEADLINE)) = "The deadline of " + visitCalled(VISIT) + ", which opened at step " +
+    string(OPENED, 10) + ", is step " + string(DEADLINE, 10) + "." .
+  eq say(sweepFallbackNamed(VISIT)) = "" .
+  eq say(sweepError(VISIT, ERROR)) =
+    "The sweeper reports " + visitCalled(VISIT) + " failed, with the error " + sweepErrorCalled(ERROR) + "." .
+  eq act('sweep-agent-restarts-on-fallback) = "The subsystem restarts the agent of the visit on its fallback model." .
+  eq act('sweep-fails-overdue-visit) = "The sweeper finds the visit past its deadline." .
+  eq act('sweep-worker-claims-dispatch) = "A worker claims the dispatch of the visit." .
+  eq act('sweep-fails-unclaimed-visit) = "The sweeper finds the dispatch past its queue wait with nobody holding it." .
+  eq claim("sweep:D1") = "a deadline is no earlier than the opening of its visit plus the queue wait." .
+  eq claim("sweep:S1") = "a visit that is open past its deadline is failed in the end." .
+  eq claim("sweep:S2") = "a visit the sweeper reported is failed, with one error." .
+  eq claim("sweep:S3") = "a visit of a human station has no deadline and is never failed by the sweeper." .
+endm

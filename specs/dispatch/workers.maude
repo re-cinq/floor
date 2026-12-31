@@ -1,0 +1,57 @@
+*** The kinds of worker: what a cluster agent and a service do with a dispatch they hold.
+*** @spec dispatch spec.md#The+kinds
+mod DISPATCH-WORKERS is
+  including DISPATCH-CLAIMING .
+
+  *** bookkeeping: the Agent resource a cluster agent created for a visit, a visit whose service handler threw
+  op agentResource : Visit -> Fact [ctor] .
+  op handlerThrew : Visit -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars WORKER : DispatchWorker .
+  vars SOUP : Soup .
+
+  *** a worker holds the dispatch of a visit of that kind, and the floor answers the visit's brief
+  op launchable : Visit StationKind Soup -> Bool .
+  eq launchable(VISIT, KIND:StationKind, SOUP) =
+    kindOf(stationOf(VISIT)) == KIND:StationKind and briefAnswered(VISIT, SOUP) .
+
+  *** @stmt K1 @39525cd9 a cluster agent that claims an agent visit's dispatch creates one Agent resource for it
+  crl [dispatch-cluster-agent-creates-agent] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) agentResource(VISIT) SOUP }
+    if launchable(VISIT, StationKind.agent, SOUP) .
+  eq holds("dispatch:K1", agentResource(VISIT) agentResource(VISIT) SOUP) = false .
+  ceq holds("dispatch:K1", agentResource(VISIT) SOUP) = false if kindOf(stationOf(VISIT)) =/= StationKind.agent .
+  eq holds("dispatch:K1", SOUP) = true [owise] .
+
+  *** @stmt K2 @2f946795 a service claims the dispatches tagged with its station and runs its handler on the brief
+  crl [dispatch-service-runs-handler] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
+    if launchable(VISIT, StationKind.service, SOUP) .
+
+  *** @stmt K3 @2d1b0af2 a service handler that throws has failed its visit, which is reported failed
+  crl [dispatch-service-handler-throws] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) handlerThrew(VISIT) reported(VISIT, VisitState.failed, SOUP) }
+    if launchable(VISIT, StationKind.service, SOUP) .
+  ceq holds("dispatch:K3", handlerThrew(VISIT) SOUP) = false if not has(visit(VISIT, VisitState.failed), SOUP) .
+  eq holds("dispatch:K3", SOUP) = true [owise] .
+
+  *** @stmt K4 @1e31fdc0 a service that cannot reach the floor has failed nothing and hands the dispatch back
+  crl [dispatch-service-loses-floor] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { handedBack(VISIT, SOUP) }
+    if launchable(VISIT, StationKind.service, SOUP) .
+
+  eq say(agentResource(VISIT)) = "An Agent resource exists for " + visitCalled(VISIT) + "." .
+  eq say(handlerThrew(VISIT)) = "The service's handler threw on " + visitCalled(VISIT) + "." .
+  eq act('dispatch-cluster-agent-creates-agent) =
+    "The cluster agent creates the Agent resource and acks the dispatch." .
+  eq act('dispatch-service-runs-handler) = "The service runs its handler on the brief and acks the dispatch." .
+  eq act('dispatch-service-handler-throws) = "The service's handler throws, and the visit is reported failed." .
+  eq act('dispatch-service-loses-floor) = "The service cannot reach the floor and hands the dispatch back." .
+  eq claim("dispatch:K1") = "an agent visit has one Agent resource, and no other visit has any." .
+  eq claim("dispatch:K3") = "a visit whose service handler threw is failed." .
+endm

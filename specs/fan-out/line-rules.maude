@@ -1,0 +1,55 @@
+*** The fan-outs the floor refuses in a line, and what it says about each.
+*** @spec fan-out spec.md#Rules
+mod FAN-OUT-LINE-RULES is
+  including FAN-OUT-JOIN .
+  protecting SERVICE .
+
+  vars SOUP : Soup .
+
+  *** @stmt R1 @142c4295 a line in which fanout.to names no node is refused
+  op fanoutToNoNodeSaid : -> Sayings .
+  eq fanoutToNoNodeSaid =
+    answers("fan-out:R1", "POST /assembly-lines", "says when fanout.to names no node",
+      "node \"X\" fans out to \"T\", which is not a node") .
+
+  *** @stmt R2 @61a1adca a line in which fanout.over is not a value the node's station produces is refused
+  op fanoutOverNoValueSaid : -> Sayings .
+  eq fanoutOverNoValueSaid =
+    answers("fan-out:R2", "POST /assembly-lines", "says when fanout.over is no value the station produces",
+      "node \"X\" fans out over \"V\", which its station does not produce as a value") .
+
+  *** @stmt R3 @b4db0a63 a line in which a node with fanout has no success edge to its body is refused
+  op fanoutNoSuccessEdgeSaid : -> Sayings .
+  eq fanoutNoSuccessEdgeSaid =
+    answers("fan-out:R3", "POST /assembly-lines", "says when a fan-out has no success edge to its body",
+      "node \"X\" fans out to \"T\" but has no success edge to it") .
+
+  *** @stmt R4 @5f9f18d8 a line in which one node is the body of more than one fan-out is refused
+  op fanoutBodyOfTwoSaid : -> Sayings .
+  eq fanoutBodyOfTwoSaid =
+    answers("fan-out:R4", "POST /assembly-lines", "says when a node is the body of two fan-outs",
+      "node \"T\" is the body of more than one fan-out") .
+
+  *** @stmt R5 @cad98943 a line in which the body of a fan-out fans out itself is refused
+  op fanoutBodyFansOutSaid : -> Sayings .
+  eq fanoutBodyFansOutSaid =
+    answers("fan-out:R5", "POST /assembly-lines", "says when the body of a fan-out fans out",
+      "node \"T\" is the body of a fan-out and cannot fan out itself") .
+
+  *** @stmt R6 @832a50e8 a line in which the body has neither an edge for failed nor an always edge is refused
+  op fanoutBodyLacksFailedSaid : -> Sayings .
+  eq fanoutBodyLacksFailedSaid =
+    answers("fan-out:R6", "POST /assembly-lines", "says when the body of a fan-out has no edge for failed",
+      "node \"T\" is the body of a fan-out and needs an edge for failed") .
+
+  *** @stmt R7 @e913e0d3 a line in which a collect names an item not produced by exactly one body is refused
+  op fanoutCollectOfNoBodySaid : -> Sayings .
+  eq fanoutCollectOfNoBodySaid =
+    answers("fan-out:R7", "POST /assembly-lines", "says when a collect names what no one body produces",
+      "node \"X\" collects \"c\", which no fan-out body produces") .
+
+  *** what the route that creates a line says about each fan-out it refuses
+  op fanOutSaid : Soup -> Sayings .
+  eq fanOutSaid(SOUP) = fanoutToNoNodeSaid ;; fanoutOverNoValueSaid ;; fanoutNoSuccessEdgeSaid ;; fanoutBodyOfTwoSaid ;;
+    fanoutBodyFansOutSaid ;; fanoutBodyLacksFailedSaid ;; fanoutCollectOfNoBodySaid .
+endm

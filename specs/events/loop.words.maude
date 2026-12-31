@@ -1,0 +1,31 @@
+*** The phrases a finding about the floor's loop is told in.
+*** @spec events spec.md#The+loop
+mod EVENTS-LOOP-WORDS is
+  including EVENTS-LOOP .
+
+  vars KEY : QueuedEvent .
+  vars INSTANCE : LoopInstance .
+
+  op instanceCalled : LoopInstance -> String .
+  eq instanceCalled(LoopInstance.one) = "instance one" .
+  eq instanceCalled(LoopInstance.two) = "instance two" .
+
+  eq say(loopInstance(INSTANCE)) = "" .
+  eq say(leaseHeld(INSTANCE)) = "The lease is held by " + instanceCalled(INSTANCE) + "." .
+  eq say(deadRetryLeft) = "" .
+  eq say(storeRefused(KEY)) = "The store refused it." .
+  eq say(unhandledCounted(KEY)) = "It is counted as taken by nobody." .
+  eq act('events-instance-takes-lease) = "An instance takes the lease." .
+  eq act('events-lease-is-lost) = "The instance loses the lease with its connection." .
+  eq act('events-loop-claims-event) = "The loop claims the event." .
+  eq act('events-loop-acks-handled-event) = "The handler succeeds, and the loop acks the event." .
+  eq act('events-handling-fails) = "The handling fails, and the attempt is counted." .
+  eq act('events-store-refuses-event) = "The store refuses what the event asks for." .
+  eq act('events-person-retries-dead-event) = "A person retries the dead event." .
+  eq act('events-loop-crashes-on-claim) = "The loop crashes while it holds the claim, and 5 minutes pass." .
+  eq act('events-loop-reclaims-stale-claim) = "The loop claims the event again." .
+  eq act('events-loop-acks-unhandled-event) = "No handler and no line takes the event, and the loop acks it." .
+  eq claim("events:L1") = "at most one instance holds the lease." .
+  eq claim("events:L3") = "no event is still tried after 8 attempts." .
+  eq claim("events:L4") = "an event the store refused is dead and is not tried again." .
+endm

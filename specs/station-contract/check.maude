@@ -9,11 +9,13 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load declaring.maude
+load items.maude
+load opening.maude
 load spec.maude
-load spec.words.maude
 
 mod STATION-CONTRACT-CHECK is
-  including STATION-CONTRACT-WORDS .
+  including STATION-CONTRACT .
   including STORY .
 
   vars SOUP : Soup .
@@ -21,5 +23,5 @@ mod STATION-CONTRACT-CHECK is
   eq checked = "station-contract" .
   eq start("floor") = idleRun(Run.one) reopenLeft(Run.one)
     stationLatest(Station.first, 1) stationLatest(Station.second, 1) .
-  eq said(SOUP) = floorRunsSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) .
 endm

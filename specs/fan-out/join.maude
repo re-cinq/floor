@@ -1,0 +1,148 @@
+*** The join of a fan-out: when the walk goes on from the body, with which outcome, and what a later node collects.
+*** @spec fan-out spec.md#The+join,Collecting
+mod FAN-OUT-JOIN is
+  including FAN-OUT-BRANCHES .
+
+  sort Collected .
+
+  *** what a collect gathered: nothing, or what a branch produced and then what the later branches produced
+  op Collected.nothing : -> Collected [ctor] .
+  op collectedThen : Visit Collected -> Collected [ctor] .
+
+  *** bookkeeping: the one visit of the body that the branches of an iteration were folded into, with its outcome,
+  *** and what the collect of a visit was filled with when the visit opened
+  op fanoutFolded : Run Station Nat VisitState -> Fact [ctor] .
+  op fanoutCollected : Visit Collected -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION OTHER : Station .
+  vars ROUND NEXT BRANCH PLACE COUNT : Nat .
+  vars STANDING LATER : VisitState .
+  vars CALL : Visit .
+  vars GATHERED : Collected .
+  vars SOUP : Soup .
+
+  *** a branch of that iteration of the body is still open
+  op fanoutBranchOpen : Run Station Nat Soup -> Bool .
+  eq fanoutBranchOpen(RUN, STATION, ROUND, visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) = true .
+  eq fanoutBranchOpen(RUN, STATION, ROUND, SOUP) = false [owise] .
+
+  *** @stmt J1 @2ffb340a the walk goes on from the body, by its own edges, when every branch has reported, not before
+  eq reported(branchRun(RUN, STATION, ROUND, BRANCH), STANDING, SOUP) =
+    if working(RUN, SOUP) and has(visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open), SOUP)
+    then fanoutJoins(RUN, STATION, ROUND, attended(branchRun(RUN, STATION, ROUND, BRANCH),
+      visitCloses(branchRun(RUN, STATION, ROUND, BRANCH), STANDING, SOUP)))
+    else SOUP fi .
+  crl [fan-out-branch-reports-success] : { visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP } =>
+    { reported(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.succeeded,
+        producedItem(branchRun(RUN, STATION, ROUND, BRANCH), ItemName.summary)
+        visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) }
+    if working(RUN, SOUP) .
+  eq holds("fan-out:J1", fanoutFolded(RUN, STATION, ROUND, STANDING)
+      visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) = false .
+  ceq holds("fan-out:J1", visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open)
+      visit(stationRun(RUN, OTHER, NEXT), VisitState.open) SOUP) = false
+    if not has(openedByHand(stationRun(RUN, OTHER, NEXT)), SOUP) .
+  eq holds("fan-out:J1", SOUP) = true [owise] .
+
+  *** @stmt J2 @ef269a8d the branches of one fan-out count as one visit of the body
+  op fanoutJoins : Run Station Nat Soup -> Soup .
+  eq fanoutJoins(RUN, STATION, ROUND, SOUP) =
+    if fanoutBranchOpen(RUN, STATION, ROUND, SOUP) then SOUP
+    else edgeTakes(RUN, STATION, fanoutOutcome(RUN, STATION, ROUND, SOUP),
+      fanoutFolded(RUN, STATION, ROUND, fanoutOutcome(RUN, STATION, ROUND, SOUP)) SOUP) fi [owise] .
+  eq holds("fan-out:J2", fanoutFolded(RUN, STATION, ROUND, STANDING) fanoutFolded(RUN, STATION, ROUND, LATER) SOUP) =
+    false .
+  eq holds("fan-out:J2", SOUP) = true [owise] .
+
+  *** @stmt J3 @f6cf8465 the outcome is success when every branch reported success, and failed otherwise
+  op fanoutOutcome : Run Station Nat Soup -> VisitState .
+  eq fanoutOutcome(RUN, STATION, ROUND, visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) =
+    if STANDING == VisitState.succeeded then fanoutOutcome(RUN, STATION, ROUND, SOUP) else VisitState.failed fi .
+  eq fanoutOutcome(RUN, STATION, ROUND, SOUP) = VisitState.succeeded [owise] .
+  crl [fan-out-branch-reports-failed] : { visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP } =>
+    { reported(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.failed,
+        visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP) }
+    if working(RUN, SOUP) .
+  ceq holds("fan-out:J3", fanoutFolded(RUN, STATION, ROUND, STANDING) SOUP) = false
+    if STANDING =/= fanoutOutcome(RUN, STATION, ROUND, SOUP) .
+  eq holds("fan-out:J3", SOUP) = true [owise] .
+  eq scenario("fan-out:J3") = fanoutOutcome(Run.one, Station.fanBody, 1,
+      visit(branchRun(Run.one, Station.fanBody, 1, 1), VisitState.succeeded)
+      visit(branchRun(Run.one, Station.fanBody, 1, 2), VisitState.cancelled)) == VisitState.failed .
+
+  *** @stmt J4 @1fbfc9ea the outcome is decided when all have reported, so a failed branch does not cancel the others
+  eq holds("fan-out:J4", visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.failed)
+      visit(branchRun(RUN, STATION, ROUND, PLACE), VisitState.cancelled) SOUP) = false .
+  eq holds("fan-out:J4", SOUP) = true [owise] .
+
+  *** @stmt J5 @7df84feb of branches that report together the last sees them all, and the next node is launched once
+  *** the worlds fan out once in a run, so the join of the line they walk has one visit
+  eq holds("fan-out:J5", visit(stationRun(RUN, Station.fanJoin, ROUND), STANDING)
+      visit(stationRun(RUN, Station.fanJoin, NEXT), LATER) SOUP) = false .
+  eq holds("fan-out:J5", SOUP) = true [owise] .
+
+  *** @stmt J6 @18c4d888 an empty list runs no branch, and the walk goes on as if the body reported success
+  eq fanoutRunsNone(RUN, STATION, SOUP) = edgeTakes(RUN, STATION, VisitState.succeeded, SOUP) [owise] .
+  crl [fan-out-source-lists-nothing] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
+    { reported(stationRun(RUN, Station.fanSource, ROUND), VisitState.succeeded, fanoutList(RUN, ListText.notAnArray)
+        producedItem(stationRun(RUN, Station.fanSource, ROUND), ItemName.sections)
+        visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP) }
+    if working(RUN, SOUP) .
+  ceq holds("fan-out:J6", visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) = false
+    if fanoutListed(RUN, SOUP) == 0 .
+  eq holds("fan-out:J6", SOUP) = true [owise] .
+  eq scenario("fan-out:J6") = has(visit(stationRun(Run.one, Station.fanJoin, 1), VisitState.open),
+    reported(stationRun(Run.one, Station.fanSource, 1), VisitState.succeeded, fanoutList(Run.one, listOf(0, 0))
+      producedItem(stationRun(Run.one, Station.fanSource, 1), ItemName.sections)
+      run(Run.one, Line.fanned, RunState.open) visit(stationRun(Run.one, Station.fanSource, 1), VisitState.open))) .
+
+  *** @stmt C1 @5258b24c a need with collect is what each branch of the latest round produced, in the order of the list
+  *** the station has a need that collects the summaries, and the body whose branches produce them
+  op fanoutCollector : Station -> Bool .
+  eq fanoutCollector(Station.fanJoin) = true .
+  eq fanoutCollector(STATION) = false [owise] .
+  op fanoutCollectedBody : Station -> Station .
+  eq fanoutCollectedBody(Station.fanJoin) = Station.fanBody .
+  op fanoutGathers : Visit Nat Soup -> Collected .
+  eq fanoutGathers(branchRun(RUN, STATION, ROUND, BRANCH), COUNT, SOUP) =
+    if BRANCH > COUNT then Collected.nothing
+    else if has(producedItem(branchRun(RUN, STATION, ROUND, BRANCH), ItemName.summary), SOUP)
+      then collectedThen(branchRun(RUN, STATION, ROUND, BRANCH),
+        fanoutGathers(branchRun(RUN, STATION, ROUND, s BRANCH), COUNT, SOUP))
+      else fanoutGathers(branchRun(RUN, STATION, ROUND, s BRANCH), COUNT, SOUP) fi fi .
+  *** the latest round of the body is the one before the iteration its next fan-out would get
+  op fanoutLatest : Run Station Soup -> Collected .
+  eq fanoutLatest(RUN, STATION, SOUP) =
+    fanoutGathers(branchRun(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), 1),
+      fanoutBranches(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), SOUP), SOUP) .
+  ceq visitOpened(stationRun(RUN, STATION, ROUND), SOUP) = visit(stationRun(RUN, STATION, ROUND), VisitState.open)
+      fanoutCollected(stationRun(RUN, STATION, ROUND), fanoutLatest(RUN, fanoutCollectedBody(STATION), SOUP)) SOUP
+    if fanoutCollector(STATION) .
+  ceq holds("fan-out:C1", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) = false
+    if fanoutCollector(STATION) /\ not has(fanoutCollected(stationRun(RUN, STATION, ROUND),
+      fanoutLatest(RUN, fanoutCollectedBody(STATION), SOUP)), SOUP) .
+  eq holds("fan-out:C1", SOUP) = true [owise] .
+  eq scenario("fan-out:C1") = fanoutLatest(Run.one, Station.fanBody,
+      fanoutRegion(Run.one, Station.fanBody, 1, 1) fanoutRegion(Run.one, Station.fanBody, 2, 2)
+      producedItem(branchRun(Run.one, Station.fanBody, 1, 1), ItemName.summary)
+      producedItem(branchRun(Run.one, Station.fanBody, 2, 2), ItemName.summary)
+      producedItem(branchRun(Run.one, Station.fanBody, 2, 1), ItemName.summary)) ==
+    collectedThen(branchRun(Run.one, Station.fanBody, 2, 1),
+      collectedThen(branchRun(Run.one, Station.fanBody, 2, 2), Collected.nothing)) .
+
+  *** @skip @c4a5aef1 the text of an item, a value's or a file's, is outside what the model walks
+  eq say(fanoutFolded(RUN, STATION, ROUND, STANDING)) = "The branches of visit " + string(ROUND, 10) + " of " +
+    called(STATION) + " by " + called(RUN) + " count as one visit, which " + described(STANDING) + "." .
+  eq say(fanoutCollected(CALL, GATHERED)) = "The collect of " + visitCalled(CALL) + " is filled." .
+  eq act('fan-out-source-lists-nothing) = "The source reports success with text that is no JSON array." .
+  eq act('fan-out-branch-reports-success) = "A branch reports success and produces a summary." .
+  eq act('fan-out-branch-reports-failed) = "A branch reports failed." .
+  eq claim("fan-out:J1") = "the walk does not go on from the body while a branch is open." .
+  eq claim("fan-out:J2") = "the branches of one fan-out count as one visit of the body." .
+  eq claim("fan-out:J3") = "the body's outcome is success when every branch succeeded, and failed otherwise." .
+  eq claim("fan-out:J4") = "a branch that failed does not cancel the others." .
+  eq claim("fan-out:J5") = "the node after the body is launched once." .
+  eq claim("fan-out:J6") = "an empty list runs no branch." .
+  eq claim("fan-out:C1") = "a collect holds what each branch of the latest round produced, in the order of the list." .
+endm

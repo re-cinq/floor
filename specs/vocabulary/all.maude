@@ -6,3 +6,4 @@ load schedules.maude
 load bag.maude
 load events.maude
 load records.maude
+load definitions.maude

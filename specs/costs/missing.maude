@@ -1,0 +1,78 @@
+*** What a visit that ends with no cost raises, and what the routes answer about cost.
+*** @spec costs spec.md#Missing+cost,What+the+routes
+mod COSTS-MISSING is
+  including COSTS-COLLECTING .
+
+  *** internal.cost.missing raised for a visit, which names its node, and how the visit stood when it was raised
+  op costMissing : Visit VisitState -> Fact [ctor] .
+  *** bookkeeping: a replay of the visit's report that may still come
+  op costReplayLeft : Visit -> Fact [ctor] .
+
+  vars CALL : Visit .
+  vars STANDING LATER : VisitState .
+  vars MODEL : CostModel .
+  vars WORD : CallSays .
+  vars SOUP : Soup .
+
+  *** a call of the visit still waits to be priced
+  op costPending : Visit Soup -> Bool .
+  ceq costPending(CALL, costCall(CALL, MODEL, WORD) SOUP) = true if not costSettled(CALL, MODEL, SOUP) .
+  eq costPending(CALL, SOUP) = false [owise] .
+
+  op costRaised : Visit Soup -> Bool .
+  eq costRaised(CALL, costMissing(CALL, STANDING) SOUP) = true .
+  eq costRaised(CALL, SOUP) = false [owise] .
+
+  *** an agent visit that ended, and no record of it states a cost
+  op costIsMissing : Visit VisitState Soup -> Bool .
+  eq costIsMissing(CALL, STANDING, SOUP) = costVisitEnded(STANDING) and
+    kindOf(stationOf(CALL)) == StationKind.agent and costOfVisit(CALL, SOUP) == 0 .
+
+  *** the visits with missing cost that GET /costs counts, and the internal.cost.missing events raised
+  op costMissingCount : Soup -> Nat .
+  ceq costMissingCount(visit(CALL, STANDING) SOUP) = s costMissingCount(SOUP) if costIsMissing(CALL, STANDING, SOUP) .
+  eq costMissingCount(SOUP) = 0 [owise] .
+  op costRaisedCount : Soup -> Nat .
+  eq costRaisedCount(costMissing(CALL, STANDING) SOUP) = s costRaisedCount(SOUP) .
+  eq costRaisedCount(SOUP) = 0 [owise] .
+
+  *** the event is raised as the report is written, once the calls of the visit are priced
+  *** @stmt M1 @5e15e61c an agent visit that ends with no record stating a cost raises internal.cost.missing
+  ceq { visit(CALL, STANDING) SOUP } = { costMissing(CALL, STANDING) visit(CALL, STANDING) SOUP }
+    if costIsMissing(CALL, STANDING, SOUP) /\ not costPending(CALL, SOUP) /\ not costRaised(CALL, SOUP) .
+
+  *** @stmt M2 @c98e1a19 a missing cost never fails the visit: it stands as its report left it
+  ceq holds("costs:M2", costMissing(CALL, STANDING) visit(CALL, LATER) SOUP) = false if STANDING =/= LATER .
+  eq holds("costs:M2", SOUP) = true [owise] .
+
+  *** @stmt M3 @cffa052c a replayed report raises internal.cost.missing once
+  crl [cost-report-replayed] : { costReplayLeft(CALL) visit(CALL, STANDING) SOUP } => { visit(CALL, STANDING) SOUP }
+    if costVisitEnded(STANDING) .
+  eq holds("costs:M3", costMissing(CALL, STANDING) costMissing(CALL, LATER) SOUP) = false .
+  eq holds("costs:M3", SOUP) = true [owise] .
+
+  *** @stmt M4 @a1ab9d62 the missing-cost count of GET /costs and the events raised never disagree
+  eq holds("costs:M4", SOUP) = costMissingCount(SOUP) == costRaisedCount(SOUP) .
+
+  *** @stmt G1 @8784a5ba GET /costs requires a filter and a group
+  *** @stmt G2 @74958932 GET /costs returns cost, tokens, visit count, visits with missing cost, unpriced models
+  *** @stmt G4 @6c3a7856 GET /assembly-runs/{id} answers the run's cost and GET /station-runs/{id} the visit's
+  op costsSaid : Soup -> Sayings .
+  eq costsSaid(SOUP) = costUnpricedSaid(SOUP) ;;
+    answers("costs:G1", "GET /costs", "requires", "a filter and a group") ;;
+    answers("costs:G2", "GET /costs", "returns",
+      "cost, tokens in and out, visit count, visits with missing cost, models with no price") ;;
+    answers("costs:G2", "GET /costs", "visits with missing cost", string(costMissingCount(SOUP), 10)) ;;
+    answers("costs:G4", "GET /assembly-runs/{id}", "cost", "the sum of the model calls of its visits") ;;
+    answers("costs:G4", "GET /station-runs/{id}", "cost", "the sum of its model calls") .
+
+  *** @stmt G3 @268947d7 a summary filtered to one run sums only that run's records
+  eq scenario("costs:G3") = costOfRun(Run.one, costSample) == 2 and costOfRun(Run.two, costSample) == 1 .
+
+  eq say(costMissing(CALL, STANDING)) = "internal.cost.missing is raised for " + visitCalled(CALL) + "." .
+  eq say(costReplayLeft(CALL)) = "" .
+  eq act('cost-report-replayed) = "The report of an ended visit is replayed." .
+  eq claim("costs:M2") = "a missing cost never fails the visit." .
+  eq claim("costs:M3") = "internal.cost.missing is raised once for a visit." .
+  eq claim("costs:M4") = "the missing-cost count of GET /costs equals the internal.cost.missing events raised." .
+endm

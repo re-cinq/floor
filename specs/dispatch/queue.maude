@@ -1,97 +1,54 @@
-*** The queue of dispatches: which visits are dispatched, with whose tags, and what an unclaimed dispatch does.
+*** The queue of dispatches: the dispatch of a visit, the tags it carries and which worker offers them.
 *** @spec dispatch spec.md#The+queue
 mod DISPATCH-QUEUE is
   including RUNS .
+  including FLOOR-EVENTS .
 
-  sorts WorkerKind DispatchWorker DispatchState .
+  sort DispatchWorker .
 
-  *** who works a station's visits: an agent pod, a service, or a person
-  ops WorkerKind.agentPod WorkerKind.service WorkerKind.person : -> WorkerKind [ctor] .
-  *** a line of one human station, beside the sample line whose first station is an agent's and second a service's
-  op Line.desk : -> Line [ctor] .
-  op Station.desk : -> Station [ctor] .
   *** two cluster agents that offer the tags of the agent station, and the service of the second station
   ops DispatchWorker.clusterAgent DispatchWorker.otherClusterAgent DispatchWorker.service : -> DispatchWorker [ctor] .
-  *** on the queue after that many failed attempts, acked, or dead
-  op queuedAfter : Nat -> DispatchState [ctor] .
-  ops DispatchState.acked DispatchState.dead : -> DispatchState [ctor] .
+  *** a finer way a dispatch stands: on the queue again after that many failed attempts
+  op queuedAfter : Nat -> DispatchStanding [ctor] .
 
-  *** the dispatch of a visit, and the worker that holds it
-  op dispatch : Visit DispatchState -> Fact [ctor] .
-  op dispatchClaim : Visit DispatchWorker -> Fact [ctor] .
-  *** bookkeeping: a visit the floor reported as unclaimed
-  op reportedUnclaimed : Visit -> Fact [ctor] .
-
-  vars RUN : Run .
-  vars STATION : Station .
-  vars ROUND COUNT : Nat .
+  vars COUNT : Nat .
   vars VISIT : Visit .
-  vars STATE OTHER : DispatchState .
+  vars STATION : Station .
+  vars HELD : DispatchStanding .
   vars WORKER : DispatchWorker .
   vars SOUP : Soup .
 
-  op dispatchKind : Station -> WorkerKind .
-  eq dispatchKind(Station.first) = WorkerKind.agentPod .
-  eq dispatchKind(Station.second) = WorkerKind.service .
-  eq dispatchKind(Station.desk) = WorkerKind.person .
-
-  *** the worker offers every tag a dispatch of that station carries
-  op offersTagsOf : DispatchWorker Station -> Bool .
-  eq offersTagsOf(DispatchWorker.service, STATION) = dispatchKind(STATION) == WorkerKind.service .
-  eq offersTagsOf(WORKER, STATION) = dispatchKind(STATION) == WorkerKind.agentPod [owise] .
+  *** a worker pulls the visits of the station: an agent's or a service's, never a person's or a marker's
+  op dispatchedKind : Station -> Bool .
+  eq dispatchedKind(STATION) = kindOf(STATION) == StationKind.agent or kindOf(STATION) == StationKind.service .
 
   op dispatchExists : Visit Soup -> Bool .
-  eq dispatchExists(VISIT, dispatch(VISIT, STATE) SOUP) = true .
+  eq dispatchExists(VISIT, visitDispatch(VISIT, HELD) SOUP) = true .
   eq dispatchExists(VISIT, SOUP) = false [owise] .
 
-  op dispatchIsHeld : Visit Soup -> Bool .
-  eq dispatchIsHeld(VISIT, dispatchClaim(VISIT, WORKER) SOUP) = true .
-  eq dispatchIsHeld(VISIT, SOUP) = false [owise] .
+  *** the dispatch is on the queue, for the first time or again
+  op dispatchWaits : DispatchStanding -> Bool .
+  eq dispatchWaits(DispatchStanding.queued) = true .
+  eq dispatchWaits(queuedAfter(COUNT)) = true .
+  eq dispatchWaits(HELD) = false [owise] .
 
   *** the floor answers the visit's brief: the visit is open and its run has not ended
   op briefAnswered : Visit Soup -> Bool .
-  eq briefAnswered(stationRun(RUN, STATION, ROUND), SOUP) =
-    working(RUN, SOUP) and has(visit(stationRun(RUN, STATION, ROUND), VisitState.open), SOUP) .
+  eq briefAnswered(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) .
 
-  *** @stmt Q1 @29ccdb5d opening an agent or service visit puts one dispatch for it on the queue, with its tags
-  crl [visit-is-dispatched] : { visit(VISIT, VisitState.open) SOUP } =>
-    { visit(VISIT, VisitState.open) dispatch(VISIT, queuedAfter(0)) SOUP }
-    if dispatchKind(stationOf(VISIT)) =/= WorkerKind.person /\ not dispatchExists(VISIT, SOUP) .
-  eq holds("dispatch:Q1", dispatch(VISIT, STATE) dispatch(VISIT, OTHER) SOUP) = false .
-  eq holds("dispatch:Q1", SOUP) = true [owise] .
+  *** @stmt Q1 @f4a198d4 an agent visit's dispatch carries kind:agent and its agent's tags, a service's its station
+  *** the dispatch itself is the one routing says an opening enqueues; a cluster agent offers every tag of an
+  *** agent visit's dispatch, and the service offers the tag of its station
+  ceq { visit(VISIT, VisitState.open) SOUP } =
+    { visit(VISIT, VisitState.open) visitDispatch(VISIT, DispatchStanding.queued) SOUP }
+    if dispatchedKind(stationOf(VISIT)) /\ not dispatchExists(VISIT, SOUP) .
+  op offersTagsOf : DispatchWorker Station -> Bool .
+  eq offersTagsOf(DispatchWorker.service, STATION) = kindOf(STATION) == StationKind.service .
+  eq offersTagsOf(WORKER, STATION) = kindOf(STATION) == StationKind.agent [owise] .
 
-  *** @stmt Q2 @4b25d5d1 a visit of a human station is not dispatched
-  ceq holds("dispatch:Q2", dispatch(VISIT, STATE) SOUP) = false
-    if dispatchKind(stationOf(VISIT)) == WorkerKind.person .
-  eq holds("dispatch:Q2", SOUP) = true [owise] .
-
-  *** @stmt Q3 @93202806 a dispatch nobody claims within queue_wait makes the floor report the visit failed, unclaimed
-  crl [unclaimed-dispatch-fails-visit] : { dispatch(VISIT, queuedAfter(COUNT)) SOUP } =>
-    { dispatch(VISIT, queuedAfter(COUNT)) reportedUnclaimed(VISIT) reported(VISIT, VisitState.failed, SOUP) }
-    if briefAnswered(VISIT, SOUP) /\ not dispatchIsHeld(VISIT, SOUP) .
-  ceq holds("dispatch:Q3", reportedUnclaimed(VISIT) SOUP) = false
-    if not has(visit(VISIT, VisitState.failed), SOUP) .
-  eq holds("dispatch:Q3", SOUP) = true [owise] .
-
-  eq called(Line.desk) = "the desk line" .
-  eq called(Station.desk) = "the desk, a human station" .
   op workerCalled : DispatchWorker -> String .
   eq workerCalled(DispatchWorker.clusterAgent) = "the cluster agent" .
   eq workerCalled(DispatchWorker.otherClusterAgent) = "the other cluster agent" .
   eq workerCalled(DispatchWorker.service) = "the service" .
-  op dispatchDescribed : DispatchState -> String .
-  eq dispatchDescribed(queuedAfter(COUNT)) = "is on the queue after " + string(COUNT, 10) + " failed attempts" .
-  eq dispatchDescribed(DispatchState.acked) = "is acked" .
-  eq dispatchDescribed(DispatchState.dead) = "is dead" .
-  eq say(dispatch(VISIT, STATE)) = "The dispatch of " + visitCalled(VISIT) + " " + dispatchDescribed(STATE) + "." .
-  eq say(dispatchClaim(VISIT, WORKER)) =
-    "The dispatch of " + visitCalled(VISIT) + " is held by " + workerCalled(WORKER) + "." .
-  eq unsay(dispatchClaim(VISIT, WORKER), SOUP) =
-    "The dispatch of " + visitCalled(VISIT) + " is no longer held by " + workerCalled(WORKER) + "." .
-  eq say(reportedUnclaimed(VISIT)) = "The floor reports " + visitCalled(VISIT) + " failed, as unclaimed." .
-  eq act('visit-is-dispatched) = "The open visit's dispatch is put on the queue." .
-  eq act('unclaimed-dispatch-fails-visit) = "Nobody claims the dispatch within queue_wait." .
-  eq claim("dispatch:Q1") = "a visit has one dispatch on the queue, not two." .
-  eq claim("dispatch:Q2") = "a visit of a human station is not dispatched." .
-  eq claim("dispatch:Q3") = "a visit reported as unclaimed is failed." .
+  eq described(queuedAfter(COUNT)) = "is on the queue again after " + string(COUNT, 10) + " failed attempts" .
 endm

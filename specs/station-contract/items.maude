@@ -1,0 +1,143 @@
+*** How the bag fills a need: what it holds, the bind of a node, an optional need, and a need for a fresh item.
+*** @spec station-contract spec.md#The+bag
+mod STATION-CONTRACT-ITEMS is
+  including STATION-CONTRACT-DECLARING .
+  including PROMISE .
+
+  *** the task is an item a run is started with, and the note is the name one station needs the draft under
+  ops ItemName.task ItemName.note : -> ItemName [ctor] .
+  *** two stations of a service, for the examples and the start by hand: the checker requires a fresh draft, and
+  *** the publisher requires a note, which its node binds to the draft, and takes the task when the bag has it
+  ops Station.checker Station.publisher : -> Station [ctor] .
+
+  *** bookkeeping: a person acted at the visit, the start items of the run are older than that, and so is the item
+  *** the visit produced under the name
+  op freshFrom : Visit -> Fact [ctor] .
+  op staleStartItems : Run -> Fact [ctor] .
+  op staleProduce : Visit ItemName -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars KEY : SubjectKey .
+  vars OUTCOME : Outcome .
+  vars STATION : Station .
+  vars CALL OTHER : Visit .
+  vars ROUND : Nat .
+  vars STANDING : VisitState .
+  vars NAME : ItemName .
+  vars SOUP : Soup .
+
+  eq kindOf(Station.checker) = StationKind.service .
+  eq kindOf(Station.publisher) = StationKind.service .
+  eq needsItem(Station.checker, ItemName.draft) = true .
+  eq needsItem(Station.publisher, ItemName.note) = true .
+  eq freshFrom(CALL) freshFrom(CALL) = freshFrom(CALL) .
+  eq staleStartItems(RUN) staleStartItems(RUN) = staleStartItems(RUN) .
+
+  op visitReported : Visit Soup -> Bool .
+  eq visitReported(CALL, visit(CALL, STANDING) SOUP) = leftByReport(STANDING) .
+  eq visitReported(CALL, SOUP) = false [owise] .
+
+  *** @stmt V1 @8eb3f8d3 what the bag holds comes from the start items and from what reported visits produced
+  ceq holds("station-contract:V1", producedItem(CALL, NAME) SOUP) = false if not visitReported(CALL, SOUP) .
+  eq holds("station-contract:V1", SOUP) = true [owise] .
+
+  *** the iteration of the visit whose item the bag holds under the name, 0 for a start item
+  op bagItemRound : Run ItemName Soup -> Nat .
+  eq bagItemRound(RUN, NAME, producedItem(stationRun(RUN, STATION, ROUND), NAME) SOUP) =
+    max(ROUND, bagItemRound(RUN, NAME, SOUP)) .
+  eq bagItemRound(RUN, NAME, SOUP) = 0 [owise] .
+
+  *** @stmt B1 @b86d0756 the bag starts as the start items, and a later produced item replaces an earlier one
+  eq scenario("station-contract:B1") = bagHas(Run.one, ItemName.task, startItem(Run.one, ItemName.task)) and
+    bagItemRound(Run.one, ItemName.draft, producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+      producedItem(stationRun(Run.one, Station.first, 2), ItemName.draft)) == 2 .
+
+  *** @stmt B2 @cfa66c44 no item ever leaves the bag
+  op bagged : Run ItemName -> Prop [ctor] .
+  eq { SOUP } |= bagged(RUN, NAME) = bagHas(RUN, NAME, SOUP) .
+  eq promise("station-contract:B2") = [] (bagged(Run.one, ItemName.draft) -> [] bagged(Run.one, ItemName.draft)) .
+
+  *** what a person acting at the visit does to the bag: every item the run holds from before is no longer fresh
+  op personActsAt : Visit Soup -> Soup .
+  ceq personActsAt(CALL, producedItem(OTHER, NAME) SOUP) =
+    producedItem(OTHER, NAME) staleProduce(OTHER, NAME) personActsAt(CALL, SOUP)
+    if runOf(OTHER) == runOf(CALL) /\ OTHER =/= CALL /\ not has(staleProduce(OTHER, NAME), SOUP) .
+  eq personActsAt(CALL, SOUP) = freshFrom(CALL) staleStartItems(runOf(CALL)) SOUP [owise] .
+  ceq { openedByHand(CALL) SOUP } = { personActsAt(CALL, openedByHand(CALL) SOUP) }
+    if not has(freshFrom(CALL), SOUP) .
+  ceq { visit(CALL, STANDING) SOUP } = { personActsAt(CALL, visit(CALL, STANDING) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.human /\ leftByReport(STANDING) /\ not has(freshFrom(CALL), SOUP) .
+
+  *** the bag of the run holds a fresh item under the name
+  op freshIn : Run ItemName Soup -> Bool .
+  ceq freshIn(RUN, NAME, startItem(RUN, NAME) SOUP) = true if not has(staleStartItems(RUN), SOUP) .
+  ceq freshIn(RUN, NAME, producedItem(CALL, NAME) SOUP) = true
+    if runOf(CALL) == RUN /\ not has(staleProduce(CALL, NAME), SOUP) .
+  eq freshIn(RUN, NAME, SOUP) = false [owise] .
+
+  *** the need of the station under that name asks for a fresh item, and the need is optional
+  ops freshNeed optionalNeed : Station ItemName -> Bool .
+  eq freshNeed(Station.checker, ItemName.draft) = true .
+  eq freshNeed(STATION, NAME) = false [owise] .
+  eq optionalNeed(Station.publisher, ItemName.task) = true .
+  eq optionalNeed(STATION, NAME) = false [owise] .
+  op requiresFresh : Station -> Bool .
+  eq requiresFresh(STATION) = needsItem(STATION, ItemName.draft) and freshNeed(STATION, ItemName.draft) .
+
+  *** a draft from before a person acted, as the reviewer's report leaves the bag
+  op agedDraft : -> Soup .
+  eq agedDraft = personActsAt(stationRun(Run.one, Station.reviewer, 1),
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)) .
+
+  *** @stmt B3 @303d13a4 a need is filled by the item under its name, however long ago that item was produced
+  eq scenario("station-contract:B3") = not lacksNeed(Run.one, Station.second, agedDraft) .
+
+  *** @stmt B7 @4318018d the bind of a node fills a need from the item the bag holds under another name
+  op nodeBind : Station ItemName -> ItemName .
+  eq nodeBind(Station.publisher, ItemName.note) = ItemName.draft .
+  eq nodeBind(STATION, NAME) = NAME [owise] .
+  ceq lacksNeed(RUN, STATION, SOUP) = true
+    if needsItem(STATION, ItemName.note) /\ not bagHas(RUN, nodeBind(STATION, ItemName.note), SOUP) .
+  eq scenario("station-contract:B7") = lacksNeed(Run.one, Station.publisher, none) and
+    not lacksNeed(Run.one, Station.publisher, producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)) .
+
+  *** @stmt B6 @0c72e000 a need marked optional is left empty when the bag has no such item
+  eq scenario("station-contract:B6") = optionalNeed(Station.publisher, ItemName.task) and
+    has(visit(stationRun(Run.one, Station.publisher, 1), VisitState.open), visitOpens(Run.one, Station.publisher,
+      run(Run.one, Line.sample, RunState.open) producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft))) .
+
+  *** @stmt B4 @02df72e6 a fresh need is filled only by an item produced since a person last acted on the run
+  ceq lacksNeed(RUN, STATION, SOUP) = true if requiresFresh(STATION) /\ not freshIn(RUN, ItemName.draft, SOUP) .
+  eq scenario("station-contract:B4") =
+    freshIn(Run.one, ItemName.draft, producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)) and
+    freshIn(Run.one, ItemName.task, startItem(Run.one, ItemName.task)) and
+    lacksNeed(Run.one, Station.checker, agedDraft) and
+    not lacksNeed(Run.one, Station.checker,
+      agedDraft producedItem(stationRun(Run.one, Station.first, 2), ItemName.draft)) and
+    freshIn(Run.one, ItemName.draft, personActsAt(stationRun(Run.one, Station.reviewer, 1),
+      producedItem(stationRun(Run.one, Station.reviewer, 1), ItemName.draft))) .
+
+  *** @stmt B5 @f28e8d16 a visit started by hand opens with nothing fresh, so a required fresh need refuses it
+  crl [contract-person-starts-checker-by-hand] :
+    { reopenLeft(RUN) run(RUN, LINE, settled(OUTCOME)) runAbout(RUN, KEY) SOUP } =>
+    { handOpens(RUN, Station.checker,
+        personActsAt(stationRun(RUN, Station.checker, nextRound(RUN, Station.checker, SOUP)),
+          run(RUN, LINE, RunState.open) runAbout(RUN, KEY) cancelOpen(RUN, SOUP))) }
+    if not openOnIn(KEY, repoOfRun(RUN, SOUP), SOUP) .
+  ceq holds("station-contract:B5", openedByHand(CALL) SOUP) = false if requiresFresh(stationOf(CALL)) .
+  eq holds("station-contract:B5", SOUP) = true [owise] .
+
+  eq called(Station.checker) = "the checker" .
+  eq called(Station.publisher) = "the publisher" .
+  eq called(ItemName.task) = "the task" .
+  eq called(ItemName.note) = "the note" .
+  eq say(freshFrom(CALL)) = "" .
+  eq say(staleStartItems(RUN)) = "" .
+  eq say(staleProduce(CALL, NAME)) =
+    "What " + visitCalled(CALL) + " produced as " + called(NAME) + " is no longer fresh." .
+  eq act('contract-person-starts-checker-by-hand) = "A person starts the checker of the settled run by hand." .
+  eq claim("station-contract:V1") = "every produced item of the bag comes from a visit that reported." .
+  eq claim("station-contract:B2") = "no item ever leaves the bag." .
+  eq claim("station-contract:B5") = "no visit started by hand opens on a required need for a fresh item." .
+endm

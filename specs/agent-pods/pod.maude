@@ -1,0 +1,29 @@
+*** The brief of an agent visit and its pod: what the brief holds, when a launch is undone, whose code runs.
+*** @spec agent-pods spec.md#The+brief,The+pod
+mod AGENT-PODS-POD is
+  including DISPATCH .
+  including FLOOR-RECORDS .
+
+  vars VISIT : Visit .
+  vars SOUP : Soup .
+
+  *** @stmt B1 @2e1ff929 the brief answers the run, line and node, each need, and the resolved settings
+  *** @stmt B2 @699f66b3 with no git credential provider the brief of a visit that would write is refused
+  *** @stmt P2 @cfb1b06b the settings route serves a caller who presents no credential
+  op agentPodsBriefSaid : -> Sayings .
+  eq agentPodsBriefSaid =
+    answers("agent-pods:B1", "GET /station-runs/{id}/brief", "holds",
+      "the run, the line and the node, each need with its kind, path and access, the resolved settings") ;;
+    answers("agent-pods:B2", "GET /station-runs/{id}/brief",
+      "answer for a visit that would write, on a floor with no git credential provider", "refused") ;;
+    answersTo("agent-pods:P2", "nobody", "GET /skills/settings.json", "access", "open") .
+
+  *** @stmt B3 @bec65eab a worker asks for the brief again after a launch, and deletes what it made when it is refused
+  crl [pod-launch-undone-on-refused-brief] : { agentResource(VISIT) SOUP } => { SOUP }
+    if not briefAnswered(VISIT, SOUP) .
+
+  *** @skip @9862ba33 what runs inside a pod, and a watch nobody opens, are outside what the model walks
+
+  eq act('pod-launch-undone-on-refused-brief) =
+    "The worker asks for the brief again, is refused, and deletes the Agent it made." .
+endm

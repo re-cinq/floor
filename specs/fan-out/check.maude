@@ -1,0 +1,31 @@
+*** What the check of the fan-out spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load branches.maude
+load branches.words.maude
+load join.maude
+load line-rules.maude
+load spec.maude
+
+mod FAN-OUT-CHECK is
+  including FAN-OUT .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "fan-out" .
+  *** the walk of the sample line, which the rules of runs need
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) .
+  *** a run of the fanned line with the visit of its source open
+  eq start("fanned") = run(Run.two, Line.fanned, RunState.open)
+    visit(stationRun(Run.two, Station.fanSource, 1), VisitState.open) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; fanOutSaid(SOUP) .
+endm

@@ -1,0 +1,63 @@
+*** What the check of the definitions spec runs: the kernel, the shared words, the specs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/walking.maude
+load ../runs/walking.statements.maude
+load ../runs/walking.words.maude
+load ../runs/visits.maude
+load ../runs/settling.maude
+load ../runs/starting.maude
+load ../runs/reopening.maude
+load ../runs/spec.maude
+load ../station-contract/declaring.maude
+load ../station-contract/opening.maude
+load versions.maude
+load writing.maude
+load writing.words.maude
+load visits.maude
+load visits.words.maude
+load deleting.maude
+load spec.maude
+
+mod DEFINITIONS-CHECK is
+  including DEFINITIONS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "definitions" .
+  *** the whole walk of a run with no repo, while the writer's definition holds a variant for the shop repo
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) stationLatest(Station.first, 1)
+    stationLatest(Station.second, 1) definitionLatest(AgentDefinition.writer, 1)
+    definitionVariant(AgentDefinition.writer, FloorRepo.shop) .
+  *** a run of the shop repo with its first visit open, a new version and a variant still to be put
+  eq start("shop") = run(Run.one, Line.sample, RunState.open) runRepo(Run.one, FloorRepo.shop)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    visitDefinition(stationRun(Run.one, Station.first, 1), 1)
+    visitSettings(stationRun(Run.one, Station.first, 1), DefinitionSettings.own)
+    stationLatest(Station.first, 1) stationLatest(Station.second, 1) definitionLatest(AgentDefinition.writer, 1)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.newContent)
+    variantPutAsked(AgentDefinition.writer, FloorRepo.shop) .
+  *** a start on a line whose agent definition nobody created
+  eq start("no definition") = idleRun(Run.one) definitionMissing(AgentDefinition.writer) .
+  *** a settled run, and the deletes and puts that change no version
+  eq start("deleting") = run(Run.one, Line.sample, settled(Outcome.failed))
+    visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
+    visitDefinition(stationRun(Run.one, Station.first, 1), 1) visitResolved(stationRun(Run.one, Station.first, 1), 1)
+    visitSettings(stationRun(Run.one, Station.first, 1), DefinitionSettings.own)
+    stationLatest(Station.first, 1) definitionLatest(AgentDefinition.writer, 1)
+    definitionLatest(AgentDefinition.spare, 1) stationDeleteAsked(Station.first)
+    definitionDeleteAsked(AgentDefinition.writer) definitionDeleteAsked(AgentDefinition.spare)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.sameContent) descriptionPutAsked(Station.first) .
+  *** the bodies posted as an agent definition
+  eq start("bodies") = definitionPosted(DefinitionBody.full) definitionPosted(DefinitionBody.noPrompt)
+    definitionPosted(DefinitionBody.noImage) definitionPosted(DefinitionBody.noTimeout)
+    definitionPosted(DefinitionBody.badQuantity) definitionPosted(DefinitionBody.unknownConfigKey)
+    definitionPosted(DefinitionBody.unknownKey) .
+  eq start("servers and secrets") = definitionPosted(DefinitionBody.stdioNoCommand)
+    definitionPosted(DefinitionBody.serverNoUrl) definitionPosted(DefinitionBody.twoAuthorizations)
+    definitionPosted(DefinitionBody.stdioVisitToken) definitionPosted(DefinitionBody.secretExtraField)
+    definitionPosted(DefinitionBody.secretNameTwice) definitionPosted(DefinitionBody.secretBadName) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) ;; definitionsVersionsSaid(SOUP) ;;
+    definitionsWritingSaid ;; definitionsDeletingSaid .
+endm

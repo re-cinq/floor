@@ -8,6 +8,8 @@ fmod FLOOR-STARTING is
   *** FloorRepo is the repository a run works in: a spec declares the repos it speaks of; a run that has none
   *** has the null repo, which is a repo of its own
   op FloorRepo.none : -> FloorRepo [ctor] .
+  *** one repository that several specs walk
+  op FloorRepo.shop : -> FloorRepo [ctor] .
   *** LineVersion is one immutable version of an assembly line: the latest, or one a spec declares
   op LineVersion.latest : -> LineVersion [ctor] .
 
@@ -37,6 +39,7 @@ fmod FLOOR-STARTING is
 
   op called : FloorRepo -> String .
   eq called(FloorRepo.none) = "no repo" .
+  eq called(FloorRepo.shop) = "the shop repo" .
   eq called(REPO) = "a repo" [owise] .
   op called : LineVersion -> String .
   eq called(LineVersion.latest) = "the latest version" .

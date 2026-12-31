@@ -1,0 +1,133 @@
+*** The conversation an agent visit continues, where it is saved, and what the routes of a visit answer.
+*** @spec agent-pods spec.md#Conversations,What+the+visit
+mod AGENT-PODS-CONVERSATIONS is
+  including AGENT-PODS-SINK .
+
+  *** the conversation a visit is given: a new one, or the one an earlier visit saved
+  sort ConversationSource .
+  op ConversationSource.new : -> ConversationSource [ctor] .
+  op restoredFrom : Visit -> ConversationSource [ctor] .
+  *** the station sets conversation: continue, and the station sets a conversation_key
+  op conversationContinues : Station -> Fact [ctor] .
+  op conversationKeyed : Station -> Fact [ctor] .
+  *** the value the bag of a run holds under the name the conversation_key gives
+  op conversationKeyValue : Run Nat -> Fact [ctor] .
+  *** the conversation the brief of a visit names
+  op conversationOf : Visit ConversationSource -> Fact [ctor] .
+
+  vars RUN OTHER : Run .
+  vars STATION : Station .
+  vars ROUND LATER NEXT VALUE : Nat .
+  vars VISIT EARLIER : Visit .
+  vars SOURCE : ConversationSource .
+  vars SOUP : Soup .
+
+  op conversationDecided : Visit Soup -> Bool .
+  eq conversationDecided(VISIT, conversationOf(VISIT, SOURCE) SOUP) = true .
+  eq conversationDecided(VISIT, SOUP) = false [owise] .
+
+  *** the open visit of an agent station that continues, whose conversation is not decided yet
+  op conversationAsked : Visit Soup -> Bool .
+  eq conversationAsked(VISIT, SOUP) = kindOf(stationOf(VISIT)) == StationKind.agent and
+    has(conversationContinues(stationOf(VISIT)), SOUP) and not conversationDecided(VISIT, SOUP) .
+
+  *** a visit of the same node in the same run, after the earlier one and before the visit, succeeded too
+  op conversationOutdone : Visit Visit Soup -> Bool .
+  ceq conversationOutdone(stationRun(RUN, STATION, ROUND), stationRun(RUN, STATION, NEXT),
+      visit(stationRun(RUN, STATION, LATER), VisitState.succeeded) SOUP) = true if LATER > ROUND /\ LATER < NEXT .
+  eq conversationOutdone(EARLIER, VISIT, SOUP) = false [owise] .
+
+  *** the bags of the two runs hold the same value under the key
+  op conversationSameValue : Run Run Soup -> Bool .
+  eq conversationSameValue(RUN, RUN, conversationKeyValue(RUN, VALUE) SOUP) = true .
+  eq conversationSameValue(RUN, OTHER,
+    conversationKeyValue(RUN, VALUE) conversationKeyValue(OTHER, VALUE) SOUP) = true .
+  eq conversationSameValue(RUN, OTHER, SOUP) = false [owise] .
+
+  *** the earlier visit is one the visit may continue: a visit of the same node, in the same run when the station
+  *** sets no key, and with a key in a run on the same repository whose bag holds the same value
+  op conversationFits : Visit Visit Soup -> Bool .
+  eq conversationFits(VISIT, EARLIER, SOUP) = stationOf(VISIT) == stationOf(EARLIER) and
+    (if has(conversationKeyed(stationOf(VISIT)), SOUP)
+     then repoOfRun(runOf(VISIT), SOUP) == repoOfRun(runOf(EARLIER), SOUP) and
+       conversationSameValue(runOf(VISIT), runOf(EARLIER), SOUP)
+     else runOf(VISIT) == runOf(EARLIER) and not conversationOutdone(EARLIER, VISIT, SOUP) fi) .
+
+  *** some successful visit is one the visit may continue
+  op conversationWaiting : Visit Soup -> Bool .
+  ceq conversationWaiting(VISIT, visit(EARLIER, VisitState.succeeded) SOUP) = true
+    if conversationFits(VISIT, EARLIER, visit(EARLIER, VisitState.succeeded) SOUP) .
+  eq conversationWaiting(VISIT, SOUP) = false [owise] .
+
+  *** @stmt C1 @6b5437c3 with no key, the conversation of the last successful visit of the node in the run is resumed
+  crl [conversation-continues-in-run] : { visit(VISIT, VisitState.open) visit(EARLIER, VisitState.succeeded) SOUP } =>
+    { visit(VISIT, VisitState.open) visit(EARLIER, VisitState.succeeded) conversationOf(VISIT, restoredFrom(EARLIER))
+      SOUP }
+    if conversationAsked(VISIT, SOUP) /\ not has(conversationKeyed(stationOf(VISIT)), SOUP) /\
+       conversationFits(VISIT, EARLIER, SOUP) .
+  ceq holds("agent-pods:C1", conversationOf(VISIT, restoredFrom(EARLIER)) SOUP) = false
+    if not has(conversationKeyed(stationOf(VISIT)), SOUP) /\
+       not (has(visit(EARLIER, VisitState.succeeded), SOUP) and conversationFits(VISIT, EARLIER, SOUP)) .
+  eq holds("agent-pods:C1", SOUP) = true [owise] .
+
+  *** which of several such visits is the last one is not modelled: the worlds hold one
+  *** @stmt C2 @552a0c31 with a key, the conversation of a successful visit of the node with the same value is resumed
+  crl [conversation-continues-by-key] : { visit(VISIT, VisitState.open) visit(EARLIER, VisitState.succeeded) SOUP } =>
+    { visit(VISIT, VisitState.open) visit(EARLIER, VisitState.succeeded) conversationOf(VISIT, restoredFrom(EARLIER))
+      SOUP }
+    if conversationAsked(VISIT, SOUP) /\ has(conversationKeyed(stationOf(VISIT)), SOUP) /\
+       conversationFits(VISIT, EARLIER, SOUP) .
+  ceq holds("agent-pods:C2", conversationOf(VISIT, restoredFrom(EARLIER)) SOUP) = false
+    if has(conversationKeyed(stationOf(VISIT)), SOUP) /\
+       not (has(visit(EARLIER, VisitState.succeeded), SOUP) and conversationFits(VISIT, EARLIER, SOUP)) .
+  eq holds("agent-pods:C2", SOUP) = true [owise] .
+
+  *** @stmt C3 @4bc728e3 with no conversation to resume, the agent starts a new conversation
+  crl [conversation-starts-new] : { visit(VISIT, VisitState.open) SOUP } =>
+    { visit(VISIT, VisitState.open) conversationOf(VISIT, ConversationSource.new) SOUP }
+    if conversationAsked(VISIT, SOUP) /\ not conversationWaiting(VISIT, SOUP) .
+
+  *** @stmt C4 @0438e9e2 the brief names the earlier visit, not its archive
+  *** @stmt C6 @8fee63e2 the conversation route answers the archive that visit saved
+  *** @stmt R1 @938c90e6 the list of visits requires a run, and node, station, open and since narrow it
+  *** @stmt R2 @9d9c8781 each listed visit carries the cost its latest llm_call states, or null
+  *** @stmt R3 @3c68ae17 the records of a visit are read by kind, with an optional cursor
+  op agentPodsRoutesSaid : -> Sayings .
+  eq agentPodsRoutesSaid =
+    answers("agent-pods:C4", "GET /station-runs/{id}/brief", "conversation to continue",
+      "the id of the earlier visit") ;;
+    answers("agent-pods:C6", "GET /conversations/{visitId}", "returns", "the archive that visit saved") ;;
+    answers("agent-pods:R1", "GET /station-runs", "requires", "a run") ;;
+    answers("agent-pods:R1", "GET /station-runs", "narrowed by", "node, station, open and since") ;;
+    answers("agent-pods:R2", "GET /station-runs", "cost of a visit",
+      "what its latest llm_call record states") ;;
+    answers("agent-pods:R2", "GET /station-runs", "cost of a visit nothing was counted for", "null") ;;
+    answers("agent-pods:R3", "GET /station-runs/{id}/records", "requires",
+      "a filter by kind: log, turn, llm_call or fallback") ;;
+    answers("agent-pods:R3", "GET /station-runs/{id}/records", "takes", "an optional since cursor") .
+
+  *** @stmt C5 @c71aeb01 a visit's conversation is saved as a blob and noted on the visit, the first round too
+  crl [conversation-archive-saved] : { conversationOf(VISIT, SOURCE) SOUP } =>
+    { conversationOf(VISIT, SOURCE) recordOf(VISIT, RecordType.session) SOUP }
+    if sinkTakes(VISIT, SOUP) /\ not has(recordOf(VISIT, RecordType.session), SOUP) .
+  op agentPodsSaved : -> Sayings .
+  eq agentPodsSaved = answers("agent-pods:C5", "POST /conversations/{visitId}", "saves",
+    "the archive as a blob, noted on the visit") .
+
+  op conversationCalled : ConversationSource -> String .
+  eq conversationCalled(ConversationSource.new) = "a new conversation" .
+  eq conversationCalled(restoredFrom(EARLIER)) = "the conversation of " + visitCalled(EARLIER) .
+  eq say(conversationContinues(STATION)) = "" .
+  eq say(conversationKeyed(STATION)) = "" .
+  eq say(conversationKeyValue(RUN, VALUE)) = "" .
+  eq say(conversationOf(VISIT, SOURCE)) =
+    "The brief of " + visitCalled(VISIT) + " names " + conversationCalled(SOURCE) + "." .
+  eq act('conversation-continues-in-run) = "The visit continues the node's last successful visit of its run." .
+  eq act('conversation-continues-by-key) = "The visit continues a successful visit with the same key value." .
+  eq act('conversation-starts-new) = "No conversation is there to resume, so the visit starts a new one." .
+  eq act('conversation-archive-saved) = "The pod saves the archive of its conversation." .
+  eq claim("agent-pods:C1") =
+    "without a key a visit continues only the last successful visit of its node in its run." .
+  eq claim("agent-pods:C2") =
+    "with a key a visit continues only a successful visit of its node, same repository, same value." .
+endm

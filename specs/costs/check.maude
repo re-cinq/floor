@@ -1,4 +1,4 @@
-*** What the check of the costs spec runs: the kernel, the shared words, the specs, where a search starts.
+*** What the check of the costs spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
 load ../runs/walking.maude
@@ -10,6 +10,7 @@ load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
 load collecting.maude
+load missing.maude
 load journal.maude
 load spec.maude
 
@@ -20,10 +21,21 @@ mod COSTS-CHECK is
   vars SOUP : Soup .
 
   eq checked = "costs" .
-  eq start("two runs") = idleRun(Run.one) idleRun(Run.two) costCallLeft(stationRun(Run.one, Station.first, 1))
-    costCallLeft(stationRun(Run.two, Station.first, 1)) .
-  eq start("one journal") = idleRun(Run.one) reopenLeft(Run.one) costCallLeft(stationRun(Run.one, Station.first, 1))
-    journalClaimLeft(stationRun(Run.one, Station.first, 1)) journalGiveUpLeft(stationRun(Run.one, Station.first, 1))
-    journalSessionLeft(stationRun(Run.one, Station.first, 1)) costReplayLeft(stationRun(Run.one, Station.second, 1)) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; costsSaid(SOUP) .
+  *** the whole walk of one run: the agent calls two models that say tokens, the definition may come to state
+  *** a price for one of them, and the service calls a model that says its price
+  eq start("prices") = idleRun(Run.one) costPriceLeft(CostModel.given)
+    costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.given, CallSays.tokens)
+    costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.side, CallSays.tokens)
+    costCallLeft(stationRun(Run.one, Station.second, 1), CostModel.given, CallSays.price)
+    costReplayLeft(stationRun(Run.one, Station.first, 1)) .
+  *** the first visit of a run with its dispatch on the queue, a malformed batch, a session record and a start
+  *** by hand still to come
+  eq start("journal") = run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.queued)
+    costBatchLeft(stationRun(Run.one, Station.first, 1)) journalSessionLeft(stationRun(Run.one, Station.first, 1))
+    reopenLeft(Run.one) .
+  *** a run from before the floor kept a journal
+  eq start("old run") = idleRun(Run.two) runBeforeJournal(Run.two) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; costsSaid(SOUP) ;; journalSaid(SOUP) .
 endm

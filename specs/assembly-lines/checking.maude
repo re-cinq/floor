@@ -1,0 +1,99 @@
+*** The check of a line when it is put: the rules a line must keep, and what the floor lets pass.
+*** @spec assembly-lines spec.md#The+check
+mod ASSEMBLY-LINES-CHECKING is
+  including ASSEMBLY-LINES-VERSIONS .
+
+  sort LineFlaw .
+
+  *** the rules a line can break
+  ops LineFlaw.entryNotANode LineFlaw.exitNotANode LineFlaw.failNotANode LineFlaw.edgeEndNotANode
+    LineFlaw.nodeIdTwice : -> LineFlaw [ctor] .
+  ops LineFlaw.failIsEntry LineFlaw.failIsExit LineFlaw.exitHasEdge LineFlaw.failHasEdge LineFlaw.nodeHasNoEdge :
+    -> LineFlaw [ctor] .
+  ops LineFlaw.unreachableNode LineFlaw.unknownStation LineFlaw.reportsWithoutStation : -> LineFlaw [ctor] .
+  ops LineFlaw.outcomeWithoutEdge LineFlaw.unguardedCycle LineFlaw.startArgUndeclared LineFlaw.twoSubjects :
+    -> LineFlaw [ctor] .
+  *** a content that breaks one rule, and one that breaks two
+  op flawedBy : LineFlaw -> LineBody [ctor] .
+  op flawedByBoth : LineFlaw LineFlaw -> LineBody [ctor] .
+  *** a content that would break the rule if its station were not pinned as name@hash
+  op pinnedPast : LineFlaw -> LineBody [ctor] .
+  *** a content with a key the floor does not know, and one whose edge is on an outcome its station does not list
+  ops LineBody.unknownKey LineBody.strangeOutcome : -> LineBody [ctor] .
+
+  *** bookkeeping: the last refusal of a put, with the number of problems it named
+  op lineRefusal : LineBody Nat -> Fact [ctor] .
+
+  vars SCOPE : LineScope .
+  vars BODY OTHER : LineBody .
+  vars FLAW ANOTHER : LineFlaw .
+  vars COUNT : Nat .
+  vars SOUP : Soup .
+
+  eq lineFlaws(flawedBy(FLAW)) = 1 .
+  eq lineFlaws(flawedByBoth(FLAW, ANOTHER)) = 2 .
+
+  *** the last refusal is remembered, and no other
+  op lineRefuses : LineBody Soup -> Soup .
+  eq lineRefuses(BODY, lineRefusal(OTHER, COUNT) SOUP) = lineRefusal(BODY, lineFlaws(BODY)) SOUP .
+  eq lineRefuses(BODY, SOUP) = lineRefusal(BODY, lineFlaws(BODY)) SOUP [owise] .
+
+  *** a content that breaks the rule is stored as a version
+  op lineKeepsFlaw : LineFlaw Soup -> Bool .
+  eq lineKeepsFlaw(FLAW, lineVersionStored(SCOPE, hashOf(flawedBy(FLAW))) SOUP) = true .
+  eq lineKeepsFlaw(FLAW, lineVersionStored(SCOPE, hashOf(flawedByBoth(FLAW, ANOTHER))) SOUP) = true .
+  eq lineKeepsFlaw(FLAW, lineVersionStored(SCOPE, hashOf(flawedByBoth(ANOTHER, FLAW))) SOUP) = true .
+  eq lineKeepsFlaw(FLAW, SOUP) = false [owise] .
+
+  *** the put of the content was refused
+  op lineWasRefused : LineBody Soup -> Bool .
+  eq lineWasRefused(BODY, lineRefusal(BODY, COUNT) SOUP) = true .
+  eq lineWasRefused(BODY, SOUP) = false [owise] .
+
+  *** @stmt C1 @9de2dfdf a line that breaks a rule is refused: nothing is stored, and 400 names every problem at once
+  crl [lines-flawed-line-is-refused] : { lineDraft(SCOPE, BODY) SOUP } =>
+    { lineDraft(SCOPE, BODY) lineRefuses(BODY, SOUP) }
+    if lineFlaws(BODY) > 0 /\ not lineWasRefused(BODY, SOUP) .
+  ceq holds("assembly-lines:C1", lineRefusal(BODY, COUNT) SOUP) = false if COUNT =/= lineFlaws(BODY) .
+  ceq holds("assembly-lines:C1", lineVersionStored(SCOPE, hashOf(BODY)) SOUP) = false if lineFlaws(BODY) > 0 .
+  eq holds("assembly-lines:C1", SOUP) = true [owise] .
+  op linesCheckingSaid : -> Sayings .
+  eq linesCheckingSaid =
+    answers("assembly-lines:C1", "POST /assembly-lines", "status when the line breaks a rule", "400") ;;
+    answers("assembly-lines:C1", "PUT /assembly-lines/{id}", "status when the line breaks a rule", "400") ;;
+    answers("assembly-lines:C1", "POST /assembly-lines", "problems named", "every one") ;;
+    answers("assembly-lines:C1", "PUT /assembly-lines/{id}", "problems named", "every one") .
+
+  *** @stmt C2 @d19bfe27 entry, exit, fail and both ends of an edge each name a node, and a node id is unique
+  eq holds("assembly-lines:C2", SOUP) = not (lineKeepsFlaw(LineFlaw.entryNotANode, SOUP) or
+    lineKeepsFlaw(LineFlaw.exitNotANode, SOUP) or lineKeepsFlaw(LineFlaw.failNotANode, SOUP) or
+    lineKeepsFlaw(LineFlaw.edgeEndNotANode, SOUP) or lineKeepsFlaw(LineFlaw.nodeIdTwice, SOUP)) .
+
+  *** @stmt C3 @a4c4b001 fail is neither entry nor exit, exit and fail have no outgoing edge, every other node has one
+  eq holds("assembly-lines:C3", SOUP) = not (lineKeepsFlaw(LineFlaw.failIsEntry, SOUP) or
+    lineKeepsFlaw(LineFlaw.failIsExit, SOUP) or lineKeepsFlaw(LineFlaw.exitHasEdge, SOUP) or
+    lineKeepsFlaw(LineFlaw.failHasEdge, SOUP) or lineKeepsFlaw(LineFlaw.nodeHasNoEdge, SOUP)) .
+
+  *** @stmt C4 @28d46eb1 every node is reachable from the entry or from a node that sets start
+  eq holds("assembly-lines:C4", SOUP) = not lineKeepsFlaw(LineFlaw.unreachableNode, SOUP) .
+
+  *** @stmt C5 @aa59d2df a node's station is one the floor holds, and a node with reports names a station
+  eq holds("assembly-lines:C5", SOUP) = not (lineKeepsFlaw(LineFlaw.unknownStation, SOUP) or
+    lineKeepsFlaw(LineFlaw.reportsWithoutStation, SOUP)) .
+
+  *** @stmt C6 @bd50d131 every outcome a station lists has an edge, unless the node has always or pins its station
+  eq holds("assembly-lines:C6", SOUP) = not lineKeepsFlaw(LineFlaw.outcomeWithoutEdge, SOUP) and
+    not lineWasRefused(pinnedPast(LineFlaw.outcomeWithoutEdge), SOUP) .
+
+  *** @stmt C7 @d3a8665a a cycle holds an edge with a limit, a human station or a pinned station
+  eq holds("assembly-lines:C7", SOUP) = not lineKeepsFlaw(LineFlaw.unguardedCycle, SOUP) and
+    not lineWasRefused(pinnedPast(LineFlaw.unguardedCycle), SOUP) .
+
+  *** @stmt C8 @acd4b4da every key of start.args is a declared argument, and at most one argument is the subject
+  eq holds("assembly-lines:C8", SOUP) = not (lineKeepsFlaw(LineFlaw.startArgUndeclared, SOUP) or
+    lineKeepsFlaw(LineFlaw.twoSubjects, SOUP)) .
+
+  *** @stmt C9 @c1f3a8c2 the floor drops a key it does not know, and does not check an edge's on against the outcomes
+  eq holds("assembly-lines:C9", SOUP) = not (lineWasRefused(LineBody.unknownKey, SOUP) or
+    lineWasRefused(LineBody.strangeOutcome, SOUP)) .
+endm

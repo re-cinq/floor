@@ -1,0 +1,112 @@
+*** A repository's own version of an assembly line: how it is put and read, and which version a start then runs.
+*** @spec assembly-lines spec.md#A+repository
+mod ASSEMBLY-LINES-REPOSITORIES is
+  including ASSEMBLY-LINES-VERSIONS .
+
+  *** bookkeeping: a put of a repository's own version was refused
+  op lineOwnPutRefused : FloorRepo -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars SCOPE : LineScope .
+  vars STATEMENT PROPERTY VALUE : String .
+  vars BODY : LineBody .
+  vars VERSION : LineVersion .
+  vars REPO : FloorRepo .
+  vars ASK : LineStartAsk .
+  vars SOUP : Soup .
+
+  *** what the model checker sees of a state: a scope that can be used, a run that a start of the line began,
+  *** and the newest floor-wide version declaring a start event
+  op lineIsUsable : LineScope -> Prop [ctor] .
+  eq { SOUP } |= lineIsUsable(SCOPE) = lineUsable(SCOPE, SOUP) .
+  op lineBegun : Run -> Prop [ctor] .
+  eq { SOUP } |= lineBegun(RUN) = lineHasBegun(RUN, SOUP) .
+  op lineHasBegun : Run Soup -> Bool .
+  eq lineHasBegun(RUN, lineRunBegan(RUN, ASK) SOUP) = true .
+  eq lineHasBegun(RUN, SOUP) = false [owise] .
+  op Prop.lineListensToEvents : -> Prop [ctor] .
+  eq { SOUP } |= Prop.lineListensToEvents = lineStartsOnEvent(SOUP) .
+
+  *** @stmt R1 @34c5a95c PUT of a repository's own version stores it for that repository alone
+  crl [lines-own-version-is-put] : { lineDraft(ownOf(REPO), BODY) SOUP } =>
+    { lineDraft(ownOf(REPO), BODY) linePut(ownOf(REPO), BODY, SOUP) }
+    if lineFlaws(BODY) == 0 /\ lineUsable(LineScope.floorWide, SOUP) /\ not has(lineArchived(ownOf(REPO)), SOUP) /\
+       not has(lineVersionStored(ownOf(REPO), hashOf(BODY)), SOUP) .
+  eq scenario("assembly-lines:R1") =
+    linePut(ownOf(FloorRepo.widgets), LineBody.forWidgets, linePut(LineScope.floorWide, LineBody.first, none)) ==
+    linePut(LineScope.floorWide, LineBody.first, none)
+    lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets))
+    lineLatest(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets)) .
+
+  *** @stmt R2 @d89a5a4b it is refused with 409 with no floor-wide version that is not archived, and with 400
+  crl [lines-own-version-is-refused] : { lineDraft(ownOf(REPO), BODY) SOUP } =>
+    { lineDraft(ownOf(REPO), BODY) lineOwnPutRefused(REPO) SOUP }
+    if not lineUsable(LineScope.floorWide, SOUP) /\ not has(lineOwnPutRefused(REPO), SOUP) .
+  eq promise("assembly-lines:R2") =
+    [] ((~ lineIsUsable(LineScope.floorWide) /\
+         ~ there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets)))) ->
+        O ~ there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets)))) .
+  op linesOwnPutSaid : -> Sayings .
+  eq linesOwnPutSaid =
+    answers("assembly-lines:R2", "PUT /assembly-lines/{id}/repos/{repo}",
+      "status when the line has no floor-wide version that is not archived", "409") ;;
+    answers("assembly-lines:R2", "PUT /assembly-lines/{id}/repos/{repo}",
+      "status when the body is not a valid line", "400") ;;
+    answers("assembly-lines:R2", "PUT /assembly-lines/{id}/repos/{repo}",
+      "status when the name of the repository holds an @", "400") .
+
+  *** @stmt R4 @b74ed5d6 a start with no lineHash runs the repository's own version when it has one not archived
+  ceq lineStartVersion(startFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
+    if not has(lineArchived(ownOf(REPO)), SOUP) .
+  ceq lineStartVersion(eventFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
+    if not has(lineArchived(ownOf(REPO)), SOUP) .
+  eq promise("assembly-lines:R4") =
+    [] ((lineIsUsable(ownOf(FloorRepo.widgets)) /\ ~ lineBegun(Run.one)) ->
+        O (there(lineRunBegan(Run.one, startFor(FloorRepo.widgets))) ->
+           there(runVersion(Run.one, hashOf(LineBody.forWidgets))))) /\
+    [] ((~ lineIsUsable(ownOf(FloorRepo.widgets)) /\ ~ lineBegun(Run.one)) ->
+        O (there(lineRunBegan(Run.one, startFor(FloorRepo.widgets))) ->
+           ~ there(runVersion(Run.one, hashOf(LineBody.forWidgets))))) /\
+    [] ~ (there(lineRunBegan(Run.one, startFor(FloorRepo.gadgets))) /\
+          there(runVersion(Run.one, hashOf(LineBody.forWidgets)))) .
+
+  *** @stmt R5 @e5b218f9 what starts a line is read from the floor-wide line alone, never from a repository's version
+  op lineDeclaresStart : LineBody -> Bool .
+  eq lineDeclaresStart(LineBody.second) = false .
+  eq lineDeclaresStart(BODY) = true [owise] .
+  op lineStartsOnEvent : Soup -> Bool .
+  eq lineStartsOnEvent(lineLatest(LineScope.floorWide, hashOf(BODY)) SOUP) = lineDeclaresStart(BODY) .
+  eq lineStartsOnEvent(SOUP) = false [owise] .
+  eq lineStartKnown(eventFor(REPO), SOUP) = lineStartsOnEvent(SOUP) .
+  eq promise("assembly-lines:R5") =
+    [] ((~ Prop.lineListensToEvents /\ ~ there(lineRunBegan(Run.one, eventFor(FloorRepo.widgets)))) ->
+        O ~ there(lineRunBegan(Run.one, eventFor(FloorRepo.widgets)))) .
+
+  *** @stmt R6 @ea8adb07 a lineHash may name a version of the floor-wide line or of the repository's own
+  eq lineStartKnown(pinnedFor(REPO, VERSION), SOUP) = lineHeld(LineScope.floorWide, SOUP) and
+    (has(lineVersionStored(LineScope.floorWide, VERSION), SOUP) or
+     has(lineVersionStored(ownOf(REPO), VERSION), SOUP)) .
+  eq holds("assembly-lines:R6", lineRunBegan(RUN, pinnedFor(REPO, VERSION)) SOUP) =
+    has(runVersion(RUN, VERSION), SOUP) and (has(lineVersionStored(LineScope.floorWide, VERSION), SOUP) or
+      has(lineVersionStored(ownOf(REPO), VERSION), SOUP)) .
+  eq holds("assembly-lines:R6", SOUP) = true [owise] .
+
+  *** the routes of a repository's own version
+  op linesOwnRoutesSay : String String String -> Sayings .
+  eq linesOwnRoutesSay(STATEMENT, PROPERTY, VALUE) =
+    answers(STATEMENT, "PUT /assembly-lines/{id}/repos/{repo}", PROPERTY, VALUE) ;;
+    answers(STATEMENT, "GET /assembly-lines/{id}/repos/{repo}", PROPERTY, VALUE) ;;
+    answers(STATEMENT, "GET /assembly-lines/{id}/repos/{repo}/versions", PROPERTY, VALUE) ;;
+    answers(STATEMENT, "DELETE /assembly-lines/{id}/repos/{repo}", PROPERTY, VALUE) .
+
+  *** @stmt R3 @c8cc6ae7 the routes read the repository's name with its case folded
+  *** @stmt R7 @cd28104a GET answers the repository's latest version, or 404 with none, and its versions newest first
+  op linesRepositoriesSaid : -> Sayings .
+  eq linesRepositoriesSaid = linesOwnPutSaid ;;
+    linesOwnRoutesSay("assembly-lines:R3", "case of the name of the repository", "folded") ;;
+    answers("assembly-lines:R7", "GET /assembly-lines/{id}/repos/{repo}/versions", "order", "newest first") ;;
+    answers("assembly-lines:R7", "GET /assembly-lines/{id}/repos/{repo}", "answers",
+      "the latest version of the repository") ;;
+    answers("assembly-lines:R7", "GET /assembly-lines/{id}/repos/{repo}",
+      "status when the repository has no version of its own", "404") .
+endm

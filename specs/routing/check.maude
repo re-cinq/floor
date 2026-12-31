@@ -17,9 +17,19 @@ mod ROUTING-CHECK is
   including ROUTING .
   including STORY .
 
-  vars SOUP : Soup .
+  vars WORLD : Soup .
 
   eq checked = "routing" .
+  *** a run from its start on the sample line, with a reopening still to come
   eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) routingExtraLeft .
-  eq said(SOUP) = floorRunsSaid(SOUP) .
+  *** two runs of the approval line on one subject: one with no repo at its first station, and one in the shop
+  *** repo that waits for a person
+  eq start("approval") = routingExtraLeft
+    run(Run.one, Line.approval, RunState.open) runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    run(Run.two, Line.approval, RunState.open) runAbout(Run.two, SubjectKey.one) runRepo(Run.two, FloorRepo.shop)
+    visit(stationRun(Run.two, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.two, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.two, Station.reviewer, 1), VisitState.open) .
+  eq said(WORLD) = floorRunsSaid(WORLD) .
 endm

@@ -1,0 +1,36 @@
+*** The phrases a finding about a fan-out is told in.
+*** @spec fan-out spec.md#The+list,Branches
+mod FAN-OUT-BRANCHES-WORDS is
+  including FAN-OUT-BRANCHES .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND COUNT PLACE STRINGS OTHERS : Nat .
+  vars CALL : Visit .
+  vars TEXT : ListText .
+
+  eq called(Line.fanned) = "the fanned line" .
+  eq called(Station.fanSource) = "the source of the fan-out" .
+  eq called(Station.fanBody) = "the body of the fan-out" .
+  eq called(Station.fanJoin) = "the join" .
+  eq called(ItemName.sections) = "the sections" .
+  eq called(ItemName.item) = "the item" .
+  eq called(ItemName.summary) = "a summary" .
+  op fanoutListCalled : ListText -> String .
+  eq fanoutListCalled(listOf(STRINGS, OTHERS)) = "a JSON array of " + string(STRINGS, 10) + " strings and " +
+    string(OTHERS, 10) + " entries of another kind" .
+  eq fanoutListCalled(ListText.notAnArray) = "text that is no JSON array" .
+  eq say(fanoutList(RUN, TEXT)) = "The source of " + called(RUN) + " produced " + fanoutListCalled(TEXT) + "." .
+  eq say(fanoutRegion(RUN, STATION, ROUND, COUNT)) = "The fan-out starts " + string(COUNT, 10) +
+    " branches of visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) + "." .
+  eq say(fanoutItem(CALL, PLACE)) = "" .
+  eq say(fanoutRedelivered(CALL)) = "The start event of " + visitCalled(CALL) + " was delivered again." .
+  eq act('fan-out-source-lists-two-entries) = "The source reports success with a list of two strings and one number." .
+  eq act('fan-out-branch-start-is-redelivered) = "The start event of a branch is delivered again." .
+  eq claim("fan-out:L1") = "the body has a branch for each entry of the list and no other." .
+  eq claim("fan-out:L2") = "a fan-out runs over a list its source produced." .
+  eq claim("fan-out:L3") = "a fan-out has as many branches as its list has strings." .
+  eq claim("fan-out:B1") = "the entry of a branch fills the item need of the body." .
+  eq claim("fan-out:B2") = "every branch of a fan-out is started at once." .
+  eq claim("fan-out:B4") = "a branch has one visit." .
+endm

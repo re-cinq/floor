@@ -1,0 +1,33 @@
+*** The words the specs of Floor share about agent definitions: a definition, its latest version, its variants, and
+*** what a visit recorded of it. It names things and states nothing.
+fmod FLOOR-DEFINITIONS is
+  protecting FLOOR-STARTING .
+
+  *** AgentDefinition is what an agent station runs, known to the floor by its id: a spec declares the definitions
+  *** it speaks of
+  sort AgentDefinition .
+
+  *** the agent definition a station of the agent kind names, said by the spec that declares the station
+  op agentOf : Station -> AgentDefinition .
+  *** an agent definition the floor holds, and the number of its latest version
+  op definitionLatest : AgentDefinition Nat -> Fact [ctor] .
+  *** the variant an agent definition holds for one repository
+  op definitionVariant : AgentDefinition FloorRepo -> Fact [ctor] .
+  *** the version of its agent definition a visit recorded when it opened
+  op visitDefinition : Visit Nat -> Fact [ctor] .
+
+  vars DEFINITION : AgentDefinition .
+  vars REPO : FloorRepo .
+  vars CALL : Visit .
+  vars VERSION : Nat .
+
+  op called : AgentDefinition -> String .
+  eq called(DEFINITION) = "an agent definition" [owise] .
+
+  eq say(definitionLatest(DEFINITION, VERSION)) =
+    "The latest version of " + called(DEFINITION) + " is " + string(VERSION, 10) + "." .
+  eq say(definitionVariant(DEFINITION, REPO)) =
+    "There is a variant of " + called(DEFINITION) + " for " + called(REPO) + "." .
+  eq say(visitDefinition(CALL, VERSION)) =
+    "The " + visitCalled(CALL) + " recorded version " + string(VERSION, 10) + " of its agent definition." .
+endfm

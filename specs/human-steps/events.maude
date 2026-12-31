@@ -1,0 +1,86 @@
+*** Human steps, an event that answers: the entries of a node's reports, the event that finds no visit, an approval.
+*** @spec human-steps spec.md#An+event,An+approval
+mod HUMAN-STEPS-EVENTS is
+  including HUMAN-STEPS-WAITING .
+
+  sort HumanAnswer .
+  *** what the reports of a node say of an event: the outcome of the entry it matches, or that no entry matches
+  op humanOutcome : VisitState -> HumanAnswer [ctor] .
+  op HumanAnswer.none : -> HumanAnswer [ctor] .
+
+  *** bookkeeping: an event that will still arrive for a run, with what its payload says
+  op humanEventDue : HumanEvent HumanDecision -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATION : Station .
+  vars ROUND : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars EVENT : HumanEvent .
+  vars DECISION : HumanDecision .
+  vars SOUP : Soup .
+
+  *** the entries of the reports of each human node of the planning line: one event name each, with a `when` for
+  *** approved and a `when` for rejected
+  op humanReports : Line Station HumanEvent HumanDecision -> HumanAnswer .
+  eq humanReports(Line.planning, Station.reviewer, HumanEvent.productDecided, HumanDecision.approved) =
+    humanOutcome(VisitState.succeeded) .
+  eq humanReports(Line.planning, Station.reviewer, HumanEvent.productDecided, HumanDecision.rejected) =
+    humanOutcome(VisitState.failed) .
+  eq humanReports(Line.planning, Station.signoff, HumanEvent.commsDecided, HumanDecision.approved) =
+    humanOutcome(VisitState.succeeded) .
+  eq humanReports(Line.planning, Station.signoff, HumanEvent.commsDecided, HumanDecision.rejected) =
+    humanOutcome(VisitState.failed) .
+  eq humanReports(LINE, STATION, EVENT, DECISION) = HumanAnswer.none [owise] .
+
+  *** some entry of the node's reports has the event's name as its `on`
+  op humanListens : Line Station HumanEvent -> Bool .
+  eq humanListens(LINE, STATION, EVENT) =
+    humanReports(LINE, STATION, EVENT, HumanDecision.approved) =/= HumanAnswer.none or
+    humanReports(LINE, STATION, EVENT, HumanDecision.rejected) =/= HumanAnswer.none or
+    humanReports(LINE, STATION, EVENT, HumanDecision.unclear) =/= HumanAnswer.none .
+
+  *** a run of the planning line that waits at the sign-off, in a world that holds those facts besides
+  op humanAtSignoff : Soup -> Soup .
+  eq humanAtSignoff(SOUP) = run(Run.one, Line.planning, RunState.open)
+    visit(stationRun(Run.one, Station.signoff, 1), VisitState.open) SOUP .
+
+  *** @stmt R1 @e56a655d an event reports an entry's outcome only when its name is the on and its payload matches
+  op humanEventAnswers : Run HumanEvent HumanDecision Soup -> Soup .
+  ceq humanEventAnswers(RUN, EVENT, DECISION, visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) =
+      humanReportByEvent(stationRun(RUN, STATION, ROUND), EVENT, DECISION)
+      reported(stationRun(RUN, STATION, ROUND), STANDING,
+        visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP)
+    if humanOutcome(STANDING) := humanReports(lineOf(RUN, SOUP), STATION, EVENT, DECISION) .
+  rl [human-event-arrives] : { humanEventDue(EVENT, DECISION) run(RUN, LINE, RunState.open) SOUP } =>
+    { humanEventAnswers(RUN, EVENT, DECISION, run(RUN, LINE, RunState.open) SOUP) } .
+  ceq holds("human-steps:R1", humanReportByEvent(CALL, EVENT, DECISION) visit(CALL, STANDING) SOUP) = false
+    if humanReports(lineOf(runOf(CALL), SOUP), stationOf(CALL), EVENT, DECISION) =/= humanOutcome(STANDING) .
+  eq holds("human-steps:R1", SOUP) = true [owise] .
+
+  *** @stmt R2 @66bb071e a report from an event needs a visit open at the node, and with none nothing happens
+  eq humanEventAnswers(RUN, EVENT, DECISION, SOUP) = SOUP [owise] .
+  eq scenario("human-steps:R2") = humanEventAnswers(Run.one, HumanEvent.productDecided, HumanDecision.approved,
+    humanAtSignoff(visit(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded))) ==
+    humanAtSignoff(visit(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded)) .
+
+  *** @stmt R3 @0de17929 a node answers to the events of its own reports, not to those another node of the station names
+  ceq holds("human-steps:R3", humanReportByEvent(CALL, EVENT, DECISION) SOUP) = false
+    if not humanListens(lineOf(runOf(CALL), SOUP), stationOf(CALL), EVENT) .
+  eq holds("human-steps:R3", SOUP) = true [owise] .
+
+  *** @stmt X1 @09ee03cd in an approval the approved event leads to the exit and the rejected one to the fail node
+  eq scenario("human-steps:X1") =
+    settledAs(Run.one, Outcome.success,
+      humanEventAnswers(Run.one, HumanEvent.commsDecided, HumanDecision.approved, humanAtSignoff(none))) and
+    settledAs(Run.one, Outcome.failed,
+      humanEventAnswers(Run.one, HumanEvent.commsDecided, HumanDecision.rejected, humanAtSignoff(none))) .
+
+  eq say(humanEventDue(EVENT, DECISION)) = "" .
+  eq unsay(humanEventDue(EVENT, DECISION), SOUP) = "The event that arrived was " + humanEventCalled(EVENT) +
+    ", and its payload said " + humanDecisionCalled(DECISION) + "." .
+  eq act('human-event-arrives) = "An event arrives for the run." .
+  eq claim("human-steps:R1") = "a report an event wrote carries the outcome of the entry the event matches." .
+  eq claim("human-steps:R3") = "an event reports only on a visit of a node whose reports name it." .
+endm

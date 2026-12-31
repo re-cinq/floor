@@ -1,0 +1,27 @@
+*** A provider out of credit: the hold the floor puts on the agent dispatches still on the queue.
+*** @spec dispatch spec.md#A+provider
+mod DISPATCH-CREDIT is
+  including DISPATCH-WORKERS .
+
+  *** the floor holds the agent dispatches on the queue back, for five minutes from the last such failure
+  op creditHold : -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars SOUP : Soup .
+
+  eq creditHold creditHold = creditHold .
+
+  *** @stmt P1 @1c912a54 an agent visit that reports the provider out of credit holds the queued agent dispatches back
+  *** @stmt P2 @b8d3342b the hold leaves alone a dispatch already claimed, and the dispatch of a service station
+  crl [dispatch-agent-reports-out-of-credit] : { agentResource(VISIT) SOUP } =>
+    { agentResource(VISIT) creditHold reported(VISIT, VisitState.failed, SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  ceq claimHeldBack(VISIT, SOUP) = true if kindOf(stationOf(VISIT)) == StationKind.agent /\ has(creditHold, SOUP) .
+  rl [dispatch-credit-hold-ends] : { creditHold SOUP } => { SOUP } .
+
+  eq say(creditHold) = "The floor holds the agent dispatches on the queue back for five minutes." .
+  eq unsay(creditHold, SOUP) = "The five minutes of the hold are over." .
+  eq act('dispatch-agent-reports-out-of-credit) =
+    "The agent's visit reports failed, with an error that says the model provider is out of credit." .
+  eq act('dispatch-credit-hold-ends) = "Five minutes pass since the last such failure." .
+endm

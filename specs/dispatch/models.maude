@@ -1,0 +1,75 @@
+*** The model check before dispatch: an agent visit whose model no live cluster can run fails as it opens.
+*** @spec dispatch spec.md#The+model
+mod DISPATCH-MODELS is
+  including DISPATCH-WORKERS .
+  including FLOOR-PRESENCE .
+
+  sorts AgentModel CatalogAnswer .
+
+  *** the model an agent names, and the fallback it may name
+  ops AgentModel.named AgentModel.fallback : -> AgentModel [ctor] .
+  *** what the catalog of a cluster answers for a model: it lists it, it does not, or it cannot tell
+  ops CatalogAnswer.listed CatalogAnswer.notListed CatalogAnswer.unverified : -> CatalogAnswer [ctor] .
+  *** what the catalog of a live cluster that covers the dispatch's tags answers for a model of the agent
+  op catalogAnswer : Cluster AgentModel CatalogAnswer -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars CLUSTER : Cluster .
+  vars MODEL : AgentModel .
+  vars ANSWER : CatalogAnswer .
+  vars SOUP : Soup .
+
+  *** some cluster answers for the model, and no cluster answers anything but no
+  op everyClusterRefuses : AgentModel Soup -> Bool .
+  eq everyClusterRefuses(MODEL, catalogAnswer(CLUSTER, MODEL, CatalogAnswer.notListed) SOUP) =
+    noOtherAnswer(MODEL, SOUP) .
+  eq everyClusterRefuses(MODEL, SOUP) = false [owise] .
+  op noOtherAnswer : AgentModel Soup -> Bool .
+  eq noOtherAnswer(MODEL, catalogAnswer(CLUSTER, MODEL, ANSWER) SOUP) =
+    ANSWER == CatalogAnswer.notListed and noOtherAnswer(MODEL, SOUP) .
+  eq noOtherAnswer(MODEL, SOUP) = true [owise] .
+  op fallbackNamed : Soup -> Bool .
+  eq fallbackNamed(catalogAnswer(CLUSTER, AgentModel.fallback, ANSWER) SOUP) = true .
+  eq fallbackNamed(SOUP) = false [owise] .
+  *** no cluster can run the agent: not on the model it names, and not on its fallback when it names one
+  op modelRefused : Soup -> Bool .
+  eq modelRefused(SOUP) = everyClusterRefuses(AgentModel.named, SOUP) and
+    (not fallbackNamed(SOUP) or everyClusterRefuses(AgentModel.fallback, SOUP)) .
+
+  *** @stmt M1 @963c2c84 an agent visit whose model every such cluster refuses fails at once, and no Agent is created
+  ceq visitOpened(VISIT, SOUP) = reported(VISIT, VisitState.failed, visit(VISIT, VisitState.open) SOUP)
+    if kindOf(stationOf(VISIT)) == StationKind.agent /\ modelRefused(SOUP) .
+  ceq holds("dispatch:M1", visit(VISIT, VisitState.open) SOUP) = false
+    if kindOf(stationOf(VISIT)) == StationKind.agent /\ modelRefused(SOUP) .
+  ceq holds("dispatch:M1", agentResource(VISIT) SOUP) = false if modelRefused(SOUP) .
+  eq holds("dispatch:M1", SOUP) = true [owise] .
+
+  *** @stmt M2 @71ecf64f a model some cluster lists or cannot verify is dispatched as before, and so with no catalog
+  ceq holds("dispatch:M2", visit(VISIT, VisitState.open) SOUP) = false
+    if kindOf(stationOf(VISIT)) == StationKind.agent /\ not modelRefused(SOUP) /\ not dispatchExists(VISIT, SOUP) .
+  eq holds("dispatch:M2", SOUP) = true [owise] .
+  eq scenario("dispatch:M2") = not modelRefused(none) and
+    not modelRefused(catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+      catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.unverified)) and
+    not modelRefused(catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+      catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.listed)) .
+
+  *** @stmt M3 @6afb111c an agent with a fallback model is refused only when every such cluster refuses the fallback too
+  eq scenario("dispatch:M3") =
+    not modelRefused(catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+      catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.listed)) and
+    modelRefused(catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+      catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.notListed)) .
+
+  op modelCalled : AgentModel -> String .
+  eq modelCalled(AgentModel.named) = "the model the agent names" .
+  eq modelCalled(AgentModel.fallback) = "the agent's fallback model" .
+  op catalogDescribed : CatalogAnswer -> String .
+  eq catalogDescribed(CatalogAnswer.listed) = "lists" .
+  eq catalogDescribed(CatalogAnswer.notListed) = "does not list" .
+  eq catalogDescribed(CatalogAnswer.unverified) = "cannot verify" .
+  eq say(catalogAnswer(CLUSTER, MODEL, ANSWER)) =
+    "The catalog of " + called(CLUSTER) + " " + catalogDescribed(ANSWER) + " " + modelCalled(MODEL) + "." .
+  eq claim("dispatch:M2") = "an open agent visit whose model is not refused has its dispatch." .
+  eq claim("dispatch:M1") = "no agent visit stands open, and no Agent exists, when no cluster can run the model." .
+endm

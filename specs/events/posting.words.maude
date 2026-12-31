@@ -1,0 +1,38 @@
+*** The phrases a finding about the event queue is told in.
+*** @spec events spec.md#Posting
+mod EVENTS-POSTING-WORDS is
+  including EVENTS-POSTING .
+
+  vars KEY : QueuedEvent .
+  vars STANDING : EventStanding .
+  vars COUNT : Nat .
+  vars RUN : Run .
+  vars OUTCOME : Outcome .
+  vars CALL : Visit .
+
+  op eventCalled : QueuedEvent -> String .
+  eq eventCalled(QueuedEvent.outside) = "The outside event" .
+  eq eventCalled(QueuedEvent.stray) = "The event nobody takes" .
+  eq eventCalled(internalAbout(RUN, RunEvent.started)) = "The internal.run.started of " + called(RUN) .
+  eq eventCalled(internalAbout(RUN, RunEvent.reopened)) = "The internal.run.reopened of " + called(RUN) .
+  eq eventCalled(internalAbout(RUN, settledEvent(OUTCOME))) = "The internal.run.settled of " + called(RUN) .
+  eq eventCalled(reportOn(CALL)) = "The station_run.reported for " + visitCalled(CALL) .
+  eq eventCalled(causedByVisit(CALL)) = "The event that the report on " + visitCalled(CALL) + " caused" .
+
+  op standingDescribed : EventStanding -> String .
+  eq standingDescribed(eventWaiting(COUNT)) = "waits in the queue after " + string(COUNT, 10) + " attempts" .
+  eq standingDescribed(eventClaimed(COUNT)) = "is claimed by the loop" .
+  eq standingDescribed(eventClaimStale(COUNT)) = "has a claim more than 5 minutes old" .
+  eq standingDescribed(EventStanding.notDue) = "is not available yet" .
+  eq standingDescribed(EventStanding.acked) = "is acked" .
+  eq standingDescribed(EventStanding.dead) = "is dead" .
+  eq standingDescribed(EventStanding.deleted) = "is deleted" .
+
+  eq say(queuedEvent(KEY, STANDING)) = eventCalled(KEY) + " " + standingDescribed(STANDING) + "." .
+  eq say(outsidePostsLeft(COUNT)) = "" .
+  eq act('events-outside-event-is-posted) = "The outside event is posted with its dedupe key." .
+  eq act('events-available-time-comes) = "The time the event was posted for comes." .
+  eq claim("events:P1") = "one dedupe key is one event in the queue." .
+  eq claim("events:P5") = "an internal event in the queue is one the store posted." .
+  eq claim("events:P6") = "a run has its internal.run.started, and a reopened run its internal.run.reopened." .
+endm

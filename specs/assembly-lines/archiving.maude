@@ -1,0 +1,99 @@
+*** Archiving an assembly line and a repository's own versions, and what an archived line refuses.
+*** @spec assembly-lines spec.md#Archiving
+mod ASSEMBLY-LINES-ARCHIVING is
+  including ASSEMBLY-LINES-REPOSITORIES .
+
+  *** bookkeeping: an archiving that was refused, and the last start that was turned away
+  op lineArchiveRefused : LineScope -> Fact [ctor] .
+  op lineStartTurnedAway : LineStartAsk -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATE : RunState .
+  vars VERSION : LineVersion .
+  vars REPO : FloorRepo .
+  vars ASK OTHER : LineStartAsk .
+  vars SOUP : Soup .
+
+  *** the repository has a run that has not settled on one of its own versions
+  op lineOwnRunsOpen : FloorRepo Soup -> Bool .
+  eq lineOwnRunsOpen(REPO, run(RUN, Line.stored, STATE) runRepo(RUN, REPO) runVersion(RUN, VERSION)
+      lineVersionStored(ownOf(REPO), VERSION) SOUP) =
+    notSettled(STATE) or lineOwnRunsOpen(REPO, lineVersionStored(ownOf(REPO), VERSION) SOUP) .
+  eq lineOwnRunsOpen(REPO, SOUP) = false [owise] .
+
+  *** what the model checker sees of a state: a run open on the line, and one open on a repository's own version
+  op Prop.lineBusy : -> Prop [ctor] .
+  eq { SOUP } |= Prop.lineBusy = lineRunsOpen(SOUP) .
+  op lineOwnBusy : FloorRepo -> Prop [ctor] .
+  eq { SOUP } |= lineOwnBusy(REPO) = lineOwnRunsOpen(REPO, SOUP) .
+
+  *** the last start turned away is remembered, and no other
+  op lineTurnsAway : LineStartAsk Soup -> Soup .
+  eq lineTurnsAway(ASK, lineStartTurnedAway(OTHER) SOUP) = lineStartTurnedAway(ASK) SOUP .
+  eq lineTurnsAway(ASK, SOUP) = lineStartTurnedAway(ASK) SOUP [owise] .
+
+  *** @stmt A1 @f940832d DELETE archives the line, and is refused with 409 while a run is open on it
+  crl [lines-line-is-archived] : { SOUP } => { lineArchived(LineScope.floorWide) SOUP }
+    if lineUsable(LineScope.floorWide, SOUP) /\ not lineRunsOpen(SOUP) .
+  crl [lines-archiving-is-refused] : { SOUP } => { lineArchiveRefused(LineScope.floorWide) SOUP }
+    if lineUsable(LineScope.floorWide, SOUP) /\ lineRunsOpen(SOUP) /\
+       not has(lineArchiveRefused(LineScope.floorWide), SOUP) .
+  eq promise("assembly-lines:A1") =
+    [] ((Prop.lineBusy /\ ~ there(lineArchived(LineScope.floorWide))) -> O ~ there(lineArchived(LineScope.floorWide))) .
+  op linesArchiveSaid : Soup -> Sayings .
+  eq linesArchiveSaid(SOUP) =
+    answers("assembly-lines:A1", "DELETE /assembly-lines/{id}", "status while a run is open on the line", "409") ;;
+    (if lineUsable(LineScope.floorWide, SOUP) and not lineRunsOpen(SOUP)
+     then answers("assembly-lines:A1", "DELETE /assembly-lines/{id}", "action", "lines-line-is-archived")
+     else nothingSaid fi) .
+
+  *** @stmt A2 @8c0958c5 a start of an archived line, or one whose lineHash names a version of it, is refused with 400
+  eq lineStartRefused(ASK, lineArchived(LineScope.floorWide) SOUP) = true .
+  crl [lines-start-of-archived-is-refused] : { lineStartOffer(ASK) SOUP } =>
+    { lineStartOffer(ASK) lineTurnsAway(ASK, SOUP) }
+    if lineStartKnown(ASK, SOUP) /\ lineStartRefused(ASK, SOUP) /\ not has(lineStartTurnedAway(ASK), SOUP) .
+  eq promise("assembly-lines:A2") =
+    [] ((there(lineArchived(LineScope.floorWide)) /\ ~ lineBegun(Run.one)) -> [] ~ lineBegun(Run.one)) .
+  op linesArchivedStartSaid : -> Sayings .
+  eq linesArchivedStartSaid =
+    answers("assembly-lines:A2", "POST /assembly-lines/{id}/start", "status when the line is archived", "400") ;;
+    answers("assembly-lines:A2", "POST /assembly-lines/{id}/start",
+      "status when the lineHash names a version of an archived line", "400") .
+
+  *** @stmt A3 @76f9b5a5 DELETE of a repository's versions archives them, so its next start runs the floor-wide version
+  crl [lines-own-versions-are-archived] : { SOUP } => { lineArchived(ownOf(FloorRepo.widgets)) SOUP }
+    if lineUsable(ownOf(FloorRepo.widgets), SOUP) /\ not lineOwnRunsOpen(FloorRepo.widgets, SOUP) .
+  eq promise("assembly-lines:A3") =
+    [] ((there(lineArchived(ownOf(FloorRepo.widgets))) /\ ~ lineBegun(Run.one)) ->
+        [] ~ (there(lineRunBegan(Run.one, startFor(FloorRepo.widgets))) /\
+              there(runVersion(Run.one, hashOf(LineBody.forWidgets))))) .
+
+  *** @stmt A4 @a59df634 archiving a repository's versions is refused with 409 while it has an open run on one
+  crl [lines-own-archiving-is-refused] : { SOUP } => { lineArchiveRefused(ownOf(FloorRepo.widgets)) SOUP }
+    if lineUsable(ownOf(FloorRepo.widgets), SOUP) /\ lineOwnRunsOpen(FloorRepo.widgets, SOUP) /\
+       not has(lineArchiveRefused(ownOf(FloorRepo.widgets)), SOUP) .
+  eq promise("assembly-lines:A4") =
+    [] ((lineOwnBusy(FloorRepo.widgets) /\ ~ there(lineArchived(ownOf(FloorRepo.widgets)))) ->
+        O ~ there(lineArchived(ownOf(FloorRepo.widgets)))) .
+  op linesOwnArchiveSaid : -> Sayings .
+  eq linesOwnArchiveSaid = answers("assembly-lines:A4", "DELETE /assembly-lines/{id}/repos/{repo}",
+    "status while the repository has an open run on one of its versions", "409") .
+
+  *** @stmt A5 @7a97a084 a start whose lineHash names an archived own version is refused like one of an archived line
+  eq lineStartRefused(pinnedFor(REPO, VERSION),
+      lineArchived(ownOf(REPO)) lineVersionStored(ownOf(REPO), VERSION) SOUP) = true .
+  eq promise("assembly-lines:A5") =
+    [] ((there(lineArchived(ownOf(FloorRepo.widgets))) /\ ~ lineBegun(Run.one)) ->
+        [] ~ there(lineRunBegan(Run.one, pinnedFor(FloorRepo.widgets, hashOf(LineBody.forWidgets))))) .
+
+  *** @stmt A6 @b35cf473 once the floor-wide line is archived a repository's start is refused, its version still stored
+  eq promise("assembly-lines:A6") =
+    [] ((there(lineArchived(LineScope.floorWide)) /\ ~ lineBegun(Run.one) /\
+         there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets)))) ->
+        [] (~ there(lineRunBegan(Run.one, startFor(FloorRepo.widgets))) /\
+            there(lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets))))) .
+
+  *** everything the part on archiving says a route answers
+  op linesArchivingSaid : Soup -> Sayings .
+  eq linesArchivingSaid(SOUP) = linesArchiveSaid(SOUP) ;; linesArchivedStartSaid ;; linesOwnArchiveSaid .
+endm

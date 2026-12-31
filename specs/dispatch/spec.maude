@@ -1,7 +1,10 @@
-*** The dispatch of a visit, whole: the queue, claiming and the kinds of worker, and the outcome of an agent visit.
+*** The dispatch of a visit, whole: the queue, claiming, the kinds of worker, the two gates and the outcome.
 *** @spec dispatch spec.md
 mod DISPATCH is
   including DISPATCH-QUEUE .
   including DISPATCH-CLAIMING .
+  including DISPATCH-WORKERS .
+  including DISPATCH-MODELS .
+  including DISPATCH-CREDIT .
   including DISPATCH-OUTCOME .
 endm

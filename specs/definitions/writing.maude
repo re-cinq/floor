@@ -1,0 +1,100 @@
+*** What a station and an agent definition are, and what the floor refuses or keeps when one is written.
+*** @spec definitions spec.md#Stations,Agent+definitions
+mod DEFINITIONS-WRITING is
+  including DEFINITIONS-VERSIONS .
+
+  sort DefinitionBody .
+
+  *** @stmt A1 @1017ed43 an agent definition holds a model, a prompt, an image, a timeout, tags, pod settings and prices
+  op DefinitionBody.full : -> DefinitionBody [ctor] .
+  *** a body that lacks one thing a full definition needs
+  ops DefinitionBody.noPrompt DefinitionBody.noImage DefinitionBody.noTimeout : -> DefinitionBody [ctor] .
+  *** a body whose MCP server is wrong: stdio with no command, another transport with no url, two authorizations,
+  *** stdio with a visit token
+  ops DefinitionBody.stdioNoCommand DefinitionBody.serverNoUrl : -> DefinitionBody [ctor] .
+  ops DefinitionBody.twoAuthorizations DefinitionBody.stdioVisitToken : -> DefinitionBody [ctor] .
+  *** a body whose secrets are wrong: an entry with a further field, one name twice, a name no variable can have
+  ops DefinitionBody.secretExtraField DefinitionBody.secretNameTwice DefinitionBody.secretBadName :
+    -> DefinitionBody [ctor] .
+  *** a body with a pod resource that is no Kubernetes quantity, and bodies with a key the floor does not know,
+  *** inside config and at the top
+  ops DefinitionBody.badQuantity DefinitionBody.unknownConfigKey DefinitionBody.unknownKey : -> DefinitionBody [ctor] .
+
+  *** bookkeeping: a body posted as an agent definition that waits, and what became of it; a station whose
+  *** description alone was put again, and the version its new words were stored on
+  op definitionPosted : DefinitionBody -> Fact [ctor] .
+  op definitionAccepted : DefinitionBody -> Fact [ctor] .
+  op definitionRefused : DefinitionBody -> Fact [ctor] .
+  op descriptionPutAsked : Station -> Fact [ctor] .
+  op descriptionStored : Station Nat -> Fact [ctor] .
+
+  vars STATION : Station .
+  vars BODY : DefinitionBody .
+  vars CALL : Visit .
+  vars VERSION LATEST : Nat .
+  vars SOUP : Soup .
+
+  *** @stmt S1 @911e45a4 a station is of the agent, service or human kind, and only an agent station names a definition
+  ceq holds("definitions:S1", visitDefinition(CALL, VERSION) SOUP) = false
+    if kindOf(stationOf(CALL)) =/= StationKind.agent .
+  eq holds("definitions:S1", SOUP) = true [owise] .
+
+  *** @stmt S2 @99ce031c a description is kept and not acted on, and new words are stored on the version already there
+  rl [definitions-description-is-reworded] : { descriptionPutAsked(STATION) stationLatest(STATION, LATEST) SOUP } =>
+    { descriptionStored(STATION, LATEST) stationLatest(STATION, LATEST) SOUP } .
+  eq holds("definitions:S2", descriptionStored(STATION, VERSION) SOUP) = stationHolds(STATION, VERSION, SOUP) .
+  eq holds("definitions:S2", SOUP) = true [owise] .
+
+  op bodyIsRefused : DefinitionBody -> Bool .
+  eq bodyIsRefused(BODY) = false [owise] .
+  op anyAccepted : DefinitionBody Soup -> Bool .
+  eq anyAccepted(BODY, SOUP) = has(definitionAccepted(BODY), SOUP) .
+
+  *** @stmt A2 @820bb2e3 an agent definition without a prompt, an image or timeout_minutes is refused
+  eq bodyIsRefused(DefinitionBody.noPrompt) = true .
+  eq bodyIsRefused(DefinitionBody.noImage) = true .
+  eq bodyIsRefused(DefinitionBody.noTimeout) = true .
+  eq holds("definitions:A2", SOUP) = not (anyAccepted(DefinitionBody.noPrompt, SOUP) or
+    anyAccepted(DefinitionBody.noImage, SOUP) or anyAccepted(DefinitionBody.noTimeout, SOUP)) .
+
+  *** @stmt A3 @f76a55f4 the post of an agent definition answers a refused body with 400, a detail and every error
+  crl [definitions-body-is-refused] : { definitionPosted(BODY) SOUP } => { definitionRefused(BODY) SOUP }
+    if bodyIsRefused(BODY) .
+  crl [definitions-body-is-accepted] : { definitionPosted(BODY) SOUP } => { definitionAccepted(BODY) SOUP }
+    if not bodyIsRefused(BODY) .
+  op definitionsWritingSaid : -> Sayings .
+  eq definitionsWritingSaid =
+    answers("definitions:A3", "POST /agent-definitions", "status when the body is refused", "400") ;;
+    answers("definitions:A3", "POST /agent-definitions", "detail when the body is refused",
+      "invalid agent_definition \"<id>\" body") ;;
+    answers("definitions:A3", "POST /agent-definitions", "errors when the body is refused", "every error") .
+
+  *** @stmt A4 @b20a7c2a a stdio MCP server with no command, or any other with no url, refuses the definition
+  eq bodyIsRefused(DefinitionBody.stdioNoCommand) = true .
+  eq bodyIsRefused(DefinitionBody.serverNoUrl) = true .
+  eq holds("definitions:A4", SOUP) = not (anyAccepted(DefinitionBody.stdioNoCommand, SOUP) or
+    anyAccepted(DefinitionBody.serverNoUrl, SOUP)) .
+
+  *** @stmt A5 @080370cb a server with visit_token and headers_secret, or a stdio server with a visit_token, is refused
+  eq bodyIsRefused(DefinitionBody.twoAuthorizations) = true .
+  eq bodyIsRefused(DefinitionBody.stdioVisitToken) = true .
+  eq holds("definitions:A5", SOUP) = not (anyAccepted(DefinitionBody.twoAuthorizations, SOUP) or
+    anyAccepted(DefinitionBody.stdioVisitToken, SOUP)) .
+
+  *** @stmt A6 @a8fcbaef a secrets entry with a further field, a name twice, or a name no variable can have is refused
+  eq bodyIsRefused(DefinitionBody.secretExtraField) = true .
+  eq bodyIsRefused(DefinitionBody.secretNameTwice) = true .
+  eq bodyIsRefused(DefinitionBody.secretBadName) = true .
+  eq holds("definitions:A6", SOUP) = not (anyAccepted(DefinitionBody.secretExtraField, SOUP) or
+    anyAccepted(DefinitionBody.secretNameTwice, SOUP) or anyAccepted(DefinitionBody.secretBadName, SOUP)) .
+
+  *** @stmt A7 @9795f8dd a pod_resources value that is not a Kubernetes quantity refuses the definition
+  eq bodyIsRefused(DefinitionBody.badQuantity) = true .
+  eq holds("definitions:A7", SOUP) = not anyAccepted(DefinitionBody.badQuantity, SOUP) .
+
+  *** @stmt A8 @74f3dc38 a key of config the floor does not know is kept and not acted on
+  eq holds("definitions:A8", SOUP) = not has(definitionRefused(DefinitionBody.unknownConfigKey), SOUP) .
+
+  *** @stmt A9 @403d1b9d a key of a body the floor does not know is dropped, and the body is not refused for it
+  eq holds("definitions:A9", SOUP) = not has(definitionRefused(DefinitionBody.unknownKey), SOUP) .
+endm

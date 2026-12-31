@@ -11,6 +11,9 @@ load ../runs/reopening.maude
 load ../runs/spec.maude
 load queue.maude
 load claiming.maude
+load workers.maude
+load models.maude
+load credit.maude
 load outcome.maude
 load spec.maude
 
@@ -30,13 +33,21 @@ mod DISPATCH-CHECK is
     edgeTaken(Run.one, Station.first, VisitState.failed, 1, 1)
     visit(stationRun(Run.one, Station.first, 2), VisitState.open)
     dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.otherClusterAgent) .
-  *** the service and its station's visit after the agent's produced the draft, a start by hand still to come,
-  *** and a human station's visit
+  *** the service and its station's visit after the agent's produced the draft, and a start by hand still to come
   eq start("service") = run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one)
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
     visit(stationRun(Run.one, Station.second, 1), VisitState.open) reopenLeft(Run.one)
-    run(Run.two, Line.desk, RunState.open) visit(stationRun(Run.two, Station.desk, 1), VisitState.open)
-    dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.service) .
+    dispatchWorker(DispatchWorker.service) .
+  *** every live cluster's catalog refuses the model the agent names
+  eq start("refused") = idleRun(Run.one) dispatchWorker(DispatchWorker.clusterAgent)
+    catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.notListed) .
+  *** one cluster lists the fallback the agent names
+  eq start("fallback") = idleRun(Run.one)
+    catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.notListed)
+    catalogAnswer(Cluster.satellite, AgentModel.fallback, CatalogAnswer.listed) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; dispatchSaid(SOUP) .
 endm

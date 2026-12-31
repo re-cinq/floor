@@ -9,8 +9,11 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
-load queue.maude
-load queue.words.maude
+load posting.maude
+load posting.words.maude
+load reports.maude
+load loop.maude
+load loop.words.maude
 load retention.maude
 load spec.maude
 
@@ -21,10 +24,20 @@ mod EVENTS-CHECK is
   vars SOUP : Soup .
 
   eq checked = "events" .
+  *** the loop on two instances, an outside event posted twice, and a retry a person may make
   eq start("queue") = loopInstance(LoopInstance.one) loopInstance(LoopInstance.two)
     outsidePostsLeft(2) deadRetryLeft .
-  eq start("stray") = loopInstance(LoopInstance.one) queuedEvent(QueuedEvent.stray, eventWaiting(0)) .
+  *** an event posted for a later time that nobody takes
+  eq start("stray") = loopInstance(LoopInstance.one) queuedEvent(QueuedEvent.stray, EventStanding.notDue) .
+  *** a whole walk with a start by hand, an outside event of no run, and no loop: what the retention deletes
   eq start("retention") = idleRun(Run.one) reopenLeft(Run.one)
     queuedEvent(QueuedEvent.outside, EventStanding.acked) .
+  *** the second station's visit after the first produced the draft, a report posted for it, and one posted for
+  *** a visit the floor does not have
+  eq start("report") = run(Run.one, Line.sample, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.open)
+    reportPostLeft(stationRun(Run.one, Station.second, 1)) reportPostLeft(stationRun(Run.two, Station.second, 1)) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; eventsSaid(SOUP) .
 endm

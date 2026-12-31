@@ -1,0 +1,75 @@
+*** What a visit fixes when it opens: the station version it resolved to, its frozen brief and its deadline.
+*** @spec station-contract spec.md#Opening+a+visit
+mod STATION-CONTRACT-OPENING is
+  including STATION-CONTRACT-DECLARING .
+
+  *** the latest version of a station, and the station version a visit recorded when it opened
+  op stationLatest : Station Nat -> Fact [ctor] .
+  op visitResolved : Visit Nat -> Fact [ctor] .
+
+  vars STATION : Station .
+  vars CALL : Visit .
+  vars VERSION LATEST OTHER : Nat .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** the version of its station a node pins, 0 for none: the node of the second station pins version 1
+  op nodePin : Station -> Nat .
+  eq nodePin(Station.second) = 1 .
+  eq nodePin(STATION) = 0 [owise] .
+
+  op visitHasResolved : Visit Soup -> Bool .
+  eq visitHasResolved(CALL, visitResolved(CALL, VERSION) SOUP) = true .
+  eq visitHasResolved(CALL, SOUP) = false [owise] .
+
+  rl [contract-station-version-is-published] :
+    { stationLatest(STATION, 1) SOUP } => { stationLatest(STATION, 2) SOUP } .
+
+  *** @stmt V2 @7d570ef1 each visit records the station version it resolved to when it opened
+  ceq { visit(CALL, VisitState.open) stationLatest(STATION, LATEST) SOUP } =
+    { visitResolved(CALL, if nodePin(STATION) > 0 then nodePin(STATION) else LATEST fi)
+      visit(CALL, VisitState.open) stationLatest(STATION, LATEST) SOUP }
+    if stationOf(CALL) == STATION /\ not visitHasResolved(CALL, SOUP) .
+  ceq holds("station-contract:V2", visit(CALL, VisitState.open) stationLatest(STATION, LATEST) SOUP) = false
+    if stationOf(CALL) == STATION /\ not visitHasResolved(CALL, SOUP) .
+  eq holds("station-contract:V2", SOUP) = true [owise] .
+
+  *** @stmt O1 @916fecf9 a visit opens on the version its node pins, and on the latest when the node pins none
+  ceq holds("station-contract:O1", visitResolved(CALL, VERSION) SOUP) = false
+    if nodePin(stationOf(CALL)) > 0 /\ VERSION =/= nodePin(stationOf(CALL)) .
+  ceq holds("station-contract:O1", visitResolved(CALL, VERSION) stationLatest(STATION, LATEST) SOUP) = false
+    if stationOf(CALL) == STATION /\ VERSION > LATEST .
+  eq holds("station-contract:O1", SOUP) = true [owise] .
+
+  *** @stmt O2 @aa1be768 the brief of a visit is frozen when the visit opens
+  eq holds("station-contract:O2", visitResolved(CALL, VERSION) visitResolved(CALL, OTHER) SOUP) = false .
+  eq holds("station-contract:O2", SOUP) = true [owise] .
+
+  *** the visits of an agent's station and of a service's station have a deadline
+  op hasDeadline : Station -> Bool .
+  eq hasDeadline(STATION) = kindOf(STATION) == StationKind.agent or kindOf(STATION) == StationKind.service .
+
+  *** @stmt O3 @31be16b4 a visit of an agent or service station gets a deadline, and a visit of a human station none
+  *** @stmt O4 @d3bc6059 a visit that is past its deadline has failed
+  crl [contract-deadline-passes] : { visit(CALL, STANDING) SOUP } =>
+    { deadlinePassed(CALL) reported(CALL, VisitState.failed, visit(CALL, STANDING) SOUP) }
+    if hasDeadline(stationOf(CALL)) /\ not has(deadlinePassed(CALL), SOUP) .
+  ceq holds("station-contract:O3", deadlinePassed(CALL) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.human .
+  eq holds("station-contract:O3", SOUP) = true [owise] .
+  ceq holds("station-contract:O4", deadlinePassed(CALL) visit(CALL, VisitState.open) SOUP) = false
+    if working(runOf(CALL), SOUP) .
+  eq holds("station-contract:O4", SOUP) = true [owise] .
+
+  eq say(stationLatest(STATION, VERSION)) =
+    "The latest version of " + called(STATION) + " is " + string(VERSION, 10) + "." .
+  eq say(visitResolved(CALL, VERSION)) =
+    "The brief of " + visitCalled(CALL) + " is frozen on version " + string(VERSION, 10) + " of its station." .
+  eq act('contract-station-version-is-published) = "A new version of a station is published." .
+  eq act('contract-deadline-passes) = "The deadline of a visit passes." .
+  eq claim("station-contract:V2") = "every open visit recorded the station version it resolved to." .
+  eq claim("station-contract:O1") = "a visit opens on the version its node pins, else on the latest." .
+  eq claim("station-contract:O2") = "the brief of a visit is frozen when the visit opens." .
+  eq claim("station-contract:O3") = "a visit of a human station has no deadline." .
+  eq claim("station-contract:O4") = "a visit that is past its deadline has failed." .
+endm
