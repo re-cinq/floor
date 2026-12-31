@@ -10,6 +10,8 @@ Rules that are one call of the code must share one function in the table, with t
 
 `blobs/seeding.maude` starts a line that ships files through the start route, or by an event where only an event fills an item, and reads the bag back. Its reader leaves out no fact; the items the caller passes, the shas and the event's fills are said back from what the replay still holds of the request. A refusal counts only when it names a file of the line with the line's hash. No start leaves two files both missing and not replaced, since the model allows a refusal naming either and the code names one.
 
+`agent-pods/fallback.maude` and `security/` run the real server and loop of `floor.ts`, on a clock of the replay's own. The sink keeps a `log` record of every end, the repeated one too, which no rule adds, so the fallback reader leaves it out. The security replay counts a gateway token as good only when it lives as long as the visit token beside it.
+
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
@@ -17,5 +19,7 @@ Rules that are one call of the code must share one function in the table, with t
 `distribution/` replays what a cluster agent may claim and read, on its cluster's own token and on the service token, through the routes. It plays the agent itself, so nothing here runs `apps/cluster-agent`. `reported-holding.maude` replays what a cluster reports to hold against the in-memory store and the dispatcher. The routes have two check files, `cluster-work.maude` and `cluster-change.maude`, because the model claims a dispatch and a changed agent definition in separate steps, and one claim of the route may answer both.
 
 `fan-out/` gives no function to `fan-out-source-reports-without-list` (fan-out:L5) nor to `person-cancels-run`, has no start with a round before an empty one (fan-out:C1), and reads neither `unattendedVisits` nor `edgeTaken`, which the floor counts from the visits and stores nowhere; its reader numbers the join's visits by their order, as the model does, where the floor carries the body's iteration on to them.
+
+`station-contract/brief*` replays a brief asked for late. Its start already holds `startArrived`, only so that no run is begun, and the reader leaves that fact out. The model asks only for the brief of an open visit while `briefFor` also answers a reported one, so the replay does not ask for those. K2 is a saying, which `testModel` does not test; `packages/store/src/dispatch-brief-given.test.ts` does.
 
 `dispatch/local.maude` runs the real claim loop and `LocalCliLauncher` with a fake CLI, and counts the CLIs alive. A cancel has no step: the floor drops a dispatch that was failed back, which the model leaves on the queue, so each cancelled run is a start of its own. After `stop`, and after a first command, the floor is not lost again: the model has no rule for it. A model with no local command is refused above this launcher, and the stale claim has no step. `read` leaves out `startArrived`, `runEvent`, `routingClaimedOpen` and `staleClaim`.

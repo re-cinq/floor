@@ -66,7 +66,7 @@ mod SECURITY-VISIT-TOKENS is
   eq securityOtherVisitSaid = answersTo("security:V4", callerNamed(Caller.visit), "POST /station-runs/{id}/sink",
     "status for the token of another visit", "403") .
 
-  *** @stmt V5 @292cd4be a visit token stops working at the deadline of its visit
+  *** @stmt V5 @d1884413 a visit token works until the deadline of its visit, also after a fallback moved it
   eq holds("security:V5",
     visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired) deadlineBeyondToken(VISIT) SOUP) = false .
   eq holds("security:V5", SOUP) = true [owise] .
@@ -112,7 +112,7 @@ mod SECURITY-VISIT-TOKENS is
   eq say(fallbackRan(VISIT)) = "" .
   eq act('security-brief-mints-visit-token) = "The brief of an open visit is asked for, and its token is minted." .
   eq act('security-brief-is-asked-again) =
-    "The brief of the visit is asked for again, and a fresh token is signed to the deadline of that moment." .
+    "The brief of the visit is asked for again, and a fresh token is signed." .
   eq act('security-fallback-moves-deadline) =
     "The agent's first run fails, its fallback model starts, and the deadline of the visit moves later." .
   eq act('security-token-expires) = "The deadline that was signed into the token of an open visit passes." .
