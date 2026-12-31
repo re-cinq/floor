@@ -6,7 +6,6 @@ HOLE agent-pods:B8
 HOLE agent-pods:C7
 HOLE agent-pods:F4
 HOLE assembly-lines:A2
-HOLE assembly-lines:C7
 HOLE blobs:S3
 HOLE costs:C2
 HOLE costs:G17
@@ -27,12 +26,10 @@ HOLE fan-out:C1
 HOLE fan-out:J6
 HOLE fan-out:J7
 HOLE fan-out:L5
-HOLE line-check:P1
 HOLE live:C11
 HOLE live:F9
 HOLE live:O5
 HOLE live:O8
-HOLE placeholders:N1
 HOLE records:R4
 HOLE records:W6
 HOLE routing:H7

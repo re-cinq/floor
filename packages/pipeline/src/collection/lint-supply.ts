@@ -59,7 +59,7 @@ function lineBodyOf(checked: Checked): LineBody {
 }
 
 function nodeOf(node: Node): LineNode {
-  return { id: node.id, station: node.station, start: node.start, bind: node.bind };
+  return { id: node.id, station: node.station, start: node.start, bind: node.bind, fanout: node.fanout };
 }
 
 function stationBodyOf(station: Station): StationBody {

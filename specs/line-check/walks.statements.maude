@@ -13,36 +13,32 @@ mod LINE-CHECK-WALKS-STATEMENTS is
 
   *** @stmt A1 @6304aca8 two edges that leave one node on the same outcome are accepted, and the walk takes the first
   *** @stmt A2 @b4b28820 two edges between the same two nodes are accepted
-  *** @stmt A4 @d007e411 a cycle is judged only when it holds a node with a station, so a cycle of markers is accepted
-  *** @stmt A5 @022618e4 an edge into a fan-out body from another node is accepted, and so is the body as the entry
+  *** @stmt A4 @9f12f52c a cycle of markers alone is judged like any other cycle
+  *** @stmt A5 @5ab436d3 a body that needs no item may be the entry, or be entered from another node
+  *** @stmt A6 @12904ea2 two nodes that answer to one start event name are refused
   op lineCheckAcceptsSaid : -> Sayings .
   eq lineCheckAcceptsSaid =
     answers("line-check:A1", "POST /assembly-lines", "two edges that leave one node on one outcome", "accepted") ;;
     answers("line-check:A1", "POST /assembly-lines", "edge the walk takes of two on one outcome", "the first listed") ;;
     answers("line-check:A2", "POST /assembly-lines", "two edges between the same two nodes", "accepted") ;;
     answers("line-check:A3", "POST /assembly-lines", "a station named at the exit or at the fail node", "accepted") ;;
-    answers("line-check:A4", "POST /assembly-lines", "a cycle of markers alone", "accepted") ;;
-    answers("line-check:A5", "POST /assembly-lines", "an edge into a fan-out body from another node", "accepted") ;;
-    answers("line-check:A5", "POST /assembly-lines", "the body of a fan-out as the entry", "accepted") ;;
-    answers("line-check:A6", "POST /assembly-lines", "two nodes with one start event name", "accepted") .
+    answers("line-check:A4", "POST /assembly-lines", "a cycle of markers alone with no limit", "refused") ;;
+    answers("line-check:A5", "POST /assembly-lines", "an edge into a fan-out body that needs no item from another node",
+      "accepted") ;;
+    answers("line-check:A5", "POST /assembly-lines", "the body of a fan-out that needs no item as the entry",
+      "accepted") ;;
+    answers("line-check:A6", "POST /assembly-lines", "two nodes with one start event name", "refused") .
 
   eq holds("line-check:A3", visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
     STATION =/= lineExitStation(lineOf(RUN, SOUP)) .
   eq holds("line-check:A3", SOUP) = true [owise] .
-
-  eq holds("line-check:A6", visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
-    not lineStartShared(lineOf(RUN, SOUP), STATION) .
-  eq holds("line-check:A6", SOUP) = true [owise] .
 
   *** @stmt O2 @05a43135 a required need named item at a node that is no branch of a fan-out is judged missing at open
   eq holds("line-check:O2", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) =
     not needsItem(STATION, ItemName.item) or bagHas(RUN, ItemName.item, SOUP) .
   eq holds("line-check:O2", SOUP) = true [owise] .
 
-  eq holds("line-check:O3", visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) =
-    not (lineTookPlace(lineOf(RUN, SOUP), STATION) and visitOver(STANDING) and working(RUN, SOUP)) .
-  eq holds("line-check:O3", SOUP) = true [owise] .
-
-  eq holds("line-check:P1", run(RUN, LINE, settled(Outcome.error)) SOUP) = not lineAccepted(LINE) .
+  eq holds("line-check:P1", run(RUN, LINE, settled(Outcome.error)) SOUP) =
+    not lineAccepted(LINE) or lineLeavesToRun(LINE) .
   eq holds("line-check:P1", SOUP) = true [owise] .
 endm

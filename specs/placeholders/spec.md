@@ -45,5 +45,5 @@ A placeholder is a name in braces that is replaced with a value. This spec says 
 
 ## The needs the floor fills
 
-- The needs `previous_error` and `previous_failures` are the floor's to fill, so a station may list one as a need and its visit opens.
-- The needs of a visit are judged before the failures are added to them, so a required need named `previous_error` or `previous_failures` refuses the visit with `missing required need(s) <name>`, and the run settles as `error`.
+- The needs `previous_error` and `previous_failures` are the floor's to fill, so a station may list one as a need, `optional` or not, and its visit opens.
+- The failures are added to the needs of a visit before its needs are judged, and a visit with no earlier failure at its node opens without them.
