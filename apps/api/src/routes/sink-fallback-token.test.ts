@@ -115,11 +115,14 @@ describe("the tokens of a brief whose agent names a model fallback", () => {
 });
 
 describe("the tokens of a brief whose agent names no model fallback", () => {
-  it("answers 401 to an end posted at 01:31 with the brief's token after the 01:30 deadline", async () => {
+  it.each([
+    { time: "01:30", minutes: 90, statusCode: 204 },
+    { time: "01:31", minutes: 91, statusCode: 401 },
+  ])("answers $statusCode to an end posted at $time with the brief's token, the deadline being 01:30", async ({ minutes, statusCode }) => {
     const { brief } = await briefed(60);
-    const lateEnd = await postedAt(91, brief, AGENT_SUCCEEDED);
+    const end = await postedAt(minutes, brief, AGENT_SUCCEEDED);
 
-    expect(lateEnd.statusCode).toBe(401);
+    expect(end.statusCode).toBe(statusCode);
   });
 
   it("gives a gateway token expiring at the 01:30 deadline", async () => {
