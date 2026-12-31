@@ -407,7 +407,6 @@ describe("POST /events with station_run.reported", () => {
 });
 
 describe("POST /events/{id}/ack with a cluster token", () => {
-  // lore:validates specs/dispatch/spec.md#24
   it("answers 204 for an id the floor does not have", async () => {
     const created = await injectJson<{ token: string }>(server(), { method: "POST", url: "/clusters", headers: authHeaders(), payload: { id: "east", tags: ["kind:agent"] } });
     const response = await injectJson(server(), { method: "POST", url: "/events/900000000000099/ack", headers: { authorization: `Bearer ${created.result.token}` } });

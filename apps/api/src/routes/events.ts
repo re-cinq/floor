@@ -220,7 +220,7 @@ function workerOf(request: Request): string | undefined {
 function holderOf(request: Request): string | undefined {
   const credentials = request.auth.credentials as Credentials;
 
-  return credentials.kind === "cluster" ? undefined : workerOf(request);
+  return credentials.kind === "cluster" ? undefined : (workerOf(request) ?? request.info.remoteAddress);
 }
 
 // A cluster token settles only what its own cluster claimed.
