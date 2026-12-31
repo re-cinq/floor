@@ -12,6 +12,7 @@ import { blobHashesExist } from "./sql.js";
 export interface PreparedStart {
   input: StartRunInput;
   lineHash: string;
+  line: LineBody;
   entry: LineNode;
   subjectKey: string | null;
 }
@@ -33,7 +34,11 @@ export async function prepareStart(definitions: DefinitionCatalog, input: StartR
   if (shippedFiles.length > 0) await checkFiles(Object.fromEntries(shippedFiles));
   const startItems: Record<string, Item> = foldLineFiles(line.body.files, input.startItems);
 
-  return { input: { ...input, startItems }, lineHash: line.hash, entry, subjectKey: deriveSubjectKey(line.body, startItems) };
+  return { input: { ...input, startItems }, lineHash: line.hash, line: line.body, entry, subjectKey: deriveSubjectKey(line.body, startItems) };
+}
+
+export function enforceStartableByHand(line: LineBody, nodeId: string): void {
+  enforce(!isTerminalNode(line, nodeId), `node "${nodeId}" ends a run, so it cannot be started by hand`);
 }
 
 export interface LineWanted {
