@@ -77,6 +77,14 @@ describeOnEachStore("BlobStorage.reapUnreferenced", (harness) => {
     expect(reaped).toContain(hash);
   });
 
+  it("reaps an orphan blob when a visit has a log record with a null body", async () => {
+    const { hash } = await harness.blobs().put(Buffer.from("orphan"));
+    const { visitId } = await openEntryVisit();
+    await harness.records().append(visitId, [{ kind: "log", body: null, occurredAt: new Date("2026-01-01T00:00:00Z") }]);
+
+    expect(await harness.blobs().reapUnreferenced(LATER)).toContain(hash);
+  });
+
   it("removes a reaped blob from the store", async () => {
     const { hash } = await harness.blobs().put(Buffer.from("orphan"));
 

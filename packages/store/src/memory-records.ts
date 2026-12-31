@@ -17,7 +17,7 @@ export function createMemoryRecordState(): MemoryRecordState {
 /** The hashes the produced and session records name, and those any record names as storedRef. */
 export function blobsNamedByRecords(state: MemoryRecordState): string[] {
   const refs = [...state.trails.values()].flat().flatMap(({ kind, body }) => {
-    const { ref, storedRef } = body as { ref?: string; storedRef?: string };
+    const { ref, storedRef } = (body ?? {}) as { ref?: string; storedRef?: string };
 
     return [kind === "produced" || kind === "session" ? ref : undefined, storedRef];
   });
