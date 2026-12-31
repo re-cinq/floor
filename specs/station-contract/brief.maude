@@ -27,7 +27,7 @@ mod STATION-CONTRACT-BRIEF is
   eq briefAsked(CALL, NAME, briefGave(CALL, NAME, SOURCE) SOUP) = true .
   eq briefAsked(CALL, NAME, SOUP) = false [owise] .
 
-  *** @stmt K1 @a401143c the brief of an open visit gives each need the item the visit was given when it opened
+  *** @stmt K1 @ab2e6778 the brief of an open visit gives each need the item the visit was given when it opened
   ceq holds("station-contract:K1", needGiven(CALL, NAME, SOURCE) briefGave(CALL, NAME, OTHER) SOUP) = false
     if SOURCE =/= OTHER .
   eq holds("station-contract:K1", SOUP) = true [owise] .
