@@ -46,12 +46,13 @@ mod AGENT-PODS-CONVERSATIONS-WORDS is
   eq say(conversationKeyValue(RUN, VALUE)) = "" .
   eq say(conversationOf(VISIT, SOURCE)) =
     "The brief of " + visitCalled(VISIT) + " names " + conversationCalled(SOURCE) + "." .
-  eq act('conversation-continues-in-run) = "The visit continues the node's latest visit of its run that did not fail." .
+  eq act('conversation-continues-in-run) =
+    "The visit continues the node's latest unfailed visit of its run that kept a conversation." .
   eq act('conversation-continues-by-key) = "The visit continues a visit with the same key value that kept one." .
   eq act('conversation-starts-new) = "The floor finds no conversation to resume, so the visit starts a new one." .
   eq act('conversation-archive-saved) = "The pod saves the archive of its conversation." .
   eq claim("agent-pods:C1") =
-    "without a key a visit continues only the latest visit of its node in its run that did not fail." .
+    "without a key a visit continues only its node's latest unfailed visit in its run that kept a conversation." .
   eq claim("agent-pods:C2") =
     "with a key a visit continues only a visit of its node that did not fail, same repository, same value." .
   eq claim("agent-pods:C7") = "a visit with a conversation to resume does not start a new one." .

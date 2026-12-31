@@ -3,7 +3,6 @@
 # scripts/check-specs.sh fails when the checks find anything else, or no longer find one of these.
 # A finding is listed once for every check that finds it.
 HOLE agent-pods:B8
-HOLE agent-pods:C7
 HOLE agent-pods:F4
 HOLE assembly-lines:A2
 HOLE assembly-lines:C7
