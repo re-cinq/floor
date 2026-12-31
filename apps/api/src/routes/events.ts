@@ -230,7 +230,11 @@ async function holderOf(deps: Deps, request: Request): Promise<string | undefine
 
   if (!event?.claimedBy) return undefined;
 
-  return soleClusterClaimer(request) ?? (event.claimedBy.startsWith(CLUSTER_CLAIMANT_PREFIX) ? event.claimedBy : request.info.remoteAddress);
+  return soleClusterClaimer(request) ?? unnamedHolder(request, event.claimedBy);
+}
+
+function unnamedHolder(request: Request, claimedBy: string): string {
+  return claimedBy.startsWith(CLUSTER_CLAIMANT_PREFIX) ? claimedBy : request.info.remoteAddress;
 }
 
 // A cluster token settles only what its own cluster claimed.
