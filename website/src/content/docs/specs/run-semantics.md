@@ -102,7 +102,7 @@ A node visited again opens a new visit. On an `agent` station, that visit is giv
 | Reaches the `fail` node | `failed` | The visit that led there |
 | Needs an edge whose `iteration_max` or `unattended_max` is spent | `iteration_max` | The edge, and which of the two |
 | Has no edge for an outcome | `error` | `AssemblyLine <line id>: no edge from "X" for outcome "O"` |
-| Makes 200 visits after the last one at which a person acted, which is a visit of a `human` station or a visit started by hand. The branches of one fan-out count as one visit | `error` | `AssemblyLine <line id>: maxNodes (200) reached without hitting exit or a person acting` |
+| Would open another visit when it has made 200 after the last one at which a person acted, which is a visit of a `human` station or a visit started by hand. The branches of one fan-out count as one visit | `error` | `AssemblyLine <line id>: maxNodes (200) reached without hitting exit or a person acting` |
 
 The floor then sends the event `internal.run.settled`, with `runId`, `lineId`, `repo`, `subjectKey`, `outcome`, `reason` and `args` in its payload. A line can start on it. A line does not start on an `internal.*` event of its own runs.
 
