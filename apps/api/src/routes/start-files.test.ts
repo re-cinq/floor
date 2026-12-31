@@ -21,4 +21,13 @@ describe("POST /assembly-lines/:id/start with a replaced line file", () => {
 
     expect({ statusCode: response.statusCode, detail: response.result.detail }).toEqual({ statusCode: 400, detail: 'file "notes" names blob "sha256-missing-notes", which does not exist' });
   });
+  it("begins a run whose \"plan\" is the event's text \"from the event\" when an event replaces the missing \"plan\"", async () => {
+    const { plan } = TWO_FILES_LINE.files;
+
+    await deps().definitions.put("line", "by-event", { ...TWO_FILES_LINE, args: { plan: { kind: "value" } }, files: { plan }, start: { on: ["plan.written"], args: { plan: "{text}" } } });
+
+    const [started] = await deps().outside.startLines({ name: "plan.written", payload: { repo: "r", text: "from the event" } });
+
+    expect(await deps().runs.bag(started!.run.id)).toMatchObject({ plan: { kind: "value", ref: "from the event" } });
+  });
 });
