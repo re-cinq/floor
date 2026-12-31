@@ -86,6 +86,18 @@ describe("the tokens of a brief whose agent names a model fallback", () => {
     expect(brief.deadlineMinutes).toBe(90);
   });
 
+  it.each([
+    { time: "02:30", minutes: 150, statusCode: 200 },
+    { time: "02:31", minutes: 151, statusCode: 401 },
+  ])("answers $statusCode to the visit token at $time, the 01:30 deadline plus 60 timeoutMinutes ending at 02:30", async ({ minutes, statusCode }) => {
+    const { brief } = await briefed(60, FALLBACK);
+
+    clock = new Date(START.getTime() + minutes * MS_PER_MINUTE);
+    const response = await injectJson(floor.server(), { method: "GET", url: `/station-runs/${brief.visitId}/records?kind=turn`, headers: { authorization: `Bearer ${brief.token}` } });
+
+    expect(response.statusCode).toBe(statusCode);
+  });
+
   it("refuses the brief with 422 when 1440 timeoutMinutes put the visit's own deadline 24:30 away", async () => {
     const { statusCode, brief } = await briefed(1440, FALLBACK);
 
