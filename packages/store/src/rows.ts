@@ -125,6 +125,18 @@ export async function visitsWith(connection: Queryable, runId: string, filter: V
   return rows.map(toVisit);
 }
 
+export async function visitWith(connection: Queryable, visitId: string): Promise<Visit | null> {
+  const { rows } = await connection.query(`select * from station_runs where station_run_id = $1`, [visitId]);
+
+  return rows[0] ? toVisit(rows[0]) : null;
+}
+
+export async function visitsByIdsWith(connection: Queryable, visitIds: string[]): Promise<Visit[]> {
+  const { rows } = await connection.query(`select * from station_runs where station_run_id = any($1::uuid[])`, [visitIds]);
+
+  return rows.map(toVisit);
+}
+
 /** Appends `template` (its `$%` replaced with the next placeholder) to `conditions` and its value to `values`, unless the value is undefined. */
 export function addCondition(conditions: string[], values: unknown[], template: string, value: unknown): void {
   if (value === undefined) return;
