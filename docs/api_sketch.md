@@ -14,7 +14,7 @@ Vocabulary from lore ADR-024: Factory ⊃ Floor ⊃ AssemblyLine ⊃ Station ⊃
 - **Type safety.** Definitions, run arguments and event payloads are typed schemas. A failing POST returns 400 with every error, not the first. An assembly line is also checked for what it refers to. Entry, exit and every edge name a real node, every node but the exit and the fail node has an outgoing edge, and every node's station is a known one. An assembly line may name a `fail` node beside its `exit`, and a run arriving there settles as `failed`.
 - **Field names.** Request and response bodies are `camelCase`, such as `runId`, `dedupeKey`, `availableAt`, `startItems`.
 - **Tenancy is the database.** One floor serves one tenant. Lore gives each team its own schema, and standalone has one. No row carries a tenant column.
-- **Size bounds.** A `value` item is at most 4 KB, a brief at most 64 KB, a blob at most 64 MB, a conversation archive at most 256 MB, a record at most 64 KB. Over the bound is refused with a named error, never truncated. *The bounds on a value item and on a brief are not enforced yet, except for a value rendered from a template.*
+- **Size bounds.** A `value` item is at most 4 KB, a brief at most 64 KB, a blob at most 64 MB, a conversation archive at most 256 MB, a record at most 64 KB. Over the bound is refused with a named error, never truncated, except that the sink keeps an event whose record would be over 64 KB whole in a blob. *The bounds on a value item and on a brief are not enforced yet, except for a value rendered from a template.*
 
 ## Health and version
 
@@ -223,7 +223,9 @@ GET    /station-runs/:id/records         // filter required: kind (log | turn | 
 POST   /station-runs/:id/sink            // one event of the ai-agent-subsystem's supervisor per request, in its
                                          // `{source, event}` envelope. Turns and cost become records; file events
                                          // become produced items; the event ending the visit is enqueued as
-                                         // `station_run.reported`, once. 409 for a visit already done.
+                                         // `station_run.reported`, once. 409 for a visit already done, 413 over
+                                         // 8 MiB. An event too long for a record is stored as a blob, which its
+                                         // record names as `storedRef`.
                                          // The cluster agent posts here too, with the visit's own token: a
                                          // failed end for a visit whose Agent finished two minutes ago and
                                          // never reported. It looks once a minute.

@@ -319,6 +319,7 @@ The floor names a model, and the cluster agent owns the secret for it, in its ow
 
 - A line of the agent's own stream becomes a `turn` record.
 - Its result line becomes an `llm_call` record with the cost.
+- An event over the 64 KiB of a record is stored whole as a blob, and its record is a stub that names the blob as `storedRef`. A result's stub keeps the cost and the first 8,192 characters of the text; the report is read from the whole ([validated by reports changes_requested and costs $1.5 when a result of 70,000 characters ends in that marker](../apps/api/src/routes/sink-oversized.test.ts#L20)).
 - A file event for an uploaded file becomes a produced item, if the station declares it and the blob is really in the store.
 - The lifecycle event that ends the visit becomes `station_run.reported`, once however often it is posted. That event is the agent phase ending either way, or the init phase failing. One exception: when the agent definition names a `modelFallback` and the agent phase fails with an exit code from 1 to 127 other than 124, the subsystem restarts the agent once on that model, so the sink keeps a `fallback` record, moves the visit's deadline to now plus `timeoutMinutes`, and reports at the second run's end instead.
 
