@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { defineStation, type Handle } from "@re-cinq/floor-station";
+import { defineStation, type Handle, type StationOptions } from "@re-cinq/floor-station";
 import { SERVICE_TOKEN, setupTestServer } from "./test-server.js";
 
 const STARTED_AT = new Date("2026-01-01T00:00:00Z");
@@ -28,11 +28,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function replica(handle: Handle) {
-  return defineStation("close-issue", handle, { floorUrl, token: SERVICE_TOKEN, start: false });
+async function pollBesideSixMinuteVisit(options: StationOptions = {}) {
+  const slow = slowFirstHandler();
+  const working = replica(slow.handle, options).once();
+
+  await slow.entered;
+  await passMinutesAnsweringRenewals(6);
+  const takenBySecond = await replica(slow.handle).once();
+
+  slow.finish();
+  await working;
+
+  return { handlerCalls: slow.calls(), takenBySecond, acked: await ackedDispatches() };
 }
 
-async function dispatchOneVisit(): Promise<void> {
+function replica(handle: Handle, options: StationOptions = {}) {
+  return defineStation("close-issue", handle, { ...options, floorUrl, token: SERVICE_TOKEN, start: false });
+}
+
+async function dispatchVisits(count: number): Promise<void> {
   await deps().definitions.put("station", "close-issue", { kind: "service", outcomes: ["success"], needs: [], produces: [] });
   await deps().definitions.put("line", "issues", {
     entry: "work",
@@ -41,7 +55,7 @@ async function dispatchOneVisit(): Promise<void> {
     nodes: [{ id: "work", station: "close-issue" }, { id: "done" }],
     edges: [{ from: "work", to: "done", on: "success" }],
   });
-  await deps().runs.start({ lineId: "issues", repo: "r", startItems: {} });
+  await Promise.all(Array.from({ length: count }, () => deps().runs.start({ lineId: "issues", repo: "r", startItems: {} })));
 
   await loop().pass();
 }
@@ -82,25 +96,22 @@ function gate() {
   return { open, opened };
 }
 
-async function dispatchIsAcked(): Promise<boolean> {
-  const { items: dispatches } = await deps().events.feed({ name: "station_run.dispatch", limit: 1 });
+async function ackedDispatches(): Promise<boolean[]> {
+  const { items: dispatches } = await deps().events.feed({ name: "station_run.dispatch", limit: 2 });
 
-  return dispatches[0]!.ackedAt !== null;
+  return dispatches.map((dispatch) => dispatch.ackedAt !== null);
 }
 
 describe("defineStation, two replicas of one station", () => {
   it("runs a six minute handler once and acks its dispatch while the other replica polls", async () => {
-    await dispatchOneVisit();
-    const slow = slowFirstHandler();
-    const working = replica(slow.handle).once();
+    await dispatchVisits(1);
 
-    await slow.entered;
-    await passMinutesAnsweringRenewals(6);
-    const takenBySecond = await replica(slow.handle).once();
+    expect(await pollBesideSixMinuteVisit()).toEqual({ handlerCalls: 1, takenBySecond: 0, acked: [true] });
+  });
 
-    slow.finish();
-    await working;
+  it("runs each of two claimed visits once when the first takes six minutes and the other replica polls", async () => {
+    await dispatchVisits(2);
 
-    expect({ handlerCalls: slow.calls(), takenBySecond, acked: await dispatchIsAcked() }).toEqual({ handlerCalls: 1, takenBySecond: 0, acked: true });
+    expect(await pollBesideSixMinuteVisit({ claimLimit: 2 })).toEqual({ handlerCalls: 2, takenBySecond: 0, acked: [true, true] });
   });
 });

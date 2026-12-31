@@ -51,8 +51,15 @@ class Station implements RunningStation {
   async once(): Promise<number> {
     const claimed = await this.floor.claim([`station:${this.name}`], this.options.claimLimit ?? DEFAULT_CLAIM_LIMIT);
 
-    for (const event of claimed) {
-      await this.take(event);
+    // The whole batch is renewed from the claim on: an event waiting its turn is held too.
+    const batch = claimed.map((event) => ({ event, stopRenewing: this.renewing(event) }));
+
+    try {
+      for (const { event, stopRenewing } of batch) {
+        await this.take(event).finally(stopRenewing);
+      }
+    } finally {
+      batch.forEach(({ stopRenewing }) => stopRenewing());
     }
 
     return claimed.length;
@@ -84,20 +91,20 @@ class Station implements RunningStation {
     return 0;
   }
 
-  // An abort says the visit is over and asks the worker to let go. A service holds nothing between visits, so there is nothing to do but say it was heard.
-  private async take(event: Claimed): Promise<void> {
-    const stopRenewing = keepRenewing(
+  private renewing(event: Claimed): () => void {
+    return keepRenewing(
       () => this.floor.renew(event.id),
       (error) => this.survived(error),
     );
+  }
 
+  // An abort says the visit is over and asks the worker to let go. A service holds nothing between visits, so there is nothing to do but say it was heard.
+  private async take(event: Claimed): Promise<void> {
     try {
       if (event.name === "station_run.dispatch") await workVisit({ floor: this.floor, station: this.name, handle: this.handle }, event.payload.visitId);
       await this.floor.ack(event.id);
     } catch (error) {
       await this.giveUp(event, error);
-    } finally {
-      stopRenewing();
     }
   }
 

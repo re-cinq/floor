@@ -1,5 +1,5 @@
 // A floor over real HTTP holding one dispatch for the station "publisher", keeping what each request sent.
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
 const dispatch = { id: "event-1", attempts: 1, tags: ["station:publisher"], name: "station_run.dispatch", payload: { visitId: "visit-1" } };
@@ -23,7 +23,12 @@ export interface ReportAnswer {
 const NO_CONTENT = 204;
 const accepted: ReportAnswer = { status: NO_CONTENT, problem: {} };
 
-export function floorServer(received: Received[], answer: ReportAnswer = accepted): Server {
+/** The statuses to answer each request about the dispatch with, in turn; 204 once they are used up. */
+export type EventAnswers = Partial<Record<"renew" | "ack" | "fail", number[]>>;
+
+export function floorServer(received: Received[], answer: ReportAnswer = accepted, events: EventAnswers = {}): Server {
+  const scripted = new Map(Object.entries(events).map(([verb, statuses]) => [`/events/event-1/${verb}`, [...statuses]]));
+
   return createServer((request, response) => {
     void bodyOf(request).then((body) => {
       const path = request.url ?? "";
@@ -34,9 +39,18 @@ export function floorServer(received: Received[], answer: ReportAnswer = accepte
       if (path === "/station-runs/visit-1/brief") return response.end(JSON.stringify(brief));
       if (path === "/events") return response.writeHead(answer.status).end(JSON.stringify(answer.problem));
 
-      return response.writeHead(NO_CONTENT).end();
+      return answerNext(response, scripted.get(path));
     });
   });
+}
+
+function answerNext(response: ServerResponse, statuses: number[] = []): ServerResponse {
+  const status = statuses.shift() ?? NO_CONTENT;
+
+  if (status === NO_CONTENT) return response.writeHead(status).end();
+  response.setHeader("content-type", "application/problem+json");
+
+  return response.writeHead(status).end(JSON.stringify({ type: "about:blank", title: "Refused", status }));
 }
 
 /** The address the server answers on, once it listens. */
