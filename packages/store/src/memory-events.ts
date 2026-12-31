@@ -87,6 +87,11 @@ function isHeldBy(event: FloorEvent, worker: string): boolean {
   return event.claimedBy === worker && !isUnclaimed(event) && !isSettled(event);
 }
 
+/** A call naming no worker changes the event whoever holds it. */
+function mayBeChangedBy(event: FloorEvent, worker: string | undefined): boolean {
+  return worker === undefined || isHeldBy(event, worker);
+}
+
 function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): boolean {
   return offeredTags === undefined || event.tags.every((tag) => offeredTags.includes(tag));
 }
@@ -199,10 +204,12 @@ export class MemoryEventStore implements EventQueue {
     return true;
   }
 
-  async ack(id: string): Promise<void> {
+  async ack(id: string, claimedBy?: string): Promise<void> {
     const event = this.find(id);
 
-    if (event) event.ackedAt = this.deps.now();
+    if (!event || !mayBeChangedBy(event, claimedBy)) return;
+
+    event.ackedAt = this.deps.now();
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */

@@ -42,6 +42,16 @@ export const CLAIM_STALE_MS = CLAIM_STALE_MINUTES * MS_PER_MINUTE;
 const UNCLAIMED_DISPATCH_MINUTES = 30;
 export const UNCLAIMED_DISPATCH_MS = UNCLAIMED_DISPATCH_MINUTES * MS_PER_MINUTE;
 
+/** SQL for "the worker in this parameter, such as $3, holds the claim". A fail and a dead-letter clear claimed_at, so of the settled events only an acked one needs naming. */
+function heldBy(workerParam: string): string {
+  return `claimed_by = ${workerParam} and claimed_at is not null and acked_at is null`;
+}
+
+/** `heldBy` for a call that may name no worker: a null in the parameter lets it through. */
+function mayBeChangedBy(workerParam: string): string {
+  return `(${workerParam}::text is null or (${heldBy(workerParam)}))`;
+}
+
 export interface EventStoreDeps {
   connection: Pool | PoolClient;
   now?: () => Date;
@@ -55,7 +65,8 @@ export interface EventQueue {
   claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
   /** Restarts the CLAIM_STALE_MS a claim has left, from now; claimedAt keeps the instant of the claim. True when that worker holds the claim and it was renewed; false when it does not, with nothing changed. */
   renew(id: string, claimedBy: string): Promise<boolean>;
-  ack(id: string): Promise<void>;
+  /** Naming a worker changes the event only while that worker holds the claim; naming none changes it whoever holds it. */
+  ack(id: string, claimedBy?: string): Promise<void>;
   fail(id: string, error: string): Promise<void>;
   deadLetter(id: string, error: string): Promise<void>;
   dropQueued(runId: string): Promise<void>;
@@ -161,15 +172,19 @@ export class EventStore implements EventQueue {
   async renew(id: string, claimedBy: string): Promise<boolean> {
     const { rowCount } = await this.deps.connection.query(
       `update events set renewed_at = $2
-       where id = $1 and claimed_by = $3 and claimed_at is not null and acked_at is null`,
+       where id = $1 and ${heldBy("$3")}`,
       [id, this.now(), claimedBy],
     );
 
     return rowCount === 1;
   }
 
-  async ack(id: string): Promise<void> {
-    await this.deps.connection.query(`update events set acked_at = $2 where id = $1`, [id, this.now()]);
+  async ack(id: string, claimedBy?: string): Promise<void> {
+    await this.deps.connection.query(
+      `update events set acked_at = $2
+       where id = $1 and ${mayBeChangedBy("$3")}`,
+      [id, this.now(), claimedBy ?? null],
+    );
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
