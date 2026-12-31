@@ -156,6 +156,37 @@ describe("loadSnapshot", () => {
   });
 });
 
+describe("loadSnapshot of a blob section with no uploads", () => {
+  it("loads hello bytes with no warning and records an upload of note.md afterwards", async () => {
+    const { stores, hash, visitId } = await seededStores();
+    delete (stores.state.blobs as { uploads?: unknown }).uploads;
+    await saveSnapshot(file, stores.state);
+
+    const { state, warning } = await loadSnapshot(file);
+    const blobs = createMemoryStores({ now: () => NOW, state }).blobs();
+    const note = await blobs.putForVisit(visitId, Buffer.from("note.md"));
+
+    expect({
+      warning,
+      held: (await blobs.get(hash))?.bytes.toString(),
+      uploaded: await blobs.wasUploadedBy(visitId, note.hash),
+    }).toEqual({ warning: null, held: "hello bytes", uploaded: true });
+  });
+});
+
+describe("loadSnapshot of a visit's upload", () => {
+  it("still knows the visit uploaded note.md after a save and load", async () => {
+    const { stores, visitId } = await seededStores();
+    const { hash } = await stores.blobs().putForVisit(visitId, Buffer.from("note.md"));
+    await saveSnapshot(file, stores.state);
+
+    const { state, warning } = await loadSnapshot(file);
+    const restored = createMemoryStores({ now: () => NOW, state }).blobs();
+
+    expect({ warning, uploaded: await restored.wasUploadedBy(visitId, hash) }).toEqual({ warning: null, uploaded: true });
+  });
+});
+
 describe("loadSnapshot of claimed events", () => {
   const clockAt = (time: string) => () => new Date(`2026-12-05T${time}:00Z`);
   const dispatch = { names: ["station_run.dispatch"], limit: 10 };
