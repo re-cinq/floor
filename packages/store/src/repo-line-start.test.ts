@@ -84,6 +84,59 @@ describeOnEachStore("RunStore.start: a line scoped to a repository", (harness) =
     await expect(startOn(WIDGETS, ownHash)).rejects.toThrow(`line "code-review" is archived`);
   });
 
+  it("refuses a pinned version of acme/widgets once the floor-wide code-review is archived", async () => {
+    const ownHash = await seedWidgetsLine();
+    await definitions().archive("line", "code-review");
+
+    await expect(startOn(WIDGETS, ownHash)).rejects.toThrow(new Error('no line named "code-review"'));
+  });
+
+  it("refuses a pinned version of acme/widgets that shares its hash with the archived floor-wide code-review", async () => {
+    await seedReviewLine();
+    const sharedHash = await floorWideHash();
+    await definitions().put("repo_line", repoLineId("code-review", WIDGETS), REVIEW_LINE);
+    await definitions().archive("line", "code-review");
+
+    await expect(startOn(WIDGETS, sharedHash)).rejects.toThrow(new Error('no line named "code-review"'));
+  });
+
+  it("refuses a pinned floor-wide version of code-review as archived once the line is archived", async () => {
+    await seedWidgetsLine();
+    const pinnedHash = await floorWideHash();
+    await definitions().archive("line", "code-review");
+
+    await expect(startOn(WIDGETS, pinnedHash)).rejects.toThrow(new Error('line "code-review" is archived'));
+  });
+
+  it("starts a pinned version of acme/widgets once the archived code-review is put again with new nodes", async () => {
+    const ownHash = await seedWidgetsLine();
+    await definitions().archive("line", "code-review");
+    await definitions().put("line", "code-review", { ...REVIEW_LINE, nodes: [...REVIEW_LINE.nodes, { id: "again" }], edges: [...REVIEW_LINE.edges, { from: "again", to: "done", on: "always" }] });
+
+    const { run } = await startOn(WIDGETS, ownHash);
+
+    expect(run.lineHash).toBe(ownHash);
+  });
+
+  it("starts a pinned older version of acme/widgets while code-review is live", async () => {
+    const olderHash = await seedWidgetsLine();
+    await definitions().put("repo_line", repoLineId("code-review", WIDGETS), REVIEW_LINE);
+
+    const { run } = await startOn(WIDGETS, olderHash);
+
+    expect(run.lineHash).toBe(olderHash);
+  });
+
+  it("starts a pinned older floor-wide version while code-review is live", async () => {
+    await seedReviewLine();
+    const olderHash = await floorWideHash();
+    await definitions().put("line", "code-review", WIDGETS_LINE);
+
+    const { run } = await startOn(WIDGETS, olderHash);
+
+    expect(run.lineHash).toBe(olderHash);
+  });
+
   it("refuses a pinned hash that is a version of neither", async () => {
     await seedWidgetsLine();
 
