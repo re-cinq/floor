@@ -1,23 +1,26 @@
 import type { Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { floorServer, listen, type EventAnswers, type Received, type ReportAnswer } from "./floor-server.fixtures.js";
+import { floorServer, listen, type Dispatches, type EventAnswers, type Received, type ReportAnswer } from "./floor-server.fixtures.js";
 import { Floor } from "./floor.js";
-import { defineStation } from "./index.js";
+import { defineStation, type Handle } from "./index.js";
 
 const MS_PER_MINUTE = 60_000;
+const ONE_MS_DEADLINE = 1 / MS_PER_MINUTE;
 const reportAccepted = { status: 204, problem: {} };
 const reportFailing = { status: 500, problem: { type: "about:blank", title: "Internal Server Error", status: 500 } };
 const reportRefused = { status: 400, problem: { type: "about:blank", title: "Bad Request", status: 400 } };
 
-describe("defineStation renewing the claim on event-1", () => {
+describe("defineStation renewing the claims on its batch", () => {
   let floor: Server;
   let received: Received[];
   let errors: unknown[];
+  let handled: string[];
   let renewals: MockInstance<Floor["renew"]>;
 
   beforeEach(() => {
     received = [];
     errors = [];
+    handled = [];
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     renewals = vi.spyOn(Floor.prototype, "renew");
   });
@@ -29,21 +32,18 @@ describe("defineStation renewing the claim on event-1", () => {
     floor.close();
   });
 
-  async function atWork(events: EventAnswers = {}, report: ReportAnswer = reportAccepted) {
-    floor = floorServer(received, report, events);
+  async function atWork(events: EventAnswers = {}, report: ReportAnswer = reportAccepted, dispatches: Dispatches = {}) {
+    floor = floorServer(received, report, events, dispatches);
     const floorUrl = await listen(floor);
-    let enter = (): void => undefined;
-    let finish = (): void => undefined;
-    const entered = new Promise<void>((resolve) => {
-      enter = resolve;
-    });
-    const finished = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
+    const [firstInHand, firstMayEnd, secondInHand, restMayEnd] = [gate(), gate(), gate(), gate()];
 
-    const handle = async () => {
-      enter();
-      await finished;
+    const handle: Handle = async (brief, tools) => {
+      handled.push(brief.visitId);
+      if (dispatches.deadlineMinutes?.[brief.visitId]) await passed(tools.signal);
+      const isFirst = handled.length === 1;
+
+      (isFirst ? firstInHand : secondInHand).open();
+      await (isFirst ? firstMayEnd : restMayEnd).opened;
 
       return { outcome: "success" };
     };
@@ -51,14 +51,28 @@ describe("defineStation renewing the claim on event-1", () => {
     const station = defineStation("publisher", handle, { floorUrl, token: "service-token", start: false, onError: (error) => errors.push(error) });
     const working = station.once();
 
-    await entered;
+    await firstInHand.opened;
 
     return {
+      moveToSecond: async (): Promise<void> => {
+        firstMayEnd.open();
+        await secondInHand.opened;
+      },
       finish: async (): Promise<void> => {
-        finish();
+        firstMayEnd.open();
+        restMayEnd.open();
         await working;
       },
     };
+  }
+
+  function gate() {
+    let open = (): void => undefined;
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+
+    return { open, opened };
   }
 
   async function passMinutes(minutes: number): Promise<void> {
@@ -70,8 +84,14 @@ describe("defineStation renewing the claim on event-1", () => {
     }
   }
 
-  function renewalsSent(): number {
-    return received.filter((call) => call.path === "/events/event-1/renew").length;
+  function passed(deadline: AbortSignal): Promise<void> {
+    if (deadline.aborted) return Promise.resolve();
+
+    return new Promise((resolve) => deadline.addEventListener("abort", () => resolve()));
+  }
+
+  function renewalsSent(eventId = "event-1"): number {
+    return received.filter((call) => call.path === `/events/${eventId}/renew`).length;
   }
 
   function settlements(): string[] {
@@ -86,7 +106,7 @@ describe("defineStation renewing the claim on event-1", () => {
     ["acked", {}, reportAccepted, ["ack"]],
     ["failed because the report is answered 500", {}, reportFailing, ["fail"]],
     ["dead-lettered because the report is answered 400", {}, reportRefused, ["dead-letter"]],
-    ["failed because the ack is answered 500", { ack: [500] }, reportAccepted, ["ack", "fail"]],
+    ["failed because the ack is answered 500", { "event-1/ack": [500] }, reportAccepted, ["ack", "fail"]],
   ])("sends no renewal in the five minutes after event-1 is %s", async (label, events, report, settledBy) => {
     const work = await atWork(events, report);
 
@@ -100,7 +120,7 @@ describe("defineStation renewing the claim on event-1", () => {
   });
 
   it("tells onError once of a renewal answered 500 and renews again the next minute", async () => {
-    const work = await atWork({ renew: [500] });
+    const work = await atWork({ "event-1/renew": [500] });
 
     await passMinutes(2);
 
@@ -112,11 +132,45 @@ describe("defineStation renewing the claim on event-1", () => {
     ["409, the claim being lost", 409],
     ["404, the floor having no such route", 404],
   ])("sends one renewal in five minutes and no error when it is answered %s", async (label, status) => {
-    const work = await atWork({ renew: [status] });
+    const work = await atWork({ "event-1/renew": [status] });
 
     await passMinutes(5);
 
     expect({ sent: renewalsSent(), errors }).toEqual({ sent: 1, errors: [] });
     await work.finish();
+  });
+
+  it("sends no renewal for event-1 or the waiting event-2 once the deadline of visit-1 has passed with its handler still working", async () => {
+    const work = await atWork({}, reportAccepted, { batch: 2, deadlineMinutes: { "visit-1": ONE_MS_DEADLINE } });
+
+    await passMinutes(2);
+
+    expect({ "event-1": renewalsSent("event-1"), "event-2": renewalsSent("event-2") }).toEqual({ "event-1": 0, "event-2": 0 });
+    await work.finish();
+  });
+
+  it("renews event-2 twice in the two minutes its handler works after the deadline of visit-1 passed", async () => {
+    const work = await atWork({}, reportAccepted, { batch: 2, deadlineMinutes: { "visit-1": ONE_MS_DEADLINE } });
+
+    await work.moveToSecond();
+    const beforehand = renewalsSent("event-2");
+
+    await passMinutes(2);
+
+    expect(renewalsSent("event-2") - beforehand).toBe(2);
+    await work.finish();
+  });
+
+  it.each([
+    ["does not work the waiting event-2 when its renewal is answered 409", 409, ["visit-1"], ["renew"]],
+    ["works and acks the waiting event-2 when its renewal is answered 404", 404, ["visit-1", "visit-2"], ["renew", "ack"]],
+    ["works and acks the waiting event-2 when its renewal is answered 500", 500, ["visit-1", "visit-2"], ["renew", "ack"]],
+  ])("%s", async (label, status, visits, requests) => {
+    const work = await atWork({ "event-2/renew": [status] }, reportAccepted, { batch: 2 });
+
+    await work.finish();
+    const aboutSecond = received.filter((call) => call.path.startsWith("/events/event-2/")).map((call) => call.path.replace("/events/event-2/", ""));
+
+    expect({ handled, aboutSecond }).toEqual({ handled: visits, aboutSecond: requests });
   });
 });

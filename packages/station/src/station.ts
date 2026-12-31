@@ -1,7 +1,7 @@
 // defineStation: the loop around one function. It claims the station's own dispatches, works each visit, and acks; the floor never calls in.
 import { isFloorProblem } from "@re-cinq/floor-client";
 import { Floor, type Claimed } from "./floor.js";
-import { keepRenewing } from "./renewal.js";
+import { BatchRenewal } from "./renewal.js";
 import type { Handle, RunningStation, StationOptions } from "./types.js";
 import { messageOf, workVisit } from "./visit.js";
 
@@ -52,17 +52,30 @@ class Station implements RunningStation {
     const claimed = await this.floor.claim([`station:${this.name}`], this.options.claimLimit ?? DEFAULT_CLAIM_LIMIT);
 
     // The whole batch is renewed from the claim on: an event waiting its turn is held too.
-    const batch = claimed.map((event) => ({ event, stopRenewing: this.renewing(event) }));
+    const renewal = new BatchRenewal(
+      claimed.map((event) => event.id),
+      (eventId) => this.floor.renew(eventId),
+      (error) => this.survived(error),
+    );
 
-    try {
-      for (const { event, stopRenewing } of batch) {
-        await this.take(event).finally(stopRenewing);
-      }
-    } finally {
-      batch.forEach(({ stopRenewing }) => stopRenewing());
-    }
+    await this.takeAll(claimed, renewal).finally(() => renewal.stop());
 
     return claimed.length;
+  }
+
+  private async takeAll(claimed: Claimed[], renewal: BatchRenewal): Promise<void> {
+    for (const [place, event] of claimed.entries()) {
+      // An event that waited behind another may have been taken over meanwhile.
+      if (place > 0 && !(await renewal.holds(event.id))) {
+        renewal.settle(event.id);
+        continue;
+      }
+
+      // Renewing stopped if the visit before ran past its deadline.
+      renewal.start();
+      await this.take(event, () => renewal.stop());
+      renewal.settle(event.id);
+    }
   }
 
   // Rests only after finding nothing: a queue with more in it should not wait.
@@ -91,17 +104,12 @@ class Station implements RunningStation {
     return 0;
   }
 
-  private renewing(event: Claimed): () => void {
-    return keepRenewing(
-      () => this.floor.renew(event.id),
-      (error) => this.survived(error),
-    );
-  }
-
   // An abort says the visit is over and asks the worker to let go. A service holds nothing between visits, so there is nothing to do but say it was heard.
-  private async take(event: Claimed): Promise<void> {
+  private async take(event: Claimed, onDeadline: () => void): Promise<void> {
     try {
-      if (event.name === "station_run.dispatch") await workVisit({ floor: this.floor, station: this.name, handle: this.handle }, event.payload.visitId);
+      const work = { floor: this.floor, station: this.name, handle: this.handle, onDeadline };
+
+      if (event.name === "station_run.dispatch") await workVisit(work, event.payload.visitId);
       await this.floor.ack(event.id);
     } catch (error) {
       await this.giveUp(event, error);

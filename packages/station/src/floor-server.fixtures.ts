@@ -1,11 +1,11 @@
-// A floor over real HTTP holding one dispatch for the station "publisher", keeping what each request sent.
+// A floor over real HTTP holding dispatches for the station "publisher", keeping what each request sent.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-const dispatch = { id: "event-1", attempts: 1, tags: ["station:publisher"], name: "station_run.dispatch", payload: { visitId: "visit-1" } };
+const dispatch = { attempts: 1, tags: ["station:publisher"], name: "station_run.dispatch" };
 const brief = {
-  visitId: "visit-1", runId: "run", lineId: "line", nodeId: "publish", iteration: 1,
-  floorBaseUrl: "http://floor.test", token: "visit-token", deadlineMinutes: 1, settings: null,
+  runId: "run", lineId: "line", nodeId: "publish", iteration: 1,
+  floorBaseUrl: "http://floor.test", token: "visit-token", settings: null,
   needs: [], produces: [], conversation: { mode: "new", save: false },
 };
 
@@ -23,25 +23,42 @@ export interface ReportAnswer {
 const NO_CONTENT = 204;
 const accepted: ReportAnswer = { status: NO_CONTENT, problem: {} };
 
-/** The statuses to answer each request about the dispatch with, in turn; 204 once they are used up. */
-export type EventAnswers = Partial<Record<"renew" | "ack" | "fail", number[]>>;
+/** What to answer each request about a dispatch with, in turn; 204 once they are used up. */
+export type EventAnswers = Partial<Record<`event-${number}/${"renew" | "ack" | "fail"}`, number[]>>;
 
-export function floorServer(received: Received[], answer: ReportAnswer = accepted, events: EventAnswers = {}): Server {
-  const scripted = new Map(Object.entries(events).map(([verb, statuses]) => [`/events/event-1/${verb}`, [...statuses]]));
+export interface Dispatches {
+  /** How many the claim hands out: event-1 for visit-1, event-2 for visit-2, and so on. */
+  batch?: number;
+  /** By visit id; a minute for a visit not named. */
+  deadlineMinutes?: Record<string, number>;
+}
+
+export function floorServer(received: Received[], answer: ReportAnswer = accepted, events: EventAnswers = {}, { batch = 1, deadlineMinutes = {} }: Dispatches = {}): Server {
+  const scripted = new Map(Object.entries(events).map(([route, answers]) => [`/events/${route}`, [...(answers ?? [])]]));
+  const claimed = [...Array(batch).keys()].map((index) => ({ ...dispatch, id: `event-${index + 1}`, payload: { visitId: `visit-${index + 1}` } }));
 
   return createServer((request, response) => {
     void bodyOf(request).then((body) => {
       const path = request.url ?? "";
+      const visitId = visitIdOf(path);
 
       received.push({ path, body, workerId: request.headers["x-worker-id"] });
       response.setHeader("content-type", path === "/events" ? "application/problem+json" : "application/json");
-      if (path === "/events/claim") return response.end(JSON.stringify([dispatch]));
-      if (path === "/station-runs/visit-1/brief") return response.end(JSON.stringify(brief));
+      if (path === "/events/claim") return response.end(JSON.stringify(claimed));
+      if (visitId) return response.end(JSON.stringify(briefFor(visitId, deadlineMinutes)));
       if (path === "/events") return response.writeHead(answer.status).end(JSON.stringify(answer.problem));
 
       return answerNext(response, scripted.get(path));
     });
   });
+}
+
+function visitIdOf(path: string): string | undefined {
+  return /^\/station-runs\/(.+)\/brief$/.exec(path)?.[1];
+}
+
+function briefFor(visitId: string, deadlines: Record<string, number>) {
+  return { ...brief, visitId, deadlineMinutes: deadlines[visitId] ?? 1 };
 }
 
 function answerNext(response: ServerResponse, statuses: number[] = []): ServerResponse {
