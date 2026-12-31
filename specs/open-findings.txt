@@ -4,6 +4,3 @@
 # A finding is listed once for every check that finds it.
 HOLE dispatch:L4
 HOLE dispatch:L5
-HOLE fan-out:C1
-HOLE fan-out:L5
-HOLE runs:E7

@@ -87,7 +87,7 @@ export class OpenVisitResolver {
     const station = await this.stationRef(node.station!);
     const bag = await this.deps.bag(request.run.id);
     const visits = await this.deps.visits(request.run.id);
-    const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds(node, station.body, visits, this.collectReaders())) };
+    const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds({ line: request.line, node }, station.body, visits, this.collectReaders())) };
     const failures = station.body.kind === "agent" ? await this.failureContext(request.run.id, node.id) : {};
     const { needs, items: givenItems, missing } = resolveNeeds(
       withFailuresOptional(station.body.needs, node.bind),
