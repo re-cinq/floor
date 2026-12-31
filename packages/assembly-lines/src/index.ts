@@ -44,7 +44,7 @@ export {
 } from "./prompt-parameters.js";
 export { checkReport, enumValueRefusalOf, reportRefusalOf } from "./report-check.js";
 export { downstreamOf } from "./line-graph.js";
-export { EXEMPT_NEEDS, coverageContextOf, needCoverage, needMissesOf, type NeedContext, type NeedCoverage } from "./line-needs.js";
+export { EXEMPT_NEEDS, FAILURE_NEEDS, coverageContextOf, needCoverage, needMissesOf, type NeedContext, type NeedCoverage } from "./line-needs.js";
 export { BYTES_PER_MIB, MAX_BLOB_BYTES, blobHashOf, wasGivenBlob } from "./blob-access.js";
 export { MAX_EVENT_ATTEMPTS, backoffMs } from "./event-retry.js";
 export { DISPATCH_EVENT, REPORTED_EVENT, RUN_SETTLED_EVENT, WORKER_EVENT_NAMES } from "./event-names.js";

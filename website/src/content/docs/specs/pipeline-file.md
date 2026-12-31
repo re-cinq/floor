@@ -149,6 +149,7 @@ The floor checks a line when it is put, against the stations it holds at that mo
 | A node's `station` MUST be a station the floor holds. | `node "X" names unknown station "S"` |
 | A node with `reports` MUST name a station. | `node "X" declares reports but names no station to wait at` |
 | Every outcome a station lists MUST have an edge, or the node an `always` edge. | `node "X" has no edge for outcome "O"` |
+| Two nodes MUST NOT start by the same event name. | `nodes "X" and "Y" both start by "<event>"` |
 | A cycle MUST contain an edge with `iteration_max` or `unattended_max`, or a `human` station. | `cycle through "A", "B" has no iteration_max, no unattended_max and no human node` |
 | A key of `start.args` MUST be a declared argument. | `start.args names "X", which is not a declared argument` |
 | At most one argument is the subject. | `more than one argument is marked subject` |
@@ -218,12 +219,13 @@ A need is filled from the run's [bag](/floor/concepts/bag/), the items a run has
 | --- | --- |
 | A need MUST be an argument, a line file, or produced on every path into the node. | `node "X" needs "n", which is not seeded at start and not produced on every path into it` |
 | A `git` need MUST be a `git` argument. | `node "X" needs "n" as kind "git", which nothing in the line seeds` |
+| A need `item` MUST be at the body of a fan-out that only its source's `success` edge leads to, or be an argument, a line file or produced. | `node "X" needs "item", which only a branch of a fan-out is given` |
 | A need of a node that sets `start` MUST be an argument or a line file. | `node "X" starts by its own event, so its need "n" must be seeded at start` |
 | A need MUST NOT set both `fresh` and `collect`. | `fresh is for a bag item, and takes no collect` |
 
-These rules skip a need with `optional: true`, a need with `collect`, and the needs `previous_error`, `previous_failures` and `item`, which the floor fills.
+These rules skip a need with `optional: true`, a need with `collect`, and the needs `previous_error` and `previous_failures`, which the floor fills and which are always optional.
 
-These rules do not know when a person acts. A required need with `fresh: true` that nothing produces after a person last acted passes them, and is found when its visit opens. See [A visit](/floor/specs/run-semantics/#3-a-visit).
+These rules count a station as producing what it lists on every outcome. When it reports `failed` without the item, the run ends as `error` at the node that needs it. They do not know when a person acts. A required need with `fresh: true` that nothing produces after a person last acted passes them, and is found when its visit opens. See [A visit](/floor/specs/run-semantics/#3-a-visit).
 
 ## 6. Rules of a fan-out
 

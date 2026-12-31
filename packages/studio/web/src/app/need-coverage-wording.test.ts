@@ -41,6 +41,16 @@ describe("coverageSentence", () => {
       coverage: { kind: "collected" },
       sentence: "collected from the fan-out branches",
     },
+    {
+      title: "words an item need at a node no fan-out runs as given to a branch only",
+      coverage: { kind: "branch-only", alsoReachedBy: [] },
+      sentence: "only a branch of a fan-out is given this",
+    },
+    {
+      title: "words an item need at a body with another way in by that way",
+      coverage: { kind: "branch-only", alsoReachedBy: ["as the entry"] },
+      sentence: "only a branch of a fan-out is given this; it is also reached as the entry",
+    },
   ])("$title", ({ coverage, sentence }) => {
     expect(coverageSentence(coverage)).toBe(sentence);
   });

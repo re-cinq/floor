@@ -6,23 +6,18 @@ mod LINE-CHECK-WALKS-RULES is
   vars RUN : Run .
   vars LINE : Line .
   vars STATION : Station .
-  vars ROUND BRANCH : Nat .
+  var ROUND : Nat .
   vars SOUP : Soup .
 
-  *** @stmt P1 @08e93fce a run of a line the check accepts does not settle as error for a reason the check could see
+  *** @stmt P1 @083832b9 a run of a line the check accepts does not settle as error for a reason the check could see
   rl [line-check-run-starts] : { lineStartLeft(RUN, LINE) SOUP } =>
     { visitOpens(RUN, entryOf(LINE), run(RUN, LINE, RunState.open) SOUP) } .
   crl [line-check-visit-reports-success] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
-    { lineReports(stationRun(RUN, STATION, ROUND), VisitState.succeeded, SOUP) }
+    { reported(stationRun(RUN, STATION, ROUND), VisitState.succeeded,
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
     if working(RUN, SOUP) /\ lineAccepted(lineOf(RUN, SOUP)) .
   crl [line-check-visit-reports-failed] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
-    { lineReports(stationRun(RUN, STATION, ROUND), VisitState.failed, SOUP) }
-    if working(RUN, SOUP) /\ lineAccepted(lineOf(RUN, SOUP)) .
-  crl [line-check-branch-reports-success] :
-    { visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP } =>
-    { lineReports(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.succeeded, SOUP) }
-    if working(RUN, SOUP) /\ lineAccepted(lineOf(RUN, SOUP)) .
-  crl [line-check-branch-reports-failed] : { visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open) SOUP } =>
-    { lineReports(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.failed, SOUP) }
+    { reported(stationRun(RUN, STATION, ROUND), VisitState.failed,
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
     if working(RUN, SOUP) /\ lineAccepted(lineOf(RUN, SOUP)) .
 endm

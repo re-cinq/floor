@@ -1,11 +1,15 @@
 // Pure: a forward must-analysis collapsed to reachability, since the bag's transfer function never drops a name once it holds one — an overwrite keeps it present. A name is missing at a node exactly when that node is reachable from an entry without passing through any producer of it, and it is not itself seeded.
 import { gitArgNames } from "./line-args.js";
+import { otherWaysIntoBodies } from "./line-fanout.js";
 import { edgesByFrom, pathAvoiding, reachedFrom } from "./line-graph.js";
 import { hasStation, resolvedStationOf } from "./line-stations.js";
 import type { LineBody, LineNode, NeedSpec, StationBody } from "@re-cinq/floor-contracts";
 
-/** Filled by the floor around a retry (`previous_*`) or a fan-out branch (`item`), never by a line: no station ever declares these as a need to seed or produce. */
-export const EXEMPT_NEEDS: readonly string[] = ["previous_error", "previous_failures", "item"];
+/** Filled by the floor after a failed visit, and optional whatever a station says. */
+export const FAILURE_NEEDS: readonly string[] = ["previous_error", "previous_failures"];
+
+/** The names a prompt may read with no line supplying them: `item` is the floor's too, in a branch of a fan-out. */
+export const EXEMPT_NEEDS: readonly string[] = [...FAILURE_NEEDS, "item"];
 
 export interface NeedContext {
   bodies: ReadonlyMap<string, StationBody>;
@@ -15,6 +19,7 @@ export interface NeedContext {
   goingOut: ReadonlyMap<string, string[]>;
   startPoints: string[];
   customStartIds: ReadonlySet<string>;
+  otherWaysIn: ReadonlyMap<string, string[]>;
 }
 
 export function needChecks(line: LineBody, bodies: ReadonlyMap<string, StationBody> | undefined): string[] {
@@ -39,6 +44,7 @@ export function coverageContextOf(line: LineBody, bodies: ReadonlyMap<string, St
     goingOut: edgesByFrom(line),
     startPoints: [line.entry, ...customStartIds],
     customStartIds,
+    otherWaysIn: otherWaysIntoBodies(line),
   };
 }
 
@@ -75,21 +81,35 @@ export type NeedCoverage =
   | { kind: "git-unseeded" }
   | { kind: "optional" }
   | { kind: "floor-filled" }
+  | { kind: "branch-only"; alsoReachedBy: string[] }
   | { kind: "collected" };
 
 export function needCoverage(node: LineNode, need: NeedSpec, context: NeedContext): NeedCoverage {
   const bagName = bagNameOf(node, need);
-  const coverage = floorCoverage(need, bagName) ?? seedCoverage(node, need, bagName, context);
+  const coverage = floorCoverage(node.id, need, bagName, context) ?? seedCoverage(node, need, bagName, context) ?? producedCoverage(node.id, context.producers.get(bagName) ?? [], context);
 
-  return coverage ?? producedCoverage(node.id, context.producers.get(bagName) ?? [], context);
+  return bagName === "item" ? itemCoverage(node, need, coverage, context) : coverage;
 }
 
-function floorCoverage(need: NeedSpec, bagName: string): NeedCoverage | null {
+function floorCoverage(nodeId: string, need: NeedSpec, bagName: string, context: NeedContext): NeedCoverage | null {
   if (need.optional) return { kind: "optional" };
-  if (isExempt(bagName)) return { kind: "floor-filled" };
+  if (FAILURE_NEEDS.includes(bagName)) return { kind: "floor-filled" };
 
   // A collected need is filled from the branches of a fan-out; the fan-out checks say whether anything produces what it collects.
-  return need.collect === undefined ? null : { kind: "collected" };
+  if (need.collect !== undefined) return { kind: "collected" };
+
+  return bagName === "item" && isBranchOnly(nodeId, context) ? { kind: "floor-filled" } : null;
+}
+
+function isBranchOnly(nodeId: string, { otherWaysIn }: NeedContext): boolean {
+  return otherWaysIn.get(nodeId)?.length === 0;
+}
+
+// An `item` nothing else covers is refused for what it is: the floor gives it to a branch of a fan-out only.
+function itemCoverage(node: LineNode, need: NeedSpec, coverage: NeedCoverage, context: NeedContext): NeedCoverage {
+  if (needMissesOf(node, need, coverage).length === 0) return coverage;
+
+  return { kind: "branch-only", alsoReachedBy: context.otherWaysIn.get(node.id) ?? [] };
 }
 
 // Git first, since nothing ever produces one and the seed check below would otherwise call it "not produced on every path" — a claim that makes no sense for a kind no station can hand on.
@@ -114,6 +134,7 @@ export function needMissesOf(node: LineNode, need: NeedSpec, coverage: NeedCover
 
   if (coverage.kind === "git-unseeded") return [gitMiss(node, need, bagName)];
   if (coverage.kind === "own-start") return [customStartMiss(node, need, bagName)];
+  if (coverage.kind === "branch-only") return [branchOnlyMiss(node, need, bagName, coverage.alsoReachedBy)];
 
   return coverage.kind === "sometimes-empty" || coverage.kind === "never-filled" ? [uncoveredMiss(node, need, bagName)] : [];
 }
@@ -122,8 +143,10 @@ function bagNameOf(node: LineNode, need: NeedSpec): string {
   return node.bind?.[need.name] ?? need.name;
 }
 
-function isExempt(bagName: string): boolean {
-  return EXEMPT_NEEDS.includes(bagName);
+function branchOnlyMiss(node: LineNode, need: NeedSpec, bagName: string, alsoReachedBy: string[]): string {
+  const reached = alsoReachedBy.map((way) => `; it is also reached ${way}`).join("");
+
+  return `node "${node.id}" needs ${needLabel(need, bagName)}, which only a branch of a fan-out is given${reached}`;
 }
 
 function uncoveredMiss(node: LineNode, need: NeedSpec, bagName: string): string {
