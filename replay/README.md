@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`distribution/registering.maude` replays a cluster that registers with fewer tags and then with all of them, and its removal, through `PUT /clusters/{id}` with the cluster's own token. Its start puts the cluster as seen at minute 0 of a clock that never moves: a registration sets the last-seen time in the code, while the model's rules for a registration with other tags leave it alone. So the replay has no cluster that was never seen, and `cluster-is-created`, `cluster-agent-registers` and `distribution-unknown-cluster-registers` never fire. The reader reads "fewer" from the listed tags and token number 1 from `ownToken`: the floor keeps no count of its mints.

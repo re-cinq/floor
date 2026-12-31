@@ -140,7 +140,7 @@ async function pausedClusterOf(deps: Deps, request: Request, credentials: Creden
 
 function claimScopeOf(request: Request, credentials: Credentials, offered: string[]): { claimedBy: string; tags: string[] } {
   if (credentials.kind === "cluster") {
-    const allowed = new Set([...credentials.tags, `cluster:${credentials.clusterId}`]);
+    const allowed = new Set([...credentials.claimTags, `cluster:${credentials.clusterId}`]);
 
     return { claimedBy: `cluster:${credentials.clusterId}`, tags: offered.filter((tag) => allowed.has(tag)) };
   }

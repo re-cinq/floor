@@ -18,7 +18,6 @@ HOLE dispatch:L5
 HOLE dispatch:N2
 HOLE dispatch:N3
 HOLE distribution:P5
-HOLE distribution:R4
 HOLE distribution:T11
 HOLE errors:I2
 HOLE events:R8

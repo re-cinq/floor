@@ -5,7 +5,7 @@ const HASH_1 = "hash-1";
 const HASH_2 = "hash-2";
 const HASH_3 = "hash-3";
 const EAST_TAGS = ["kind:agent", "gpu"];
-const EAST = { id: "east", tags: EAST_TAGS };
+const EAST = { id: "east", tags: EAST_TAGS, registrableTags: EAST_TAGS };
 const needs = { needs: ["clusters" as const] };
 
 describeOnEachStore("ClusterStore.rotateToken", (harness) => {
