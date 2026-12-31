@@ -213,14 +213,14 @@ export class MemoryEventStore implements EventQueue {
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
-  async fail(id: string, error: string): Promise<void> {
+  async fail(id: string, error: string, claimedBy?: string): Promise<void> {
     const event = this.find(id);
 
-    if (!event) return;
+    if (!event || !mayBeChangedBy(event, claimedBy)) return;
 
     const next = nextAttempt(event.attempts, this.deps.now());
 
-    if (next.kind === "dead") return this.deadLetter(id, error);
+    if (next.kind === "dead") return this.deadLetter(id, error, claimedBy);
 
     event.attempts += 1;
     event.lastError = error;
@@ -228,10 +228,10 @@ export class MemoryEventStore implements EventQueue {
     event.claimedAt = null;
   }
 
-  async deadLetter(id: string, error: string): Promise<void> {
+  async deadLetter(id: string, error: string, claimedBy?: string): Promise<void> {
     const event = this.find(id);
 
-    if (!event) return;
+    if (!event || !mayBeChangedBy(event, claimedBy)) return;
 
     event.attempts += 1;
     event.lastError = error;

@@ -65,10 +65,10 @@ export interface EventQueue {
   claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
   /** Restarts the CLAIM_STALE_MS a claim has left, from now; claimedAt keeps the instant of the claim. True when that worker holds the claim and it was renewed; false when it does not, with nothing changed. */
   renew(id: string, claimedBy: string): Promise<boolean>;
-  /** Naming a worker changes the event only while that worker holds the claim; naming none changes it whoever holds it. */
+  /** For ack, fail and deadLetter: naming a worker changes the event only while that worker holds the claim; naming none changes it whoever holds it. */
   ack(id: string, claimedBy?: string): Promise<void>;
-  fail(id: string, error: string): Promise<void>;
-  deadLetter(id: string, error: string): Promise<void>;
+  fail(id: string, error: string, claimedBy?: string): Promise<void>;
+  deadLetter(id: string, error: string, claimedBy?: string): Promise<void>;
   dropQueued(runId: string): Promise<void>;
   unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
   dropByName(name: string): Promise<void>;
@@ -188,24 +188,26 @@ export class EventStore implements EventQueue {
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
-  async fail(id: string, error: string): Promise<void> {
+  async fail(id: string, error: string, claimedBy?: string): Promise<void> {
     const attempts = await this.attemptsOf(id);
 
     const next = nextAttempt(attempts, this.now());
 
-    if (next.kind === "dead") return this.deadLetter(id, error);
+    if (next.kind === "dead") return this.deadLetter(id, error, claimedBy);
 
     await this.deps.connection.query(
-      `update events set attempts = attempts + 1, last_error = $2, not_before = $3, claimed_at = null where id = $1`,
-      [id, error, next.availableAt],
+      `update events set attempts = attempts + 1, last_error = $2, not_before = $3, claimed_at = null
+       where id = $1 and ${mayBeChangedBy("$4")}`,
+      [id, error, next.availableAt, claimedBy ?? null],
     );
   }
 
   /** No retry: an unknown event name, for instance, would never succeed. */
-  async deadLetter(id: string, error: string): Promise<void> {
+  async deadLetter(id: string, error: string, claimedBy?: string): Promise<void> {
     await this.deps.connection.query(
-      `update events set attempts = attempts + 1, last_error = $2, dead_at = $3, claimed_at = null where id = $1`,
-      [id, error, this.now()],
+      `update events set attempts = attempts + 1, last_error = $2, dead_at = $3, claimed_at = null
+       where id = $1 and ${mayBeChangedBy("$4")}`,
+      [id, error, this.now(), claimedBy ?? null],
     );
   }
 
