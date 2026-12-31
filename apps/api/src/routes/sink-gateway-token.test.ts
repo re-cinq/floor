@@ -68,8 +68,11 @@ describe("GET /station-runs/:id/brief, for a definition that asks for a gateway 
     expect(brief.serverTokens).toBeUndefined();
   });
 
-  it("gives no brief for a run with no repository to name", async () => {
-    const { visitId } = await askDispatched({ deps: deps(), loop: loop() }, "widgets");
+  it.each([
+    { repo: null, naming: "no repository" },
+    { repo: "widgets", naming: "the repository widgets with no host or owner" },
+  ])("returns 422 for a run that names $naming", async ({ repo }) => {
+    const { visitId } = await askDispatched({ deps: deps(), loop: loop() }, repo);
     const response = await briefOf(visitId);
 
     expect(response.statusCode).toBe(422);
