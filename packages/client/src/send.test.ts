@@ -148,6 +148,19 @@ describe("the brief, whose status is the answer", () => {
     expect(await client.stationRuns.brief("visit-1")).toEqual({ kind: "reported" });
   });
 
+  it("is refused with the floor's reason when it answers 422 for a gateway token with no signing key", async () => {
+    const detail = 'MCP server "search" asks for a gateway token, and this floor has no key to sign one with: set FLOOR_GATEWAY_SIGNING_KEY';
+    const { client } = floorAnswering([{ status: 422, body: { type: "about:blank", title: "Unprocessable Content", status: 422, detail }, contentType: "application/problem+json" }]);
+
+    expect(await client.stationRuns.brief("visit-1")).toEqual({ kind: "refused", reason: detail });
+  });
+
+  it("is refused as Unprocessable Content when the floor answers 422 with no detail", async () => {
+    const { client } = floorAnswering([{ status: 422, body: { type: "about:blank", title: "Unprocessable Content", status: 422 }, contentType: "application/problem+json" }]);
+
+    expect(await client.stationRuns.brief("visit-1")).toEqual({ kind: "refused", reason: "Unprocessable Content" });
+  });
+
   it("is absent when there is no such visit, so its dispatch is dead-lettered", async () => {
     const { client } = floorAnswering([{ status: 404, body: { type: "about:blank", title: "no station run", status: 404 }, contentType: "application/problem+json" }]);
 

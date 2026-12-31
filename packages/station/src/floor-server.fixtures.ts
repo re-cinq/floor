@@ -21,6 +21,7 @@ export interface ReportAnswer {
 }
 
 const NO_CONTENT = 204;
+const UNPROCESSABLE = 422;
 const accepted: ReportAnswer = { status: NO_CONTENT, problem: {} };
 
 /** What to answer each request about a dispatch with, in turn; 204 once they are used up. A promised status holds the answer until it resolves. */
@@ -31,9 +32,11 @@ export interface Dispatches {
   batch?: number;
   /** By visit id; a minute for a visit not named. */
   deadlineMinutes?: Record<string, number>;
+  /** When given, every brief is answered 422 with this reason. */
+  briefRefusal?: string;
 }
 
-export function floorServer(received: Received[], answer: ReportAnswer = accepted, events: EventAnswers = {}, { batch = 1, deadlineMinutes = {} }: Dispatches = {}): Server {
+export function floorServer(received: Received[], answer: ReportAnswer = accepted, events: EventAnswers = {}, { batch = 1, deadlineMinutes = {}, briefRefusal }: Dispatches = {}): Server {
   const scripted = new Map(Object.entries(events).map(([route, answers]) => [`/events/${route}`, [...(answers ?? [])]]));
   const claimed = [...Array(batch).keys()].map((index) => ({ ...dispatch, id: `event-${index + 1}`, payload: { visitId: `visit-${index + 1}` } }));
 
@@ -45,12 +48,24 @@ export function floorServer(received: Received[], answer: ReportAnswer = accepte
       received.push({ path, body, workerId: request.headers["x-worker-id"] });
       response.setHeader("content-type", path === "/events" ? "application/problem+json" : "application/json");
       if (path === "/events/claim") return response.end(JSON.stringify(claimed));
-      if (visitId) return response.end(JSON.stringify(briefFor(visitId, deadlineMinutes)));
+      if (visitId) return answerBrief(response, { visitId, deadlineMinutes, briefRefusal });
       if (path === "/events") return response.writeHead(answer.status).end(JSON.stringify(answer.problem));
 
       return answerNext(response, scripted.get(path));
     });
   });
+}
+
+function answerBrief(response: ServerResponse, asked: { visitId: string; deadlineMinutes: Record<string, number>; briefRefusal?: string }): ServerResponse {
+  if (!asked.briefRefusal) return response.end(JSON.stringify(briefFor(asked.visitId, asked.deadlineMinutes)));
+
+  return refuseBrief(response, asked.briefRefusal);
+}
+
+function refuseBrief(response: ServerResponse, detail: string): ServerResponse {
+  response.setHeader("content-type", "application/problem+json");
+
+  return response.writeHead(UNPROCESSABLE).end(JSON.stringify({ type: "about:blank", title: "Unprocessable Content", status: UNPROCESSABLE, detail }));
 }
 
 function visitIdOf(path: string): string | undefined {
