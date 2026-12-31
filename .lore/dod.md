@@ -8,13 +8,13 @@ The red bar is CI's to show (CI job `test @floor/api` in `.github/workflows/ci.y
 
 ## Done when these pass
 
-- [ ] **leaves a dispatch taken over by worker-b unchanged when the former address acks or fails without x-worker-id** — a service-token ack or fail without `x-worker-id` from the former holder's remote address after another worker took over answers 204 and leaves the event unchanged
+- [x] **leaves a dispatch taken over by worker-b unchanged when the former address acks or fails without x-worker-id** — a service-token ack or fail without `x-worker-id` from the former holder's remote address after another worker took over answers 204 and leaves the event unchanged
   `apps/api/src/routes/events-late-calls.acceptance.test.ts`
 
-- [ ] **answers 204 when a cluster token acks or fails an event id the floor does not have** — a cluster token acking or failing an unknown event id answers 204 instead of 403
+- [x] **answers 204 when a cluster token acks or fails an event id the floor does not have** — a cluster token acking or failing an unknown event id answers 204 instead of 403
   `apps/api/src/routes/events-late-calls.acceptance.test.ts`
 
-- [ ] **answers 403 and leaves the event unchanged when a cluster token acks or fails an event last claimed by another cluster** — a cluster token acking or failing an event last claimed by a different cluster continues to answer 403 without modifying the event
+- [x] **answers 403 and leaves the event unchanged when a cluster token acks or fails an event last claimed by another cluster** — a cluster token acking or failing an event last claimed by a different cluster continues to answer 403 without modifying the event
   `apps/api/src/routes/events-late-calls.acceptance.test.ts`
 
 ## Facets
@@ -26,3 +26,4 @@ The red bar is CI's to show (CI job `test @floor/api` in `.github/workflows/ci.y
 
 - Changing store-level `EventStore` / `MemoryEventStore` `mayBeChangedBy` semantics when `claimedBy` is `undefined` (already tested in `packages/store/src/events-former-holder.test.ts` and `packages/store/src/events-settled.test.ts`).
 - Claim renewal timeout behaviour for non-renewing workers (`HOLE dispatch:L4` in `specs/open-findings.txt`) or `specs/open-findings.txt` / `replay/` updates unless CI requires them separately.
+- [x] Unnamed service-token ack/fail settles as its remote address unless it names the sole cluster itself (a cluster that took over the claim is not borrowed).
