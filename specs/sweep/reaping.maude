@@ -74,14 +74,17 @@ mod SWEEP-REAPING is
   eq holds("sweep:R3", SOUP) = true [owise] .
 
   *** @stmt R4 @773c9232 a blob a visit still running has uploaded is not reaped before the visit reports
-  eq holds("sweep:R4", sweepBlobReaped(HASH, STORED, TIME) sweepUploadFor(HASH, VISIT)
-    visit(VISIT, VisitState.open) SOUP) = false .
+  *** a visit that a cancel left open runs no more, and its upload is reaped like any other
+  ceq holds("sweep:R4", sweepBlobReaped(HASH, STORED, TIME) sweepUploadFor(HASH, VISIT)
+    visit(VISIT, VisitState.open) SOUP) = false if working(runOf(VISIT), SOUP) .
   eq holds("sweep:R4", SOUP) = true [owise] .
 
-  *** @stmt R5 @93889182 a start item, a report, a conversation archive, a record and a file of a line name a blob
+  *** @stmt R5 @22b267fe a start item, a report, a conversation archive, a record and a file of a line name a blob
   op sweepNamed : BlobHash Soup -> Bool .
   eq sweepNamed(HASH, bagItemIs(RUN, NAME, KIND, blobRef(HASH), SOURCE) SOUP) = true .
   eq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.succeeded) SOUP) = true .
+  ceq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.open) SOUP) = true
+    if working(runOf(VISIT), SOUP) .
   eq sweepNamed(HASH, sweepArchiveOf(VISIT, HASH) SOUP) = true .
   eq sweepNamed(HASH, blobRecorded(VISIT, HASH) SOUP) = true .
   eq sweepNamed(HASH, lineFile(LINE, NAME, HASH) SOUP) = true .
@@ -93,7 +96,7 @@ mod SWEEP-REAPING is
       ItemSource.event)) .
 
   *** the page of a person's visit, like the worker of a service station, stores its file with POST /blobs
-  *** @stmt R6 @f3e4f812 an agent's upload is named at once by its produced record, any other by the visit's report
+  *** @stmt R6 @be199eb1 an upload is named while its visit is open, then by a produced record or the report
   crl [sweep-visit-uploads-blob] : { sweepUploadLeft(BYTES, VISIT) SOUP } =>
     { sweepUploadFor(blobSha(BYTES), VISIT) blobStores(BYTES, BlobType.pdf, SOUP) }
     if sweepOpen(VISIT, SOUP) .
