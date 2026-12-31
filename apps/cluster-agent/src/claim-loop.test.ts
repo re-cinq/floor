@@ -55,7 +55,7 @@ describe("runClaimLoop: dispatch", () => {
   it("acks the claimed event", async () => {
     const scenario = await dispatchScenario(dispatchBrief);
 
-    expect(scenario.floor.ack).toHaveBeenCalledWith("e1");
+    expect(scenario.floor.ack).toHaveBeenCalledWith("e1", undefined, "east");
   });
 
   it("hands the pod the visit token and the floor's broker for a git need, and writes no credential of its own", async () => {
@@ -103,7 +103,7 @@ describe("runClaimLoop: dispatch", () => {
   it("dead-letters the dispatch of a server that asks for a token the brief does not carry, naming the server", async () => {
     const scenario = await dispatchScenario(asking([search]));
 
-    expect(scenario.floor.deadLetter).toHaveBeenCalledWith("e1", 'MCP server "search" asks for a gateway token, and the brief of station run "v1" carries none for it, so no pod is started');
+    expect(scenario.floor.deadLetter).toHaveBeenCalledWith("e1", 'MCP server "search" asks for a gateway token, and the brief of station run "v1" carries none for it, so no pod is started', undefined, "east");
   });
 
   it("creates nothing in the cluster, writes no secret key and neither acks nor fails back the dispatch for it", async () => {
@@ -146,7 +146,7 @@ describe("runClaimLoop: dispatch", () => {
   it("fails the event with the thrown message when the dispatch throws", async () => {
     const floor = await dispatchThrowsScenario();
 
-    expect(floor.fail).toHaveBeenCalledWith("e1", "brief unavailable");
+    expect(floor.fail).toHaveBeenCalledWith("e1", "brief unavailable", undefined, "east");
   });
 });
 
@@ -216,7 +216,7 @@ describe("runClaimLoop: abort", () => {
   it("acks the claimed event", async () => {
     const scenario = await abortScenario();
 
-    expect(scenario.floor.ack).toHaveBeenCalledWith("e2");
+    expect(scenario.floor.ack).toHaveBeenCalledWith("e2", undefined, "east");
   });
 
   it("asks the floor for nothing: a visit long gone has no brief left to give", async () => {

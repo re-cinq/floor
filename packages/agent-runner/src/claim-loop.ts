@@ -237,12 +237,12 @@ async function handle(
   try {
     const outcome = await outcomeOf(deps, event);
 
-    await settle(floor, event.id, outcome);
+    await settle(floor, deps.clusterId, event.id, outcome);
 
     return outcome;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const failed = floor.events.fail(event.id, message);
+    const failed = floor.events.fail(event.id, message, undefined, deps.clusterId);
 
     await failed.catch(() => undefined);
 
@@ -250,10 +250,10 @@ async function handle(
   }
 }
 
-function settle(floor: FloorClient, eventId: string, outcome: ClaimTickOutcome): Promise<void> {
-  if (outcome.kind === "refused") return floor.events.deadLetter(eventId, outcome.reason);
+function settle(floor: FloorClient, clusterId: string, eventId: string, outcome: ClaimTickOutcome): Promise<void> {
+  if (outcome.kind === "refused") return floor.events.deadLetter(eventId, outcome.reason, undefined, clusterId);
 
-  return floor.events.ack(eventId);
+  return floor.events.ack(eventId, undefined, clusterId);
 }
 
 function outcomeOf(deps: ClaimLoopDeps, event: ClaimedEvent): Promise<ClaimTickOutcome> {

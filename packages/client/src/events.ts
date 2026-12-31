@@ -27,18 +27,18 @@ export interface EventsApi {
   post(event: EnqueueEvent): Promise<FloorEventView>;
   /** Empty when nothing matching the tags is waiting, or only dispatches are and the cluster is paused. */
   claim(claiming: { tags: string[]; limit: number }, cluster?: string, workerId?: string): Promise<ClaimedEvent[]>;
-  ack(eventId: string, workerId?: string): Promise<void>;
+  ack(eventId: string, workerId?: string, cluster?: string): Promise<void>;
   /** True when the claim was renewed, false when this worker no longer holds it. */
   renew(eventId: string, workerId: string): Promise<boolean>;
   /** Back on the queue after a backoff, and dead-lettered once it has been tried too often. */
-  fail(eventId: string, error: string, workerId?: string): Promise<void>;
+  fail(eventId: string, error: string, workerId?: string, cluster?: string): Promise<void>;
   /** Straight to the dead letters: trying again would never help. */
-  deadLetter(eventId: string, error: string, workerId?: string): Promise<void>;
+  deadLetter(eventId: string, error: string, workerId?: string, cluster?: string): Promise<void>;
 }
 
 export function eventsApi(floor: Reachable): EventsApi {
-  const refused = async (eventId: string, body: { error: string; permanent: boolean }, workerId?: string): Promise<void> => {
-    await done(floor, { method: "POST", path: `/events/${eventId}/fail`, body, headers: workerHeader(workerId) });
+  const refused = async (eventId: string, body: { error: string; permanent: boolean }, workerId?: string, cluster?: string): Promise<void> => {
+    await done(floor, { method: "POST", path: `/events/${eventId}/fail`, body, headers: settleHeaders(workerId, cluster) });
   };
 
   return {
@@ -46,22 +46,27 @@ export function eventsApi(floor: Reachable): EventsApi {
     get: (eventId) => asked<FloorEventView>(floor, { method: "GET", path: `/events/${eventId}` }, [HTTP_NOT_FOUND]),
     post: async (event) => (await asked<FloorEventView>(floor, { method: "POST", path: "/events", body: { ...event, availableAt: event.availableAt?.toISOString() } }))!,
     claim: async (claiming, cluster, workerId) => {
-      const headers = { ...(cluster ? { "x-floor-cluster": cluster } : {}), ...workerHeader(workerId) };
+      const headers = settleHeaders(workerId, cluster);
 
       return listOfEvents(await asked<unknown>(floor, { method: "POST", path: "/events/claim", body: claiming, headers }));
     },
-    ack: async (eventId, workerId) => {
-      await done(floor, { method: "POST", path: `/events/${eventId}/ack`, headers: workerHeader(workerId) });
+    ack: async (eventId, workerId, cluster) => {
+      await done(floor, { method: "POST", path: `/events/${eventId}/ack`, headers: settleHeaders(workerId, cluster) });
     },
     renew: (eventId, workerId) => doneUnless(floor, { method: "POST", path: `/events/${eventId}/renew`, headers: workerHeader(workerId) }, HTTP_CONFLICT),
-    fail: (eventId, error, workerId) => refused(eventId, { error, permanent: false }, workerId),
-    deadLetter: (eventId, error, workerId) => refused(eventId, { error, permanent: true }, workerId),
+    fail: (eventId, error, workerId, cluster) => refused(eventId, { error, permanent: false }, workerId, cluster),
+    deadLetter: (eventId, error, workerId, cluster) => refused(eventId, { error, permanent: true }, workerId, cluster),
   };
 }
 
 // An empty id is still sent, so the floor refuses it instead of reading the caller as unnamed.
 function workerHeader(workerId: string | undefined): Record<string, string> {
   return workerId === undefined ? {} : { "x-worker-id": workerId };
+}
+
+// A cluster agent names its cluster on a settle as on its claim, so a call of an address whose claim a cluster took over is told apart from it.
+function settleHeaders(workerId: string | undefined, cluster: string | undefined): Record<string, string> {
+  return { ...(cluster ? { "x-floor-cluster": cluster } : {}), ...workerHeader(workerId) };
 }
 
 function listOfEvents(answer: unknown): ClaimedEvent[] {

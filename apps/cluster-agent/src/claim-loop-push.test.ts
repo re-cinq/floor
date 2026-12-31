@@ -58,13 +58,13 @@ describe("runClaimLoop: a changed agent definition", () => {
   it("acks e7 once kube reads back h2", async () => {
     const { floor } = await pushScenario({});
 
-    expect(floor.ack).toHaveBeenCalledWith("e7");
+    expect(floor.ack).toHaveBeenCalledWith("e7", undefined, "east");
   });
 
   it("fails e7, to be tried again, when kube reads back h1 instead of h2", async () => {
     const { floor } = await pushScenario({ heldHash: "h1" });
 
-    expect(floor.fail).toHaveBeenCalledWith("e7", "kube does not hold agent definition reviewer at h2");
+    expect(floor.fail).toHaveBeenCalledWith("e7", "kube does not hold agent definition reviewer at h2", undefined, "east");
   });
 
   it("applies nothing for an agent definition the floor no longer has", async () => {
