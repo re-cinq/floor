@@ -1,8 +1,9 @@
-import { Refusal, enforce, gitArgNames, startEventName } from "@re-cinq/floor-assembly-lines";
-import type { EventQueue } from "./events.js";
+import { Refusal, enforce, gitArgNames, isTerminalNode, startEventName } from "@re-cinq/floor-assembly-lines";
+import type { DefinitionCatalog } from "./definitions.js";
+import { announceSettled, nextTransitionOf, settleInputFor, type AdvancePorts } from "./run-advance.js";
 import { aboutRun } from "./run-args.js";
 import type { RunStart, StartRunInput } from "./run-shapes.js";
-import type { Item, LineArgSpec, LineNode, Run } from "./types.js";
+import type { Item, LineArgSpec, LineBody, LineNode, Run } from "./types.js";
 
 /** A run's own schedule, else the schedule of the run that started it; none when neither names one (an unknown starting run included). */
 export async function scheduleOfNewRun(input: StartRunInput, startOf: (runId: string) => Promise<RunStart | null>): Promise<string | undefined> {
@@ -14,9 +15,27 @@ export async function scheduleOfNewRun(input: StartRunInput, startOf: (runId: st
   return parentStart?.kind === "schedule" ? parentStart.name : undefined;
 }
 
-export async function announceStart(events: EventQueue, run: Run, entry: LineNode): Promise<void> {
-  await events.enqueue({ name: "internal.run.started", payload: aboutRun(run), runId: run.id });
-  await events.enqueue({ name: startEventName(entry), payload: { runId: run.id, nodeId: entry.id, iteration: 1 }, runId: run.id });
+export interface StartPorts extends AdvancePorts {
+  definitions: DefinitionCatalog;
+  now: Date;
+}
+
+/** Answers the run as the start leaves it: a start at a node that ends the run opens nothing, so the run is settled here, by what the walk says of no visits. */
+export async function announceStart(ports: StartPorts, run: Run, { line, entry }: { line: LineBody; entry: LineNode }): Promise<Run> {
+  await ports.events.enqueue({ name: "internal.run.started", payload: aboutRun(run), runId: run.id });
+
+  if (!isTerminalNode(line, entry.id)) {
+    await ports.events.enqueue({ name: startEventName(entry), payload: { runId: run.id, nodeId: entry.id, iteration: 1 }, runId: run.id });
+
+    return run;
+  }
+
+  const transition = await nextTransitionOf(ports.definitions, { run, line, visits: [] });
+  const settled = await ports.settle(settleInputFor(run.id, transition, ports.now));
+
+  await announceSettled(ports.events, settled);
+
+  return settled;
 }
 
 /** A refusal that carries every problem, so the caller fixes them in one go. */

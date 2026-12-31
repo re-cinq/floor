@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `agent-pods/fallback.maude` and `security/` run the real server and loop of `floor.ts`, on a clock of the replay's own. The sink keeps a `log` record of every end, the repeated one too, which no rule adds, so the fallback reader leaves it out. The security replay counts a gateway token as good only when it lives as long as the visit token beside it.
 
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
+
+`ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
