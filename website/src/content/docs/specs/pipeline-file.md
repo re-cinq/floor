@@ -164,7 +164,7 @@ A station pinned as `name@hash` is not checked for outcomes and counts as a guar
 | `kind` | `agent`, `service` or `human` | yes | Who does the work. `agent` is a model in a pod, `service` is a worker that claims visits, `human` is a person. |
 | `description` | string | no | What the station does, for a person reading the line. The floor does not act on it, and changing it makes no new version. |
 | `agent_definition` | string | no | Agent stations only. The id of the agent definition the station runs. |
-| `conversation` | `new` or `continue` | no | Agent stations only. `continue` resumes the conversation of this node's last visit in the run that did not fail. |
+| `conversation` | `new` or `continue` | no | Agent stations only. `continue` resumes the conversation of this node's last visit in the run that did not fail and kept one. |
 | `conversation_key` | string | no | With `conversation: continue`. The name of a bag item. The conversation resumed is one from a run on the same repo that holds the same value under that name. |
 | `outcomes` | list of string | yes | The outcomes the station reports. `failed` can be reported whether it is listed or not. |
 | `outcome_descriptions` | map of string | no | Outcome to what picking it means, for a person who reports for the station. `failed` may be described whether it is listed or not. The floor does not act on it, and changing it makes no new version. |
