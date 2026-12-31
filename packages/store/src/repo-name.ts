@@ -27,7 +27,7 @@ export function canonicalItems(startItems: Record<string, Item>): Record<string,
   return Object.fromEntries(Object.entries(startItems).map(([name, given]) => [name, given.kind === "git" ? { ...given, ref: canonicalRef(given.ref) } : given]));
 }
 
-function canonicalRef(ref: string): string {
+export function canonicalRef(ref: string): string {
   const { repo, branch } = gitRefOf(ref);
 
   return branch === undefined ? repo : `${repo}@${branch}`;

@@ -1,0 +1,39 @@
+*** The report of a visit posted as an event, and another event that asks for its key first, small enough to replay
+*** against POST /events: reports.replay.test.ts. It states no rule. The rules are those of EVENTS-REPORTS and of the
+*** parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/events/posting.maude
+load ../../specs/events/posting.words.maude
+load ../../specs/events/reports.maude
+
+mod EVENTS-REPORTS-REPLAY is
+  including EVENTS-REPORTS .
+  including EVENTS-POSTING-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+  vars CALL : Visit .
+
+  *** a refusal said twice is one, so that a model that refuses without end still has states to count
+  eq reportKeyRefused(CALL) reportKeyRefused(CALL) = reportKeyRefused(CALL) .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** one open visit with its report to be posted, and a report for a visit the floor does not have; the visit is a
+  *** person's, so that nothing dispatches it
+  eq start("report") = visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open)
+    reportPostLeft(stationRun(Run.one, Station.reviewer, 1))
+    reportPostLeft(stationRun(Run.two, Station.reviewer, 1)) .
+endm

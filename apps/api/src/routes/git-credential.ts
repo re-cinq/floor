@@ -8,6 +8,7 @@ import { askProvider } from "../git-provider.js";
 import { parseBody } from "../parse.js";
 import { badGateway, badRequest, conflict, forbidden, notFound, unconfigured } from "../problem.js";
 import { forOwnVisit, isUuid } from "./own-visit.js";
+import { refusalOf } from "./sink.js";
 
 const asked = z.object({ repo: z.string().min(1) });
 
@@ -53,7 +54,9 @@ async function neededBy(deps: Deps, asking: Asking, toolkit: ResponseToolkit): P
   const found = isUuid(asking.visitId) ? await deps.briefs.briefFor(asking.visitId, deps.config.baseUrl) : null;
 
   if (!found) return notFound(toolkit, `no station run "${asking.visitId}"`);
-  if (found.visit.report) return conflict(toolkit, `station run "${asking.visitId}" is already done`);
+  const refusal = refusalOf(found);
+
+  if (refusal) return conflict(toolkit, refusal);
 
   const need = gitNeedFor(found.needs, body.value.repo);
 

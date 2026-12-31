@@ -47,9 +47,7 @@ export class RunFeed {
 
   /** Listens before it reads, so nothing written between the two is missed. */
   async start(): Promise<void> {
-    const readOn = (): void => void this.read();
-
-    this.stopListening = await this.deps.notifier.subscribe(this.viewing.run.id, { changed: readOn, resync: readOn });
+    await this.listen();
     await this.read();
     if (this.stopped) return;
     this.viewing.viewer.send({ type: "caught_up", seq: this.cursor });
@@ -60,6 +58,15 @@ export class RunFeed {
   stop(): void {
     this.stopped = true;
     this.stopListening();
+  }
+
+  // Stopped while it subscribed, there is no `stop` left to come that would end the listening.
+  private async listen(): Promise<void> {
+    const readOn = (): void => void this.read();
+    const stopListening = await this.deps.notifier.subscribe(this.viewing.run.id, { changed: readOn, resync: readOn });
+
+    if (this.stopped) return stopListening();
+    this.stopListening = stopListening;
   }
 
   // One read at a time, so no entry is sent twice; told of more while reading, it reads once more.
