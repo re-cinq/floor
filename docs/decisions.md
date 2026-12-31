@@ -122,7 +122,7 @@ These were learned from the subsystem's source and from running it. Most of them
 
 **`code-review-reply` is started by a person's review, never a bot's.** The post-review station posts reviews that ask for changes. Without `sender_type` in the line's `when`, each of those would start a reply to itself.
 
-**A repository's name is kept lowered.** GitHub reads `re-cinq/Otto` and `re-cinq/otto` as one repository, and says `Otto` in its webhooks whatever a person typed. The store lowers the name where a run is written and where one is looked for, so both find the same run. A branch is kept as written, because git reads its case. So is a value such as a pull request's address, which the floor does not know to be an address. Runs written before this keep the spelling they had.
+**A repository's name is kept lowered.** GitHub reads `re-cinq/Otto` and `re-cinq/otto` as one repository, and says `Otto` in its webhooks whatever a person typed. The store lowers the name where a run is written and where one is looked for, so both find the same run. The subject of a run is built from the lowered item, so two spellings of a `git` subject are one subject (#490, 2026-12-31). A branch is kept as written, because git reads its case. So is a value such as a pull request's address, which the floor does not know to be an address. Runs written before this keep the spelling they had.
 
 **What floor posts says that floor posted it.** On a laptop floor posts as the same GitHub App production lore does. Its first real review landed beside one of lore's that said the opposite, under the same name. Every review and reply now ends with a line saying it is floor's, and of which visit.
 
@@ -402,6 +402,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 **A paused cluster takes no new visits and still ends the ones it has.** Decided 2026-12-31 (#484). A pause held back every claim, so the pod of a cancelled run ran on until its cluster was resumed. A pause now holds back `station_run.dispatch` alone. Aborts are claimed, and so are changed agent definitions, so a resumed cluster launches the newest version.
 
 **A start is not refused for a line file its caller replaced.** Decided 2026-12-31 (#487). Every file of the line was checked before the items of the caller, or of the starting event, were laid over them, so a start was refused for a blob its run would never read. The files nothing replaced are the ones checked.
+
+**Archiving a line stops a pinned start too.** Decided 2026-12-31 (#495). A start whose `lineHash` named a repository's own version of an archived line still ran, because archiving touches the floor-wide versions alone. It is refused like a start with no hash. A repository's version replaces a line that exists.
 
 **A settled event never changes again.** Decided 2026-12-31 (#506, #508). A late call that named no worker replaced the error a dead event died with, moved its time of death, or left it both dead and acked. An ack or a fail on an event that is acked, dead or dropped now changes nothing and answers `204`, as a former holder's does and for the same reason ([validated by keeps an event $state at 11:00 as it was when a call naming no worker $does it at 12:00](../packages/store/src/events-settled.test.ts#L20), [validated by answers 204 to $settled of an event dead since 23:00 and leaves it as it was](../apps/api/src/routes/events-settled.test.ts#L22)).
 
