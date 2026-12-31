@@ -24,6 +24,10 @@ export class Floor {
     return this.client.events.claim({ tags, limit }, undefined, this.workerId);
   }
 
+  async renew(eventId: string): Promise<boolean> {
+    return this.client.events.renew(eventId, this.workerId);
+  }
+
   async ack(eventId: string): Promise<void> {
     await this.client.events.ack(eventId, this.workerId);
   }

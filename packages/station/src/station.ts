@@ -1,6 +1,7 @@
 // defineStation: the loop around one function. It claims the station's own dispatches, works each visit, and acks; the floor never calls in.
 import { isFloorProblem } from "@re-cinq/floor-client";
 import { Floor, type Claimed } from "./floor.js";
+import { keepRenewing } from "./renewal.js";
 import type { Handle, RunningStation, StationOptions } from "./types.js";
 import { messageOf, workVisit } from "./visit.js";
 
@@ -85,11 +86,18 @@ class Station implements RunningStation {
 
   // An abort says the visit is over and asks the worker to let go. A service holds nothing between visits, so there is nothing to do but say it was heard.
   private async take(event: Claimed): Promise<void> {
+    const stopRenewing = keepRenewing(
+      () => this.floor.renew(event.id),
+      (error) => this.survived(error),
+    );
+
     try {
       if (event.name === "station_run.dispatch") await workVisit({ floor: this.floor, station: this.name, handle: this.handle }, event.payload.visitId);
       await this.floor.ack(event.id);
     } catch (error) {
       await this.giveUp(event, error);
+    } finally {
+      stopRenewing();
     }
   }
 
