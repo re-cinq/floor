@@ -189,6 +189,10 @@ describe("answerOfEventText", () => {
     });
   });
 
+  it("answers failed for station builder, though its actions list only success", () => {
+    expect(answerOfEventText(reportedText("failed", {}), { ...check, actions: [success] })).toEqual({ outcome: "failed", produced: {} });
+  });
+
   it("refuses success with colour red, which is not an output of station builder", () => {
     expect(answerOfEventText(reportedText("success", { summary: "done", colour: "red" }), check)).toEqual({
       refusal: "colour is not an output of station builder",

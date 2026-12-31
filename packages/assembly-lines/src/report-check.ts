@@ -1,4 +1,5 @@
 import type { LineBody, Report, StationBody } from "@re-cinq/floor-contracts";
+import { outcomeRefusalOf } from "./outcome-refusal.js";
 import { Refusal } from "./refusal.js";
 
 interface ReportCheck {
@@ -23,11 +24,7 @@ export function reportRefusalOf({ line, nodeId, stationOf, report }: ReportCheck
 
   if (!node.station || !station) return `node ${nodeId} names no station, so it takes no report`;
 
-  return outcomeRefusalOf(node.id, node.station, station, report) ?? producedRefusalOf(node.station, station, report);
-}
-
-function outcomeRefusalOf(nodeId: string, stationId: string, { outcomes }: StationBody, { outcome }: Report): string | undefined {
-  return outcomes.includes(outcome) ? undefined : `${nodeId} cannot report ${outcome}: its station ${stationId} has the outcomes ${outcomes.join(", ")}`;
+  return outcomeRefusalOf({ nodeId: node.id, stationId: node.station, outcomes: station.outcomes, outcome: report.outcome }) ?? producedRefusalOf(node.station, station, report);
 }
 
 function producedRefusalOf(stationId: string, station: StationBody, report: Report): string | undefined {

@@ -207,7 +207,7 @@ function declaredValues(station: StationBody, said: Record<string, string>): Rec
 
 // What fails the visit before its verdict is read, in order of precedence: a value that is not text, a value outside its enum, files never written.
 function refusalOf(station: DefinitionRow<StationBody>, verdict: AgentVerdict, produced: Record<string, string>): string | undefined {
-  const unproduced = verdict.spoke === "marker" ? [] : missingFiles(station.body, produced);
+  const unproduced = verdict.spoke === "marker" || verdict.error ? [] : missingFiles(station.body, produced);
 
   return nonTextError(station.body, verdict.nonText) ?? enumValueRefusalOf(station.id, station.body, produced) ?? (unproduced.length > 0 ? silentFailure(unproduced) : undefined);
 }

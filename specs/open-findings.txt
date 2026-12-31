@@ -2,13 +2,8 @@
 # Each waits for a fix of the code, or for a decision that the statement is wrong.
 # scripts/check-specs.sh fails when the checks find anything else, or no longer find one of these.
 # A finding is listed once for every check that finds it.
-HOLE dispatch:K3
 HOLE dispatch:L4
 HOLE dispatch:L5
-HOLE dispatch:N2
-HOLE dispatch:N3
 HOLE fan-out:C1
 HOLE fan-out:L5
 HOLE runs:E7
-HOLE station-contract:D2
-HOLE station-contract:D5
