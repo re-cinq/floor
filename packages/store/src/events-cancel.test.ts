@@ -72,6 +72,23 @@ describeOnEachStore("RunStore.cancel, on the queue of the run", (harness) => {
     expect(await queuedAfterCancel(runId, "review.requested")).toEqual({ name: "review.requested", droppedAt: expect.any(Date) });
   });
 
+  it("drops a pr.labeled event posted with the run's id", async () => {
+    const runId = await startedRunOn(REVIEW_LINE);
+
+    await events().enqueue({ name: "pr.labeled", payload: { label: "ready" }, runId });
+
+    expect(await queuedAfterCancel(runId, "pr.labeled")).toEqual({ name: "pr.labeled", droppedAt: expect.any(Date) });
+  });
+
+  it("leaves a pr.labeled event of the run that floor-1 has claimed", async () => {
+    const runId = await startedRunOn(REVIEW_LINE);
+
+    await events().enqueue({ name: "pr.labeled", payload: { label: "ready" }, runId });
+    await claimForFloor();
+
+    expect(await queuedAfterCancel(runId, "pr.labeled")).toEqual({ name: "pr.labeled", droppedAt: null });
+  });
+
   it("writes a queued success report on its visit, leaving the run cancelled and retrospective unstarted", async () => {
     const opened = await openEntryVisit();
 
