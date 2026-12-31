@@ -53,6 +53,10 @@ export function conflict(toolkit: ResponseToolkit, detail: string): ReturnType<R
   return problemResponse(toolkit, { status: 409, title: "Conflict", detail });
 }
 
+export function unprocessable(toolkit: ResponseToolkit, detail: string): ReturnType<ResponseToolkit["response"]> {
+  return problemResponse(toolkit, { status: 422, title: "Unprocessable Content", detail });
+}
+
 export function forbidden(toolkit: ResponseToolkit, detail: string): ReturnType<ResponseToolkit["response"]> {
   return problemResponse(toolkit, { status: 403, title: "Forbidden", detail });
 }

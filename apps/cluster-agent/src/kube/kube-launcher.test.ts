@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SubsystemVersions, VisitBrief } from "@re-cinq/floor-contracts";
+import { LaunchRefused } from "@floor/agent-runner";
 import { dispatchBrief } from "@floor/agent-runner/testing";
 import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
 import type { AgentTriple } from "../domain/agent-triple.js";
@@ -89,6 +90,52 @@ describe("KubeLauncher.launch for a definition that names secrets", () => {
       setKeys: [],
       applied: [],
     });
+  });
+});
+
+const NAMED_SECRET = { secrets: [{ name: "NPM_TOKEN", ref: "npm-token" }] };
+const SECRET_REPOSITORY = "agent-secrets-acme-shop-c566806a55dcd4dd";
+
+function asking(name: string) {
+  return { name, transport: "http" as const, url: "http://search.test/mcp", visitToken: { audience: "search", scopes: ["context:read"] } };
+}
+
+const lasting = [
+  {
+    refusal: "the secret NPM_TOKEN on ai-agent-subsystem 0.22.0",
+    brief: { ...dispatchBrief, settings: { ...dispatchBrief.settings!, ...NAMED_SECRET }, repositorySecret: SECRET_REPOSITORY },
+    subsystem: () => Promise.resolve({ version: "0.22.0", clis: {} }),
+    message: `station run "${VISIT}" names the secret "NPM_TOKEN", and this cluster runs ai-agent-subsystem 0.22.0, which reads every secret from agent-secrets; a secret of a repository needs v0.23.0 or later`,
+  },
+  {
+    refusal: "the secret NPM_TOKEN on a subsystem that names no version",
+    brief: { ...dispatchBrief, settings: { ...dispatchBrief.settings!, ...NAMED_SECRET }, repositorySecret: SECRET_REPOSITORY },
+    message: `station run "${VISIT}" names the secret "NPM_TOKEN", and this cluster's ai-agent-subsystem names no version, and one older than v0.23.0 reads every secret from agent-secrets`,
+  },
+  {
+    refusal: "a brief with no settings",
+    brief: { ...dispatchBrief, settings: null },
+    message: `station run "${VISIT}" dispatched an agent with no settings, so there is no image to run`,
+  },
+  {
+    refusal: "a gateway token for search that the brief lacks",
+    brief: { ...dispatchBrief, settings: { ...dispatchBrief.settings!, mcpServers: [asking("search")] } },
+    message: `MCP server "search" asks for a gateway token, and the brief of station run "${VISIT}" carries none for it, so no pod is started`,
+  },
+  {
+    refusal: "servers my-search and my_search, which fold to one variable",
+    brief: { ...dispatchBrief, settings: { ...dispatchBrief.settings!, mcpServers: [asking("my-search"), asking("my_search")] }, serverTokens: { "my-search": "jwt-1", my_search: "jwt-2" } },
+    message: `MCP servers "my-search" and "my_search" both ask for a gateway token, and their names are too alike to keep the two tokens apart: rename one`,
+  },
+];
+
+describe("KubeLauncher.launch refusing what no retry can change", () => {
+  it.each(lasting)("rejects $refusal with a LaunchRefused", async ({ brief, subsystem, message }) => {
+    const launcher = new KubeLauncher({ resources: fakeResources(), secrets: fakeSecrets(), secretName: "agent-secrets", readSubsystem: subsystem });
+
+    const rejection = await launcher.launch(VISIT, brief).catch((failure: Error) => ({ refused: failure.constructor === LaunchRefused, message: failure.message }));
+
+    expect(rejection).toEqual({ refused: true, message });
   });
 });
 
