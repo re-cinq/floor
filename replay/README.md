@@ -11,3 +11,9 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`errors/` replays the two requests of the errors spec. One step sends every such request of its place: for a path, an id that is no uuid and a number past a bigint; for a query or a body, the `run` of the event, visit and cost lists, the `since` of the event list and the `runId` of a posted event. It records each different way they were answered, so one request that answers otherwise fails the step. A refusal of a query or a body counts only when its `errors` name the field.
+
+`records/` replays the read rule of the records spec, with 51 log records on one open visit: the limits 0, -1, 1.5 and `abc` count as answered 200 only when the page holds the default 50 and a cursor. Its start holds no post, so `records-worker-posts-batch` never fires.
+
+`run-reads/` replays the pages of the run list. The model's page of 2 runs is the route's `limit=2`, on 1 to 3 open runs. The limits -1, 0, 1.5 and `abc` count as answered 200 only when the page holds every run and no cursor, as a page of the default 50 does; that the default is 50 and the bound 200 is not replayed.

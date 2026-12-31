@@ -10,9 +10,7 @@ import { badRequest, forbidden, notFound } from "../problem.js";
 import { createRecordsSchema, readableRecordKindSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { dateOf } from "./date-of.js";
 import { isUuid } from "./own-visit.js";
-
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 200;
+import { pageLimitOf, recordsQuerySchema, visitsQuerySchema } from "./query.js";
 
 export function registerStationRunRoutes(server: Server, deps: Deps): void {
   server.route({ method: "GET", path: "/station-runs", handler: (request, toolkit) => list(deps, request, toolkit) });
@@ -25,6 +23,9 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const query = request.query as Record<string, string | undefined>;
 
   if (!query.run) return badRequest(toolkit, "filter required: run");
+  const parsed = parseBody(visitsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
   const visits = await deps.runs.visits(query.run, { station: query.station, since: dateOf(query.since) });
 
   const listed = visits.filter((visit) => matches(visit, query));
@@ -86,19 +87,15 @@ async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolki
 
   if (guarded) return forbidden(toolkit, guarded);
 
-  return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit: limitOf(query.limit) });
+  const parsed = parseBody(recordsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
+
+  return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit: pageLimitOf(query.limit) });
 }
 
 function sinceOf(value: string | undefined): number | undefined {
-  const parsed = value === undefined ? undefined : Number(value);
-
-  return parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function limitOf(value: string | undefined): number {
-  const parsed = value ? Number(value) : DEFAULT_LIMIT;
-
-  return Number.isFinite(parsed) ? Math.min(parsed, MAX_LIMIT) : DEFAULT_LIMIT;
+  return value === undefined ? undefined : Number(value);
 }
 
 function matches(visit: { nodeId: string; report: unknown }, query: Record<string, string | undefined>): boolean {
