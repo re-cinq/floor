@@ -59,10 +59,11 @@ async function register(deps: Deps, request: Request, toolkit: ResponseToolkit) 
   if (!parsed.success) return badRequest(toolkit, "invalid cluster", parsed.errors);
   const { tags, build, subsystem, models } = parsed.value;
 
-  const refusal = refusalForCluster(request.auth.credentials as Credentials, request.params.id as string, tags);
+  const credentials = request.auth.credentials as Credentials;
+  const refusal = refusalForCluster(credentials, request.params.id as string, tags);
 
   if (refusal) return forbidden(toolkit, refusal);
-  await deps.clusters.register(request.params.id as string, tags, { build, subsystem, models });
+  await deps.clusters.register(request.params.id as string, tags, { build, subsystem, models, byOwnToken: credentials.kind === "cluster" });
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }

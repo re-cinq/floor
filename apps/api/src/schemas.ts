@@ -2,8 +2,11 @@
 import { z } from "zod";
 import { isValidCron, isValidTimezone } from "@floor/store";
 import { definitionSchemas } from "@re-cinq/floor-pipeline/definition-schemas";
+import { enqueueEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 
 export const { lineBodySchema, stationBodySchema, agentDefinitionBodySchema, scheduleBodySchema } = definitionSchemas(z.object, { isValidCron, isValidTimezone });
+
+export const bodyIdSchema = z.string().regex(/\S/, "an id is not blank");
 
 const subsystemVersionsSchema = z.object({ version: z.string(), clis: z.record(z.string(), z.string()) });
 
@@ -52,3 +55,6 @@ export const setRepositorySecretSchema = z
 export const repositorySecretReportSchema = z.object({ sealingKey: z.string().min(1) }).strict();
 
 export const repositorySecretSettlementSchema = z.preprocess((payload) => payload ?? {}, z.object({ error: z.string().min(1).optional() }).strict());
+
+/** A posted event's run is stored as a uuid, so one that cannot be a run's id is refused here. */
+export const postedEventSchema = enqueueEventSchema.extend({ runId: z.guid().optional() });

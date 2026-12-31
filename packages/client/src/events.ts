@@ -9,7 +9,7 @@ const HTTP_CONFLICT = 409;
 export interface EnqueueEvent {
   name: string;
   payload: Record<string, unknown>;
-  /** The same key twice is the same event: a redelivered webhook enqueues once. */
+  /** The same key twice is the same event: a redelivered webhook enqueues once. One that begins with `schedule:`, `station_run.` or `internal.` is refused. */
   dedupeKey?: string;
   availableAt?: Date;
   runId?: string;
@@ -25,7 +25,7 @@ export interface EventsApi {
   feed(filter: EventFilter, page?: { limit?: number }): Promise<EventsPage>;
   get(eventId: string): Promise<FloorEventView | null>;
   post(event: EnqueueEvent): Promise<FloorEventView>;
-  /** Empty when nothing matching the tags is waiting. */
+  /** Empty when nothing matching the tags is waiting, or only dispatches are and the cluster is paused. */
   claim(claiming: { tags: string[]; limit: number }, cluster?: string, workerId?: string): Promise<ClaimedEvent[]>;
   ack(eventId: string, workerId?: string): Promise<void>;
   /** True when the claim was renewed, false when this worker no longer holds it. */

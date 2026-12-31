@@ -64,13 +64,13 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 - A cluster agent that claims `station_run.abort` deletes the visit's Agent and removes the visit's token key and gateway token keys from the Secret, and an Agent that is already gone, or a key that cannot be removed, is no error.
 - An abort whose Agent cannot be deleted is failed back to the queue and tried again like a dispatch.
 - A service that claims `station_run.abort` acks it and does nothing, since it holds nothing between visits.
-- The abort of a visit reaches the worker that claimed the visit's dispatch, so once the abort is acked no Agent of the visit is left running.
+- The abort of a visit whose dispatch a cluster claimed carries the tag `cluster:<id>` of that cluster and only its agent can claim it, so once the abort is acked no Agent of the visit is left running. ([validated by carries kind:agent and cluster:east after $ending](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L52), [validated by is claimed by cluster:east and not by cluster:west, which offers kind:agent and claims first](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L90), [validated by answers 204 to west's claim and hands east the abort of the dispatch east claimed](../../apps/api/src/routes/events-abort-claimer.test.ts#L40))
 
 ## The local agents
 
 - The local agents, which [local-floor](../local-floor/spec.md) describes, run the claim loop of a cluster agent and start the agent's command on the host where a cluster agent creates an `Agent`.
 - A visit whose model belongs to a vendor with no local command, which is `opencode` or `exec`, cannot be launched locally, and its dispatch is failed back.
-- A dispatch that is delivered again for a visit the local agents already run starts no second command.
+- A dispatch that is delivered again for a visit the local agents already run starts no second command. ([validated by starts 1 CLI and posts no init failure when a running visit with $workspace is launched again](../../packages/agent-runner/src/local-cli-launcher-redelivery.test.ts#L136), [validated by acks a dispatch with $workspace that was failed back after its launch and delivered again, with 1 CLI started](../../packages/agent-runner/src/local-cli-launcher-redelivery.test.ts#L161))
 - The local agents that claim `station_run.abort` end the command of the visit.
 - The local agents that are told to stop end every command in flight and post nothing more for those visits, which then wait for their deadline.
 

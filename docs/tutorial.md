@@ -184,7 +184,7 @@ A visit moves from opened, to claimed by a worker, to reported. When the walk re
 | what you see | where to look |
 |---|---|
 | Nothing happens at all | Is the loop running? `GET /version` on each replica says which holds the lease. |
-| A dispatch sits unclaimed | Tags. The claimer must offer every tag on the dispatch. Compare the agent definition's `settings.tags` against `clusterAgent.tags`. An unclaimed dispatch fails at 30 minutes. |
+| A dispatch sits unclaimed | Tags. The claimer must offer every tag on the dispatch. Compare the agent definition's `settings.tags` against `clusterAgent.tags`. A dispatch no worker ever claimed fails at 30 minutes, not counting a hold of its model provider. |
 | A visit failed with `timeout` | It passed its deadline, which is `now + queue wait + the agent definition's timeout`, set when the visit opened. |
 | An agent pod starts and dies | The model credential in `agent-secrets`, under the key that family reads. |
 | A visit cannot write to a repository | Floor mints no credentials. It asks the provider at `FLOOR_GIT_CREDENTIAL_URL`, presenting `FLOOR_GIT_CREDENTIAL_TOKEN`, which the floor requires whenever the URL is set. With none configured it answers 501 and refuses the brief. See [decisions.md](decisions.md), "GitHub". |

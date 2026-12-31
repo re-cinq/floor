@@ -10,7 +10,7 @@ export interface ConversationCandidate {
 export interface VisitHistory {
   /** The error message of each failed visit of the node in the run, newest first; null where a failure reported none. */
   priorErrors(runId: string, nodeId: string): Promise<(string | null)[]>;
-  /** The session of the node's latest finished, non-failed visit in the run. */
+  /** The session of the node's newest finished, non-failed visit in the run that kept one. */
   latestSession(runId: string, nodeId: string): Promise<string | null>;
   /** The finished, non-failed visits of the node that kept a session, across the runs of the repo (null matches runs without one), newest first. */
   conversationCandidates(repo: string | null, nodeId: string): Promise<ConversationCandidate[]>;
@@ -36,6 +36,7 @@ export class PgVisitHistory implements VisitHistory {
     const { rows } = await this.connection.query(
       `select session_ref from station_runs
      where assembly_run_id = $1 and node_id = $2 and outcome is not null and outcome <> 'failed'
+       and session_ref is not null
      order by id desc limit 1`,
       [runId, nodeId],
     );

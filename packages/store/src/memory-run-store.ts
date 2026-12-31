@@ -14,10 +14,10 @@ import { appendToJournal, type EnteredListener, type JournalEvent, type MemoryJo
 import { MemoryRunLock } from "./memory-run-lock.js";
 import { parkSeries } from "./memory-park-metrics.js";
 import { stationKindsOfVisits } from "./memory-station-kinds.js";
-import { findRun, givenUpVisitsOf, openRunBySubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
+import { findRun, givenUpVisitsOf, openRunBySubject, runOnSubject, storedRunOf, subjectLockKey, visitsOfRun, type MemoryRunState } from "./memory-run-state.js";
 import { clearTheWayByHand } from "./memory-reopen.js";
 import { MemoryVisitHistory } from "./memory-visit-history.js";
-import { currentNodeOfVisits, existingOrRefuse, isOverdue, newVisit, visitOf, visitsMatching, type StoredVisit } from "./memory-open-visit.js";
+import { currentNodeOfVisits, existingOrRefuse, isOverdue, newVisit, toOpenVisit, visitOf, visitsMatching, type StoredVisit } from "./memory-open-visit.js";
 import { OpenVisitResolver, type OpenContext, type OpenRequest } from "./open-visit.js";
 import type { RunMetrics } from "./metrics-sql.js";
 import type { GivenUpVisit, OpenVisitResult, RunStore } from "./run-store.js";
@@ -137,7 +137,9 @@ export class MemoryRunStore implements RunStore {
       const run = this.settleRun({ ...stop, now: this.deps.now() });
       const openVisits = visitsOfRun(this.deps.state, stop.runId).filter((visit) => visit.report === null);
 
-      await announceStop(this.deps.events, run, openVisits.map(({ id, dispatchTags }) => ({ visitId: id, dispatchTags })));
+      const runEvents = await this.deps.events.listByRun(stop.runId);
+
+      await announceStop(this.deps.events, run, openVisits.map((visit) => toOpenVisit(visit, runEvents)));
 
       return run;
     });
@@ -177,8 +179,10 @@ export class MemoryRunStore implements RunStore {
   private settleRun(input: SettleInput): Run {
     const stored = storedRunOf(this.deps.state, input.runId);
 
-    Object.assign(stored.run, settled(stored.run, input));
-    this.appendToRunJournal(input.runId, { kind: "run_settled" });
+    const settling = settled(stored.run, input);
+
+    Object.assign(stored.run, settling);
+    this.appendToRunJournal(input.runId, { kind: "run_settled", settling });
 
     return structuredClone(stored.run);
   }
@@ -347,7 +351,7 @@ export class MemoryRunStore implements RunStore {
   }
 
   async openRunBySubject(repo: string | null, subjectKey: string): Promise<Run | null> {
-    const stored = openRunBySubject(this.deps.state, repo, subjectKey);
+    const stored = runOnSubject(this.deps.state, repo, subjectKey);
 
     return stored ? structuredClone(stored.run) : null;
   }

@@ -72,10 +72,9 @@ mod DISTRIBUTION-DISTRIBUTING is
   eq missingQueued(CLUSTER, SOUP) = SOUP [owise] .
 
   *** @stmt D3 @184c26e5 the agent claims its cluster's events and applies the latest version, never the one named
-  crl [distribution-cluster-claims-change] :
+  rl [distribution-cluster-claims-change] :
     { definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP } =>
-    { clusterClaimed(CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP) }
-    if not has(clusterPaused(CLUSTER), SOUP) .
+    { clusterClaimed(CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP) } .
   crl [distribution-cluster-applies-latest] :
     { definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.claimed) definitionLatest(DEFINITION, LATEST)
       SOUP } =>

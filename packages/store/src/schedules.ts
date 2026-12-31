@@ -14,12 +14,16 @@ export interface SchedulesStoreDeps {
 export class SchedulesStore {
   constructor(private readonly deps: SchedulesStoreDeps) {}
 
-  /** Stores the version and enqueues the first occurrence; an existing schedule's old pending event is dropped first. A body identical to the current latest is a no-op, leaving the pending event untouched, so a repeated create never resets the timer. */
+  /** Stores the version and enqueues the first occurrence; an existing schedule's old pending event is dropped first. A body identical to the current latest stores nothing and leaves the pending cadence tick untouched, so a repeated create never resets the timer; it enqueues one only when none is unsettled, as after a put that failed between storing and enqueueing. */
   async put(name: string, body: ScheduleBody, createdBy?: string): Promise<PutResult> {
     const current = await this.deps.definitions.latest<ScheduleBody>("schedule", name);
     const hash = definitionHash(body);
 
-    if (current?.hash === hash) return { hash, created: false };
+    if (current?.hash === hash) {
+      await this.ensureCadenceTick(name, body);
+
+      return { hash, created: false };
+    }
 
     await this.deps.events.dropByName(tickName(name));
     const result = await this.deps.definitions.put("schedule", name, body, createdBy);
@@ -57,6 +61,13 @@ export class SchedulesStore {
     return this.enqueueTick(name, schedule.body, nextOccurrence(schedule.body, after));
   }
 
+  private async ensureCadenceTick(name: string, body: ScheduleBody): Promise<void> {
+    const unsettled = await this.deps.events.unsettledByName(tickName(name));
+
+    if (unsettled.some((tick) => isOccurrence(body, tick))) return;
+    await this.enqueueTick(name, body, nextOccurrence(body, this.deps.now()));
+  }
+
   private async enqueueTick(name: string, body: ScheduleBody, scheduledFor: Date): Promise<FloorEvent> {
     return this.deps.events.enqueue({
       name: tickName(name),
@@ -83,6 +94,13 @@ function nextOccurrence(body: ScheduleBody, after: Date): Date {
   const interval = CronExpressionParser.parse(body.cron, { currentDate: after, tz: body.timezone ?? "UTC" });
 
   return interval.next().toDate();
+}
+
+// A trigger's extra tick names the moment it was sent, which the cron does not.
+function isOccurrence(body: ScheduleBody, tick: FloorEvent): boolean {
+  const scheduledFor = Date.parse((tick.payload as { scheduledFor: string }).scheduledFor);
+
+  return nextOccurrence(body, new Date(scheduledFor - 1)).getTime() === scheduledFor;
 }
 
 export function isValidCron(cron: string): boolean {

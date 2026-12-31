@@ -15,7 +15,6 @@ mod LIVE-FOLLOWING is
   vars VIEWER : Viewer .
   vars STANDING : LiveStanding .
   vars RUN : Run .
-  vars LINE : Line .
   vars STATE : RunState .
   vars CURSOR NUMBER LATER : Nat .
   vars SOUP : Soup .
@@ -25,13 +24,13 @@ mod LIVE-FOLLOWING is
   eq liveToldSettling(VIEWER, RUN, CURSOR, SOUP) = has(journalled(RUN, CURSOR, JournalEntry.runSettled), SOUP) and
     CURSOR == journalLength(RUN, SOUP) and not has(liveFresh(VIEWER), SOUP) .
 
-  *** what sending the entry under the number leaves: a frame of a settling is built from the run as it stands
-  *** when the journal is read, since the journal keeps no outcome of its own
+  *** what sending the entry under the number leaves: a frame of a settling says how the run stood then,
+  *** which the entry keeps
   op liveSent : Viewer Nat Soup -> Soup .
   eq liveSent(VIEWER, NUMBER, liveFresh(VIEWER) SOUP) = liveSent(VIEWER, NUMBER, SOUP) .
-  eq liveSent(VIEWER, NUMBER, journalled(RUN, NUMBER, JournalEntry.runSettled) run(RUN, LINE, STATE) SOUP) =
+  eq liveSent(VIEWER, NUMBER, journalOutcome(RUN, NUMBER, STATE) SOUP) =
     liveGot(VIEWER, NUMBER) liveSettledFrame(VIEWER, NUMBER, STATE)
-    journalled(RUN, NUMBER, JournalEntry.runSettled) run(RUN, LINE, STATE) SOUP .
+    journalOutcome(RUN, NUMBER, STATE) SOUP .
   eq liveSent(VIEWER, NUMBER, SOUP) = liveGot(VIEWER, NUMBER) SOUP [owise] .
 
   *** @stmt F1 @2fb00fbb the journal is replayed from after, in the order of the numbers

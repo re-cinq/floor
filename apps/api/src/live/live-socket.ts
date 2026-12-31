@@ -69,13 +69,14 @@ class LiveSocket {
     const refusal = this.refusalFor(asked);
 
     if (refusal) return viewer.close(refusal);
+    this.admit(socket, asked.runId);
     const run = isUuid(asked.runId) ? await this.deps.runs.get(asked.runId) : null;
 
     if (!run) return viewer.close(NO_SUCH_RUN);
+    if (socket.readyState !== socket.OPEN) return;
     const feed = new RunFeed(this.deps, { run, after: Number(asked.after), viewer });
 
-    this.count(run.id, 1);
-    socket.on("close", () => this.left(run.id, feed));
+    socket.on("close", () => feed.stop());
     await feed.start().catch(() => socket.terminate());
   }
 
@@ -110,9 +111,10 @@ class LiveSocket {
     return watching >= this.limits.viewersPerRun ? TOO_MANY : null;
   }
 
-  private left(runId: string, feed: RunFeed): void {
-    feed.stop();
-    this.count(runId, -1);
+  // Counted before the run is read, so viewers that open together cannot all be let in.
+  private admit(socket: WebSocket, runId: string): void {
+    this.count(runId, 1);
+    socket.once("close", () => this.count(runId, -1));
   }
 
   private count(runId: string, change: number): void {
@@ -156,5 +158,5 @@ function askedOf(request: IncomingMessage): Asked | null {
   if (url.pathname === FLOOR_PATH) return { watch: "floor", authorization };
   const runId = LIVE_PATH.exec(url.pathname)?.[1];
 
-  return runId ? { watch: "run", runId, after: url.searchParams.get("after") ?? "0", authorization } : null;
+  return runId ? { watch: "run", runId: runId.toLowerCase(), after: url.searchParams.get("after") ?? "0", authorization } : null;
 }
