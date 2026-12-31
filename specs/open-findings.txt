@@ -38,5 +38,4 @@ HOLE schedules:K10
 HOLE security:G7
 HOLE station-contract:D2
 HOLE station-contract:D5
-HOLE station-contract:K1
 HOLE sweep:S6

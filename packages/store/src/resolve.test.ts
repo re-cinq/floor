@@ -6,6 +6,7 @@ describe("resolveNeeds", () => {
   it("names constructor as missing when the bag is empty", () => {
     expect(resolveNeeds([{ name: "constructor", kind: "value" }], undefined, {})).toEqual({
       needs: {},
+      items: {},
       missing: ["constructor"],
     });
   });
@@ -24,6 +25,7 @@ describe("resolveNeeds with items in the bag", () => {
 
     expect(resolveNeeds(specs, undefined, bag)).toEqual({
       needs: { plan: "/blobs/abc123", verdict: "ship it" },
+      items: bag,
       missing: [],
     });
   });
