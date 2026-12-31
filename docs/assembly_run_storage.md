@@ -431,6 +431,8 @@ create index events_dead_idx on events (id) where dead_at is not null;  -- /metr
 | `schedule.<name>.tick` | the schedule, and no one else: one posted to `/events` is refused | the floor |
 | `github.*`, `manual.*`, anything else | outside | the floor |
 
+The floor finds its own events by their dedupe keys, which begin with `schedule:`, `station_run.` or `internal.`. `POST /events` refuses such a key with 400, except `station_run.reported:<visit id>` on the report of that visit.
+
 Events say which visit they came from or answered. `station_run.dispatch`, `station_run.abort`, `station_run.reported` and `internal.cost.missing` carry `payload.visitId`. Every event a visit's report enqueues (the next nodes' start events, a fan-out's branch starts, `internal.run.settled`) carries `payload.causedBy: { visitId }`. An outside event that answers a waiting node is written back with `payload.answeredVisitIds` (every visit it answered). A visit's own start event carries `nodeId` and `iteration`, which match it to the visit it opened.
 
 The floor's loop runs on the instance holding the single-instance lease, a Postgres advisory lock on a dedicated session.

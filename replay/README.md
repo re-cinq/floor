@@ -25,3 +25,7 @@ Rules that are one call of the code must share one function in the table, with t
 `starting/subjects.maude` asks for a respelled start only while a run is open, because the model has no rule for one that begins a run on a free subject, and `testModel` would read that call as forbidden. `definitions/archived-starts.maude` counts a 400 as a start turned away and does not compare the words of the refusal. Its clock goes on a millisecond with each call, which is how the reader tells a retired version from one that a second archiving archived.
 
 `routing/` replays what a cancel drops from the queue and what it leaves, through the stores, a worker's claims and the dispatcher. It adds a queued node start, which the routing models have no fact for. It leaves out a report posted after the cancel, which the code takes and the model does not walk.
+
+`events/reports.maude` posts a visit's report, and another event under its key, to `POST /events`. The route refuses the key of any visit id and the model only that of a visit the floor has, so the table makes no such post for the visit it lacks; one equation counts a repeated refusal once, which bounds the mutants of that rule.
+
+`schedules/` posts under the key of a schedule's next occurrence, then handles the tick. The line on the tick wants an argument it lacks, so no handling starts a run; the failed handling is the two store calls the loop makes around an error; the table posts and deletes only where the model has a tick or a schedule, since the route refuses the key and drops a gone schedule's ticks either way.

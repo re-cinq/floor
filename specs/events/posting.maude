@@ -66,8 +66,10 @@ mod EVENTS-POSTING is
     answers("events:P2", "POST /events", "event for a dedupe key an event holds", "the event that holds the key") .
 
   *** @stmt P3 @03bf2223 POST /events refuses a post without a payload with 400
+  *** @stmt P12 @109ff35f POST /events refuses with 400 a dedupe key the floor builds, but for a report's own key
   op eventsPayloadSaid : -> Sayings .
-  eq eventsPayloadSaid = answers("events:P3", "POST /events", "status for a post without a payload", "400") .
+  eq eventsPayloadSaid = answers("events:P3", "POST /events", "status for a post without a payload", "400") ;;
+    answers("events:P12", "POST /events", "status for a dedupe key the floor builds for itself", "400") .
 
   *** @stmt P4 @879cd9e2 an event posted with availableAt is not available to the loop before that time
   rl [events-available-time-comes] : { queuedEvent(KEY, EventStanding.notDue) SOUP } =>
