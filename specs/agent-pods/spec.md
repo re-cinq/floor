@@ -11,7 +11,7 @@ A visit of an agent station is worked by a pod of the ai-agent-subsystem, which 
 - `GET /station-runs/{id}/brief` answers 404 for an id that names no visit.
 - The brief gives a `file` need the URL of its blob on the floor, and a `git` need the URL of its repository and the commit the item carries, or the branch when the item carries no commit, or `HEAD` when it names no branch, with `read` access unless the need declares another.
 - An optional `file` or `git` need that the bag does not hold is left out of the brief.
-- A visit whose brief the floor refuses for a reason of its own configuration fails at once with the floor's reason, and its dispatch is not acked as if the visit were done.
+- A visit whose brief the floor refuses for a reason of its own configuration fails with the floor's reason at the next pass of the sweeper, and its dispatch is not acked as if the visit were done. ([validated by returns 422 with the reason](../../apps/api/src/routes/brief-refused.test.ts#L44))
 
 ## The pod
 

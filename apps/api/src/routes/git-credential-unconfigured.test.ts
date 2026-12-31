@@ -16,6 +16,6 @@ describe("a floor with no git credential provider", () => {
     const visitId = await fixDispatched({ deps: deps(), loop: loop() }, "github.com/re-cinq/floor");
     const response = await injectJson(server(), { method: "GET", url: `/station-runs/${visitId}/brief`, headers: authHeaders() });
 
-    expect(response.statusCode).toBe(409);
+    expect(response.statusCode).toBe(422);
   });
 });

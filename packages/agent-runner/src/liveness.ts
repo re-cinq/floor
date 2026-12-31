@@ -8,6 +8,8 @@ export type ClaimTickOutcome =
   | { kind: "pushed"; definitionId: string; latest: string | null }
   /** The visit had already reported, or was never there: nothing to run, and the dispatch is acked rather than tried again until it dies. */
   | { kind: "settled"; visitId: string; why: "reported" | "absent" }
+  /** No retry can start the visit, so its dispatch was dead-lettered with the reason. */
+  | { kind: "refused"; visitId: string; reason: string }
   | { kind: "error"; message: string };
 
 export const LIVENESS_LOG_INTERVAL_MS = 60_000;

@@ -10,4 +10,6 @@ Rules that are one call of the code must share one function in the table, with t
 
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
+`ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
 `agent-pods/conversations.maude` replays which conversation a visit resumes, as its brief says it. A visit that has reported asks for no brief in this replay, since the route answers it 409 while the store still reads one. In the "cancelled" start a start by hand of another node comes between, because the store picks the conversation of a visit before it closes the open visits of a cancelled run.
