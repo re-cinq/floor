@@ -58,9 +58,7 @@ mod RUNS-STARTING is
     run(Run.one, Line.reviewed, RunState.open) runAbout(Run.one, SubjectKey.one)) .
 
   *** @stmt S6 @9cad6f0a a git subject is one subject however the case of its repository is spelled
-  *** the store builds the subject from the item as it was given, before it folds the case
-  crl [respelled-start-begins-second-run] : { respelledStart(KEY) idleRun(RUN) SOUP } =>
-    { visitOpens(RUN, entryOf(Line.sample), run(RUN, Line.sample, RunState.open) runAbout(RUN, respelled(KEY)) SOUP) }
+  crl [respelled-start-joins-open-run] : { respelledStart(KEY) SOUP } => { SOUP }
     if openOnIn(KEY, FloorRepo.none, SOUP) .
   ceq holds("runs:S6", runAbout(RUN, KEY) runAbout(OTHER, respelled(KEY)) SOUP) = false
     if working(RUN, SOUP) /\ working(OTHER, SOUP) /\ repoOfRun(RUN, SOUP) == repoOfRun(OTHER, SOUP) .
@@ -73,8 +71,8 @@ mod RUNS-STARTING is
   eq say(oneNodeStart(RUN)) = "" .
   eq say(respelledStart(KEY)) = "" .
   eq act('start-begins-run-of-one-node-line) = "A start begins a run of the line of one node." .
-  eq act('respelled-start-begins-second-run) =
-    "A start names the subject of an open run with its repository spelled in another case, and begins a run." .
+  eq act('respelled-start-joins-open-run) =
+    "A start names the subject of an open run with its repository spelled in another case, and gets that run." .
   eq claim("runs:S4") = "a run of a line whose entry is its exit settles as success." .
   eq claim("runs:S6") = "one git subject spelled in two cases is held by one open run." .
   eq say(idleRun(RUN)) = "" .

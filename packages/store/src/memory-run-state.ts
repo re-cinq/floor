@@ -3,6 +3,7 @@
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { StoredVisit } from "./memory-open-visit.js";
 import { canonicalRepoOrNull } from "./repo-name.js";
+import { isOnSubject } from "./subject-key.js";
 import type { Run } from "./types.js";
 
 export interface StoredRun {
@@ -84,4 +85,11 @@ export function settledAtOf(state: MemoryRunState, runId: string): Date | null |
 /** The unique index in SQL: one open run per repo and subject key. */
 export function openRunBySubject(state: MemoryRunState, repo: string | null, subjectKey: string): StoredRun | undefined {
   return state.runs.find(({ run }) => run.repo === canonicalRepoOrNull(repo) && run.subjectKey === subjectKey && run.finishedAt === null);
+}
+
+/** The run a caller's spelling of a subject finds: the one kept under it as written, before one kept folded. */
+export function runOnSubject(state: MemoryRunState, repo: string | null, subjectKey: string): StoredRun | undefined {
+  const respelled = state.runs.find(({ run }) => run.repo === canonicalRepoOrNull(repo) && run.finishedAt === null && isOnSubject(run, subjectKey));
+
+  return openRunBySubject(state, repo, subjectKey) ?? respelled;
 }

@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { toJsonForm } from "./json-form.js";
-import { canonicalItems, canonicalRepoOrNull } from "./repo-name.js";
+import { canonicalRepoOrNull } from "./repo-name.js";
 import type { StartRunInput } from "./run-shapes.js";
 import type { PreparedStart } from "./start-line.js";
 import type { Run } from "./types.js";
@@ -14,7 +14,7 @@ export function newRun(input: StartRunInput, { input: prepared, lineHash, subjec
     lineHash,
     repo: canonicalRepoOrNull(input.repo),
     subjectKey,
-    startItems: toJsonForm(canonicalItems(prepared.startItems)),
+    startItems: toJsonForm(prepared.startItems),
     outcome: null,
     reason: null,
     createdAt,

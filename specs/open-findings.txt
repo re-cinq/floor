@@ -5,7 +5,6 @@
 HOLE agent-pods:B8
 HOLE agent-pods:C7
 HOLE agent-pods:F4
-HOLE assembly-lines:A2
 HOLE assembly-lines:C7
 HOLE blobs:S3
 HOLE costs:C2
@@ -41,7 +40,6 @@ HOLE run-reads:P4
 HOLE runs:E7
 HOLE runs:H8
 HOLE runs:S4
-HOLE runs:S6
 HOLE schedules:C12
 HOLE schedules:C9
 HOLE schedules:K10

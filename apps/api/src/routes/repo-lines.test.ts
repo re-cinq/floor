@@ -174,6 +174,18 @@ describe("a start for a repository with its own version of the line", () => {
   });
 });
 
+describe("a start that pins the repository's version of an archived line", () => {
+  it("is refused with 400 and the message of the unpinned start", async () => {
+    await seedFloorWide();
+    const own = await putRepoLine(WIDGETS);
+    await statusOf("DELETE", "/assembly-lines/one-step");
+
+    const refused = await injectJson<Problem>(server(), { method: "POST", url: "/assembly-lines/one-step/start", headers: authHeaders(), payload: { repo: WIDGETS, startItems: {}, lineHash: own.result.hash } });
+
+    expect({ status: refused.statusCode, detail: refused.result.detail }).toEqual({ status: 400, detail: 'no line named "one-step"' });
+  });
+});
+
 describe("DELETE /assembly-lines/:id/repos/:repo", () => {
   it("archives the repository's version, so the next start for it runs the floor-wide one, and the run opened before keeps its scope", async () => {
     await seedFloorWide();
