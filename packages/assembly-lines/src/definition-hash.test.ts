@@ -269,3 +269,9 @@ describe("definitionHash reads a name an author chose as content", () => {
     expect(definitionHash(after)).not.toBe(definitionHash(before));
   });
 });
+
+describe("definitionHash of a body that is no object", () => {
+  it("returns the sha256 of the JSON text for the string plain", () => {
+    expect(definitionHash("plain")).toBe("945603a8f587786b463c3f94fce115c0fae88fac2728cc96ddf5981cf7f61741");
+  });
+});
