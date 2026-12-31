@@ -1,6 +1,7 @@
 // The queue every worker pulls from: the floor's own loop claims every name except station_run.dispatch/abort, a cluster agent claims only those, by tag.
 
 import type { Pool, PoolClient } from "pg";
+import { abortTags } from "./abort-tags.js";
 import { addCondition } from "./rows.js";
 import { nextAttempt } from "./event-retry.js";
 import { reapSettledRunEvents } from "./events-retention.js";
@@ -280,16 +281,16 @@ export class EventStore implements EventQueue {
     return rows[0] ? toEvent(rows[0]) : null;
   }
 
-  /** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. A dead dispatch has lost claimed_at, so claimed_by tells whether anybody did. */
+  /** The tags for this visit's abort, when a worker ever claimed its dispatch: only then may something of the visit exist outside the floor. Null when nobody did. A failed dispatch loses claimed_at, so claimed_by tells. */
   async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
     const { rows } = await this.deps.connection.query(
-      `select tags from events
-       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null or (dead_at is not null and claimed_by is not null))
+      `select tags, claimed_by from events
+       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and claimed_by is not null
        limit 1`,
       [visit.id, visit.runId],
     );
 
-    return rows[0] ? (rows[0].tags as string[]) : null;
+    return rows[0] ? abortTags(rows[0].tags as string[], rows[0].claimed_by as string) : null;
   }
 
   /** Pending agent dispatches only: one a worker has claimed is being worked on, and a service station's has nothing to do with a model provider. Never pulls a later `not_before` earlier. */

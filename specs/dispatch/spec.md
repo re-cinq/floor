@@ -64,7 +64,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 - A cluster agent that claims `station_run.abort` deletes the visit's Agent and removes the visit's token key and gateway token keys from the Secret, and an Agent that is already gone, or a key that cannot be removed, is no error.
 - An abort whose Agent cannot be deleted is failed back to the queue and tried again like a dispatch.
 - A service that claims `station_run.abort` acks it and does nothing, since it holds nothing between visits.
-- The abort of a visit reaches the worker that claimed the visit's dispatch, so once the abort is acked no Agent of the visit is left running.
+- The abort of a visit whose dispatch a cluster claimed carries the tag `cluster:<id>` of that cluster and only its agent can claim it, so once the abort is acked no Agent of the visit is left running. ([validated by carries kind:agent and cluster:east after $ending](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L52), [validated by is claimed by cluster:east and not by cluster:west, which offers kind:agent and claims first](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L90), [validated by answers 204 to west's claim and hands east the abort of the dispatch east claimed](../../apps/api/src/routes/events-abort-claimer.test.ts#L40))
 
 ## The local agents
 

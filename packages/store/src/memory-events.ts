@@ -1,5 +1,6 @@
 // The event queue in memory, for runs with no database: its filters mirror the SQL in events.ts and change with it.
 
+import { abortTags } from "./abort-tags.js";
 import { nextAttempt } from "./event-retry.js";
 import { toJsonForm } from "./json-form.js";
 import { CLAIM_STALE_MS, KEPT_ON_STOP, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
@@ -125,17 +126,13 @@ function isOfVisit(event: FloorEvent, visitId: string | undefined): boolean {
   return visitId === undefined || (event.payload as { visitId?: unknown }).visitId === visitId;
 }
 
-function wasTaken({ claimedAt, ackedAt, deadAt, claimedBy }: FloorEvent): boolean {
-  return claimedAt !== null || ackedAt !== null || (deadAt !== null && claimedBy !== null);
-}
-
 export class MemoryEventStore implements EventQueue {
   constructor(private readonly deps: MemoryEventStoreDeps) {}
 
   async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
-    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && event.runId === visit.runId && isOfVisit(event, visit.id) && wasTaken(event));
+    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && event.runId === visit.runId && isOfVisit(event, visit.id) && event.claimedBy !== null);
 
-    return claimed ? [...claimed.tags] : null;
+    return claimed ? abortTags([...claimed.tags], claimed.claimedBy) : null;
   }
 
   async deferPendingAgentDispatches(heldUntil: Date): Promise<void> {

@@ -87,7 +87,10 @@ export async function reopenRun(client: PoolClient, runId: string): Promise<Run 
 
 export async function openVisitRows(client: PoolClient, runId: string): Promise<OpenVisit[]> {
   const { rows } = await client.query(
-    `select station_run_id, input from station_runs where assembly_run_id = $1 and report is null`,
+    `select station_run_id, input, dispatch.claimed_by
+     from station_runs
+     left join events dispatch on dispatch.run_id = assembly_run_id and dispatch.name = 'station_run.dispatch' and dispatch.payload->>'visitId' = station_run_id::text
+     where assembly_run_id = $1 and report is null`,
     [runId],
   );
 
@@ -96,8 +99,8 @@ export async function openVisitRows(client: PoolClient, runId: string): Promise<
 
 // snake_case mirrors Postgres's own column name verbatim, a third-party shape rather than ours to rename.
 /* eslint-disable @typescript-eslint/naming-convention */
-function toOpenVisitRow(row: { station_run_id: string; input: { dispatchTags?: string[] } }): OpenVisit {
-  return { visitId: row.station_run_id, dispatchTags: row.input.dispatchTags ?? [] };
+function toOpenVisitRow(row: { station_run_id: string; input: { dispatchTags?: string[] }; claimed_by: string | null }): OpenVisit {
+  return { visitId: row.station_run_id, dispatchTags: row.input.dispatchTags ?? [], claimedBy: row.claimed_by };
 }
 /* eslint-enable @typescript-eslint/naming-convention */
 
