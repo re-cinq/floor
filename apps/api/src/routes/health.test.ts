@@ -45,10 +45,10 @@ describe("GET /version", () => {
     expect(response.result.runsLoop).toBe(true);
   });
 
-  it("returns schema version 23, the count of the store's migrations", async () => {
+  it("returns schema version 24, the count of the store's migrations", async () => {
     const response = await injectJson<{ schemaVersion: number }>(server(), { method: "GET", url: "/version" });
 
-    expect(response.result.schemaVersion).toBe(23);
+    expect(response.result.schemaVersion).toBe(24);
   });
 
   it("lists east with the build and subsystem it registered", async () => {

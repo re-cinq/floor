@@ -13,7 +13,6 @@ HOLE dispatch:L4
 HOLE dispatch:L5
 HOLE dispatch:N2
 HOLE dispatch:N3
-HOLE distribution:R4
 HOLE errors:I2
 HOLE fan-out:C1
 HOLE fan-out:L5
