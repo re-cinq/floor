@@ -9,8 +9,8 @@ Every request to the floor comes from one kind of caller: a service with the ser
 - `GET /healthz`, `GET /readyz`, `GET /version`, `GET /metrics`, `GET /.well-known/jwks.json` and `GET /skills/settings.json` are served with no credential, and each of the six answers every caller the same, whatever token the caller presents.
 - `GET /assembly-runs/live` and `GET /assembly-runs/{id}/live` take the upgrade from every caller, and they close the socket with 4401 for every caller but the service token.
 - A guarded route answers 401 to a request with no `Authorization` header, with a scheme other than `Bearer`, or with a token the floor does not know.
-- A cluster token reaches nine routes: `PUT /clusters/{id}`, `GET /agent-definitions/{id}/recipes`, the three repository secret routes under `/clusters/{id}`, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail`.
-- Every other guarded route answers a cluster token 403, and so does a route of the nine that names the id of another cluster.
+- A cluster token reaches ten routes: `PUT /clusters/{id}`, `GET /station-runs/{id}/brief` for a visit whose dispatch its cluster holds, `GET /agent-definitions/{id}/recipes`, the three repository secret routes under `/clusters/{id}`, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail`.
+- Every other guarded route answers a cluster token 403, and so does a route of the ten that names what is another cluster's.
 
 ## Visit tokens
 
