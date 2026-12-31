@@ -30,11 +30,9 @@ function lowestStationByHash(rows: DefinitionRow<unknown>[]): Map<string, string
 
 // The floor-wide version before the repository's own, as versionOfRun reads it.
 function nodesOfRun(lineNodes: Map<string, LineNode[]>, { lineId, lineHash, repo }: Run): LineNode[] {
-  const floorWide = lineNodes.get(`line:${lineId}:${lineHash}`);
+  const ownVersion = repo === null ? [] : [`repo_line:${repoLineId(lineId, repo)}`];
 
-  if (floorWide || repo === null) return floorWide ?? [];
-
-  return lineNodes.get(`repo_line:${repoLineId(lineId, repo)}:${lineHash}`) ?? [];
+  return [`line:${lineId}`, ...ownVersion].flatMap((version) => lineNodes.get(`${version}:${lineHash}`) ?? []);
 }
 
 /** Without the hash a line may pin its station to. */

@@ -225,7 +225,7 @@ A need is filled from the run's [bag](/floor/concepts/bag/), the items a run has
 
 These rules skip a need with `optional: true`, a need with `collect`, and the needs `previous_error` and `previous_failures`, which the floor fills and which are always optional.
 
-These rules count a station as producing what it lists on every outcome. When it reports `failed` without the item, the run ends as `error` at the node that needs it. They do not know when a person acts. A required need with `fresh: true` that nothing produces after a person last acted passes them, and is found when its visit opens. See [A visit](/floor/specs/run-semantics/#3-a-visit).
+These rules count a station as producing what it lists on every outcome. When it reports `failed` without the item, or is the body of a fan-out over an empty list, the run ends as `error` at the node that needs the item. They do not know when a person acts. A required need with `fresh: true` that nothing produces after a person last acted passes them, and is found when its visit opens. See [A visit](/floor/specs/run-semantics/#3-a-visit).
 
 ## 6. Rules of a fan-out
 

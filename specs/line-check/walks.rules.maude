@@ -9,7 +9,7 @@ mod LINE-CHECK-WALKS-RULES is
   var ROUND : Nat .
   vars SOUP : Soup .
 
-  *** @stmt P1 @083832b9 a run of a line the check accepts does not settle as error for a reason the check could see
+  *** @stmt P1 @b1170204 a run of a line the check accepts does not settle as error for a reason the check could see
   rl [line-check-run-starts] : { lineStartLeft(RUN, LINE) SOUP } =>
     { visitOpens(RUN, entryOf(LINE), run(RUN, LINE, RunState.open) SOUP) } .
   crl [line-check-visit-reports-success] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
