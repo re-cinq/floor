@@ -46,6 +46,6 @@ describe("GET /station-runs/:id/brief, for a definition that names secrets", () 
     const visit = (await runs.visits(run.id)).find((open) => !open.report)!;
     const response = await briefOf(visit.id);
 
-    expect(response.statusCode).toBe(409);
+    expect(response.statusCode).toBe(422);
   });
 });

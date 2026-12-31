@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LaunchRefused } from "@floor/agent-runner";
 import { kubernetesSecretsProvider } from "./secrets-provider.js";
 
 const SHOP_SECRET = "agent-secrets-acme-shop-c566806a55dcd4dd";
@@ -24,5 +25,11 @@ describe("kubernetesSecretsProvider", () => {
     const refusal = kubernetesSecretsProvider.provide({ visitId: "abc-123", repositorySecret: undefined, secrets: [NPM_TOKEN] });
 
     await expect(refusal).rejects.toThrow('station run "abc-123" names the secret "NPM_TOKEN", and its brief names no Secret of a repository to read it from');
+  });
+
+  it("rejects NPM_TOKEN with no Secret of a repository with a LaunchRefused", async () => {
+    const refusal = kubernetesSecretsProvider.provide({ visitId: "abc-123", repositorySecret: undefined, secrets: [NPM_TOKEN] });
+
+    await expect(refusal).rejects.toBeInstanceOf(LaunchRefused);
   });
 });
