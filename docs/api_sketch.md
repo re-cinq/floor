@@ -63,7 +63,7 @@ The token is a JWT in compact form, signed with Ed25519. Its header is `{ "alg":
 
 **Lifetime.** A token is not renewed. Its `exp` is the visit's deadline, and the floor ends a visit at its deadline. A node that runs again is a new visit, with its own id, its own brief and so its own token, which names that visit as `sub`. A dispatch delivered twice for one visit is briefed twice, and the second brief's tokens replace the first's in the Secret.
 
-The floor signs nothing that would live more than 24 hours, nothing for a run that names no `host/owner/name` repository, and nothing without a key: each refuses the brief with 409, so the visit's pod never starts.
+The floor signs nothing that would live more than 24 hours, nothing for a run that names no `host/owner/name` repository, and nothing without a key: each refuses the brief with 422, so the visit's pod never starts and the visit fails with the reason.
 
 **Keys.** `FLOOR_GATEWAY_SIGNING_KEY` is an Ed25519 private key as PKCS#8 PEM. `FLOOR_GATEWAY_RETIRED_KEYS` is a JSON array of public JWKs (`kty: "OKP"`, `crv: "Ed25519"`, `x`), the keys the floor signed with before. Both are optional. A floor with neither serves an empty key set and starts, and refuses only the visit that asks for a token. The floor does not start with a signing key that is not Ed25519, or a retired entry that is not a public Ed25519 JWK or carries its private member `d`. The key set never holds a private member.
 
@@ -208,7 +208,9 @@ GET    /station-runs/:id                 // the visit + outcome + worker + deadl
                                          // what that cost, model by model; null for a visit nothing was counted for
 GET    /station-runs/:id/brief           // for the executor: the visit's `runId`, `lineId` and `nodeId`, each need with its kind, path
                                          // and access, the resolved settings, a freshly minted visit token, and `serverTokens` for the MCP servers
-                                         // that ask for a gateway token. 409 once the visit is done, or once its run has ended
+                                         // that ask for a gateway token. 409 once the visit is done, or once its run has ended.
+                                         // 422 with the reason for an open visit this floor cannot brief, such as a git need
+                                         // with write access and no git credential provider
 POST   /station-runs/:id/git-credential  // { repo: "owner/name" }, visit token -> { username, password } for a repository
                                          // the visit has a git need for, read or write as the need declares. 403 for
                                          // any other repository, 501 on a floor with no provider, 502 when it refuses.

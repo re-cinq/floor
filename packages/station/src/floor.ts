@@ -1,6 +1,7 @@
 // The floor, as a station reaches it: the shared client, with the service token claiming and acking and each visit's own token doing everything about that visit.
 import { randomUUID } from "node:crypto";
 import { createFloorClient, createVisitClient, serviceToken, visitToken, type FloorClient, type StartRun, type StartedRun } from "@re-cinq/floor-client";
+import { BriefRefused } from "./brief-refused.js";
 import type { ClaimedEvent, Report, VisitBrief } from "@re-cinq/floor-contracts";
 
 export type { BriefNeed, VisitBrief } from "@re-cinq/floor-contracts";
@@ -40,9 +41,11 @@ export class Floor {
     await this.client.events.deadLetter(eventId, error, this.workerId);
   }
 
-  /** Null when the visit is already done, or gone: a dispatch delivered again after its visit reported. */
+  /** Null when the visit is already done, or gone: a dispatch delivered again after its visit reported. Throws BriefRefused when the floor cannot brief it. */
   async brief(visitId: string): Promise<VisitBrief | null> {
     const outcome = await this.client.stationRuns.brief(visitId);
+
+    if (outcome.kind === "refused") throw new BriefRefused(outcome.reason);
 
     return outcome.kind === "brief" ? outcome.brief : null;
   }

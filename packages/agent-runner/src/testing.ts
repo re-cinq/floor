@@ -9,6 +9,7 @@ export interface FakeCalls {
   claim: (claiming: { tags: string[]; limit: number }) => Promise<FloorEventView[]>;
   ack: (eventId: string) => Promise<void>;
   fail: (eventId: string, error: string) => Promise<void>;
+  deadLetter: (eventId: string, error: string) => Promise<void>;
   brief: (visitId: string) => Promise<BriefOutcome>;
   recipes: (id: string) => Promise<AgentRecipes<AgentDefinitionBody> | null>;
   post: (event: { name: string; payload: Record<string, unknown> }) => Promise<FloorEventView>;
@@ -24,6 +25,7 @@ export function fakeFloor(overrides: Partial<FakeCalls> = {}): FakeFloor {
     claim: vi.fn(() => Promise.resolve([] as FloorEventView[])),
     ack: vi.fn(() => Promise.resolve()),
     fail: vi.fn(() => Promise.resolve()),
+    deadLetter: vi.fn(() => Promise.resolve()),
     brief: vi.fn(() => Promise.resolve({ kind: "absent" } as BriefOutcome)),
     recipes: vi.fn(() => Promise.resolve(null)),
     post: vi.fn(() => Promise.resolve({} as FloorEventView)),
