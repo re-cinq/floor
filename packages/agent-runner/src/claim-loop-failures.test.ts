@@ -58,7 +58,7 @@ describe("claim loop surviving a floor that fails", () => {
       await runLauncherLoop(floor, { launcher: idleLauncher({ launch: () => Promise.reject(new Error("no such cli")) }) });
 
       expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack), liveness: callsOf(logged) }).toEqual({
-        failed: [["e1", "no such cli"]],
+        failed: [["e1", "no such cli", undefined, "east"]],
         acked: [],
         liveness: [["[cluster-agent] alive, claimed 1 (error)"]],
       });

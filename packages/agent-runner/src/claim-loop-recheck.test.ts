@@ -35,7 +35,7 @@ describe("runClaimLoop: the brief asked again after a launch", () => {
 
     expect({ steps, acked: callsOf(floor.ack), failed: callsOf(floor.fail) }).toEqual({
       steps: ["launch v1", "abort v1"],
-      acked: [["e1"]],
+      acked: [["e1", undefined, "east"]],
       failed: [],
     });
   });
@@ -62,7 +62,7 @@ describe("runClaimLoop: the brief asked again after a launch", () => {
     expect({ steps, acked: callsOf(floor.ack), failed: callsOf(floor.fail) }).toEqual({
       steps: ["launch v1"],
       acked: [],
-      failed: [["e1", "floor unreachable"]],
+      failed: [["e1", "floor unreachable", undefined, "east"]],
     });
   });
 
@@ -83,7 +83,7 @@ describe("runClaimLoop: the brief asked again after a launch", () => {
     expect({ steps, acked: callsOf(floor.ack), failed: callsOf(floor.fail) }).toEqual({
       steps: ["launch v1", "abort v1"],
       acked: [],
-      failed: [["e1", "agent api down"]],
+      failed: [["e1", "agent api down", undefined, "east"]],
     });
   });
 
@@ -95,7 +95,7 @@ describe("runClaimLoop: the brief asked again after a launch", () => {
 
     expect({ steps, acked: callsOf(floor.ack), failed: callsOf(floor.fail), asked: callsOf(floor.brief) }).toEqual({
       steps: ["launch v1"],
-      acked: [["e1"]],
+      acked: [["e1", undefined, "east"]],
       failed: [],
       asked: [["v1"], ["v1"]],
     });
@@ -114,7 +114,7 @@ describe("runClaimLoop: a dispatch whose brief is refused on the first ask", () 
 
     expect({ steps, acked: callsOf(floor.ack), failed: callsOf(floor.fail) }).toEqual({
       steps: ["abort v1"],
-      acked: [["e1"]],
+      acked: [["e1", undefined, "east"]],
       failed: [],
     });
   });

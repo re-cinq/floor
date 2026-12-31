@@ -20,7 +20,7 @@ describe("claim loop with a launcher", () => {
     await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.reject(new Error("no such cli"))) });
 
     expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack) }).toEqual({
-      failed: [["e1", "no such cli"]],
+      failed: [["e1", "no such cli", undefined, "east"]],
       acked: [],
     });
   });
@@ -34,7 +34,7 @@ describe("claim loop with a launcher", () => {
     await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.reject("boom")) });
 
     expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack) }).toEqual({
-      failed: [["e7", "boom"]],
+      failed: [["e7", "boom", undefined, "east"]],
       acked: [],
     });
   });
@@ -46,7 +46,7 @@ describe("claim loop with a launcher", () => {
     await runLauncherLoop(floor, { launcher });
 
     expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack) }).toEqual({
-      failed: [["e3", "no such agent"]],
+      failed: [["e3", "no such agent", undefined, "east"]],
       acked: [],
     });
   });
@@ -59,7 +59,7 @@ describe("claim loop with a launcher", () => {
     await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.resolve()) });
 
     expect({ failed: callsOf(floor.fail), acked: callsOf(floor.ack) }).toEqual({
-      failed: [["e2", "this cluster holds no recipes"]],
+      failed: [["e2", "this cluster holds no recipes", undefined, "east"]],
       acked: [],
     });
   });
@@ -73,7 +73,7 @@ describe("claim loop with a launcher", () => {
 
     await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.resolve()), onError: (error) => errors.push(error) });
 
-    expect({ acked: callsOf(floor.ack), errors }).toEqual({ acked: [["e4"]], errors: [] });
+    expect({ acked: callsOf(floor.ack), errors }).toEqual({ acked: [["e4", undefined, "east"]], errors: [] });
   });
 
   it("fails visit v9 with token tok-9 when its Failed agent, given by visit id, ended ten minutes ago", async () => {
@@ -138,6 +138,6 @@ describe("claim loop with a launcher", () => {
 
     await runLauncherLoop(floor, { launcher: launcherThat(() => Promise.resolve()), recipes: { hold: () => Promise.resolve(null), sweep: () => Promise.resolve() } });
 
-    expect({ posted: callsOf(floor.post), acked: callsOf(floor.ack) }).toEqual({ posted: [], acked: [["e6"]] });
+    expect({ posted: callsOf(floor.post), acked: callsOf(floor.ack) }).toEqual({ posted: [], acked: [["e6", undefined, "east"]] });
   });
 });

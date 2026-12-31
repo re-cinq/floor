@@ -119,7 +119,7 @@ describe("runClaimLoop: dispatch", () => {
     const scenario = await dispatchScenario(asking([{ ...search, name: "my search" }, { ...search, name: "my_search" }], { "my search": "jwt-1", my_search: "jwt-2" }));
 
     expect({ deadLettered: callsOf(scenario.floor.deadLetter), applied: scenario.applied, replaced: callsOf(scenario.secrets.replaceKeys), acked: callsOf(scenario.floor.ack) }).toEqual({
-      deadLettered: [["e1", 'MCP servers "my search" and "my_search" both ask for a gateway token, and their names are too alike to keep the two tokens apart: rename one']],
+      deadLettered: [["e1", 'MCP servers "my search" and "my_search" both ask for a gateway token, and their names are too alike to keep the two tokens apart: rename one', undefined, "east"]],
       applied: [],
       replaced: [["agent-secrets", "visit-v1-gateway-token.", {}]],
       acked: [],
@@ -173,7 +173,7 @@ describe("runClaimLoop: a dispatch with nothing left to run", () => {
     const floor = await settledScenario({ kind: "reported" });
 
     expect({ acked: (floor.ack as unknown as { mock: { calls: unknown[] } }).mock.calls, failed: (floor.fail as unknown as { mock: { calls: unknown[] } }).mock.calls }).toEqual({
-      acked: [["e1"]],
+      acked: [["e1", undefined, "east"]],
       failed: [],
     });
   });
@@ -181,7 +181,7 @@ describe("runClaimLoop: a dispatch with nothing left to run", () => {
   it("acks a dispatch for a visit that is not there, since asking again would never find it", async () => {
     const floor = await settledScenario({ kind: "absent" });
 
-    expect((floor.ack as unknown as { mock: { calls: unknown[] } }).mock.calls).toEqual([["e1"]]);
+    expect((floor.ack as unknown as { mock: { calls: unknown[] } }).mock.calls).toEqual([["e1", undefined, "east"]]);
   });
 
   it("creates nothing in the cluster for either", async () => {
@@ -245,7 +245,7 @@ describe("runClaimLoop: stopping", () => {
     await runKubeLoop({ clusterId: "east", floor: floor.client, resources: fakeResources(), secrets: fakeSecrets(), tags: [], running, sleep });
 
     expect({ acked: ack.mock.calls, claims: claimCalls.length }).toEqual({
-      acked: [["e1"]],
+      acked: [["e1", undefined, "east"]],
       claims: 1,
     });
   });

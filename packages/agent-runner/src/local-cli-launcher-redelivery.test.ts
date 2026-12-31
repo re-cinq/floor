@@ -172,6 +172,6 @@ describe("LocalCliLauncher with a visit delivered again", () => {
     const outcome = { acked: callsOf(floor.ack), failed: callsOf(floor.fail), started: pids.length, posted: bodies() };
     await launcher.stop();
 
-    expect(outcome).toEqual({ acked: [["e1"]], failed: [["e1", "floor unreachable"]], started: 1, posted: [] });
+    expect(outcome).toEqual({ acked: [["e1", undefined, "east"]], failed: [["e1", "floor unreachable", undefined, "east"]], started: 1, posted: [] });
   });
 });

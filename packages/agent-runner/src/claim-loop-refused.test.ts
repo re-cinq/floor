@@ -38,16 +38,16 @@ describe("runClaimLoop: a dispatch whose brief the floor refuses", () => {
 
     await runLauncherLoop(floor, { launcher });
 
-    expect({ launched: launcher.launched, aborted: launcher.aborted, ...settledOf(floor) }).toEqual({ launched, aborted: ["v1"], deadLettered: [["e1", NO_SIGNING_KEY]], acked: [], failed: [] });
+    expect({ launched: launcher.launched, aborted: launcher.aborted, ...settledOf(floor) }).toEqual({ launched, aborted: ["v1"], deadLettered: [["e1", NO_SIGNING_KEY, undefined, "east"]], acked: [], failed: [] });
   });
 });
 
 describe("runClaimLoop: a launch that fails", () => {
   it("dead-letters the dispatch of v1 with the message of a LaunchRefused", async () => {
-    expect(await launchRejecting(() => new LaunchRefused(OLD_SUBSYSTEM))).toEqual({ deadLettered: [["e1", OLD_SUBSYSTEM]], acked: [], failed: [] });
+    expect(await launchRejecting(() => new LaunchRefused(OLD_SUBSYSTEM))).toEqual({ deadLettered: [["e1", OLD_SUBSYSTEM, undefined, "east"]], acked: [], failed: [] });
   });
 
   it("fails the dispatch of v1 back when the launch throws apiserver unavailable", async () => {
-    expect(await launchRejecting(() => new Error("apiserver unavailable"))).toEqual({ deadLettered: [], acked: [], failed: [["e1", "apiserver unavailable"]] });
+    expect(await launchRejecting(() => new Error("apiserver unavailable"))).toEqual({ deadLettered: [], acked: [], failed: [["e1", "apiserver unavailable", undefined, "east"]] });
   });
 });

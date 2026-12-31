@@ -35,7 +35,7 @@ describe("runClaimLoop: a dispatch that arrives after its run ended", () => {
       applied: callsOf(resources.apply),
       keysWritten: callsOf(secrets.setKey),
       deleted: callsOf(resources.delete),
-      acked: callsOf(floor.ack).flat().sort(),
+      acked: callsOf(floor.ack).map(([id]) => id).sort(),
       failed: callsOf(floor.fail),
     }).toEqual({
       applied: [],
