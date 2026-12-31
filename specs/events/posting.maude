@@ -110,7 +110,8 @@ mod EVENTS-POSTING is
     answers("events:P10", "GET /events/{id}", "body",
       "the event with its claim, attempts, last error and the times it was acked, died or was dropped") .
 
-  *** @stmt P11 @05b725aa an event posted with a runId belongs to that run, and a cancel drops it while unclaimed
+  *** @stmt P11 @1530328c an event posted with a runId belongs to that run; a cancel drops it unclaimed
+  *** the model posts neither a report nor an abort, which a cancel leaves
   rl [events-event-is-posted-for-run] : { runPostLeft run(RUN, LINE, RunState.open) SOUP } =>
     { run(RUN, LINE, RunState.open) eventEnqueued(postedFor(RUN), SOUP) } .
   eq { run(RUN, LINE, settled(Outcome.cancelled)) queuedEvent(postedFor(RUN), eventWaiting(COUNT)) SOUP } =
