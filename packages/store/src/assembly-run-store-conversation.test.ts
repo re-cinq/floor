@@ -103,6 +103,14 @@ describeOnEachStore("RunStore.openVisit on a continue station with no conversati
 
     expect(visit).toMatchObject({ resumedFrom: null });
   });
+
+  it("resumes nothing in the second run when only the first run kept a conversation at post", async () => {
+    await reportedPost(await startedRun(), 1, { outcome: "success", sessionRef: "sha256-first-run" });
+
+    const { visit } = await store().openVisit(await startedRun(), "post", 1);
+
+    expect(visit).toMatchObject({ resumedFrom: null });
+  });
 }, { needs: ["runs", "definitions", "briefs"] });
 
 describeOnEachStore("RunStore.openVisit on a continue station inside a fan-out", (harness) => {
