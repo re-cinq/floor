@@ -32,10 +32,19 @@ export function archiveToSave(bytes: Buffer): BlobToSave {
 /** The write side of a BlobStorage: caps and content type decided here, saving left to the backend. */
 export abstract class CappedBlobStorage {
   protected abstract save(blob: BlobToSave): Promise<void>;
+  /** Saves the bytes and records that the visit uploaded them; either may already be held. */
+  protected abstract saveForVisit(visitId: string, blob: BlobToSave): Promise<void>;
 
   /** Idempotent on content: the same bytes always hash the same, so a repeated write is a no-op. */
   async put(bytes: Buffer, contentType?: string): Promise<BlobReceipt> {
     return this.saveAndReceipt(blobToSave(bytes, contentType));
+  }
+
+  async putForVisit(visitId: string, bytes: Buffer, contentType?: string): Promise<BlobReceipt> {
+    const blob = blobToSave(bytes, contentType);
+    await this.saveForVisit(visitId, blob);
+
+    return receiptOf(blob);
   }
 
   async putArchive(bytes: Buffer): Promise<BlobReceipt> {
@@ -45,6 +54,10 @@ export abstract class CappedBlobStorage {
   private async saveAndReceipt(blob: BlobToSave): Promise<BlobReceipt> {
     await this.save(blob);
 
-    return { hash: blob.hash, size: blob.size };
+    return receiptOf(blob);
   }
+}
+
+function receiptOf({ hash, size }: BlobToSave): BlobReceipt {
+  return { hash, size };
 }

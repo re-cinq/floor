@@ -38,9 +38,9 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - The loop reaps once an hour, on the instance that holds the lease, and deletes the events past their retention in the same pass.
 - A blob is reaped when nothing names it and it is more than a day old, and no other blob is reaped.
 - A file that an assembly line seeds into its runs is named by the assembly line and is kept.
-- A blob that a visit still running has uploaded is not reaped before the visit reports.
-- A blob is named by a start item of any run, by what the report of any visit produced, by the conversation archive of any visit, by a `produced` or `session` record of any visit, by any record as its `storedRef`, and by the files of any version of any assembly line, archived versions and a repository's own versions included. ([validated by keeps a blob a record of kind %s names as storedRef](../../packages/store/src/blobs-reap.test.ts#L57))
-- A blob that the pod of an agent visit uploads is named at once by the `produced` record its sink writes, and a blob uploaded for a visit of a service or a human station is named by nothing until that visit reports.
+- A blob that a visit still running has uploaded is not reaped before the visit reports. ([validated by keeps note.md uploaded by a visit still open](../../packages/store/src/blobs-reap.test.ts#L133))
+- A blob is named by a start item of any run, by what the report of any visit produced, by the conversation archive of any visit, by a `produced` or `session` record of any visit, by any record as its `storedRef`, by the files of any version of any assembly line, archived versions and a repository's own versions included, and by the upload of a visit that is still open. ([validated by keeps a blob a record of kind %s names as storedRef](../../packages/store/src/blobs-reap.test.ts#L57))
+- A blob that a visit uploads with its own token is named by that upload while the visit is open in a run that has not finished, the `produced` record that the sink of an agent visit writes names it for good, and for any other visit its report does.
 - The age of a blob counts from the first time its bytes were stored, and storing the same bytes again does not make the blob younger.
 - A replica reaps on its first pass with the lease, so every restart reaps at once.
 
