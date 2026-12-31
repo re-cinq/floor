@@ -9,7 +9,7 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 - At most one open run holds a subject in one repository.
 - A start of a line whose entry is also its exit opens no visit, and the run settles as `success` at once.
 - The subject of a run is the name and the value of the argument its line marks as the subject and does not name the line, so a start of one line returns the open run of another line that holds the same subject in the same repository.
-- A subject that is a `git` argument is the same subject however the case of its repository is spelled, so two starts that spell it differently hold one open run. ([validated by joins Re-Cinq/Otto@main and re-cinq/otto@main into one open run keyed in lower case](../../packages/store/src/subject-key-spelling.test.ts#L35), [validated by answers 201 for Re-Cinq/Otto@main, then 200 joining that run for re-cinq/otto@main](../../apps/api/src/routes/start-subject.test.ts#L15))
+- A subject that is a `git` argument is the same subject however the case of its repository is spelled, so two starts that spell it differently hold one open run. ([validated by joins Re-Cinq/Otto@main and re-cinq/otto@main into one open run keyed in lower case](../../packages/store/src/subject-key-spelling.test.ts#L31), [validated by answers 201 for Re-Cinq/Otto@main, then 200 joining that run for re-cinq/otto@main](../../apps/api/src/routes/start-subject.test.ts#L15))
 
 ## Walking
 
