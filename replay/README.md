@@ -7,3 +7,5 @@ An area is a folder of its own: a `.maude` check file that includes the rules of
 Rules that are one call of the code must share one function in the table, with the same parameter names, or `testModel` tries the call of one rule where only the other allows it and reports it as not refused.
 
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
+
+`fan-out/` gives no function to `fan-out-source-reports-without-list` (fan-out:L5) nor to `person-cancels-run`, has no start with a round before an empty one (fan-out:C1), and reads neither `unattendedVisits` nor `edgeTaken`, which the floor counts from the visits and stores nowhere; its reader numbers the join's visits by their order, as the model does, where the floor carries the body's iteration on to them.
