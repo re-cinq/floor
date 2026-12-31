@@ -130,6 +130,10 @@ describe("events x-worker-id header", () => {
     expect(await headersSent(call)).toMatchObject([expected]);
   });
 
+  it("sends an empty x-worker-id header on the ack of event 7 when the worker id is empty", async () => {
+    expect(await headersSent((api) => api.ack("7", ""))).toMatchObject([{ "x-worker-id": "" }]);
+  });
+
   it.each<[string, Call]>([
     ["claim", (api) => api.claim({ tags: ["agent"], limit: 4 })],
     ["ack of event 7", (api) => api.ack("7")],
