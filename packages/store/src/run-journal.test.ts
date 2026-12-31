@@ -132,6 +132,17 @@ describeOnEachStore(
       expect(told(await entriesOf(harness, runId))).toEqual(["1 visit_opened", "2 visit_claimed"]);
     });
 
+    it("keeps claimedAt at 00:00 and one visit_claimed entry when worker-1 renews a visit's dispatch at 00:04", async () => {
+      const { runId, visitId } = await reviewStarted(harness);
+      await dispatchClaimedByWorker(harness, { runId, visitId });
+      const heldByWorker = (await harness.events().listByRun(runId)).find((event) => event.claimedBy === "worker-1")!;
+
+      const renewed = await harness.events(() => new Date("2026-01-01T00:04:00Z")).renew(heldByWorker.id, "worker-1");
+      const claimedAt = (await harness.events().get(heldByWorker.id))?.claimedAt;
+
+      expect({ renewed, claimedAt, journal: told(await entriesOf(harness, runId)) }).toEqual({ renewed: true, claimedAt: FIXED_NOW, journal: ["1 visit_opened", "2 visit_claimed"] });
+    });
+
     it("tells a visit given up when its claimed dispatch is dead-lettered", async () => {
       const { runId, visitId } = await reviewStarted(harness);
 
