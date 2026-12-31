@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`routing/` replays what a cancel drops from the queue and what it leaves, through the stores, a worker's claims and the dispatcher. It adds a queued node start, which the routing models have no fact for. It leaves out a report posted after the cancel, which the code takes and the model does not walk.
