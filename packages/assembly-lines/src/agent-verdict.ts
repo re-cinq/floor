@@ -15,14 +15,14 @@ export interface AgentVerdict {
 
 // Agents copy the marker out of a prompt that shows it as inline code, backticks included.
 const MARKER = /^`*LORE_NODE_RESULT:[ \t]*(.*?)`*[ \t]*$/gm;
-const REVIEW_VERDICT = /REVIEW_RESULT:\s*(APPROVED|CHANGES_REQUESTED)/i;
+const REVIEW_VERDICT = /REVIEW_RESULT:\s*(APPROVED|CHANGES_REQUESTED)/gi;
 const MAX_ERROR_CHARS = 300;
 export const UNSPOKEN_RESULT = "the agent ended without a LORE_NODE_RESULT or REVIEW_RESULT line, and its station requires one";
 
 export function readAgentVerdict(output: string | undefined, outcomes: readonly string[]): AgentVerdict {
   const payload = lastMarkerPayload(output ?? "");
 
-  if (payload === null) return reviewVerdict(output ?? "");
+  if (payload === null) return reviewVerdict(output ?? "", outcomes);
 
   return verdictFromPayload(payload, [...outcomes, "failed"]) ?? malformed(payload);
 }
@@ -40,10 +40,20 @@ function lastMarkerPayload(output: string): string | null {
   return last ? last[1].trim() : null;
 }
 
-function reviewVerdict(output: string): AgentVerdict {
-  const outcome = /REVIEW_RESULT:\s*CHANGES_REQUESTED/i.test(output) ? "changes_requested" : "success";
+// The last verdict decides, as the last marker does.
+function reviewVerdict(output: string, outcomes: readonly string[]): AgentVerdict {
+  const said = [...output.matchAll(REVIEW_VERDICT)].at(-1)?.[1];
 
-  return { outcome, produced: {}, spoke: REVIEW_VERDICT.test(output) ? "review" : "nothing" };
+  if (!said) return { outcome: "success", produced: {}, spoke: "nothing" };
+  const outcome = said.toUpperCase() === "APPROVED" ? "success" : "changes_requested";
+
+  return outcomes.includes(outcome) ? { outcome, produced: {}, spoke: "review" } : unlisted(said, outcome, outcomes);
+}
+
+function unlisted(said: string, outcome: string, outcomes: readonly string[]): AgentVerdict {
+  const error = `REVIEW_RESULT: ${said} reports ${outcome}, and the station has the outcomes ${outcomes.join(", ")}`.slice(0, MAX_ERROR_CHARS);
+
+  return { outcome: "failed", produced: {}, error, spoke: "review" };
 }
 
 function verdictFromPayload(payload: string, allowed: readonly string[]): AgentVerdict | null {

@@ -40,9 +40,8 @@ mod SCHEDULES-ROUTES is
   eq schedulePut(SCHEDULE, BODY, scheduleUnmade(SCHEDULE) SOUP) =
     schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, 1, BODY, TickState.pending) SOUP .
 
-  *** the code takes an empty id, which schedules:C12 says is refused
-  rl [schedule-is-made-with-empty-name] : { scheduleUnmade(Schedule.unnamed) SOUP } =>
-    { schedulePut(Schedule.unnamed, ScheduleBody.first, scheduleUnmade(Schedule.unnamed) SOUP) } .
+  rl [schedule-with-empty-name-is-refused] : { scheduleUnmade(Schedule.unnamed) SOUP } =>
+    { scheduleNameRefused SOUP } .
 
   *** @stmt C4 @d713a94f a put with a new body drops every unclaimed tick and enqueues one that carries the new body
   op schedulePut : Schedule ScheduleBody Soup -> Soup .
@@ -59,11 +58,17 @@ mod SCHEDULES-ROUTES is
   *** the three writes of a put are not one transaction: one that fails after the new version is stored has
   *** dropped the ticks and enqueued none
   crl [schedule-put-fails-halfway] : { schedule(Schedule.nightly, BODY) SOUP } =>
-    { schedule(Schedule.nightly, ScheduleBody.second) unclaimedDropped(Schedule.nightly, SOUP) }
+    { schedule(Schedule.nightly, ScheduleBody.second) schedulePutFailed(Schedule.nightly)
+      unclaimedDropped(Schedule.nightly, SOUP) }
     if BODY =/= ScheduleBody.second .
+  *** @stmt C14 @55cbaad3 the same put sent again after a failure halfway enqueues the tick
+  rl [schedule-put-is-sent-again] : { schedule(Schedule.nightly, BODY) schedulePutFailed(Schedule.nightly) SOUP } =>
+    { schedulePut(Schedule.nightly, BODY, schedule(Schedule.nightly, BODY) SOUP) } .
 
   *** @stmt R2 @082994bd putting a schedule with the body it already has changes nothing
-  eq schedulePut(SCHEDULE, BODY, schedule(SCHEDULE, BODY) SOUP) = schedule(SCHEDULE, BODY) SOUP .
+  eq schedulePut(SCHEDULE, BODY, schedule(SCHEDULE, BODY) SOUP) = schedule(SCHEDULE, BODY)
+    (if tickToCome(SCHEDULE, SOUP) then SOUP
+    else enqueueTick(SCHEDULE, putMoment(SCHEDULE, SOUP), BODY, SOUP) fi) .
   eq scenario("schedules:R2") =
     schedulePut(Schedule.nightly, ScheduleBody.first, scheduleSample) == scheduleSample .
 
@@ -119,10 +124,11 @@ mod SCHEDULES-ROUTES is
 
   eq say(triggerLeft(SCHEDULE)) = "" .
   eq act('schedule-is-made) = "A service makes the schedule." .
-  eq act('schedule-is-made-with-empty-name) = "A service posts a schedule with an empty id, and the floor takes it." .
+  eq act('schedule-with-empty-name-is-refused) = "A service posts a schedule with an empty id." .
   eq act('schedule-is-put-again) = "A service puts the schedule again, with a new body." .
   eq act('schedule-put-fails-halfway) =
     "A service puts the schedule with a new body, and the put fails after the new version is stored." .
+  eq act('schedule-put-is-sent-again) = "The service sends the same put again." .
   eq act('schedule-is-deleted) = "A service deletes the schedule." .
   eq act('schedule-is-triggered) = "A service triggers the schedule." .
   eq claim("schedules:C4") = "the pending tick of a schedule carries the body the schedule has." .

@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { toJsonForm } from "./json-form.js";
 import { enforceNoOtherOpenIteration, type OpenContext } from "./open-visit.js";
 import type { Visit } from "./types.js";
+import type { FloorEvent } from "./events.js";
+import type { OpenVisit } from "./run-advance.js";
 
 /** A visit as memory keeps it: with the tags it was dispatched to, which SQL keeps in the visit's input, so the abort reaches the same workers. */
 export interface StoredVisit extends Visit {
@@ -17,6 +19,13 @@ export function visitOf(stored: StoredVisit): Visit {
   delete visit.dispatchTags;
 
   return visit as Visit;
+}
+
+/** Mirrors the join in openVisitRows: the visit with whoever claimed its dispatch. */
+export function toOpenVisit({ id, dispatchTags }: StoredVisit, runEvents: FloorEvent[]): OpenVisit {
+  const dispatch = runEvents.find((event) => event.name === "station_run.dispatch" && (event.payload as { visitId?: string }).visitId === id);
+
+  return { visitId: id, dispatchTags, claimedBy: dispatch?.claimedBy };
 }
 
 /** The visit this node already has for the opened iteration and branch, or undefined when it is new; refuses when another iteration is open. */

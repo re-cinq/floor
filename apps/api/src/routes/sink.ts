@@ -1,11 +1,11 @@
 // What a running visit's executor calls (docs/api_sketch.md, "Station runs"): its structured brief and its event sink. A visit token reaches only its own visit, a cluster token only the brief of a dispatch it holds.
 import type { ResponseToolkit, Server } from "@hapi/hapi";
-import { Refusal, enforce, type DispatchBrief } from "@floor/store";
+import { Refusal, enforce, type AgentSettings, type DispatchBrief } from "@floor/store";
 import type { BriefSettings, VisitBrief } from "@re-cinq/floor-contracts";
 import { dispatchSettings, modelSecretKeyOf } from "../agent-config.js";
 import { VISITS_AND_CLUSTERS_TOO, VISITS_TOO, type Credentials } from "../auth.js";
 import { SIGNING_KEY_ENV } from "../gateway-keys.js";
-import { mintGatewayToken } from "../gateway-token.js";
+import { LONGEST_LIFE_SECONDS, mintGatewayToken } from "../gateway-token.js";
 import { declaresWrite } from "../git-grant.js";
 import type { Deps } from "../deps.js";
 import { Sink } from "../engine/sink.js";
@@ -16,6 +16,7 @@ import { forOwnVisit, isUuid } from "./own-visit.js";
 import { repositorySecretName } from "../repository-secret.js";
 import { mintVisitToken } from "../visit-token.js";
 
+const MS_PER_SECOND = 1000;
 const MS_PER_MINUTE = 60_000;
 const UNDATED_TOKEN_MINUTES = 60;
 const BYTES_PER_KIB = 1024;
@@ -54,7 +55,7 @@ async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {
   }
 }
 
-function refusalOf(found: DispatchBrief): string | null {
+export function refusalOf(found: DispatchBrief): string | null {
   if (found.visit.report) return `station run "${found.visit.id}" is already done`;
   if (found.runFinishedAt) return `run "${found.visit.runId}" has ended, so station run "${found.visit.id}" is not dispatched`;
 
@@ -67,6 +68,7 @@ function briefResponse(deps: Deps, found: DispatchBrief): VisitBrief {
   const deadline = found.visit.deadline ?? new Date(now.getTime() + UNDATED_TOKEN_MINUTES * MS_PER_MINUTE);
   const conversation = found.conversation;
   const settings = found.settings ? dispatchSettings(found.settings) : null;
+  const covered = coveringFallback(deadline, found.settings);
 
   return {
     visitId: found.visit.id,
@@ -75,7 +77,7 @@ function briefResponse(deps: Deps, found: DispatchBrief): VisitBrief {
     nodeId: found.visit.nodeId,
     iteration: found.visit.iteration,
     floorBaseUrl: deps.config.baseUrl,
-    token: mintVisitToken(found.visit.id, deadline, deps.config.visitTokenSecret),
+    token: mintVisitToken(found.visit.id, covered, deps.config.visitTokenSecret),
     deadlineMinutes: Math.max(1, Math.ceil((deadline.getTime() - now.getTime()) / MS_PER_MINUTE)),
     settings,
     needs: found.needs,
@@ -83,8 +85,22 @@ function briefResponse(deps: Deps, found: DispatchBrief): VisitBrief {
     conversation: conversation.mode === "continue" ? { mode: "continue", sessionRef: conversation.visitId } : conversation,
     modelSecretKey: modelSecretKeyOf(found.settings),
     repositorySecret: repositorySecret(found, settings),
-    serverTokens: serverTokens(deps, found, { settings, deadline, now }),
+    serverTokens: serverTokens(deps, found, { settings, deadline: withinADay(covered, deadline, now), now }),
   };
+}
+
+// A fallback moves the deadline by timeoutMinutes, and the pod keeps the tokens it was briefed with.
+function coveringFallback(deadline: Date, settings: AgentSettings | null): Date {
+  if (!settings?.modelFallback) return deadline;
+
+  return new Date(deadline.getTime() + settings.timeoutMinutes * MS_PER_MINUTE);
+}
+
+// The added time never takes a gateway token past its longest life; a deadline already past it is left to be refused.
+function withinADay(covered: Date, deadline: Date, now: Date): Date {
+  const latest = Math.max(deadline.getTime(), now.getTime() + LONGEST_LIFE_SECONDS * MS_PER_SECOND);
+
+  return new Date(Math.min(covered.getTime(), latest));
 }
 
 // The Secret the definition's secrets are read from: the repository's, and none other. Undefined when the definition names no secrets, so the brief of every other visit is what it was.

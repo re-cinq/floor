@@ -12,7 +12,7 @@ function cycleLine(exit: string, second: string): LineBody {
     nodes: [{ id: "start" }, { id: second }],
     edges: [
       { from: "start", to: second, on: "x" },
-      { from: second, to: "start", on: "y" },
+      { from: second, to: "start", on: "y", iterationMax: 1 },
     ],
   };
 }
@@ -243,7 +243,7 @@ describe("validateLine, on nodes the walk can never reach", () => {
       nodes: [{ id: "review" }, { id: "fix" }, { id: "done" }],
       edges: [
         { from: "review", to: "fix", on: "changes_requested" },
-        { from: "fix", to: "review", on: "always" },
+        { from: "fix", to: "review", on: "always", iterationMax: 1 },
         { from: "review", to: "done", on: "success" },
       ],
     };

@@ -21,7 +21,7 @@ mod ASSEMBLY-LINES-CHECKING is
   op pinnedPast : LineFlaw -> LineBody [ctor] .
   *** a content with a key the floor does not know, and one whose edge is on an outcome its station does not list
   ops LineBody.unknownKey LineBody.strangeOutcome : -> LineBody [ctor] .
-  *** contents the check lets pass: no fail node, and a cycle of markers with no guard
+  *** a content the check lets pass, with no fail node, and one it refuses, a cycle of markers with no guard
   ops LineBody.noFail LineBody.markerCycle : -> LineBody [ctor] .
 
   *** bookkeeping: the last refusal of a put, with the number of problems it named
@@ -35,6 +35,7 @@ mod ASSEMBLY-LINES-CHECKING is
 
   eq lineFlaws(flawedBy(FLAW)) = 1 .
   eq lineFlaws(flawedByBoth(FLAW, ANOTHER)) = 2 .
+  eq lineFlaws(LineBody.markerCycle) = 1 .
 
   *** the last refusal is remembered, and no other
   op lineRefuses : LineBody Soup -> Soup .
@@ -46,7 +47,6 @@ mod ASSEMBLY-LINES-CHECKING is
   eq lineKeepsFlaw(FLAW, lineVersionStored(SCOPE, hashOf(flawedBy(FLAW))) SOUP) = true .
   eq lineKeepsFlaw(FLAW, lineVersionStored(SCOPE, hashOf(flawedByBoth(FLAW, ANOTHER))) SOUP) = true .
   eq lineKeepsFlaw(FLAW, lineVersionStored(SCOPE, hashOf(flawedByBoth(ANOTHER, FLAW))) SOUP) = true .
-  *** only a node with a station is judged for a cycle, so a cycle of markers is stored
   eq lineKeepsFlaw(LineFlaw.unguardedCycle, lineVersionStored(SCOPE, hashOf(LineBody.markerCycle)) SOUP) = true .
   eq lineKeepsFlaw(FLAW, SOUP) = false [owise] .
 

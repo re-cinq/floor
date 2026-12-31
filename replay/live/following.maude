@@ -1,0 +1,46 @@
+*** A viewer that reads the journal of a run which settles and is reopened, small enough to replay against the
+*** journal feed: following.replay.test.ts. It states no rule. The rules are those of LIVE-FOLLOWING and of the parts
+*** it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/security/callers.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/presence/concurrency.maude
+load ../../specs/costs/collecting.maude
+load ../../specs/costs/sums.maude
+load ../../specs/costs/missing.maude
+load ../../specs/costs/journal.maude
+load ../../specs/live/opening.maude
+load ../../specs/live/following.maude
+
+mod LIVE-FOLLOWING-REPLAY is
+  including LIVE-FOLLOWING .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** no start arrives on a subject, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** the run has settled as success and may still be started by hand, and the viewer has been sent the entries up to
+  *** the second station's visit: it reads each later entry whenever it comes to it, also long after the run has moved
+  *** on. The run is settled from the start, so that no cancel leaves a visit open for the start by hand to cancel:
+  *** the floor enters a report for that visit, which the journal of the model does not (journalReportDue)
+  eq start("reopened") = run(Run.one, Line.sample, settled(Outcome.success)) runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded)
+    reopenLeft(Run.one) liveCaughtUp(Viewer.one)
+    liveSocket(Viewer.one, Run.one, 3, LiveStanding.following) .
+endm

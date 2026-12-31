@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WebSocket } from "ws";
 import { createPool, testDatabaseUrl } from "@floor/store";
 import { buildDeps } from "../deps.js";
 import { buildServer } from "../server.js";
@@ -12,6 +13,19 @@ const { server, deps, pool } = setupTestServer();
 const DEADLINE = new Date("2026-01-01T01:00:00Z");
 const NOBODY = "11111111-2222-3333-4444-555555555555";
 const TURN = { kind: "turn" as const, body: { said: "looking" }, occurredAt: FIXED_NOW };
+
+function upgradeStatusOf(path: string): Promise<number | undefined> {
+  const socket = new WebSocket(`ws://localhost:${server().info.port}${path}`);
+
+  return new Promise((resolve) => {
+    socket.on("unexpected-response", (request, response) => {
+      resolve(response.statusCode);
+      request.destroy();
+    });
+    socket.on("open", () => resolve(101));
+    socket.on("error", () => resolve(undefined));
+  });
+}
 
 async function cancelledThenReopenedByAna(): Promise<string> {
   const { runId } = await workStarted(deps());
@@ -55,12 +69,30 @@ describe("GET /assembly-runs/:id/live, refused", () => {
   });
 });
 
+describe("websocket upgrade to a path with no live channel", () => {
+  it("answers 404 to an upgrade of /assembly-runs/latest/feed", async () => {
+    expect(await upgradeStatusOf("/assembly-runs/latest/feed")).toBe(404);
+  });
+});
+
 describe("GET /assembly-runs/:id/live, watched", () => {
   it("replays a run from its start, and says when it has caught up", async () => {
     const { runId, visitId } = await workStarted(deps());
 
     await deps().records.append(visitId, [TURN]);
     const watched = watch({ floor: server(), runId });
+
+    await watched.told("caught_up");
+    watched.socket.close();
+
+    expect(typesOf(watched)).toEqual(["1 visit_opened", "2 record", "2 caught_up"]);
+  });
+
+  it("replays a run from its start for a viewer that sends no after", async () => {
+    const { runId, visitId } = await workStarted(deps());
+
+    await deps().records.append(visitId, [TURN]);
+    const watched = watch({ floor: server(), runId, after: null });
 
     await watched.told("caught_up");
     watched.socket.close();
@@ -145,6 +177,20 @@ describe("GET /assembly-runs/:id/live, watched", () => {
     watched.socket.close();
 
     expect(reopened).toMatchObject({ seq: 3, run: { id: runId, finishedAt: null, outcome: null } });
+  });
+
+  it("replays to a later viewer the run_settled frame a live one got, once the run is reopened", async () => {
+    const { runId, watched } = await caughtUpOn(server(), deps());
+
+    await deps().runs.cancel(runId, "no longer wanted");
+    await watched.closed;
+    await deps().runs.openVisitByHand(runId, "work", "ana");
+    const later = watch({ floor: server(), runId });
+    const replayed = await later.told("run_settled");
+
+    later.socket.close();
+
+    expect(replayed).toEqual(watched.frames.at(-1));
   });
 
   it("closes with 1000 for a run that settled before it had a journal", async () => {

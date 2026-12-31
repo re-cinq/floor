@@ -1,8 +1,9 @@
 // The event queue in memory, for runs with no database: its filters mirror the SQL in events.ts and change with it.
 
+import { abortTags } from "./abort-tags.js";
 import { nextAttempt } from "./event-retry.js";
 import { toJsonForm } from "./json-form.js";
-import { CLAIM_STALE_MS, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
+import { CLAIM_STALE_MS, KEPT_ON_STOP, UNCLAIMED_DISPATCH_MS, type EnqueueInput, type EventQueue, type EventsFeedFilter, type EventsFeedPage, type FloorEvent } from "./events.js";
 import type { Visit } from "./types.js";
 
 export interface MemoryEventState {
@@ -96,9 +97,13 @@ function offersAllTags(event: FloorEvent, offeredTags: string[] | undefined): bo
   return offeredTags === undefined || event.tags.every((tag) => offeredTags.includes(tag));
 }
 
-/** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of its creation. */
+/** A dispatch no worker claimed within UNCLAIMED_DISPATCH_MS of when it could first be claimed. */
 function isOverdueDispatch(event: FloorEvent, now: Date): boolean {
-  return event.name === "station_run.dispatch" && isUnclaimed(event) && !isSettled(event) && event.createdAt.getTime() < now.getTime() - UNCLAIMED_DISPATCH_MS;
+  return event.name === "station_run.dispatch" && event.claimedBy === null && !isSettled(event) && Math.max(event.createdAt.getTime(), event.availableAt.getTime()) < now.getTime() - UNCLAIMED_DISPATCH_MS;
+}
+
+function outlivesStop(name: string): boolean {
+  return KEPT_ON_STOP.names.includes(name) || name.startsWith(KEPT_ON_STOP.prefix);
 }
 
 function isSettled(event: FloorEvent): boolean {
@@ -121,17 +126,13 @@ function isOfVisit(event: FloorEvent, visitId: string | undefined): boolean {
   return visitId === undefined || (event.payload as { visitId?: unknown }).visitId === visitId;
 }
 
-function wasTaken({ claimedAt, ackedAt, deadAt, claimedBy }: FloorEvent): boolean {
-  return claimedAt !== null || ackedAt !== null || (deadAt !== null && claimedBy !== null);
-}
-
 export class MemoryEventStore implements EventQueue {
   constructor(private readonly deps: MemoryEventStoreDeps) {}
 
   async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
-    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && event.runId === visit.runId && isOfVisit(event, visit.id) && wasTaken(event));
+    const claimed = this.deps.state.events.find((event) => event.name === "station_run.dispatch" && event.runId === visit.runId && isOfVisit(event, visit.id) && event.claimedBy !== null);
 
-    return claimed ? [...claimed.tags] : null;
+    return claimed ? abortTags([...claimed.tags], claimed.claimedBy) : null;
   }
 
   async deferPendingAgentDispatches(heldUntil: Date): Promise<void> {
@@ -258,7 +259,7 @@ export class MemoryEventStore implements EventQueue {
 
   /** A claimed event is left for its worker to fail or ack. */
   async dropQueued(runId: string): Promise<void> {
-    this.dropUnclaimed((event) => event.runId === runId, () => undefined);
+    this.dropUnclaimed((event) => event.runId === runId && !outlivesStop(event.name), () => undefined);
   }
 
   async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {
@@ -283,11 +284,15 @@ export class MemoryEventStore implements EventQueue {
     }
   }
 
+  async unsettledByName(name: string): Promise<FloorEvent[]> {
+    return structuredClone(this.deps.state.events.filter((event) => event.name === name && !isSettled(event)));
+  }
+
   async pendingByName(name: string): Promise<FloorEvent | null> {
-    const pending = this.deps.state.events.filter((event) => event.name === name && !isSettled(event));
+    const pending = await this.unsettledByName(name);
     const latest = pending.reduce<FloorEvent | null>((best, event) => (best === null || event.availableAt >= best.availableAt ? event : best), null);
 
-    return latest ? structuredClone(latest) : null;
+    return latest;
   }
 
   async claimableCount(): Promise<number> {

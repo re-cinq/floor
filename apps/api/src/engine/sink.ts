@@ -1,10 +1,10 @@
 // The sink (docs/assembly_run_storage.md, "The agent kind runs on the ai-agent-subsystem"): each event the pod's supervisor posts becomes a record, and the one that ends the visit becomes its report.
-import { enumValueRefusalOf, readAgentVerdict, requiredVerdict, type AgentVerdict } from "@re-cinq/floor-assembly-lines";
+import { enumValueRefusalOf, readAgentVerdict, reportKey, requiredVerdict, type AgentVerdict } from "@re-cinq/floor-assembly-lines";
 import { enforce, type DefinitionRow, type RecordKind, type Report, type StationBody, type Visit } from "@floor/store";
 import type { Deps } from "../deps.js";
 import { STUBS, staysInRecord, type NotedKind } from "./oversized-record.js";
 import { pricedBy } from "./pricing.js";
-import { peel, readSinkEvent, spokenIn, startsFallback, type SinkEvent } from "./sink-event.js";
+import { peel, podOf, readSinkEvent, spokenIn, startsFallback, type SinkEvent } from "./sink-event.js";
 
 const MAX_ERROR_CHARS = 300;
 const MAX_NOTES = 200;
@@ -18,6 +18,11 @@ interface ResultNote {
   failed: boolean;
 }
 
+interface FirstRun {
+  exitCode?: number;
+  pod?: string;
+}
+
 export class Sink {
   constructor(private readonly deps: SinkDeps) {}
 
@@ -29,19 +34,29 @@ export class Sink {
     const event = readSinkEvent(body);
 
     await this.note(visit, event, peel(body));
-    if (event.kind === "ended") await this.endOrFallBack(visit, event);
+    if (event.kind === "ended") await this.endOrFallBack(visit, event, podOf(body));
 
     return event;
   }
 
   // The subsystem restarts the agent once on its fallback model; the second run gets a fresh deadline in kube, so the visit's moves too.
-  private async endOrFallBack(visit: Visit, ended: Ended): Promise<void> {
+  private async endOrFallBack(visit: Visit, ended: Ended, pod: string | undefined): Promise<void> {
     const settings = visit.agentSettings;
-    const waits = startsFallback(settings, ended) && !(await this.deps.records.latest(visit.id, "fallback"));
 
-    if (!waits || !settings) return this.postReport(visit, ended);
-    await this.append(visit.id, "fallback", { model: settings.model, fallback: settings.modelFallback, exitCode: ended.exitCode });
-    await this.deps.runs.extendDeadline(visit.id, new Date(this.deps.now().getTime() + settings.timeoutMinutes * MS_PER_MINUTE));
+    if (!settings?.modelFallback) return this.postReport(visit, ended);
+    const fallback = await this.deps.records.latest(visit.id, "fallback");
+
+    if (isRepeat(fallback, pod)) return;
+    if (fallback || !startsFallback(settings, ended)) return this.postReport(visit, ended);
+    await this.fallBack(visit.id, settings, { exitCode: ended.exitCode, pod });
+  }
+
+  private async fallBack(visitId: string, settings: NonNullable<Visit["agentSettings"]>, first: FirstRun): Promise<void> {
+    const { exitCode, pod } = first;
+
+    // The deadline first: with the record in place, a retry of this end is a repeat and moves nothing.
+    await this.deps.runs.extendDeadline(visitId, new Date(this.deps.now().getTime() + settings.timeoutMinutes * MS_PER_MINUTE));
+    await this.append(visitId, "fallback", { model: settings.model, fallback: settings.modelFallback, exitCode, ...(pod && { pod }) });
   }
 
   private async note(visit: Visit, event: SinkEvent, payload: unknown): Promise<void> {
@@ -91,7 +106,7 @@ export class Sink {
     await this.deps.events.enqueue({
       name: "station_run.reported",
       payload: { visitId: visit.id, report },
-      dedupeKey: `station_run.reported:${visit.id}`,
+      dedupeKey: reportKey(visit.id),
       runId: visit.runId,
     });
   }
@@ -170,6 +185,11 @@ export class Sink {
   }
 }
 
+// The same pod again is its first end posted twice, while the fallback run is still going.
+function isRepeat(fallback: { body: unknown } | null, pod: string | undefined): boolean {
+  return Boolean(pod) && (fallback?.body as FirstRun | undefined)?.pod === pod;
+}
+
 function recordKindOf(event: SinkEvent): NotedKind {
   if (event.kind === "turn") return "turn";
 
@@ -187,7 +207,7 @@ function declaredValues(station: StationBody, said: Record<string, string>): Rec
 
 // What fails the visit before its verdict is read, in order of precedence: a value that is not text, a value outside its enum, files never written.
 function refusalOf(station: DefinitionRow<StationBody>, verdict: AgentVerdict, produced: Record<string, string>): string | undefined {
-  const unproduced = verdict.spoke === "marker" ? [] : missingFiles(station.body, produced);
+  const unproduced = verdict.spoke === "marker" || verdict.error ? [] : missingFiles(station.body, produced);
 
   return nonTextError(station.body, verdict.nonText) ?? enumValueRefusalOf(station.id, station.body, produced) ?? (unproduced.length > 0 ? silentFailure(unproduced) : undefined);
 }

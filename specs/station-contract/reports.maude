@@ -12,7 +12,7 @@ mod STATION-CONTRACT-REPORTS is
   vars STANDING LATER : VisitState .
   vars SOUP : Soup .
 
-  *** @stmt P1 @d25fa49f a report a worker or a person posts carries one of the outcomes the station of the visit lists
+  *** @stmt P1 @676c6747 a report a worker or a person posts carries failed or an outcome the station of the visit lists
   ceq holds("station-contract:P1", visit(CALL, STANDING) SOUP) = false
     if leftByReport(STANDING) /\ not stationTakes(stationOf(CALL), STANDING) /\ not has(deadlinePassed(CALL), SOUP) .
   eq holds("station-contract:P1", SOUP) = true [owise] .
@@ -23,22 +23,18 @@ mod STATION-CONTRACT-REPORTS is
   eq untroubled(differentReportRefused(CALL) SOUP) = false .
   eq untroubled(SOUP) = not anyReportRefused(SOUP) [owise] .
 
-  *** what POST /events does with a report: it writes one whose outcome the station lists, and refuses any other
+  *** what POST /events does with a report: it writes failed and any outcome the station lists, and refuses any other
   op reportPosted : Visit VisitState Soup -> Soup .
   eq reportPosted(CALL, STANDING, SOUP) = if stationTakes(stationOf(CALL), STANDING)
     then reported(CALL, STANDING, SOUP) else reportRefused(CALL, STANDING) SOUP fi .
 
-  *** @stmt P5 @13940f39 POST /events answers 400 to a report whose outcome the station does not list, failed included
+  *** @stmt P5 @0026b5c3 POST /events answers 400 to an outcome the station does not list, other than failed
   crl [contract-station-reports-unlisted-outcome] : { visit(CALL, VisitState.open) SOUP } =>
     { reportPosted(CALL, VisitState.unlisted, visit(CALL, VisitState.open) SOUP) }
     if untroubled(SOUP) .
   crl [contract-handler-throws-and-reports-failed] : { visit(CALL, VisitState.open) SOUP } =>
     { reportPosted(CALL, VisitState.failed, visit(CALL, VisitState.open) SOUP) }
-    if kindOf(stationOf(CALL)) == StationKind.service /\ not stationTakes(stationOf(CALL), VisitState.failed) /\
-      untroubled(SOUP) .
-  crl [contract-station-without-outcomes-reports-success] : { visit(CALL, VisitState.open) SOUP } =>
-    { reportPosted(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP) }
-    if not stationTakes(stationOf(CALL), VisitState.succeeded) /\ untroubled(SOUP) .
+    if stationOf(CALL) == Station.inspector /\ working(runOf(CALL), SOUP) /\ untroubled(SOUP) .
   ceq holds("station-contract:P5", reportRefused(CALL, STANDING) SOUP) = false
     if stationTakes(stationOf(CALL), STANDING) .
   eq holds("station-contract:P5", SOUP) = true [owise] .
@@ -88,7 +84,6 @@ mod STATION-CONTRACT-REPORTS is
 
   *** @stmt P7 @c16d9d25 the store's own reports are not checked: failed past the deadline, cancelled by a start by hand
   eq scenario("station-contract:P7") =
-    not stationTakes(Station.inspector, VisitState.failed) and
     reported(stationRun(Run.one, Station.inspector, 1), VisitState.failed,
       run(Run.one, Line.strict, RunState.open) visit(stationRun(Run.one, Station.inspector, 1), VisitState.open)) ==
     run(Run.one, Line.strict, settled(Outcome.failed))
@@ -101,16 +96,15 @@ mod STATION-CONTRACT-REPORTS is
     "A worker posts a report with an outcome its station does not list." .
   eq act('contract-handler-throws-and-reports-failed) =
     "The handler of a service throws, and it posts failed for a station that does not list failed." .
-  eq act('contract-station-without-outcomes-reports-success) =
-    "A worker posts a report of success for a station that does not list success." .
   eq act('contract-station-reports-cancelled) =
     "A worker posts a report of cancelled for a station that does not list it." .
   eq act('contract-listed-cancelled-is-taken) = "A worker posts a report of cancelled for a station that lists it." .
   eq act('contract-report-is-sent-again) = "The handler runs again on a later delivery and posts an equal report." .
   eq act('contract-different-report-arrives) = "A report arrives that differs from the one the visit holds." .
   eq claim("station-contract:P1") =
-    "a report a worker posts carries one of the outcomes the station of the visit lists." .
+    "a report a worker posts carries failed or an outcome the station of the visit lists." .
   eq claim("station-contract:P4") = "a visit stands one way, and a report that arrives again changes nothing." .
-  eq claim("station-contract:P5") = "no report is refused whose outcome the station of the visit lists." .
+  eq claim("station-contract:P5") =
+    "no report is refused that carries failed or an outcome the station of the visit lists." .
   eq claim("station-contract:P6") = "a visit that refused a different report holds a report already." .
 endm

@@ -1,0 +1,53 @@
+*** The local agents with one visit, small enough to replay against the real launcher: local.replay.test.ts.
+*** It states no rule. The rules are those of DISPATCH-LOCAL and of the parts it includes.
+*** Left out: a model with no local command, which the layer above the launcher refuses, and the walk past the visit.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/aborts.maude
+load ../../specs/dispatch/local.maude
+
+mod DISPATCH-LOCAL-REPLAY is
+  including DISPATCH-LOCAL .
+  including STORY .
+
+  *** an agent station of its own, so that no rule that reports on the stations of the sample line fires
+  op Line.replayed : -> Line [ctor] .
+  op Station.replayed : -> Station [ctor] .
+  eq kindOf(Station.replayed) = StationKind.agent .
+  eq entryOf(Line.replayed) = Station.replayed .
+
+  op replayedVisit : -> Visit .
+  eq replayedVisit = stationRun(Run.one, Station.replayed, 1) .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq start("local") = startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open)
+    visit(replayedVisit, VisitState.open) visitDispatch(replayedVisit, DispatchStanding.queued)
+    dispatchWorker(DispatchWorker.localAgents) .
+
+  *** a person has cancelled the run and the abort waits: these are starts of their own, because a cancel inside a walk
+  *** drops a dispatch that was failed back, which the model leaves on the queue
+  op cancelledRun : -> Soup .
+  eq cancelledRun = startArrived(SubjectKey.one) run(Run.one, Line.replayed, settled(Outcome.cancelled))
+    visit(replayedVisit, VisitState.open) visitAbort(replayedVisit) dispatchWorker(DispatchWorker.localAgents) .
+  eq start("cancelled while claimed") = cancelledRun visitDispatch(replayedVisit, DispatchStanding.claimed)
+    dispatchClaim(replayedVisit, DispatchWorker.localAgents) .
+  eq start("cancelled with its command running") = cancelledRun
+    visitDispatch(replayedVisit, DispatchStanding.acked) localCommand(replayedVisit, 1) .
+  eq start("cancelled after its dispatch was delivered again") = cancelledRun
+    visitDispatch(replayedVisit, DispatchStanding.acked) failedLaunches(replayedVisit, 1) localCommand(replayedVisit, 1) .
+  eq start("cancelled before its dispatch was delivered again") = cancelledRun
+    visitDispatch(replayedVisit, DispatchStanding.dropped) failedLaunches(replayedVisit, 1) localCommand(replayedVisit, 1) .
+endm

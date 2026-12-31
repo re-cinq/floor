@@ -1,10 +1,11 @@
 // Resolution at open (docs/assembly_run_storage.md, "Resolution at open"): station, agent definition and variant, needs from the bag, conversation, failure context, deadline.
 
 import type { BlobStorage } from "./blobs.js";
+import { failureNeeds, floorItems, withFailuresOptional } from "./failure-needs.js";
 import { collectNeeds, itemNeed, type CollectReaders } from "./fan-needs.js";
 import { forRepo } from "./repo-name.js";
 import type { DefinitionCatalog } from "./definitions.js";
-import { Refusal, VisitAlreadyOpen, enforce, previousErrorNeed, previousFailuresNeed, requireNode, visitIdsSincePersonActed } from "@re-cinq/floor-assembly-lines";
+import { Refusal, VisitAlreadyOpen, enforce, requireNode, visitIdsSincePersonActed } from "@re-cinq/floor-assembly-lines";
 import type { VisitHistory } from "./visit-history.js";
 import { buildWalkGraph } from "./walk-graph.js";
 import { mergeAgentSettings, resolveNeeds } from "./resolve.js";
@@ -87,10 +88,11 @@ export class OpenVisitResolver {
     const bag = await this.deps.bag(request.run.id);
     const visits = await this.deps.visits(request.run.id);
     const fanned = { ...itemNeed(request.line, node, request.branch, visits), ...(await collectNeeds({ line: request.line, node }, station.body, visits, this.collectReaders())) };
-    const { needs: resolvedNeeds, missing } = resolveNeeds(
-      station.body.needs,
+    const failures = station.body.kind === "agent" ? await this.failureContext(request.run.id, node.id) : {};
+    const { needs, items: givenItems, missing } = resolveNeeds(
+      withFailuresOptional(station.body.needs, node.bind),
       node.bind,
-      { ...bag, ...fanned },
+      { ...bag, ...fanned, ...floorItems(failures) },
       await this.producedSincePerson(request, station.body, visits),
     );
 
@@ -98,7 +100,7 @@ export class OpenVisitResolver {
       throw new Refusal(`node "${node.id}": missing required need(s) ${missing.join(", ")}`);
     }
 
-    return this.finishStationContext(request, station, resolvedNeeds);
+    return this.finishStationContext(request, station, { needs: { ...needs, ...failures }, items: givenItems });
   }
 
   private async producedSincePerson(request: OpenRequest, station: StationBody, visits: Visit[]): Promise<ReadonlySet<string> | undefined> {
@@ -112,13 +114,12 @@ export class OpenVisitResolver {
   private async finishStationContext(
     request: OpenRequest,
     station: ResolvedStation,
-    resolvedNeeds: Record<string, string>,
+    given: Required<Pick<Brief, "needs" | "items">>,
   ): Promise<OpenContext> {
     const { run, nodeId, iteration } = request;
     const settings = await this.resolveAgentSettings(station.body, run.repo);
     const fields = settingsFields(settings);
 
-    if (settings) await this.injectFailureContext(run.id, nodeId, resolvedNeeds);
     const resumedFrom = await this.resolveConversation(run, nodeId, station.body);
 
     return {
@@ -129,7 +130,7 @@ export class OpenVisitResolver {
       stationHash: station.hash,
       agentDefinitionHash: fields.hash,
       agentId: station.body.agentDefinition ?? null,
-      brief: { needs: resolvedNeeds, iteration },
+      brief: { ...given, iteration },
       agentSettings: fields.body,
       resumedFrom,
       deadline: deadlineFor(station.body.kind, settings, this.deps.now()),
@@ -187,13 +188,8 @@ export class OpenVisitResolver {
     return { hash: row.hash, body: merged };
   }
 
-  private async injectFailureContext(runId: string, nodeId: string, needs: Record<string, string>): Promise<void> {
-    const priorErrors = await this.deps.history.priorErrors(runId, nodeId);
-    const previousError = previousErrorNeed(priorErrors[0]);
-    const previousFailures = previousFailuresNeed(priorErrors);
-
-    if (previousError !== undefined) needs.previous_error = previousError;
-    if (previousFailures !== undefined) needs.previous_failures = previousFailures;
+  private async failureContext(runId: string, nodeId: string): Promise<Record<string, string>> {
+    return failureNeeds(await this.deps.history.priorErrors(runId, nodeId));
   }
 
   private async resolveConversation(run: Run, nodeId: string, station: StationBody): Promise<string | null> {

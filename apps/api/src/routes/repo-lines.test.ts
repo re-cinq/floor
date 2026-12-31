@@ -174,6 +174,24 @@ describe("a start for a repository with its own version of the line", () => {
   });
 });
 
+describe("POST /assembly-lines/one-step/start once one-step is archived", () => {
+  it.each([
+    { detail: 'no line named "one-step"', pin: "no lineHash", pinned: () => undefined },
+    { detail: 'line "one-step" is archived', pin: "the lineHash of its floor-wide version", pinned: ({ floorWide }: { floorWide: string }) => floorWide },
+    { detail: 'no line named "one-step"', pin: "the lineHash of the repository's own version", pinned: ({ own }: { own: string }) => own },
+  ])("answers 400 with $detail to a start with $pin", async ({ detail, pinned }) => {
+    await seedFloorWide();
+    const floorWide = await getJson<{ hash: string }>("/assembly-lines/one-step");
+    const own = await putRepoLine(WIDGETS);
+    await statusOf("DELETE", "/assembly-lines/one-step");
+    const lineHash = pinned({ floorWide: floorWide.hash, own: own.result.hash });
+
+    const refused = await injectJson<Problem>(server(), { method: "POST", url: "/assembly-lines/one-step/start", headers: authHeaders(), payload: { repo: WIDGETS, startItems: {}, lineHash } });
+
+    expect({ status: refused.statusCode, detail: refused.result.detail }).toEqual({ status: 400, detail });
+  });
+});
+
 describe("DELETE /assembly-lines/:id/repos/:repo", () => {
   it("archives the repository's version, so the next start for it runs the floor-wide one, and the run opened before keeps its scope", async () => {
     await seedFloorWide();

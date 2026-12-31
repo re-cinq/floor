@@ -37,7 +37,7 @@ export async function runLoop(harness: Harness): Promise<void> {
   while ((await loop.tick()) > 0);
 }
 
-export async function openVisitAt(harness: Harness, runId: string, nodeId: string): Promise<Visit | undefined> {
+export async function openVisitAt(harness: Pick<Harness, "runs">, runId: string, nodeId: string): Promise<Visit | undefined> {
   const visits = await harness.runs().visits(runId);
 
   return visits.find((visit) => visit.nodeId === nodeId && visit.report === null);
@@ -63,7 +63,7 @@ const standingOf = ({ report }: Visit) => (report === null ? "open" : STANDINGS[
 
 const producedDraft = ({ report }: Visit) => "draft" in (report?.produced ?? {});
 
-export async function walkFacts(harness: Harness, runId: string | undefined) {
+export async function walkFacts(harness: Pick<Harness, "runs">, runId: string | undefined) {
   const run = runId ? await harness.runs().get(runId) : null;
   const visits = runId ? await harness.runs().visits(runId) : [];
 

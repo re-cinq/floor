@@ -7,5 +7,6 @@ mod PLACEHOLDERS-FLOOR-NEEDS-RULES is
   vars STATION : Station .
   vars SOUP : Soup .
 
-  rl [placeholder-walk-opens-node] : { nodeDue(RUN, STATION) SOUP } => { visitOpens(RUN, STATION, SOUP) } .
+  crl [placeholder-walk-opens-node] : { nodeDue(RUN, STATION) SOUP } => { visitOpens(RUN, STATION, SOUP) }
+    if working(RUN, SOUP) .
 endm

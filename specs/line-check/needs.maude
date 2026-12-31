@@ -17,8 +17,9 @@ mod LINE-CHECK-NEEDS is
       "node \"X\" starts by its own event, so its need \"n\" must be seeded at start") .
 
   *** @stmt N4 @92de883d the check of needs reads a need under the name the bind of its node gives it
-  *** @stmt N5 @0535e1b9 the check skips an optional need, a need with collect and the three names the floor fills
+  *** @stmt N5 @248795a4 the check skips an optional need, a need with collect and the two names of a failure
   *** @stmt N6 @ce6b0c3a the check of needs skips every node whose station is pinned as name@hash
+  *** @stmt N9 @a7e0050b a required item is filled only at a body that nothing but its source's success leads to
   op lineNeedsSkippedSaid : -> Sayings .
   eq lineNeedsSkippedSaid =
     answers("line-check:N4", "POST /assembly-lines", "name the check of needs reads a need under", "the bound name") ;;
@@ -26,7 +27,10 @@ mod LINE-CHECK-NEEDS is
     answers("line-check:N5", "POST /assembly-lines", "check of a need with collect", "skipped") ;;
     answers("line-check:N5", "POST /assembly-lines", "check of a need named previous_error", "skipped") ;;
     answers("line-check:N5", "POST /assembly-lines", "check of a need named previous_failures", "skipped") ;;
-    answers("line-check:N5", "POST /assembly-lines", "check of a need named item", "skipped") ;;
+    answers("line-check:N9", "POST /assembly-lines", "check of a need named item where only its fan-out leads",
+      "skipped") ;;
+    answers("line-check:N9", "POST /assembly-lines", "says when a need named item can be opened with no branch",
+      "node \"X\" needs \"item\", which only a branch of a fan-out is given") ;;
     answers("line-check:N6", "POST /assembly-lines", "check of the needs of a pinned station", "skipped") .
 
   *** @stmt N7 @40fbf64b the check counts a station as producing every item it declares, whatever outcome it reports
