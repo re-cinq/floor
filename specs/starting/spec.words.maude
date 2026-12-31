@@ -1,0 +1,71 @@
+*** The phrases a finding about the starting spec is told in.
+*** @spec starting spec.md
+mod STARTING-WORDS is
+  including STARTING .
+
+  vars RUN OTHER : Run .
+  vars LINE : Line .
+  vars DOOR : StartDoor .
+  vars ASK : StartAsk .
+  vars ENTRY : StartEntry .
+  vars FAULT : StartFault .
+  vars MISSING MISKIND COUNT : Nat .
+
+  eq called(Line.watcher) = "the watcher line" .
+  eq called(FloorRepo.app) = "the app repo" .
+  eq called(LineVersion.earlier) = "an earlier version" .
+
+  op startDoorName : StartDoor -> String .
+  eq startDoorName(StartDoor.api) = "the route" .
+  eq startDoorName(StartDoor.event) = "an event" .
+
+  op startAskName : StartAsk -> String .
+  eq startAskName(StartAsk.plain) = "with the declared arguments and no repo" .
+  eq startAskName(StartAsk.repoNamed) = "that names a repo" .
+  eq startAskName(StartAsk.gitArgument) = "on a line with a git argument, with its repo" .
+  eq startAskName(StartAsk.gitArgumentNoRepo) = "on a line with a git argument, with no repo" .
+  eq startAskName(StartAsk.extraItem) = "with an item the line does not declare" .
+  eq startAskName(StartAsk.pinned) = "that names a lineHash of an earlier version" .
+  eq startAskName(StartAsk.strangeHash) = "whose lineHash is no version of the line" .
+  eq startAskName(argsOff(MISSING, MISKIND)) = "with " + string(MISSING, 10) + " declared arguments missing and " +
+    string(MISKIND, 10) + " of another kind" .
+  eq startAskName(atEntry(StartEntry.ownEntry)) = "that names the line's own entry" .
+  eq startAskName(atEntry(StartEntry.second)) = "that names the second station as its entry" .
+  eq startAskName(atEntry(StartEntry.exit)) = "that names the exit as its entry" .
+  eq startAskName(atEntry(StartEntry.failNode)) = "that names the fail node as its entry" .
+  eq startAskName(atEntry(ENTRY)) = "that names an entry the line does not have" [owise] .
+
+  op startFaultName : StartFault -> String .
+  eq startFaultName(StartFault.noRepo) = "it names no repo" .
+  eq startFaultName(StartFault.badEntry) = "its entry does not exist or ends a run" .
+  eq startFaultName(StartFault.notAVersion) = "its lineHash is not a version of the line" .
+  eq startFaultName(argsNamed(COUNT)) = "of " + string(COUNT, 10) + " arguments it names" .
+  eq startFaultName(FAULT) = "of nothing" [owise] .
+
+  eq say(startAsked(DOOR, ASK)) = "A start " + startAskName(ASK) + " comes through " + startDoorName(DOOR) + "." .
+  eq say(startsOnSettling(LINE)) = "The settling of a run is a start event of " + called(LINE) + "." .
+  eq say(startBegan(RUN, DOOR, ASK)) = "The start " + startAskName(ASK) + " began " + called(RUN) + "." .
+  eq say(startJoined(DOOR, ASK)) = "The start " + startAskName(ASK) + " was given the open run." .
+  eq say(startRefused(DOOR, ASK, FAULT)) =
+    "The start " + startAskName(ASK) + " is refused because " + startFaultName(FAULT) + "." .
+  eq say(startItemKept(RUN)) = "The bag of " + called(RUN) + " keeps the item the line does not declare." .
+  eq say(settlingHeard(RUN, LINE)) = "" .
+  eq say(startedOnSettling(OTHER, RUN)) = "The settling of " + called(RUN) + " started " + called(OTHER) + "." .
+  eq act('starting-start-begins-run) = "The start passes the check and begins a run." .
+  eq act('starting-start-joins-open-run) = "The start passes the check and returns the open run on its subject." .
+  eq act('starting-start-is-refused) = "The check refuses the start." .
+  eq act('starting-line-starts-on-settling) = "A line that declares the settling of a run starts on it." .
+  eq claim("starting:R3") = "a start with no repo on a line with a git argument never begins or joins a run." .
+  eq claim("starting:A2") = "a refusal for arguments names every argument that is missing or of another kind." .
+  eq claim("starting:P2") = "a start whose lineHash is no version of the line never begins or joins a run." .
+  eq claim("starting:D3") = "a run an event started executes the latest version of its line." .
+  eq claim("starting:R1") = "a run started with a repo, named or through a git argument, has a repo." .
+  eq claim("starting:R2") = "a run started with no repo on a line with no git argument has no repo." .
+  eq claim("starting:I1") = "no run was started by the settling of a run of its own line." .
+  eq claim("starting:E1") = "a run begun at a named entry has no visit at the line's own entry." .
+  eq claim("starting:E2") = "a start whose entry does not exist or ends a run never begins or joins a run." .
+  eq claim("starting:E3") = "a start that names the line's own entry is never refused." .
+  eq claim("starting:A1") = "a start with a wrong argument writes nothing and joins nothing." .
+  eq claim("starting:A3") = "a start with an undeclared item is not refused, and the bag keeps the item." .
+  eq claim("starting:P1") = "a run executes the version its start named, or the latest when it named none." .
+endm

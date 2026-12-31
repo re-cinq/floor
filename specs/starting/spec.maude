@@ -1,0 +1,186 @@
+*** How a start is asked through a door, checked and begun: the repo, the entry, the arguments, the version.
+*** @spec starting spec.md
+mod STARTING is
+  including RUNS .
+  including FLOOR-STARTING .
+
+  sorts StartDoor StartAsk StartEntry StartFault .
+
+  *** the two doors a start comes through
+  ops StartDoor.api StartDoor.event : -> StartDoor [ctor] .
+  *** what a start asks for, one thing at a time: nothing more than the declared arguments; a repo for a line
+  *** with no git argument; a line with a git argument, with its repo and without; an item the line does not
+  *** declare; a version by its hash; a hash that is no version of the line
+  ops StartAsk.plain StartAsk.repoNamed StartAsk.gitArgument StartAsk.gitArgumentNoRepo : -> StartAsk [ctor] .
+  ops StartAsk.extraItem StartAsk.pinned StartAsk.strangeHash : -> StartAsk [ctor] .
+  *** a start with that many declared arguments missing and that many held as another kind
+  op argsOff : Nat Nat -> StartAsk [ctor] .
+  *** a start that names an entry: the line's own, the second station, the exit, the fail node, no node at all
+  op atEntry : StartEntry -> StartAsk [ctor] .
+  ops StartEntry.ownEntry StartEntry.second StartEntry.exit StartEntry.failNode StartEntry.unknown :
+    -> StartEntry [ctor] .
+  *** why a start is refused; a refusal for arguments says how many it names
+  ops StartFault.nothing StartFault.noRepo StartFault.badEntry StartFault.notAVersion : -> StartFault [ctor] .
+  op argsNamed : Nat -> StartFault [ctor] .
+
+  *** a line that declares the settling of a run as its start event, a repo, and a version before the latest
+  op Line.watcher : -> Line [ctor] .
+  op FloorRepo.app : -> FloorRepo [ctor] .
+  op LineVersion.earlier : -> LineVersion [ctor] .
+
+  *** a start that came through a door and waits to be checked
+  op startAsked : StartDoor StartAsk -> Fact [ctor] .
+  *** a line that declares internal.run.settled as a start event
+  op startsOnSettling : Line -> Fact [ctor] .
+  *** bookkeeping: what became of a start, the undeclared item a run's bag keeps, the settling a line has
+  *** reacted to, and the run whose settling started a run
+  op startBegan : Run StartDoor StartAsk -> Fact [ctor] .
+  op startJoined : StartDoor StartAsk -> Fact [ctor] .
+  op startRefused : StartDoor StartAsk StartFault -> Fact [ctor] .
+  op startItemKept : Run -> Fact [ctor] .
+  op settlingHeard : Run Line -> Fact [ctor] .
+  op startedOnSettling : Run Run -> Fact [ctor] .
+
+  vars RUN OTHER : Run .
+  vars LINE ANOTHER : Line .
+  vars STATE LATER : RunState .
+  vars OUTCOME : Outcome .
+  vars ROUND MISSING MISKIND : Nat .
+  vars STANDING : VisitState .
+  vars DOOR : StartDoor .
+  vars ASK : StartAsk .
+  vars FAULT : StartFault .
+  vars REPO : FloorRepo .
+  vars VERSION : LineVersion .
+  vars SOUP : Soup .
+
+  *** what the check finds wrong with a start
+  op startFault : StartAsk -> StartFault .
+  eq startFault(StartAsk.gitArgumentNoRepo) = StartFault.noRepo .
+  eq startFault(argsOff(MISSING, MISKIND)) = argsNamed(MISSING + MISKIND) .
+  eq startFault(atEntry(StartEntry.exit)) = StartFault.badEntry .
+  eq startFault(atEntry(StartEntry.failNode)) = StartFault.badEntry .
+  eq startFault(atEntry(StartEntry.unknown)) = StartFault.badEntry .
+  eq startFault(StartAsk.strangeHash) = StartFault.notAVersion .
+  eq startFault(ASK) = StartFault.nothing [owise] .
+
+  *** the start names a repo, itself or through the line's git argument
+  op namesRepo : StartAsk -> Bool .
+  eq namesRepo(StartAsk.repoNamed) = true .
+  eq namesRepo(StartAsk.gitArgument) = true .
+  eq namesRepo(ASK) = false [owise] .
+
+  *** the version a start through that door runs
+  op versionFor : StartDoor StartAsk -> LineVersion .
+  eq versionFor(StartDoor.api, StartAsk.pinned) = LineVersion.earlier .
+  eq versionFor(DOOR, ASK) = LineVersion.latest [owise] .
+
+  *** the station a start begins at
+  op entryStation : StartAsk -> Station .
+  eq entryStation(atEntry(StartEntry.second)) = Station.second .
+  eq entryStation(ASK) = Station.first [owise] .
+
+  *** what the bag of the run keeps of a start beyond the declared arguments
+  op keptItems : Run StartAsk -> Soup .
+  eq keptItems(RUN, StartAsk.extraItem) = startItemKept(RUN) .
+  eq keptItems(RUN, ASK) = none [owise] .
+
+  *** the start went on past the check: it began a run or joined one
+  op startWentOn : StartAsk Soup -> Bool .
+  eq startWentOn(ASK, startBegan(RUN, DOOR, ASK) SOUP) = true .
+  eq startWentOn(ASK, startJoined(DOOR, ASK) SOUP) = true .
+  eq startWentOn(ASK, SOUP) = false [owise] .
+
+  *** @stmt D1 @e5750d12 a run is started through the route or by a declared event, and both doors call the same start
+  crl [starting-start-begins-run] : { startAsked(DOOR, ASK) idleRun(RUN) SOUP } =>
+    { run(RUN, Line.sample, RunState.open) runAbout(RUN, SubjectKey.one)
+      visit(stationRun(RUN, entryStation(ASK), 1), VisitState.open) runRepo(RUN, repoFor(ASK))
+      runVersion(RUN, versionFor(DOOR, ASK)) startBegan(RUN, DOOR, ASK) keptItems(RUN, ASK) SOUP }
+    if startFault(ASK) == StartFault.nothing /\ not openOn(SubjectKey.one, SOUP) .
+  crl [starting-start-joins-open-run] : { startAsked(DOOR, ASK) SOUP } => { startJoined(DOOR, ASK) SOUP }
+    if startFault(ASK) == StartFault.nothing /\ openOn(SubjectKey.one, SOUP) .
+
+  op repoFor : StartAsk -> FloorRepo .
+  eq repoFor(ASK) = if namesRepo(ASK) then FloorRepo.app else FloorRepo.none fi .
+
+  *** @stmt D2 @cefe9e1f the start route answers 201 when it begins a run, 200 with joined true when it returns one
+  *** @stmt R3 @253e87a3 a line with a git argument is refused a start without a repo, through either door, with 400
+  *** @stmt A2 @e7dbab38 a start with arguments missing or of another kind gets one refusal naming each, with 400
+  *** @stmt P2 @14324d93 a lineHash that is not a version of the line refuses the start, with 400
+  op startingSaid : Soup -> Sayings .
+  eq startingSaid(SOUP) =
+    (if openOn(SubjectKey.one, SOUP)
+     then answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that passes the check", "200")
+       ;; answers("starting:D2", "POST /assembly-lines/{id}/start", "joined", "true")
+     else answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that passes the check", "201")
+     fi) ;;
+    answers("starting:R3", "POST /assembly-lines/{id}/start",
+      "status when the line has a git argument and no repo is named", "400") ;;
+    answers("starting:A2", "POST /assembly-lines/{id}/start",
+      "status when a declared argument is missing or of another kind", "400") ;;
+    answers("starting:P2", "POST /assembly-lines/{id}/start",
+      "status when the lineHash is not a version of the line", "400") .
+  eq holds("starting:R3", SOUP) = not startWentOn(StartAsk.gitArgumentNoRepo, SOUP) .
+  ceq holds("starting:A2", startRefused(DOOR, argsOff(MISSING, MISKIND), FAULT) SOUP) = false
+    if FAULT =/= argsNamed(MISSING + MISKIND) .
+  eq holds("starting:A2", SOUP) = true [owise] .
+  eq holds("starting:P2", SOUP) = not startWentOn(StartAsk.strangeHash, SOUP) .
+
+  *** @stmt D3 @8b4f75ab an event starts only the latest version of a line
+  ceq holds("starting:D3", startBegan(RUN, StartDoor.event, ASK) runVersion(RUN, VERSION) SOUP) = false
+    if VERSION =/= LineVersion.latest .
+  eq holds("starting:D3", SOUP) = true [owise] .
+
+  *** @stmt R1 @1c93257b a run has a repo when its line has a git argument or whoever starts it names one
+  ceq holds("starting:R1", startBegan(RUN, DOOR, ASK) runRepo(RUN, FloorRepo.none) SOUP) = false if namesRepo(ASK) .
+  eq holds("starting:R1", SOUP) = true [owise] .
+
+  *** @stmt R2 @46e8ee0f a start naming no repo on a line with no git argument begins a run with no repo
+  ceq holds("starting:R2", startBegan(RUN, DOOR, ASK) runRepo(RUN, REPO) SOUP) = false
+    if not namesRepo(ASK) /\ REPO =/= FloorRepo.none .
+  eq holds("starting:R2", SOUP) = true [owise] .
+
+  *** @stmt I1 @a5ce4060 a line never starts on an internal event of its own runs
+  eq holds("starting:I1", startedOnSettling(OTHER, RUN) run(RUN, LINE, STATE) run(OTHER, LINE, LATER) SOUP) = false .
+  eq holds("starting:I1", SOUP) = true [owise] .
+
+  *** @stmt I2 @6de1a91f a line starts on an internal event of another line's run, so two lines start each other
+  crl [starting-line-starts-on-settling] :
+    { run(RUN, LINE, settled(OUTCOME)) startsOnSettling(ANOTHER) idleRun(OTHER) SOUP } =>
+    { run(RUN, LINE, settled(OUTCOME)) startsOnSettling(ANOTHER) settlingHeard(RUN, ANOTHER)
+      run(OTHER, ANOTHER, RunState.open) visit(stationRun(OTHER, Station.first, 1), VisitState.open)
+      startedOnSettling(OTHER, RUN) SOUP }
+    if LINE =/= ANOTHER /\ not has(settlingHeard(RUN, ANOTHER), SOUP) .
+
+  *** @stmt E1 @d7f28b79 a start may name an entry other than the line's own, and the run begins at that node
+  eq holds("starting:E1", startBegan(RUN, DOOR, atEntry(StartEntry.second))
+      visit(stationRun(RUN, Station.first, ROUND), STANDING) SOUP) = false .
+  eq holds("starting:E1", SOUP) = true [owise] .
+
+  *** @stmt E2 @966b7e27 a start is refused when its entry does not exist or is a node that ends a run
+  eq holds("starting:E2", SOUP) = not (startWentOn(atEntry(StartEntry.exit), SOUP) or
+    startWentOn(atEntry(StartEntry.failNode), SOUP) or startWentOn(atEntry(StartEntry.unknown), SOUP)) .
+
+  *** @stmt E3 @7d01f414 a start that names the line's own entry is always allowed
+  eq holds("starting:E3", startRefused(DOOR, atEntry(StartEntry.ownEntry), FAULT) SOUP) = false .
+  eq holds("starting:E3", SOUP) = true [owise] .
+
+  *** @stmt A1 @5a4f5d2c a start is checked before anything is written and before the join, whichever the door
+  crl [starting-start-is-refused] : { startAsked(DOOR, ASK) SOUP } =>
+    { startRefused(DOOR, ASK, startFault(ASK)) SOUP } if startFault(ASK) =/= StartFault.nothing .
+  eq holds("starting:A1", startBegan(RUN, DOOR, argsOff(MISSING, MISKIND)) SOUP) = false .
+  eq holds("starting:A1", startJoined(DOOR, argsOff(MISSING, MISKIND)) SOUP) = false .
+  eq holds("starting:A1", SOUP) = true [owise] .
+
+  *** @stmt A3 @d05504fd a start item the line does not declare is allowed and kept in the run's bag
+  eq holds("starting:A3", startRefused(DOOR, StartAsk.extraItem, FAULT) SOUP) = false .
+  eq holds("starting:A3", startBegan(RUN, DOOR, StartAsk.extraItem) SOUP) = has(startItemKept(RUN), SOUP) [owise] .
+  eq holds("starting:A3", SOUP) = true [owise] .
+
+  *** @stmt P1 @acae169f a start that names a lineHash runs that version, and one that names none runs the latest
+  eq holds("starting:P1", startBegan(RUN, StartDoor.api, StartAsk.pinned) runVersion(RUN, LineVersion.latest) SOUP) =
+    false .
+  ceq holds("starting:P1", startBegan(RUN, DOOR, ASK) runVersion(RUN, LineVersion.earlier) SOUP) = false
+    if ASK =/= StartAsk.pinned .
+  eq holds("starting:P1", SOUP) = true [owise] .
+endm

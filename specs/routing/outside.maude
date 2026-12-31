@@ -1,0 +1,86 @@
+*** Routing, what comes from outside: a start by hand, a stray start of the walk's kind, an event for a person.
+*** @spec routing spec.md#Starts,Answering
+mod ROUTING-OUTSIDE is
+  including ROUTING-EVENTS .
+
+  *** the visit a start by hand opened, as the store records it, and that its start event came a second time
+  op routingHandStarted : Visit -> Fact [ctor] .
+  op routingHandRedelivered : Visit -> Fact [ctor] .
+  *** a start naming that visit was refused as VisitAlreadyOpen and its event dead-lettered
+  op routingVisitAlreadyOpen : Visit -> Fact [ctor] .
+  *** a start that names an iteration was refused on the finished run
+  op routingRefusedOnFinished : Run -> Fact [ctor] .
+  *** an event on a subject no open run holds was acked; an event naming a run id no run has was dead-lettered
+  op routingUnfoundAcked : SubjectKey -> Fact [ctor] .
+  op routingUnknownRunDeadLettered : Run -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars KEY : SubjectKey .
+  vars OUTCOME : Outcome .
+  vars STATION OTHER : Station .
+  vars ROUND NEXT : Nat .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  *** @stmt H1 @4d1e665f a start by hand on an open run closes its open human visits as cancelled, then opens the node
+  rl [routing-hand-start-closes-human-visit] :
+    { run(RUN, LINE, RunState.open) visit(stationRun(RUN, Station.author, ROUND), VisitState.open) SOUP } =>
+    { run(RUN, LINE, RunState.open) visit(stationRun(RUN, Station.author, ROUND), VisitState.cancelled)
+      routingHandStarted(stationRun(RUN, Station.second, nextRound(RUN, Station.second, SOUP)))
+      visit(stationRun(RUN, Station.second, nextRound(RUN, Station.second, SOUP)), VisitState.open) SOUP } .
+  ceq holds("routing:H1", routingHandStarted(stationRun(RUN, STATION, ROUND))
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open)
+      visit(stationRun(RUN, OTHER, NEXT), VisitState.open) SOUP) = false
+    if routingHuman(OTHER) .
+  eq holds("routing:H1", SOUP) = true [owise] .
+
+  *** @stmt H2 @0aeb4c33 a redelivered start by hand finds the visit it opened and opens nothing
+  crl [routing-hand-start-redelivered] : { routingHandStarted(CALL) SOUP } =>
+    { routingHandStarted(CALL) routingHandRedelivered(CALL) SOUP }
+    if not has(routingHandRedelivered(CALL), SOUP) .
+
+  *** @stmt H3 @7c336e3c a start naming an iteration, for a node with another one open, is refused and dead-lettered
+  *** @stmt H4 @8b9a1b18 the refusal does not fail the run, which keeps its open visit
+  rl [routing-stray-start-refused] : { routingExtraLeft run(RUN, LINE, RunState.open)
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
+    { routingVisitAlreadyOpen(stationRun(RUN, STATION, s ROUND)) run(RUN, LINE, RunState.open)
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } .
+
+  *** @stmt H5 @3017ffe7 a start that names an iteration is refused on a finished run
+  rl [routing-walk-start-refused-on-finished-run] : { routingExtraLeft run(RUN, LINE, settled(OUTCOME)) SOUP } =>
+    { routingRefusedOnFinished(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } .
+
+  *** @stmt A1 @e2e55113 an event a human node declares writes the declared outcome as the report on its open visit
+  *** @stmt A2 @1bd68201 an event names its run by id, or by a subject and repo that find the open run holding it
+  rl [routing-event-answers-for-person] : { runAbout(RUN, KEY) run(RUN, LINE, RunState.open)
+      visit(stationRun(RUN, Station.author, ROUND), VisitState.open) SOUP } =>
+    { runAbout(RUN, KEY) run(RUN, LINE, RunState.open)
+      visit(stationRun(RUN, Station.author, ROUND), VisitState.succeeded)
+      visit(stationRun(RUN, Station.second, nextRound(RUN, Station.second, SOUP)), VisitState.open) SOUP } .
+
+  *** @stmt A3 @bb842d54 an event whose subject finds no open run is acked and changes nothing
+  crl [routing-event-finds-no-open-run] : { routingExtraLeft SOUP } =>
+    { routingUnfoundAcked(SubjectKey.one) SOUP }
+    if not openOn(SubjectKey.one, SOUP) .
+
+  *** @stmt A4 @bd815b54 an event whose run id finds no run is dead-lettered
+  rl [routing-event-names-unknown-run] : { routingExtraLeft idleRun(RUN) SOUP } =>
+    { routingUnknownRunDeadLettered(RUN) idleRun(RUN) SOUP } .
+
+  eq say(routingHandStarted(CALL)) = "The store records the visit a start by hand opened." .
+  eq say(routingHandRedelivered(CALL)) = "The start by hand was delivered again and opened nothing." .
+  eq say(routingVisitAlreadyOpen(CALL)) = "A start is refused as VisitAlreadyOpen and its event is dead-lettered." .
+  eq say(routingRefusedOnFinished(RUN)) =
+    "A start that names an iteration is refused on the finished " + called(RUN) + "." .
+  eq say(routingUnfoundAcked(KEY)) = "An event on " + called(KEY) + ", which no open run holds, is acked." .
+  eq say(routingUnknownRunDeadLettered(RUN)) = "An event that names a run id no run has is dead-lettered." .
+  eq act('routing-hand-start-closes-human-visit) = "A person starts the second station by hand while the run waits." .
+  eq act('routing-hand-start-redelivered) = "The start by hand is delivered a second time." .
+  eq act('routing-stray-start-refused) = "A start naming another iteration arrives for a node whose visit is open." .
+  eq act('routing-walk-start-refused-on-finished-run) = "A start naming an iteration arrives for a finished run." .
+  eq act('routing-event-answers-for-person) = "The event the human node declares arrives and answers for the person." .
+  eq act('routing-event-finds-no-open-run) = "An event arrives on a subject that no open run holds." .
+  eq act('routing-event-names-unknown-run) = "An event arrives that names a run id no run has." .
+  eq claim("routing:H1") = "no human visit of a run is open beside a visit a start by hand opened." .
+endm

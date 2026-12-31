@@ -4,7 +4,7 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 
 ## Starting
 
-- A start begins a run of the line and opens a visit at the line's entry, when no open run holds the subject of the start.
+- A start begins a run of the line and opens a visit at the line's entry, or at the node the start names, when no open run holds the subject of the start.
 - When an open run already holds the subject, a start returns that run and begins no other.
 - At most one open run holds a subject.
 

@@ -1,0 +1,23 @@
+*** What the check of the events spec runs: the kernel, the shared words, the runs spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load queue.maude
+load queue.words.maude
+load retention.maude
+load spec.maude
+
+mod EVENTS-CHECK is
+  including EVENTS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "events" .
+  eq start("queue") = loopInstance(LoopInstance.one) loopInstance(LoopInstance.two)
+    outsidePostsLeft(2) deadRetryLeft .
+  eq start("stray") = loopInstance(LoopInstance.one) queuedEvent(QueuedEvent.stray, eventWaiting(0)) .
+  eq start("retention") = idleRun(Run.one) reopenLeft(Run.one)
+    queuedEvent(QueuedEvent.outside, EventStanding.acked) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; eventsSaid(SOUP) .
+endm

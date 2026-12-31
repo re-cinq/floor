@@ -1,0 +1,6 @@
+*** The costs spec as a whole: collecting, missing cost, the costs route and the run journal.
+*** @spec costs spec.md
+mod COSTS is
+  including COSTS-COLLECTING .
+  including COSTS-JOURNAL .
+endm

@@ -1,0 +1,7 @@
+*** The whole events spec: the queue with its loop, and the retention of a run's events.
+*** @spec events spec.md
+mod EVENTS is
+  including EVENTS-QUEUE .
+  including EVENTS-QUEUE-WORDS .
+  including EVENTS-RETENTION .
+endm

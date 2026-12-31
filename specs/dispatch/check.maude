@@ -1,0 +1,30 @@
+*** What the check of the dispatch spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load queue.maude
+load claiming.maude
+load outcome.maude
+load spec.maude
+
+mod DISPATCH-CHECK is
+  including DISPATCH .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "dispatch" .
+  eq launchAttemptLimit = 2 .
+  *** the whole walk with one cluster agent, on a station that requires a result
+  eq start("strict") = idleRun(Run.one) resultRequired(Station.first) dispatchWorker(DispatchWorker.clusterAgent) .
+  *** two cluster agents and the agent station's second visit
+  eq start("agents") = run(Run.one, Line.sample, RunState.open)
+    visit(stationRun(Run.one, Station.first, 2), VisitState.open)
+    dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.otherClusterAgent) .
+  *** the service and its station's visit, a start by hand still to come, and a human station's visit
+  eq start("service") = run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.open) reopenLeft(Run.one)
+    run(Run.two, Line.desk, RunState.open) visit(stationRun(Run.two, Station.desk, 1), VisitState.open)
+    dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.service) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; dispatchSaid(SOUP) .
+endm

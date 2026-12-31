@@ -1,0 +1,57 @@
+*** The phrases a finding about the event queue is told in.
+*** @spec events spec.md#Posting,The+visit,The+loop
+mod EVENTS-QUEUE-WORDS is
+  including EVENTS-QUEUE .
+
+  vars KEY : QueuedEvent .
+  vars STANDING : EventStanding .
+  vars INSTANCE : LoopInstance .
+  vars COUNT : Nat .
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND : Nat .
+
+  op eventCalled : QueuedEvent -> String .
+  eq eventCalled(QueuedEvent.outside) = "The outside event" .
+  eq eventCalled(QueuedEvent.stray) = "The event nobody takes" .
+  eq eventCalled(causedByVisit(stationRun(RUN, STATION, ROUND))) = "The event that visit " + string(ROUND, 10) +
+    " of " + called(STATION) + " by " + called(RUN) + " caused" .
+  eq eventCalled(runSettledEvent(RUN)) = "The internal.run.settled of " + called(RUN) .
+  op instanceCalled : LoopInstance -> String .
+  eq instanceCalled(LoopInstance.one) = "instance one" .
+  eq instanceCalled(LoopInstance.two) = "instance two" .
+
+  op standingDescribed : EventStanding -> String .
+  eq standingDescribed(eventWaiting(COUNT)) = "waits in the queue after " + string(COUNT, 10) + " attempts" .
+  eq standingDescribed(eventClaimed(COUNT)) = "is claimed by the loop" .
+  eq standingDescribed(eventClaimStale(COUNT)) = "has a claim more than 5 minutes old" .
+  eq standingDescribed(EventStanding.acked) = "is acked" .
+  eq standingDescribed(EventStanding.dead) = "is dead" .
+  eq standingDescribed(EventStanding.deleted) = "is deleted" .
+
+  eq say(queuedEvent(KEY, STANDING)) = eventCalled(KEY) + " " + standingDescribed(STANDING) + "." .
+  eq say(loopInstance(INSTANCE)) = "" .
+  eq say(leaseHeld(INSTANCE)) = "The lease is held by " + instanceCalled(INSTANCE) + "." .
+  eq say(outsidePostsLeft(COUNT)) = "" .
+  eq say(deadRetryLeft) = "" .
+  eq say(storeRefused(KEY)) = "The store refused it." .
+  eq say(unhandledCounted(KEY)) = "It is counted as taken by nobody." .
+  eq act('events-outside-event-is-posted) = "The outside event is posted with its dedupe key." .
+  eq act('events-store-posts-run-settled) = "The store posts internal.run.settled for the settled run." .
+  eq act('events-report-enqueues-follow-up) = "The report of a visit enqueues an event." .
+  eq act('events-instance-takes-lease) = "An instance takes the lease." .
+  eq act('events-lease-is-lost) = "The instance loses the lease with its connection." .
+  eq act('events-loop-claims-event) = "The loop claims the event." .
+  eq act('events-loop-acks-handled-event) = "The handler succeeds, and the loop acks the event." .
+  eq act('events-handling-fails) = "The handling fails, and the attempt is counted." .
+  eq act('events-store-refuses-event) = "The store refuses what the event asks for." .
+  eq act('events-person-retries-dead-event) = "A person retries the dead event." .
+  eq act('events-loop-crashes-on-claim) = "The loop crashes while it holds the claim, and 5 minutes pass." .
+  eq act('events-loop-reclaims-stale-claim) = "The loop claims the event again." .
+  eq act('events-loop-acks-unhandled-event) = "No handler and no line takes the event, and the loop acks it." .
+  eq claim("events:P1") = "one dedupe key is one event in the queue." .
+  eq claim("events:V1") = "an event a report enqueued names a visit that has a report." .
+  eq claim("events:L1") = "at most one instance holds the lease." .
+  eq claim("events:L3") = "no event is still tried after 8 attempts." .
+  eq claim("events:L4") = "an event the store refused is dead and is not tried again." .
+endm

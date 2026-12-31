@@ -1,0 +1,121 @@
+*** How the floor collects the cost of a visit, what a missing cost raises and what the costs route answers.
+*** @spec costs spec.md#Collecting,Missing+cost,What+the+costs
+mod COSTS-COLLECTING is
+  including RUNS .
+
+  *** the records the worlds append to a visit: an llm_call that states a cost, and the sink's session note
+  sort RecordKind .
+  ops RecordKind.llmCall RecordKind.session : -> RecordKind [ctor] .
+  op visitRecord : Visit RecordKind -> Fact [ctor] .
+  *** internal.cost.missing raised for a visit, which names its node, and how the visit stood when it was raised
+  op costMissing : Visit VisitState -> Fact [ctor] .
+  *** a cost of a run kept in a place of its own: no rule here writes one
+  op storedRunCost : Run Nat -> Fact [ctor] .
+  *** bookkeeping: a model call the visit may still make, a replay of the visit's report that may still come
+  op costCallLeft : Visit -> Fact [ctor] .
+  op costReplayLeft : Visit -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars ROUND COUNT : Nat .
+  vars VISIT : Visit .
+  vars STANDING LATER : VisitState .
+  vars SOUP : Soup .
+
+  *** the visit ended with a report: every station of the worlds is an agent
+  op costReportWritten : VisitState -> Bool .
+  eq costReportWritten(VisitState.succeeded) = true .
+  eq costReportWritten(VisitState.failed) = true .
+  eq costReportWritten(STANDING) = false [owise] .
+
+  op costStated : Visit Soup -> Bool .
+  eq costStated(VISIT, SOUP) = has(visitRecord(VISIT, RecordKind.llmCall), SOUP) .
+
+  op costRaised : Visit Soup -> Bool .
+  eq costRaised(VISIT, costMissing(VISIT, STANDING) SOUP) = true .
+  eq costRaised(VISIT, SOUP) = false [owise] .
+
+  *** the cost a query reads, one unit for every llm_call record: of a visit, and of a run over its visits
+  op costOfVisit : Visit Soup -> Nat .
+  eq costOfVisit(VISIT, visitRecord(VISIT, RecordKind.llmCall) SOUP) = s costOfVisit(VISIT, SOUP) .
+  eq costOfVisit(VISIT, SOUP) = 0 [owise] .
+  op costOfRun : Run Soup -> Nat .
+  eq costOfRun(RUN, visitRecord(stationRun(RUN, STATION, ROUND), RecordKind.llmCall) SOUP) = s costOfRun(RUN, SOUP) .
+  eq costOfRun(RUN, SOUP) = 0 [owise] .
+
+  *** the visits with missing cost that GET /costs counts, and the internal.cost.missing events raised
+  op costMissingCount : Soup -> Nat .
+  ceq costMissingCount(visit(VISIT, STANDING) SOUP) = s costMissingCount(SOUP)
+    if costReportWritten(STANDING) /\ not costStated(VISIT, SOUP) .
+  eq costMissingCount(SOUP) = 0 [owise] .
+  op costRaisedCount : Soup -> Nat .
+  eq costRaisedCount(costMissing(VISIT, STANDING) SOUP) = s costRaisedCount(SOUP) .
+  eq costRaisedCount(SOUP) = 0 [owise] .
+
+  *** two visits of run one and one of run two, each with one model call
+  op costSample : -> Soup .
+  eq costSample = visitRecord(stationRun(Run.one, Station.first, 1), RecordKind.llmCall)
+    visitRecord(stationRun(Run.one, Station.second, 1), RecordKind.llmCall)
+    visitRecord(stationRun(Run.two, Station.first, 1), RecordKind.llmCall) .
+
+  *** @stmt C1 @b9c1a823 a model call is an llm_call record written while the visit runs, whatever ends the visit
+  rl [cost-model-call-recorded] : { costCallLeft(VISIT) visit(VISIT, VisitState.open) SOUP } =>
+    { visitRecord(VISIT, RecordKind.llmCall) visit(VISIT, VisitState.open) SOUP } .
+
+  *** @stmt C2 @4052306f the cost of a visit and of a run is a sum over records, stored nowhere
+  eq holds("costs:C2", storedRunCost(RUN, COUNT) SOUP) = false .
+  eq holds("costs:C2", SOUP) = true [owise] .
+  eq scenario("costs:C2") = costOfRun(Run.one, costSample) ==
+    costOfVisit(stationRun(Run.one, Station.first, 1), costSample) +
+    costOfVisit(stationRun(Run.one, Station.second, 1), costSample) .
+
+  *** the event is raised as the report is written, so it is part of the step that ends the visit
+  *** @stmt M1 @5e15e61c a visit that ends with no record stating a cost raises internal.cost.missing
+  ceq { visit(VISIT, STANDING) SOUP } = { costMissing(VISIT, STANDING) visit(VISIT, STANDING) SOUP }
+    if costReportWritten(STANDING) /\ not costStated(VISIT, SOUP) /\ not costRaised(VISIT, SOUP) .
+
+  *** @stmt M2 @c98e1a19 a missing cost never fails the visit: it stands as its report left it
+  ceq holds("costs:M2", costMissing(VISIT, STANDING) visit(VISIT, LATER) SOUP) = false if STANDING =/= LATER .
+  eq holds("costs:M2", SOUP) = true [owise] .
+
+  *** @stmt M3 @cffa052c a replayed report raises internal.cost.missing once
+  crl [cost-report-replayed] : { costReplayLeft(VISIT) visit(VISIT, STANDING) SOUP } => { visit(VISIT, STANDING) SOUP }
+    if costReportWritten(STANDING) .
+  eq holds("costs:M3", costMissing(VISIT, STANDING) costMissing(VISIT, LATER) SOUP) = false .
+  eq holds("costs:M3", SOUP) = true [owise] .
+
+  *** @stmt M4 @a1ab9d62 the missing-cost count of GET /costs and the events raised never disagree
+  eq holds("costs:M4", SOUP) = costMissingCount(SOUP) == costRaisedCount(SOUP) .
+
+  *** @stmt G1 @3b508a8d GET /costs answers the service token only
+  *** @stmt G2 @8784a5ba GET /costs requires a filter and a group
+  *** @stmt G3 @74958932 GET /costs returns cost, tokens, visit count, visits with missing cost, unpriced models
+  op costsSaid : Soup -> Sayings .
+  eq costsSaid(SOUP) =
+    answersTo("costs:G1", "the service token", "GET /costs", "answer", "the summary") ;;
+    answersTo("costs:G1", "any other caller", "GET /costs", "answer", "refused") ;;
+    answers("costs:G2", "GET /costs", "requires", "a filter and a group") ;;
+    answers("costs:G3", "GET /costs", "returns",
+      "cost, tokens in and out, visit count, visits with missing cost, models with no price") ;;
+    answers("costs:G3", "GET /costs", "visits with missing cost", string(costMissingCount(SOUP), 10)) .
+
+  *** @stmt G4 @268947d7 a summary filtered to one run sums only that run's records
+  eq scenario("costs:G4") = costOfRun(Run.one, costSample) == 2 and costOfRun(Run.two, costSample) == 1 .
+
+  op costVisitCalled : Visit -> String .
+  eq costVisitCalled(stationRun(RUN, STATION, ROUND)) =
+    "visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) .
+  eq say(visitRecord(VISIT, RecordKind.llmCall)) =
+    "An llm_call record stating a cost is written on " + costVisitCalled(VISIT) + "." .
+  eq say(visitRecord(VISIT, RecordKind.session)) = "A session record is written on " + costVisitCalled(VISIT) + "." .
+  eq say(costMissing(VISIT, STANDING)) = "internal.cost.missing is raised for " + costVisitCalled(VISIT) + "." .
+  eq say(storedRunCost(RUN, COUNT)) = "A cost of " + called(RUN) + " is stored." .
+  eq say(costCallLeft(VISIT)) = "" .
+  eq say(costReplayLeft(VISIT)) = "" .
+  eq act('cost-model-call-recorded) = "The agent of an open visit calls a model." .
+  eq act('cost-report-replayed) = "The report of an ended visit is replayed." .
+  eq claim("costs:C2") = "the cost of a run is stored nowhere." .
+  eq claim("costs:M2") = "a missing cost never fails the visit." .
+  eq claim("costs:M3") = "internal.cost.missing is raised once for a visit." .
+  eq claim("costs:M4") = "the missing-cost count of GET /costs equals the internal.cost.missing events raised." .
+endm

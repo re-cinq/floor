@@ -1,0 +1,22 @@
+*** What the check of the security spec runs: the kernel, the shared words, the runs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load callers.maude
+load visit-tokens.maude
+load git-credentials.maude
+load gateway-tokens.maude
+load spec.maude
+
+mod SECURITY-CHECK is
+  including SECURITY .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "security" .
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) signingKey .
+  eq start("floor with no signing key") = idleRun(Run.one) reopenLeft(Run.one) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; securityCallersSaid ;; securityVisitSaid ;; securityGitSaid ;;
+    securityGatewaySaid .
+endm

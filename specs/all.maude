@@ -2,3 +2,12 @@
 *** Advisories are off because each check file loads the kernel and the parts it leans on again.
 set show advisories off .
 load runs/check.maude
+load costs/check.maude
+load dispatch/check.maude
+load events/check.maude
+load presence/check.maude
+load routing/check.maude
+load schedules/check.maude
+load security/check.maude
+load starting/check.maude
+load station-contract/check.maude

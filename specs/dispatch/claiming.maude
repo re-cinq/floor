@@ -1,0 +1,87 @@
+*** Claiming a dispatch: who is given it, how it is acked and failed, and what each kind of worker does with it.
+*** @spec dispatch spec.md#Claiming,The+kinds
+mod DISPATCH-CLAIMING is
+  including DISPATCH-QUEUE .
+
+  *** a worker that pulls from the queue
+  op dispatchWorker : DispatchWorker -> Fact [ctor] .
+  *** bookkeeping: the Agent resource a cluster agent created for a visit
+  op agentResource : Visit -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars COUNT : Nat .
+  vars WORKER ANOTHER : DispatchWorker .
+  vars SOUP : Soup .
+
+  *** the attempts a dispatch is given before it is dead: 8, unless a check walks a smaller world
+  op launchAttemptLimit : -> Nat .
+  eq launchAttemptLimit = 8 [owise] .
+  op afterFailedAttempt : Nat -> DispatchState .
+  eq afterFailedAttempt(COUNT) = if s COUNT >= launchAttemptLimit then DispatchState.dead else queuedAfter(s COUNT) fi .
+
+  *** @stmt C1 @f4236b8c a claim returns the dispatches whose tags the caller offers, every tag of each
+  crl [worker-claims-dispatch] : { dispatchWorker(WORKER) dispatch(VISIT, queuedAfter(COUNT)) SOUP } =>
+    { dispatchWorker(WORKER) dispatch(VISIT, queuedAfter(COUNT)) dispatchClaim(VISIT, WORKER) SOUP }
+    if offersTagsOf(WORKER, stationOf(VISIT)) /\ not dispatchIsHeld(VISIT, SOUP) .
+  ceq holds("dispatch:C1", dispatchClaim(VISIT, WORKER) SOUP) = false
+    if not offersTagsOf(WORKER, stationOf(VISIT)) .
+  eq holds("dispatch:C1", SOUP) = true [owise] .
+
+  *** @stmt C2 @9fb248d8 no dispatch is held by two workers at once
+  eq holds("dispatch:C2", dispatchClaim(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER) SOUP) = false .
+  eq holds("dispatch:C2", SOUP) = true [owise] .
+
+  *** @stmt C3 @a5ccc4cb an acked dispatch is never returned by a claim again
+  eq holds("dispatch:C3", dispatch(VISIT, DispatchState.acked) dispatchClaim(VISIT, WORKER) SOUP) = false .
+  eq holds("dispatch:C3", SOUP) = true [owise] .
+
+  *** @stmt C4 @448b652d a fail puts the dispatch back on the queue, or dead-letters it when the failure is permanent
+  rl [worker-fails-dispatch-for-good] : { dispatch(VISIT, queuedAfter(COUNT)) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { dispatch(VISIT, DispatchState.dead) SOUP } .
+  op dispatchSaid : Soup -> Sayings .
+  eq dispatchSaid(SOUP) =
+    answers("dispatch:C1", "POST /events/claim", "returns", "the dispatches whose tags the caller offers") ;;
+    answers("dispatch:C4", "POST /events/{id}/fail", "on a permanent failure", "dead-letters the dispatch") ;;
+    answers("dispatch:C4", "POST /events/{id}/fail", "on any other failure", "requeues the dispatch with a backoff") .
+
+  *** @stmt C5 @bf71500c a failed launch is failed back and counted, and after 8 attempts the dispatch is dead
+  crl [launch-fails-back-to-queue] : { dispatch(VISIT, queuedAfter(COUNT)) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { dispatch(VISIT, afterFailedAttempt(COUNT)) SOUP }
+    if briefAnswered(VISIT, SOUP) .
+  ceq holds("dispatch:C5", dispatch(VISIT, queuedAfter(COUNT)) SOUP) = false if COUNT >= launchAttemptLimit .
+  eq holds("dispatch:C5", dispatch(VISIT, DispatchState.dead) dispatchClaim(VISIT, WORKER) SOUP) = false .
+  eq holds("dispatch:C5", SOUP) = true [owise] .
+
+  *** @stmt C6 @23f1537e a worker holding the dispatch of a reported visit or an ended run launches nothing and acks
+  crl [worker-acks-ended-visit] : { dispatch(VISIT, queuedAfter(COUNT)) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { dispatch(VISIT, DispatchState.acked) SOUP }
+    if not briefAnswered(VISIT, SOUP) .
+
+  *** @stmt K1 @39525cd9 a cluster agent that claims an agent visit's dispatch creates one Agent resource for it
+  crl [cluster-agent-creates-agent] : { dispatch(VISIT, queuedAfter(COUNT)) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { dispatch(VISIT, DispatchState.acked) agentResource(VISIT) SOUP }
+    if dispatchKind(stationOf(VISIT)) == WorkerKind.agentPod /\ briefAnswered(VISIT, SOUP) .
+  eq holds("dispatch:K1", agentResource(VISIT) agentResource(VISIT) SOUP) = false .
+  ceq holds("dispatch:K1", agentResource(VISIT) SOUP) = false
+    if dispatchKind(stationOf(VISIT)) =/= WorkerKind.agentPod .
+  eq holds("dispatch:K1", SOUP) = true [owise] .
+
+  *** @stmt K2 @2f946795 a service claims the dispatches tagged with its station and runs its handler on the brief
+  crl [service-runs-handler] : { dispatch(VISIT, queuedAfter(COUNT)) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { dispatch(VISIT, DispatchState.acked) SOUP }
+    if dispatchKind(stationOf(VISIT)) == WorkerKind.service /\ briefAnswered(VISIT, SOUP) .
+
+  eq say(dispatchWorker(WORKER)) = "" .
+  eq say(agentResource(VISIT)) = "An Agent resource exists for " + visitCalled(VISIT) + "." .
+  eq act('worker-claims-dispatch) = "A worker that offers the dispatch's tags claims it." .
+  eq act('worker-fails-dispatch-for-good) = "The worker fails the dispatch as permanent, and it is dead-lettered." .
+  eq act('launch-fails-back-to-queue) = "The launch fails, and the worker fails the dispatch back to the queue." .
+  eq act('worker-acks-ended-visit) = "The worker is refused the brief, launches nothing and acks the dispatch." .
+  eq act('cluster-agent-creates-agent) = "The cluster agent creates the Agent resource and acks the dispatch." .
+  eq act('service-runs-handler) = "The service runs its handler on the brief and acks the dispatch." .
+  eq claim("dispatch:C1") = "a worker holds only a dispatch whose every tag it offers." .
+  eq claim("dispatch:C2") = "no dispatch is held by two workers at once." .
+  eq claim("dispatch:C3") = "an acked dispatch is held by no worker." .
+  eq claim("dispatch:C5") = "a dispatch is dead after its last attempt, and nobody holds a dead dispatch." .
+  eq claim("dispatch:K1") = "an agent visit has one Agent resource, and no other visit has any." .
+endm

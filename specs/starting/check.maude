@@ -1,0 +1,30 @@
+*** What the check of the starting spec runs: the kernel, the shared words, the specs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load spec.maude
+load spec.words.maude
+
+mod STARTING-CHECK is
+  including STARTING-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "starting" .
+  eq start("doors") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one)
+    startAsked(StartDoor.api, StartAsk.plain) startAsked(StartDoor.event, StartAsk.repoNamed) .
+  eq start("refusals") = idleRun(Run.one) startAsked(StartDoor.api, StartAsk.gitArgumentNoRepo)
+    startAsked(StartDoor.event, StartAsk.gitArgumentNoRepo) startAsked(StartDoor.api, argsOff(1, 1))
+    startAsked(StartDoor.event, argsOff(1, 0)) startAsked(StartDoor.api, StartAsk.strangeHash)
+    startAsked(StartDoor.api, atEntry(StartEntry.exit)) startAsked(StartDoor.api, atEntry(StartEntry.failNode))
+    startAsked(StartDoor.api, atEntry(StartEntry.unknown)) .
+  eq start("entries") = idleRun(Run.one) reopenLeft(Run.one) startAsked(StartDoor.api, atEntry(StartEntry.second))
+    startAsked(StartDoor.api, atEntry(StartEntry.ownEntry)) startAsked(StartDoor.api, StartAsk.pinned)
+    startAsked(StartDoor.event, StartAsk.extraItem) startAsked(StartDoor.event, StartAsk.gitArgument) .
+  eq start("settling") = idleRun(Run.one) idleRun(Run.two) startAsked(StartDoor.api, StartAsk.plain)
+    startsOnSettling(Line.sample) startsOnSettling(Line.watcher) .
+  eq start("turns") = run(Run.one, Line.watcher, settled(Outcome.success)) idleRun(Run.two)
+    startsOnSettling(Line.sample) startsOnSettling(Line.watcher) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; startingSaid(SOUP) .
+endm

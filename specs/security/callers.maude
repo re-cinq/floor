@@ -1,0 +1,60 @@
+*** The kinds of caller the floor answers and the routes each of them reaches.
+*** @spec security spec.md#Callers
+mod SECURITY-CALLERS is
+  including FLOOR-WORDS .
+  protecting SERVICE .
+
+  *** routes one after the other
+  sort RouteList .
+  subsort String < RouteList .
+  op noRoute : -> RouteList [ctor] .
+  op _&_ : RouteList RouteList -> RouteList [ctor assoc id: noRoute] .
+
+  vars STATEMENT CALLER ROUTE PROPERTY VALUE : String .
+  vars ROUTES : RouteList .
+
+  *** the eleven routes a visit is given
+  op visitRoutes : -> RouteList .
+  eq visitRoutes =
+    "GET /station-runs/{id}/brief" & "POST /station-runs/{id}/sink" & "POST /station-runs/{id}/git-credential" &
+    "POST /station-runs/{id}/records" & "GET /station-runs/{id}/records" & "POST /conversations/{visitId}" &
+    "GET /conversations/{visitId}" & "POST /blobs" & "GET /blobs/{hash}" & "POST /events" &
+    "POST /assembly-lines/{id}/start" .
+
+  *** every other route of the register
+  op serviceRoutes : -> RouteList .
+  eq serviceRoutes =
+    "DELETE /agent-definitions/{id}" & "DELETE /assembly-lines/{id}" & "DELETE /assembly-lines/{id}/repos/{repo}" &
+    "DELETE /repository-secrets/keys/{key}" & "DELETE /schedules/{id}" & "DELETE /stations/{id}" &
+    "GET /.well-known/jwks.json" & "GET /agent-definitions" & "GET /agent-definitions/{id}" &
+    "GET /agent-definitions/{id}/versions" & "GET /agent-definitions/{id}/versions/{hash}" & "GET /assembly-lines" &
+    "GET /assembly-lines/{id}" & "GET /assembly-lines/{id}/repos/{repo}" &
+    "GET /assembly-lines/{id}/repos/{repo}/versions" & "GET /assembly-lines/{id}/versions" &
+    "GET /assembly-lines/{id}/versions/{hash}" & "GET /assembly-runs" & "GET /assembly-runs/live" &
+    "GET /assembly-runs/{id}" & "GET /assembly-runs/{id}/live" & "GET /clusters/{id}/repository-secret-changes" &
+    "GET /costs" & "GET /events" & "GET /events/{id}" & "GET /healthz" & "GET /metrics" & "GET /migrations" &
+    "GET /migrations/{name}" & "GET /readyz" & "GET /repository-secrets" & "GET /schedules" & "GET /schedules/{id}" &
+    "GET /skills/settings.json" & "GET /station-runs" & "GET /station-runs/{id}" & "GET /stations" &
+    "GET /stations/{id}" & "GET /stations/{id}/versions" & "GET /stations/{id}/versions/{hash}" & "GET /version" &
+    "GET /workers" & "POST /agent-definitions" & "POST /assembly-lines" & "POST /assembly-runs/{id}/cancel" &
+    "POST /clusters/{id}/repository-secret-changes/{changeId}/settled" & "POST /events/claim" &
+    "POST /events/{id}/ack" & "POST /events/{id}/fail" & "POST /schedules" & "POST /schedules/{id}/trigger" &
+    "POST /stations" & "PUT /agent-definitions/{id}" & "PUT /assembly-lines/{id}" &
+    "PUT /assembly-lines/{id}/repos/{repo}" & "PUT /clusters/{id}/repository-secrets" & "PUT /migrations/{name}" &
+    "PUT /repository-secrets/keys/{key}" & "PUT /schedules/{id}" & "PUT /stations/{id}" .
+
+  *** what each of the routes answers one kind of caller
+  op answersEach : String String RouteList String String -> Sayings .
+  eq answersEach(STATEMENT, CALLER, noRoute, PROPERTY, VALUE) = nothingSaid .
+  eq answersEach(STATEMENT, CALLER, ROUTE & ROUTES, PROPERTY, VALUE) =
+    answersTo(STATEMENT, CALLER, ROUTE, PROPERTY, VALUE) ;; answersEach(STATEMENT, CALLER, ROUTES, PROPERTY, VALUE) .
+
+  *** @stmt C1 @e53f5da5 the service token opens every route
+  *** @stmt C2 @69784dd7 the floor's own routes answer a gateway token 401
+  *** @stmt C3 @df5333de the key set answers a caller who presents no credential
+  op securityCallersSaid : -> Sayings .
+  eq securityCallersSaid =
+    answersEach("security:C1", "the service token", visitRoutes & serviceRoutes, "access", "open") ;;
+    answersEach("security:C2", "a gateway token", visitRoutes & serviceRoutes, "status", "401") ;;
+    answersTo("security:C3", "nobody", "GET /.well-known/jwks.json", "access", "open") .
+endm

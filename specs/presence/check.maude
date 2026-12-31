@@ -1,0 +1,18 @@
+*** What the check of the presence spec runs: the kernel, the shared words, the runs spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load spec.maude
+
+mod PRESENCE-CHECK is
+  including PRESENCE .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "presence" .
+  eq start("clusters") = now(0) clusterToCreate(Cluster.internal) clusterToCreate(Cluster.satellite)
+    olderAgent(Cluster.satellite) .
+  eq start("floor") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one) startRedeliveryLeft lateReportLeft .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; presenceSaid(SOUP) .
+endm

@@ -1,0 +1,119 @@
+*** The token of a visit: when it is minted, what it reaches, when it stops working.
+*** @spec security spec.md#Visit+tokens
+mod SECURITY-VISIT-TOKENS is
+  including SECURITY-CALLERS .
+  including RUNS .
+  including PROMISE .
+
+  *** whether a token still works
+  sort TokenStanding .
+  ops TokenStanding.good TokenStanding.expired : -> TokenStanding [ctor] .
+  *** the token of a visit, minted with its brief
+  op visitToken : Visit TokenStanding -> Fact [ctor] .
+  *** bookkeeping: the start route answered the token of that visit
+  op startAskedBy : Visit -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars OUTCOME : Outcome .
+  vars STATION : Station .
+  vars ROUND : Nat .
+  vars VISIT : Visit .
+  vars STATE : VisitState .
+  vars STANDING : TokenStanding .
+  vars SOUP : Soup .
+
+
+  *** the world: the first station is a service station, the second is an agent's
+  op mayStartRuns : Station -> Bool .
+  eq mayStartRuns(Station.first) = true .
+  eq mayStartRuns(STATION) = false [owise] .
+
+  op tokenMinted : Visit Soup -> Bool .
+  eq tokenMinted(VISIT, visitToken(VISIT, STANDING) SOUP) = true .
+  eq tokenMinted(VISIT, SOUP) = false [owise] .
+
+  *** what a search asks of one visit and one run
+  ops mintedFor visitDone : Visit -> Prop [ctor] .
+  op runOver : Run -> Prop [ctor] .
+  eq { SOUP } |= mintedFor(VISIT) = tokenMinted(VISIT, SOUP) .
+  eq { visit(VISIT, STATE) SOUP } |= visitDone(VISIT) = visitOver(STATE) .
+  eq { SOUP } |= visitDone(VISIT) = false [owise] .
+  eq { run(RUN, LINE, settled(OUTCOME)) SOUP } |= runOver(RUN) = true .
+  eq { SOUP } |= runOver(RUN) = false [owise] .
+
+  *** the brief of the visit is answered, what it carries, and what the deadline of the visit ends
+  op tokenBriefAnswered : Visit Soup -> Bool .
+  op briefCarries : Visit -> Soup .
+  op afterDeadline : Visit Soup -> Soup .
+  eq tokenBriefAnswered(stationRun(RUN, STATION, ROUND), SOUP) = working(RUN, SOUP) [owise] .
+  eq briefCarries(VISIT) = visitToken(VISIT, TokenStanding.good) [owise] .
+  eq afterDeadline(VISIT, SOUP) = SOUP [owise] .
+
+  *** @stmt V1 @f7552f32 a visit token is minted when the brief of its visit is asked for
+  crl [security-brief-mints-visit-token] : { visit(VISIT, VisitState.open) SOUP } =>
+    { visit(VISIT, VisitState.open) briefCarries(VISIT) SOUP }
+    if tokenBriefAnswered(VISIT, SOUP) /\ not tokenMinted(VISIT, SOUP) .
+
+  *** @stmt V2 @ab7ad903 a visit token reaches eleven routes
+  op securityReachSaid : -> Sayings .
+  eq securityReachSaid = answersEach("security:V2", "a visit token", visitRoutes, "access", "its own visit") .
+
+  *** @stmt V3 @feb086f0 every other route answers a visit token 403
+  op securityClosedSaid : -> Sayings .
+  eq securityClosedSaid = answersEach("security:V3", "a visit token", serviceRoutes, "status", "403") .
+
+  *** @stmt V4 @914a422e a visit token that reaches for another visit is refused, by the sink with 403
+  op securityOtherVisitSaid : -> Sayings .
+  eq securityOtherVisitSaid = answersTo("security:V4", "a visit token", "POST /station-runs/{id}/sink",
+    "status for the token of another visit", "403") .
+
+  *** @stmt V5 @292cd4be a visit token stops working at the deadline of its visit
+  rl [security-visit-deadline-passes] :
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired) afterDeadline(VISIT, SOUP) } .
+  eq promise("security:V5") =
+    [] ((there(visitToken(stationRun(Run.one, Station.first, 1), TokenStanding.expired)) /\
+         ~ there(startAskedBy(stationRun(Run.one, Station.first, 1)))) ->
+        [] ~ there(startAskedBy(stationRun(Run.one, Station.first, 1)))) .
+
+  *** @stmt V6 @58e1a4c2 the brief is refused with 409 once the visit is done or its run has ended
+  eq promise("security:V6") =
+    [] (((visitDone(stationRun(Run.one, Station.first, 1)) \/ runOver(Run.one)) /\
+         ~ mintedFor(stationRun(Run.one, Station.first, 1))) ->
+        [] ~ mintedFor(stationRun(Run.one, Station.first, 1))) .
+  op securityBriefSaid : -> Sayings .
+  eq securityBriefSaid =
+    answers("security:V6", "GET /station-runs/{id}/brief", "status once the visit is done", "409") ;;
+    answers("security:V6", "GET /station-runs/{id}/brief", "status once its run has ended", "409") .
+
+  *** @stmt V7 @d44945b6 the start route answers the open visit of a service station, not an agent's or a reported one
+  crl [security-service-visit-starts-run] :
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) startAskedBy(VISIT)
+      startArrived(SubjectKey.one) SOUP }
+    if mayStartRuns(stationOf(VISIT)) /\ not has(startAskedBy(VISIT), SOUP) /\
+       not has(startArrived(SubjectKey.one), SOUP) .
+  eq holds("security:V7", startAskedBy(VISIT) SOUP) = mayStartRuns(stationOf(VISIT)) and holds("security:V7", SOUP) .
+  eq holds("security:V7", SOUP) = true [owise] .
+  op securityStartSaid : -> Sayings .
+  eq securityStartSaid =
+    answersTo("security:V7", "a visit token", "POST /assembly-lines/{id}/start", "status for the visit of an agent",
+      "403") ;;
+    answersTo("security:V7", "a visit token", "POST /assembly-lines/{id}/start",
+      "status for a visit that has reported", "409") .
+
+  op securityVisitSaid : -> Sayings .
+  eq securityVisitSaid = securityReachSaid ;; securityClosedSaid ;; securityOtherVisitSaid ;; securityBriefSaid ;;
+    securityStartSaid .
+
+  eq say(visitToken(VISIT, TokenStanding.good)) = "A token is minted for a visit." .
+  eq say(visitToken(VISIT, TokenStanding.expired)) = "The deadline of a visit passed, and its token stopped working." .
+  eq say(startAskedBy(VISIT)) = "The start route answered the token of a visit." .
+  eq act('security-brief-mints-visit-token) = "The brief of an open visit is asked for, and its token is minted." .
+  eq act('security-visit-deadline-passes) = "The deadline of an open visit passes." .
+  eq act('security-service-visit-starts-run) = "The visit of a service station starts a run with its token." .
+  eq claim("security:V5") = "a visit token stops working at the deadline of its visit." .
+  eq claim("security:V6") = "no token is minted for a visit that is done or whose run has ended." .
+  eq claim("security:V7") = "the start route answers only the visit of a service station." .
+endm

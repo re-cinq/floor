@@ -1,0 +1,18 @@
+*** What the check of the station contract runs: the kernel, the shared words, the runs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load spec.maude
+load spec.words.maude
+
+mod STATION-CONTRACT-CHECK is
+  including STATION-CONTRACT-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "station-contract" .
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one)
+    stationLatest(Station.first, 1) stationLatest(Station.second, 1) .
+  eq said(SOUP) = floorRunsSaid(SOUP) .
+endm

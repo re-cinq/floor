@@ -1,0 +1,127 @@
+*** Presence: how a cluster registers and when it is live, what the floor answers about clusters and claims,
+*** @spec presence spec.md
+mod PRESENCE is
+  including RUNS .
+  including FLOOR-PRESENCE .
+  including CLOCK .
+
+  *** bookkeeping: a cluster nobody created yet, a cluster whose agent is an older one that sends its tags alone
+  op clusterToCreate : Cluster -> Fact [ctor] .
+  op olderAgent : Cluster -> Fact [ctor] .
+  *** who last claimed the tag kind:agent
+  op agentTagClaimedBy : Cluster -> Fact [ctor] .
+  *** bookkeeping: a start event that may still be delivered again, a late report that may still arrive
+  ops startRedeliveryLeft lateReportLeft : -> Fact [ctor] .
+  *** bookkeeping: a report was turned away on that visit, which had one already
+  op reportTurnedAway : Visit -> Fact [ctor] .
+  *** an entry of a run's journal, with its number
+  op journalEntry : Run Nat -> Fact [ctor] .
+
+  vars CLUSTER OTHER : Cluster .
+  vars SEEN : Seen .
+  vars MINUTE TIME COUNT : Nat .
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
+  vars CALL : Visit .
+  vars STANDING LATER : VisitState .
+  vars SOUP : Soup .
+
+  *** @stmt R1 @382c45f4 a created cluster has no last-seen time until its agent first registers
+  rl [cluster-is-created] : { clusterToCreate(CLUSTER) SOUP } => { cluster(CLUSTER, Seen.never) SOUP } .
+
+  *** @stmt R2 @939a4e76 a cluster agent registers on start and every minute after, which sets the last-seen time
+  crl [cluster-agent-registers] : { cluster(CLUSTER, SEEN) now(TIME) SOUP } =>
+    { cluster(CLUSTER, seenAt(TIME)) now(TIME) SOUP }
+    if SEEN =/= seenAt(TIME) .
+
+  *** @stmt L1 @7ed70944 a cluster is live while it was seen within the last five minutes
+  op presenceLive : Cluster Soup -> Bool .
+  ceq presenceLive(CLUSTER, cluster(CLUSTER, seenAt(MINUTE)) now(TIME) SOUP) = true if TIME <= MINUTE + 5 .
+  eq presenceLive(CLUSTER, SOUP) = false [owise] .
+  eq scenario("presence:L1") = presenceLive(Cluster.internal, cluster(Cluster.internal, seenAt(1)) now(3))
+    and not presenceLive(Cluster.internal, cluster(Cluster.internal, seenAt(1)) now(8)) .
+
+  *** @stmt V1 @81b195fe GET /version lists every live cluster and no cluster that is offline or was never seen
+  *** @stmt V2 @c7d28fec for a live cluster GET /version answers the build its agent registered
+  *** @stmt V3 @4e1baa1b for a live cluster whose older agent sent its tags alone GET /version answers null as build
+  op versionSaid : Cluster Soup -> Sayings .
+  ceq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "yes") ;;
+    answers("presence:V3", "GET /version", "build of " + called(CLUSTER), "null")
+    if presenceLive(CLUSTER, SOUP) /\ has(olderAgent(CLUSTER), SOUP) .
+  ceq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "yes") ;;
+    answers("presence:V2", "GET /version", "build of " + called(CLUSTER), "the build its agent registered")
+    if presenceLive(CLUSTER, SOUP) .
+  eq versionSaid(CLUSTER, SOUP) = answers("presence:V1", "GET /version", "lists " + called(CLUSTER), "no") [owise] .
+
+  *** @stmt K1 @0d45d77a every valid claim records who last claimed its tag, a claim that claims nothing too
+  crl [presence-worker-claims-by-tag] : { cluster(CLUSTER, SEEN) SOUP } =>
+    { agentTagClaimedBy(CLUSTER) cluster(CLUSTER, SEEN) presenceForget(SOUP) }
+    if not has(agentTagClaimedBy(CLUSTER), SOUP) .
+  op presenceForget : Soup -> Soup .
+  eq presenceForget(agentTagClaimedBy(CLUSTER) SOUP) = presenceForget(SOUP) .
+  eq presenceForget(SOUP) = SOUP [owise] .
+  eq holds("presence:K1", agentTagClaimedBy(CLUSTER) agentTagClaimedBy(OTHER) SOUP) = false .
+  eq holds("presence:K1", SOUP) = true [owise] .
+
+  *** @stmt K2 @2b0764d4 GET /workers answers the service token with the last claim each tag saw
+  op workersSaid : Soup -> Sayings .
+  eq workersSaid(agentTagClaimedBy(CLUSTER) SOUP) =
+    answersTo("presence:K2", "the service token", "GET /workers", "claimedBy of kind:agent", called(CLUSTER)) .
+  eq workersSaid(SOUP) = nothingSaid [owise] .
+
+  op presenceSaid : Soup -> Sayings .
+  eq presenceSaid(SOUP) =
+    versionSaid(Cluster.internal, SOUP) ;; versionSaid(Cluster.satellite, SOUP) ;; workersSaid(SOUP) .
+
+  *** @stmt C1 @be0daf39 a run has at most one visit for a node and an iteration
+  eq holds("presence:C1", visit(CALL, STANDING) visit(CALL, LATER) SOUP) = false .
+  eq holds("presence:C1", SOUP) = true [owise] .
+
+  *** @stmt C2 @4bd2b8b7 a redelivered start event finds the visit it already opened and opens no second one
+  rl [concurrency-start-event-is-redelivered] : { startRedeliveryLeft visit(CALL, STANDING) SOUP } =>
+    { concurrencyOpen(CALL, visit(CALL, STANDING) SOUP) } .
+  op concurrencyOpen : Visit Soup -> Soup .
+  eq concurrencyOpen(CALL, visit(CALL, STANDING) SOUP) = visit(CALL, STANDING) SOUP .
+  eq concurrencyOpen(CALL, SOUP) = visit(CALL, VisitState.open) SOUP [owise] .
+
+  *** @stmt C3 @838544f1 a visit takes one report, and a report on a visit that has one writes nothing
+  crl [concurrency-late-report-is-turned-away] : { lateReportLeft visit(CALL, STANDING) SOUP } =>
+    { reportTurnedAway(CALL) visit(CALL, STANDING) SOUP }
+    if visitOver(STANDING) .
+  eq holds("presence:C3", reportTurnedAway(CALL) visit(CALL, VisitState.open) SOUP) = false .
+  eq holds("presence:C3", SOUP) = true [owise] .
+
+  *** @skip @ecb119d3 the model takes each report in one step and the shared words have no branches, so no two
+  *** reports are ever taken together
+
+  *** @stmt C5 @16303a8a the entries of a run's journal are numbered one after the other, no number skipped
+  op presenceJournalLength : Run Soup -> Nat .
+  eq presenceJournalLength(RUN, journalEntry(RUN, COUNT) SOUP) = max(COUNT, presenceJournalLength(RUN, SOUP)) .
+  eq presenceJournalLength(RUN, SOUP) = 0 [owise] .
+  crl [concurrency-journal-entry-is-numbered] : { run(RUN, LINE, STATE) SOUP } =>
+    { journalEntry(RUN, s presenceJournalLength(RUN, SOUP)) run(RUN, LINE, STATE) SOUP }
+    if presenceJournalLength(RUN, SOUP) < 2 .
+  eq holds("presence:C5", journalEntry(RUN, COUNT) journalEntry(RUN, COUNT) SOUP) = false .
+  ceq holds("presence:C5", journalEntry(RUN, COUNT) SOUP) = false
+    if COUNT > 1 /\ not has(journalEntry(RUN, sd(COUNT, 1)), SOUP) .
+  eq holds("presence:C5", SOUP) = true [owise] .
+
+  eq say(clusterToCreate(CLUSTER)) = "" .
+  eq say(olderAgent(CLUSTER)) = "The agent of " + called(CLUSTER) + " is an older one that sends its tags alone." .
+  eq say(agentTagClaimedBy(CLUSTER)) = "The tag kind:agent was last claimed by " + called(CLUSTER) + "." .
+  eq say(startRedeliveryLeft) = "" .
+  eq say(lateReportLeft) = "" .
+  eq say(reportTurnedAway(CALL)) = "A second report on a visit was turned away." .
+  eq say(journalEntry(RUN, COUNT)) = "The journal of " + called(RUN) + " has entry " + string(COUNT, 10) + "." .
+  eq act('cluster-is-created) = "A cluster is created." .
+  eq act('cluster-agent-registers) = "The cluster's agent registers." .
+  eq act('presence-worker-claims-by-tag) = "A cluster agent claims by the tag kind:agent." .
+  eq act('concurrency-start-event-is-redelivered) = "A start event of a node is delivered a second time." .
+  eq act('concurrency-late-report-is-turned-away) = "A second report arrives on a visit that has one." .
+  eq act('concurrency-journal-entry-is-numbered) = "An entry is written to the run's journal." .
+  eq claim("presence:K1") = "a tag keeps one last claim." .
+  eq claim("presence:C1") = "a run has at most one visit for a node and an iteration." .
+  eq claim("presence:C3") = "a visit that turned a second report away is not open." .
+  eq claim("presence:C5") = "a run's journal is numbered one after the other, and no number is skipped." .
+endm

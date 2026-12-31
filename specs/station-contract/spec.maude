@@ -1,0 +1,162 @@
+*** The station contract: what a station declares, what a report may say, how the bag fills a need, what an open fixes.
+*** @spec station-contract spec.md
+mod STATION-CONTRACT is
+  including RUNS .
+  including PROMISE .
+
+  *** the name an item of the bag is kept under: the task is a start item, the draft is produced on the way
+  sort BagName .
+  ops BagName.task BagName.draft : -> BagName [ctor] .
+
+  *** the latest version of a station, and the station version a visit recorded when it opened
+  op stationLatest : Station Nat -> Fact [ctor] .
+  op visitResolved : Visit Nat -> Fact [ctor] .
+  *** bookkeeping: the deadline of a visit passed, a report was sent a second time, a report of cancelled was refused
+  op deadlinePassed : Visit -> Fact [ctor] .
+  op reportSentAgain : Visit -> Fact [ctor] .
+  op cancelledReportRefused : -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars STATION : Station .
+  vars VISIT : Visit .
+  vars ROUND VERSION LATEST OTHER PRODUCED ACTED : Nat .
+  vars STANDING LATER : VisitState .
+  vars NAME : BagName .
+  vars SOUP : Soup .
+
+  *** the sample line as this spec reads it: the first station is of the agent kind and produces the draft, the
+  *** second is of the human kind and needs the draft, and the node of the second pins version 1 of its station
+  op ofHumanKind : Station -> Bool .
+  eq ofHumanKind(Station.second) = true .
+  eq ofHumanKind(STATION) = false [owise] .
+  op nodePin : Station -> Nat .
+  eq nodePin(Station.second) = 1 .
+  eq nodePin(STATION) = 0 [owise] .
+
+  *** @stmt D1 @ff3371c4 a station version declares by name its needs, what it produces and its outcomes
+  *** @stmt D2 @80aaf9d1 a station that declares no outcomes can report success and failed
+  op stationNeeds : Station BagName -> Bool .
+  eq stationNeeds(Station.second, BagName.draft) = true .
+  eq stationNeeds(STATION, NAME) = false [owise] .
+  op stationProduces : Station BagName -> Bool .
+  eq stationProduces(Station.first, BagName.draft) = true .
+  eq stationProduces(STATION, NAME) = false [owise] .
+  op stationTakes : Station VisitState -> Bool .
+  eq stationTakes(STATION, STANDING) = STANDING == VisitState.succeeded or STANDING == VisitState.failed [owise] .
+
+  *** the visit state is one a station's report left behind
+  op leftByReport : VisitState -> Bool .
+  eq leftByReport(STANDING) = visitOver(STANDING) and STANDING =/= VisitState.cancelled .
+
+  *** @stmt P1 @166a0173 a report carries one of the outcomes the station of the visit declared
+  ceq holds("station-contract:P1", visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) = false
+    if leftByReport(STANDING) /\ not stationTakes(STATION, STANDING) .
+  eq holds("station-contract:P1", SOUP) = true [owise] .
+
+  *** @stmt P2 @849ab26e no station can report cancelled
+  crl [contract-station-reports-cancelled] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
+    { cancelledReportRefused visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP }
+    if not stationTakes(STATION, VisitState.cancelled) /\ not has(cancelledReportRefused, SOUP) .
+  ceq holds("station-contract:P2", visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) = false
+    if stationTakes(STATION, VisitState.cancelled) .
+  eq holds("station-contract:P2", SOUP) = true [owise] .
+
+  op anyReportSentAgain : Soup -> Bool .
+  eq anyReportSentAgain(reportSentAgain(VISIT) SOUP) = true .
+  eq anyReportSentAgain(SOUP) = false [owise] .
+
+  *** @stmt P3 @6ce99134 the sender of a report sends it again until the deadline of the visit
+  crl [contract-report-is-sent-again] : { visit(VISIT, STANDING) SOUP } =>
+    { reportSentAgain(VISIT) takeReport(VISIT, STANDING, visit(VISIT, STANDING) SOUP) }
+    if leftByReport(STANDING) /\ not has(deadlinePassed(VISIT), SOUP) /\ not anyReportSentAgain(SOUP) .
+
+  *** @stmt P4 @aa97c497 a report that arrives again for a visit that holds an equal report changes nothing
+  op takeReport : Visit VisitState Soup -> Soup .
+  eq takeReport(VISIT, STANDING, visit(VISIT, VisitState.open) SOUP) = visit(VISIT, STANDING) SOUP .
+  eq takeReport(VISIT, STANDING, SOUP) = SOUP [owise] .
+  eq holds("station-contract:P4", visit(VISIT, STANDING) visit(VISIT, LATER) SOUP) = false .
+  eq holds("station-contract:P4", SOUP) = true [owise] .
+  eq scenario("station-contract:P4") =
+    takeReport(stationRun(Run.one, Station.first, 1), VisitState.succeeded,
+      visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)) ==
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded) .
+
+  *** @stmt V1 @0129fb1e what the bag holds is derived from the start items and the visits
+  op bagHolds : Run BagName Soup -> Bool .
+  eq bagHolds(RUN, BagName.task, SOUP) = true .
+  ceq bagHolds(RUN, NAME, visit(stationRun(RUN, STATION, ROUND), VisitState.succeeded) SOUP) = true
+    if stationProduces(STATION, NAME) .
+  eq bagHolds(RUN, NAME, SOUP) = false [owise] .
+
+  *** the iteration of the visit whose item the bag holds under the name, 0 for a start item
+  op bagTakesFrom : Run BagName Soup -> Nat .
+  ceq bagTakesFrom(RUN, NAME, visit(stationRun(RUN, STATION, ROUND), VisitState.succeeded) SOUP) =
+    max(ROUND, bagTakesFrom(RUN, NAME, SOUP)) if stationProduces(STATION, NAME) .
+  eq bagTakesFrom(RUN, NAME, SOUP) = 0 [owise] .
+
+  *** @stmt B1 @b86d0756 the bag starts as the start items, and a later produced item replaces an earlier one
+  eq scenario("station-contract:B1") = bagHolds(Run.one, BagName.task, none) and
+    bagTakesFrom(Run.one, BagName.draft, visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+      visit(stationRun(Run.one, Station.first, 2), VisitState.succeeded)) == 2 .
+
+  *** @stmt B2 @cfa66c44 no item ever leaves the bag
+  op bagged : Run BagName -> Prop [ctor] .
+  eq { SOUP } |= bagged(RUN, NAME) = bagHolds(RUN, NAME, SOUP) .
+  eq promise("station-contract:B2") = [] (bagged(Run.one, BagName.draft) -> [] bagged(Run.one, BagName.draft)) .
+
+  op needsFilled : Run Station Soup -> Bool .
+  eq needsFilled(RUN, STATION, SOUP) =
+    (not stationNeeds(STATION, BagName.task) or bagHolds(RUN, BagName.task, SOUP)) and
+    (not stationNeeds(STATION, BagName.draft) or bagHolds(RUN, BagName.draft, SOUP)) .
+
+  *** @stmt B3 @f353165f a need is filled from the bag when the visit opens, by the item last produced under its name
+  ceq holds("station-contract:B3", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) = false
+    if not needsFilled(RUN, STATION, SOUP) .
+  eq holds("station-contract:B3", SOUP) = true [owise] .
+
+  *** the place in visit order of the visit that produced an item, and of the visit at which a person last acted
+  op fillsFreshNeed : Nat Nat -> Bool .
+  eq fillsFreshNeed(PRODUCED, ACTED) = PRODUCED >= ACTED .
+
+  *** @stmt B4 @fe25b92b a fresh need is filled only by an item produced since a person last acted on the run
+  eq scenario("station-contract:B4") =
+    fillsFreshNeed(2, 2) and fillsFreshNeed(3, 2) and not fillsFreshNeed(1, 2) .
+
+  op visitHasResolved : Visit Soup -> Bool .
+  eq visitHasResolved(VISIT, visitResolved(VISIT, VERSION) SOUP) = true .
+  eq visitHasResolved(VISIT, SOUP) = false [owise] .
+
+  *** an open visit that has not recorded its versions yet: opening and resolving are one step of the store
+  op openUnresolved : Soup -> Bool .
+  eq openUnresolved(visit(VISIT, VisitState.open) SOUP) = not visitHasResolved(VISIT, SOUP) or openUnresolved(SOUP) .
+  eq openUnresolved(SOUP) = false [owise] .
+
+  crl [contract-station-version-is-published] : { stationLatest(STATION, 1) SOUP } => { stationLatest(STATION, 2) SOUP }
+    if not openUnresolved(SOUP) .
+
+  *** @stmt V2 @7d570ef1 each visit records the station version it resolved to when it opened
+  *** @stmt O1 @916fecf9 a visit opens on the version its node pins, and on the latest when the node pins none
+  crl [contract-visit-records-version] :
+    { visit(stationRun(RUN, STATION, ROUND), VisitState.open) stationLatest(STATION, LATEST) SOUP } =>
+    { visitResolved(stationRun(RUN, STATION, ROUND), if nodePin(STATION) > 0 then nodePin(STATION) else LATEST fi)
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) stationLatest(STATION, LATEST) SOUP }
+    if not visitHasResolved(stationRun(RUN, STATION, ROUND), SOUP) .
+  ceq holds("station-contract:O1", visitResolved(stationRun(RUN, STATION, ROUND), VERSION) SOUP) = false
+    if nodePin(STATION) > 0 /\ VERSION =/= nodePin(STATION) .
+  ceq holds("station-contract:O1",
+      visitResolved(stationRun(RUN, STATION, ROUND), VERSION) stationLatest(STATION, LATEST) SOUP) = false
+    if VERSION > LATEST .
+  eq holds("station-contract:O1", SOUP) = true [owise] .
+
+  *** @stmt O2 @7f9d6e80 the brief of a visit is frozen when the visit opens
+  eq holds("station-contract:O2", visitResolved(VISIT, VERSION) visitResolved(VISIT, OTHER) SOUP) = false .
+  eq holds("station-contract:O2", SOUP) = true [owise] .
+
+  *** @stmt O3 @31be16b4 a visit of an agent or service station gets a deadline, and a visit of a human station none
+  crl [contract-deadline-passes] : { visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP } =>
+    { deadlinePassed(stationRun(RUN, STATION, ROUND)) visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP }
+    if not ofHumanKind(STATION) /\ not has(deadlinePassed(stationRun(RUN, STATION, ROUND)), SOUP) .
+  ceq holds("station-contract:O3", deadlinePassed(stationRun(RUN, STATION, ROUND)) SOUP) = false
+    if ofHumanKind(STATION) .
+  eq holds("station-contract:O3", SOUP) = true [owise] .
+endm

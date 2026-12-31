@@ -1,0 +1,191 @@
+*** Schedules: what a schedule holds, how its tick is handled, and how a run remembers the schedule that started it.
+*** @spec schedules spec.md
+mod SCHEDULES is
+  including RUNS .
+  including FLOOR-SCHEDULES .
+
+  *** the world: one schedule, whose tick starts the sample line on subject one
+  op Schedule.nightly : -> Schedule [ctor] .
+
+  *** the body a schedule was made with, and the body a put gives it
+  sorts ScheduleBody TickState .
+  ops ScheduleBody.first ScheduleBody.second : -> ScheduleBody [ctor] .
+  *** how a tick stands: pending until it is handled, retrying after an error that is no refusal,
+  *** then acked, or dead when its line refused to start
+  ops TickState.pending TickState.retrying TickState.acked TickState.dead : -> TickState [ctor] .
+
+  *** a schedule and the body it has now
+  op schedule : Schedule ScheduleBody -> Fact [ctor] .
+  *** one occurrence of a schedule's tick: the schedule, the occurrence, the body it carries, how it stands
+  op scheduleTick : Schedule Nat ScheduleBody TickState -> Fact [ctor] .
+  *** the extra instance a trigger enqueued, not yet handled
+  op scheduleExtraTick : Schedule -> Fact [ctor] .
+  *** bookkeeping: a schedule nobody made yet, a trigger a caller may still send, and the schedule a start
+  *** in flight on a subject carries, with the runs that were about the subject when the start was made
+  op scheduleUnmade : Schedule -> Fact [ctor] .
+  op triggerLeft : Schedule -> Fact [ctor] .
+  op startCarries : SubjectKey Schedule Soup -> Fact [ctor] .
+  *** bookkeeping: the settling of the run may still start a line, once
+  op settledStartLeft : Run -> Fact [ctor] .
+
+  vars SCHEDULE : Schedule .
+  vars BODY CARRIED OTHERBODY : ScheduleBody .
+  vars STANDING OTHERSTANDING : TickState .
+  vars MOMENT : Nat .
+  vars RUN : Run .
+  vars LINE : Line .
+  vars KEY : SubjectKey .
+  vars OUTCOME : Outcome .
+  vars SOUP BEFORE : Soup .
+
+  *** the tick still waits to be handled
+  op tickWaits : TickState -> Bool .
+  eq tickWaits(TickState.pending) = true .
+  eq tickWaits(TickState.retrying) = true .
+  eq tickWaits(STANDING) = false [owise] .
+
+  *** an occurrence is one event by its dedupe key: enqueueing one that is there, however it stands, adds nothing
+  op tickEnqueued : Schedule Nat Soup -> Bool .
+  eq tickEnqueued(SCHEDULE, MOMENT, scheduleTick(SCHEDULE, MOMENT, BODY, STANDING) SOUP) = true .
+  eq tickEnqueued(SCHEDULE, MOMENT, SOUP) = false [owise] .
+  op enqueueTick : Schedule Nat ScheduleBody Soup -> Soup .
+  eq enqueueTick(SCHEDULE, MOMENT, BODY, SOUP) =
+    if tickEnqueued(SCHEDULE, MOMENT, SOUP) then SOUP
+    else scheduleTick(SCHEDULE, MOMENT, BODY, TickState.pending) SOUP fi .
+
+  *** how many pending events the schedule holds
+  op pendingTicks : Schedule Soup -> Nat .
+  eq pendingTicks(SCHEDULE, scheduleTick(SCHEDULE, MOMENT, BODY, TickState.pending) SOUP) =
+    s pendingTicks(SCHEDULE, SOUP) .
+  eq pendingTicks(SCHEDULE, scheduleExtraTick(SCHEDULE) SOUP) = s pendingTicks(SCHEDULE, SOUP) .
+  eq pendingTicks(SCHEDULE, SOUP) = 0 [owise] .
+
+  *** which runs are about the subject
+  op aboutKey : SubjectKey Soup -> Soup .
+  eq aboutKey(KEY, runAbout(RUN, KEY) SOUP) = runAbout(RUN, KEY) aboutKey(KEY, SOUP) .
+  eq aboutKey(KEY, SOUP) = none [owise] .
+
+  *** @stmt C1 @7f0564af a schedule holds exactly one pending event
+  ceq holds("schedules:C1", schedule(SCHEDULE, BODY) SOUP) = false if pendingTicks(SCHEDULE, SOUP) =/= 1 .
+  eq holds("schedules:C1", SOUP) = true [owise] .
+
+  *** @stmt C2 @12e59f93 only the service token may use the routes of schedules
+  *** @stmt C8 @06a75042 GET /schedules/{id} includes the time at which the pending event is due
+  *** @stmt K1 @f5628b7e only the schedule posts its tick: one posted to POST /events is refused with 403
+  op floorSchedulesSaid : Soup -> Sayings .
+  eq floorSchedulesSaid(SOUP) =
+    answers("schedules:C2", "GET /schedules", "open to", "the service token only") ;;
+    answers("schedules:C2", "GET /schedules/{id}", "open to", "the service token only") ;;
+    answers("schedules:C2", "POST /schedules", "open to", "the service token only") ;;
+    answers("schedules:C2", "PUT /schedules/{id}", "open to", "the service token only") ;;
+    answers("schedules:C2", "DELETE /schedules/{id}", "open to", "the service token only") ;;
+    answers("schedules:C2", "POST /schedules/{id}/trigger", "open to", "the service token only") ;;
+    answers("schedules:C8", "GET /schedules/{id}", "availableAt of the pending event", "included") ;;
+    answers("schedules:K1", "POST /events", "status when the event is a schedule's tick", "403") .
+
+  *** @stmt C3 @1166ccd3 POST /schedules makes a schedule and enqueues its first occurrence
+  rl [schedule-is-made] : { scheduleUnmade(SCHEDULE) SOUP } =>
+    { schedule(SCHEDULE, ScheduleBody.first) scheduleTick(SCHEDULE, 1, ScheduleBody.first, TickState.pending) SOUP } .
+
+  *** @stmt C4 @4ee44235 PUT replaces the one pending event with one that carries the new body
+  *** @stmt C5 @38f5a72b the dropped event gives up its key, so the new pending event is at the same occurrence
+  rl [schedule-is-put-again] :
+    { schedule(SCHEDULE, ScheduleBody.first) scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.pending) SOUP } =>
+    { schedule(SCHEDULE, ScheduleBody.second)
+      scheduleTick(SCHEDULE, MOMENT, ScheduleBody.second, TickState.pending) SOUP } .
+
+  *** @stmt C6 @f92e3116 DELETE drops the schedule's one pending event; the schedule goes with it
+  rl [schedule-is-deleted] :
+    { schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.pending) SOUP } => { SOUP } .
+
+  *** @stmt C7 @9a2598ca a trigger enqueues one extra instance of the schedule's event now
+  rl [schedule-is-triggered] : { triggerLeft(SCHEDULE) schedule(SCHEDULE, BODY) SOUP } =>
+    { schedule(SCHEDULE, BODY) scheduleExtraTick(SCHEDULE) SOUP } .
+
+  *** @stmt K2 @0b1c273b handling a tick enqueues the next occurrence first, and only then starts the line
+  *** the world walks two occurrences, so only the first is handled; a tick of a schedule that was deleted
+  *** is left alone, since the design pages do not say what becomes of it; the next occurrence of an extra
+  *** instance is the one already pending
+  crl [schedule-tick-starts-line] :
+    { schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP } =>
+    { schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.acked)
+      startArrived(SubjectKey.one) startCarries(SubjectKey.one, SCHEDULE, aboutKey(SubjectKey.one, SOUP))
+      enqueueTick(SCHEDULE, s MOMENT, BODY, SOUP) }
+    if tickWaits(STANDING) /\ MOMENT < 2 /\ not has(startArrived(SubjectKey.one), SOUP) .
+  crl [schedule-extra-tick-starts-line] : { schedule(SCHEDULE, BODY) scheduleExtraTick(SCHEDULE) SOUP } =>
+    { schedule(SCHEDULE, BODY) startArrived(SubjectKey.one)
+      startCarries(SubjectKey.one, SCHEDULE, aboutKey(SubjectKey.one, SOUP)) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+
+  *** @stmt K3 @3b7544fe a tick whose line cannot start is dead-lettered, and the next occurrence is already pending
+  crl [schedule-tick-is-refused] :
+    { schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP } =>
+    { schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.dead)
+      enqueueTick(SCHEDULE, s MOMENT, BODY, SOUP) }
+    if tickWaits(STANDING) /\ MOMENT < 2 .
+
+  *** @stmt K4 @7b88b01a a tick retried after another error enqueues nothing twice: an occurrence is one event
+  crl [schedule-tick-fails-and-waits] :
+    { schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.pending) SOUP } =>
+    { schedule(SCHEDULE, BODY) scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.retrying)
+      enqueueTick(SCHEDULE, s MOMENT, BODY, SOUP) }
+    if MOMENT < 2 .
+  eq holds("schedules:K4", scheduleTick(SCHEDULE, MOMENT, BODY, STANDING)
+      scheduleTick(SCHEDULE, MOMENT, OTHERBODY, OTHERSTANDING) SOUP) = false .
+  eq holds("schedules:K4", SOUP) = true [owise] .
+
+  *** @stmt M1 @5871a878 a run the tick of a schedule started remembers that schedule; a service's run remembers none
+  *** once the start is routed, the run that was not about the subject before is the one the start began
+  ceq { startCarries(KEY, SCHEDULE, BEFORE) runAbout(RUN, KEY) SOUP } =
+    { runAbout(RUN, KEY) runStartedBy(RUN, SCHEDULE) SOUP }
+    if not has(startArrived(KEY), SOUP) /\ not has(runAbout(RUN, KEY), BEFORE) .
+
+  *** @stmt M4 @32218cdb a start that joins an open run leaves that run as it began
+  ceq { startCarries(KEY, SCHEDULE, BEFORE) SOUP } = { SOUP }
+    if not has(startArrived(KEY), SOUP) /\ aboutKey(KEY, SOUP) == BEFORE .
+
+  *** @stmt M2 @533d3b5b a run another run started is remembered as started the way that run was
+  *** the walk shows the way through an internal event: a line starts on the settling of the scheduled run
+  crl [line-starts-on-scheduled-run-settling] :
+    { settledStartLeft(RUN) run(RUN, LINE, settled(OUTCOME)) runStartedBy(RUN, SCHEDULE) SOUP } =>
+    { run(RUN, LINE, settled(OUTCOME)) runStartedBy(RUN, SCHEDULE) startArrived(SubjectKey.one)
+      startCarries(SubjectKey.one, SCHEDULE, aboutKey(SubjectKey.one, SOUP)) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+
+  *** @stmt M3 @74ad2963 a start made with the service token is a service's, even from a station of a scheduled run
+  crl [scheduled-run-starts-as-service] :
+    { run(RUN, LINE, RunState.open) runStartedBy(RUN, SCHEDULE) SOUP } =>
+    { run(RUN, LINE, RunState.open) runStartedBy(RUN, SCHEDULE) startArrived(SubjectKey.one) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+
+  op tickStands : TickState -> String .
+  eq tickStands(TickState.pending) = "is pending" .
+  eq tickStands(TickState.retrying) = "failed and waits to be retried" .
+  eq tickStands(TickState.acked) = "was handled" .
+  eq tickStands(TickState.dead) = "is dead-lettered" .
+  eq called(Schedule.nightly) = "the nightly schedule" .
+  eq say(schedule(SCHEDULE, ScheduleBody.first)) = "There is " + called(SCHEDULE) + "." .
+  eq say(schedule(SCHEDULE, ScheduleBody.second)) = "The body of " + called(SCHEDULE) + " is the new one." .
+  eq say(scheduleTick(SCHEDULE, MOMENT, BODY, STANDING)) =
+    "Occurrence " + string(MOMENT, 10) + " of " + called(SCHEDULE) + " " + tickStands(STANDING) + "." .
+  eq say(scheduleExtraTick(SCHEDULE)) = "An extra instance of the tick of " + called(SCHEDULE) + " is pending." .
+  eq say(scheduleUnmade(SCHEDULE)) = "" .
+  eq say(triggerLeft(SCHEDULE)) = "" .
+  eq say(settledStartLeft(RUN)) = "" .
+  eq say(startCarries(KEY, SCHEDULE, BEFORE)) =
+    "The start for " + called(KEY) + " is made by " + called(SCHEDULE) + "." .
+  eq act('schedule-is-made) = "A service makes the schedule." .
+  eq act('schedule-is-put-again) = "A service puts the schedule again, with a new body." .
+  eq act('schedule-is-deleted) = "A service deletes the schedule." .
+  eq act('schedule-is-triggered) = "A service triggers the schedule." .
+  eq act('schedule-tick-starts-line) =
+    "The tick is handled: the next occurrence is enqueued, then the line is started." .
+  eq act('schedule-extra-tick-starts-line) = "The extra instance is handled, and the line is started." .
+  eq act('schedule-tick-is-refused) =
+    "The tick is handled: the next occurrence is enqueued, then the line refuses." .
+  eq act('schedule-tick-fails-and-waits) = "Handling the tick fails after the next occurrence is enqueued." .
+  eq act('line-starts-on-scheduled-run-settling) = "A line starts on the settling of the scheduled run." .
+  eq act('scheduled-run-starts-as-service) = "A station of the scheduled run makes a start with the service token." .
+  eq claim("schedules:C1") = "a schedule holds exactly one pending event." .
+  eq claim("schedules:K4") = "no occurrence of a schedule is enqueued twice." .
+endm

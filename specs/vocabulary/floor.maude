@@ -72,6 +72,10 @@ fmod FLOOR-WORDS is
     not visitOver(STANDING) or standsAt(RUN, STATION, SOUP) .
   eq standsAt(RUN, STATION, SOUP) = false [owise] .
 
+  *** the station a visit is at
+  op stationOf : Visit -> Station .
+  eq stationOf(stationRun(RUN, STATION, ROUND)) = STATION .
+
   op called : Run -> String .
   eq called(Run.one) = "run one" .
   eq called(Run.two) = "run two" .
@@ -98,6 +102,11 @@ fmod FLOOR-WORDS is
   eq described(VisitState.failed) = "failed" .
   eq described(VisitState.cancelled) = "was cancelled" .
   eq described(STANDING) = "changed" [owise] .
+
+  *** a visit as a phrase names it
+  op visitCalled : Visit -> String .
+  eq visitCalled(stationRun(RUN, STATION, ROUND)) =
+    "visit " + string(ROUND, 10) + " of " + called(STATION) + " by " + called(RUN) .
 
   eq say(run(RUN, LINE, STATE)) = "The " + called(RUN) + " of " + called(LINE) + " " + described(STATE) + "." .
   eq say(runAbout(RUN, KEY)) = "The " + called(RUN) + " is about " + called(KEY) + "." .

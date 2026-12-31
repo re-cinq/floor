@@ -1,0 +1,32 @@
+*** The words the specs of Floor share about what a start gives a run: its repo and the version of its line.
+*** It names things and states nothing.
+fmod FLOOR-STARTING is
+  protecting FLOOR-WORDS .
+
+  sorts FloorRepo LineVersion .
+
+  *** FloorRepo is the repository a run works in: a spec declares the repos it speaks of; a run that has none
+  *** has the null repo, which is a repo of its own
+  op FloorRepo.none : -> FloorRepo [ctor] .
+  *** LineVersion is one immutable version of an assembly line: the latest, or one a spec declares
+  op LineVersion.latest : -> LineVersion [ctor] .
+
+  *** the repo a run has
+  op runRepo : Run FloorRepo -> Fact [ctor] .
+  *** the version of its assembly line a run executes
+  op runVersion : Run LineVersion -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars REPO : FloorRepo .
+  vars VERSION : LineVersion .
+
+  op called : FloorRepo -> String .
+  eq called(FloorRepo.none) = "no repo" .
+  eq called(REPO) = "a repo" [owise] .
+  op called : LineVersion -> String .
+  eq called(LineVersion.latest) = "the latest version" .
+  eq called(VERSION) = "a version" [owise] .
+
+  eq say(runRepo(RUN, REPO)) = "The " + called(RUN) + " has " + called(REPO) + "." .
+  eq say(runVersion(RUN, VERSION)) = "The " + called(RUN) + " executes " + called(VERSION) + " of its line." .
+endfm

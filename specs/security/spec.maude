@@ -1,0 +1,8 @@
+*** Who the floor answers: the callers, the visit token, the git credential and the gateway token, as one whole.
+*** @spec security spec.md
+mod SECURITY is
+  including SECURITY-CALLERS .
+  including SECURITY-VISIT-TOKENS .
+  including SECURITY-GIT-CREDENTIALS .
+  including SECURITY-GATEWAY-TOKENS .
+endm

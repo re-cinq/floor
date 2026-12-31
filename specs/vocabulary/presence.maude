@@ -1,0 +1,27 @@
+*** The words the specs of Floor share about clusters: a cluster and when its agent was last seen.
+*** It names things and states nothing.
+fmod FLOOR-PRESENCE is
+  protecting FLOOR-WORDS .
+
+  sorts Cluster Seen .
+
+  *** Cluster is a cluster of worker pods, known to the floor by its id: two clusters any model may use
+  ops Cluster.internal Cluster.satellite : -> Cluster [ctor] .
+  *** when the cluster's agent last registered: never, or at a minute of the clock
+  op Seen.never : -> Seen [ctor] .
+  op seenAt : Nat -> Seen [ctor] .
+
+  *** a cluster the floor has on record, and when it was last seen
+  op cluster : Cluster Seen -> Fact [ctor] .
+
+  vars CLUSTER : Cluster .
+  vars MINUTE : Nat .
+
+  op called : Cluster -> String .
+  eq called(Cluster.internal) = "the internal cluster" .
+  eq called(Cluster.satellite) = "the satellite cluster" .
+
+  eq say(cluster(CLUSTER, Seen.never)) = "On record: " + called(CLUSTER) + ", never seen." .
+  eq say(cluster(CLUSTER, seenAt(MINUTE))) =
+    "On record: " + called(CLUSTER) + ", last seen at minute " + string(MINUTE, 10) + "." .
+endfm

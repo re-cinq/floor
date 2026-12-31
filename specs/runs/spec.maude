@@ -37,7 +37,7 @@ mod RUNS is
     max(s ROUND, nextRound(RUN, STATION, SOUP)) .
   eq nextRound(RUN, STATION, SOUP) = 1 [owise] .
 
-  *** @stmt S1 @6cbe7627 a start begins a run and opens a visit at the entry when no open run holds the subject
+  *** @stmt S1 @1523893f a start begins a run and opens a visit at the entry or the named node
   crl [start-arrives-for-subject] : { SOUP } => { startArrived(SubjectKey.one) SOUP }
     if not has(startArrived(SubjectKey.one), SOUP) .
   crl [start-begins-run] : { startArrived(KEY) idleRun(RUN) SOUP } =>

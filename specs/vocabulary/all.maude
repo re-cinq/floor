@@ -1,2 +1,5 @@
 *** The words the specs of Floor share, loaded once after the kernel and before any spec.
 load floor.maude
+load starting.maude
+load presence.maude
+load schedules.maude

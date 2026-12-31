@@ -1,0 +1,22 @@
+*** What the check of the costs spec runs: the kernel, the shared words, the specs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load collecting.maude
+load journal.maude
+load spec.maude
+
+mod COSTS-CHECK is
+  including COSTS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "costs" .
+  eq start("two runs") = idleRun(Run.one) idleRun(Run.two) costCallLeft(stationRun(Run.one, Station.first, 1))
+    costCallLeft(stationRun(Run.two, Station.first, 1)) .
+  eq start("one journal") = idleRun(Run.one) reopenLeft(Run.one) costCallLeft(stationRun(Run.one, Station.first, 1))
+    journalClaimLeft(stationRun(Run.one, Station.first, 1)) journalGiveUpLeft(stationRun(Run.one, Station.first, 1))
+    journalSessionLeft(stationRun(Run.one, Station.first, 1)) costReplayLeft(stationRun(Run.one, Station.second, 1)) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; costsSaid(SOUP) .
+endm

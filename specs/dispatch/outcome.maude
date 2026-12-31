@@ -1,0 +1,84 @@
+*** The outcome of an agent visit: how the floor reads it from the agent's result and reports it once.
+*** @spec dispatch spec.md#The+outcome
+mod DISPATCH-OUTCOME is
+  including DISPATCH-CLAIMING .
+
+  sorts ResultMarker AgentResult .
+
+  *** a marker line in an agent's result: not there, there and unreadable, or naming how the visit ends
+  ops ResultMarker.absent ResultMarker.unreadable : -> ResultMarker [ctor] .
+  op markerSays : VisitState -> ResultMarker [ctor] .
+  *** the text of an agent's result: its LORE_NODE_RESULT marker, then its REVIEW_RESULT marker
+  op agentResult : ResultMarker ResultMarker -> AgentResult [ctor] .
+  *** a station with result_required: true
+  op resultRequired : Station -> Fact [ctor] .
+  *** bookkeeping: an agent that ended having printed neither marker
+  op agentSilent : Visit -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STATION : Station .
+  vars STANDING LATER : VisitState .
+  vars MARKER : ResultMarker .
+  vars RESULT : AgentResult .
+  vars REQUIRED : Bool .
+  vars SOUP : Soup .
+
+  *** the outcome read from an agent's result, given whether its station requires one
+  op outcomeRead : AgentResult Bool -> VisitState .
+  *** the report the floor writes when the agent of the visit ends with that result
+  op agentEnds : Visit AgentResult Soup -> Soup .
+  eq agentEnds(VISIT, RESULT, SOUP) =
+    dispatchReport(VISIT, outcomeRead(RESULT, has(resultRequired(stationOf(VISIT)), SOUP)), SOUP) .
+
+  *** @stmt O1 @83895a1a the event that ends an agent's work becomes the report on its visit once
+  eq holds("dispatch:O1", visit(VISIT, STANDING) visit(VISIT, LATER) SOUP) = false .
+  eq holds("dispatch:O1", SOUP) = true [owise] .
+
+  *** @stmt O2 @c436d9bc LORE_NODE_RESULT is read first, then REVIEW_RESULT, and with neither the outcome is success
+  eq outcomeRead(agentResult(markerSays(STANDING), MARKER), REQUIRED) = STANDING .
+  eq outcomeRead(agentResult(ResultMarker.absent, markerSays(STANDING)), REQUIRED) = STANDING .
+  eq outcomeRead(agentResult(ResultMarker.absent, ResultMarker.absent), false) = VisitState.succeeded .
+  crl [agent-ends-with-node-result] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
+      agentEnds(VISIT, agentResult(markerSays(VisitState.failed), markerSays(VisitState.succeeded)), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  crl [agent-ends-with-review-result] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
+      agentEnds(VISIT, agentResult(ResultMarker.absent, markerSays(VisitState.failed)), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  crl [agent-ends-with-no-marker] : { agentResource(VISIT) SOUP } => { agentResource(VISIT) agentSilent(VISIT)
+      agentEnds(VISIT, agentResult(ResultMarker.absent, ResultMarker.absent), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  eq scenario("dispatch:O2") =
+    outcomeRead(agentResult(markerSays(VisitState.failed), markerSays(VisitState.succeeded)), false)
+      == VisitState.failed and
+    outcomeRead(agentResult(ResultMarker.absent, markerSays(VisitState.failed)), false) == VisitState.failed and
+    outcomeRead(agentResult(ResultMarker.absent, ResultMarker.absent), false) == VisitState.succeeded .
+
+  *** @stmt O3 @6a411dce a marker that is there and cannot be read makes the outcome failed
+  eq outcomeRead(agentResult(ResultMarker.unreadable, MARKER), REQUIRED) = VisitState.failed .
+  eq outcomeRead(agentResult(ResultMarker.absent, ResultMarker.unreadable), REQUIRED) = VisitState.failed .
+  crl [agent-ends-with-unreadable-marker] : { agentResource(VISIT) SOUP } => { agentResource(VISIT)
+      agentEnds(VISIT, agentResult(ResultMarker.unreadable, markerSays(VisitState.succeeded)), SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+
+  *** @stmt O4 @99057787 a station with result_required takes no success from silence
+  eq outcomeRead(agentResult(ResultMarker.absent, ResultMarker.absent), true) = VisitState.failed .
+  ceq holds("dispatch:O4", agentSilent(VISIT) visit(VISIT, VisitState.succeeded) SOUP) = false
+    if has(resultRequired(stationOf(VISIT)), SOUP) .
+  eq holds("dispatch:O4", SOUP) = true [owise] .
+
+  *** @stmt O5 @ee01a9d7 a pod killed from outside posts nothing, and its visit fails at its deadline
+  crl [killed-pod-visit-fails-at-deadline] : { agentResource(VISIT) SOUP } =>
+    { agentResource(VISIT) dispatchReport(VISIT, VisitState.failed, SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+
+  eq say(resultRequired(STATION)) = "" .
+  eq say(agentSilent(VISIT)) = "The agent of " + visitCalled(VISIT) + " ended without a marker." .
+  eq act('agent-ends-with-node-result) =
+    "The agent ends with LORE_NODE_RESULT naming failed and REVIEW_RESULT naming success, and the first is read." .
+  eq act('agent-ends-with-review-result) = "The agent ends with only REVIEW_RESULT, naming failed, and it is read." .
+  eq act('agent-ends-with-no-marker) = "The agent ends having printed neither marker." .
+  eq act('agent-ends-with-unreadable-marker) = "The agent ends with a LORE_NODE_RESULT marker that cannot be read." .
+  eq act('killed-pod-visit-fails-at-deadline) = "The pod is killed from outside, and the visit's deadline passes." .
+  eq claim("dispatch:O1") = "a visit carries one report, however often its ending is posted." .
+  eq claim("dispatch:O4") = "a station that requires a result takes no success from an agent that printed no marker." .
+endm

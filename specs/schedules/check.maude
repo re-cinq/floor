@@ -1,0 +1,23 @@
+*** What the check of the schedules spec runs: the kernel, the shared words, the specs, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load spec.maude
+
+mod SCHEDULES-CHECK is
+  including SCHEDULES .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "schedules" .
+  *** the world of the runs spec, where a settled run is reopened by hand
+  eq start("floor") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one) .
+  *** one run and a schedule nobody made yet, which a caller may trigger once
+  eq start("schedule") = idleRun(Run.one) scheduleUnmade(Schedule.nightly) triggerLeft(Schedule.nightly) .
+  *** two runs and a schedule put once, where the settling of run one may start a line
+  eq start("passing on") = idleRun(Run.one) idleRun(Run.two) settledStartLeft(Run.one)
+    schedule(Schedule.nightly, ScheduleBody.second)
+    scheduleTick(Schedule.nightly, 1, ScheduleBody.second, TickState.pending) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; floorSchedulesSaid(SOUP) .
+endm

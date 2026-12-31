@@ -1,0 +1,6 @@
+*** Routing as a whole: the events a happening carries, and what comes from outside.
+*** @spec routing spec.md
+mod ROUTING is
+  including ROUTING-EVENTS .
+  including ROUTING-OUTSIDE .
+endm

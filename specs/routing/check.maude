@@ -1,0 +1,18 @@
+*** What the check of the routing spec runs: the kernel, the shared words, the runs spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load ../runs/spec.maude
+load events.maude
+load outside.maude
+load spec.maude
+
+mod ROUTING-CHECK is
+  including ROUTING .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "routing" .
+  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) routingExtraLeft .
+  eq said(SOUP) = floorRunsSaid(SOUP) .
+endm
