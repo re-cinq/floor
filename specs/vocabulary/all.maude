@@ -11,3 +11,4 @@ load journal.maude
 load dispatch.maude
 load blobs.maude
 load distribution.maude
+load access.maude

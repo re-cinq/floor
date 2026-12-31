@@ -1,10 +1,23 @@
-*** The dispatch of a visit, whole: the queue, claiming, the kinds of worker, the two gates and the outcome.
+*** The dispatch of a visit, whole: the queue, claiming, late calls, the kinds of worker, a service refused or stopped,
+*** a dispatch delivered again, aborts, the local agents, the two gates, the outcome and the outcomes a station lists.
 *** @spec dispatch spec.md
 mod DISPATCH is
   including DISPATCH-QUEUE .
   including DISPATCH-CLAIMING .
   including DISPATCH-WORKERS .
+  including DISPATCH-SERVICES .
+  including DISPATCH-LATE .
+  including DISPATCH-REDELIVERY .
+  including DISPATCH-ABORTS .
+  including DISPATCH-LOCAL .
   including DISPATCH-MODELS .
   including DISPATCH-CREDIT .
   including DISPATCH-OUTCOME .
+  including DISPATCH-LISTED .
+
+  vars SOUP : Soup .
+
+  *** everything the parts of dispatch say; dispatchSaid holds what the queue and claiming say
+  op dispatchWholeSaid : Soup -> Sayings .
+  eq dispatchWholeSaid(SOUP) = dispatchSaid(SOUP) ;; dispatchQueueSaid ;; dispatchWorkersSaid .
 endm

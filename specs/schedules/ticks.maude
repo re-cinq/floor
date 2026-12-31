@@ -1,0 +1,109 @@
+*** How the tick of a schedule is claimed and handled, and what its handling enqueues.
+*** @spec schedules spec.md#Ticks
+mod SCHEDULES-TICKS is
+  including SCHEDULES-ROUTES .
+
+  *** bookkeeping: the schedule a start in flight on a subject carries, with the runs that were about the subject
+  *** when the start was made; and a post under the key of an occurrence that a visit may still make
+  op startCarries : SubjectKey Schedule Soup -> Fact [ctor] .
+  op keyPostLeft : Schedule -> Fact [ctor] .
+
+  vars SCHEDULE : Schedule .
+  vars BODY CARRIED OTHERBODY : ScheduleBody .
+  vars STANDING OTHERSTANDING : TickState .
+  vars MOMENT LATER : Nat .
+  vars RUN : Run .
+  vars KEY : SubjectKey .
+  vars SOUP BEFORE : Soup .
+
+  *** which runs are about the subject
+  op aboutKey : SubjectKey Soup -> Soup .
+  eq aboutKey(KEY, runAbout(RUN, KEY) SOUP) = runAbout(RUN, KEY) aboutKey(KEY, SOUP) .
+  eq aboutKey(KEY, SOUP) = none [owise] .
+
+  *** the world walks two occurrences, so only the first is claimed
+  crl [schedule-tick-is-claimed] : { scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP } =>
+    { scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.claimed) SOUP } if tickWaits(STANDING) /\ MOMENT < 2 .
+
+  *** @stmt K2 @0b1c273b handling a tick enqueues the next occurrence first, and only then starts the line
+  crl [schedule-tick-starts-line] : { scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.claimed) SOUP } =>
+    { scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.acked) startArrived(SubjectKey.one)
+      startCarries(SubjectKey.one, SCHEDULE, aboutKey(SubjectKey.one, SOUP)) nextEnqueued(SCHEDULE, MOMENT, SOUP) }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+
+  *** the tick of the schedule with the empty name is not read as a tick, so nothing is enqueued after it
+  *** @stmt K6 @6f04fa03 the next occurrence is the one after the handled tick's own, so no occurrence is skipped
+  *** @stmt K9 @e93b3250 the tick of a schedule that was deleted enqueues no next occurrence
+  op nextEnqueued : Schedule Nat Soup -> Soup .
+  ceq nextEnqueued(SCHEDULE, MOMENT, schedule(SCHEDULE, BODY) SOUP) =
+    schedule(SCHEDULE, BODY) enqueueTick(SCHEDULE, s MOMENT, BODY, SOUP) if SCHEDULE =/= Schedule.unnamed .
+  eq nextEnqueued(SCHEDULE, MOMENT, SOUP) = SOUP [owise] .
+  ceq holds("schedules:K6",
+    scheduleTick(SCHEDULE, MOMENT, BODY, STANDING) scheduleTick(SCHEDULE, LATER, OTHERBODY, OTHERSTANDING) SOUP) =
+    false if LATER > s MOMENT /\ not tickEnqueued(SCHEDULE, s MOMENT, SOUP) .
+  eq holds("schedules:K6", SOUP) = true [owise] .
+  ceq holds("schedules:K9", scheduleTick(SCHEDULE, MOMENT, BODY, TickState.pending) SOUP) = false
+    if not scheduleExists(SCHEDULE, SOUP) .
+  eq holds("schedules:K9", SOUP) = true [owise] .
+
+  *** @stmt K3 @3b7544fe a tick whose line cannot start is dead-lettered, and the next occurrence is already pending
+  rl [schedule-tick-is-refused] : { scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.claimed) SOUP } =>
+    { scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.dead) nextEnqueued(SCHEDULE, MOMENT, SOUP) } .
+
+  *** @stmt K4 @7b88b01a a tick retried after another error enqueues nothing twice: an occurrence is one event
+  rl [schedule-tick-fails-and-waits] : { scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.claimed) SOUP } =>
+    { scheduleTick(SCHEDULE, MOMENT, CARRIED, TickState.retrying) nextEnqueued(SCHEDULE, MOMENT, SOUP) } .
+  eq holds("schedules:K4", scheduleTick(SCHEDULE, MOMENT, BODY, STANDING)
+      scheduleTick(SCHEDULE, MOMENT, OTHERBODY, OTHERSTANDING) SOUP) = false .
+  eq holds("schedules:K4", SOUP) = true [owise] .
+
+  *** @stmt K7 @d5cffb6e handling the extra tick of a trigger enqueues no further tick
+  crl [schedule-extra-tick-starts-line] : { schedule(SCHEDULE, BODY) scheduleExtraTick(SCHEDULE) SOUP } =>
+    { schedule(SCHEDULE, BODY) startArrived(SubjectKey.one)
+      startCarries(SubjectKey.one, SCHEDULE, aboutKey(SubjectKey.one, SOUP)) SOUP }
+    if not has(startArrived(SubjectKey.one), SOUP) .
+
+  *** the walk goes on to the claimed tick of a schedule that is gone, through schedule-tick-starts-line
+  *** @stmt K8 @a0a7d594 a tick already claimed when its schedule is put or deleted is left alone
+  eq scenario("schedules:K8") =
+    has(scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.claimed),
+      schedulePut(Schedule.nightly, ScheduleBody.second, schedule(Schedule.nightly, ScheduleBody.first)
+        scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.claimed))) and
+    scheduleDeleted(Schedule.nightly, schedule(Schedule.nightly, ScheduleBody.first)
+      scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.claimed)) ==
+    scheduleTick(Schedule.nightly, 1, ScheduleBody.first, TickState.claimed) .
+
+  *** the code lets a visit token choose the dedupe key of the event it posts, the key of an occurrence too
+  *** @stmt K10 @acc269b5 the dedupe key of an occurrence is the schedule's alone
+  crl [visit-posts-under-tick-key] :
+    { keyPostLeft(SCHEDULE) scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP } =>
+    { tickKeyTaken(SCHEDULE, s MOMENT) scheduleTick(SCHEDULE, MOMENT, CARRIED, STANDING) SOUP }
+    if not tickEnqueued(SCHEDULE, s MOMENT, SOUP) .
+  eq holds("schedules:K10", tickKeyTaken(SCHEDULE, MOMENT) SOUP) = false .
+  eq holds("schedules:K10", SOUP) = true [owise] .
+
+  *** @stmt K1 @f5628b7e only the schedule posts its tick: one posted to POST /events is refused with 403
+  *** @stmt K5 @e616305c the payload of a tick is the schedule's payload with scheduledFor added or replaced
+  op scheduleTicksSaid : -> Sayings .
+  eq scheduleTicksSaid =
+    answers("schedules:K1", "POST /events", "status when the event is a schedule's tick", "403") ;;
+    answers("schedules:K5", "POST /events/claim", "payload of a schedule's tick",
+      "the payload of the schedule, with scheduledFor set to the time of the occurrence") .
+
+  eq say(startCarries(KEY, SCHEDULE, BEFORE)) =
+    "The start for " + called(KEY) + " is made by " + called(SCHEDULE) + "." .
+  eq say(keyPostLeft(SCHEDULE)) = "" .
+  eq act('schedule-tick-is-claimed) = "The loop claims the tick." .
+  eq act('schedule-tick-starts-line) =
+    "The claimed tick is handled: the next occurrence is enqueued if the schedule is there, then the line is started." .
+  eq act('schedule-extra-tick-starts-line) = "The extra instance is handled, and the line is started." .
+  eq act('schedule-tick-is-refused) =
+    "The claimed tick is handled: the next occurrence is enqueued if the schedule is there, then the line refuses." .
+  eq act('schedule-tick-fails-and-waits) = "Handling the claimed tick fails after its next occurrence is enqueued." .
+  eq act('visit-posts-under-tick-key) =
+    "A visit posts an event of its own under the dedupe key of the schedule's next occurrence." .
+  eq claim("schedules:K4") = "no occurrence of a schedule is enqueued twice." .
+  eq claim("schedules:K6") = "no occurrence of a schedule is skipped." .
+  eq claim("schedules:K9") = "no tick is pending for a schedule that was deleted." .
+  eq claim("schedules:K10") = "no event but the schedule's tick holds the dedupe key of an occurrence." .
+endm

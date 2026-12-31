@@ -1,51 +1,60 @@
-*** What the loop reaps and when, and how a replica says whether it runs the loop.
-*** @spec sweep spec.md#Reaping,The+replica
+*** What the loop reaps: which blob is named, how old a blob is and when a pass is made.
+*** @spec sweep spec.md#Reaping
 mod SWEEP-REAPING is
-  including SWEEP-DEADLINES .
+  including SWEEP-PODS .
+  including BLOBS-SEEDING .
 
-  sorts SweepBlob SweepReplica .
+  sort SweepReplica .
 
-  *** the blobs the worlds hold: an edited plan a person's page uploads, a draft a visit's report names, a file a
-  *** line seeds, and a blob nothing names
-  ops SweepBlob.plan SweepBlob.draft SweepBlob.seed SweepBlob.stray : -> SweepBlob [ctor] .
+  *** the bytes the worlds hold beside those of the blobs spec: an edited plan a person's page uploads, and bytes
+  *** nothing names
+  ops BlobBytes.plan BlobBytes.stray : -> BlobBytes [ctor] .
+  ops BlobHash.plan BlobHash.stray : -> BlobHash [ctor] .
   *** two replicas of the api
   ops SweepReplica.leader SweepReplica.follower : -> SweepReplica [ctor] .
 
   *** a replica, and whether it holds the lease
   op sweepReplica : SweepReplica Bool -> Fact [ctor] .
-  *** a blob in the store and the step it was stored at
-  op sweepBlobStored : SweepBlob Nat -> Fact [ctor] .
-  *** the visit whose token uploaded a blob: its report names the blob when the visit succeeds
-  op sweepBlobFrom : SweepBlob Visit -> Fact [ctor] .
-  *** a file the assembly line seeds into its runs
-  op sweepBlobSeeded : SweepBlob Line -> Fact [ctor] .
-  *** bookkeeping: a blob that was reaped, the step it was stored at and the step it was reaped at; the replica
-  *** that made the last pass and its step; an upload the page of a visit may still make
-  op sweepBlobReaped : SweepBlob Nat Nat -> Fact [ctor] .
+  *** the step the bytes of a blob were first stored at
+  op sweepStoredAt : BlobHash Nat -> Fact [ctor] .
+  *** the blob was uploaded for the visit with POST /blobs, and the report of the visit names it when it succeeds
+  op sweepUploadFor : BlobHash Visit -> Fact [ctor] .
+  *** the conversation archive of a visit
+  op sweepArchiveOf : Visit BlobHash -> Fact [ctor] .
+  *** bookkeeping: a blob that was reaped, the step it was stored at and the step it was reaped at; the step of
+  *** the last pass a replica remembers; an upload the page of a visit may still make
+  op sweepBlobReaped : BlobHash Nat Nat -> Fact [ctor] .
   op sweepReapPass : SweepReplica Nat -> Fact [ctor] .
-  op sweepUploadLeft : SweepBlob Visit -> Fact [ctor] .
+  op sweepUploadLeft : BlobBytes Visit -> Fact [ctor] .
 
+  vars RUN : Run .
   vars LINE : Line .
+  vars NAME : ItemName .
+  vars KIND : ItemKind .
+  vars SOURCE : ItemSource .
   vars VISIT : Visit .
-  vars BLOB : SweepBlob .
-  vars REPLICA OTHER : SweepReplica .
-  vars TIME STORED LAST DEADLINE OPENED : Nat .
-  vars LEADS : Bool .
+  vars BYTES : BlobBytes .
+  vars HASH : BlobHash .
+  vars REPLICA : SweepReplica .
+  vars TIME STORED LAST OTHER : Nat .
   vars SOUP : Soup .
 
-  *** an hour between two passes and a day, in minutes, unless a check walks a smaller world
-  ops sweepReapEvery sweepDay : -> Nat .
-  eq sweepReapEvery = 60 [owise] .
-  eq sweepDay = 1440 [owise] .
+  eq blobSha(BlobBytes.plan) = BlobHash.plan .
+  eq blobSha(BlobBytes.stray) = BlobHash.stray .
 
-  *** an assembly line or the report of a visit names the blob
-  op sweepNamed : SweepBlob Soup -> Bool .
-  eq sweepNamed(BLOB, sweepBlobSeeded(BLOB, LINE) SOUP) = true .
-  eq sweepNamed(BLOB, sweepBlobFrom(BLOB, VISIT) visit(VISIT, VisitState.succeeded) SOUP) = true .
-  eq sweepNamed(BLOB, SOUP) = false [owise] .
+  *** an hour between two passes, in minutes, unless a check walks a smaller world
+  op sweepReapEvery : -> Nat .
+  eq sweepReapEvery = 60 [owise] .
+
+  op sweepAged : BlobHash Soup -> Bool .
+  eq sweepAged(HASH, sweepStoredAt(HASH, STORED) SOUP) = true .
+  eq sweepAged(HASH, SOUP) = false [owise] .
+  op sweepPassed : SweepReplica Soup -> Bool .
+  eq sweepPassed(REPLICA, sweepReapPass(REPLICA, LAST) SOUP) = true .
+  eq sweepPassed(REPLICA, SOUP) = false [owise] .
 
   *** @stmt R1 @95f7344c the loop reaps once an hour, on the instance that holds the lease, events in the same pass
-  crl [sweep-loop-reaps] : { now(TIME) sweepReplica(REPLICA, true) sweepReapPass(OTHER, LAST) SOUP } =>
+  crl [sweep-loop-reaps] : { now(TIME) sweepReplica(REPLICA, true) sweepReapPass(REPLICA, LAST) SOUP } =>
     { now(TIME) sweepReplica(REPLICA, true) sweepReapPass(REPLICA, TIME) sweepReaps(TIME, SOUP) }
     if TIME >= LAST + sweepReapEvery .
   eq holds("sweep:R1", sweepReapPass(REPLICA, LAST) sweepReplica(REPLICA, false) SOUP) = false .
@@ -53,61 +62,73 @@ mod SWEEP-REAPING is
 
   *** @stmt R2 @98d5ecb1 a blob is reaped when nothing names it and it is more than a day old, and no other is
   op sweepReaps : Nat Soup -> Soup .
-  ceq sweepReaps(TIME, sweepBlobStored(BLOB, STORED) SOUP) = sweepBlobReaped(BLOB, STORED, TIME) sweepReaps(TIME, SOUP)
-    if TIME > STORED + sweepDay /\ not sweepNamed(BLOB, SOUP) .
+  ceq sweepReaps(TIME, sweepStoredAt(HASH, STORED) SOUP) =
+    sweepBlobReaped(HASH, STORED, TIME) sweepReaps(TIME, blobDeleted(HASH, SOUP))
+    if TIME > STORED + sweepDay /\ not sweepNamed(HASH, SOUP) .
   eq sweepReaps(TIME, SOUP) = SOUP [owise] .
-  ceq holds("sweep:R2", sweepBlobReaped(BLOB, STORED, TIME) SOUP) = false if TIME <= STORED + sweepDay .
+  ceq holds("sweep:R2", sweepBlobReaped(HASH, STORED, TIME) SOUP) = false if TIME <= STORED + sweepDay .
   eq holds("sweep:R2", SOUP) = true [owise] .
 
   *** @stmt R3 @0cc46167 a file an assembly line seeds into its runs is named by the line and is kept
-  eq holds("sweep:R3", sweepBlobReaped(BLOB, STORED, TIME) sweepBlobSeeded(BLOB, LINE) SOUP) = false .
+  eq holds("sweep:R3", sweepBlobReaped(HASH, STORED, TIME) lineFile(LINE, NAME, HASH) SOUP) = false .
   eq holds("sweep:R3", SOUP) = true [owise] .
 
-  *** @stmt R4 @fa20ab05 what a visit still running uploaded is named by nothing until it reports, and is not reaped
-  crl [sweep-visit-uploads-blob] : { now(TIME) sweepUploadLeft(BLOB, VISIT) SOUP } =>
-    { now(TIME) sweepBlobStored(BLOB, TIME) sweepBlobFrom(BLOB, VISIT) SOUP }
-    if sweepOpen(VISIT, SOUP) .
-  ceq holds("sweep:R4", sweepBlobReaped(BLOB, STORED, TIME) sweepBlobFrom(BLOB, VISIT) SOUP) = false
-    if sweepOpen(VISIT, SOUP) .
+  *** @stmt R4 @773c9232 a blob a visit still running has uploaded is not reaped before the visit reports
+  eq holds("sweep:R4", sweepBlobReaped(HASH, STORED, TIME) sweepUploadFor(HASH, VISIT)
+    visit(VISIT, VisitState.open) SOUP) = false .
   eq holds("sweep:R4", SOUP) = true [owise] .
 
-  *** the open visits past their deadline
-  op sweepOverdueCount : Soup -> Nat .
-  eq sweepOverdueCount(now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visit(VISIT, VisitState.open) SOUP) =
-    (if TIME >= DEADLINE then 1 else 0 fi) + sweepOverdueCount(now(TIME) SOUP) .
-  eq sweepOverdueCount(SOUP) = 0 [owise] .
+  *** @stmt R5 @6d16b28f a start item, a report, a conversation archive, a record and a file of a line name a blob
+  op sweepNamed : BlobHash Soup -> Bool .
+  eq sweepNamed(HASH, bagItemIs(RUN, NAME, KIND, blobRef(HASH), SOURCE) SOUP) = true .
+  eq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.succeeded) SOUP) = true .
+  eq sweepNamed(HASH, sweepArchiveOf(VISIT, HASH) SOUP) = true .
+  eq sweepNamed(HASH, blobRecorded(VISIT, HASH) SOUP) = true .
+  eq sweepNamed(HASH, lineFile(LINE, NAME, HASH) SOUP) = true .
+  eq sweepNamed(HASH, SOUP) = false [owise] .
+  eq scenario("sweep:R5") = not sweepNamed(BlobHash.stray, sweepArchiveOf(stationRun(Run.one, Station.first, 1),
+      BlobHash.report)) and
+    sweepNamed(BlobHash.report, sweepArchiveOf(stationRun(Run.one, Station.first, 1), BlobHash.report)) and
+    sweepNamed(BlobHash.report, bagItemIs(Run.one, ItemName.ticket, ItemKind.file, blobRef(BlobHash.report),
+      ItemSource.event)) .
 
-  *** @stmt L1 @5e9a5445 GET /readyz answers that the replica reaches the database, whether or not it runs the loop
-  *** @stmt L2 @a16d3ee7 GET /version says whether the instance that answers runs the loop
-  *** @stmt L3 @6017cae5 GET /metrics gives floor_loop_holds_lease as 1 on the replica that runs the loop, 0 elsewhere
-  *** @stmt L4 @63487213 GET /metrics gives floor_visits_overdue as the number of open visits past their deadline
-  op sweepLoopSaid : Soup -> Sayings .
-  eq sweepLoopSaid(SOUP) =
-    answers("sweep:L1", "GET /readyz", "ready", "when the replica reaches the database") ;;
-    answers("sweep:L1", "GET /readyz", "ready on a replica that does not run the loop", "yes") ;;
-    answers("sweep:L2", "GET /version", "runsLoop", "true on the instance that holds the lease") ;;
-    answers("sweep:L3", "GET /metrics", "floor_loop_holds_lease", "1 on the replica that runs the loop, else 0") ;;
-    answers("sweep:L4", "GET /metrics", "floor_visits_overdue", string(sweepOverdueCount(SOUP), 10)) .
+  *** the page of a person's visit, like the worker of a service station, stores its file with POST /blobs
+  *** @stmt R6 @f3e4f812 an agent's upload is named at once by its produced record, any other by the visit's report
+  crl [sweep-visit-uploads-blob] : { sweepUploadLeft(BYTES, VISIT) SOUP } =>
+    { sweepUploadFor(blobSha(BYTES), VISIT) blobStores(BYTES, BlobType.pdf, SOUP) }
+    if sweepOpen(VISIT, SOUP) .
+  eq holds("sweep:R6", sweepBlobReaped(HASH, STORED, TIME) blobRecorded(VISIT, HASH) SOUP) = false .
+  eq holds("sweep:R6", SOUP) = true [owise] .
 
-  op sweepBlobCalled : SweepBlob -> String .
-  eq sweepBlobCalled(SweepBlob.plan) = "the edited plan" .
-  eq sweepBlobCalled(SweepBlob.draft) = "the draft" .
-  eq sweepBlobCalled(SweepBlob.seed) = "the seeded file" .
-  eq sweepBlobCalled(SweepBlob.stray) = "the stray blob" .
-  eq say(sweepReplica(REPLICA, LEADS)) = "" .
-  eq say(sweepBlobStored(BLOB, STORED)) = "The blob of " + sweepBlobCalled(BLOB) + " is stored at step " +
+  *** @stmt R7 @14038657 the age of a blob counts from the first time its bytes were stored
+  ceq { now(TIME) blobStored(HASH) SOUP } = { now(TIME) blobStored(HASH) sweepStoredAt(HASH, TIME) SOUP }
+    if not sweepAged(HASH, SOUP) .
+  eq holds("sweep:R7", sweepStoredAt(HASH, STORED) sweepStoredAt(HASH, OTHER) SOUP) = false .
+  eq holds("sweep:R7", SOUP) = true [owise] .
+
+  *** @stmt R8 @2a02adf7 a replica reaps on its first pass with the lease, so every restart reaps at once
+  crl [sweep-loop-reaps-on-first-pass] : { now(TIME) sweepReplica(REPLICA, true) SOUP } =>
+    { now(TIME) sweepReplica(REPLICA, true) sweepReapPass(REPLICA, TIME) sweepReaps(TIME, SOUP) }
+    if not sweepPassed(REPLICA, SOUP) .
+
+  eq blobBytesCalled(BlobBytes.plan) = "the edited plan" .
+  eq called(BlobHash.plan) = "the blob of the edited plan" .
+  eq called(BlobHash.stray) = "the stray blob" .
+  eq say(sweepStoredAt(HASH, STORED)) = "The bytes of " + called(HASH) + " were first stored at step " +
     string(STORED, 10) + "." .
-  eq say(sweepBlobFrom(BLOB, VISIT)) =
-    "The blob of " + sweepBlobCalled(BLOB) + " was uploaded by " + visitCalled(VISIT) + "." .
-  eq say(sweepBlobSeeded(BLOB, LINE)) = "The blob of " + sweepBlobCalled(BLOB) + " is seeded by " + called(LINE) + "." .
-  eq say(sweepBlobReaped(BLOB, STORED, TIME)) = "The blob of " + sweepBlobCalled(BLOB) + ", stored at step " +
-    string(STORED, 10) + ", is reaped at step " + string(TIME, 10) + "." .
+  eq say(sweepUploadFor(HASH, VISIT)) = "The upload of " + called(HASH) + " was made for " + visitCalled(VISIT) + "." .
+  eq say(sweepArchiveOf(VISIT, HASH)) = "" .
+  eq say(sweepBlobReaped(HASH, STORED, TIME)) = "Reaped at step " + string(TIME, 10) + ": " + called(HASH) +
+    ", stored at step " + string(STORED, 10) + "." .
   eq say(sweepReapPass(REPLICA, LAST)) = "" .
-  eq say(sweepUploadLeft(BLOB, VISIT)) = "" .
+  eq say(sweepUploadLeft(BYTES, VISIT)) = "" .
   eq act('sweep-loop-reaps) = "The loop makes its hourly pass and reaps." .
+  eq act('sweep-loop-reaps-on-first-pass) = "A replica makes its first pass with the lease and reaps." .
   eq act('sweep-visit-uploads-blob) = "The page of the open visit uploads a blob." .
-  eq claim("sweep:R1") = "the last pass was made by a replica that holds the lease." .
+  eq claim("sweep:R1") = "the pass a replica remembers was made while it held the lease." .
   eq claim("sweep:R2") = "a reaped blob was more than a day old." .
-  eq claim("sweep:R3") = "no file an assembly line seeds is reaped." .
-  eq claim("sweep:R4") = "no blob is reaped while the visit that uploaded it is still running." .
+  eq claim("sweep:R3") = "no file an assembly line names is reaped." .
+  eq claim("sweep:R4") = "no blob is reaped while the visit it was uploaded for is still running." .
+  eq claim("sweep:R6") = "no blob a produced record names is reaped." .
+  eq claim("sweep:R7") = "a blob has one age, that of the first time its bytes were stored." .
 endm

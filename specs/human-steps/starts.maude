@@ -39,10 +39,6 @@ mod HUMAN-STEPS-STARTS is
       s humanVisitsReported(RUN, SOUP)
     if kindOf(STATION) == StationKind.human /\ (STANDING == VisitState.succeeded or STANDING == VisitState.failed) .
   eq humanVisitsReported(RUN, SOUP) = 0 [owise] .
-  *** a node of the run was started by hand
-  op humanStartedByHand : Run Soup -> Bool .
-  eq humanStartedByHand(RUN, openedByHand(CALL) SOUP) = runOf(CALL) == RUN or humanStartedByHand(RUN, SOUP) .
-  eq humanStartedByHand(RUN, SOUP) = false [owise] .
 
   *** @stmt M1 @f9d1ae28 a start by hand of another node goes on from that node and takes no edge of the human node
   crl [human-person-starts-checker-by-hand] : { humanHandStartLeft run(RUN, LINE, RunState.open)
@@ -64,7 +60,6 @@ mod HUMAN-STEPS-STARTS is
       routingHandStarts(Run.one, Station.second, humanAtReviewer(none)))) .
 
   *** @stmt M3 @1cf91edb a start by hand that names a node whose visit is open returns that visit and opens nothing
-  ceq routingHandStarts(RUN, STATION, SOUP) = SOUP if standsAt(RUN, STATION, SOUP) .
   crl [human-person-starts-waiting-node-by-hand] : { humanHandStartLeft run(RUN, LINE, RunState.open)
       visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
     { humanStartReturned(stationRun(RUN, STATION, ROUND)) routingHandArrives(stationRun(RUN, STATION, ROUND), STATION,

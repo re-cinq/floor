@@ -6,11 +6,14 @@ A human station is a station of kind `human`: a person does its work, and no wor
 
 - A visit of a human station is reported by a person, or by an event its node names in `reports`, and the floor itself never reports it `failed` for waiting.
 - A person completes a visit of a human station through a page that whoever runs the station built, which posts a report on that visit with the outcome the person chose.
+- A cancel of the run leaves the open visit of a human station open, since nothing reports it and it has no deadline, and only a start by hand closes a visit of a human station as `cancelled`.
 
 ## An event that answers
 
 - An entry of a node's `reports` may carry a `when`, and an event whose name is the entry's `on` reports the entry's `outcome` for the visit waiting at the node only when its payload matches that `when`.
 - A report from an event needs a visit that is open at the node, and with none nothing happens.
+- A `when` compares each field it names with the top-level field of the payload as text, so `true` matches `"true"` and `1` matches `"1"`, and a field that the payload lacks does not match.
+- Of several entries of a node's `reports` that one event satisfies, the entry listed first gives the outcome.
 - Each node answers to the events of its own `reports`, so when two nodes use one human station an event that one node names does not report on a visit that waits at the other.
 
 ## A start by hand while a run waits

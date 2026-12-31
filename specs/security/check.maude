@@ -23,8 +23,8 @@ mod SECURITY-CHECK is
   vars SOUP : Soup .
 
   eq checked = "security" .
-  eq start("floor") = idleRun(Run.one) reopenLeft(Run.one) signingKey .
+  eq start("floor") = idleRun(Run.one) signingKey .
   eq start("floor with no signing key") = idleRun(Run.one) reopenLeft(Run.one) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; securityCallersSaid ;; securityVisitSaid ;; securityGitSaid ;;
-    securityGatewaySaid .
+    securityGatewaySaid ;; securitySignedSaid .
 endm

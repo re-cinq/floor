@@ -3,25 +3,57 @@
 mod DISPATCH-CREDIT is
   including DISPATCH-WORKERS .
 
-  *** the floor holds the agent dispatches on the queue back, for five minutes from the last such failure
+  *** the five minutes of a hold run, counted from the last such failure
   op creditHold : -> Fact [ctor] .
+  *** the dispatch of the visit is held back until the hold ends
+  op creditHeld : Visit -> Fact [ctor] .
 
   vars VISIT : Visit .
+  vars HELD : DispatchStanding .
   vars SOUP : Soup .
 
   eq creditHold creditHold = creditHold .
+  eq creditHeld(VISIT) creditHeld(VISIT) = creditHeld(VISIT) .
+
+  *** the hold is put on every agent dispatch that is on the queue at this moment, and on no other
+  op heldForCredit : Soup -> Soup .
+  ceq heldForCredit(visitDispatch(VISIT, HELD) SOUP) =
+    visitDispatch(VISIT, HELD) creditHeld(VISIT) heldForCredit(SOUP)
+    if dispatchWaits(HELD) /\ kindOf(stationOf(VISIT)) == StationKind.agent .
+  eq heldForCredit(SOUP) = SOUP [owise] .
+  op holdLifted : Soup -> Soup .
+  eq holdLifted(creditHeld(VISIT) SOUP) = holdLifted(SOUP) .
+  eq holdLifted(SOUP) = SOUP [owise] .
 
   *** @stmt P1 @1c912a54 an agent visit that reports the provider out of credit holds the queued agent dispatches back
   *** @stmt P2 @b8d3342b the hold leaves alone a dispatch already claimed, and the dispatch of a service station
   crl [dispatch-agent-reports-out-of-credit] : { agentResource(VISIT) SOUP } =>
-    { agentResource(VISIT) creditHold reported(VISIT, VisitState.failed, SOUP) }
+    { agentResource(VISIT) creditHold reported(VISIT, VisitState.failed, heldForCredit(SOUP)) }
     if briefAnswered(VISIT, SOUP) .
-  ceq claimHeldBack(VISIT, SOUP) = true if kindOf(stationOf(VISIT)) == StationKind.agent /\ has(creditHold, SOUP) .
-  rl [dispatch-credit-hold-ends] : { creditHold SOUP } => { SOUP } .
+  ceq claimHeldBack(VISIT, SOUP) = true if has(creditHeld(VISIT), SOUP) .
+  rl [dispatch-credit-hold-ends] : { creditHold SOUP } => { holdLifted(SOUP) } .
+  ceq holds("dispatch:P2", creditHeld(VISIT) SOUP) = false if kindOf(stationOf(VISIT)) =/= StationKind.agent .
+  eq holds("dispatch:P2", SOUP) = true [owise] .
+  eq scenario("dispatch:P2") = heldForCredit(visitDispatch(stationRun(Run.one, Station.first, 1),
+      DispatchStanding.claimed) visitDispatch(stationRun(Run.one, Station.second, 1), DispatchStanding.queued)) ==
+    visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.claimed)
+    visitDispatch(stationRun(Run.one, Station.second, 1), DispatchStanding.queued) .
 
-  eq say(creditHold) = "The floor holds the agent dispatches on the queue back for five minutes." .
+  *** the report is written and its hold is put on the queue before the walk moves, so the dispatch of the visit
+  *** that the walk then opens is enqueued after the hold began
+  *** @stmt P3 @794446ea the hold never moves a dispatch earlier, and a dispatch enqueued after it began is not held
+  ceq holds("dispatch:P3", creditHeld(VISIT) SOUP) = false if not has(creditHold, SOUP) .
+  ceq holds("dispatch:P3", creditHeld(VISIT) SOUP) = false if not routingDispatched(VISIT, SOUP) .
+  eq holds("dispatch:P3", SOUP) = true [owise] .
+
+  *** @skip @7a82a8ec the model carries no error text, so the wordings it is read from are not walked
+
+  eq say(creditHold) = "The five minutes of a hold for a provider out of credit run." .
   eq unsay(creditHold, SOUP) = "The five minutes of the hold are over." .
+  eq say(creditHeld(VISIT)) = "The floor holds the dispatch of " + visitCalled(VISIT) + " back." .
   eq act('dispatch-agent-reports-out-of-credit) =
     "The agent's visit reports failed, with an error that says the model provider is out of credit." .
   eq act('dispatch-credit-hold-ends) = "Five minutes pass since the last such failure." .
+  eq claim("dispatch:P2") = "the hold is on no dispatch of a service station." .
+  eq claim("dispatch:P3") = "a dispatch is held back only while a hold runs, and only when it was on the queue." .
 endm

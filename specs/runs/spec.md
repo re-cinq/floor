@@ -7,6 +7,9 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 - A start begins a run of the line and opens a visit at the line's entry, or at the node the start names, when no open run holds the subject of the start in the repository of the start.
 - When an open run already holds the subject in that repository, a start returns that run and begins no other.
 - At most one open run holds a subject in one repository.
+- A start of a line whose entry is also its exit opens no visit, and the run settles as `success` at once.
+- The subject of a run is the name and the value of the argument its line marks as the subject and does not name the line, so a start of one line returns the open run of another line that holds the same subject in the same repository.
+- A subject that is a `git` argument is the same subject however the case of its repository is spelled, so two starts that spell it differently hold one open run.
 
 ## Walking
 
@@ -14,6 +17,9 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 - The edge the walk takes is the one whose `on` equals the reported outcome, and when the node has no such edge, the one whose `on` is `always`.
 - An edge back to a node opens that node's visit at the next iteration, and when the edge is needed once more than its `iteration_max` allows, the run settles as `iteration_max` and the walk does not go on to the fail node.
 - An edge with `unattended_max` can be taken that many times without a person acting, the count starts again when a visit of a human station reports, and when the edge is needed once more the run settles as `iteration_max`.
+- A limit counts every time the walk takes its edge, so an edge that leads forward spends its `iteration_max` like an edge back.
+- An edge with no limit that leads back to a node is taken any number of times, and only the 200 visits a run may make with no person acting end such a loop.
+- The first visit of a node that the walk reaches by an edge with no limit takes the iteration of the visit before it, so a node first reached after a retry opens at iteration 2, and a visit of a node that was visited before takes the iteration after the highest that node has.
 
 ## Visits
 
@@ -27,9 +33,14 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 - A run settles as `failed` when the walk arrives at the line's fail node.
 - A run settles as `error` when no edge leaves a node for the outcome its visit reported.
 - When a node cannot be opened, because a required need is not in the bag or because its station or its agent definition is gone, no visit is recorded and the run settles as `error`.
-- A run that makes 200 visits with no person acting settles as `error`.
+- A run that has made 200 visits with no person acting opens no further visit and settles as `error`, and a walk whose 200th visit leads to the exit or to the fail node settles by where it arrives.
 - A cancel settles an open run as `cancelled`.
 - A run is open or settled with one outcome, never both.
+- The 200 visits count every visit the run made since a person last acted, the visit of a marker included.
+- A cancel writes no report on the visits it leaves open, and they stay open on the settled run until their worker reports, the sweeper closes them or a start by hand closes them.
+- A report on an open visit of a settled run is written on the visit and changes nothing of the run.
+- A cancel of a run that has already settled is refused, and the run keeps its outcome.
+- A run whose recorded visits are not the node and the iteration its walk expects settles as `error`.
 
 ## Reopening
 
@@ -38,3 +49,18 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 - A start by hand on a settled run whose named node cannot be opened records no visit.
 - A start by hand starts the count of every edge's `iteration_max` and `unattended_max` again.
 - The visit a start by hand opens records who asked for it.
+- A start by hand on an open run leaves the open visits of agent and service stations open, and the walk goes on from the named node only when every one of them has reported.
+- A visit that was open when another node was started by hand moves the walk along no edge when it reports.
+- A start by hand that names a node that ends a run is refused, and the run stays as it was.
+
+## The run routes
+
+- `GET /assembly-runs` requires at least one of the filters `line`, `repo`, `withoutRepo`, `subject`, `open` and `since`, and answers 400 without one.
+- `GET /assembly-runs` with `withoutRepo=true` lists only the runs that have no repo, and answers 400 when `repo` is asked for beside it.
+- `GET /assembly-runs` lists the newest run first, 50 runs a page unless `limit` says otherwise and never more than 200, and it answers a cursor to read on from only when the page is full.
+- `GET /assembly-runs` answers 400 for a cursor it did not hand out.
+- A `since` that is no date is ignored and does not count as the one filter that is required.
+- `open=true` lists the open runs, and any other value of `open` lists the settled ones.
+- `GET /assembly-runs/{id}` answers the node the run is at as `currentNode`, which is null when no visit is open, and answers 404 for an id that names no run.
+- `POST /assembly-runs/{id}/cancel` requires a body with a `reason`, which is kept on the run, and answers the settled run.
+- `POST /assembly-runs/{id}/cancel` answers 400 for a run that has already settled and for an id that names no run.

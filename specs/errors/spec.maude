@@ -1,0 +1,62 @@
+*** The errors spec: the shape of a refusal, and what the floor answers for an id that cannot be one.
+*** @spec errors spec.md
+mod ERRORS is
+  including FLOOR-WORDS .
+  protecting SERVICE .
+
+  sort IdPlace .
+
+  *** where a request carries an id that cannot be one: in its path, or in its query or its body
+  ops IdPlace.path IdPlace.queryOrBody : -> IdPlace [ctor] .
+
+  *** bookkeeping: a request with such an id that may still come, and the status the floor answered one with
+  op errorsAskLeft : IdPlace -> Fact [ctor] .
+  op errorsAnswered : IdPlace Nat -> Fact [ctor] .
+
+  vars PLACE : IdPlace .
+  vars STATUS : Nat .
+  vars SOUP : Soup .
+
+  *** @stmt S1 @bad014e1 every refusal is application/problem+json with a type, a title, a status and a detail
+  *** @stmt S2 @73781bb3 the refusal of a body that failed its check carries every problem in errors
+  *** @stmt S3 @4a8228b8 what the server refuses by itself is answered in the same shape
+  op errorsShapeSaid : -> Sayings .
+  eq errorsShapeSaid =
+    says("errors:S1", "a refusal", "content type", "application/problem+json") ;;
+    says("errors:S1", "a refusal", "fields", "type, title, status, detail") ;;
+    says("errors:S2", "a refusal of a body that failed its check", "errors", "every problem of the body") ;;
+    says("errors:S3", "a refusal for a missing token", "content type", "application/problem+json") ;;
+    says("errors:S3", "a refusal of a route out of the caller's scope", "content type", "application/problem+json") .
+
+  *** the status the floor answers: the database refuses the text, and the floor turns that into 404 only for a
+  *** route that has a parameter in its path
+  op errorsStatusFor : IdPlace -> Nat .
+  eq errorsStatusFor(IdPlace.path) = 404 .
+  eq errorsStatusFor(IdPlace.queryOrBody) = 500 .
+
+  *** @stmt I1 @5577cb36 an id in a path that cannot be an id names nothing, and the route answers 404
+  rl [errors-caller-names-bad-id] : { errorsAskLeft(PLACE) SOUP } =>
+    { errorsAnswered(PLACE, errorsStatusFor(PLACE)) SOUP } .
+  ceq holds("errors:I1", errorsAnswered(IdPlace.path, STATUS) SOUP) = false if STATUS =/= 404 .
+  eq holds("errors:I1", SOUP) = true [owise] .
+  op errorsIdSaid : -> Sayings .
+  eq errorsIdSaid = says("errors:I1", "a refusal of an id in a path that cannot be an id", "detail",
+    "nothing is at <path>") .
+
+  *** @stmt I2 @e593e834 an id in a query or a body that cannot be an id is never answered 500
+  eq holds("errors:I2", errorsAnswered(PLACE, 500) SOUP) = false .
+  eq holds("errors:I2", SOUP) = true [owise] .
+
+  op errorsSaid : -> Sayings .
+  eq errorsSaid = errorsShapeSaid ;; errorsIdSaid .
+
+  op errorsPlaceText : IdPlace -> String .
+  eq errorsPlaceText(IdPlace.path) = "in its path" .
+  eq errorsPlaceText(IdPlace.queryOrBody) = "in its query or its body" .
+  eq say(errorsAskLeft(PLACE)) = "" .
+  eq say(errorsAnswered(PLACE, STATUS)) = "The floor answers " + string(STATUS, 10) +
+    " to a request with an id " + errorsPlaceText(PLACE) + " that cannot be an id." .
+  eq act('errors-caller-names-bad-id) = "A caller sends a request with an id that cannot be an id." .
+  eq claim("errors:I1") = "an id in a path that cannot be an id is answered 404." .
+  eq claim("errors:I2") = "an id that cannot be an id is never answered 500." .
+endm

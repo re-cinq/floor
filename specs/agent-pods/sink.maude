@@ -1,36 +1,41 @@
-*** The sink of an agent visit: what a pod posts, what the floor records of it, and the fallback run it waits for.
-*** @spec agent-pods spec.md#The+sink,The+model+fallback
+*** The sink of an agent visit: what a pod posts and what the floor records of it.
+*** @spec agent-pods spec.md#The+sink
 mod AGENT-PODS-SINK is
   including AGENT-PODS-POD .
 
   *** what a supervisor posts to the sink while its visit runs: a line of the agent's stream, the result line,
-  *** a file event for a file the pod uploaded, a file event whose blob never reached the store
+  *** a file event for a file the pod uploaded, a file event whose blob never reached the store, an event that is
+  *** no object with a type, and a result line whose record would be over 64 KiB
   sort SinkEvent .
   ops SinkEvent.streamLine SinkEvent.resultLine SinkEvent.fileUploaded SinkEvent.fileMissing : -> SinkEvent [ctor] .
+  ops SinkEvent.plainLine SinkEvent.oversizedResult : -> SinkEvent [ctor] .
   *** bookkeeping: an event the supervisor of the visit has yet to post
   op sinkEventLeft : Visit SinkEvent -> Fact [ctor] .
-  *** bookkeeping: a file event the sink took nothing from
+  *** bookkeeping: a file event the sink took nothing from, and a result line the sink refused for its size
   op sinkFileDropped : Visit -> Fact [ctor] .
-  *** bookkeeping: a pod that ended having printed no marker and written none of the files its station declares
-  op sinkNothingWritten : Visit -> Fact [ctor] .
+  op sinkResultDropped : Visit -> Fact [ctor] .
 
   vars VISIT : Visit .
-  vars STANDING : VisitState .
   vars EVENT : SinkEvent .
   vars SOUP : Soup .
 
   *** the sink takes what the pod of the visit posts: the visit has an Agent and is open
   op sinkTakes : Visit Soup -> Bool .
   eq sinkTakes(VISIT, SOUP) = has(agentResource(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) .
-
   *** the pod wrote a file its station declares: the sink made a produced item of it
   op sinkFileWritten : Visit Soup -> Bool .
   eq sinkFileWritten(VISIT, SOUP) = has(recordOf(VISIT, RecordType.produced), SOUP) .
 
-  *** @stmt S1 @999f4a28 the sink takes one event per request, in the subsystem's envelope
+  *** @stmt S1 @5e117cdc the sink takes one event per request, with or without the subsystem's envelope
+  *** @stmt S8 @2fbefabd the sink answers 204 for an event it took, 404 for no uuid and 409 for a uuid of no visit
   op agentPodsSinkSaid : -> Sayings .
-  eq agentPodsSinkSaid = answers("agent-pods:S1", "POST /station-runs/{id}/sink", "takes",
-    "one event per request, in the envelope of a source and an event") .
+  eq agentPodsSinkSaid =
+    answers("agent-pods:S1", "POST /station-runs/{id}/sink", "takes", "one event per request") ;;
+    answers("agent-pods:S1", "POST /station-runs/{id}/sink", "the subsystem's envelope", "taken with or without") ;;
+    answers("agent-pods:S8", "POST /station-runs/{id}/sink", "status for an event it took", "204") ;;
+    answers("agent-pods:S8", "POST /station-runs/{id}/sink", "status for an id that is no uuid", "404") ;;
+    answers("agent-pods:S8", "POST /station-runs/{id}/sink", "status for a uuid that names no visit", "409") ;;
+    answers("agent-pods:S9", "POST /station-runs/{id}/sink", "status for an event over 64 KiB", "409") .
 
   *** @stmt S2 @03a3ccec a line of the agent's stream becomes a turn record on the visit
   crl [sink-takes-stream-line] : { sinkEventLeft(VISIT, SinkEvent.streamLine) SOUP } =>
@@ -53,61 +58,68 @@ mod AGENT-PODS-SINK is
     if not producesItem(stationOf(VISIT), ItemName.draft) .
   eq holds("agent-pods:S4", SOUP) = true [owise] .
 
-  *** the agent phase ending either way is walked by the rules of dispatch that read the agent's result
-  *** @stmt S5 @e8c90958 the event that ends the visit, the agent phase ending or the init phase failing, is the report
-  crl [sink-init-phase-fails] : { agentResource(VISIT) SOUP } =>
+  *** the agent phase succeeding is walked by the rules of dispatch that read the agent's result
+  *** @stmt S5 @9aa4d39f the event that ends the visit, the agent phase succeeding or any phase failing, is the report
+  *** @stmt S11 @89b51e31 a visit is reported failed when a phase failed or the agent's last result line says it erred
+  crl [sink-phase-fails] : { agentResource(VISIT) SOUP } =>
     { agentResource(VISIT) reported(VISIT, VisitState.failed, SOUP) }
     if briefAnswered(VISIT, SOUP) /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
+  crl [sink-agent-erred] : { agentResource(VISIT) recordOf(VISIT, RecordType.llmCall) SOUP } =>
+    { agentResource(VISIT) recordOf(VISIT, RecordType.llmCall) reported(VISIT, VisitState.failed, SOUP) }
+    if briefAnswered(VISIT, SOUP) .
 
-  *** @stmt S6 @68bf2bc6 a pod that printed no marker and wrote none of the files its station declares fails its visit
-  crl [sink-silent-pod-without-files-fails] : { agentResource(VISIT) SOUP } =>
-    { agentResource(VISIT) sinkNothingWritten(VISIT) reported(VISIT, VisitState.failed, SOUP) }
-    if briefAnswered(VISIT, SOUP) /\ producesItem(stationOf(VISIT), ItemName.draft) /\
-       not sinkFileWritten(VISIT, SOUP) .
+  *** the files this world's station declares are the draft, which is no file filled from the agent's output
+  *** @stmt S6 @5e2f1955 a pod with no LORE_NODE_RESULT line that did not upload every declared file fails its visit
+  ceq filesMissing(VISIT, SOUP) = true
+    if producesItem(stationOf(VISIT), ItemName.draft) /\ not sinkFileWritten(VISIT, SOUP) .
   ceq holds("agent-pods:S6", agentSilent(VISIT) visit(VISIT, VisitState.succeeded) SOUP) = false
     if producesItem(stationOf(VISIT), ItemName.draft) /\ not sinkFileWritten(VISIT, SOUP) .
   eq holds("agent-pods:S6", SOUP) = true [owise] .
 
-  *** an agent names a fallback when a catalog answers for one, as dispatch has it
-  *** @stmt F1 @bb8effcc a CLI failure of an agent with a fallback keeps a fallback record and reports at the second end
-  crl [sink-waits-for-fallback-run] : { agentResource(VISIT) SOUP } =>
-    { agentResource(VISIT) recordOf(VISIT, RecordType.fallback) SOUP }
-    if briefAnswered(VISIT, SOUP) /\ fallbackNamed(SOUP) /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
-  ceq holds("agent-pods:F1", recordOf(VISIT, RecordType.fallback) SOUP) = false
-    if not visitRecorded(VISIT, SOUP) .
-  eq holds("agent-pods:F1", SOUP) = true [owise] .
-  op visitRecorded : Visit Soup -> Bool .
-  eq visitRecorded(VISIT, visit(VISIT, STANDING) SOUP) = true .
-  eq visitRecorded(VISIT, SOUP) = false [owise] .
+  *** @stmt S7 @24f40dce a lifecycle event that ends nothing, a file event and an event with no type become log records
+  crl [sink-takes-plain-line] : { sinkEventLeft(VISIT, SinkEvent.plainLine) SOUP } =>
+    { recordOf(VISIT, RecordType.log) SOUP }
+    if sinkTakes(VISIT, SOUP) .
 
-  *** @stmt F2 @9bf1593f the sink waits once: with the fallback record in place the next end is final
-  crl [sink-fallback-run-fails] : { recordOf(VISIT, RecordType.fallback) SOUP } =>
-    { recordOf(VISIT, RecordType.fallback) reported(VISIT, VisitState.failed, SOUP) }
-    if briefAnswered(VISIT, SOUP) .
-  eq holds("agent-pods:F2", recordOf(VISIT, RecordType.fallback) recordOf(VISIT, RecordType.fallback) SOUP) = false .
-  eq holds("agent-pods:F2", SOUP) = true [owise] .
+  *** @stmt S9 @86534a7a an event whose record would be over 64 KiB is answered 409, and nothing of it is kept
+  crl [sink-refuses-oversized-result] : { sinkEventLeft(VISIT, SinkEvent.oversizedResult) SOUP } =>
+    { sinkResultDropped(VISIT) SOUP }
+    if sinkTakes(VISIT, SOUP) .
 
-  *** @stmt F3 @43e0f116 any other end, and the end of an agent with no fallback, ends the visit with no fallback record
-  ceq holds("agent-pods:F3", recordOf(VISIT, RecordType.fallback) SOUP) = false if not fallbackNamed(SOUP) .
-  eq holds("agent-pods:F3", SOUP) = true [owise] .
+  *** @stmt S10 @5409c7ba the result line of a visit is never dropped for its size
+  eq holds("agent-pods:S10", sinkResultDropped(VISIT) SOUP) = false .
+  eq holds("agent-pods:S10", SOUP) = true [owise] .
+
+  *** @skip @dfcdb0e7 the model carries no error text
+  *** @skip @2faf6980 the words of an agent are outside what the model walks
+  *** @skip @885fcbb4 the lines of one vendor's stream are outside what the model walks
+  *** @skip @ec24d48c the worlds hold a few file events, far from the 200 that count
+
+  *** @stmt S16 @7ea531cd the report carries as sessionRef the archive the conversation was last saved as
+  *** the visit kept a conversation: its archive was saved before its end arrived
+  op conversationKept : Visit Soup -> Bool .
+  eq conversationKept(VISIT, SOUP) = has(recordOf(VISIT, RecordType.session), SOUP) .
+
+  *** @stmt S17 @4ffe7bb0 the end of a visit is one report however often it is posted, and the first end decides
+  eq scenario("agent-pods:S17") =
+    reported(stationRun(Run.one, Station.first, 1), VisitState.failed, run(Run.one, Line.sample, RunState.open)
+      visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)) ==
+    run(Run.one, Line.sample, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded) .
 
   eq say(sinkEventLeft(VISIT, EVENT)) = "" .
   eq say(sinkFileDropped(VISIT)) = "The sink takes nothing from a file event of " + visitCalled(VISIT) + "." .
-  eq say(sinkNothingWritten(VISIT)) =
-    "The pod of " + visitCalled(VISIT) + " ended with no marker and none of its declared files." .
+  eq say(sinkResultDropped(VISIT)) =
+    "The sink refused the result line of " + visitCalled(VISIT) + " for its size and kept nothing of it." .
   eq act('sink-takes-stream-line) = "The pod posts a line of the agent's stream to the sink." .
   eq act('sink-takes-result-line) = "The pod posts the agent's result line to the sink." .
   eq act('sink-takes-file-event) = "The pod posts a file event for a file it uploaded." .
   eq act('sink-drops-file-event) = "The pod posts a file event for a file whose blob is not in the store." .
-  eq act('sink-init-phase-fails) = "The pod posts that its init phase failed." .
-  eq act('sink-waits-for-fallback-run) =
-    "The agent's CLI fails, and the subsystem restarts the agent on the model fallback." .
-  eq act('sink-fallback-run-fails) = "The fallback run fails too, and the pod posts its end." .
-  eq act('sink-silent-pod-without-files-fails) =
-    "The pod ends having printed no marker and written none of the files its station declares." .
+  eq act('sink-phase-fails) = "The pod posts that a phase failed." .
+  eq act('sink-agent-erred) = "The agent phase ends, and the agent's last result line says it erred." .
+  eq act('sink-takes-plain-line) = "The pod posts an event that is no object with a type." .
+  eq act('sink-refuses-oversized-result) =
+    "The pod posts a result line whose record would be over 64 KiB, and the sink answers 409." .
   eq claim("agent-pods:S4") = "a produced item comes only from a file the station declares." .
-  eq claim("agent-pods:S6") = "no silent pod that wrote none of its declared files has a visit that succeeded." .
-  eq claim("agent-pods:F1") = "a fallback record is kept on a visit the floor has." .
-  eq claim("agent-pods:F2") = "a visit has one fallback record at most." .
-  eq claim("agent-pods:F3") = "only an agent that names a model fallback has a fallback record." .
+  eq claim("agent-pods:S6") = "no silent pod that did not upload its declared files has a visit that succeeded." .
+  eq claim("agent-pods:S10") = "no result line is dropped for its size." .
 endm

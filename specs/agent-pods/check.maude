@@ -13,75 +13,95 @@ load ../routing/events.maude
 load ../dispatch/queue.maude
 load ../dispatch/claiming.maude
 load ../dispatch/workers.maude
-load ../dispatch/models.maude
-load ../dispatch/credit.maude
 load ../dispatch/outcome.maude
-load ../dispatch/spec.maude
 load ../security/callers.maude
 load ../security/visit-tokens.maude
 load pod.maude
 load sink.maude
+load fallback.maude
 load conversations.maude
+load conversations.words.maude
+load routes.maude
 load spec.maude
 
 mod AGENT-PODS-CHECK is
   including AGENT-PODS .
   including STORY .
 
+  vars RUN : Run .
   vars SOUP : Soup .
 
+  *** a run at the second visit of the agent station, which its edge back opened and which is its last
+  op secondVisit : Run -> Soup .
+  eq secondVisit(RUN) = run(RUN, Line.sample, RunState.open)
+    visit(stationRun(RUN, Station.first, 1), VisitState.failed) edgeTaken(RUN, Station.first, VisitState.failed, 1, 1)
+    visit(stationRun(RUN, Station.first, 2), VisitState.open) .
+  *** that visit with its dispatch acked and its Agent made
+  op podRuns : Run -> Soup .
+  eq podRuns(RUN) = secondVisit(RUN) visitDispatch(stationRun(RUN, Station.first, 2), DispatchStanding.acked)
+    agentResource(stationRun(RUN, Station.first, 2)) .
+
   eq checked = "agent-pods" .
-  eq launchAttemptLimit = 3 .
-  *** the worlds of dispatch, so that its rules fire here too: the whole walk on a station that requires a result,
-  *** two cluster agents at the second visit of the agent station, which continues, and the service with a start
-  *** by hand still to come
-  eq start("strict") = idleRun(Run.one) resultRequired(Station.first) dispatchWorker(DispatchWorker.clusterAgent)
-    sinkEventLeft(stationRun(Run.one, Station.first, 1), SinkEvent.streamLine) .
-  eq start("agents") = run(Run.one, Line.sample, RunState.open)
-    visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
-    edgeTaken(Run.one, Station.first, VisitState.failed, 1, 1)
-    visit(stationRun(Run.one, Station.first, 2), VisitState.open) conversationContinues(Station.first)
+  eq launchAttemptLimit = 2 .
+  *** the whole walk and a start by hand, with no worker: what the store does by itself
+  eq start("walk") = idleRun(Run.one) reopenLeft(Run.one) .
+  *** two cluster agents at the last visit of the agent station, which requires a result and continues
+  eq start("agents") = secondVisit(Run.one) resultRequired(Station.first) conversationContinues(Station.first)
     dispatchWorker(DispatchWorker.otherClusterAgent) dispatchWorker(DispatchWorker.clusterAgent) .
-  eq start("service") = run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one)
+  *** the service at its station's visit, after the agent's visit produced the draft
+  eq start("service") = run(Run.one, Line.sample, RunState.open)
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
-    visit(stationRun(Run.one, Station.second, 1), VisitState.open) reopenLeft(Run.one)
-    dispatchWorker(DispatchWorker.service) conversationContinues(Station.first) .
-  *** the pod of an agent visit with its Agent made, and what its supervisor has yet to post to the sink
-  eq start("sink") = run(Run.one, Line.sample, RunState.open)
-    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
-    visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.acked)
-    agentResource(stationRun(Run.one, Station.first, 1))
-    sinkEventLeft(stationRun(Run.one, Station.first, 1), SinkEvent.streamLine)
-    sinkEventLeft(stationRun(Run.one, Station.first, 1), SinkEvent.resultLine)
-    sinkEventLeft(stationRun(Run.one, Station.first, 1), SinkEvent.fileUploaded)
-    sinkEventLeft(stationRun(Run.one, Station.first, 1), SinkEvent.fileMissing) .
-  *** an agent whose model no cluster lists and whose fallback one cluster lists, with its Agent made
-  eq start("fallback") = run(Run.one, Line.sample, RunState.open)
-    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
-    visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.acked)
-    agentResource(stationRun(Run.one, Station.first, 1))
+    visit(stationRun(Run.one, Station.second, 1), VisitState.open) dispatchWorker(DispatchWorker.service) .
+  *** a cluster agent and a visit whose brief the floor cannot grant
+  eq start("ungranted") = secondVisit(Run.one) briefUngrantable(Station.first)
+    dispatchWorker(DispatchWorker.clusterAgent) .
+  *** the pod of an agent visit, and what its supervisor has yet to post to the sink
+  eq start("sink") = podRuns(Run.one)
+    sinkEventLeft(stationRun(Run.one, Station.first, 2), SinkEvent.streamLine)
+    sinkEventLeft(stationRun(Run.one, Station.first, 2), SinkEvent.resultLine)
+    sinkEventLeft(stationRun(Run.one, Station.first, 2), SinkEvent.fileUploaded)
+    sinkEventLeft(stationRun(Run.one, Station.first, 2), SinkEvent.fileMissing)
+    sinkEventLeft(stationRun(Run.one, Station.first, 2), SinkEvent.plainLine) .
+  *** the pod of an agent visit that ends with a result line too large for a record
+  eq start("large result") = podRuns(Run.one)
+    sinkEventLeft(stationRun(Run.one, Station.first, 2), SinkEvent.oversizedResult) .
+  *** the pod of an agent whose fallback one cluster cannot verify, and whose supervisor may post an end twice
+  eq start("fallback") = podRuns(Run.one) sinkRepeatLeft(stationRun(Run.one, Station.first, 2))
     catalogAnswer(Cluster.satellite, AgentModel.named, CatalogAnswer.notListed)
     catalogAnswer(Cluster.satellite, AgentModel.fallback, CatalogAnswer.unverified) .
   *** a run that failed at its second station and that a person started again at its first, which continues
   eq start("continue") = run(Run.one, Line.sample, RunState.open)
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    recordOf(stationRun(Run.one, Station.first, 1), RecordType.session)
     visit(stationRun(Run.one, Station.second, 1), VisitState.failed)
     visit(stationRun(Run.one, Station.first, 2), VisitState.open)
     openedByHand(stationRun(Run.one, Station.first, 2))
     visitDispatch(stationRun(Run.one, Station.first, 2), DispatchStanding.acked)
     agentResource(stationRun(Run.one, Station.first, 2)) conversationContinues(Station.first) .
+  *** the same node after a start by hand closed its second visit as cancelled, before that visit saved anything
+  eq start("cancelled") = run(Run.one, Line.sample, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    recordOf(stationRun(Run.one, Station.first, 1), RecordType.session)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.failed)
+    visit(stationRun(Run.one, Station.first, 2), VisitState.cancelled)
+    visit(stationRun(Run.one, Station.first, 3), VisitState.open)
+    openedByHand(stationRun(Run.one, Station.first, 3))
+    visitDispatch(stationRun(Run.one, Station.first, 3), DispatchStanding.acked)
+    agentResource(stationRun(Run.one, Station.first, 3)) conversationContinues(Station.first) .
   *** two runs on one repository whose bags hold the same value under the key: one is done, the other begins
   eq start("keyed") = run(Run.one, Line.sample, settled(Outcome.success))
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    recordOf(stationRun(Run.one, Station.first, 1), RecordType.session)
     visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded)
     run(Run.two, Line.sample, RunState.open) visit(stationRun(Run.two, Station.first, 1), VisitState.open)
     visitDispatch(stationRun(Run.two, Station.first, 1), DispatchStanding.acked)
     agentResource(stationRun(Run.two, Station.first, 1))
     conversationContinues(Station.first) conversationKeyed(Station.first)
     conversationKeyValue(Run.one, 1) conversationKeyValue(Run.two, 1) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; dispatchSaid(SOUP) ;; securityCallersSaid ;; securityVisitSaid ;;
-    agentPodsSaid(SOUP) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; dispatchSaid(SOUP) ;; dispatchQueueSaid ;; dispatchWorkersSaid ;;
+    securityCallersSaid ;; securityVisitSaid ;; agentPodsSaid(SOUP) .
 endm

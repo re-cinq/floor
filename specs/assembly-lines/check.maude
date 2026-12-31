@@ -10,8 +10,10 @@ load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
 load ../starting/spec.maude
+load ../starting/spec.statements.maude
 load ../starting/spec.words.maude
 load versions.maude
+load versions.statements.maude
 load repositories.maude
 load archiving.maude
 load checking.maude
@@ -30,7 +32,7 @@ mod ASSEMBLY-LINES-CHECK is
   *** a line nobody created yet, two contents for it, one for a repository, and a start with no repo
   eq start("versions") = idleRun(Run.one) lineDraft(LineScope.floorWide, LineBody.first)
     lineDraft(LineScope.floorWide, LineBody.second) lineDraft(ownOf(FloorRepo.widgets), LineBody.forWidgets)
-    lineStartOffer(startFor(FloorRepo.none)) .
+    lineStartOffer(startFor(FloorRepo.none)) linePutAgainLeft(LineScope.floorWide) .
   *** a line with one version, a content a repository may put for itself, and the starts of two repositories
   eq start("repositories") = idleRun(Run.one) lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
     lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineDraft(LineScope.floorWide, LineBody.second)
@@ -58,11 +60,37 @@ mod ASSEMBLY-LINES-CHECK is
     lineDraft(LineScope.floorWide, flawedBy(LineFlaw.unguardedCycle))
     lineDraft(LineScope.floorWide, flawedBy(LineFlaw.startArgUndeclared))
     lineDraft(LineScope.floorWide, flawedBy(LineFlaw.twoSubjects))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.needNotSeeded))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.gitNeedNotArgument))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.startNodeNeedNotSeeded))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.noArgs))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.startWithoutArgs))
+    lineDraft(LineScope.floorWide, flawedBy(LineFlaw.limitNotPositive))
     lineDraft(LineScope.floorWide, flawedByBoth(LineFlaw.exitNotANode, LineFlaw.twoSubjects))
     lineDraft(ownOf(FloorRepo.widgets), flawedBy(LineFlaw.entryNotANode))
     lineDraft(LineScope.floorWide, pinnedPast(LineFlaw.outcomeWithoutEdge))
     lineDraft(LineScope.floorWide, pinnedPast(LineFlaw.unguardedCycle))
     lineDraft(LineScope.floorWide, LineBody.unknownKey) lineDraft(LineScope.floorWide, LineBody.strangeOutcome) .
+  *** a line with one version, and contents the check of a line lets pass
+  eq start("let past") = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineDraft(LineScope.floorWide, LineBody.exemptNeed)
+    lineDraft(LineScope.floorWide, pinnedPast(LineFlaw.needNotSeeded))
+    lineDraft(LineScope.floorWide, LineBody.freshAfterHuman)
+    lineDraft(LineScope.floorWide, LineBody.twoEdgesOneOutcome)
+    lineDraft(LineScope.floorWide, LineBody.stationOnExit) lineDraft(LineScope.floorWide, LineBody.noFail) .
+  eq start("marker cycle") = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineDraft(LineScope.floorWide, LineBody.markerCycle) .
+  *** a stored version, and a put of its content with an argument named description changed
+  eq start("description") = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineProseDraft(LineScope.floorWide, LineBody.first) .
+  *** a line with two versions and a repository's own, each of which may be archived and brought back once
+  eq start("brought back") = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.second))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.second)) lineDraft(LineScope.floorWide, LineBody.first)
+    lineVersionStored(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets))
+    lineLatest(ownOf(FloorRepo.widgets), hashOf(LineBody.forWidgets))
+    lineDraft(ownOf(FloorRepo.widgets), LineBody.forWidgets) lineBringBackLeft(LineScope.floorWide)
+    lineBringBackLeft(ownOf(FloorRepo.widgets)) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; startingSaid(SOUP) ;; linesVersionsSaid(SOUP) ;; linesRepositoriesSaid ;;
     linesArchivingSaid(SOUP) ;; linesCheckingSaid .
 endm

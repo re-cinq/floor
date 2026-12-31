@@ -1,0 +1,22 @@
+*** Routing, what an abort does: the workers that may claim the abort of a visit.
+*** @spec routing spec.md#What+an+abort
+mod ROUTING-ABORTS-RULES is
+  including ROUTING-ABORTS .
+
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  crl [routing-holder-claims-abort] : { routingExtraLeft visitAbort(CALL) SOUP } =>
+    { visitAbort(CALL) routingAbortSettled(CALL, routingLetsGo(CALL, SOUP)) }
+    if routingAbortClaimable(CALL, SOUP) .
+
+  *** @stmt L1 @daa70677 an abort carries the tags of the dispatch, so any worker that offers them may claim it
+  crl [routing-other-worker-claims-abort] : { routingExtraLeft visitAbort(CALL) SOUP } =>
+    { visitAbort(CALL) routingAbortSettled(CALL, SOUP) }
+    if routingAbortClaimable(CALL, SOUP) /\ has(agentResource(CALL), SOUP) .
+
+  *** @stmt L4 @d479e58d an abort whose Agent cannot be deleted is failed back to the queue and tried again
+  crl [routing-abort-fails-back] : { routingExtraLeft visitAbort(CALL) agentResource(CALL) SOUP } =>
+    { visitAbort(CALL) agentResource(CALL) routingAbortFailedBack(CALL) SOUP }
+    if routingAbortClaimable(CALL, SOUP) /\ not has(routingAbortFailedBack(CALL), SOUP) .
+endm

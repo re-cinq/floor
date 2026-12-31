@@ -28,6 +28,9 @@ mod STARTING-WORDS is
   eq startAskName(StartAsk.extraItem) = "with an item the line does not declare" .
   eq startAskName(StartAsk.pinned) = "that names a lineHash of an earlier version" .
   eq startAskName(StartAsk.strangeHash) = "whose lineHash is no version of the line" .
+  eq startAskName(StartAsk.payloadRepo) = "whose payload names a repo" .
+  eq startAskName(StartAsk.repoRespelled) = "that names a repo in another case" .
+  eq startAskName(StartAsk.templateUndeclared) = "whose template fills an argument the line does not declare" .
   eq startAskName(argsOff(MISSING, MISKIND)) = "with " + string(MISSING, 10) + " declared arguments missing and " +
     string(MISKIND, 10) + " of another kind" .
   eq startAskName(atEntry(StartEntry.ownEntry)) = "that names the line's own entry" .
@@ -40,6 +43,7 @@ mod STARTING-WORDS is
   eq startFaultName(StartFault.noRepo) = "it names no repo" .
   eq startFaultName(StartFault.badEntry) = "its entry does not exist or ends a run" .
   eq startFaultName(StartFault.notAVersion) = "its lineHash is not a version of the line" .
+  eq startFaultName(StartFault.templateArgUndeclared) = "its template fills an argument the line does not declare" .
   eq startFaultName(argsNamed(COUNT)) = "of " + string(COUNT, 10) + " arguments it names" .
   eq startFaultName(FAULT) = "of nothing" [owise] .
 
@@ -52,6 +56,12 @@ mod STARTING-WORDS is
     "The start " + startAskName(ASK) + " is refused because " + startFaultName(FAULT) + "." .
   eq say(startItemKept(RUN)) = "The bag of " + called(RUN) + " keeps the item the line does not declare." .
   eq say(settlingHeard(RUN, LINE)) = "" .
+  eq say(costMissingHeard(RUN)) = "" .
+  eq say(startsOnCostMissing(LINE)) = "A visit with no cost stated is a start event of " + called(LINE) + "." .
+  eq say(startedOnCostMissing(OTHER, RUN)) =
+    "A visit of " + called(RUN) + " that stated no cost started " + called(OTHER) + "." .
+  eq act('starting-line-starts-on-own-cost-missing) =
+    "An agent visit of a run reports with no cost stated, and the line starts on that event of its own run." .
   eq say(startedOnSettling(OTHER, RUN)) = "The settling of " + called(RUN) + " started " + called(OTHER) + "." .
   eq act('starting-start-begins-run) = "The start passes the check and begins a run." .
   eq act('starting-start-joins-open-run) = "The start passes the check and returns the open run on its subject." .
@@ -60,14 +70,18 @@ mod STARTING-WORDS is
   eq claim("starting:R3") = "a start with no repo on a line with a git argument never begins or joins a run." .
   eq claim("starting:A2") = "a refusal for arguments names every argument that is missing or of another kind." .
   eq claim("starting:P2") = "a start whose lineHash is no version of the line never begins or joins a run." .
-  eq claim("starting:D3") = "a run an event started executes the latest version of its line." .
+  eq claim("starting:D3") = "a run an event started executes the version a start with no lineHash runs." .
+  eq claim("starting:R5") = "a run an event started with a repo in its payload has a repo." .
+  eq claim("starting:R6") = "a run started for a repo spelled in another case has that repo." .
+  eq claim("starting:A4") = "an event whose template fills an undeclared argument never begins or joins a run." .
   eq claim("starting:R1") = "a run started with a repo, named or through a git argument, has a repo." .
   eq claim("starting:R2") = "a run started with no repo on a line with no git argument has no repo." .
-  eq claim("starting:I1") = "no run was started by the settling of a run of its own line." .
+  eq claim("starting:I1") = "no run was started by an internal event of a run of its own line." .
   eq claim("starting:E1") = "a run begun at a named entry has no visit at the line's own entry." .
   eq claim("starting:E2") = "a start whose entry does not exist or ends a run never begins or joins a run." .
   eq claim("starting:E3") = "a start that names the line's own entry is never refused." .
   eq claim("starting:A1") = "a start with a wrong argument writes nothing and joins nothing." .
   eq claim("starting:A3") = "a start with an undeclared item is not refused, and the bag keeps the item." .
-  eq claim("starting:P1") = "a run executes the version its start named, or the latest when it named none." .
+  eq claim("starting:P1") = "a run executes the version its start named, or with none named the own version " +
+    "of its repository or the latest." .
 endm

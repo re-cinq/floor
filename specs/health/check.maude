@@ -11,6 +11,8 @@ load ../runs/reopening.maude
 load ../runs/spec.maude
 load routes.maude
 load starting.maude
+load starting.words.maude
+load migrations.maude
 load counts.maude
 load reading.maude
 load reading.words.maude
@@ -45,6 +47,27 @@ mod HEALTH-CHECK is
     healthConfig(HealthReplica.first, HealthConfig.retiredKeyNotPublic)
     healthReplica(HealthReplica.second, HealthStanding.stopped)
     healthConfig(HealthReplica.second, HealthConfig.retiredKeyWithPrivateMember) .
+  eq start("settings") = healthDatabase(true) healthSchema(0)
+    healthReplica(HealthReplica.first, HealthStanding.stopped)
+    healthConfig(HealthReplica.first, HealthConfig.noServiceToken)
+    healthReplica(HealthReplica.second, HealthStanding.stopped)
+    healthConfig(HealthReplica.second, HealthConfig.retiredKeysNotList) .
+  eq start("more settings") = healthDatabase(true) healthSchema(0)
+    healthReplica(HealthReplica.first, HealthStanding.stopped)
+    healthConfig(HealthReplica.first, HealthConfig.noVisitTokenSecret)
+    healthReplica(HealthReplica.second, HealthStanding.stopped)
+    healthConfig(HealthReplica.second, HealthConfig.portTaken) .
+  *** a build with a migration that fails, and a replica with a number that is not a number
+  eq start("bad migration") = healthDatabase(true) healthSchema(0) healthBadMigration
+    healthReplica(HealthReplica.first, HealthStanding.stopped) healthConfig(HealthReplica.first, HealthConfig.sound)
+    healthReplica(HealthReplica.second, HealthStanding.stopped)
+    healthConfig(HealthReplica.second, HealthConfig.numberNotANumber) .
+  *** a replica that starts while its database cannot be reached
+  eq start("no database") = healthDatabase(false) healthSchema(0)
+    healthReplica(HealthReplica.first, HealthStanding.stopped) healthConfig(HealthReplica.first, HealthConfig.sound) .
+  *** a pipeline file that a service tells the floor of twice as it ran, and once as changed
+  eq start("pipeline") = pipelineTellLeft(PipelineSha.first) pipelineTellLeft(PipelineSha.first)
+    pipelineTellLeft(PipelineSha.changed) .
   *** one replica that serves and has read no numbers yet, and a database that may stop answering once
   eq start("scrapes") = now(0) healthDatabase(true) healthOutageLeft healthSchema(2)
     healthReplica(HealthReplica.first, HealthStanding.serving) healthMigrated(HealthReplica.first, 0)

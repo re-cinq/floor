@@ -51,6 +51,12 @@ mod ROUTING-EVENTS is
   eq routingCutShort(OUTCOME) =
     OUTCOME == Outcome.cancelled or OUTCOME == Outcome.failed or OUTCOME == Outcome.error .
 
+  *** a cancel or a fail of the run came before: the store posted an internal.run.settled that says so
+  op routingCutShortBefore : Run Soup -> Bool .
+  eq routingCutShortBefore(RUN, runEvent(RUN, settledEvent(OUTCOME)) SOUP) =
+    routingCutShort(OUTCOME) or routingCutShortBefore(RUN, SOUP) .
+  eq routingCutShortBefore(RUN, SOUP) = false [owise] .
+
   *** @stmt E1 @785dccc7 opening a visit at an agent or service node enqueues its dispatch in the same transaction
   ceq { visit(CALL, VisitState.open) SOUP } =
     { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.queued) SOUP }
@@ -63,7 +69,8 @@ mod ROUTING-EVENTS is
 
   *** @stmt E3 @ff01fdca a report on a visit whose dispatch a worker claimed enqueues an abort, an unclaimed one none
   *** the claim is remembered from while the visit was open, since a worker may ack its dispatch before the report
-  *** and may claim the dispatch of a visit that is reported already
+  *** and may claim the dispatch of a visit that is reported already; an abort that a cancel or a fail posted for
+  *** the open visit stays when that visit is reported later
   ceq { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.claimed) SOUP } =
     { visit(CALL, VisitState.open) visitDispatch(CALL, DispatchStanding.claimed) routingClaimedOpen(CALL) SOUP }
     if not has(routingClaimedOpen(CALL), SOUP) .
@@ -71,7 +78,8 @@ mod ROUTING-EVENTS is
     { visit(CALL, STANDING) routingClaimedOpen(CALL) visitAbort(CALL) SOUP }
     if routingReported(STANDING) /\ not has(visitAbort(CALL), SOUP) .
   ceq holds("routing:E3", visitAbort(CALL) visit(CALL, STANDING) SOUP) = false
-    if routingReported(STANDING) /\ not has(routingClaimedOpen(CALL), SOUP) .
+    if routingReported(STANDING) /\ not has(routingClaimedOpen(CALL), SOUP) /\
+       not routingCutShortBefore(runOf(CALL), SOUP) .
   eq holds("routing:E3", SOUP) = true [owise] .
 
   *** @stmt E4 @8f26f90b settling a run enqueues internal.run.settled with the outcome, in the same transaction
@@ -82,12 +90,12 @@ mod ROUTING-EVENTS is
     if not has(runEvent(RUN, settledEvent(OUTCOME)), SOUP) .
   eq holds("routing:E4", SOUP) = true [owise] .
 
-  *** @stmt E5 @25a937e9 a cancel, or a fail, enqueues an abort for each open visit of the run
+  *** @stmt E5 @8d8741db a cancel, or a fail, enqueues an abort for each open visit of the run, a human visit's too
   ceq { run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) SOUP } =
     { run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) visitAbort(CALL) SOUP }
     if runOf(CALL) == RUN /\ routingCutShort(OUTCOME) /\ not has(visitAbort(CALL), SOUP) .
 
-  *** @stmt E6 @1357e19e a cancel drops the run's queued events nobody claimed, and a dispatch a worker holds stays
+  *** @stmt E6 @e1c14d78 a cancel drops the run's dispatches nobody claimed, and a dispatch a worker holds stays
   ceq { run(RUN, LINE, settled(Outcome.cancelled)) visitDispatch(CALL, DispatchStanding.queued) SOUP } =
     { run(RUN, LINE, settled(Outcome.cancelled)) visitDispatch(CALL, DispatchStanding.dropped) SOUP }
     if runOf(CALL) == RUN .
@@ -124,7 +132,8 @@ mod ROUTING-EVENTS is
   eq act('routing-follower-line-starts) = "The event internal.run.settled is handled." .
   eq act('routing-alert-line-starts) = "The event internal.run.settled of a failed run is handled." .
   eq claim("routing:E2") = "no dispatch is enqueued for a visit at a human node." .
-  eq claim("routing:E3") = "a reported visit has an abort only when a worker claimed its dispatch." .
+  eq claim("routing:E3") =
+    "a reported visit has an abort only when a worker claimed its dispatch or a stop posted the abort." .
   eq claim("routing:E4") = "a settled run has an internal.run.settled that carries its outcome." .
   eq claim("routing:E6") = "a cancelled run has no dispatch left on the queue that nobody claimed." .
   eq claim("routing:E10") = "a line that starts on failed runs started only for a run that settled as failed." .

@@ -2,7 +2,11 @@
 *** @spec distribution spec.md
 mod DISTRIBUTION is
   including DISTRIBUTION-CLUSTERS .
+  including DISTRIBUTION-REGISTERING .
   including DISTRIBUTION-TOKENS .
+  including DISTRIBUTION-TOKENS-RULES .
+  including DISTRIBUTION-PAUSING .
   including DISTRIBUTION-DISTRIBUTING .
+  including DISTRIBUTION-HOLDINGS .
   including DISTRIBUTION-RECIPES .
 endm

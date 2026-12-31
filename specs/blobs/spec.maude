@@ -2,5 +2,7 @@
 *** @spec blobs spec.md
 mod BLOBS is
   including BLOBS-STORING .
+  including BLOBS-READING .
+  including BLOBS-ITEMS .
   including BLOBS-SEEDING .
 endm

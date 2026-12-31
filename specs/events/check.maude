@@ -26,9 +26,9 @@ mod EVENTS-CHECK is
   vars SOUP : Soup .
 
   eq checked = "events" .
-  *** the loop on two instances, an outside event posted twice, and a retry a person may make
+  *** the loop on two instances, an outside event posted twice, and a late fail a caller may post on a dead event
   eq start("queue") = loopInstance(LoopInstance.one) loopInstance(LoopInstance.two)
-    outsidePostsLeft(2) deadRetryLeft .
+    outsidePostsLeft(2) lateFailLeft .
   *** an event posted for a later time that nobody takes
   eq start("stray") = loopInstance(LoopInstance.one) queuedEvent(QueuedEvent.stray, EventStanding.notDue) .
   *** a whole walk with a start by hand whose ack may be lost, an outside event of no run, and no loop: what the
@@ -36,13 +36,22 @@ mod EVENTS-CHECK is
   eq start("retention") = idleRun(Run.one) reopenLeft(Run.one) handAckLossLeft
     queuedEvent(QueuedEvent.outside, EventStanding.acked) .
   *** the second station's visit after the first produced the draft, a report posted for it, and one posted for
-  *** a visit the floor does not have
+  *** a visit the floor does not have; an acked event whose dedupe key a post may repeat, an event still to be
+  *** posted with the run's id, and one that names a run the floor does not hold
   eq start("report") = run(Run.one, Line.sample, RunState.open)
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
     visit(stationRun(Run.one, Station.second, 1), VisitState.open)
-    reportPostLeft(stationRun(Run.one, Station.second, 1)) reportPostLeft(stationRun(Run.two, Station.second, 1)) .
-  *** an event that starts a line with no subject, and two runs it may begin
-  eq start("lost ack") = idleRun(Run.one) idleRun(Run.two) subjectlessStartWaits .
+    reportPostLeft(stationRun(Run.one, Station.second, 1)) reportPostLeft(stationRun(Run.two, Station.second, 1))
+    queuedEvent(QueuedEvent.outside, EventStanding.acked) runPostLeft
+    queuedEvent(postedFor(Run.two), eventWaiting(0)) .
+  *** an event that starts a line with no subject, and the run it begins
+  eq start("lost ack") = idleRun(Run.one) subjectlessStartWaits .
+  *** the same event after the run it began has settled, delivered again with a second run to begin
+  eq start("second start") = run(Run.one, Line.sample, settled(Outcome.success)) startedBySubjectless(Run.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded)
+    subjectlessAckLost idleRun(Run.two) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; eventsSaid(SOUP) .
 endm

@@ -1,0 +1,65 @@
+*** Late calls: a worker that outlives its claim, and an ack or a fail that arrives after the dispatch moved on.
+*** @spec dispatch spec.md#Late+calls
+mod DISPATCH-LATE is
+  including DISPATCH-WORKERS .
+
+  *** a station whose handler works longer than five minutes
+  op slowHandler : Station -> Fact [ctor] .
+  *** bookkeeping: a worker whose handler is at work on the visit
+  op handlerStarted : Visit DispatchWorker -> Fact [ctor] .
+  *** bookkeeping: the one late call that may still happen, an ack that a worker without the claim got through,
+  *** and an ack that reached a dead dispatch
+  op lateCallLeft : -> Fact [ctor] .
+  op ackedWithoutClaim : Visit -> Fact [ctor] .
+  op ackedWhenDead : Visit -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STATION : Station .
+  vars WORKER ANOTHER : DispatchWorker .
+  vars SOUP : Soup .
+
+  *** what the code does: nothing renews a claim, so the claim of a handler that is still at work grows stale by
+  *** dispatch:C3 and a second worker is given the dispatch and the brief
+  crl [dispatch-slow-handler-starts] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) handlerStarted(VISIT, WORKER) SOUP }
+    if launchable(VISIT, StationKind.service, SOUP) /\ has(slowHandler(stationOf(VISIT)), SOUP) /\
+       not has(handlerStarted(VISIT, WORKER), SOUP) .
+  *** @stmt L1 @7b251fa7 a worker still at work keeps its claim, and no handler runs for one dispatch in two workers
+  ceq holds("dispatch:L1", handlerStarted(VISIT, WORKER) handlerStarted(VISIT, ANOTHER) SOUP) = false
+    if WORKER =/= ANOTHER .
+  eq holds("dispatch:L1", SOUP) = true [owise] .
+
+  *** what the code does: the floor compares the caller with the claimant for a cluster token only, so the ack of
+  *** any worker on the service token is taken
+  crl [dispatch-former-holder-acks] :
+    { lateCallLeft handlerStarted(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER)
+      visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
+    { handlerStarted(VISIT, WORKER) visitDispatch(VISIT, DispatchStanding.acked) ackedWithoutClaim(VISIT) SOUP }
+    if WORKER =/= ANOTHER .
+  *** @stmt L2 @dd8e053d an ack or a fail from a worker whose claim another worker took over changes nothing
+  eq holds("dispatch:L2", ackedWithoutClaim(VISIT) SOUP) = false .
+  eq holds("dispatch:L2", SOUP) = true [owise] .
+
+  *** what the code does: an ack is written on the event whatever its state
+  rl [dispatch-dead-dispatch-is-acked] : { lateCallLeft visitDispatch(VISIT, DispatchStanding.dead) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.dead) ackedWhenDead(VISIT) SOUP } .
+  *** @stmt L3 @fed78aea an ack or a fail on a dead dispatch changes nothing, so a dead dispatch is never acked
+  eq holds("dispatch:L3", ackedWhenDead(VISIT) SOUP) = false .
+  eq holds("dispatch:L3", SOUP) = true [owise] .
+
+  eq say(slowHandler(STATION)) = "" .
+  eq say(lateCallLeft) = "" .
+  eq say(handlerStarted(VISIT, WORKER)) =
+    "The handler of " + workerCalled(WORKER) + " is at work on " + visitCalled(VISIT) + "." .
+  eq say(ackedWithoutClaim(VISIT)) =
+    "The dispatch of " + visitCalled(VISIT) + " was acked by a worker that no longer held it." .
+  eq say(ackedWhenDead(VISIT)) = "The dead dispatch of " + visitCalled(VISIT) + " is acked too." .
+  eq act('dispatch-slow-handler-starts) = "The service starts its handler, which works longer than five minutes." .
+  eq act('dispatch-former-holder-acks) =
+    "The worker whose claim was taken over ends its handler and acks the dispatch, and the floor takes the ack." .
+  eq act('dispatch-dead-dispatch-is-acked) = "A worker acks the dead dispatch, and the floor takes the ack." .
+  eq claim("dispatch:L1") = "no handler runs for one dispatch in two workers at the same time." .
+  eq claim("dispatch:L2") = "an ack from a worker whose claim was taken over changes nothing." .
+  eq claim("dispatch:L3") = "a dead dispatch is never acked." .
+endm

@@ -3,6 +3,8 @@
 mod ASSEMBLY-LINES-WORDS is
   including ASSEMBLY-LINES .
   including STARTING-WORDS .
+  including STARTING-STATEMENTS .
+  including ASSEMBLY-LINES-VERSIONS-STATEMENTS .
 
   vars SCOPE : LineScope .
   vars BODY : LineBody .
@@ -16,6 +18,10 @@ mod ASSEMBLY-LINES-WORDS is
   eq called(FloorRepo.widgets) = "the widgets repo" .
   eq called(FloorRepo.gadgets) = "the gadgets repo" .
   eq called(hashOf(BODY)) = lineVersionName(hashOf(BODY)) .
+  eq lineVersionName(hashOf(LineBody.first)) = "the first version" .
+  eq lineVersionName(hashOf(LineBody.second)) = "the second version" .
+  eq lineVersionName(hashOf(LineBody.forWidgets)) = "the version of the widgets repo" .
+  eq lineVersionName(VERSION) = "another version" [owise] .
 
   op lineScopeName : LineScope -> String .
   eq lineScopeName(LineScope.floorWide) = "the floor-wide line" .
@@ -25,6 +31,12 @@ mod ASSEMBLY-LINES-WORDS is
   eq lineBodyName(flawedBy(FLAW)) = "a content that breaks one rule" .
   eq lineBodyName(flawedByBoth(FLAW, ANOTHER)) = "a content that breaks two rules" .
   eq lineBodyName(pinnedPast(FLAW)) = "a content that a pinned station carries past a rule" .
+  eq lineBodyName(LineBody.markerCycle) = "a content with a cycle of markers and no guard" .
+  eq lineBodyName(LineBody.exemptNeed) = "a content with an unseeded need the check skips" .
+  eq lineBodyName(LineBody.freshAfterHuman) = "a content with a fresh need nothing produces after a human node" .
+  eq lineBodyName(LineBody.twoEdgesOneOutcome) = "a content with two edges from one node on one outcome" .
+  eq lineBodyName(LineBody.stationOnExit) = "a content that names a station on its exit" .
+  eq lineBodyName(LineBody.noFail) = "a content with no fail node" .
   eq lineBodyName(LineBody.unknownKey) = "a content with a key the floor does not know" .
   eq lineBodyName(LineBody.strangeOutcome) = "a content with an edge on an outcome its station does not list" .
   eq lineBodyName(BODY) = "the content of " + lineVersionName(hashOf(BODY)) [owise] .
@@ -41,6 +53,13 @@ mod ASSEMBLY-LINES-WORDS is
     "The latest version of " + lineScopeName(SCOPE) + " is " + lineVersionName(VERSION) + "." .
   eq say(lineArchived(SCOPE)) = "The versions of " + lineScopeName(SCOPE) + " are archived." .
   eq say(lineDraft(SCOPE, BODY)) = "" .
+  eq say(lineBringBackLeft(SCOPE)) = "" .
+  eq say(linePutAgainLeft(SCOPE)) = "" .
+  eq say(lineProseDraft(SCOPE, BODY)) = "" .
+  eq say(lineVersionRetired(SCOPE, VERSION)) =
+    "Still archived: " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + "." .
+  eq say(lineVersionRewritten(SCOPE, VERSION)) =
+    "The stored body of " + lineVersionName(VERSION) + " of " + lineScopeName(SCOPE) + " was overwritten." .
   eq say(lineStartOffer(ASK)) = "" .
   eq say(lineOwnPutRefused(REPO)) = "The put of a version for " + called(REPO) + " is refused." .
   eq say(lineArchiveRefused(SCOPE)) = "Archiving " + lineScopeName(SCOPE) + " is refused." .
@@ -51,6 +70,8 @@ mod ASSEMBLY-LINES-WORDS is
   eq act('lines-line-is-created) = "A service creates the line with its first version." .
   eq act('lines-version-is-put) = "A service puts new content, which becomes the latest version." .
   eq act('lines-same-content-is-put-again) = "A service puts content the line already has." .
+  eq act('lines-older-content-is-put-again) =
+    "A service puts the content of an older version, which becomes the latest again." .
   eq act('lines-start-begins-run) = "A start begins a run of the line." .
   eq act('lines-own-version-is-put) = "A service puts a version of the line for one repository." .
   eq act('lines-own-version-is-refused) =
@@ -61,10 +82,23 @@ mod ASSEMBLY-LINES-WORDS is
   eq act('lines-own-versions-are-archived) = "A service archives the versions of one repository." .
   eq act('lines-own-archiving-is-refused) =
     "A service asks to archive the versions of one repository while it has an open run on one." .
+  eq act('lines-archived-line-is-put-again) = "A service puts a version of a line that was archived." .
+  eq act('lines-description-key-rewrites-version) =
+    "A service puts the content of a stored version with an argument named description changed." .
   eq act('lines-flawed-line-is-refused) = "A service puts a line that breaks a rule." .
 
   eq claim("assembly-lines:V2") = "the latest version of a line is a version the store holds." .
-  eq claim("assembly-lines:V4") = "a version that is stored stays stored." .
+  eq claim("assembly-lines:V4") = "a version that is stored stays stored, and its body is never overwritten." .
+  eq claim("assembly-lines:A7") = "a version that stayed archived is not the latest of a line that was brought back." .
+  eq claim("assembly-lines:C10") = "no stored line has a required need that nothing seeds or produces on every path." .
+  eq claim("assembly-lines:C11") = "no stored line has a git need that is not a git argument." .
+  eq claim("assembly-lines:C12") = "no stored line has a node with its own start whose need is not seeded at start." .
+  eq claim("assembly-lines:C13") = "a line whose unseeded need the check skips is not refused." .
+  eq claim("assembly-lines:C14") = "a line with a fresh need that nothing produces after a human node is not refused." .
+  eq claim("assembly-lines:C15") = "a line with two edges from one node on one outcome is not refused." .
+  eq claim("assembly-lines:C16") = "a line that names a station on its exit is not refused." .
+  eq claim("assembly-lines:C17") = "no stored line lacks args or holds a limit that is not above 0, and a line " +
+    "with no fail node is not refused." .
   eq claim("assembly-lines:V5") = "a run keeps the version it started with." .
   eq claim("assembly-lines:R2") =
     "no version of a repository is stored while the line has no floor-wide version that is not archived." .

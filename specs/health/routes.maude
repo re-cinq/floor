@@ -8,10 +8,10 @@ mod HEALTH-ROUTES is
 
   *** two replicas of the api
   ops HealthReplica.first HealthReplica.second : -> HealthReplica [ctor] .
-  *** how a replica stands: not started, waiting for the migration lock, migrating, serving requests, or stopped
-  *** because it refused to start
+  *** how a replica stands: not started, waiting for the migration lock, migrating, serving requests, stopped
+  *** because it refused to start, or gone because its start failed at the database
   ops HealthStanding.stopped HealthStanding.waiting HealthStanding.migrating HealthStanding.serving
-    HealthStanding.refusedToStart : -> HealthStanding [ctor] .
+    HealthStanding.refusedToStart HealthStanding.exited : -> HealthStanding [ctor] .
 
   *** a replica and how it stands
   op healthReplica : HealthReplica HealthStanding -> Fact [ctor] .
@@ -51,6 +51,7 @@ mod HEALTH-ROUTES is
     if not has(healthPoolBusy(REPLICA), SOUP) .
   rl [health-requests-end] : { healthPoolBusy(REPLICA) SOUP } => { SOUP } .
 
+  *** @skip @1c4948a8 the health port of the cluster agent is no route of the floor, and no rule walks a cluster agent
   *** @stmt H1 @eec79fce GET /healthz answers while the process is up
   *** @stmt H4 @407155e1 the health routes, the version and the metrics answer a caller who presents no credential
   op healthOpenSaid : -> Sayings .
@@ -83,19 +84,26 @@ mod HEALTH-ROUTES is
   eq holds("health:H3", SOUP) = true [owise] .
 
   *** @stmt V1 @db48e8b3 GET /version answers the build of the instance that answers
+  *** @stmt V4 @ff5f6f53 GET /version answers dev as the build of an instance that was given none
+  *** @stmt V5 @3a68bb4f GET /version lists the live clusters only, a paused one that is live included
+  *** @stmt V6 @b9d39418 GET /version asks the database for the live clusters, so it fails without the database
   *** @stmt V3 @f952ca68 GET /version answers a live cluster's subsystem and models, null for one its agent cannot read
   op healthVersionSaid : Soup -> Sayings .
   eq healthVersionSaid(SOUP) = healthSchemaSaid(SOUP) ;;
     answers("health:V1", "GET /version", "sha", "the build of the instance that answers") ;;
+    answers("health:V4", "GET /version", "sha of an instance that was given no build", "dev") ;;
+    answers("health:V5", "GET /version", "clusters",
+      "the clusters whose agent was seen within the last five minutes, a paused one included") ;;
+    answers("health:V6", "GET /version", "when the database cannot be reached", "fails") ;;
     answers("health:V3", "GET /version", "subsystem of a live cluster",
       "the agent subsystem the cluster runs, or null when its agent cannot read it") ;;
     answers("health:V3", "GET /version", "models of a live cluster",
       "the models the cluster can run, or null when its agent cannot read them") .
 
-  *** @stmt V2 @0736562f GET /version answers the schema version, which is the number of the store's migrations
+  *** @stmt V2 @5cc3ddc8 GET /version answers the number of migration files the build ships, not what the database holds
   op healthSchemaSaid : Soup -> Sayings .
-  ceq healthSchemaSaid(healthSchema(COUNT) SOUP) =
-    answers("health:V2", "GET /version", "schemaVersion", string(COUNT, 10)) if healthServes(SOUP) .
+  ceq healthSchemaSaid(SOUP) =
+    answers("health:V2", "GET /version", "schemaVersion", string(healthMigrations, 10)) if healthServes(SOUP) .
   eq healthSchemaSaid(SOUP) = nothingSaid [owise] .
   ceq holds("health:V2", healthReplica(REPLICA, HealthStanding.serving) healthSchema(COUNT) SOUP) = false
     if COUNT =/= healthMigrations .
@@ -113,6 +121,7 @@ mod HEALTH-ROUTES is
   eq healthStands(HealthStanding.migrating) = "migrates the schema" .
   eq healthStands(HealthStanding.serving) = "serves" .
   eq healthStands(HealthStanding.refusedToStart) = "refused to start" .
+  eq healthStands(HealthStanding.exited) = "exited, because its start failed" .
   eq say(healthReplica(REPLICA, STANDING)) = "Now " + healthCalled(REPLICA) + " " + healthStands(STANDING) + "." .
   eq say(healthDatabase(true)) = "The database can be reached." .
   eq say(healthDatabase(false)) = "The database cannot be reached within two seconds." .

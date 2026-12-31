@@ -1,36 +1,46 @@
 *** What a cluster agent does with an Agent that ended and left its visit without a report.
 *** @spec sweep spec.md#An+agent
 mod SWEEP-PODS is
-  including SWEEP-DEADLINES .
+  including SWEEP-SWEEPER .
 
-  *** bookkeeping: an Agent whose supervisor will exit before it delivers the last event
-  op sweepSilentAgent : Visit -> Fact [ctor] .
   *** bookkeeping: the Agent of the visit finished at that step, and its supervisor delivered no report
   op sweepAgentEnded : Visit Nat -> Fact [ctor] .
-  *** bookkeeping: the cluster agent posted a failed end to the sink of the visit
-  op sweepEndPosted : Visit -> Fact [ctor] .
+  *** what the process of the cluster agent remembers: it told the floor of the ended Agent of the visit
+  op sweepTold : Visit -> Fact [ctor] .
+  *** bookkeeping: the floor took the failed end the cluster agent posted, the floor answered its post with 409,
+  *** the cluster agent removed the Agent, and a restart of the cluster agent that may still happen
+  ops sweepEndPosted sweepPostRefused sweepAgentRemoved : Visit -> Fact [ctor] .
+  op sweepRestartLeft : -> Fact [ctor] .
 
   vars VISIT : Visit .
-  vars TIME ENDED : Nat .
+  vars TIME ENDED OPENED DEADLINE : Nat .
   vars SOUP : Soup .
 
   *** how long an Agent has been finished before the cluster agent speaks for it: two minutes, unless a check
-  *** walks a smaller world
+  *** walks a smaller world; and the day after which a finished Agent is removed
   op sweepEndedGrace : -> Nat .
   eq sweepEndedGrace = 2 [owise] .
+  op sweepDay : -> Nat .
+  eq sweepDay = 1440 [owise] .
 
   op sweepHasEnded : Visit Soup -> Bool .
   eq sweepHasEnded(VISIT, sweepAgentEnded(VISIT, ENDED) SOUP) = true .
   eq sweepHasEnded(VISIT, SOUP) = false [owise] .
 
+  *** the step an Agent finished at stands for the completion time its status carries
   *** @stmt P1 @6a383c6d a cluster agent posts a failed end for a visit whose Agent has been finished two minutes
+  *** @stmt P5 @dc01b1ab the two minutes count from the completion time of the Agent, or from when it was first seen
+  *** @stmt P7 @e6f3251b the cluster agent tells the floor of an ended Agent once while the Agent stays listed
   crl [sweep-agent-ends-without-report] :
-    { now(TIME) sweepSilentAgent(VISIT) visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
-    { now(TIME) visitDispatch(VISIT, DispatchStanding.claimed) sweepAgentEnded(VISIT, TIME) SOUP }
-    if kindOf(stationOf(VISIT)) == StationKind.agent /\ sweepOpen(VISIT, SOUP) .
-  crl [sweep-cluster-agent-fails-ended-visit] : { now(TIME) sweepAgentEnded(VISIT, ENDED) SOUP } =>
-    { sweepEndPosted(VISIT) reported(VISIT, VisitState.failed, now(TIME) sweepAgentEnded(VISIT, ENDED) SOUP) }
-    if TIME >= ENDED + sweepEndedGrace /\ sweepTaken(VISIT, SOUP) /\ sweepOpen(VISIT, SOUP) .
+    { now(TIME) agentResource(VISIT) visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
+    { now(TIME) agentResource(VISIT) visitDispatch(VISIT, DispatchStanding.claimed) sweepAgentEnded(VISIT, TIME) SOUP }
+    if kindOf(stationOf(VISIT)) == StationKind.agent /\ sweepOpen(VISIT, SOUP) /\ not sweepHasEnded(VISIT, SOUP) .
+  crl [sweep-cluster-agent-fails-ended-visit] :
+    { now(TIME) agentResource(VISIT) sweepAgentEnded(VISIT, ENDED) SOUP } =>
+    { sweepEndPosted(VISIT) sweepTold(VISIT)
+      sweepReported(VISIT, now(TIME) agentResource(VISIT) sweepAgentEnded(VISIT, ENDED) SOUP) }
+    if TIME >= ENDED + sweepEndedGrace /\ sweepTaken(VISIT, SOUP) /\ sweepWaits(VISIT, SOUP) /\
+       not has(sweepTold(VISIT), SOUP) .
   ceq holds("sweep:P1", sweepEndPosted(VISIT) SOUP) = false if not sweepHasEnded(VISIT, SOUP) .
   eq holds("sweep:P1", SOUP) = true [owise] .
 
@@ -44,16 +54,51 @@ mod SWEEP-PODS is
   eq holds("sweep:P3", SOUP) = true [owise] .
 
   *** @stmt P4 @a908dcc1 the sink answers 409 for a visit that has already reported
-  op sweepSinkSaid : -> Sayings .
-  eq sweepSinkSaid = answers("sweep:P4", "POST /station-runs/{id}/sink", "status for a visit that reported", "409") .
+  crl [sweep-ended-post-is-refused] : { now(TIME) agentResource(VISIT) sweepAgentEnded(VISIT, ENDED) SOUP } =>
+    { now(TIME) agentResource(VISIT) sweepAgentEnded(VISIT, ENDED) sweepPostRefused(VISIT) sweepTold(VISIT) SOUP }
+    if TIME >= ENDED + sweepEndedGrace /\ not sweepWaits(VISIT, SOUP) /\ not has(sweepTold(VISIT), SOUP) .
+  eq holds("sweep:P4", sweepPostRefused(VISIT) visit(VISIT, VisitState.open) SOUP) = false .
+  eq holds("sweep:P4", SOUP) = true [owise] .
 
-  eq say(sweepSilentAgent(VISIT)) = "" .
+  *** @stmt P6 @48dfefa4 the failed end says that the agent ended and its report never arrived
+  *** @stmt P9 @fe4f2e4a the sink answers 409 for a uuid that names no visit, 204 for a visit whose report is queued
+  op sweepSinkSaid : -> Sayings .
+  eq sweepSinkSaid = answers("sweep:P4", "POST /station-runs/{id}/sink", "status for a visit that reported", "409") ;;
+    answers("sweep:P6", "POST /station-runs/{id}/sink", "error of the failed end a cluster agent posts",
+      "the agent ended (<phase>) and its report never arrived") ;;
+    answers("sweep:P9", "POST /station-runs/{id}/sink", "status for a uuid that names no visit", "409") ;;
+    answers("sweep:P9", "POST /station-runs/{id}/sink", "status for a visit whose report is still in the queue",
+      "204") .
+
+  *** @stmt P8 @83d908fb after a restart the cluster agent posts once more for every finished Agent still listed
+  rl [sweep-cluster-agent-restarts] : { sweepRestartLeft sweepTold(VISIT) SOUP } => { SOUP } .
+
+  *** the Agent of the worlds is created when its visit opens
+  *** @stmt P10 @c91d6256 a cluster agent removes the Agent of a finished visit that was created a day or more ago
+  crl [sweep-cluster-agent-removes-day-old-agent] :
+    { now(TIME) agentResource(VISIT) sweepTimes(VISIT, OPENED, DEADLINE) SOUP } =>
+    { now(TIME) sweepAgentRemoved(VISIT) sweepTimes(VISIT, OPENED, DEADLINE) SOUP }
+    if TIME >= OPENED + sweepDay /\ sweepHasEnded(VISIT, SOUP) .
+  ceq holds("sweep:P10", sweepAgentRemoved(VISIT) SOUP) = false if not sweepHasEnded(VISIT, SOUP) .
+  eq holds("sweep:P10", sweepAgentRemoved(VISIT) agentResource(VISIT) SOUP) = false .
+  eq holds("sweep:P10", SOUP) = true [owise] .
+
   eq say(sweepAgentEnded(VISIT, ENDED)) = "The Agent of " + visitCalled(VISIT) + " finished at step " +
     string(ENDED, 10) + ", and no report came." .
+  eq say(sweepTold(VISIT)) = "" .
   eq say(sweepEndPosted(VISIT)) = "The cluster agent posts a failed end to the sink of " + visitCalled(VISIT) + "." .
+  eq say(sweepPostRefused(VISIT)) =
+    "The sink answers 409 to the failed end the cluster agent posts for " + visitCalled(VISIT) + "." .
+  eq say(sweepAgentRemoved(VISIT)) = "The cluster agent removes the Agent of " + visitCalled(VISIT) + "." .
+  eq say(sweepRestartLeft) = "" .
   eq act('sweep-agent-ends-without-report) = "The Agent of the visit ends, and its supervisor delivers no report." .
   eq act('sweep-cluster-agent-fails-ended-visit) = "The cluster agent finds the Agent finished for two minutes." .
+  eq act('sweep-ended-post-is-refused) = "The cluster agent posts for an ended Agent whose visit has reported." .
+  eq act('sweep-cluster-agent-restarts) = "The cluster agent restarts and forgets what it told the floor." .
+  eq act('sweep-cluster-agent-removes-day-old-agent) = "The cluster agent finds a finished Agent a day old." .
   eq claim("sweep:P1") = "the cluster agent posts a failed end only for a visit whose Agent ended without a report." .
   eq claim("sweep:P2") = "no visit the cluster agent spoke for succeeded." .
   eq claim("sweep:P3") = "the cluster agent speaks only for a visit whose dispatch it took." .
+  eq claim("sweep:P4") = "a post the sink answered 409 was for a visit that had reported." .
+  eq claim("sweep:P10") = "an Agent the cluster agent removed had finished, and is gone." .
 endm

@@ -16,6 +16,9 @@ mod RUNS-WALKING is
   *** first station and whose success leads to the gate, a marker, which leads to the exit
   op Line.review : -> Line [ctor] .
   ops Station.reviewer Station.gate : -> Station [ctor] .
+  *** a line for the examples of limits: the first station's success leads to the second by an edge with an
+  *** iteration_max of 1, and its failure and the second station's failure lead back to it with no limit
+  op Line.budgets : -> Line [ctor] .
   *** where an edge leads: to a node, to the exit, to the fail node, or nowhere when the node has no such edge
   op toNode : Station -> EdgeEnd [ctor] .
   ops EdgeEnd.exit EdgeEnd.failNode EdgeEnd.none : -> EdgeEnd [ctor] .
@@ -46,6 +49,7 @@ mod RUNS-WALKING is
   op entryOf : Line -> Station .
   eq entryOf(Line.sample) = Station.first .
   eq entryOf(Line.review) = Station.first .
+  eq entryOf(Line.budgets) = Station.first .
   *** the edge that leaves the station with that outcome as its `on`, and the one whose `on` is always
   op edgeOn : Line Station VisitState -> EdgeEnd .
   eq edgeOn(Line.sample, Station.first, VisitState.succeeded) = toNode(Station.second) .
@@ -56,6 +60,10 @@ mod RUNS-WALKING is
   eq edgeOn(Line.review, Station.reviewer, VisitState.succeeded) = toNode(Station.gate) .
   eq edgeOn(Line.review, Station.reviewer, VisitState.failed) = toNode(Station.first) .
   eq edgeOn(Line.review, Station.gate, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.budgets, Station.first, VisitState.succeeded) = toNode(Station.second) .
+  eq edgeOn(Line.budgets, Station.first, VisitState.failed) = toNode(Station.first) .
+  eq edgeOn(Line.budgets, Station.second, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.budgets, Station.second, VisitState.failed) = toNode(Station.first) .
   eq edgeOn(LINE, STATION, STANDING) = EdgeEnd.none [owise] .
   op edgeAlways : Line Station -> EdgeEnd .
   eq edgeAlways(Line.sample, Station.second) = EdgeEnd.failNode .
@@ -64,6 +72,7 @@ mod RUNS-WALKING is
   ops iterationMax unattendedMax : Line Station VisitState -> Nat .
   eq iterationMax(Line.sample, Station.first, VisitState.failed) = 1 .
   eq iterationMax(Line.review, Station.first, VisitState.failed) = 3 .
+  eq iterationMax(Line.budgets, Station.first, VisitState.succeeded) = 1 .
   eq iterationMax(LINE, STATION, STANDING) = 0 [owise] .
   eq unattendedMax(Line.review, Station.first, VisitState.failed) = 1 .
   eq unattendedMax(LINE, STATION, STANDING) = 0 [owise] .

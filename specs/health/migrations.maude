@@ -1,0 +1,62 @@
+*** How the floor remembers the pipeline files that ran, by the routes of migrations.
+*** @spec health spec.md#Pipeline+migrations
+mod HEALTH-MIGRATIONS is
+  including FLOOR-WORDS .
+  protecting SERVICE .
+
+  *** the sha256 of what a pipeline file held: as it ran first, and as it was changed since
+  sort PipelineSha .
+  ops PipelineSha.first PipelineSha.changed : -> PipelineSha [ctor] .
+
+  *** the one pipeline file of this world is remembered as run with that sha256
+  op pipelineRan : PipelineSha -> Fact [ctor] .
+  *** bookkeeping: a put that was refused with 409, and a put a service may still send
+  op pipelineRefused : PipelineSha -> Fact [ctor] .
+  op pipelineTellLeft : PipelineSha -> Fact [ctor] .
+
+  vars SHA OTHER : PipelineSha .
+  vars SOUP : Soup .
+
+  eq pipelineRefused(SHA) pipelineRefused(SHA) = pipelineRefused(SHA) .
+
+  *** @stmt P1 @2b079ef6 PUT /migrations/{name} with the sha256 of a pipeline file remembers that the file ran
+  rl [pipeline-file-is-told] : { pipelineTellLeft(SHA) SOUP } => { pipelineTold(SHA, SOUP) } .
+  op pipelineTold : PipelineSha Soup -> Soup .
+  eq pipelineTold(SHA, SOUP) = pipelineRan(SHA) SOUP [owise] .
+
+  *** @stmt P2 @283fad1a a put with the sha256 the name already ran as changes nothing
+  eq pipelineTold(SHA, pipelineRan(SHA) SOUP) = pipelineRan(SHA) SOUP .
+
+  *** @stmt P3 @8492369b a put with another sha256 than the name ran as is refused with 409
+  ceq pipelineTold(SHA, pipelineRan(OTHER) SOUP) = pipelineRan(OTHER) pipelineRefused(SHA) SOUP if SHA =/= OTHER .
+  eq holds("health:P3", pipelineRan(SHA) pipelineRan(OTHER) SOUP) = false .
+  eq holds("health:P3", pipelineRefused(SHA) pipelineRan(SHA) SOUP) = false .
+  eq holds("health:P3", SOUP) = true [owise] .
+
+  *** @stmt P4 @200cb50c a sha256 that is not 64 lowercase hex characters is refused with 400
+  *** @stmt P5 @b460261c GET /migrations lists every file that ran, GET /migrations/{name} answers its sha256 or 404
+  *** @stmt P6 @3c4617bf only the service token may use the routes of migrations
+  op healthMigrationsSaid : -> Sayings .
+  eq healthMigrationsSaid =
+    answers("health:P1", "PUT /migrations/{name}", "status", "201") ;;
+    answers("health:P2", "PUT /migrations/{name}", "status when the name ran as that sha256", "201") ;;
+    answers("health:P3", "PUT /migrations/{name}", "status when the name ran as another sha256", "409") ;;
+    answers("health:P3", "PUT /migrations/{name}", "the refusal names", "the sha256 the name ran as") ;;
+    answers("health:P4", "PUT /migrations/{name}", "status when the sha256 is not 64 lowercase hex characters",
+      "400") ;;
+    answers("health:P5", "GET /migrations", "lists", "every pipeline file that ran") ;;
+    answers("health:P5", "GET /migrations/{name}", "returns", "the sha256 the file ran as") ;;
+    answers("health:P5", "GET /migrations/{name}", "status when the name has not run", "404") ;;
+    answers("health:P6", "PUT /migrations/{name}", "open to", "the service token only") ;;
+    answers("health:P6", "GET /migrations", "open to", "the service token only") ;;
+    answers("health:P6", "GET /migrations/{name}", "open to", "the service token only") .
+
+  op pipelineCalled : PipelineSha -> String .
+  eq pipelineCalled(PipelineSha.first) = "the sha256 it first held" .
+  eq pipelineCalled(PipelineSha.changed) = "the sha256 of its changed content" .
+  eq say(pipelineRan(SHA)) = "The pipeline file is remembered as run with " + pipelineCalled(SHA) + "." .
+  eq say(pipelineRefused(SHA)) = "A put of the pipeline file with " + pipelineCalled(SHA) + " was refused with 409." .
+  eq say(pipelineTellLeft(SHA)) = "" .
+  eq act('pipeline-file-is-told) = "A service tells the floor that the pipeline file ran." .
+  eq claim("health:P3") = "a pipeline file that ran is never remembered as another." .
+endm

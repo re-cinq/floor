@@ -1,0 +1,19 @@
+*** What the routes of a conversation and of a visit answer.
+*** @spec agent-pods spec.md#What+the+visit
+mod AGENT-PODS-ROUTES is
+  including AGENT-PODS-CONVERSATIONS .
+
+  *** @stmt R1 @938c90e6 the list of visits requires a run, and node, station, open and since narrow it
+  *** @stmt R2 @9d9c8781 each listed visit carries the cost its latest llm_call states, or null
+  *** @stmt R3 @3c68ae17 the records of a visit are read by kind, with an optional cursor
+  op agentPodsRoutesSaid : -> Sayings .
+  eq agentPodsRoutesSaid =
+    answers("agent-pods:R1", "GET /station-runs", "requires", "a run") ;;
+    answers("agent-pods:R1", "GET /station-runs", "narrowed by", "node, station, open and since") ;;
+    answers("agent-pods:R2", "GET /station-runs", "cost of a visit",
+      "what its latest llm_call record states") ;;
+    answers("agent-pods:R2", "GET /station-runs", "cost of a visit nothing was counted for", "null") ;;
+    answers("agent-pods:R3", "GET /station-runs/{id}/records", "requires",
+      "a filter by kind: log, turn, llm_call or fallback") ;;
+    answers("agent-pods:R3", "GET /station-runs/{id}/records", "takes", "an optional since cursor") .
+endm

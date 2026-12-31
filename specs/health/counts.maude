@@ -33,12 +33,39 @@ mod HEALTH-COUNTS is
   *** @stmt C1 @5f5c533b GET /metrics answers in the Prometheus text format
   *** @stmt C2 @c4e2cde7 floor_runs_open counts the runs that have not settled
   *** @stmt C3 @aac761eb floor_runs_settled_total counts the settled runs, by their outcome
-  *** @stmt C4 @e2101f0a floor_visits_open counts the visits with no report yet
+  *** @stmt C4 @ed5f846f floor_visits_open counts the visits with no report yet, those a settled run left open too
   *** @stmt C5 @258c7615 floor_visits_total counts the finished visits
   *** @stmt C6 @6d823a10 floor_events_queue_depth counts the events still to handle, floor_events_dead_total the dead
   *** @stmt C7 @a8ec96fd a metric ending in _total counts the rows still stored, so it goes down when runs are pruned
+  *** @stmt C8 @5d9e38b2 GET /metrics also gives further families, each as a gauge read from the stored rows
+  *** @stmt C9 @5ef5e22c the metrics of runs carry the label pipeline_version, 12 characters of the line version's hash
+  *** @stmt C10 @d07a0fa3 the duration histograms have bounds that double
+  *** @stmt C11 @7ad7fc09 the claim-latency histogram covers only the acked events claimed within the last hour
+  *** @stmt C12 @721692ff a visit closed as cancelled is left out of the loop-backs, the human metrics, the parks
+  *** @stmt C13 @dcaab831 a park is a finished visit whose outcome takes a park edge or an edge into a human station
+  *** @stmt C14 @4efb74a3 floor_visits_missing_cost leaves out a visit with no llm_call record
+  op healthFamiliesSaid : -> Sayings .
+  eq healthFamiliesSaid =
+    answers("health:C8", "GET /metrics", "further families",
+      "floor_runs_started_total, floor_runs_settled_by_line_total, floor_run_duration_seconds, " +
+      "floor_visits_started_total, floor_visits_overdue, floor_visit_duration_seconds, floor_visit_retries_total, " +
+      "floor_loop_backs_total, floor_loop_limit_hits_total, floor_visit_model_escalations_total, " +
+      "floor_human_wait_seconds, floor_human_verdicts_total, floor_parks_total, floor_cost_usd_total, " +
+      "floor_tokens_total, floor_visits_missing_cost, floor_events_claim_latency_seconds") ;;
+    answers("health:C9", "GET /metrics", "label pipeline_version",
+      "the first 12 characters of the hash of the run's line version") ;;
+    answers("health:C10", "GET /metrics", "bounds of the duration histograms",
+      "doubling, from 60 s for a run, 10 s for a visit, 0.1 s for a claim and 60 s for a person's answer") ;;
+    answers("health:C11", "GET /metrics", "floor_events_claim_latency_seconds",
+      "the acked events that were claimed within the last hour") ;;
+    answers("health:C12", "GET /metrics", "a visit closed as cancelled",
+      "left out of the loop-backs, the answers and the waits at human stations and the parks") ;;
+    answers("health:C13", "GET /metrics", "floor_parks_total",
+      "the finished visits whose outcome takes an edge marked park or an edge into a human station") ;;
+    answers("health:C14", "GET /metrics", "floor_visits_missing_cost",
+      "by line, the agent visits that reported, hold an llm_call record and state no cost") .
   op healthCountsSaid : Soup -> Sayings .
-  eq healthCountsSaid(SOUP) =
+  eq healthCountsSaid(SOUP) = healthFamiliesSaid ;;
     answers("health:C1", "GET /metrics", "content type", "text/plain; version=0.0.4") ;;
     answers("health:C2", "GET /metrics", "floor_runs_open", string(healthRunsOpen(SOUP), 10)) ;;
     answers("health:C3", "GET /metrics", "floor_runs_settled_total", string(healthRunsSettled(SOUP), 10)) ;;

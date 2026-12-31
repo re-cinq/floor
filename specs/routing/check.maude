@@ -13,6 +13,11 @@ load events.maude
 load events.rules.maude
 load outside.maude
 load outside.rules.maude
+load outside.words.maude
+load stopping.maude
+load stopping.rules.maude
+load aborts.maude
+load aborts.rules.maude
 load spec.maude
 
 mod ROUTING-CHECK is
@@ -32,6 +37,29 @@ mod ROUTING-CHECK is
     run(Run.two, Line.approval, RunState.open) runAbout(Run.two, SubjectKey.one) runRepo(Run.two, FloorRepo.shop)
     visit(stationRun(Run.two, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.two, Station.first, 1), ItemName.draft)
-    visit(stationRun(Run.two, Station.reviewer, 1), VisitState.open) .
-  eq said(WORLD) = floorRunsSaid(WORLD) .
+    visit(stationRun(Run.two, Station.reviewer, 1), VisitState.open)
+    runEvent(Run.one, RunEvent.started) routingRunEventHandled(Run.one, RunEvent.started)
+    runEvent(Run.two, RunEvent.started) routingRunEventHandled(Run.two, RunEvent.started) .
+  *** a run that waits for a person at its entry, before anything produced the draft, with a start by hand of the
+  *** second station, which needs the draft, to come
+  eq start("gate") = routingHandLeft(Station.second) run(Run.one, Line.approval, RunState.open)
+    runEvent(Run.one, RunEvent.started) routingRunEventHandled(Run.one, RunEvent.started)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) .
+  *** a run that waits for a person, with a start by hand of the first station whose event may come twice
+  eq start("redelivery") = routingExtraLeft routingHandLeft(Station.first) run(Run.one, Line.approval, RunState.open)
+    runEvent(Run.one, RunEvent.started) routingRunEventHandled(Run.one, RunEvent.started)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) .
+  *** a run at its first station, whose worker may post its report to the queue
+  eq start("queued report") = routingReportLeft run(Run.one, Line.sample, RunState.open)
+    runEvent(Run.one, RunEvent.started) routingRunEventHandled(Run.one, RunEvent.started)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open) .
+  *** a run at its first station, whose worker claimed the dispatch and holds an Agent for the visit
+  eq start("held visit") = routingExtraLeft run(Run.one, Line.sample, RunState.open)
+    runEvent(Run.one, RunEvent.started) routingRunEventHandled(Run.one, RunEvent.started)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.claimed)
+    agentResource(stationRun(Run.one, Station.first, 1)) .
+  eq said(WORLD) = floorRunsSaid(WORLD) ;; routingSaid .
 endm

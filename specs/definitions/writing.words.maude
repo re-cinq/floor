@@ -3,6 +3,7 @@
 mod DEFINITIONS-WRITING-WORDS is
   including DEFINITIONS-WRITING .
 
+  vars RUN : Run .
   vars STATION : Station .
   vars BODY : DefinitionBody .
   vars VERSION : Nat .
@@ -22,9 +23,21 @@ mod DEFINITIONS-WRITING-WORDS is
   eq bodyCalled(DefinitionBody.badQuantity) = "a body whose pod_resources hold no Kubernetes quantity" .
   eq bodyCalled(DefinitionBody.unknownConfigKey) = "a body with a key of config the floor does not know" .
   eq bodyCalled(DefinitionBody.unknownKey) = "a body with a key the floor does not know" .
+  eq bodyCalled(DefinitionBody.unknownResourceKey) = "a body with a key the floor does not know in pod_resources" .
+  eq bodyCalled(DefinitionBody.zeroTimeout) = "a body with a timeout_minutes of 0" .
+  eq bodyCalled(DefinitionBody.negativePrice) = "a body with a price below 0" .
 
   eq say(definitionPosted(BODY)) = "An agent definition is posted with " + bodyCalled(BODY) + "." .
-  eq say(definitionAccepted(BODY)) = "The floor accepted " + bodyCalled(BODY) + "." .
+  eq say(definitionAccepted(BODY)) = "The floor stored " + bodyCalled(BODY) + " as the latest version." .
+  eq say(definitionReported(BODY)) =
+    "A cluster holds " + bodyCalled(BODY) + ", which is no version the floor holds, and reports it." .
+  eq say(agentUnnamed(STATION)) = "The station " + called(STATION) + " names no agent definition." .
+  eq say(noAgentNamedReason(RUN, STATION)) =
+    "The reason of the " + called(RUN) + " is that its agent station has no agent_definition." .
+  eq act('definitions-cluster-reports-body) = "The floor stores the body the cluster reported, with no check." .
+  eq claim("definitions:S7") =
+    "no visit is open at an agent station that names no agent definition, and the refusal settles its run as error." .
+  eq claim("definitions:A11") = "no agent definition with a timeout of 0 or a price below 0 is accepted." .
   eq say(definitionRefused(BODY)) = "The floor refused " + bodyCalled(BODY) + "." .
   eq say(descriptionPutAsked(STATION)) = "A put of " + called(STATION) + " with a new description alone waits." .
   eq say(descriptionStored(STATION, VERSION)) =
@@ -40,5 +53,5 @@ mod DEFINITIONS-WRITING-WORDS is
   eq claim("definitions:A6") = "no agent definition with a wrong secrets entry is accepted." .
   eq claim("definitions:A7") = "no agent definition with a pod resource that is no quantity is accepted." .
   eq claim("definitions:A8") = "a key of config the floor does not know refuses nothing." .
-  eq claim("definitions:A9") = "a key of a body the floor does not know refuses nothing." .
+  eq claim("definitions:A9") = "an unknown key refuses a body only inside pod_resources or a visit_token." .
 endm

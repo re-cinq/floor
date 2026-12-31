@@ -5,9 +5,9 @@ mod LIVE-LIST is
 
   *** @stmt W1 @07d1a577 the list socket says which run started and which changed, by its id, and nothing more
   *** @stmt W2 @95324c28 it sends resync first and after any gap, has no cursor and replays nothing
-  *** @stmt W3 @1acbaac9 it sends run_started for a created run, run_changed for a visit or a turn of the run
+  *** @stmt W3 @5e1e469e it sends run_started for a created run, run_changed for every journal entry but a record
   *** @stmt W4 @3ea34c76 a record is never announced on it
-  *** @stmt W5 @a33e5d36 it is closed with 1001 when the floor stops and with 4401 without the service token
+  *** @stmt W5 @b3a415e3 it is closed with 1001 when the floor stops and with 4401 without the service token
   op liveListSaid : -> Sayings .
   eq liveListSaid =
     answers("live:W1", "GET /assembly-runs/live", "what a frame says of a run", "its id") ;;
@@ -16,10 +16,14 @@ mod LIVE-LIST is
     answers("live:W2", "GET /assembly-runs/live", "replay of what was missed", "none") ;;
     answers("live:W3", "GET /assembly-runs/live", "frame when a run is created", "run_started") ;;
     answers("live:W3", "GET /assembly-runs/live", "frame when a visit opens", "run_changed") ;;
+    answers("live:W3", "GET /assembly-runs/live", "frame when a dispatch is claimed", "run_changed") ;;
+    answers("live:W3", "GET /assembly-runs/live", "frame when a dispatch is dead-lettered", "run_changed") ;;
     answers("live:W3", "GET /assembly-runs/live", "frame when a visit reports", "run_changed") ;;
     answers("live:W3", "GET /assembly-runs/live", "frame when the run settles", "run_changed") ;;
     answers("live:W3", "GET /assembly-runs/live", "frame when the run is reopened", "run_changed") ;;
     answers("live:W4", "GET /assembly-runs/live", "frame when a record is appended", "none") ;;
     answers("live:W5", "GET /assembly-runs/live", "close code when the floor is stopping", "1001") ;;
-    answersTo("live:W5", "nobody", "GET /assembly-runs/live", "close code", "4401") .
+    answersTo("live:W5", "nobody", "GET /assembly-runs/live", "close code", "4401") ;;
+    answersTo("live:W5", "a visit token", "GET /assembly-runs/live", "close code", "4401") ;;
+    answersTo("live:W5", "a cluster token", "GET /assembly-runs/live", "close code", "4401") .
 endm

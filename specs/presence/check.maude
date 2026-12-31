@@ -10,6 +10,7 @@ load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
 load clusters.maude
+load claims.maude
 load concurrency.maude
 load concurrency.rules.maude
 load spec.maude
@@ -23,6 +24,9 @@ mod PRESENCE-CHECK is
   eq checked = "presence" .
   eq start("clusters") = now(0) clusterToCreate(Cluster.internal) clusterToCreate(Cluster.satellite)
     olderAgent(Cluster.satellite) .
+  *** a paused cluster, whose claim records nothing, beside the last claim of another
+  eq start("paused cluster") = now(0) cluster(Cluster.satellite, seenAt(0)) clusterPaused(Cluster.satellite)
+    cluster(Cluster.internal, seenAt(0)) .
   eq start("floor") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one) startRedeliveryLeft lateReportLeft .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; presenceSaid(SOUP) .
 endm

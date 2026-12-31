@@ -2,6 +2,9 @@
 *** @spec station-contract spec.md
 mod STATION-CONTRACT is
   including STATION-CONTRACT-DECLARING .
+  including STATION-CONTRACT-REPORTS .
   including STATION-CONTRACT-ITEMS .
   including STATION-CONTRACT-OPENING .
+  including STATION-CONTRACT-BRIEF .
+  including STATION-CONTRACT-HANDLER .
 endm

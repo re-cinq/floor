@@ -1,0 +1,63 @@
+*** How a replica says whether it runs the loop, what a pass that fails does and how the lease changes hands.
+*** @spec sweep spec.md#The+replica
+mod SWEEP-LOOP is
+  including SWEEP-REAPING .
+
+  *** bookkeeping: a reap that may still fail once, and a stop that a replica may still be told once
+  ops sweepReapFailLeft sweepStopLeft : -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars REPLICA OTHER : SweepReplica .
+  vars TIME LAST DEADLINE OPENED : Nat .
+  vars LEADS : Bool .
+  vars SOUP : Soup .
+
+  *** the open visits past their deadline
+  op sweepOverdueCount : Soup -> Nat .
+  eq sweepOverdueCount(now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visit(VISIT, VisitState.open) SOUP) =
+    (if TIME >= DEADLINE then 1 else 0 fi) + sweepOverdueCount(now(TIME) SOUP) .
+  eq sweepOverdueCount(SOUP) = 0 [owise] .
+
+  op sweepLeaseHeld : Soup -> Bool .
+  eq sweepLeaseHeld(sweepReplica(REPLICA, true) SOUP) = true .
+  eq sweepLeaseHeld(SOUP) = false [owise] .
+
+  *** @stmt L1 @5e9a5445 GET /readyz answers that the replica reaches the database, whether or not it runs the loop
+  *** @stmt L2 @a16d3ee7 GET /version says whether the instance that answers runs the loop
+  *** @stmt L3 @6017cae5 GET /metrics gives floor_loop_holds_lease as 1 on the replica that runs the loop, 0 elsewhere
+  *** @stmt L4 @63487213 GET /metrics gives floor_visits_overdue as the number of open visits past their deadline
+  op sweepLoopSaid : Soup -> Sayings .
+  eq sweepLoopSaid(SOUP) =
+    answers("sweep:L1", "GET /readyz", "ready", "when the replica reaches the database") ;;
+    answers("sweep:L1", "GET /readyz", "ready on a replica that does not run the loop", "yes") ;;
+    answers("sweep:L2", "GET /version", "runsLoop", "true on the instance that holds the lease") ;;
+    answers("sweep:L3", "GET /metrics", "floor_loop_holds_lease", "1 on the replica that runs the loop, else 0") ;;
+    answers("sweep:L4", "GET /metrics", "floor_visits_overdue", string(sweepOverdueCount(SOUP), 10)) .
+
+  *** the model has no half minute, so it walks the pass that reaps: one that fails counts as made
+  *** @stmt L5 @dc2ed04f the loop sweeps every 30 seconds, and a pass that fails is not tried again before the next
+  crl [sweep-reap-fails] :
+    { sweepReapFailLeft now(TIME) sweepReplica(REPLICA, true) sweepReapPass(REPLICA, LAST) SOUP } =>
+    { now(TIME) sweepReplica(REPLICA, true) sweepReapPass(REPLICA, TIME) SOUP }
+    if TIME >= LAST + sweepReapEvery .
+
+  *** a replica that stops forgets when it last reaped, since it kept that in its process
+  *** @stmt L6 @c6fccdcb a replica told to stop gives up the lease, so another replica takes over at once
+  op sweepForgotten : SweepReplica Soup -> Soup .
+  eq sweepForgotten(REPLICA, sweepReapPass(REPLICA, LAST) SOUP) = SOUP .
+  eq sweepForgotten(REPLICA, SOUP) = SOUP [owise] .
+  rl [sweep-replica-stops] : { sweepStopLeft sweepReplica(REPLICA, true) SOUP } =>
+    { sweepReplica(REPLICA, false) sweepForgotten(REPLICA, SOUP) } .
+  crl [sweep-replica-takes-lease] : { sweepReplica(REPLICA, false) SOUP } => { sweepReplica(REPLICA, true) SOUP }
+    if not sweepLeaseHeld(SOUP) .
+  eq holds("sweep:L6", sweepReplica(REPLICA, true) sweepReplica(OTHER, true) SOUP) = false .
+  eq holds("sweep:L6", SOUP) = true [owise] .
+
+  eq say(sweepReplica(REPLICA, LEADS)) = "" .
+  eq say(sweepReapFailLeft) = "" .
+  eq say(sweepStopLeft) = "" .
+  eq act('sweep-reap-fails) = "The loop makes its hourly pass, and the reap fails." .
+  eq act('sweep-replica-stops) = "The replica that runs the loop is told to stop and gives up the lease." .
+  eq act('sweep-replica-takes-lease) = "A replica takes the lease that nobody holds." .
+  eq claim("sweep:L6") = "one replica at most holds the lease." .
+endm

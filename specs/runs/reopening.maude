@@ -5,6 +5,14 @@ mod RUNS-REOPENING is
 
   *** bookkeeping: a start by hand a person may still make
   op reopenLeft : Run -> Fact [ctor] .
+  *** bookkeeping: a start by hand a person may still make beside an open visit and at the exit, a visit that
+  *** was open when a person started another node, the node a walk waits to open, and what a run was before a
+  *** start by hand at the exit
+  op handBesideLeft : Run -> Fact [ctor] .
+  op handAtExitLeft : Run -> Fact [ctor] .
+  op passedOver : Visit -> Fact [ctor] .
+  op walkHeld : Run Station -> Fact [ctor] .
+  op handAtExit : Run Outcome -> Fact [ctor] .
 
   vars RUN : Run .
   vars LINE : Line .
@@ -12,7 +20,7 @@ mod RUNS-REOPENING is
   vars OUTCOME : Outcome .
   vars STATION : Station .
   vars ROUND COUNT RECENT : Nat .
-  vars CALL : Visit .
+  vars CALL ANOTHER : Visit .
   vars STANDING : VisitState .
   vars SOUP : Soup .
 
@@ -53,7 +61,56 @@ mod RUNS-REOPENING is
     handOpens(Run.one, Station.first, run(Run.one, Line.sample, RunState.open)
       edgeTaken(Run.one, Station.first, VisitState.failed, 1, 1))) .
 
+  *** an open visit of the run was passed over by a start by hand
+  op leftBehind : Run Soup -> Bool .
+  eq leftBehind(RUN, passedOver(stationRun(RUN, STATION, ROUND))
+      visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) = true .
+  eq leftBehind(RUN, SOUP) = false [owise] .
+  *** the walk that waited opens its node once no visit of the run is open
+  op walkResumes : Run Soup -> Soup .
+  eq walkResumes(RUN, walkHeld(RUN, STATION) SOUP) =
+    if walkWaits(RUN, SOUP) then walkHeld(RUN, STATION) SOUP else visitOpens(RUN, STATION, SOUP) fi .
+  eq walkResumes(RUN, SOUP) = SOUP [owise] .
+
+  *** @stmt H6 @67b077b3 a start by hand on an open run leaves agent and service visits open, and the walk waits
+  crl [person-starts-first-beside-open-visit] :
+    { handBesideLeft(RUN) visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP } =>
+    { passedOver(stationRun(RUN, Station.second, ROUND))
+      handOpens(RUN, Station.first, visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP) }
+    if working(RUN, SOUP) /\ not standsAt(RUN, Station.first, SOUP) .
+  ceq arrives(RUN, toNode(STATION), SOUP) = walkHeld(RUN, STATION) SOUP
+    if walkWaits(RUN, SOUP) /\ leftBehind(RUN, SOUP) .
+  eq holds("runs:H6", walkHeld(RUN, STATION) SOUP) = walkWaits(RUN, SOUP) or not working(RUN, SOUP) .
+  eq holds("runs:H6", SOUP) = true [owise] .
+
+  *** @stmt H7 @102aa2fe a visit that was open when another node was started by hand moves the walk nowhere
+  ceq reported(CALL, STANDING, SOUP) = walkResumes(runOf(CALL), visitCloses(CALL, STANDING, SOUP))
+    if has(passedOver(CALL), SOUP) /\ has(visit(CALL, VisitState.open), SOUP) /\ working(runOf(CALL), SOUP) .
+  ceq holds("runs:H7", passedOver(CALL) openedByHand(ANOTHER) visit(ANOTHER, VisitState.open) SOUP) = false
+    if runOf(CALL) == runOf(ANOTHER) /\ (settledAs(runOf(CALL), Outcome.success, SOUP) or
+       settledAs(runOf(CALL), Outcome.failed, SOUP)) .
+  eq holds("runs:H7", SOUP) = true [owise] .
+
+  *** @stmt H8 @7a66e8ba a start by hand at a node that ends a run is refused, and the run stays as it was
+  *** the store reopens the run and opens a visit at the exit, and no edge leaves the exit for what it reports
+  rl [person-starts-exit-by-hand] : { handAtExitLeft(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } =>
+    { handAtExit(RUN, OUTCOME) handOpens(RUN, Station.done, run(RUN, LINE, RunState.open) cancelOpen(RUN, SOUP)) } .
+  eq holds("runs:H8", handAtExit(RUN, OUTCOME) SOUP) = settledAs(RUN, OUTCOME, SOUP) .
+  eq holds("runs:H8", SOUP) = true [owise] .
+
   eq say(reopenLeft(RUN)) = "" .
+  eq say(handBesideLeft(RUN)) = "" .
+  eq say(handAtExitLeft(RUN)) = "" .
+  eq say(passedOver(CALL)) = "A person started another node while " + visitCalled(CALL) + " was open." .
+  eq say(walkHeld(RUN, STATION)) = "The walk of " + called(RUN) + " waits to open " + called(STATION) + "." .
+  eq say(handAtExit(RUN, OUTCOME)) =
+    "A person started the exit by hand when the " + called(RUN) + " " + described(settled(OUTCOME)) + "." .
+  eq act('person-starts-first-beside-open-visit) =
+    "A person starts the first station by hand while the visit of the second is open." .
+  eq act('person-starts-exit-by-hand) = "A person starts the exit of the settled run by hand." .
+  eq claim("runs:H6") = "a walk waits to open a node only while a visit of its run is open." .
+  eq claim("runs:H7") = "a run does not settle by its line while the visit a person started by hand is open." .
+  eq claim("runs:H8") = "a run stays as it settled when a person starts a node that ends a run by hand." .
   eq act('person-starts-node-by-hand) = "A person starts the second station of the settled run by hand." .
   eq claim("runs:H3") = "no visit a start by hand opened lacks a required need." .
   eq claim("runs:H5") = "what records who asked for a start by hand belongs to a visit of the run." .

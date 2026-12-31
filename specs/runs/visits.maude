@@ -1,7 +1,8 @@
 *** The visits of a run: one open visit to a node, one open visit to a run's walk, and the visit of a marker.
-*** @spec runs spec.md#Visits
+*** @spec runs spec.md#Visits,The+run+routes
 mod RUNS-VISITS is
   including RUNS-WALKING .
+  protecting SERVICE .
 
   vars RUN : Run .
   vars STATION OTHER : Station .
@@ -31,6 +32,40 @@ mod RUNS-VISITS is
   eq scenario("runs:W7") = has(visit(stationRun(Run.one, Station.gate, 1), VisitState.succeeded),
     reported(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded,
       run(Run.one, Line.review, RunState.open) visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open))) .
+
+  *** @stmt G1 @e50dc61f the list of runs requires one filter, and answers 400 without one
+  *** @stmt G2 @449cd57b withoutRepo lists the runs with no repo, and 400 when repo is asked beside it
+  *** @stmt G3 @2d9e69bd newest first, 50 a page, never more than 200, a cursor only when the page is full
+  *** @stmt G4 @46873307 a cursor the route did not hand out is answered 400
+  *** @stmt G5 @18f518ed a since that is no date is ignored and is not the filter that is required
+  *** @stmt G6 @eec52311 open=true lists the open runs, any other value the settled ones
+  op floorRunListSaid : -> Sayings .
+  eq floorRunListSaid =
+    answers("runs:G1", "GET /assembly-runs", "status when no filter is given", "400") ;;
+    answers("runs:G2", "GET /assembly-runs", "lists when withoutRepo is true", "the runs that have no repo") ;;
+    answers("runs:G2", "GET /assembly-runs", "status when withoutRepo and repo are both given", "400") ;;
+    answers("runs:G3", "GET /assembly-runs", "order", "newest first") ;;
+    answers("runs:G3", "GET /assembly-runs", "runs a page when no limit is given", "50") ;;
+    answers("runs:G3", "GET /assembly-runs", "most runs a page", "200") ;;
+    answers("runs:G3", "GET /assembly-runs", "cursor when the page is not full", "none") ;;
+    answers("runs:G4", "GET /assembly-runs", "status when the cursor is not one it handed out", "400") ;;
+    answers("runs:G5", "GET /assembly-runs", "status when since is no date and no other filter is given", "400") ;;
+    answers("runs:G6", "GET /assembly-runs", "lists when open is true", "the open runs") ;;
+    answers("runs:G6", "GET /assembly-runs", "lists when open is any other value", "the settled runs") .
+
+  *** @stmt G7 @6eb19344 the read of a run answers currentNode, null with no open visit, and 404 for an unknown id
+  *** @stmt G8 @b73a1a73 a cancel requires a reason, which is kept on the run, and answers the settled run
+  *** @stmt G9 @2334f6dd a cancel answers 400 for a settled run and for an id that names no run
+  *** what the routes of runs answer; a check joins it into what is said beside floorRunsSaid
+  op floorRunRoutesSaid : -> Sayings .
+  eq floorRunRoutesSaid = floorRunListSaid ;;
+    answers("runs:G7", "GET /assembly-runs/{id}", "currentNode", "the node of the open visit") ;;
+    answers("runs:G7", "GET /assembly-runs/{id}", "currentNode when no visit is open", "null") ;;
+    answers("runs:G7", "GET /assembly-runs/{id}", "status when the id names no run", "404") ;;
+    answers("runs:G8", "POST /assembly-runs/{id}/cancel", "status when the body holds no reason", "400") ;;
+    answers("runs:G8", "POST /assembly-runs/{id}/cancel", "answers", "the settled run with the reason") ;;
+    answers("runs:G9", "POST /assembly-runs/{id}/cancel", "status when the run has already settled", "400") ;;
+    answers("runs:G9", "POST /assembly-runs/{id}/cancel", "status when the id names no run", "400") .
 
   eq claim("runs:W3") = "a node has at most one open visit." .
   eq claim("runs:W6") = "the walk opens no visit while another visit of the run is open." .

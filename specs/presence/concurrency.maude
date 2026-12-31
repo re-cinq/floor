@@ -6,7 +6,7 @@ mod PRESENCE-CONCURRENCY is
 
   *** bookkeeping: a start event that may still be delivered again, a late report that may still arrive
   ops startRedeliveryLeft lateReportLeft : -> Fact [ctor] .
-  *** bookkeeping: a report was turned away on that visit, which had one already
+  *** bookkeeping: a report that says something else was refused on that visit, which had one already
   op reportTurnedAway : Visit -> Fact [ctor] .
   *** an entry of which this spec says only that it is written; what the journal records is the costs spec's to say
   op JournalEntry.written : -> JournalEntry [ctor] .
@@ -27,9 +27,15 @@ mod PRESENCE-CONCURRENCY is
   eq concurrencyOpen(CALL, visit(CALL, STANDING) SOUP) = visit(CALL, STANDING) SOUP .
   eq concurrencyOpen(CALL, SOUP) = visit(CALL, VisitState.open) SOUP [owise] .
 
-  *** @stmt C3 @838544f1 a visit takes one report, and a report on a visit that has one writes nothing
+  *** @stmt C3 @764b6fbe a visit takes one report: the same again writes nothing, another is refused and dead-lettered
   eq holds("presence:C3", reportTurnedAway(CALL) visit(CALL, VisitState.open) SOUP) = false .
   eq holds("presence:C3", SOUP) = true [owise] .
+  *** what a second report that says the same as the first leaves: what was there
+  op sameReportAgain : Visit Soup -> Soup .
+  eq sameReportAgain(CALL, SOUP) = SOUP .
+  eq scenario("presence:C3") = sameReportAgain(stationRun(Run.one, Station.first, 1),
+      visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)) ==
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded) .
 
   *** @skip @ecb119d3 the model takes each report in one step and the shared words have no branches, so no two
   *** reports are ever taken together
@@ -47,11 +53,13 @@ mod PRESENCE-CONCURRENCY is
   eq journalSays(JournalEntry.written) = "an entry was written" .
   eq say(startRedeliveryLeft) = "" .
   eq say(lateReportLeft) = "" .
-  eq say(reportTurnedAway(CALL)) = "A second report on a visit was turned away." .
+  eq say(reportTurnedAway(CALL)) =
+    "A second report that says something else was refused on a visit, and its event is dead." .
   eq act('concurrency-start-event-is-redelivered) = "A start event of a node is delivered a second time." .
-  eq act('concurrency-late-report-is-turned-away) = "A second report arrives on a visit that has one." .
+  eq act('concurrency-late-report-is-turned-away) =
+    "A second report that says something else arrives on a visit that has one." .
   eq act('concurrency-journal-entry-is-numbered) = "An entry is written to the run's journal." .
   eq claim("presence:C1") = "a run has at most one visit for a node and an iteration." .
-  eq claim("presence:C3") = "a visit that turned a second report away is not open." .
+  eq claim("presence:C3") = "a visit that refused a second report is not open." .
   eq claim("presence:C5") = "a run's journal is numbered one after the other, and no number is skipped." .
 endm

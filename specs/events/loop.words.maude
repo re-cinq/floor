@@ -12,20 +12,24 @@ mod EVENTS-LOOP-WORDS is
 
   eq say(loopInstance(INSTANCE)) = "" .
   eq say(leaseHeld(INSTANCE)) = "The lease is held by " + instanceCalled(INSTANCE) + "." .
-  eq say(deadRetryLeft) = "" .
   eq say(storeRefused(KEY)) = "The store refused it." .
-  eq say(unhandledCounted(KEY)) = "It is counted as taken by nobody." .
+  eq say(lineStartedBeside(KEY)) = "Another line that declares the event started on it." .
+  eq say(lateFailLeft) = "" .
+  eq say(deadErrorRewritten(KEY)) = "The last error of the dead event is replaced, and the refusal is gone." .
   eq act('events-instance-takes-lease) = "An instance takes the lease." .
   eq act('events-lease-is-lost) = "The instance loses the lease with its connection." .
   eq act('events-loop-claims-event) = "The loop claims the event." .
   eq act('events-loop-acks-handled-event) = "The handler succeeds, and the loop acks the event." .
   eq act('events-handling-fails) = "The handling fails, and the attempt is counted." .
   eq act('events-store-refuses-event) = "The store refuses what the event asks for." .
-  eq act('events-person-retries-dead-event) = "A person retries the dead event." .
+  eq act('events-late-fail-rewrites-dead-event) = "A worker that held the event earlier fails it after it died." .
+  eq act('events-one-line-refuses-beside-another) = "One line the event starts refuses, and another starts." .
+  eq act('events-floor-stops-and-gives-lease-up) = "The floor stops and gives the lease up." .
   eq act('events-loop-crashes-on-claim) = "The loop crashes while it holds the claim, and 5 minutes pass." .
   eq act('events-loop-reclaims-stale-claim) = "The loop claims the event again." .
   eq act('events-loop-acks-unhandled-event) = "No handler and no line takes the event, and the loop acks it." .
   eq claim("events:L1") = "at most one instance holds the lease." .
   eq claim("events:L3") = "no event is still tried after 8 attempts." .
+  eq claim("events:L9") = "a dead event keeps the last error it died with." .
   eq claim("events:L4") = "an event the store refused is dead and is not tried again." .
 endm

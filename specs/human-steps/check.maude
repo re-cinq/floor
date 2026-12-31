@@ -11,6 +11,7 @@ load ../runs/reopening.maude
 load ../runs/spec.maude
 load ../routing/events.maude
 load ../routing/outside.maude
+load ../routing/outside.words.maude
 load waiting.maude
 load events.maude
 load starts.maude

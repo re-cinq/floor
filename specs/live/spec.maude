@@ -2,7 +2,10 @@
 *** @spec live spec.md
 mod LIVE is
   including LIVE-OPENING .
+  including LIVE-OPENING-WORDS .
   including LIVE-FOLLOWING .
+  including LIVE-FOLLOWING-WORDS .
   including LIVE-CLOSING .
+  including LIVE-CLOSING-WORDS .
   including LIVE-LIST .
 endm

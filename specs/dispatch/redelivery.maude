@@ -1,0 +1,27 @@
+*** A dispatch delivered again: what a cluster agent does when the Agent of the visit is already there.
+*** @spec dispatch spec.md#A+dispatch+delivered
+mod DISPATCH-REDELIVERY is
+  including DISPATCH-WORKERS .
+
+  vars VISIT : Visit .
+  vars WORKER : DispatchWorker .
+  vars SOUP : Soup .
+
+  *** @stmt R1 @fa69a259 a dispatch delivered again for a visit whose Agent exists creates no second Agent and is acked
+  crl [dispatch-delivered-again-finds-agent] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
+    if launchable(VISIT, StationKind.agent, SOUP) /\ launchesInCluster(WORKER) /\ has(agentResource(VISIT), SOUP) .
+
+  *** @stmt R2 @c793e64d when the second ask of the brief fails, the dispatch is failed back and the Agent stays
+  crl [dispatch-second-brief-is-unreachable] :
+    { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
+    { failedBack(VISIT, agentLaunched(VISIT, WORKER, SOUP)) }
+    if launchable(VISIT, StationKind.agent, SOUP) /\ launchesInCluster(WORKER) /\
+       not has(agentResource(VISIT), SOUP) .
+
+  eq act('dispatch-delivered-again-finds-agent) =
+    "The dispatch is delivered again, the cluster agent finds the Agent of the visit and acks the dispatch." .
+  eq act('dispatch-second-brief-is-unreachable) = "The cluster agent creates the Agent, cannot reach the floor " +
+    "for the second ask of the brief and fails the dispatch back." .
+endm

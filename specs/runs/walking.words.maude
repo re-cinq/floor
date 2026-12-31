@@ -10,6 +10,7 @@ mod RUNS-WALKING-WORDS is
 
   eq called(Line.sample) = "the sample line" .
   eq called(Line.review) = "the review line" .
+  eq called(Line.budgets) = "the line of the examples of limits" .
   eq called(Station.first) = "the first station" .
   eq called(Station.second) = "the second station" .
   eq called(Station.reviewer) = "the reviewer" .

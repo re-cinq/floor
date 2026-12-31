@@ -3,26 +3,39 @@
 mod ROUTING-OUTSIDE is
   including ROUTING-EVENTS .
 
+  *** how the dispatcher reads an event: as the start of a node of the run it names, as an answer for that run, as an
+  *** internal event, or as an event that names its run badly
+  sort RoutingReading .
+  ops RoutingReading.nodeStart RoutingReading.answer RoutingReading.internal RoutingReading.badRunRef :
+    -> RoutingReading [ctor] .
+
   *** bookkeeping: a start by hand that names that node may still come, and a start by hand that named that node
   *** arrived while that human visit of its run was open
   op routingHandLeft : Station -> Fact [ctor] .
   op routingHandFound : Visit Station -> Fact [ctor] .
   *** the start event of the visit a start by hand opened came a second time
   op routingHandRedelivered : Visit -> Fact [ctor] .
+  *** the store refused to open that node for a start by hand on that run
+  op routingHandRefused : Run Station -> Fact [ctor] .
   *** a start naming that visit was refused as VisitAlreadyOpen and its event dead-lettered
   op routingVisitAlreadyOpen : Visit -> Fact [ctor] .
   *** a start that names an iteration was refused on the finished run
   op routingRefusedOnFinished : Run -> Fact [ctor] .
   *** an event that names subject one and no repo answered for a person on that visit
   op routingAnswered : Visit -> Fact [ctor] .
+  *** an event that names its run by id answered for a person on that visit and then started the lines that declare it
+  op routingAnsweredAndStarted : Visit -> Fact [ctor] .
   *** a report from an event found no open visit at its node of that run
   op routingReportFoundNoVisit : Run -> Fact [ctor] .
-  *** an event on a subject no open run holds was acked; an event naming a run id no run has was dead-lettered
+  *** an event on a subject no open run holds was acked; an event naming a run id no run has was dead-lettered; an
+  *** event that names its run badly was dead-lettered
   op routingUnfoundAcked : SubjectKey -> Fact [ctor] .
   op routingUnknownRunDeadLettered : Run -> Fact [ctor] .
+  op routingBadRunRefDeadLettered : -> Fact [ctor] .
 
   vars RUN : Run .
-  vars KEY : SubjectKey .
+  vars LINE : Line .
+  vars OUTCOME : Outcome .
   vars STATION : Station .
   vars CALL OTHER : Visit .
   vars SOUP : Soup .
@@ -36,7 +49,13 @@ mod ROUTING-OUTSIDE is
     if runOf(CALL) == RUN /\ kindOf(stationOf(CALL)) == StationKind.human .
   eq routingHumanClosed(RUN, SOUP) = SOUP [owise] .
 
-  *** @stmt H1 @4d1e665f a start by hand on an open run closes its open human visits as cancelled, then opens the node
+  *** a start by hand opened a visit of the run at the station
+  op routingHandOpened : Run Station Soup -> Bool .
+  eq routingHandOpened(RUN, STATION, openedByHand(CALL) SOUP) =
+    (runOf(CALL) == RUN and stationOf(CALL) == STATION) or routingHandOpened(RUN, STATION, SOUP) .
+  eq routingHandOpened(RUN, STATION, SOUP) = false [owise] .
+
+  *** @stmt H1 @92405a95 a start by hand on an open run closes its open human visits as cancelled, then opens the node
   op routingHandStarts : Run Station Soup -> Soup .
   eq routingHandStarts(RUN, STATION, SOUP) = handOpens(RUN, STATION, routingHumanClosed(RUN, SOUP)) [owise] .
   ceq holds("routing:H1", openedByHand(CALL) visit(CALL, VisitState.open) visit(OTHER, VisitState.open) SOUP) = false
@@ -44,32 +63,79 @@ mod ROUTING-OUTSIDE is
   op routingHandArrives : Visit Station Soup -> Soup .
   eq routingHandArrives(CALL, STATION, SOUP) =
     routingHandFound(CALL, STATION) routingHandStarts(runOf(CALL), STATION, SOUP) .
-  eq holds("routing:H1", routingHandFound(CALL, STATION) visit(CALL, VisitState.open) SOUP) = false .
+  ceq holds("routing:H1", routingHandFound(CALL, STATION) visit(CALL, VisitState.open) SOUP) = false
+    if routingHandOpened(runOf(CALL), STATION, SOUP) .
   eq holds("routing:H1", SOUP) = true [owise] .
+
+  *** @stmt H6 @e61339e1 a start by hand that names a node whose visit is open returns it, closes nothing, opens nothing
+  ceq routingHandStarts(RUN, STATION, SOUP) = SOUP if standsAt(RUN, STATION, SOUP) .
+  eq scenario("routing:H6") = routingHandStarts(Run.one, Station.reviewer, run(Run.one, Line.approval, RunState.open)
+      visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open)) ==
+    run(Run.one, Line.approval, RunState.open) visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) .
+
+  *** @stmt H7 @16e58bc5 a start by hand that the store refuses changes nothing on an open run, which stays open
+  *** what the dispatcher does: it fails the run for every node the store refuses to open, a start by hand's too
+  ceq routingHandStarts(RUN, STATION, SOUP) = routingHandRefused(RUN, STATION) openRefused(RUN, STATION, SOUP)
+    if not standsAt(RUN, STATION, SOUP) /\ lacksNeed(RUN, STATION, SOUP) .
+  ceq holds("routing:H7", routingHandRefused(RUN, STATION) run(RUN, LINE, settled(OUTCOME))
+      visit(CALL, VisitState.open) SOUP) = false if runOf(CALL) == RUN .
+  eq holds("routing:H7", SOUP) = true [owise] .
+
+  *** @stmt H8 @102e669a a visit that a start by hand closes as cancelled gets no abort
+  ceq holds("routing:H8", visit(CALL, VisitState.cancelled) visitAbort(CALL) SOUP) = false
+    if not routingCutShortBefore(runOf(CALL), SOUP) .
+  eq holds("routing:H8", SOUP) = true [owise] .
+
+  *** @stmt H9 @74a8e5c7 a start by hand records who asked: the requestedBy of its payload, or the name of its event
+  *** @stmt A12 @985487ff the visit an event answers records event:<name> as its worker, and the event keeps the ids
+  op routingSaid : -> Sayings .
+  eq routingSaid =
+    answers("routing:H9", "GET /station-runs/{id}", "requestedBy of a visit started by hand that names nobody",
+      "the name of the start event") ;;
+    answers("routing:A12", "GET /station-runs/{id}", "worker of a visit an event answered", "event:<name>") ;;
+    answers("routing:A12", "GET /events/{id}", "answeredVisitIds of an event that answered", "the visits it answered") .
 
   *** @stmt A3 @f0f64118 an event that names a subject and no repo finds the open run among the runs with no repo
   ceq holds("routing:A3", routingAnswered(CALL) SOUP) = false if repoOfRun(runOf(CALL), SOUP) =/= FloorRepo.none .
   eq holds("routing:A3", SOUP) = true [owise] .
 
-  eq say(routingHandLeft(STATION)) = "" .
-  eq say(routingHandFound(CALL, STATION)) = "A start by hand that names " + called(STATION) + " finds " +
-    visitCalled(CALL) + " open." .
-  eq say(routingHandRedelivered(CALL)) = "The start by hand was delivered again and opened nothing." .
-  eq say(routingVisitAlreadyOpen(CALL)) = "A start is refused as VisitAlreadyOpen and its event is dead-lettered." .
-  eq say(routingRefusedOnFinished(RUN)) =
-    "A start that names an iteration is refused on the finished " + called(RUN) + "." .
-  eq say(routingAnswered(CALL)) = "An event answered for the person on " + visitCalled(CALL) + "." .
-  eq say(routingReportFoundNoVisit(RUN)) = "A report from an event found no open visit at its node." .
-  eq say(routingUnfoundAcked(KEY)) = "An event on " + called(KEY) + ", which no open run holds, is acked." .
-  eq say(routingUnknownRunDeadLettered(RUN)) = "An event that names a run id no run has is dead-lettered." .
-  eq act('routing-hand-start-closes-human-visit) = "A person starts a node by hand while the run waits for a person." .
-  eq act('routing-hand-start-redelivered) = "The start by hand is delivered a second time." .
-  eq act('routing-stray-start-refused) = "A start naming another iteration arrives for a node whose visit is open." .
-  eq act('routing-walk-start-refused-on-finished-run) = "A start naming an iteration arrives for a finished run." .
-  eq act('routing-event-answers-for-person) = "The event the human node declares arrives and answers for the person." .
-  eq act('routing-event-report-finds-no-visit) = "The event a human node declares arrives while no visit waits there." .
-  eq act('routing-event-finds-no-open-run) = "An event arrives on a subject that no open run holds." .
-  eq act('routing-event-names-unknown-run) = "An event arrives that names a run id no run has." .
-  eq claim("routing:H1") = "a start by hand leaves no human visit of its run open." .
-  eq claim("routing:A3") = "an event that names no repo answers only on a run that has no repo." .
+  *** whether an event read that way goes on to start the assembly lines that declare it, and whether it is read as
+  *** an event about the run it names
+  op routingStartsLines : RoutingReading -> Bool .
+  op routingReadsRun : RoutingReading -> Bool .
+  eq routingReadsRun(RoutingReading.nodeStart) = true .
+  eq routingReadsRun(RoutingReading.answer) = true .
+
+  *** @stmt A7 @adbc9041 an event that names its run badly is dead-lettered and starts no assembly line
+  eq routingStartsLines(RoutingReading.badRunRef) = false .
+  eq routingReadsRun(RoutingReading.badRunRef) = false .
+
+  *** @stmt A8 @7f558dfd an event that names a run and starts none of its nodes answers its nodes, then starts lines
+  eq routingStartsLines(RoutingReading.answer) = true .
+
+  *** @stmt A9 @d79e3432 an event that is the start event of a node in the run it names starts no assembly line
+  eq routingStartsLines(RoutingReading.nodeStart) = false .
+  eq scenario("routing:A9") = not routingStartsLines(RoutingReading.nodeStart) .
+
+  *** @stmt A10 @72b575ae an internal event is never read as an event about the run it names
+  eq routingReadsRun(RoutingReading.internal) = false .
+  eq routingStartsLines(RoutingReading.internal) = true .
+  eq scenario("routing:A10") = not routingReadsRun(RoutingReading.internal) .
+
+  *** what an event that answers a node does: it reports one open visit of the run at that node
+  op routingAnswersOnce : Run Station Soup -> Soup .
+  ceq routingAnswersOnce(RUN, STATION, visit(CALL, VisitState.open) SOUP) =
+      visitCloses(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP)
+    if runOf(CALL) == RUN /\ stationOf(CALL) == STATION .
+  eq routingAnswersOnce(RUN, STATION, SOUP) = SOUP [owise] .
+  *** the open visits of the run at the station
+  op routingWaitingAt : Run Station Soup -> Nat .
+  ceq routingWaitingAt(RUN, STATION, visit(CALL, VisitState.open) SOUP) = s routingWaitingAt(RUN, STATION, SOUP)
+    if runOf(CALL) == RUN /\ stationOf(CALL) == STATION .
+  eq routingWaitingAt(RUN, STATION, SOUP) = 0 [owise] .
+
+  *** @stmt A11 @340e6670 an event reports one open visit of each node it answers, so one branch of a fan-out
+  eq scenario("routing:A11") = routingWaitingAt(Run.one, Station.reviewer, routingAnswersOnce(Run.one, Station.reviewer,
+    visit(branchRun(Run.one, Station.reviewer, 1, 0), VisitState.open)
+    visit(branchRun(Run.one, Station.reviewer, 1, 1), VisitState.open))) == 1 .
 endm

@@ -35,7 +35,7 @@ mod PLACEHOLDERS-FILLING is
   *** what the prompt of the visit holds in place of the name
   op promptHolds : PromptName Visit Soup -> PromptText .
 
-  *** @stmt F1 @65d295c0 a name in an agent's prompt is filled when a visit opens at a node that runs the agent
+  *** @stmt F1 @57846757 the values that fill an agent's prompt are fixed as parameters when a visit opens at its node
   ceq { visit(CALL, VisitState.open) SOUP } =
     { promptFilled(CALL, failuresAt(runOf(CALL), stationOf(CALL), SOUP)) visit(CALL, VisitState.open) SOUP }
     if kindOf(stationOf(CALL)) == StationKind.agent /\ not promptIsFilled(CALL, SOUP) .
@@ -45,23 +45,31 @@ mod PLACEHOLDERS-FILLING is
     if kindOf(stationOf(CALL)) =/= StationKind.agent .
   eq holds("placeholders:F1", SOUP) = true [owise] .
 
-  *** @stmt F2 @854e502f the prompt is rendered once, in the pod, by the subsystem, and not by the floor again
+  *** @stmt F2 @a860d7e8 the floor never renders the prompt of a pod's visit: the subsystem renders it once, in the pod
+  *** @stmt F8 @5f1b24cc on the host the launcher renders the prompt, with paths under the visit's folder
   *** @stmt F5 @3acd7aba nothing is escaped in a prompt
   *** @stmt F7 @69561c1b no placeholder has conditions, loops or defaults, and a template is filled in a single pass
   op placeholdersSaid : Soup -> Sayings .
   eq placeholdersSaid(SOUP) =
-    says("placeholders:F2", "prompt of a visit", "rendered by", "the ai-agent-subsystem in the pod") ;;
-    says("placeholders:F2", "prompt of a visit", "rendered", "once") ;;
+    says("placeholders:F2", "prompt of a visit that runs in a pod", "rendered by",
+      "the ai-agent-subsystem in the pod") ;;
+    says("placeholders:F2", "prompt of a visit that runs in a pod", "rendered", "once") ;;
+    says("placeholders:F2", "prompt of a visit that runs in a pod", "rendered by the floor", "never") ;;
+    says("placeholders:F8", "prompt of a visit that runs on the host", "rendered by", "the launcher") ;;
+    says("placeholders:F8", "{<need>_path} of a visit that runs on the host", "replaced with",
+      "the path under the folder of the visit") ;;
+    says("placeholders:F8", "rendered prompt of a visit that runs on the host", "posted to the sink as",
+      "a prompt event cut to fit 64 KiB") ;;
     says("placeholders:F5", "value put into a prompt", "escaping", "none") ;;
     says("placeholders:F7", "placeholder", "conditions, loops and defaults", "none") ;;
     says("placeholders:F7", "template", "passes", "one") .
   eq holds("placeholders:F2", promptFilled(CALL, COUNT) promptFilled(CALL, OTHER) SOUP) = false .
   eq holds("placeholders:F2", SOUP) = true [owise] .
 
-  *** @stmt F3 @dd1e78e7 a name in a prompt placeholder is made of letters, digits, underscore, dot and hyphen
+  *** @stmt F3 @2927f53c a prompt name starts with a letter or underscore, then letters, digits, _, dot and hyphen
   op promptNames : NameShape -> Bool .
-  eq promptNames(SHAPE) = SHAPE =/= NameShape.spaced .
-  eq scenario("placeholders:F3") = promptNames(NameShape.word) and promptNames(NameShape.digitFirst) and
+  eq promptNames(SHAPE) = SHAPE == NameShape.word or SHAPE == NameShape.dotted .
+  eq scenario("placeholders:F3") = promptNames(NameShape.word) and not promptNames(NameShape.digitFirst) and
     promptNames(NameShape.dotted) and not promptNames(NameShape.spaced) .
 
   *** @stmt F4 @663f8407 a placeholder with nothing to fill it is left as written, as previous_error is on a first visit
@@ -77,9 +85,10 @@ mod PLACEHOLDERS-FILLING is
   *** @stmt F6 @1c939295 a ${NAME} in a prompt is never filled and reaches the agent as written
   eq promptHolds(PromptName.envVariable, CALL, SOUP) = PromptText.asWritten .
 
-  eq say(promptFilled(CALL, COUNT)) = "The prompt of " + visitCalled(CALL) + " is filled, with " +
+  eq say(promptFilled(CALL, COUNT)) = "The parameters of the prompt of " + visitCalled(CALL) + " are fixed, with " +
     string(COUNT, 10) + " failed visits of its node to tell of." .
-  eq claim("placeholders:F1") = "the prompt of every open visit of an agent's station is filled, and no other." .
-  eq claim("placeholders:F2") = "the prompt of a visit is filled once." .
+  eq claim("placeholders:F1") =
+    "the parameters of the prompt of every open visit of an agent's station are fixed, and of no other." .
+  eq claim("placeholders:F2") = "the parameters of the prompt of a visit are fixed once." .
   eq claim("placeholders:F4") = "the prompt of the first visit of a node tells of no earlier failure." .
 endm

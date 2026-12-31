@@ -1,21 +1,28 @@
-*** Recipes: the settings a cluster holds for its visits, how one is made, shared, named and removed.
+*** Recipes: the settings a cluster holds for its visits, how one is made, shared, named, pushed and removed.
 *** @spec distribution spec.md#Recipes
 mod DISTRIBUTION-RECIPES is
   including FLOOR-DISTRIBUTION .
   protecting SERVICE .
 
   *** the settings a visit runs: a version of its agent definition merged with the variant of its repository,
-  *** where the null repo stands for no variant
+  *** where the null repo stands for no variant; or such settings with the token key of one visit, for a definition
+  *** whose MCP server asks for a gateway token
   sorts RecipeSettings RecipeAge .
   op recipeSettings : Nat FloorRepo -> RecipeSettings [ctor] .
+  op ownSettings : RecipeSettings Nat -> RecipeSettings [ctor] .
   *** how old a recipe is: younger than ten minutes, or not
   ops RecipeAge.young RecipeAge.old : -> RecipeAge [ctor] .
 
   *** a recipe a cluster holds, and the Agent a cluster agent made for a visit that runs those settings
   op clusterRecipe : Cluster RecipeSettings RecipeAge -> Fact [ctor] .
   op recipeAgent : Cluster RecipeSettings Nat -> Fact [ctor] .
-  *** bookkeeping: the dispatch of a visit that the cluster agent has yet to launch
+  *** the newest recipe the cluster agent pushed for an agent definition and a variant
+  op recipePushed : Cluster RecipeSettings -> Fact [ctor] .
+  *** bookkeeping: the dispatch of a visit that the cluster agent has yet to launch, a push it has yet to make, and
+  *** an Agent that finished a day ago and whose abort was lost
   op recipeVisitLeft : Cluster RecipeSettings Nat -> Fact [ctor] .
+  op recipePushLeft : Cluster RecipeSettings -> Fact [ctor] .
+  op agentAbandoned : Nat -> Fact [ctor] .
 
   vars CLUSTER : Cluster .
   vars SETTINGS : RecipeSettings .
@@ -23,7 +30,13 @@ mod DISTRIBUTION-RECIPES is
   vars COUNT : Nat .
   vars SOUP : Soup .
 
-  *** @stmt X1 @31a5cca2 a cluster agent makes one recipe for each settings, and the visits that run them share it
+  *** an Agent of the cluster names the recipe
+  op recipeNamed : Cluster RecipeSettings Soup -> Bool .
+  eq recipeNamed(CLUSTER, SETTINGS, recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP) = true .
+  eq recipeNamed(CLUSTER, SETTINGS, SOUP) = false [owise] .
+
+  *** @stmt X1 @060ce87c one recipe for each settings, shared by the visits that run them, save for a gateway token
+  *** @stmt X5 @89ff2e93 a recipe that already exists under the name is taken as it is
   rl [recipe-agent-is-launched] : { recipeVisitLeft(CLUSTER, SETTINGS, COUNT) SOUP } =>
     { recipeAgent(CLUSTER, SETTINGS, COUNT) recipeMade(CLUSTER, SETTINGS, SOUP) } .
   op recipeMade : Cluster RecipeSettings Soup -> Soup .
@@ -33,35 +46,76 @@ mod DISTRIBUTION-RECIPES is
   eq holds("distribution:X1", clusterRecipe(CLUSTER, SETTINGS, AGE) clusterRecipe(CLUSTER, SETTINGS, OTHER) SOUP) =
     false .
   eq holds("distribution:X1", SOUP) = true [owise] .
+  eq scenario("distribution:X1") =
+    recipeMade(Cluster.internal, ownSettings(recipeSettings(1, FloorRepo.none), 2),
+      recipeMade(Cluster.internal, ownSettings(recipeSettings(1, FloorRepo.none), 1), none)) ==
+    clusterRecipe(Cluster.internal, ownSettings(recipeSettings(1, FloorRepo.none), 1), RecipeAge.young)
+    clusterRecipe(Cluster.internal, ownSettings(recipeSettings(1, FloorRepo.none), 2), RecipeAge.young) .
+  eq scenario("distribution:X5") =
+    recipeMade(Cluster.internal, recipeSettings(1, FloorRepo.none),
+      clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.old)) ==
+    clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.old) .
 
-  *** @stmt X2 @b4c2154f a recipe is named after the version merged with the variant, so one version gives two recipes
+  *** @stmt X2 @a77c3d40 a recipe is named after its content, the version merged with the variant
   eq scenario("distribution:X2") =
     recipeMade(Cluster.internal, recipeSettings(1, FloorRepo.shop),
       recipeMade(Cluster.internal, recipeSettings(1, FloorRepo.none), none)) ==
     clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.shop), RecipeAge.young)
     clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.young) .
 
-  *** @stmt X3 @e735be4c a sweep removes a recipe, an abort never does, and the sweep spares one under ten minutes old
+  *** @stmt X3 @2f1a8dce a sweep removes an old recipe no Agent names, an abort never does, the newest pushed stays
   rl [recipe-visit-is-aborted] : { recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP } => { SOUP } .
   rl [recipe-grows-old] : { clusterRecipe(CLUSTER, SETTINGS, RecipeAge.young) SOUP } =>
     { clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP } .
-  rl [recipe-sweep-removes] : { clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP } =>
-    { recipesSwept(CLUSTER, clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP) } .
+  crl [recipe-sweep-removes] : { clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP } =>
+    { recipesSwept(CLUSTER, clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP) }
+    if recipeSpared(CLUSTER, SETTINGS, SOUP) == false .
+  op recipeSpared : Cluster RecipeSettings Soup -> Bool .
+  eq recipeSpared(CLUSTER, SETTINGS, SOUP) =
+    recipeNamed(CLUSTER, SETTINGS, SOUP) or has(recipePushed(CLUSTER, SETTINGS), SOUP) .
   op recipesSwept : Cluster Soup -> Soup .
-  eq recipesSwept(CLUSTER, clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP) = recipesSwept(CLUSTER, SOUP) .
+  ceq recipesSwept(CLUSTER, clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP) = recipesSwept(CLUSTER, SOUP)
+    if not recipeSpared(CLUSTER, SETTINGS, SOUP) .
   eq recipesSwept(CLUSTER, SOUP) = SOUP [owise] .
   eq scenario("distribution:X3") =
     recipesSwept(Cluster.internal, clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.shop), RecipeAge.young)
-      clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.old)) ==
-    clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.shop), RecipeAge.young) .
+      clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.old)
+      clusterRecipe(Cluster.internal, recipeSettings(2, FloorRepo.none), RecipeAge.old)
+      recipePushed(Cluster.internal, recipeSettings(2, FloorRepo.none))) ==
+    clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.shop), RecipeAge.young)
+    clusterRecipe(Cluster.internal, recipeSettings(2, FloorRepo.none), RecipeAge.old)
+    recipePushed(Cluster.internal, recipeSettings(2, FloorRepo.none)) .
+  ceq holds("distribution:X3", recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP) = false
+    if not recipeHeld(CLUSTER, SETTINGS, SOUP) .
+  eq holds("distribution:X3", SOUP) = true [owise] .
+  op recipeHeld : Cluster RecipeSettings Soup -> Bool .
+  eq recipeHeld(CLUSTER, SETTINGS, clusterRecipe(CLUSTER, SETTINGS, AGE) SOUP) = true .
+  eq recipeHeld(CLUSTER, SETTINGS, SOUP) = false [owise] .
 
-  *** @stmt X4 @182033d6 the recipes route answers the settings a visit of the definition's latest version gets
+  *** @stmt X7 @20a4002c the sweep removes the Agent of a finished visit that was created a day or more ago
+  rl [recipe-sweep-removes-abandoned-agent] : { agentAbandoned(COUNT) recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP } =>
+    { SOUP } .
+
+  *** @stmt X8 @a1948efe a pushed recipe carries the definition's id, version, variant and body, and marks one in place
+  rl [recipe-is-pushed] : { recipePushLeft(CLUSTER, SETTINGS) SOUP } =>
+    { recipePushed(CLUSTER, SETTINGS) recipeMade(CLUSTER, SETTINGS, SOUP) } .
+
+  *** @stmt X4 @063e42f3 the recipes route answers the latest version and one recipe for the base and for each variant
   op distributionRecipesSaid : -> Sayings .
-  eq distributionRecipesSaid = answers("distribution:X4", "GET /agent-definitions/{id}/recipes", "answers",
-    "the settings a visit of the latest version gets") .
+  eq distributionRecipesSaid =
+    answers("distribution:X4", "GET /agent-definitions/{id}/recipes", "answers",
+      "the id, hash and body of the latest version, the floor's base URL, and the settings a visit gets") ;;
+    answers("distribution:X4", "GET /agent-definitions/{id}/recipes", "recipes it answers",
+      "one for the base settings and one for each repository variant, each with its model secret key") ;;
+    answers("distribution:X4", "GET /agent-definitions/{id}/recipes", "status for an unknown id", "404") .
+
+  *** @skip @a1a90e12 the model takes a sweep as one step, and when the loop of a cluster agent sweeps is outside it
+  *** @skip @d6f54517 a pod that a person starts by hand from a pushed recipe is outside what the model walks
 
   op recipeCalled : RecipeSettings -> String .
   eq recipeCalled(recipeSettings(COUNT, FloorRepo.none)) = "version " + string(COUNT, 10) + " with no variant" .
+  eq recipeCalled(ownSettings(SETTINGS, COUNT)) = recipeCalled(SETTINGS) + " and the token key of visit " +
+    string(COUNT, 10) .
   eq recipeCalled(SETTINGS) = "a version with the variant of a repository" [owise] .
   eq say(clusterRecipe(CLUSTER, SETTINGS, RecipeAge.young)) =
     "A recipe for " + recipeCalled(SETTINGS) + " is in " + called(CLUSTER) + ", younger than ten minutes." .
@@ -71,10 +125,18 @@ mod DISTRIBUTION-RECIPES is
     "The recipe for " + recipeCalled(SETTINGS) + " is gone from " + called(CLUSTER) + "." .
   eq say(recipeAgent(CLUSTER, SETTINGS, COUNT)) =
     "An Agent runs visit " + string(COUNT, 10) + " on the recipe for " + recipeCalled(SETTINGS) + "." .
+  eq say(recipePushed(CLUSTER, SETTINGS)) =
+    "The newest pushed recipe in " + called(CLUSTER) + " is the one for " + recipeCalled(SETTINGS) + "." .
   eq say(recipeVisitLeft(CLUSTER, SETTINGS, COUNT)) = "" .
+  eq say(recipePushLeft(CLUSTER, SETTINGS)) = "" .
+  eq say(agentAbandoned(COUNT)) =
+    "The Agent of visit " + string(COUNT, 10) + " finished a day ago, and its abort was lost." .
   eq act('recipe-agent-is-launched) = "The cluster agent launches a visit: a recipe if none is there, and an Agent." .
   eq act('recipe-visit-is-aborted) = "The abort of a visit is claimed, and its Agent is deleted." .
   eq act('recipe-grows-old) = "Ten minutes pass since the recipe was made." .
   eq act('recipe-sweep-removes) = "The sweep removes the recipes that are not spared." .
+  eq act('recipe-sweep-removes-abandoned-agent) = "The sweep removes the Agent of a visit that finished a day ago." .
+  eq act('recipe-is-pushed) = "The cluster agent pushes a recipe for a changed agent definition." .
   eq claim("distribution:X1") = "a cluster holds one recipe for one settings." .
+  eq claim("distribution:X3") = "a recipe that an Agent names is not removed." .
 endm

@@ -57,9 +57,9 @@ mod ASSEMBLY-LINES-REPOSITORIES is
       "status when the name of the repository holds an @", "400") .
 
   *** @stmt R4 @b74ed5d6 a start with no lineHash runs the repository's own version when it has one not archived
-  ceq versionFor(DOOR, startFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
+  ceq versionUnpinned(startFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
     if not has(lineArchived(ownOf(REPO)), SOUP) .
-  ceq versionFor(DOOR, eventFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
+  ceq versionUnpinned(eventFor(REPO), lineLatest(ownOf(REPO), VERSION) SOUP) = VERSION
     if not has(lineArchived(ownOf(REPO)), SOUP) .
   eq promise("assembly-lines:R4") =
     [] ((lineIsUsable(ownOf(FloorRepo.widgets)) /\ ~ lineBegun(Run.one)) ->

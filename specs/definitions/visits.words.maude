@@ -17,12 +17,13 @@ mod DEFINITIONS-VISITS-WORDS is
   eq say(definitionMissing(DEFINITION)) = "Nobody created " + called(DEFINITION) + "." .
   eq say(variantPutAsked(DEFINITION, REPO)) =
     "A put of a variant of " + called(DEFINITION) + " for " + called(REPO) + " waits." .
-  eq act('definitions-variant-is-put) = "The put sets the variant for the repository." .
+  eq act('definitions-variant-is-put) = "The put sets the variant for the repository, and makes a new version." .
   eq claim("definitions:R1") = "a visit of an agent station records a version its agent definition has." .
   eq claim("definitions:R2") = "what a visit recorded of its agent definition does not change." .
   eq claim("definitions:R3") =
     "no visit is open without its agent definition, and a refusal settles its run as error." .
   eq claim("definitions:T2") = "a visit runs a variant only of its run's repository." .
   eq claim("definitions:T3") = "a visit of a run with no repository runs the definition's own settings." .
-  eq claim("definitions:T4") = "a variant the floor holds stays." .
+  eq act('definitions-body-without-variants-is-put) =
+    "The put of a body with no variants makes a latest version that has none." .
 endm

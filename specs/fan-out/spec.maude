@@ -2,7 +2,12 @@
 *** @spec fan-out spec.md
 mod FAN-OUT is
   including FAN-OUT-BRANCHES .
+  including FAN-OUT-BRANCHES-RULES .
+  including FAN-OUT-BRANCHES-STATEMENTS .
   including FAN-OUT-BRANCHES-WORDS .
   including FAN-OUT-JOIN .
+  including FAN-OUT-JOIN-RULES .
+  including FAN-OUT-JOIN-STATEMENTS .
+  including FAN-OUT-JOIN-WORDS .
   including FAN-OUT-LINE-RULES .
 endm

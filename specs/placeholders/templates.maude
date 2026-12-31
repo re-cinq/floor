@@ -10,6 +10,8 @@ mod PLACEHOLDERS-TEMPLATES is
   *** a value of more than 4096 bytes
   ops TemplatePayload.flat TemplatePayload.lacking TemplatePayload.nested TemplatePayload.objectField
     TemplatePayload.oversized : -> TemplatePayload [ctor] .
+  *** any payload, for an event of a line whose start template names no field and is itself over 4096 bytes
+  op TemplatePayload.longTemplate : -> TemplatePayload [ctor] .
   *** what filling the template from a payload comes to: an argument, or one of the three reasons of a refusal
   ops TemplateVerdict.filled TemplateVerdict.notThere TemplateVerdict.notScalar TemplateVerdict.tooLong :
     -> TemplateVerdict [ctor] .
@@ -74,12 +76,30 @@ mod PLACEHOLDERS-TEMPLATES is
     if VERDICT =/= TemplateVerdict.tooLong .
   eq holds("placeholders:T6", SOUP) = true [owise] .
 
+  *** @stmt T7 @18a81f63 a start template cannot write a literal {name}: every one is a placeholder
+  *** @stmt T9 @98239b35 a field is put in as its text with nothing escaped
+  op placeholdersTemplatesSaid : -> Sayings .
+  eq placeholdersTemplatesSaid =
+    says("placeholders:T7", "{name} in a start template", "read as", "a placeholder") ;;
+    says("placeholders:T7", "start template", "way to write a literal {name}", "none") ;;
+    says("placeholders:T9", "field put into a start template", "written as", "its text") ;;
+    says("placeholders:T9", "field put into a start template", "escaping", "none") .
+
+  *** @stmt T8 @4c3df605 the bound is on the whole filled value, so a long template with no placeholder is refused
+  eq templateReads(TemplatePayload.longTemplate) = TemplateVerdict.tooLong .
+  eq holds("placeholders:T8", templateStarted(TemplatePayload.longTemplate) SOUP) = false .
+  ceq holds("placeholders:T8", templateRefused(TemplatePayload.longTemplate, VERDICT) SOUP) = false
+    if VERDICT =/= TemplateVerdict.tooLong .
+  eq holds("placeholders:T8", SOUP) = true [owise] .
+
   op payloadCalled : TemplatePayload -> String .
   eq payloadCalled(TemplatePayload.flat) = "a payload that holds the named field as text" .
   eq payloadCalled(TemplatePayload.lacking) = "a payload without the named field" .
   eq payloadCalled(TemplatePayload.nested) = "a payload that holds the named field only inside an object" .
   eq payloadCalled(TemplatePayload.objectField) = "a payload whose named field is an object" .
   eq payloadCalled(TemplatePayload.oversized) = "a payload whose named field fills a value over 4096 bytes" .
+  eq payloadCalled(TemplatePayload.longTemplate) =
+    "a payload for a template of over 4096 bytes that names no field" .
   op reasonKept : TemplateVerdict -> String .
   eq reasonKept(TemplateVerdict.filled) = "no reason" .
   eq reasonKept(TemplateVerdict.notThere) = "a template names {x}, which is not there to fill it" .
@@ -97,6 +117,8 @@ mod PLACEHOLDERS-TEMPLATES is
   eq claim("placeholders:T4") = "an event without the named field starts no run and keeps that reason." .
   eq claim("placeholders:T5") =
     "an event whose field is an object, a list or null starts no run and keeps that reason." .
+  eq claim("placeholders:T8") =
+    "an event of a template that is over 4096 bytes without a placeholder starts no run and keeps that reason." .
   eq claim("placeholders:T6") =
     "an event whose filled value is over 4096 bytes starts no run and keeps that reason." .
 endm

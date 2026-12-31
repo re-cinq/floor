@@ -2,68 +2,54 @@
 *** @spec live spec.md#Replay+and+following,Fan-out
 mod LIVE-FOLLOWING is
   including LIVE-OPENING .
+  including COSTS-JOURNAL .
 
-  sort LiveTurn .
-
-  *** an entry that turns the run: its settling, or its reopening by a start by hand
-  ops LiveTurn.settled LiveTurn.reopened : -> LiveTurn [ctor] .
-  *** the entry under that number of the run's journal is that turn of the run
-  op liveTurn : Run Nat LiveTurn -> Fact [ctor] .
-  *** a run that settled before the floor kept a journal
-  op liveBeforeJournal : Run -> Fact [ctor] .
-  *** the viewer was sent the entry under that number
+  *** the viewer was sent the entry under that number, and the floor said caught_up on its connection
   op liveGot : Viewer Nat -> Fact [ctor] .
+  op liveCaughtUp : Viewer -> Fact [ctor] .
+  *** the run_settled frame under that number said to the viewer that the run stands that way
+  op liveSettledFrame : Viewer Nat RunState -> Fact [ctor] .
+  *** bookkeeping: a viewer that may still say more than 4096 bytes in one message
+  op liveLoud : Viewer -> Fact [ctor] .
 
   vars VIEWER : Viewer .
   vars STANDING : LiveStanding .
   vars RUN : Run .
   vars LINE : Line .
   vars STATE : RunState .
-  vars CALL : Visit .
-  vars STOOD : VisitState .
-  vars TURN : LiveTurn .
   vars CURSOR NUMBER LATER : Nat .
   vars SOUP : Soup .
 
-  *** the entries the visits of the run wrote: one when a visit opened, one more when it was closed
-  op liveVisitEntries : Run Soup -> Nat .
-  eq liveVisitEntries(RUN, visit(CALL, STOOD) SOUP) = liveVisitEntries(RUN, SOUP) +
-    (if runOf(CALL) =/= RUN then 0 else if visitOver(STOOD) then 2 else 1 fi fi) .
-  eq liveVisitEntries(RUN, SOUP) = 0 [owise] .
-  op liveTurns : Run LiveTurn Soup -> Nat .
-  eq liveTurns(RUN, TURN, liveTurn(RUN, NUMBER, TURN) SOUP) = s liveTurns(RUN, TURN, SOUP) .
-  eq liveTurns(RUN, TURN, SOUP) = 0 [owise] .
-  *** the last turn of the run the journal holds is a settling
-  op liveEndsSettled : Run Soup -> Bool .
-  eq liveEndsSettled(RUN, SOUP) = liveTurns(RUN, LiveTurn.settled, SOUP) > liveTurns(RUN, LiveTurn.reopened, SOUP) .
+  *** the last entry this connection was sent is the settling of the run, and the journal ends there
+  op liveToldSettling : Viewer Run Nat Soup -> Bool .
+  eq liveToldSettling(VIEWER, RUN, CURSOR, SOUP) = has(journalled(RUN, CURSOR, JournalEntry.runSettled), SOUP) and
+    CURSOR == journalLength(RUN, SOUP) and not has(liveFresh(VIEWER), SOUP) .
 
-  *** the number of the last entry of the run's journal. This model stands in for the journal of the costs spec
-  *** with a count: the entries of the visits and the turns of the run, and nothing for a run from before it
-  op liveJournalEnd : Run Soup -> Nat .
-  eq liveJournalEnd(RUN, SOUP) = if has(liveBeforeJournal(RUN), SOUP) then 0 else liveVisitEntries(RUN, SOUP) +
-    liveTurns(RUN, LiveTurn.settled, SOUP) + liveTurns(RUN, LiveTurn.reopened, SOUP) fi .
-
-  *** the journal is written in the step that settles or reopens the run, and a settling is the last entry of
-  *** its step
-  ceq { run(RUN, LINE, STATE) SOUP } =
-    { liveTurn(RUN, s liveJournalEnd(RUN, SOUP), LiveTurn.settled) run(RUN, LINE, STATE) SOUP }
-    if not notSettled(STATE) /\ not has(liveBeforeJournal(RUN), SOUP) /\ not liveEndsSettled(RUN, SOUP) .
-  ceq { run(RUN, LINE, STATE) SOUP } =
-    { liveTurn(RUN, s liveJournalEnd(RUN, SOUP), LiveTurn.reopened) run(RUN, LINE, STATE) SOUP }
-    if notSettled(STATE) /\ liveEndsSettled(RUN, SOUP) .
+  *** what sending the entry under the number leaves: a frame of a settling is built from the run as it stands
+  *** when the journal is read, since the journal keeps no outcome of its own
+  op liveSent : Viewer Nat Soup -> Soup .
+  eq liveSent(VIEWER, NUMBER, liveFresh(VIEWER) SOUP) = liveSent(VIEWER, NUMBER, SOUP) .
+  eq liveSent(VIEWER, NUMBER, journalled(RUN, NUMBER, JournalEntry.runSettled) run(RUN, LINE, STATE) SOUP) =
+    liveGot(VIEWER, NUMBER) liveSettledFrame(VIEWER, NUMBER, STATE)
+    journalled(RUN, NUMBER, JournalEntry.runSettled) run(RUN, LINE, STATE) SOUP .
+  eq liveSent(VIEWER, NUMBER, SOUP) = liveGot(VIEWER, NUMBER) SOUP [owise] .
 
   *** @stmt F1 @2fb00fbb the journal is replayed from after, in the order of the numbers
   crl [live-replay-sends-entry] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } =>
-    { liveSocket(VIEWER, RUN, s CURSOR, LiveStanding.replaying) liveGot(VIEWER, s CURSOR) SOUP }
-    if CURSOR < liveJournalEnd(RUN, SOUP) .
+    { liveSocket(VIEWER, RUN, s CURSOR, LiveStanding.replaying) liveSent(VIEWER, s CURSOR, SOUP) }
+    if CURSOR < journalLength(RUN, SOUP) .
 
   *** @stmt F2 @52d22a8c caught_up is said once when the replay is over, and then each entry is sent as it happens
   crl [live-replay-is-over] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } =>
-    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP }
-    if CURSOR == liveJournalEnd(RUN, SOUP) .
+    { liveCaughtUp(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP }
+    if CURSOR >= journalLength(RUN, SOUP) /\ not liveToldSettling(VIEWER, RUN, CURSOR, SOUP) .
   crl [live-entry-is-sent-as-it-happens] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP } =>
-    { liveSocket(VIEWER, RUN, s CURSOR, LiveStanding.following) liveGot(VIEWER, s CURSOR) SOUP }
-    if CURSOR < liveJournalEnd(RUN, SOUP) .
+    { liveSocket(VIEWER, RUN, s CURSOR, LiveStanding.following) liveSent(VIEWER, s CURSOR, SOUP) }
+    if CURSOR < journalLength(RUN, SOUP) .
+  eq holds("live:F2", liveCaughtUp(VIEWER) liveCaughtUp(VIEWER) SOUP) = false .
+  ceq holds("live:F2", liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP) = false
+    if not has(liveCaughtUp(VIEWER), SOUP) .
+  eq holds("live:F2", SOUP) = true [owise] .
 
   *** a connection the viewer lost without the run having ended for it
   op liveLost : LiveStanding -> Bool .
@@ -71,11 +57,15 @@ mod LIVE-FOLLOWING is
   eq liveLost(closedWith(1001)) = true .
   eq liveLost(closedWith(1011)) = true .
   eq liveLost(STANDING) = false [owise] .
+  *** a new connection of the viewer begins: what the floor said on the one before is not said on this one
+  op liveAgain : Viewer Soup -> Soup .
+  eq liveAgain(VIEWER, liveCaughtUp(VIEWER) SOUP) = SOUP .
+  eq liveAgain(VIEWER, SOUP) = SOUP [owise] .
 
   *** @stmt F3 @2f0dcbb3 entries come one after the other, none twice, none skipped, also for a viewer that comes back
   crl [live-viewer-comes-back] : { liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP } =>
-    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP }
-    if liveLost(STANDING) /\ liveViewers(RUN, SOUP) < liveViewerLimit .
+    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) liveAgain(VIEWER, SOUP) }
+    if liveLost(STANDING) /\ liveCounted(liveVia(VIEWER), RUN, SOUP) < liveViewerLimit .
   eq holds("live:F3", liveGot(VIEWER, NUMBER) liveGot(VIEWER, NUMBER) SOUP) = false .
   ceq holds("live:F3", liveGot(VIEWER, NUMBER) liveGot(VIEWER, LATER) SOUP) = false
     if s NUMBER < LATER /\ not has(liveGot(VIEWER, s NUMBER), SOUP) .
@@ -83,7 +73,10 @@ mod LIVE-FOLLOWING is
 
   *** @stmt F4 @4ca3586c an entry is sent as a frame named after its kind
   *** @stmt F5 @868181d6 what a viewer says is answered unsupported
-  *** @stmt B1 @e7dd6c8f the feed shows the branches of a fan-out as visits of one node
+  *** @stmt F8 @09d65372 caught_up carries the number of the last entry the viewer was sent
+  *** @stmt F10 @8e9ef9fb a visit_opened frame shows no report and no worker, any other the visit as it is when read
+  *** @stmt F12 @2d6e5d51 on a database that holds more than one floor a viewer is sent the entries of its own floor
+  *** @stmt B1 @d8747b2a the feed shows the branches of a fan-out as visits of one node, each with its branch index
   op liveFollowingSaid : -> Sayings .
   eq liveFollowingSaid =
     answers("live:F4", "GET /assembly-runs/{id}/live", "frame of a record appended to a visit", "record") ;;
@@ -94,32 +87,30 @@ mod LIVE-FOLLOWING is
     answers("live:F4", "GET /assembly-runs/{id}/live", "frame of a settling", "run_settled") ;;
     answers("live:F4", "GET /assembly-runs/{id}/live", "frame of a reopening", "run_reopened") ;;
     answers("live:F5", "GET /assembly-runs/{id}/live", "answer to what a viewer says", "unsupported") ;;
-    answers("live:B1", "GET /assembly-runs/{id}/live", "frames of a branch of a fan-out", "those of a visit") .
-  *** two branches of one node, one open and one that reported, wrote the entries two visits of it write
-  eq scenario("live:B1") = liveJournalEnd(Run.one, run(Run.one, Line.sample, RunState.open)
-    visit(branchRun(Run.one, Station.first, 1, 1), VisitState.open)
-    visit(branchRun(Run.one, Station.first, 1, 2), VisitState.succeeded)) == 3 .
+    answers("live:F8", "GET /assembly-runs/{id}/live", "seq of caught_up", "the last entry the viewer was sent") ;;
+    answers("live:F8", "GET /assembly-runs/{id}/live", "seq of caught_up when nothing was replayed", "its after") ;;
+    answers("live:F10", "GET /assembly-runs/{id}/live", "visit of a visit_opened frame", "no report, no worker") ;;
+    answers("live:F10", "GET /assembly-runs/{id}/live", "visit of any other frame", "as it is when it is read") ;;
+    answers("live:F12", "GET /assembly-runs/{id}/live", "entries of another floor on the same database", "none") ;;
+    answers("live:B1", "GET /assembly-runs/{id}/live", "frames of a branch of a fan-out", "those of a visit") ;;
+    answers("live:B1", "GET /assembly-runs/{id}/live", "visit of a frame of a branch", "carries its branch index") .
 
   *** @stmt F6 @8806d82b an entry is announced when its transaction commits, so every entry sent can be read
   ceq holds("live:F6", liveSocket(VIEWER, RUN, CURSOR, STANDING) liveGot(VIEWER, NUMBER) SOUP) = false
-    if NUMBER > liveJournalEnd(RUN, SOUP) .
+    if NUMBER > journalLength(RUN, SOUP) .
   eq holds("live:F6", SOUP) = true [owise] .
 
   *** @skip @e2660205 this floor sends by each viewer's cursor and has no notices to miss, so listening again changes
   *** nothing a walk can see
 
-  op liveTurnSays : LiveTurn -> String .
-  eq liveTurnSays(LiveTurn.settled) = "the run settled" .
-  eq liveTurnSays(LiveTurn.reopened) = "a start by hand reopened the run" .
-  eq say(liveTurn(RUN, NUMBER, TURN)) =
-    "Entry " + string(NUMBER, 10) + " of the journal of the " + called(RUN) + " says that " + liveTurnSays(TURN) + "." .
-  eq say(liveBeforeJournal(RUN)) = "The " + called(RUN) + " settled before the floor kept a journal." .
-  eq say(liveGot(VIEWER, NUMBER)) =
-    "The floor sends entry " + string(NUMBER, 10) + " to " + viewerCalled(VIEWER) + "." .
-  eq act('live-replay-sends-entry) = "The floor replays the next entry of the journal to a viewer." .
-  eq act('live-replay-is-over) = "The replay is over, and the floor says caught_up." .
-  eq act('live-entry-is-sent-as-it-happens) = "The floor sends a viewer an entry as it happens." .
-  eq act('live-viewer-comes-back) = "A viewer that lost its connection comes back with the last number it saw." .
-  eq claim("live:F3") = "a viewer is sent the entries after its cursor one after the other, none twice." .
-  eq claim("live:F6") = "no viewer is sent an entry the journal does not hold." .
+  *** @stmt F9 @b61c47af a run_settled frame carries the run as it settled at that entry, in a replay as when live
+  ceq holds("live:F9", liveSettledFrame(VIEWER, NUMBER, STATE) SOUP) = false if notSettled(STATE) .
+  eq holds("live:F9", SOUP) = true [owise] .
+
+  *** @stmt F11 @118a87ba the floor ends the connection of a viewer that says more than 4096 bytes in one message
+  crl [live-loud-viewer-is-cut] : { liveLoud(VIEWER) liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP } =>
+    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP }
+    if liveOpen(STANDING) .
+
+  *** @skip @c45e3028 the model has no milliseconds
 endm

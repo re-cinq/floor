@@ -6,23 +6,30 @@ A cluster agent tells the floor that its cluster is there, and the floor answers
 
 - A cluster that was created has no last-seen time until its agent first registers.
 - A cluster agent registers under its cluster id when it starts and every minute after, and each registration sets the last-seen time of its cluster.
+- A cluster agent registers with the tags it claims by, which are `kind:agent` unless it is configured with others, and the tag `cluster:<id>`, with its build, which is `dev` when none is set, and with the subsystem version and the model catalog it reads at that moment.
+- A registration that fails is tried again on the next tick, and a cluster agent whose registration fails goes on claiming.
 
 ## Live clusters
 
-- A cluster is live while it was seen within the last five minutes.
+- A cluster is live while it was seen within the last five minutes, and a cluster that was last seen exactly five minutes ago is still live.
 
 ## What the floor answers
 
-- `GET /version` lists every live cluster, and it lists no cluster that is offline or was never seen.
+- `GET /version` lists every live cluster, a paused one too, and it lists no cluster that is offline or was never seen.
 - For a live cluster, `GET /version` answers the build its agent registered.
 - For a live cluster whose older agent registered with its tags alone, `GET /version` answers null as the build.
-- Every valid `POST /events/claim` records who last claimed its tag, and a claim that claims nothing is recorded too.
-- `GET /workers` answers the service token with the last claim each tag saw.
+
+## Claims
+
+- Every valid `POST /events/claim` that offers a tag records who last claimed that tag, also when it claims no event, and the claim of a paused cluster and a claim that offers no tag record nothing.
+- `GET /workers` answers the service token with the last claim each tag saw, sorted by tag.
+- A claim is recorded under `cluster:<id>` when a cluster token makes it, and only for the tags that are left once the floor has cut the claim to the tags of that cluster, and otherwise it is recorded under the `x-worker-id` header or, without one, under the caller's address.
+- The last claim of a tag is kept until another claim replaces it, so `GET /workers` goes on listing a tag whose worker is gone.
 
 ## Concurrency
 
 - A run has at most one visit for a node and an iteration.
 - A redelivered start event of a node finds the visit it already opened, and it opens no second visit.
-- A visit takes one report, and a report on a visit that already has one writes nothing.
+- A visit takes one report: a second report that says the same writes nothing, and a second report that says something else is refused and its event is dead-lettered.
 - Of several branches of a run that report together, the last to commit sees them all, and the join is launched once.
 - The entries of a run's journal are numbered one after the other, and a number is never skipped.

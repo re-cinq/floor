@@ -1,0 +1,18 @@
+*** What the check of the migrations spec runs: the kernel, the shared words, the spec, where a search starts.
+load spec-proof.maude
+load ../vocabulary/all.maude
+load spec.maude
+
+mod MIGRATIONS-CHECK is
+  including MIGRATIONS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  eq checked = "migrations" .
+  *** one file, put twice with its first sha256 and once with another
+  eq start("puts") = migrationPutLeft(MigrationName.first, MigrationSum.first)
+    migrationPutLeft(MigrationName.first, MigrationSum.first)
+    migrationPutLeft(MigrationName.first, MigrationSum.changed) .
+  eq said(SOUP) = migrationsSaid(SOUP) .
+endm

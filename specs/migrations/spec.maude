@@ -1,0 +1,87 @@
+*** The migrations spec: how the floor remembers a pipeline file that ran, and what its routes answer.
+*** @spec migrations spec.md
+mod MIGRATIONS is
+  including FLOOR-ACCESS .
+  protecting SERVICE .
+
+  sorts MigrationName MigrationSum .
+
+  *** a pipeline file by its name, and two sha256 it could be put with
+  op MigrationName.first : -> MigrationName [ctor] .
+  ops MigrationSum.first MigrationSum.changed : -> MigrationSum [ctor] .
+
+  *** the floor remembers that the name ran as that sha256
+  op migrationRan : MigrationName MigrationSum -> Fact [ctor] .
+  *** bookkeeping: the status the last put of a name with a sha256 was answered with, and a put that may still come
+  op migrationAnswer : MigrationName MigrationSum Nat -> Fact [ctor] .
+  op migrationPutLeft : MigrationName MigrationSum -> Fact [ctor] .
+
+  vars NAME : MigrationName .
+  vars SUM OTHER : MigrationSum .
+  vars STATUS : Nat .
+  vars SOUP : Soup .
+
+  *** the name has run, as any sha256
+  op migrationKnown : MigrationName Soup -> Bool .
+  eq migrationKnown(NAME, migrationRan(NAME, SUM) SOUP) = true .
+  eq migrationKnown(NAME, SOUP) = false [owise] .
+
+  *** @stmt R1 @2b079ef6 a put with the sha256 of a file remembers that the file ran, and answers 201
+  crl [migrations-file-is-remembered] : { migrationPutLeft(NAME, SUM) SOUP } =>
+    { migrationRan(NAME, SUM) migrationAnswer(NAME, SUM, 201) SOUP } if not migrationKnown(NAME, SOUP) .
+
+  *** @stmt R2 @d0d72c0e a put with the sha256 the name already ran as changes nothing and answers 201 again
+  rl [migrations-same-file-is-put-again] : { migrationPutLeft(NAME, SUM) migrationRan(NAME, SUM) SOUP } =>
+    { migrationRan(NAME, SUM) migrationAnswer(NAME, SUM, 201) SOUP } .
+
+  *** @stmt R3 @8492369b a put with another sha256 than the name ran as is refused with 409
+  crl [migrations-changed-file-is-refused] : { migrationPutLeft(NAME, SUM) migrationRan(NAME, OTHER) SOUP } =>
+    { migrationRan(NAME, OTHER) migrationAnswer(NAME, SUM, 409) SOUP } if SUM =/= OTHER .
+  ceq holds("migrations:R3", migrationAnswer(NAME, SUM, STATUS) SOUP) = false
+    if (STATUS == 201 and not has(migrationRan(NAME, SUM), SOUP)) or
+       (STATUS == 409 and has(migrationRan(NAME, SUM), SOUP)) .
+  eq holds("migrations:R3", SOUP) = true [owise] .
+
+  *** @stmt R4 @089ccfe7 a name is remembered with one sha256 for good
+  ceq holds("migrations:R4", migrationRan(NAME, SUM) migrationRan(NAME, OTHER) SOUP) = false if SUM =/= OTHER .
+  eq holds("migrations:R4", SOUP) = true [owise] .
+
+  *** @stmt R5 @200cb50c a sha256 that is not 64 lowercase hex characters is refused with 400
+  *** @stmt G1 @fd2ebd7c GET /migrations lists every file that ran
+  *** @stmt G2 @a854b1b1 GET /migrations/{name} answers the sha256 the file ran as, and 404 for a name that has not run
+  op migrationsSaid : Soup -> Sayings .
+  eq migrationsSaid(SOUP) =
+    answers("migrations:R1", "PUT /migrations/{name}", "status for a name that has not run", "201") ;;
+    answers("migrations:R2", "PUT /migrations/{name}", "status for the sha256 the name ran as", "201") ;;
+    answers("migrations:R3", "PUT /migrations/{name}", "status for another sha256 than the name ran as", "409") ;;
+    answers("migrations:R5", "PUT /migrations/{name}", "status for a sha256 that is not 64 lowercase hex", "400") ;;
+    answers("migrations:G1", "GET /migrations", "lists", "every file that ran") ;;
+    answers("migrations:G2", "GET /migrations/{name}", "status for a name that has not run", "404") ;;
+    answers("migrations:G2", "GET /migrations/{name}", "answers", "the sha256 the file ran as") ;;
+    migrationsCallersSaid .
+
+  *** @stmt C1 @06633c01 the routes of migrations take the service token alone
+  op migrationsCallersSaid : -> Sayings .
+  eq migrationsCallersSaid =
+    migrationsReach(Caller.service, Access.open) ;; migrationsReach(Caller.visit, Access.forbidden) ;;
+    migrationsReach(Caller.cluster, Access.forbidden) ;; migrationsReach(Caller.gateway, Access.unauthenticated) ;;
+    migrationsReach(Caller.nobody, Access.unauthenticated) .
+  op migrationsReach : Caller Access -> Sayings .
+  eq migrationsReach(WHO:Caller, HOW:Access) =
+    answersTo("migrations:C1", callerNamed(WHO:Caller), "GET /migrations", "access", accessNamed(HOW:Access)) ;;
+    answersTo("migrations:C1", callerNamed(WHO:Caller), "GET /migrations/{name}", "access", accessNamed(HOW:Access)) ;;
+    answersTo("migrations:C1", callerNamed(WHO:Caller), "PUT /migrations/{name}", "access", accessNamed(HOW:Access)) .
+
+  op migrationSumText : MigrationSum -> String .
+  eq migrationSumText(MigrationSum.first) = "its first sha256" .
+  eq migrationSumText(MigrationSum.changed) = "another sha256" .
+  eq say(migrationRan(NAME, SUM)) = "The floor remembers that the file ran as " + migrationSumText(SUM) + "." .
+  eq say(migrationAnswer(NAME, SUM, STATUS)) = "The put of the file with " + migrationSumText(SUM) + " is answered " +
+    string(STATUS, 10) + "." .
+  eq say(migrationPutLeft(NAME, SUM)) = "" .
+  eq act('migrations-file-is-remembered) = "A service puts a file that has not run." .
+  eq act('migrations-same-file-is-put-again) = "A service puts the file again with the sha256 it ran as." .
+  eq act('migrations-changed-file-is-refused) = "A service puts the file with another sha256 than it ran as." .
+  eq claim("migrations:R3") = "a put is answered 201 only for the sha256 the name ran as, and 409 only for another." .
+  eq claim("migrations:R4") = "a name is remembered with one sha256." .
+endm

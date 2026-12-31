@@ -1,0 +1,58 @@
+*** The model fallback: the second run the sink waits for before it ends a visit.
+*** @spec agent-pods spec.md#The+model+fallback
+mod AGENT-PODS-FALLBACK is
+  including AGENT-PODS-SINK .
+
+  *** bookkeeping: the supervisor may still post the first end of the visit a second time, and a visit that such
+  *** a repeat ended
+  op sinkRepeatLeft : Visit -> Fact [ctor] .
+  op endedByRepeat : Visit -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  *** an agent names a fallback when a catalog answers for one, as dispatch has it
+  *** @stmt F1 @bb8effcc a CLI failure of an agent with a fallback keeps a fallback record and reports at the second end
+  crl [sink-waits-for-fallback-run] : { agentResource(VISIT) SOUP } =>
+    { agentResource(VISIT) recordOf(VISIT, RecordType.fallback) SOUP }
+    if briefAnswered(VISIT, SOUP) /\ fallbackNamed(SOUP) /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
+  ceq holds("agent-pods:F1", recordOf(VISIT, RecordType.fallback) SOUP) = false
+    if not visitRecorded(VISIT, SOUP) .
+  eq holds("agent-pods:F1", SOUP) = true [owise] .
+  op visitRecorded : Visit Soup -> Bool .
+  eq visitRecorded(VISIT, visit(VISIT, STANDING) SOUP) = true .
+  eq visitRecorded(VISIT, SOUP) = false [owise] .
+
+  *** @stmt F2 @9bf1593f the sink waits once: with the fallback record in place the next end is final
+  crl [sink-fallback-run-fails] : { recordOf(VISIT, RecordType.fallback) SOUP } =>
+    { recordOf(VISIT, RecordType.fallback) reported(VISIT, VisitState.failed, SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  eq holds("agent-pods:F2", recordOf(VISIT, RecordType.fallback) recordOf(VISIT, RecordType.fallback) SOUP) = false .
+  eq holds("agent-pods:F2", SOUP) = true [owise] .
+
+  *** @stmt F3 @43e0f116 any other end, and the end of an agent with no fallback, ends the visit with no fallback record
+  ceq holds("agent-pods:F3", recordOf(VISIT, RecordType.fallback) SOUP) = false if not fallbackNamed(SOUP) .
+  eq holds("agent-pods:F3", SOUP) = true [owise] .
+
+  *** what the code does: with the fallback record in place the sink reads any end as the end of the second run
+  crl [sink-first-end-posted-again] : { sinkRepeatLeft(VISIT) recordOf(VISIT, RecordType.fallback) SOUP } =>
+    { recordOf(VISIT, RecordType.fallback) endedByRepeat(VISIT) reported(VISIT, VisitState.failed, SOUP) }
+    if briefAnswered(VISIT, SOUP) .
+  *** @stmt F4 @cc4ef0d2 a first end posted again while the fallback run works changes nothing
+  eq holds("agent-pods:F4", endedByRepeat(VISIT) SOUP) = false .
+  eq holds("agent-pods:F4", SOUP) = true [owise] .
+
+  eq say(sinkRepeatLeft(VISIT)) = "" .
+  eq say(endedByRepeat(VISIT)) =
+    "The first end of " + visitCalled(VISIT) + ", posted a second time, ended the visit." .
+  eq act('sink-waits-for-fallback-run) =
+    "The agent's CLI fails, and the subsystem restarts the agent on the model fallback." .
+  eq act('sink-fallback-run-fails) = "The fallback run fails too, and the pod posts its end." .
+  eq act('sink-first-end-posted-again) = "The supervisor posts the first end again while the fallback run " +
+    "works, and the sink reports the visit failed." .
+  eq claim("agent-pods:F1") = "a fallback record is kept on a visit the floor has." .
+  eq claim("agent-pods:F2") = "a visit has one fallback record at most." .
+  eq claim("agent-pods:F3") = "only an agent that names a model fallback has a fallback record." .
+  eq claim("agent-pods:F4") = "no visit is ended by a first end that was posted again." .
+endm

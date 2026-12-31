@@ -5,58 +5,105 @@ mod FAN-OUT-BRANCHES is
 
   sort ListText .
 
-  *** the line the worlds walk: its entry is the source, a service's station, which produces the sections and fans
-  *** out over them to the body, an agent's station, which needs the item and produces a summary; the body's success
-  *** leads to the join, a service's station, which collects the summaries; every failure leads to the fail node
+  *** the line the worlds walk: its entry prepares, a service's station whose failure leads back to itself once;
+  *** the source, a service's station, produces the sections and fans out over them to the body, an agent's
+  *** station, which needs the item and produces a summary; the body's success leads to the join, a service's
+  *** station, which collects the summaries; every other failure leads to the fail node
   op Line.fanned : -> Line [ctor] .
-  ops Station.fanSource Station.fanBody Station.fanJoin : -> Station [ctor] .
+  ops Station.fanPrep Station.fanSource Station.fanBody Station.fanJoin : -> Station [ctor] .
   ops ItemName.sections ItemName.item ItemName.summary : -> ItemName [ctor] .
   *** the text of the value a source produced: that many strings and that many entries of another kind in a JSON
   *** array, or text that is no JSON array
   op listOf : Nat Nat -> ListText [ctor] .
   op ListText.notAnArray : -> ListText [ctor] .
 
-  *** bookkeeping: the text of the list the report of a source carried, the branches a fan-out started at an
-  *** iteration of its body, the place of the entry a branch was given as its item, and a start event of a branch
-  *** that was delivered again
+  *** bookkeeping: the text of the list the newest successful visit of a source produced, that the walk has not
+  *** yet arrived at the body for that list, the branches a fan-out started at an iteration of its body, a pass
+  *** over an empty list at an iteration of the body, the place of the entry a branch was given as its item, a
+  *** start event of a branch that was delivered again, and the branches beyond the first of each fan-out that
+  *** the run started since a person last acted
   op fanoutList : Run ListText -> Fact [ctor] .
+  op fanoutFresh : Run -> Fact [ctor] .
   op fanoutRegion : Run Station Nat Nat -> Fact [ctor] .
+  op fanoutEmptyPass : Run Station Nat -> Fact [ctor] .
   op fanoutItem : Visit Nat -> Fact [ctor] .
   op fanoutRedelivered : Visit -> Fact [ctor] .
+  op fanoutBeyondFirst : Run Nat -> Fact [ctor] .
+  *** bookkeeping: a start by hand at the body that a person may still make, and one the floor refused
+  ops fanoutHandLeft fanoutHandRefused : Run -> Fact [ctor] .
 
   vars RUN : Run .
   vars LINE : Line .
+  vars OUTCOME : Outcome .
   vars STATION : Station .
   vars ROUND BRANCH COUNT STRINGS OTHERS : Nat .
   vars CALL : Visit .
-  vars STANDING LATER : VisitState .
   vars TEXT : ListText .
   vars SOUP : Soup .
 
+  eq kindOf(Station.fanPrep) = StationKind.service .
   eq kindOf(Station.fanSource) = StationKind.service .
   eq kindOf(Station.fanBody) = StationKind.agent .
   eq kindOf(Station.fanJoin) = StationKind.service .
   eq producesItem(Station.fanSource, ItemName.sections) = true .
   eq needsItem(Station.fanBody, ItemName.item) = true .
   eq producesItem(Station.fanBody, ItemName.summary) = true .
-  eq entryOf(Line.fanned) = Station.fanSource .
+  eq entryOf(Line.fanned) = Station.fanPrep .
+  eq edgeOn(Line.fanned, Station.fanPrep, VisitState.succeeded) = toNode(Station.fanSource) .
+  eq edgeOn(Line.fanned, Station.fanPrep, VisitState.failed) = toNode(Station.fanPrep) .
+  eq iterationMax(Line.fanned, Station.fanPrep, VisitState.failed) = 1 .
   eq edgeOn(Line.fanned, Station.fanSource, VisitState.succeeded) = toNode(Station.fanBody) .
   eq edgeOn(Line.fanned, Station.fanSource, VisitState.failed) = EdgeEnd.failNode .
   eq edgeOn(Line.fanned, Station.fanBody, VisitState.succeeded) = toNode(Station.fanJoin) .
   eq edgeOn(Line.fanned, Station.fanBody, VisitState.failed) = EdgeEnd.failNode .
   eq edgeOn(Line.fanned, Station.fanJoin, VisitState.succeeded) = EdgeEnd.exit .
   eq edgeOn(Line.fanned, Station.fanJoin, VisitState.failed) = EdgeEnd.failNode .
+  *** the item of a branch is never in the bag: the floor fills it from the list when the branch opens
+  ceq lacksNeed(RUN, STATION, SOUP) = true
+    if needsItem(STATION, ItemName.item) /\ not bagHas(RUN, ItemName.item, SOUP) .
 
-  *** the station is the body of a fan-out of the line
+  *** the station is the body of a fan-out of the line, the node that fans out to it, and the value it lists
   op fanoutBodyOn : Line Station -> Bool .
   eq fanoutBodyOn(Line.fanned, Station.fanBody) = true .
   eq fanoutBodyOn(LINE, STATION) = false [owise] .
+  op fanoutSourceOf : Line Station -> Station .
+  eq fanoutSourceOf(Line.fanned, Station.fanBody) = Station.fanSource .
+  op fanoutOver : Line Station -> ItemName .
+  eq fanoutOver(Line.fanned, Station.fanBody) = ItemName.sections .
 
-  *** the iteration the next fan-out to the body gets: one past every visit and every fan-out the body had
+  *** the iteration one past every visit, every fan-out and every empty pass the body had
   op fanoutRound : Run Station Soup -> Nat .
   eq fanoutRound(RUN, STATION, fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) =
     max(s ROUND, fanoutRound(RUN, STATION, SOUP)) .
+  eq fanoutRound(RUN, STATION, fanoutEmptyPass(RUN, STATION, ROUND) SOUP) =
+    max(s ROUND, fanoutRound(RUN, STATION, SOUP)) .
   eq fanoutRound(RUN, STATION, SOUP) = nextRound(RUN, STATION, SOUP) [owise] .
+  *** the iteration the walk carries to the body: the one of the source's newest visit when the body was never
+  *** visited, since a step forward keeps the iteration, and otherwise one past the body's highest
+  op fanoutCarried : Run Station Soup -> Nat .
+  eq fanoutCarried(RUN, STATION, SOUP) = if fanoutRound(RUN, STATION, SOUP) > 1 then fanoutRound(RUN, STATION, SOUP)
+    else sd(nextRound(RUN, fanoutSourceOf(lineOf(RUN, SOUP), STATION), SOUP), 1) fi .
+
+  *** how many branches the fan-out of that iteration started, how many strings the newest list holds, and how
+  *** many branches beyond the first of each fan-out the run started
+  op fanoutBranches : Run Station Nat Soup -> Nat .
+  eq fanoutBranches(RUN, STATION, ROUND, fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = COUNT .
+  eq fanoutBranches(RUN, STATION, ROUND, SOUP) = 0 [owise] .
+  op fanoutEntries : ListText -> Nat .
+  eq fanoutEntries(listOf(STRINGS, OTHERS)) = STRINGS .
+  eq fanoutEntries(ListText.notAnArray) = 0 .
+  op fanoutListed : Run Soup -> Nat .
+  eq fanoutListed(RUN, fanoutList(RUN, TEXT) SOUP) = fanoutEntries(TEXT) .
+  eq fanoutListed(RUN, SOUP) = 0 [owise] .
+  op fanoutBeyond : Run Soup -> Nat .
+  eq fanoutBeyond(RUN, fanoutBeyondFirst(RUN, COUNT) SOUP) = COUNT .
+  eq fanoutBeyond(RUN, SOUP) = 0 [owise] .
+  op fanoutCountsBeyond : Run Nat Soup -> Soup .
+  eq fanoutCountsBeyond(RUN, COUNT, SOUP) =
+    fanoutBeyondFirst(RUN, fanoutBeyond(RUN, SOUP) + COUNT) fanoutForgets(RUN, SOUP) .
+  op fanoutForgets : Run Soup -> Soup .
+  eq fanoutForgets(RUN, fanoutBeyondFirst(RUN, COUNT) SOUP) = SOUP .
+  eq fanoutForgets(RUN, SOUP) = SOUP [owise] .
 
   *** a visit of that place stands in the fan-out, whatever its state
   op fanoutBranchExists : Visit Nat Soup -> Bool .
@@ -66,60 +113,41 @@ mod FAN-OUT-BRANCHES is
       then fanoutBranchExists(branchRun(RUN, STATION, ROUND, s BRANCH), COUNT, SOUP) else false fi fi .
 
   *** @stmt L1 @ab7508a7 a node with fanout produces a list, and the body runs once for each entry
-  crl [fan-out-source-lists-two-entries] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
-    { reported(stationRun(RUN, Station.fanSource, ROUND), VisitState.succeeded, fanoutList(RUN, listOf(2, 1))
-        producedItem(stationRun(RUN, Station.fanSource, ROUND), ItemName.sections)
-        visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP) }
-    if working(RUN, SOUP) .
   ceq arrives(RUN, toNode(STATION), SOUP) =
     if walkWaits(RUN, SOUP) then SOUP else fanoutLaunches(RUN, STATION, SOUP) fi
     if fanoutBodyOn(lineOf(RUN, SOUP), STATION) .
-  ceq holds("fan-out:L1", visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) = false
-    if BRANCH == 0 or BRANCH > fanoutBranches(RUN, STATION, ROUND, SOUP) .
-  eq holds("fan-out:L1", SOUP) = true [owise] .
-  op fanoutBranches : Run Station Nat Soup -> Nat .
-  eq fanoutBranches(RUN, STATION, ROUND, fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = COUNT .
-  eq fanoutBranches(RUN, STATION, ROUND, SOUP) = 0 [owise] .
 
-  *** @stmt L2 @78e13cd1 the list is the value fanout.over names among what the node's station produces
-  op fanoutOver : Line Station -> ItemName .
-  eq fanoutOver(Line.fanned, Station.fanBody) = ItemName.sections .
-  ceq holds("fan-out:L2", fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = false
-    if not bagHas(RUN, fanoutOver(lineOf(RUN, SOUP), STATION), SOUP) .
-  eq holds("fan-out:L2", SOUP) = true [owise] .
-
-  *** @stmt L3 @c245ef3c an entry that is not a string is dropped, and text that is no JSON array is an empty list
-  op fanoutEntries : ListText -> Nat .
-  eq fanoutEntries(listOf(STRINGS, OTHERS)) = STRINGS .
-  eq fanoutEntries(ListText.notAnArray) = 0 .
-  op fanoutListed : Run Soup -> Nat .
-  eq fanoutListed(RUN, fanoutList(RUN, TEXT) SOUP) = fanoutEntries(TEXT) .
-  eq fanoutListed(RUN, SOUP) = 0 [owise] .
-  ceq holds("fan-out:L3", fanoutList(RUN, TEXT) fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = false
-    if COUNT =/= fanoutEntries(TEXT) .
-  eq holds("fan-out:L3", SOUP) = true [owise] .
-  eq scenario("fan-out:L3") = fanoutEntries(listOf(2, 1)) == 2 and fanoutEntries(ListText.notAnArray) == 0 .
+  *** @stmt B5 @ef8f3e15 the entry of a branch is read from the list the newest successful visit of the source produced
+  op fanoutRelists : Run Soup -> Soup .
+  eq fanoutRelists(RUN, fanoutList(RUN, TEXT) SOUP) = fanoutRelists(RUN, SOUP) .
+  eq fanoutRelists(RUN, fanoutFresh(RUN) SOUP) = fanoutRelists(RUN, SOUP) .
+  eq fanoutRelists(RUN, SOUP) = SOUP [owise] .
+  *** the source reports success with that text as its list, which replaces the list of its visit before
+  op fanoutSourceLists : Visit ListText Soup -> Soup .
+  eq fanoutSourceLists(CALL, TEXT, SOUP) = reported(CALL, VisitState.succeeded, fanoutList(runOf(CALL), TEXT)
+    fanoutFresh(runOf(CALL)) producedItem(CALL, ItemName.sections) visit(CALL, VisitState.open)
+    fanoutRelists(runOf(CALL), SOUP)) .
 
   *** @stmt B1 @dca6a864 a branch is a visit of the body, and its entry fills the item need the body's station declares
+  *** @stmt B6 @3a9e793c a start of a branch whose place is beyond the list is refused, and the run settles as error
   op fanoutBranchStarts : Visit Soup -> Soup .
   eq fanoutBranchStarts(branchRun(RUN, STATION, ROUND, BRANCH), SOUP) =
     if visitExists(branchRun(RUN, STATION, ROUND, BRANCH), SOUP) then SOUP
+    else if BRANCH > fanoutListed(RUN, SOUP) then openRefused(RUN, STATION, SOUP)
     else visitOpened(branchRun(RUN, STATION, ROUND, BRANCH),
-      fanoutItem(branchRun(RUN, STATION, ROUND, BRANCH), BRANCH) SOUP) fi [owise] .
-  ceq holds("fan-out:B1", visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING) SOUP) = false
-    if not needsItem(STATION, ItemName.item) or
-       not has(fanoutItem(branchRun(RUN, STATION, ROUND, BRANCH), BRANCH), SOUP) .
-  eq holds("fan-out:B1", SOUP) = true [owise] .
+      fanoutItem(branchRun(RUN, STATION, ROUND, BRANCH), BRANCH) SOUP) fi fi [owise] .
 
   *** @stmt B2 @361cd283 the walk starts every branch of a fan-out at once
+  *** @stmt L5 @af84e596 a node with fanout that reports success without its value lists nothing
+  *** the floor fans out only where the walk arrives with a list not yet fanned out over, and otherwise opens the
+  *** body once as it opens any node, with no item
   op fanoutLaunches : Run Station Soup -> Soup .
-  eq fanoutLaunches(RUN, STATION, SOUP) =
+  eq fanoutLaunches(RUN, STATION, fanoutFresh(RUN) SOUP) =
     if fanoutListed(RUN, SOUP) == 0 then fanoutRunsNone(RUN, STATION, SOUP)
-    else fanoutStartsAll(branchRun(RUN, STATION, fanoutRound(RUN, STATION, SOUP), 1), fanoutListed(RUN, SOUP),
-      fanoutRegion(RUN, STATION, fanoutRound(RUN, STATION, SOUP), fanoutListed(RUN, SOUP)) SOUP) fi [owise] .
-  ceq holds("fan-out:B2", fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = false
-    if not fanoutBranchExists(branchRun(RUN, STATION, ROUND, 1), COUNT, SOUP) .
-  eq holds("fan-out:B2", SOUP) = true [owise] .
+    else fanoutStartsAll(branchRun(RUN, STATION, fanoutCarried(RUN, STATION, SOUP), 1), fanoutListed(RUN, SOUP),
+      fanoutRegion(RUN, STATION, fanoutCarried(RUN, STATION, SOUP), fanoutListed(RUN, SOUP))
+      fanoutCountsBeyond(RUN, sd(fanoutListed(RUN, SOUP), 1), visitCounted(RUN, SOUP))) fi .
+  eq fanoutLaunches(RUN, STATION, SOUP) = visitOpens(RUN, STATION, SOUP) [owise] .
   *** what a fan-out over an empty list does, which the part on the join says
   op fanoutRunsNone : Run Station Soup -> Soup .
 
@@ -129,17 +157,10 @@ mod FAN-OUT-BRANCHES is
     if BRANCH > COUNT then SOUP
     else fanoutStartsAll(branchRun(RUN, STATION, ROUND, s BRANCH), COUNT,
       fanoutBranchStarts(branchRun(RUN, STATION, ROUND, BRANCH), SOUP)) fi .
-  eq scenario("fan-out:B3") = fanoutStartsAll(branchRun(Run.one, Station.fanBody, 1, 1), 2,
-      visit(branchRun(Run.one, Station.fanBody, 1, 1), VisitState.succeeded)) ==
-    visit(branchRun(Run.one, Station.fanBody, 1, 1), VisitState.succeeded)
-    visit(branchRun(Run.one, Station.fanBody, 1, 2), VisitState.open)
-    fanoutItem(branchRun(Run.one, Station.fanBody, 1, 2), 2) .
 
-  *** @stmt B4 @15068550 a branch's visit is unique, so a redelivered start event of a branch opens no second visit
-  crl [fan-out-branch-start-is-redelivered] : { visit(CALL, STANDING) fanoutItem(CALL, BRANCH) SOUP } =>
-    { fanoutBranchStarts(CALL, fanoutRedelivered(CALL) visit(CALL, STANDING) fanoutItem(CALL, BRANCH) SOUP) }
-    if not has(fanoutRedelivered(CALL), SOUP) .
-  eq holds("fan-out:B4", visit(branchRun(RUN, STATION, ROUND, BRANCH), STANDING)
-      visit(branchRun(RUN, STATION, ROUND, BRANCH), LATER) SOUP) = false .
-  eq holds("fan-out:B4", SOUP) = true [owise] .
+  *** @stmt B7 @31015d5d a start by hand at the body names no branch, so it is refused unless the bag holds an item
+  op fanoutHandStarts : Run Station Soup -> Soup .
+  ceq fanoutHandStarts(RUN, STATION, SOUP) = fanoutHandRefused(RUN) SOUP if lacksNeed(RUN, STATION, SOUP) .
+  eq fanoutHandStarts(RUN, STATION, run(RUN, LINE, settled(OUTCOME)) SOUP) =
+    handOpens(RUN, STATION, run(RUN, LINE, RunState.open) cancelOpen(RUN, SOUP)) [owise] .
 endm

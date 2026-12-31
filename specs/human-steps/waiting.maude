@@ -16,12 +16,17 @@ mod HUMAN-STEPS-WAITING is
   *** rejected, or something no `when` of an entry matches
   ops HumanEvent.productDecided HumanEvent.commsDecided : -> HumanEvent [ctor] .
   ops HumanDecision.approved HumanDecision.rejected HumanDecision.unclear : -> HumanDecision [ctor] .
+  *** a payload that says approved as the text "true" where the `when` holds the value true, and a payload that
+  *** lacks the field the `when` names
+  ops HumanDecision.approvedAsText HumanDecision.fieldMissing : -> HumanDecision [ctor] .
 
   *** bookkeeping: who wrote the report on a visit: a person, or an event with what its payload said
   op humanReportByPerson : Visit -> Fact [ctor] .
   op humanReportByEvent : Visit HumanEvent HumanDecision -> Fact [ctor] .
 
   vars RUN : Run .
+  vars LINE : Line .
+  vars STATE : RunState .
   vars STATION : Station .
   vars ROUND : Nat .
   vars CALL : Visit .
@@ -64,6 +69,16 @@ mod HUMAN-STEPS-WAITING is
         visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
     if kindOf(STATION) == StationKind.human /\ working(RUN, SOUP) .
 
+  *** a start by hand opened a visit of the run
+  op humanStartedByHand : Run Soup -> Bool .
+  eq humanStartedByHand(RUN, openedByHand(CALL) SOUP) = runOf(CALL) == RUN or humanStartedByHand(RUN, SOUP) .
+  eq humanStartedByHand(RUN, SOUP) = false [owise] .
+
+  *** @stmt W3 @de3ed918 a cancel leaves a human visit open, and only a start by hand closes one as cancelled
+  ceq holds("human-steps:W3", run(RUN, LINE, STATE) visit(CALL, VisitState.cancelled) SOUP) = false
+    if runOf(CALL) == RUN /\ kindOf(stationOf(CALL)) == StationKind.human /\ not humanStartedByHand(RUN, SOUP) .
+  eq holds("human-steps:W3", SOUP) = true [owise] .
+
   eq called(Line.planning) = "the planning line" .
   eq called(Station.signoff) = "the sign-off" .
   op humanEventCalled : HumanEvent -> String .
@@ -73,10 +88,13 @@ mod HUMAN-STEPS-WAITING is
   eq humanDecisionCalled(HumanDecision.approved) = "approved" .
   eq humanDecisionCalled(HumanDecision.rejected) = "rejected" .
   eq humanDecisionCalled(HumanDecision.unclear) = "something no entry's when matches" .
+  eq humanDecisionCalled(HumanDecision.approvedAsText) = "approved, as text" .
+  eq humanDecisionCalled(HumanDecision.fieldMissing) = "nothing under the field the when names" .
   eq say(humanReportByPerson(CALL)) = "A person's page posts the report on " + visitCalled(CALL) + "." .
   eq say(humanReportByEvent(CALL, EVENT, DECISION)) = "The report on " + visitCalled(CALL) + " is written by " +
     humanEventCalled(EVENT) + ", whose payload says " + humanDecisionCalled(DECISION) + "." .
   eq act('human-person-approves) = "A person reports success on the open visit of a human station." .
   eq act('human-person-asks-for-changes) = "A person reports failed on the open visit of a human station." .
+  eq claim("human-steps:W3") = "a human visit is closed as cancelled only by a start by hand, never by a cancel." .
   eq claim("human-steps:W1") = "a human visit is reported by a person or by an event its node names, nothing else." .
 endm

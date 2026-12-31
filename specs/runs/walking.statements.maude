@@ -23,4 +23,22 @@ mod RUNS-WALKING-STATEMENTS is
       reported(stationRun(Run.one, Station.first, 3), VisitState.failed,
         reported(stationRun(Run.one, Station.reviewer, 1), VisitState.failed,
           reviewWalk(VisitState.succeeded, none)))) .
+
+  *** a run of the line of limits whose first station reported that outcome on its first visit
+  op budgetsWalk : VisitState Soup -> Soup .
+  eq budgetsWalk(STANDING, SOUP) = reported(stationRun(Run.one, Station.first, 1), STANDING, SOUP
+    run(Run.one, Line.budgets, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open)) .
+
+  *** @stmt W8 @19a21d79 a limit counts every take of its edge, a forward edge like an edge back
+  eq scenario("runs:W8") = settledAs(Run.one, Outcome.iterationMax,
+    reported(stationRun(Run.one, Station.first, 2), VisitState.succeeded,
+      reported(stationRun(Run.one, Station.second, 1), VisitState.failed, budgetsWalk(VisitState.succeeded, none)))) .
+
+  *** @stmt W9 @42fcf0ad an edge back with no limit is taken any number of times, and only the 200 visits end the loop
+  eq scenario("runs:W9") = has(visit(stationRun(Run.one, Station.first, 4), VisitState.open),
+      reported(stationRun(Run.one, Station.first, 3), VisitState.failed,
+        reported(stationRun(Run.one, Station.first, 2), VisitState.failed, budgetsWalk(VisitState.failed, none)))) and
+    settledAs(Run.one, Outcome.error, budgetsWalk(VisitState.failed, unattendedVisits(Run.one, 200))) .
+
+  *** @skip @d79e0043 the model numbers the first visit of a node 1, and the models of other specs name visits by it
 endm

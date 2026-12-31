@@ -9,16 +9,22 @@ mod ROUTING-OUTSIDE-RULES is
   vars STATION : Station .
   vars ROUND : Nat .
   vars CALL : Visit .
+  vars STANDING : VisitState .
   vars SOUP : Soup .
 
   crl [routing-hand-start-closes-human-visit] : { routingHandLeft(STATION) visit(CALL, VisitState.open) SOUP } =>
     { routingHandArrives(CALL, STATION, visit(CALL, VisitState.open) SOUP) }
     if kindOf(stationOf(CALL)) == StationKind.human /\ working(runOf(CALL), SOUP) .
 
-  *** @stmt H2 @0aeb4c33 a redelivered start by hand finds the visit it opened and opens nothing
+  *** @stmt H2 @eae9fbdf a redelivered start by hand opens nothing while its visit is open, and is one more start after
   crl [routing-hand-start-redelivered] : { openedByHand(CALL) visit(CALL, VisitState.open) SOUP } =>
     { openedByHand(CALL) visit(CALL, VisitState.open) routingHandRedelivered(CALL) SOUP }
     if not has(routingHandRedelivered(CALL), SOUP) .
+  crl [routing-hand-start-redelivered-after-report] :
+    { routingExtraLeft openedByHand(CALL) visit(CALL, STANDING) SOUP } =>
+    { routingHandRedelivered(CALL)
+      routingHandStarts(runOf(CALL), stationOf(CALL), openedByHand(CALL) visit(CALL, STANDING) SOUP) }
+    if routingReported(STANDING) /\ working(runOf(CALL), SOUP) /\ not has(routingHandRedelivered(CALL), SOUP) .
 
   *** @stmt H3 @7c336e3c a start naming an iteration, for a node with another one open, is refused and dead-lettered
   *** @stmt H4 @8b9a1b18 the refusal does not fail the run, which keeps its open visit
@@ -45,11 +51,19 @@ mod ROUTING-OUTSIDE-RULES is
     { routingReportFoundNoVisit(RUN) run(RUN, LINE, RunState.open) SOUP }
     if not standsAt(RUN, Station.reviewer, SOUP) .
 
-  *** @stmt A5 @bb842d54 an event whose subject finds no open run is acked and changes nothing
+  *** @stmt A5 @d251a4a9 an event whose subject finds no open run changes no run and is acked
   crl [routing-event-finds-no-open-run] : { routingExtraLeft SOUP } => { routingUnfoundAcked(SubjectKey.one) SOUP }
     if not openOnIn(SubjectKey.one, FloorRepo.none, SOUP) .
 
   *** @stmt A6 @bd815b54 an event whose run id finds no run is dead-lettered
   rl [routing-event-names-unknown-run] : { routingExtraLeft idleRun(RUN) SOUP } =>
     { routingUnknownRunDeadLettered(RUN) idleRun(RUN) SOUP } .
+
+  crl [routing-event-names-run-badly] : { routingExtraLeft SOUP } => { routingBadRunRefDeadLettered SOUP }
+    if not routingStartsLines(RoutingReading.badRunRef) /\ not has(routingBadRunRefDeadLettered, SOUP) .
+
+  crl [routing-event-answers-and-starts-lines] : { routingExtraLeft visit(CALL, VisitState.open) SOUP } =>
+    { routingAnsweredAndStarted(CALL) reported(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.human /\ working(runOf(CALL), SOUP) /\
+       routingStartsLines(RoutingReading.answer) .
 endm

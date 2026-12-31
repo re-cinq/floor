@@ -1,0 +1,39 @@
+*** What the sums of GET /costs take as filters and groups, and how they count.
+*** @spec costs spec.md#What+the+routes
+mod COSTS-SUMS is
+  including COSTS-COLLECTING .
+
+  *** @stmt G5 @a5166efc the filters are run, repo, line, station, since, until, and there are six groups
+  *** @stmt G6 @54a4db69 GET /costs answers 400 for a run that is not a uuid
+  *** @stmt G7 @730cfc29 a since or an until that is not a date is read as not given
+  *** @stmt G8 @3e09caa6 the repo filter is matched with its case folded
+  *** @stmt G9 @e75afd8f since and until are compared with the time a visit opened; since inclusive, until exclusive
+  *** @stmt G10 @7e2900d6 the tokens in of a sum count the cache reads and the cache writes beside the input tokens
+  *** @stmt G11 @e26fda53 a cost sum is rounded to a millionth of a dollar
+  *** @stmt G12 @6ce57f38 the visit count counts every visit the filter picks, of any kind of station
+  *** @stmt G13 @bfce95ed grouped by model, a visit counts under each model its records name
+  *** @stmt G14 @ac0cf648 a record with a cost whose models state none counts whole; else model by model
+  *** @stmt G15 @9c8149c0 grouped by billing_mode, a visit is subscription, api_key or unknown by its first init turn
+  *** @stmt G16 @07aac2ae grouped by day, a visit counts on the day it opened
+  op costSumsSaid : -> Sayings .
+  eq costSumsSaid =
+    answers("costs:G5", "GET /costs", "filters", "run, repo, line, station, since, until") ;;
+    answers("costs:G5", "GET /costs", "groups", "day, line, station, model, run, billing_mode") ;;
+    answers("costs:G6", "GET /costs", "status when run is not a uuid", "400") ;;
+    answers("costs:G7", "GET /costs", "a since or an until that is not a date", "read as not given") ;;
+    answers("costs:G8", "GET /costs", "the repo filter", "matched with its case folded") ;;
+    answers("costs:G9", "GET /costs", "since and until",
+      "compared with the time a visit opened, since inclusive and until exclusive") ;;
+    answers("costs:G10", "GET /costs", "tokens in",
+      "the input tokens, what was read from the cache and what was written to it") ;;
+    answers("costs:G11", "GET /costs", "a cost sum", "rounded to a millionth of a dollar") ;;
+    answers("costs:G12", "GET /costs", "visit count", "every visit the filter picks, of any kind of station") ;;
+    answers("costs:G13", "GET /costs", "grouped by model",
+      "a visit under each model its records name, else under the model of its agent settings, else under null") ;;
+    answers("costs:G14", "GET /costs", "a record that states a cost and names models that state none",
+      "counted whole at the record's cost") ;;
+    answers("costs:G14", "GET /costs", "a record whose models state costs", "counted model by model") ;;
+    answers("costs:G15", "GET /costs", "grouped by billing_mode",
+      "subscription when the first init turn says apiKeySource none, api_key for anything else, unknown for nothing") ;;
+    answers("costs:G16", "GET /costs", "grouped by day", "a visit counts on the day it opened") .
+endm

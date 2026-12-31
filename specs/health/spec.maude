@@ -1,8 +1,10 @@
-*** The health spec as a whole: the health routes, the version, what a start does, and the metrics.
+*** The health spec as a whole: the health routes, the version, what a start does, the metrics, the migrations.
 *** @spec health spec.md
 mod HEALTH is
   including HEALTH-ROUTES .
   including HEALTH-STARTING .
+  including HEALTH-STARTING-WORDS .
+  including HEALTH-MIGRATIONS .
   including HEALTH-COUNTS .
   including HEALTH-READING .
   including HEALTH-READING-WORDS .
@@ -11,5 +13,6 @@ mod HEALTH is
 
   op healthSaid : Soup -> Sayings .
   eq healthSaid(SOUP) =
-    healthRoutesSaid(SOUP) ;; healthStartingSaid(SOUP) ;; healthCountsSaid(SOUP) ;; healthReadingSaid(SOUP) .
+    healthRoutesSaid(SOUP) ;; healthStartingSaid(SOUP) ;; healthCountsSaid(SOUP) ;; healthReadingSaid(SOUP) ;;
+    healthMigrationsSaid .
 endm

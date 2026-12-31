@@ -2,6 +2,8 @@
 load spec-proof.maude
 load ../vocabulary/all.maude
 load storing.maude
+load reading.maude
+load items.maude
 load seeding.maude
 load spec.maude
 
@@ -13,7 +15,8 @@ mod BLOBS-CHECK is
 
   eq checked = "blobs" .
   *** the service and the visit of run one upload, one body is above the bound, and three tokens read: the visit
-  *** of run one was given the guide, and the visit of run two was given nothing
+  *** of run one was given the guide, and the visit of run two was given nothing and may name the report in a
+  *** file event of its own
   eq start("store") = blobUploadLeft(BlobCaller.service, BlobBytes.guide)
     blobUploadLeft(BlobCaller.service, BlobBytes.report)
     blobUploadLeft(blobVisitToken(stationRun(Run.one, Station.scribe, 1)), BlobBytes.report)
@@ -22,13 +25,20 @@ mod BLOBS-CHECK is
     blobReadLeft(BlobCaller.service, BlobHash.report)
     blobReadLeft(blobVisitToken(stationRun(Run.one, Station.scribe, 1)), BlobHash.guide)
     blobReadLeft(blobVisitToken(stationRun(Run.one, Station.scribe, 1)), BlobHash.report)
-    blobReadLeft(blobVisitToken(stationRun(Run.two, Station.scribe, 1)), BlobHash.report) .
-  *** the line names the guide as a file, which the service may still upload; the start of run one gives a value and
-  *** a git item, and the start of run two gives its own file under the name of the line's file
+    blobReadLeft(blobVisitToken(stationRun(Run.two, Station.scribe, 1)), BlobHash.report)
+    blobNameLeft(stationRun(Run.two, Station.scribe, 1), BlobHash.report) .
+  *** the line names the guide as a file, which the service may still upload; an event starts run one, which fills
+  *** the ticket, and its caller passes a git item with a sha; the caller of run two passes its own file under the
+  *** name of the line's file, says it is by the line and sends a sha with it
   eq start("seeding") = blobUploadLeft(BlobCaller.service, BlobBytes.guide)
     lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
-    bagStartLeft(Run.one, Line.guided) bagStartGives(Run.one, ItemName.ticket, ItemKind.value)
-    bagStartGives(Run.one, ItemName.checkout, ItemKind.git)
-    bagStartLeft(Run.two, Line.guided) bagStartGives(Run.two, ItemName.styleGuide, ItemKind.file) .
-  eq said(SOUP) = blobsStoreSaid ;; blobsBagSaid .
+    bagStartLeft(Run.one, Line.guided) bagEventFills(Run.one, ItemName.ticket)
+    bagStartGives(Run.one, ItemName.checkout, ItemKind.git, ItemSource.start) bagCallerSha(Run.one, ItemName.checkout)
+    bagStartLeft(Run.two, Line.guided) bagStartGives(Run.two, ItemName.styleGuide, ItemKind.file, ItemSource.line)
+    bagCallerSha(Run.two, ItemName.styleGuide) .
+  *** the line names a file the floor holds no blob for, and the caller of the start passes its own file under
+  *** that name
+  eq start("override") = lineFile(Line.guided, ItemName.styleGuide, BlobHash.guide)
+    bagStartLeft(Run.one, Line.guided) bagStartGives(Run.one, ItemName.styleGuide, ItemKind.file, ItemSource.start) .
+  eq said(SOUP) = blobsStoreSaid ;; blobsReadSaid ;; blobsBagSaid ;; blobsSeedingSaid .
 endm

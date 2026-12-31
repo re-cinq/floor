@@ -1,0 +1,9 @@
+*** The line-check spec as a whole: the check of needs, the shapes the check lets pass and what the walk does there.
+*** @spec line-check spec.md
+mod LINE-CHECK is
+  including LINE-CHECK-NEEDS .
+  including LINE-CHECK-WALKS .
+  including LINE-CHECK-WALKS-RULES .
+  including LINE-CHECK-WALKS-STATEMENTS .
+  including LINE-CHECK-WALKS-WORDS .
+endm

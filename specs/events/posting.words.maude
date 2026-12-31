@@ -13,6 +13,7 @@ mod EVENTS-POSTING-WORDS is
   op eventCalled : QueuedEvent -> String .
   eq eventCalled(QueuedEvent.outside) = "The outside event" .
   eq eventCalled(QueuedEvent.stray) = "The event nobody takes" .
+  eq eventCalled(postedFor(RUN)) = "The event posted with the id of " + called(RUN) .
   eq eventCalled(internalAbout(RUN, RunEvent.started)) = "The internal.run.started of " + called(RUN) .
   eq eventCalled(internalAbout(RUN, RunEvent.reopened)) = "The internal.run.reopened of " + called(RUN) .
   eq eventCalled(internalAbout(RUN, settledEvent(OUTCOME))) = "The internal.run.settled of " + called(RUN) .
@@ -27,12 +28,16 @@ mod EVENTS-POSTING-WORDS is
   eq standingDescribed(EventStanding.acked) = "is acked" .
   eq standingDescribed(EventStanding.dead) = "is dead" .
   eq standingDescribed(EventStanding.deleted) = "is deleted" .
+  eq standingDescribed(EventStanding.dropped) = "is dropped, since nobody had claimed it" .
 
   eq say(queuedEvent(KEY, STANDING)) = eventCalled(KEY) + " " + standingDescribed(STANDING) + "." .
   eq say(outsidePostsLeft(COUNT)) = "" .
+  eq say(runPostLeft) = "" .
+  eq act('events-event-is-posted-for-run) = "An event is posted with the id of the run as its runId." .
   eq act('events-outside-event-is-posted) = "The outside event is posted with its dedupe key." .
   eq act('events-available-time-comes) = "The time the event was posted for comes." .
   eq claim("events:P1") = "one dedupe key is one event in the queue." .
+  eq claim("events:P11") = "no event posted for a cancelled run waits in the queue unclaimed." .
   eq claim("events:P5") = "an internal event in the queue is one the store posted." .
   eq claim("events:P6") = "a run has its internal.run.started, and a reopened run its internal.run.reopened." .
 endm

@@ -75,7 +75,33 @@ mod DISPATCH-CLAIMING is
   eq dispatchSaid(SOUP) =
     answers("dispatch:C1", "POST /events/claim", "returns", "the dispatches whose tags the caller offers") ;;
     answers("dispatch:C5", "POST /events/{id}/fail", "on a permanent failure", "dead-letters the dispatch") ;;
-    answers("dispatch:C5", "POST /events/{id}/fail", "on any other failure", "requeues the dispatch with a backoff") .
+    answers("dispatch:C5", "POST /events/{id}/fail", "on any other failure", "requeues the dispatch with a backoff") ;;
+    dispatchRoutesSaid .
+
+  *** @stmt C9 @5acd3557 a claim requires tags and a whole limit above zero, and answers 204 when it claims nothing
+  *** @stmt C10 @9e290608 a cluster token's claim offers only its cluster's tags, and another tag is left out unrefused
+  *** @stmt C11 @133fdae6 ack and fail answer 204, also for an unknown id and an event already acked, dead or dropped
+  *** @stmt C12 @cf477a17 a fail requires an error and a permanent flag, and the error becomes the event's last error
+  *** @stmt C13 @4ca680f0 a cluster token that acks or fails an event its cluster did not claim last is answered 403
+  op dispatchRoutesSaid : -> Sayings .
+  eq dispatchRoutesSaid =
+    answers("dispatch:C9", "POST /events/claim", "requires", "a list of tags and a whole limit above zero") ;;
+    answers("dispatch:C9", "POST /events/claim", "upper bound of the limit", "none") ;;
+    answers("dispatch:C9", "POST /events/claim", "status when it claims nothing", "204") ;;
+    answersTo("dispatch:C10", "a cluster token", "POST /events/claim", "tags it offers",
+      "those it names among the tags of its cluster and cluster:<id>") ;;
+    answersTo("dispatch:C10", "a cluster token", "POST /events/claim", "status when it names another tag",
+      "not refused") ;;
+    answers("dispatch:C11", "POST /events/{id}/ack", "status", "204") ;;
+    answers("dispatch:C11", "POST /events/{id}/ack", "status for an id the floor does not have", "204") ;;
+    answers("dispatch:C11", "POST /events/{id}/fail", "status", "204") ;;
+    answers("dispatch:C11", "POST /events/{id}/fail", "status for an id the floor does not have", "204") ;;
+    answers("dispatch:C12", "POST /events/{id}/fail", "requires", "an error text and a permanent flag") ;;
+    answers("dispatch:C12", "POST /events/{id}/fail", "last error of the event", "the error of the fail") ;;
+    answersTo("dispatch:C13", "a cluster token", "POST /events/{id}/ack",
+      "status for an event its cluster was not the last to claim", "403") ;;
+    answersTo("dispatch:C13", "a cluster token", "POST /events/{id}/fail",
+      "status for an event its cluster was not the last to claim", "403") .
 
   *** @stmt C6 @bf71500c a failed launch is failed back and counted, and after 8 attempts the dispatch is dead
   crl [dispatch-launch-fails-back] :
@@ -86,15 +112,15 @@ mod DISPATCH-CLAIMING is
   eq holds("dispatch:C6", visitDispatch(VISIT, DispatchStanding.dead) dispatchClaim(VISIT, WORKER) SOUP) = false .
   eq holds("dispatch:C6", SOUP) = true [owise] .
 
-  *** @stmt C7 @23f1537e a worker holding the dispatch of a reported visit or an ended run launches nothing and acks
+  *** @stmt C7 @24719f20 a worker refused the brief of a visit that is done, ended or unknown launches nothing and acks
   crl [dispatch-acked-for-ended-visit] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
     { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
     if not briefAnswered(VISIT, SOUP) .
 
-  *** @stmt C8 @5a80abe4 a cluster agent told to stop finishes the dispatches it holds and claims nothing more
+  *** @stmt C8 @f2f65ec2 a cluster agent in Kubernetes told to stop finishes what it holds and claims nothing more
   crl [dispatch-cluster-agent-stops] : { dispatchWorker(WORKER) SOUP } => { stoppedWorker(WORKER) SOUP }
-    if WORKER =/= DispatchWorker.service .
+    if not servesStation(WORKER) /\ WORKER =/= DispatchWorker.localAgents .
 
   eq say(dispatchWorker(WORKER)) = "" .
   eq say(staleClaim(VISIT)) = "The claim on the dispatch of " + visitCalled(VISIT) + " is five minutes old." .

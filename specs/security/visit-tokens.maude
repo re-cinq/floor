@@ -8,10 +8,13 @@ mod SECURITY-VISIT-TOKENS is
   *** whether a token still works
   sort TokenStanding .
   ops TokenStanding.good TokenStanding.expired : -> TokenStanding [ctor] .
-  *** the token of a visit, minted with its brief
+  *** the newest token of a visit, minted with its brief
   op visitToken : Visit TokenStanding -> Fact [ctor] .
-  *** bookkeeping: the start route answered the token of that visit
+  *** the deadline of the visit moved later than the expiry signed into its newest token
+  op deadlineBeyondToken : Visit -> Fact [ctor] .
+  *** bookkeeping: the start route answered the token of that visit, and the model fallback of that visit ran
   op startAskedBy : Visit -> Fact [ctor] .
+  op fallbackRan : Visit -> Fact [ctor] .
 
   vars RUN : Run .
   vars LINE : Line .
@@ -23,10 +26,9 @@ mod SECURITY-VISIT-TOKENS is
   vars STANDING : TokenStanding .
   vars SOUP : Soup .
 
-  *** the world: the first station is a service station, the second is an agent's
+  *** a visit may start a run when its station is a service's
   op mayStartRuns : Station -> Bool .
-  eq mayStartRuns(Station.first) = true .
-  eq mayStartRuns(STATION) = false [owise] .
+  eq mayStartRuns(STATION) = kindOf(STATION) == StationKind.service .
 
   op tokenMinted : Visit Soup -> Bool .
   eq tokenMinted(VISIT, visitToken(VISIT, STANDING) SOUP) = true .
@@ -51,22 +53,23 @@ mod SECURITY-VISIT-TOKENS is
 
   *** @stmt V2 @ab7ad903 a visit token reaches eleven routes
   op securityReachSaid : -> Sayings .
-  eq securityReachSaid = answersEach("security:V2", "a visit token", visitRoutes, "access", "its own visit") .
+  eq securityReachSaid = reachesEach("security:V2", Caller.visit, visitOwnRoutes & "POST /events", Access.own) ;;
+    reachesEach("security:V2", Caller.visit, visitOpenRoutes, Access.open) .
 
-  *** @stmt V3 @feb086f0 every other route answers a visit token 403
+  *** @stmt V3 @c11383c7 every other guarded route answers a visit token 403
   op securityClosedSaid : -> Sayings .
-  eq securityClosedSaid = answersEach("security:V3", "a visit token", serviceRoutes, "status", "403") .
+  eq securityClosedSaid = reachesEach("security:V3", Caller.visit,
+    clusterOwnRoutes & "GET /agent-definitions/{id}/recipes" & serviceRoutes, Access.forbidden) .
 
   *** @stmt V4 @914a422e a visit token that reaches for another visit is refused, by the sink with 403
   op securityOtherVisitSaid : -> Sayings .
-  eq securityOtherVisitSaid = answersTo("security:V4", "a visit token", "POST /station-runs/{id}/sink",
+  eq securityOtherVisitSaid = answersTo("security:V4", callerNamed(Caller.visit), "POST /station-runs/{id}/sink",
     "status for the token of another visit", "403") .
 
   *** @stmt V5 @292cd4be a visit token stops working at the deadline of its visit
-  eq promise("security:V5") =
-    [] ((there(visitToken(stationRun(Run.one, Station.first, 1), TokenStanding.expired)) /\
-         ~ there(startAskedBy(stationRun(Run.one, Station.first, 1)))) ->
-        [] ~ there(startAskedBy(stationRun(Run.one, Station.first, 1)))) .
+  eq holds("security:V5",
+    visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired) deadlineBeyondToken(VISIT) SOUP) = false .
+  eq holds("security:V5", SOUP) = true [owise] .
 
   *** @stmt V6 @58e1a4c2 the brief is refused with 409 once the visit is done or its run has ended
   eq promise("security:V6") =
@@ -83,22 +86,38 @@ mod SECURITY-VISIT-TOKENS is
   eq holds("security:V7", SOUP) = true [owise] .
   op securityStartSaid : -> Sayings .
   eq securityStartSaid =
-    answersTo("security:V7", "a visit token", "POST /assembly-lines/{id}/start", "status for the visit of an agent",
-      "403") ;;
-    answersTo("security:V7", "a visit token", "POST /assembly-lines/{id}/start",
+    answersTo("security:V7", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
+      "status for the visit of an agent", "403") ;;
+    answersTo("security:V7", callerNamed(Caller.visit), "POST /assembly-lines/{id}/start",
       "status for a visit that has reported", "409") .
+
+  *** @stmt V9 @41ddcb1b an expired visit token is answered 401, and a reported visit is answered 409 and not 401
+  op securityExpirySaid : -> Sayings .
+  eq securityExpirySaid =
+    answersEach("security:V9", callerNamed(Caller.visit), visitRoutes, "status for a token that has expired", "401") ;;
+    answersTo("security:V9", callerNamed(Caller.visit), "GET /station-runs/{id}/brief",
+      "status for its own visit that has reported", "409") ;;
+    answersTo("security:V9", callerNamed(Caller.visit), "POST /station-runs/{id}/git-credential",
+      "status for its own visit that has reported", "409") .
 
   op securityVisitSaid : -> Sayings .
   eq securityVisitSaid = securityReachSaid ;; securityClosedSaid ;; securityOtherVisitSaid ;; securityBriefSaid ;;
-    securityStartSaid .
+    securityStartSaid ;; securityExpirySaid .
 
-  eq say(visitToken(VISIT, TokenStanding.good)) = "A token is minted for a visit." .
-  eq say(visitToken(VISIT, TokenStanding.expired)) = "The deadline of a visit passed, and its token stopped working." .
-  eq say(startAskedBy(VISIT)) = "The start route answered the token of a visit." .
+  eq say(visitToken(VISIT, TokenStanding.good)) = "The newest token of " + visitCalled(VISIT) + " works." .
+  eq say(visitToken(VISIT, TokenStanding.expired)) = "The token of " + visitCalled(VISIT) + " has expired." .
+  eq say(deadlineBeyondToken(VISIT)) =
+    "The deadline of " + visitCalled(VISIT) + " is later than the expiry signed into its token." .
+  eq say(startAskedBy(VISIT)) = "The start route answered the token of " + visitCalled(VISIT) + "." .
+  eq say(fallbackRan(VISIT)) = "" .
   eq act('security-brief-mints-visit-token) = "The brief of an open visit is asked for, and its token is minted." .
-  eq act('security-visit-deadline-passes) = "The deadline of an open visit passes." .
+  eq act('security-brief-is-asked-again) =
+    "The brief of the visit is asked for again, and a fresh token is signed to the deadline of that moment." .
+  eq act('security-fallback-moves-deadline) =
+    "The agent's first run fails, its fallback model starts, and the deadline of the visit moves later." .
+  eq act('security-token-expires) = "The deadline that was signed into the token of an open visit passes." .
   eq act('security-service-visit-starts-run) = "The visit of a service station starts a run with its token." .
-  eq claim("security:V5") = "a visit token stops working at the deadline of its visit." .
+  eq claim("security:V5") = "the token of an open visit works until the deadline of that visit." .
   eq claim("security:V6") = "no token is minted for a visit that is done or whose run has ended." .
   eq claim("security:V7") = "the start route answers only the visit of a service station." .
 endm

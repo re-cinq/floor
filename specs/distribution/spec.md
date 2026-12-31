@@ -6,44 +6,71 @@ A floor serves several clusters, and each cluster runs a cluster agent that pull
 
 - `POST /clusters` creates a cluster with its id and its tags, and answers the cluster's own token once.
 - `GET /clusters` lists every cluster, the offline and the never seen ones too, and says of each whether it is live, whether it is paused and whether it has a token of its own.
-- `DELETE /clusters/{id}` removes a cluster with what it holds, and its tokens stop working.
+- `DELETE /clusters/{id}` removes a cluster with what it holds and with its `agent_definition.changed` events that are not settled, and its tokens stop working.
 - `POST /clusters`, `GET /clusters`, `PUT /clusters/{id}/paused`, `POST /clusters/{id}/token` and `DELETE /clusters/{id}` answer the service token alone.
+- `POST /clusters` answers 409 for an id that exists and 400 for a body without tags or with no id or an empty one, and it creates nothing in either case.
+- The floor keeps only the SHA-256 of a cluster token, so a token that was answered once cannot be read again.
+- `GET /clusters` lists the clusters by id, and it answers for each its tags, the time it first registered, the time it was last seen, its build, its subsystem and its model catalog.
+- `DELETE /clusters/{id}` and `PUT /clusters/{id}/paused` answer 404 for an id the floor does not know, and a pause body without a boolean `paused` is answered 400.
 
 ## Registering
 
-- `PUT /clusters/{id}` registers a cluster with its tags, its build, its subsystem and its model catalog.
-- A cluster token registers only the id of its own cluster, and only within the tags of that cluster.
-- A cluster that has no token of its own registers with the service token.
+- `PUT /clusters/{id}` registers a cluster with its tags, its build, its subsystem and its model catalog, which replace what the cluster had of each, and it leaves the pause, the tokens and the time of the first registration as they were.
+- A cluster token registers only the id of its own cluster, and only within the tags its cluster holds at that moment and the tag `cluster:<id>`, and any other registration is answered 403 and writes nothing.
+- A cluster that has no token of its own registers with the service token, and a registration with the service token for an id the floor does not know creates that cluster with no token of its own.
+- The tags a cluster token may register are the tags its cluster was created with, so a cluster that once registered with fewer tags can register with all of them again.
 
 ## Cluster tokens
 
-- A cluster token is the token of one cluster, and it reaches only the routes the cluster agent calls.
+- A cluster token is the token of one cluster, and it reaches only the nine routes the cluster agent calls: `PUT /clusters/{id}`, `GET /agent-definitions/{id}/recipes`, the three repository secret routes, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail`.
 - `PUT /clusters/{id}/repository-secrets`, `GET /clusters/{id}/repository-secret-changes` and `POST /clusters/{id}/repository-secret-changes/{changeId}/settled` take a cluster's own token for its own id, beside the service token.
-- `POST /clusters/{id}/token` mints a new token for the cluster and answers it once.
-- The token that a new one replaces keeps working until the new token is first used.
+- `POST /clusters/{id}/token` mints a new token for the cluster and answers it once, and it takes no body or a body with `revokePrevious` alone.
+- The token that is in use when a new one is minted keeps working until the new token is first used, and when a second token is minted before the first new one was used, that first new token stops working at once and the token in use keeps working.
 - `POST /clusters/{id}/token` with `revokePrevious: true` stops the old token at once.
 - A cluster on the service token gets its first token of its own from `POST /clusters/{id}/token`, and that token is limited to the tags the cluster holds.
 - `POST /clusters/{id}/token` answers 404 for an id the floor does not know.
+- A cluster token posts only `agent_definition.reported` to `POST /events`, and only with its own cluster id in the payload, and any other post is answered 403.
+- A claim made with a cluster token is cut to the tags of its cluster and `cluster:<id>`, a tag beyond those is dropped without a refusal, and the token acks or fails only an event its own cluster claimed.
+- `GET /agent-definitions/{id}/recipes` answers any cluster token for any agent definition, whatever the tags of its cluster.
+- A cluster agent on its own token dispatches a visit it claimed: it reads the brief of the visit and launches its pod.
 
 ## Pausing
 
 - `PUT /clusters/{id}/paused` with `paused: true` takes a cluster out of rotation, and with `paused: false` it puts the cluster back.
 - A paused cluster still registers.
-- The claims of a paused cluster answer nothing.
+- The claim of a paused cluster is answered 204 with no body and claims nothing, and what the cluster claimed before stays claimed.
+- A claim made with the service token says which cluster it is for in the `x-floor-cluster` header and answers nothing when a cluster named there is paused, and a service-token claim that names no cluster is never held back by a pause.
+- A pod whose run was cancelled is stopped, also while its cluster is paused.
 
 ## Recipes
 
-- A cluster agent makes one recipe for each settings a visit runs, and the visits that run the same settings share it.
-- A recipe is named after the version merged with the variant of the visit's repository and not after the version alone, so two repositories can run two recipes of one version.
-- A recipe is removed by a sweep and never by the abort of a visit, and the sweep spares a recipe younger than ten minutes.
-- `GET /agent-definitions/{id}/recipes` answers the settings a visit of the definition's latest version gets.
+- A cluster agent makes one recipe for each settings a visit runs, and the visits that run the same settings share it, except that a visit whose agent definition names an MCP server that asks for a gateway token gets a recipe of its own.
+- A recipe is one Station and one AgentDefinition of the same name, which is `floor-` and the first 12 hex characters of the SHA-256 of their content, and that content holds the version merged with the variant of the visit's repository, so two repositories can run two recipes of one version.
+- A recipe is removed by a sweep and never by the abort of a visit, and the sweep removes a recipe the floor made that is ten minutes old or more and that no Agent names, and it keeps the newest pushed recipe of each agent definition and variant though no Agent runs it.
+- `GET /agent-definitions/{id}/recipes` answers the id, the hash and the body of the definition's latest version, the floor's base URL, and one recipe for the base settings and one for each repository variant, each with the settings a visit gets and its model secret key, and it answers 404 for an id the floor does not know.
+- A recipe that already exists under the name is taken as the one the visit runs, and it is not compared or rewritten.
+- A cluster agent sweeps when it starts and every ten minutes after, after the dispatches of the tick and never beside one, and the sweep touches only what carries the floor's recipe label or is named `floor-<uuid>`.
+- The sweep removes the Agent of a visit that is finished and was created a day or more ago, because its abort was lost.
+- A recipe that the cluster agent pushes for an `agent_definition.changed` event carries the agent definition's id as a label and the version, the variant and the whole body as annotations, and a recipe that a visit made first is marked in place.
+- A recipe that was pushed before any visit names, for an MCP server that asks for a gateway token, a Secret key that nothing writes, so a pod started from it by hand does not start.
 
 ## Distributing agent definitions
 
-- A put that makes a new latest version of an agent definition writes one `agent_definition.changed` event for each registered cluster, tagged `cluster:<id>`.
-- A cluster that registers later gets one such event for every agent definition whose latest version it does not hold.
+- A put that makes a new latest version of an agent definition writes one `agent_definition.changed` event for each cluster on record, tagged `cluster:<id>`, also for a cluster that was never seen, is offline or is paused.
+- A cluster that registers gets one such event for every agent definition whose latest version it does not hold, unless an event of that agent definition already waits for it, and it gets none for an archived agent definition.
 - The cluster agent claims the events of its own cluster like a dispatch, and it applies the latest version when it handles one, never the version the event named, so a late or a repeated event sets no cluster back.
-- The cluster agent acks the event only once its cluster reads that version back, and anything else fails the event, which the queue tries again.
+- The cluster agent acks the event once its cluster reads that version back, it also acks, with nothing applied, when the floor no longer has the agent definition, and anything else fails the event, which the queue tries again.
 - The local agents register as a cluster of their own, which the floor routes to by `cluster:<id>` like any other cluster, and which holds no recipes.
-- `GET /agent-definitions/presence` answers `all` for an agent definition when every live cluster holds its latest version, `some` when a cluster holds a version but not every one the latest, and `none` when none holds any.
-- `GET /agent-definitions/{id}/clusters` answers the clusters that hold the agent definition.
+- `GET /agent-definitions/presence` answers `all` for an agent definition when every live cluster holds its latest version, `some` when a live cluster holds a version but not every one the latest, and `none` when no live cluster holds any or no cluster is live, and it counts a paused cluster and a cluster whose tags do not cover the agent definition like any other.
+- `GET /agent-definitions/{id}/clusters` answers the clusters that hold the agent definition, and for each the hash and the body the cluster read back and when it applied it.
+- A cluster that holds no recipes fails every `agent_definition.changed` event with `this cluster holds no recipes`.
+- `GET /agent-definitions/presence` also answers, for each agent definition, the hash of its latest version, each live cluster with the hash it holds and whether that is the latest, and `modelAvailable`, which is true, false or `unverified` as the catalogs of the live clusters that could take its visits say.
+
+## Reported holdings
+
+- A cluster agent reports what its cluster holds of an agent definition as the event `agent_definition.reported`, with `clusterId`, `definitionId` and `body`, after every push and within seconds of a person editing a pushed recipe in Kubernetes, and the floor records it as what that cluster holds.
+- When the reported body is an older version the floor holds, the floor records that the cluster holds that version and makes no new version.
+- When the reported body is no version the floor holds, the floor stores it as the newest version of that agent definition, created by `cluster:<id>`, makes the agent definition when it has none under that id, and writes `agent_definition.changed` for every cluster on record.
+- The floor stores a reported body without the checks that `POST /agent-definitions` makes.
+- An `agent_definition.reported` whose payload lacks `clusterId`, `definitionId` or an object `body` is dead-lettered.
+- A cluster cannot change an agent definition for other clusters: a version that other clusters are sent comes from a put by a service alone.

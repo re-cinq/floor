@@ -19,6 +19,10 @@ mod DEFINITIONS-WRITING is
   *** a body with a pod resource that is no Kubernetes quantity, and bodies with a key the floor does not know,
   *** inside config and at the top
   ops DefinitionBody.badQuantity DefinitionBody.unknownConfigKey DefinitionBody.unknownKey : -> DefinitionBody [ctor] .
+  *** a body with a key the floor does not know inside pod_resources, with a timeout_minutes of 0, with a price
+  *** below 0
+  ops DefinitionBody.unknownResourceKey DefinitionBody.zeroTimeout DefinitionBody.negativePrice :
+    -> DefinitionBody [ctor] .
 
   *** bookkeeping: a body posted as an agent definition that waits, and what became of it; a station whose
   *** description alone was put again, and the version its new words were stored on
@@ -27,14 +31,20 @@ mod DEFINITIONS-WRITING is
   op definitionRefused : DefinitionBody -> Fact [ctor] .
   op descriptionPutAsked : Station -> Fact [ctor] .
   op descriptionStored : Station Nat -> Fact [ctor] .
+  *** a body a cluster holds and reports with agent_definition.reported, which is no version the floor holds
+  op definitionReported : DefinitionBody -> Fact [ctor] .
+  *** an agent station that names no agent definition, and the reason of a run's error that says so
+  op agentUnnamed : Station -> Fact [ctor] .
+  op noAgentNamedReason : Run Station -> Fact [ctor] .
 
+  vars RUN : Run .
   vars STATION : Station .
   vars BODY : DefinitionBody .
   vars CALL : Visit .
   vars VERSION LATEST : Nat .
   vars SOUP : Soup .
 
-  *** @stmt S1 @911e45a4 a station is of the agent, service or human kind, and only an agent station names a definition
+  *** @stmt S1 @07093178 a station is an agent, service or human one, and only an agent station's definition is read
   ceq holds("definitions:S1", visitDefinition(CALL, VERSION) SOUP) = false
     if kindOf(stationOf(CALL)) =/= StationKind.agent .
   eq holds("definitions:S1", SOUP) = true [owise] .
@@ -44,6 +54,40 @@ mod DEFINITIONS-WRITING is
     { descriptionStored(STATION, LATEST) stationLatest(STATION, LATEST) SOUP } .
   eq holds("definitions:S2", descriptionStored(STATION, VERSION) SOUP) = stationHolds(STATION, VERSION, SOUP) .
   eq holds("definitions:S2", SOUP) = true [owise] .
+
+  *** @stmt S3 @5239a26d a station body must hold kind, outcomes, needs and produces, and no outcome is assumed
+  *** @stmt S4 @6a3a08b8 a produce is a value or a file, from output is a file with no path, an enum is for a value
+  *** @stmt S5 @ad6355ad outcome_descriptions name only outcomes and failed, and no need sets fresh and collect
+  *** @stmt S6 @7192a302 the check accepts an agent station with no definition, a human one with one, and repeated names
+  *** @stmt S8 @74db2c7f of two produces of one name, the last declared gives the item its kind
+  op definitionsStationsSaid : -> Sayings .
+  eq definitionsStationsSaid =
+    answers("definitions:S3", "PUT /stations/{id}", "status when the body lacks kind, outcomes, needs or produces",
+      "400") ;;
+    answers("definitions:S4", "PUT /stations/{id}", "status when a produce is of the kind git", "400") ;;
+    answers("definitions:S4", "PUT /stations/{id}", "status when a produce from output is no file or has a path",
+      "400") ;;
+    answers("definitions:S4", "PUT /stations/{id}",
+      "status when an enum is on a file, is empty, holds an empty value or repeats a value", "400") ;;
+    answers("definitions:S5", "PUT /stations/{id}",
+      "status when outcome_descriptions name what is no outcome of the station and not failed", "400") ;;
+    answers("definitions:S5", "PUT /stations/{id}", "status when a need sets both fresh and collect", "400") ;;
+    answers("definitions:S6", "PUT /stations/{id}", "status when an agent station names no agent definition",
+      "200") ;;
+    answers("definitions:S6", "PUT /stations/{id}", "status when a human station names an agent definition",
+      "200") ;;
+    answers("definitions:S6", "PUT /stations/{id}", "status when two needs or two produces have one name", "200") ;;
+    answers("definitions:S6", "PUT /stations/{id}", "status when an outcome is listed twice or is empty", "200") ;;
+    says("definitions:S8", "item produced under a name two produces declare", "kind", "the last declared") .
+
+  *** @stmt S7 @2be1be35 a visit of an agent station that names no definition is refused, and its run ends as error
+  ceq visitOpens(RUN, STATION, SOUP) = noAgentNamedReason(RUN, STATION) openRefused(RUN, STATION, SOUP)
+    if kindOf(STATION) == StationKind.agent /\ has(agentUnnamed(STATION), SOUP) .
+  ceq holds("definitions:S7", noAgentNamedReason(RUN, STATION) SOUP) = false
+    if not settledAs(RUN, Outcome.error, SOUP) .
+  ceq holds("definitions:S7", visit(CALL, VisitState.open) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ has(agentUnnamed(stationOf(CALL)), SOUP) .
+  eq holds("definitions:S7", SOUP) = true [owise] .
 
   op bodyIsRefused : DefinitionBody -> Bool .
   eq bodyIsRefused(BODY) = false [owise] .
@@ -67,7 +111,8 @@ mod DEFINITIONS-WRITING is
     answers("definitions:A3", "POST /agent-definitions", "status when the body is refused", "400") ;;
     answers("definitions:A3", "POST /agent-definitions", "detail when the body is refused",
       "invalid agent_definition \"<id>\" body") ;;
-    answers("definitions:A3", "POST /agent-definitions", "errors when the body is refused", "every error") .
+    answers("definitions:A3", "POST /agent-definitions", "errors when the body is refused", "every error") ;;
+    definitionsPutSaid .
 
   *** @stmt A4 @b20a7c2a a stdio MCP server with no command, or any other with no url, refuses the definition
   eq bodyIsRefused(DefinitionBody.stdioNoCommand) = true .
@@ -95,6 +140,32 @@ mod DEFINITIONS-WRITING is
   *** @stmt A8 @74f3dc38 a key of config the floor does not know is kept and not acted on
   eq holds("definitions:A8", SOUP) = not has(definitionRefused(DefinitionBody.unknownConfigKey), SOUP) .
 
-  *** @stmt A9 @403d1b9d a key of a body the floor does not know is dropped, and the body is not refused for it
-  eq holds("definitions:A9", SOUP) = not has(definitionRefused(DefinitionBody.unknownKey), SOUP) .
+  *** @stmt A9 @37349c2b a key the floor does not know is dropped, and inside pod_resources or visit_token it refuses
+  eq bodyIsRefused(DefinitionBody.unknownResourceKey) = true .
+  eq holds("definitions:A9", SOUP) = not (has(definitionRefused(DefinitionBody.unknownKey), SOUP) or
+    anyAccepted(DefinitionBody.unknownResourceKey, SOUP)) .
+
+  *** @stmt A10 @799df6c3 a refused put of a station or an agent definition answers 400, a detail and every error
+  *** @stmt A13 @b7fedd14 a post under an id that exists stores a new version as a put does, and answers 201
+  op definitionsPutSaid : -> Sayings .
+  eq definitionsPutSaid =
+    answers("definitions:A10", "PUT /agent-definitions/{id}", "status when the body is refused", "400") ;;
+    answers("definitions:A10", "PUT /stations/{id}", "status when the body is refused", "400") ;;
+    answers("definitions:A10", "PUT /agent-definitions/{id}", "detail when the body is refused",
+      "invalid agent_definition \"<id>\" body") ;;
+    answers("definitions:A10", "PUT /stations/{id}", "detail when the body is refused",
+      "invalid station \"<id>\" body") ;;
+    answers("definitions:A10", "PUT /agent-definitions/{id}", "stores when the body is refused", "nothing") ;;
+    answers("definitions:A10", "PUT /stations/{id}", "stores when the body is refused", "nothing") ;;
+    answers("definitions:A13", "POST /agent-definitions", "status when the id exists", "201") ;;
+    answers("definitions:A13", "POST /stations", "status when the id exists", "201") .
+
+  *** @stmt A11 @70605f26 timeout_minutes must be a whole number above 0, and a price may not be negative
+  eq bodyIsRefused(DefinitionBody.zeroTimeout) = true .
+  eq bodyIsRefused(DefinitionBody.negativePrice) = true .
+  eq holds("definitions:A11", SOUP) = not (anyAccepted(DefinitionBody.zeroTimeout, SOUP) or
+    anyAccepted(DefinitionBody.negativePrice, SOUP)) .
+
+  *** @stmt A12 @480866c9 a body a cluster reports, which is no version the floor holds, becomes the latest unchecked
+  rl [definitions-cluster-reports-body] : { definitionReported(BODY) SOUP } => { definitionAccepted(BODY) SOUP } .
 endm

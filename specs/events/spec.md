@@ -11,12 +11,21 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 - An `internal.*` event is posted by the store and by no one else, and `POST /events` refuses one with 403.
 - The store posts `internal.run.started` when a run starts and `internal.run.reopened` when a start by hand reopens a settled run.
 - `GET /events` requires at least one of `since`, `name`, `run` and `station-run`.
+- A dedupe key stays with its event whatever becomes of it, so a post that repeats the key of an acked, a dead or a dropped event is answered with that event and enqueues nothing.
+- `GET /events` lists the events oldest first, 50 to a page unless `limit` says otherwise and never more than 200, and it answers a `nextCursor`, to hand back as `since`, only when the page is full.
+- `GET /events/{id}` answers the one event with its claim, its attempts, its last error and the times it was acked, died or was dropped, and it answers 404 for an id the floor does not have.
+- An event posted with a `runId` belongs to that run: a cancel of the run drops it while nobody has claimed it, and it is deleted with the run's other events.
 
 ## Reports posted as events
 
 - A `station_run.reported` posted to `POST /events` is checked at once, and one that is refused queues nothing.
 - `POST /events` answers 404 for a `station_run.reported` that names a visit the floor does not have.
 - `POST /events` answers 400 for a `station_run.reported` whose payload is not a report, whose `runId` is another run's, whose node is not in the line or is a marker, or whose outcome or produced name the station does not declare.
+- A payload is a report when it names its visit by a UUID, carries an outcome that is not empty, and every item it produced is text.
+- A `station_run.reported` that is posted belongs to the run of the visit it names, whatever `runId` the post left out.
+- `POST /events` answers 201 for a report on a visit that has already reported and for a report on a visit whose run has ended.
+- `POST /events` answers 500 for a report on a visit whose station version or line version the floor no longer holds.
+- A `station_run.reported` that `POST /events` accepts is queued for the loop, whatever dedupe key the post carries.
 
 ## The visit an event names
 
@@ -26,21 +35,34 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 ## The loop
 
 - The floor's loop runs only on the instance that holds the single-instance lease, and the lease is checked before every pass.
-- The loop claims an event that is due and is not acked, dead or dropped, dispatches it by its name to a handler, and acks it when the handler succeeds.
-- A handling that fails counts an attempt and the event is tried again after a backoff, and after 8 attempts the event is dead.
-- A refusal from the store is never retried, and the event is dead at once.
+- The loop claims an event that is due, is not acked, dead or dropped and is not a worker's to claim, dispatches it by its name to a handler, and acks it when the handler succeeds.
+- A handling that fails counts an attempt and the event is tried again after a backoff that starts at one second and doubles, and at the eighth failed attempt the event is dead, about two minutes after its first failure.
+- A refusal from the store is never retried: the event is dead at once, and the refusal counts as one attempt.
 - A valid post is accepted even when the assembly line that starts on it cannot start, and the event is then dead with the refusal as its last error.
-- A dead event stays visible with the time it died and its last error, and a person can retry it.
+- A dead event stays visible with the time it died and its last error, and nothing brings it back: the floor has no route and no method that retries a dead event.
 - A claim that is more than 5 minutes old can be claimed again, which is how an event survives a crash of the loop.
-- An event that has no handler and that no assembly line starts on is acked and counted.
+- An event that has no handler and that no assembly line starts on is acked, and nothing counts it or tells it from any other acked event.
+- `POST /events/{id}/fail` and `POST /events/{id}/ack` change only an event that is not yet acked, dead or dropped, so a dead event keeps its last error and the time it died.
+- A pass of the loop drains the queue in at most 50 batches of 20 events, then sweeps when a sweep is due and reaps when a reap is due, so a queue that never empties cannot hold the sweep back.
+- The loop handles the events of a batch one after the other, in the order of their ids.
+- An instance that loses the lease during a pass finishes that pass, and only its next pass does no work.
+- A pass that throws is tried again at the next poll, which comes 500 ms later by default.
+- A floor that is stopping waits for the pass in flight and then gives the lease up, so another instance takes the loop over at its next pass.
+- An instance that loses the database connection its lease is held on has lost the lease, and it runs no pass until it takes the lease again.
+- A `station_run.reported` for a visit that already holds a different report is a refusal of the store, and the event is dead with `visit "<id>" already has a different report`.
+- An event that starts several assembly lines gives each its turn: a line that refuses does not stop the others, and the event is then dead with every refusal in its last error.
 
 ## Retention
 
-- The events of a run are kept while the run is open and for 30 days after it settles, and the age counts from the run settling, never from the event.
+- The events of a run are kept until 30 days after the run settles, the age counts from the run settling and never from the event, and the events the retention deleted do not come back when the run is reopened.
 - An `internal.*` event is never deleted.
 - An event that belongs to no run is never deleted.
+- An event of a run that settled more than 30 days ago is deleted whatever its standing, even when it was never acked.
+- An event that names a run the floor does not hold is never deleted.
 
 ## Known limits
 
 - An event that starts an assembly line with no subject starts it twice when its ack is lost after the start, because a run has no dedupe key.
 - A start by hand whose ack is lost after the run it reopened has settled again reopens that run a second time.
+- An event that starts several assembly lines and fails on one of them for a reason that is not a refusal is tried again whole, so a line with no subject that had already started starts again on every retry.
+- An event that answered a waiting visit and then cannot start an assembly line that declares it is dead, though its answer was written.

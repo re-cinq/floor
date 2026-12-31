@@ -9,9 +9,20 @@ load ../runs/settling.maude
 load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
+load ../routing/events.maude
+load ../dispatch/queue.maude
+load ../dispatch/claiming.maude
+load ../presence/concurrency.maude
+load ../costs/collecting.maude
+load ../costs/sums.maude
+load ../costs/missing.maude
+load ../costs/journal.maude
 load opening.maude
+load opening.words.maude
 load following.maude
+load following.words.maude
 load closing.maude
+load closing.words.maude
 load list.maude
 load spec.maude
 
@@ -23,29 +34,39 @@ mod LIVE-CHECK is
 
   eq checked = "live" .
   eq liveViewerLimit = 1 .
-  *** the whole walk of one run, a start by hand included, watched from its start by one viewer
-  eq start("watched") = idleRun(Run.one) reopenLeft(Run.one)
+  *** the whole walk of one run, a start by hand and a late report of the sweeper included, watched by one viewer
+  eq start("watched") = idleRun(Run.one) reopenLeft(Run.one) liveLateReportLeft
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0)) .
-  *** the visit of the second station, and two viewers of a run that may have one
+  *** the visit of the second station, and two viewers of a run that may have one on their replica
   eq start("crowded") = liveAtSecond
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0))
     liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), afterEntry(2)) .
+  *** the same visit, a viewer that may leave while the floor reads its run, and one that asks after it
+  eq start("left") = liveAtSecond liveLeaveLeft(Viewer.one)
+    liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0))
+    liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), afterEntry(0)) .
   *** the same visit, watched by a slow viewer on a floor that may stop and may fail to read the run
   eq start("mishaps") = liveAtSecond liveSlow(Viewer.one)
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(1))
     liveMishapLeft(LiveMishap.floorStops) liveMishapLeft(LiveMishap.readFails) .
-  *** the same visit, watched by a viewer that leaves a ping unanswered
-  eq start("silent") = liveAtSecond liveSilent(Viewer.one)
+  *** the same visit, watched by a viewer that leaves a ping unanswered and may say too much
+  eq start("silent") = liveAtSecond liveSilent(Viewer.one) liveLoud(Viewer.one)
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(3)) .
-  *** callers the floor closes at once: no token, a visit token, no such run, an after that is no number
+  *** the same visit on a replica whose first try at listening may fail
+  eq start("deaf") = liveAtSecond liveMishapLeft(LiveMishap.listenFails)
+    liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0)) .
+  *** callers the floor closes at once: no token, a cluster token, no such run, an after that is no number or
+  *** is empty, and callers that fail two checks
   eq start("refused") = liveAtSecond
     liveDial(Viewer.one, LiveCaller.nobody, watchedRun(Run.one), afterEntry(0))
-    liveDial(Viewer.two, LiveCaller.service, LiveTarget.unknown, afterEntry(0)) .
+    liveDial(Viewer.two, LiveCaller.service, LiveTarget.unknown, afterEntry(0))
+    liveDial(Viewer.three, LiveCaller.clusterToken, LiveTarget.unknown, LiveAfter.notWhole) .
   eq start("refused too") = liveAtSecond
     liveDial(Viewer.one, LiveCaller.visitToken, watchedRun(Run.one), afterEntry(0))
-    liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), LiveAfter.notWhole) .
+    liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), LiveAfter.notWhole)
+    liveDial(Viewer.three, LiveCaller.service, LiveTarget.unknown, LiveAfter.empty) .
   *** a run that settled before the floor kept a journal
-  eq start("old run") = run(Run.two, Line.sample, settled(Outcome.success)) liveBeforeJournal(Run.two)
+  eq start("old run") = run(Run.two, Line.sample, settled(Outcome.success)) runBeforeJournal(Run.two)
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.two), afterEntry(0)) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; liveOpeningSaid ;; liveFollowingSaid ;; liveListSaid .
 

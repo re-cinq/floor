@@ -1,0 +1,20 @@
+*** Routing, what a stop leaves in the queue: a report that waits in the queue, and the loop that handles it.
+*** @spec routing spec.md#What+a+stop
+mod ROUTING-STOPPING-RULES is
+  including ROUTING-STOPPING .
+
+  vars RUN : Run .
+  vars ABOUT : RunEvent .
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  crl [routing-report-is-queued] : { routingReportLeft visit(CALL, VisitState.open) SOUP } =>
+    { routingReportQueued(CALL) visit(CALL, VisitState.open) SOUP }
+    if routingWorked(stationOf(CALL)) /\ working(runOf(CALL), SOUP) .
+
+  rl [routing-loop-writes-queued-report] : { routingReportQueued(CALL) visit(CALL, VisitState.open) SOUP } =>
+    { reported(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP) } .
+
+  rl [routing-loop-handles-run-event] : { routingExtraLeft routingRunEventWaits(RUN, ABOUT) SOUP } =>
+    { routingRunEventHandled(RUN, ABOUT) SOUP } .
+endm

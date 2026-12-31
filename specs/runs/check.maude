@@ -17,6 +17,22 @@ mod RUNS-CHECK is
   vars SOUP : Soup .
 
   eq checked = "runs" .
-  eq start("floor") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one) .
-  eq said(SOUP) = floorRunsSaid(SOUP) .
+  eq start("floor") = idleRun(Run.one) idleRun(Run.two) reopenLeft(Run.one) settledReportLeft(Run.two) .
+  *** a line of one node, and a subject that a second start spells in another case
+  eq start("one node") = idleRun(Run.one) oneNodeStart(Run.one) .
+  eq start("respelled") = idleRun(Run.one) idleRun(Run.two) respelledStart(SubjectKey.one) .
+  *** a run that waits at its second station: a person starts the first by hand beside it; it is the 200th visit
+  eq start("beside") = secondOpen handBesideLeft(Run.one) .
+  eq start("ceiling") = secondOpen unattendedVisits(Run.one, 200) ceilingLeft(Run.one) .
+  *** a run that settled as success, whose exit a person starts by hand
+  eq start("exit by hand") = run(Run.one, Line.sample, settled(Outcome.success)) handAtExitLeft(Run.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded) .
+  op secondOpen : -> Soup .
+  eq secondOpen = run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.open) .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; floorRunRoutesSaid ;; floorSettledCancelSaid .
 endm

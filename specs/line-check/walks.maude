@@ -1,0 +1,164 @@
+*** The lines the check accepts and the worlds walk: each shape the check lets pass, and what the floor does with it.
+*** @spec line-check spec.md#What+the+check,When+a+visit,The+promise
+mod LINE-CHECK-WALKS is
+  including FAN-OUT-JOIN .
+
+  *** the shapes, each a line the check accepts: a cycle of two markers; a fan-out whose body has a retry edge onto
+  *** itself; one whose join has an edge back to the body; one whose body is the entry; a line with a station at
+  *** its exit; one with two edges between the same two nodes; one whose maker's failure leads to the node that
+  *** needs what the maker produces; one whose builder needs a fresh draft after a person's node; three whose
+  *** entry requires a name the floor fills; and one in which a node answers the start event of another
+  ops Line.markerCycle Line.retriedBody Line.rejoinedBody Line.bodyFirst Line.exitStation Line.twinEdges
+    Line.failedMaker Line.staleNeed Line.wantsError Line.wantsFailures Line.wantsItem Line.sharedStart :
+    -> Line [ctor] .
+  *** a second marker; the source, the body and the join of a fan-out; a maker, an agent's station that produces
+  *** the draft; a user and a builder, which need the draft, the builder a fresh one; a station named at an exit;
+  *** and the stations that require previous_error and previous_failures
+  ops Station.checkMark Station.checkSource Station.checkBody Station.checkJoin Station.checkMaker Station.checkUser
+    Station.checkBuilder Station.checkAtExit Station.checkWantsError Station.checkWantsFailures : -> Station [ctor] .
+  ops ItemName.previousError ItemName.previousFailures : -> ItemName [ctor] .
+
+  *** bookkeeping: a start of a run of a line that may still come
+  op lineStartLeft : Run Line -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars STATION : Station .
+  vars ROUND : Nat .
+  vars CALL : Visit .
+  vars STANDING : VisitState .
+  vars SOUP : Soup .
+
+  eq kindOf(Station.checkMark) = StationKind.marker .
+  eq kindOf(Station.checkSource) = StationKind.service .
+  eq kindOf(Station.checkBody) = StationKind.agent .
+  eq kindOf(Station.checkJoin) = StationKind.service .
+  eq kindOf(Station.checkMaker) = StationKind.agent .
+  eq kindOf(Station.checkUser) = StationKind.service .
+  eq kindOf(Station.checkBuilder) = StationKind.agent .
+  eq kindOf(Station.checkAtExit) = StationKind.service .
+  eq kindOf(Station.checkWantsError) = StationKind.agent .
+  eq kindOf(Station.checkWantsFailures) = StationKind.agent .
+  eq producesItem(Station.checkSource, ItemName.sections) = true .
+  eq needsItem(Station.checkBody, ItemName.item) = true .
+  eq producesItem(Station.checkMaker, ItemName.draft) = true .
+  eq needsItem(Station.checkUser, ItemName.draft) = true .
+  eq needsItem(Station.checkBuilder, ItemName.draft) = true .
+  eq needsItem(Station.checkWantsError, ItemName.previousError) = true .
+  eq needsItem(Station.checkWantsFailures, ItemName.previousFailures) = true .
+
+  *** the check accepted the line
+  op lineAccepted : Line -> Bool .
+  eq lineAccepted(Line.sample) = false .
+  eq lineAccepted(Line.review) = false .
+  eq lineAccepted(Line.fanned) = false .
+  eq lineAccepted(LINE) = true [owise] .
+
+  eq entryOf(Line.markerCycle) = Station.gate .
+  eq edgeOn(Line.markerCycle, Station.gate, VisitState.succeeded) = toNode(Station.checkMark) .
+  eq edgeOn(Line.markerCycle, Station.checkMark, VisitState.succeeded) = toNode(Station.gate) .
+  eq edgeOn(Line.markerCycle, Station.checkMark, VisitState.failed) = EdgeEnd.exit .
+
+  eq entryOf(Line.retriedBody) = Station.checkSource .
+  eq edgeOn(Line.retriedBody, Station.checkSource, VisitState.succeeded) = toNode(Station.checkBody) .
+  eq edgeOn(Line.retriedBody, Station.checkSource, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeOn(Line.retriedBody, Station.checkBody, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.retriedBody, Station.checkBody, VisitState.failed) = toNode(Station.checkBody) .
+  eq iterationMax(Line.retriedBody, Station.checkBody, VisitState.failed) = 2 .
+
+  eq entryOf(Line.rejoinedBody) = Station.checkSource .
+  eq edgeOn(Line.rejoinedBody, Station.checkSource, VisitState.succeeded) = toNode(Station.checkBody) .
+  eq edgeOn(Line.rejoinedBody, Station.checkSource, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeOn(Line.rejoinedBody, Station.checkBody, VisitState.succeeded) = toNode(Station.checkJoin) .
+  eq edgeOn(Line.rejoinedBody, Station.checkBody, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeOn(Line.rejoinedBody, Station.checkJoin, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.rejoinedBody, Station.checkJoin, VisitState.failed) = toNode(Station.checkBody) .
+  eq iterationMax(Line.rejoinedBody, Station.checkJoin, VisitState.failed) = 2 .
+
+  *** the source of this line sets a start of its own, so the check counts it as reached
+  eq entryOf(Line.bodyFirst) = Station.checkBody .
+  eq edgeOn(Line.bodyFirst, Station.checkBody, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.bodyFirst, Station.checkBody, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeOn(Line.bodyFirst, Station.checkSource, VisitState.succeeded) = toNode(Station.checkBody) .
+  eq edgeOn(Line.bodyFirst, Station.checkSource, VisitState.failed) = EdgeEnd.failNode .
+
+  eq fanoutBodyOn(Line.retriedBody, Station.checkBody) = true .
+  eq fanoutBodyOn(Line.rejoinedBody, Station.checkBody) = true .
+  eq fanoutBodyOn(Line.bodyFirst, Station.checkBody) = true .
+  eq fanoutSourceOf(LINE, Station.checkBody) = Station.checkSource .
+
+  eq entryOf(Line.exitStation) = Station.checkMaker .
+  eq edgeOn(Line.exitStation, Station.checkMaker, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.exitStation, Station.checkMaker, VisitState.failed) = EdgeEnd.failNode .
+
+  eq entryOf(Line.twinEdges) = Station.checkMaker .
+  eq edgeOn(Line.twinEdges, Station.checkMaker, VisitState.succeeded) = toNode(Station.checkJoin) .
+  eq edgeOn(Line.twinEdges, Station.checkMaker, VisitState.failed) = toNode(Station.checkJoin) .
+  eq edgeOn(Line.twinEdges, Station.checkJoin, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.twinEdges, Station.checkJoin, VisitState.failed) = EdgeEnd.failNode .
+
+  eq entryOf(Line.failedMaker) = Station.checkMaker .
+  eq edgeOn(Line.failedMaker, Station.checkMaker, VisitState.succeeded) = toNode(Station.checkUser) .
+  eq edgeOn(Line.failedMaker, Station.checkMaker, VisitState.failed) = toNode(Station.checkUser) .
+  eq edgeOn(Line.failedMaker, Station.checkUser, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.failedMaker, Station.checkUser, VisitState.failed) = EdgeEnd.failNode .
+
+  eq entryOf(Line.staleNeed) = Station.checkMaker .
+  eq edgeOn(Line.staleNeed, Station.checkMaker, VisitState.succeeded) = toNode(Station.reviewer) .
+  eq edgeOn(Line.staleNeed, Station.checkMaker, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeOn(Line.staleNeed, Station.reviewer, VisitState.succeeded) = toNode(Station.checkBuilder) .
+  eq edgeOn(Line.staleNeed, Station.reviewer, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeOn(Line.staleNeed, Station.checkBuilder, VisitState.succeeded) = EdgeEnd.exit .
+  eq edgeOn(Line.staleNeed, Station.checkBuilder, VisitState.failed) = EdgeEnd.failNode .
+
+  eq entryOf(Line.wantsError) = Station.checkWantsError .
+  eq edgeAlways(Line.wantsError, Station.checkWantsError) = EdgeEnd.exit .
+  eq entryOf(Line.wantsFailures) = Station.checkWantsFailures .
+  eq edgeAlways(Line.wantsFailures, Station.checkWantsFailures) = EdgeEnd.exit .
+  eq entryOf(Line.wantsItem) = Station.checkBody .
+  eq edgeAlways(Line.wantsItem, Station.checkBody) = EdgeEnd.exit .
+
+  eq entryOf(Line.sharedStart) = Station.checkMaker .
+  eq edgeOn(Line.sharedStart, Station.checkMaker, VisitState.succeeded) = toNode(Station.checkUser) .
+  eq edgeOn(Line.sharedStart, Station.checkMaker, VisitState.failed) = EdgeEnd.failNode .
+  eq edgeAlways(Line.sharedStart, Station.checkUser) = EdgeEnd.exit .
+  eq edgeAlways(Line.sharedStart, Station.checkJoin) = EdgeEnd.exit .
+
+  *** @stmt A3 @b8b2ee1b a station named at the exit or at the fail node never runs
+  op lineExitStation : Line -> Station .
+  eq lineExitStation(Line.exitStation) = Station.checkAtExit .
+
+  *** @stmt A6 @6a9f8e1a of two nodes that answer to one start event name the floor opens the one listed first
+  *** the node that is listed before the station and answers to its start event
+  op lineAnswersFor : Line Station -> Station .
+  eq lineAnswersFor(Line.sharedStart, Station.checkUser) = Station.checkJoin .
+  op lineStartShared : Line Station -> Bool .
+  eq lineStartShared(Line.sharedStart, Station.checkUser) = true .
+  eq lineStartShared(LINE, STATION) = false [owise] .
+  ceq arrives(RUN, toNode(STATION), SOUP) =
+    if walkWaits(RUN, SOUP) then SOUP else visitOpens(RUN, lineAnswersFor(lineOf(RUN, SOUP), STATION), SOUP) fi
+    if lineStartShared(lineOf(RUN, SOUP), STATION) .
+
+  *** @stmt O1 @81861ea1 a required need named previous_error or previous_failures is judged missing at open
+  ceq lacksNeed(RUN, STATION, SOUP) = true
+    if needsItem(STATION, ItemName.previousError) /\ not bagHas(RUN, ItemName.previousError, SOUP) .
+  ceq lacksNeed(RUN, STATION, SOUP) = true
+    if needsItem(STATION, ItemName.previousFailures) /\ not bagHas(RUN, ItemName.previousFailures, SOUP) .
+  *** the builder's fresh need is not filled once a person's visit has closed after the draft was produced
+  ceq lacksNeed(RUN, Station.checkBuilder, visit(stationRun(RUN, STATION, ROUND), STANDING) SOUP) = true
+    if kindOf(STATION) == StationKind.human /\ visitOver(STANDING) .
+
+  *** @stmt O3 @f5c5de8e a visit opened in the place of another node ends its run as error when it reports
+  op lineTookPlace : Line Station -> Bool .
+  eq lineTookPlace(Line.sharedStart, Station.checkJoin) = true .
+  eq lineTookPlace(LINE, STATION) = false [owise] .
+  ceq reported(CALL, STANDING, SOUP) = runSettles(runOf(CALL), Outcome.error, visitCloses(CALL, STANDING, SOUP))
+    if working(runOf(CALL), SOUP) /\ has(visit(CALL, VisitState.open), SOUP) /\
+       lineTookPlace(lineOf(runOf(CALL), SOUP), stationOf(CALL)) .
+
+  *** what a report of that outcome on the visit does: the source of a fan-out lists one entry with its success
+  op lineReports : Visit VisitState Soup -> Soup .
+  eq lineReports(stationRun(RUN, Station.checkSource, ROUND), VisitState.succeeded, SOUP) =
+    fanoutSourceLists(stationRun(RUN, Station.checkSource, ROUND), listOf(1, 0), SOUP) .
+  eq lineReports(CALL, STANDING, SOUP) = reported(CALL, STANDING, visit(CALL, VisitState.open) SOUP) [owise] .
+endm

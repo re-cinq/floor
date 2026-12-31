@@ -103,9 +103,16 @@ mod HEALTH-READING is
     healthReadFailed(REPLICA, keptFrom(READ)) healthNumbers(REPLICA, HealthKept.nothing) SOUP) = false .
   eq holds("health:N5", SOUP) = true [owise] .
 
+  *** @stmt N7 @3f463174 scrapes that arrive while a read is running share that one read
+  eq holds("health:N7", healthReading(REPLICA) healthReading(REPLICA) SOUP) = false .
+  eq holds("health:N7", SOUP) = true [owise] .
+
   *** @stmt N6 @f2a6347a floor_metrics_age_seconds says how many seconds old the numbers are at the scrape
+  *** @stmt N8 @95532fbe every number comes from the kept numbers, except the age and the lease
   op healthReadingSaid : Soup -> Sayings .
   eq healthReadingSaid(SOUP) = healthUnreadSaid(SOUP) ;;
+    answers("health:N8", "GET /metrics", "worked out at the scrape",
+      "floor_metrics_age_seconds and floor_loop_holds_lease, and nothing else") ;;
     answers("health:N6", "GET /metrics", "floor_metrics_age_seconds", "the seconds since the numbers were read") .
   op healthUnreadSaid : Soup -> Sayings .
   ceq healthUnreadSaid(now(TIME) healthReplica(REPLICA, HealthStanding.serving)

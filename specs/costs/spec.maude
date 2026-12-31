@@ -2,6 +2,7 @@
 *** @spec costs spec.md
 mod COSTS is
   including COSTS-COLLECTING .
+  including COSTS-SUMS .
   including COSTS-MISSING .
   including COSTS-JOURNAL .
 endm

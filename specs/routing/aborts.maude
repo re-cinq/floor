@@ -1,0 +1,43 @@
+*** Routing, what an abort does: who may claim it, what the cluster agent that claims it lets go of.
+*** @spec routing spec.md#What+an+abort
+mod ROUTING-ABORTS is
+  including ROUTING-STOPPING .
+  including FLOOR-DISPATCH .
+
+  *** bookkeeping: the abort of the visit was failed back to the queue once, because its Agent could not be deleted
+  op routingAbortFailedBack : Visit -> Fact [ctor] .
+
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  *** the abort of the visit is on the queue for a worker to claim
+  op routingAbortClaimable : Visit Soup -> Bool .
+  eq routingAbortClaimable(CALL, SOUP) =
+    not has(routingAbortAcked(CALL), SOUP) and not has(routingAbortDropped(CALL), SOUP) .
+
+  *** what the ack of an abort leaves: the abort waits no more
+  op routingAbortSettled : Visit Soup -> Soup .
+  eq routingAbortSettled(CALL, routingAbortWaits(CALL) SOUP) = routingAbortAcked(CALL) SOUP .
+  eq routingAbortSettled(CALL, SOUP) = routingAbortAcked(CALL) SOUP [owise] .
+
+  *** @stmt L2 @26cc3a7b a cluster agent that claims an abort deletes the Agent and keys, a missing one is no error
+  op routingLetsGo : Visit Soup -> Soup .
+  eq routingLetsGo(CALL, agentResource(CALL) SOUP) = SOUP .
+  eq routingLetsGo(CALL, SOUP) = SOUP [owise] .
+  eq scenario("routing:L2") =
+    routingLetsGo(stationRun(Run.one, Station.first, 1), agentResource(stationRun(Run.one, Station.first, 1))) == none
+    and routingLetsGo(stationRun(Run.one, Station.first, 1), none) == none .
+
+  *** @stmt L3 @5a35767b once the abort of a visit is acked, no Agent of that visit is left running
+  eq holds("routing:L3", routingAbortAcked(CALL) agentResource(CALL) SOUP) = false .
+  eq holds("routing:L3", SOUP) = true [owise] .
+
+  eq say(routingAbortFailedBack(CALL)) =
+    "The abort of " + visitCalled(CALL) + " is failed back to the queue, to be tried again." .
+  eq act('routing-holder-claims-abort) =
+    "The cluster agent that holds the visit's Agent claims the abort and deletes it." .
+  eq act('routing-other-worker-claims-abort) =
+    "Another worker that offers the same tags claims the abort, holds nothing for the visit and acks it." .
+  eq act('routing-abort-fails-back) = "The Agent of an aborted visit cannot be deleted." .
+  eq claim("routing:L3") = "no Agent is left for a visit whose abort a worker acked." .
+endm

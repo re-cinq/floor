@@ -31,5 +31,6 @@ mod HEALTH-READING-WORDS is
   eq claim("health:N2") = "a scrape of a replica that keeps numbers gets numbers." .
   eq claim("health:N3") = "a scrape that waits for a read gets what that read read, or its error." .
   eq claim("health:N4") = "a scrape gets 503 when no numbers are kept and no read is due." .
+  eq claim("health:N7") = "a replica runs one read of its numbers at a time." .
   eq claim("health:N5") = "numbers that are kept stay when a read fails." .
 endm

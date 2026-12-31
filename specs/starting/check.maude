@@ -10,11 +10,13 @@ load ../runs/starting.maude
 load ../runs/reopening.maude
 load ../runs/spec.maude
 load spec.maude
+load spec.statements.maude
 load spec.rules.maude
 load spec.words.maude
 
 mod STARTING-CHECK is
   including STARTING-WORDS .
+  including STARTING-STATEMENTS .
   including STARTING-RULES .
   including STORY .
 
@@ -27,7 +29,11 @@ mod STARTING-CHECK is
     startAsked(StartDoor.event, StartAsk.gitArgumentNoRepo) startAsked(StartDoor.api, argsOff(1, 1))
     startAsked(StartDoor.event, argsOff(1, 0)) startAsked(StartDoor.api, StartAsk.strangeHash)
     startAsked(StartDoor.api, atEntry(StartEntry.exit)) startAsked(StartDoor.api, atEntry(StartEntry.failNode))
-    startAsked(StartDoor.api, atEntry(StartEntry.unknown)) .
+    startAsked(StartDoor.api, atEntry(StartEntry.unknown)) startAsked(StartDoor.event, StartAsk.templateUndeclared) .
+  eq start("repos") = idleRun(Run.one) startAsked(StartDoor.event, StartAsk.payloadRepo)
+    startAsked(StartDoor.api, StartAsk.repoRespelled) .
+  eq start("own events") = idleRun(Run.one) idleRun(Run.two) startAsked(StartDoor.api, StartAsk.plain)
+    startsOnCostMissing(Line.sample) .
   eq start("entries") = idleRun(Run.one) reopenLeft(Run.one) startAsked(StartDoor.api, atEntry(StartEntry.second))
     startAsked(StartDoor.api, atEntry(StartEntry.ownEntry)) startAsked(StartDoor.api, StartAsk.pinned)
     startAsked(StartDoor.event, StartAsk.extraItem) startAsked(StartDoor.event, StartAsk.gitArgument) .

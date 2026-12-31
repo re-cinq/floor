@@ -14,5 +14,5 @@ mod EVENTS is
   *** everything this spec says a route answers
   op eventsSaid : Soup -> Sayings .
   eq eventsSaid(SOUP) = eventsPostSaid ;; eventsPayloadSaid ;; eventsInternalSaid ;; eventsFeedSaid ;;
-    eventsReportSaid ;; eventsDeadSaid .
+    eventsReportSaid ;; eventsDeadSaid ;; eventsReadSaid .
 endm

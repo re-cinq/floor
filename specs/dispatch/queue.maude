@@ -6,6 +6,8 @@ mod DISPATCH-QUEUE is
 
   *** two cluster agents that offer the tags of the agent station, and the service of the second station
   ops DispatchWorker.clusterAgent DispatchWorker.otherClusterAgent DispatchWorker.service : -> DispatchWorker [ctor] .
+  *** a second replica of that service, and the local agents, which offer the tags of the agent station too
+  ops DispatchWorker.otherService DispatchWorker.localAgents : -> DispatchWorker [ctor] .
   *** a finer way a dispatch stands: on the queue again after that many failed attempts
   op queuedAfter : Nat -> DispatchStanding [ctor] .
 
@@ -22,19 +24,42 @@ mod DISPATCH-QUEUE is
   eq dispatchWaits(queuedAfter(COUNT)) = true .
   eq dispatchWaits(HELD) = false [owise] .
 
-  *** the floor answers the visit's brief: the visit is open and its run has not ended
+  *** the floor cannot grant the brief of the visit for a reason of its own, which the spec of the brief says when
+  op briefWithheld : Visit Soup -> Bool .
+  eq briefWithheld(VISIT, SOUP) = false [owise] .
+  *** the floor answers the visit's brief: the visit is open, its run has not ended and nothing withholds the brief
   op briefAnswered : Visit Soup -> Bool .
-  eq briefAnswered(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) .
+  eq briefAnswered(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) and
+    not briefWithheld(VISIT, SOUP) .
+
+  *** a worker of the service: the service or its second replica
+  op servesStation : DispatchWorker -> Bool .
+  eq servesStation(DispatchWorker.service) = true .
+  eq servesStation(DispatchWorker.otherService) = true .
+  eq servesStation(WORKER) = false [owise] .
 
   *** @stmt Q1 @f4a198d4 an agent visit's dispatch carries kind:agent and its agent's tags, a service's its station
-  *** the dispatch itself is the one routing:E1 enqueues; a cluster agent offers every tag of an
-  *** agent visit's dispatch, and the service offers the tag of its station
+  *** the dispatch itself is the one routing:E1 enqueues; a cluster agent and the local agents offer every tag of
+  *** an agent visit's dispatch, and the service offers the tag of its station
   op offersTagsOf : DispatchWorker Station -> Bool .
-  eq offersTagsOf(DispatchWorker.service, STATION) = kindOf(STATION) == StationKind.service .
-  eq offersTagsOf(WORKER, STATION) = kindOf(STATION) == StationKind.agent [owise] .
+  eq offersTagsOf(WORKER, STATION) = if servesStation(WORKER) then kindOf(STATION) == StationKind.service
+    else kindOf(STATION) == StationKind.agent fi .
+
+  *** @stmt Q2 @711a5216 an event with no tag is given to any claim, and a claim with no tag only events with none
+  *** @stmt Q3 @199f31ff a claim reaches only dispatches, aborts and agent_definition.changed events
+  *** @stmt Q4 @ecff4cd8 a claim is given the oldest due events first, up to its limit
+  op dispatchQueueSaid : -> Sayings .
+  eq dispatchQueueSaid =
+    answers("dispatch:Q2", "POST /events/claim", "an event that carries no tag", "given to any claim") ;;
+    answers("dispatch:Q2", "POST /events/claim", "a claim that offers no tag", "given only events with no tag") ;;
+    answers("dispatch:Q3", "POST /events/claim", "event names it reaches",
+      "station_run.dispatch, station_run.abort and agent_definition.changed") ;;
+    answers("dispatch:Q4", "POST /events/claim", "order", "the oldest due events first, up to the limit") .
 
   eq workerCalled(DispatchWorker.clusterAgent) = "the cluster agent" .
   eq workerCalled(DispatchWorker.otherClusterAgent) = "the other cluster agent" .
   eq workerCalled(DispatchWorker.service) = "the service" .
+  eq workerCalled(DispatchWorker.otherService) = "the second replica of the service" .
+  eq workerCalled(DispatchWorker.localAgents) = "the local agents" .
   eq described(queuedAfter(COUNT)) = "is on the queue again after " + string(COUNT, 10) + " failed attempts" .
 endm

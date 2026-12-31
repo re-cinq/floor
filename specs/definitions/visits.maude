@@ -73,10 +73,10 @@ mod DEFINITIONS-VISITS is
       run(Run.two, Line.sample, RunState.open) definitionLatest(AgentDefinition.writer, 1)
       definitionVariant(AgentDefinition.writer, FloorRepo.shop))) .
 
-  *** @stmt T1 @53004482 an agent definition can hold a variant for one repository, set by a put of the definition
+  *** @stmt T1 @4070eb63 a variant is part of the body, so a put of the definition sets it and makes a new version
   crl [definitions-variant-is-put] :
     { variantPutAsked(DEFINITION, REPO) definitionLatest(DEFINITION, LATEST) SOUP } =>
-    { definitionVariant(DEFINITION, REPO) definitionLatest(DEFINITION, LATEST) SOUP }
+    { definitionVariant(DEFINITION, REPO) definitionLatest(DEFINITION, s LATEST) SOUP }
     if not has(definitionVariant(DEFINITION, REPO), SOUP) .
 
   *** @stmt T2 @067f7d61 a run with a repository that has a variant runs the variant laid over the definition's settings
@@ -99,9 +99,27 @@ mod DEFINITIONS-VISITS is
     if repoOfRun(runOf(CALL), SOUP) == FloorRepo.none /\ SETTINGS =/= DefinitionSettings.own .
   eq holds("definitions:T3", SOUP) = true [owise] .
 
-  *** @stmt T4 @f3ef3d87 putting a new version of an agent definition keeps the variants the floor holds for it
-  eq promise("definitions:T4") = [] (there(definitionVariant(AgentDefinition.writer, FloorRepo.shop)) ->
-    [] there(definitionVariant(AgentDefinition.writer, FloorRepo.shop))) .
+  op withoutVariants : AgentDefinition Soup -> Soup .
+  eq withoutVariants(DEFINITION, definitionVariant(DEFINITION, REPO) SOUP) = withoutVariants(DEFINITION, SOUP) .
+  eq withoutVariants(DEFINITION, SOUP) = SOUP [owise] .
+
+  *** @stmt T4 @57e834e6 a put whose body holds no variants makes a latest version with none, and applying keeps them
+  eq definitionPutTakes(DEFINITION, DefinitionPut.noVariants, definitionLatest(DEFINITION, LATEST) SOUP) =
+    definitionLatest(DEFINITION, s LATEST) withoutVariants(DEFINITION, SOUP) .
+  rl [definitions-body-without-variants-is-put] :
+    { definitionPutAsked(DEFINITION, DefinitionPut.noVariants) definitionLatest(DEFINITION, LATEST) SOUP } =>
+    { definitionPutTakes(DEFINITION, DefinitionPut.noVariants, definitionLatest(DEFINITION, LATEST) SOUP) } .
+  eq scenario("definitions:T4") =
+    definitionPutTakes(AgentDefinition.writer, DefinitionPut.noVariants, definitionLatest(AgentDefinition.writer, 1)
+      definitionVariant(AgentDefinition.writer, FloorRepo.shop)) == definitionLatest(AgentDefinition.writer, 2) and
+    definitionPutTakes(AgentDefinition.writer, DefinitionPut.newContent, definitionLatest(AgentDefinition.writer, 1)
+      definitionVariant(AgentDefinition.writer, FloorRepo.shop)) ==
+    definitionLatest(AgentDefinition.writer, 2) definitionVariant(AgentDefinition.writer, FloorRepo.shop) .
+
+  *** @stmt T5 @52d1443b a variant is found for a repository whatever case the definition spells the repository in
+  op definitionsVariantsSaid : -> Sayings .
+  eq definitionsVariantsSaid = says("definitions:T5", "variant of an agent definition", "found for a repository",
+    "whatever case the definition spells the repository in") .
 
   *** @skip @a3488bd1 dispatch:Q1 and dispatch:C1 state the tags of a dispatch and who claims it; this adds no behaviour
 endm

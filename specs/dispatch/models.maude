@@ -2,7 +2,14 @@
 *** @spec dispatch spec.md#The+model
 mod DISPATCH-MODELS is
   including DISPATCH-WORKERS .
+  including FLOOR-DISTRIBUTION .
 
+  *** what a cluster's catalog holds for the vendor of a model: no entry, an entry that failed to read, an entry
+  *** that lists the model under exactly its id, or an entry that read and does not list it
+  sort EntryRead .
+  ops EntryRead.none EntryRead.failed EntryRead.lists EntryRead.omits : -> EntryRead [ctor] .
+
+  vars FOUNDRY OTHER READ : EntryRead .
   vars VISIT : Visit .
   vars CLUSTER : Cluster .
   vars MODEL : AgentModel .
@@ -47,6 +54,33 @@ mod DISPATCH-MODELS is
       catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.listed)) and
     modelRefused(catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)
       catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.notListed)) .
+
+  *** @stmt M4 @466f9ae4 a paused cluster that is live counts in the judgement like any other
+  eq scenario("dispatch:M4") = modelRefused(clusterPaused(Cluster.internal)
+    catalogAnswer(Cluster.internal, AgentModel.named, CatalogAnswer.notListed)) .
+
+  *** @stmt M6 @6788d83a a cluster answers no only for an entry that read and omits the model, and else cannot verify
+  op entryAnswer : EntryRead -> CatalogAnswer .
+  eq entryAnswer(EntryRead.lists) = CatalogAnswer.listed .
+  eq entryAnswer(EntryRead.omits) = CatalogAnswer.notListed .
+  eq entryAnswer(READ) = CatalogAnswer.unverified [owise] .
+  eq scenario("dispatch:M6") = entryAnswer(EntryRead.omits) == CatalogAnswer.notListed and
+    entryAnswer(EntryRead.none) == CatalogAnswer.unverified and
+    entryAnswer(EntryRead.failed) == CatalogAnswer.unverified .
+
+  *** @stmt M7 @fa0ce77e where a catalog has foundry entries for a vendor, those entries alone decide
+  *** what a catalog answers from its foundry entries for the vendor and from the vendor's other entries
+  op catalogSays : EntryRead EntryRead -> CatalogAnswer .
+  eq catalogSays(EntryRead.none, OTHER) = entryAnswer(OTHER) .
+  eq catalogSays(FOUNDRY, OTHER) = entryAnswer(FOUNDRY) [owise] .
+  eq scenario("dispatch:M7") = catalogSays(EntryRead.omits, EntryRead.lists) == CatalogAnswer.notListed and
+    catalogSays(EntryRead.none, EntryRead.lists) == CatalogAnswer.listed .
+
+  *** @stmt M5 @2c97142e the vendor is read from the model's name, and a model of no known vendor is never refused
+  *** no catalog is asked about a model of no known vendor, which is the world with no catalog answer
+  eq scenario("dispatch:M5") = not modelRefused(none) .
+
+  *** @skip @511a4c4a the model carries no error text
 
   eq claim("dispatch:M2") = "an open agent visit whose model is not refused has its dispatch." .
   eq claim("dispatch:M1") = "no agent visit stands open, and no Agent exists, when no cluster can run the model." .

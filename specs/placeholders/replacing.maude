@@ -12,6 +12,9 @@ mod PLACEHOLDERS-REPLACING is
   *** does not list; the two names the floor keeps for the credential helper of a clone
   ops PromptName.valueAndPath PromptName.stationNamePath PromptName.bagNamePath PromptName.listedArgument
     PromptName.unlistedArgument PromptName.gitCredential PromptName.gitCredentialUrl : -> PromptName [ctor] .
+  *** run_id where the station has a value need of that name; the path of a need whose path leads out of
+  *** /workspace; and the path of a file need that declares no path
+  ops PromptName.runIdNeed PromptName.outsidePath PromptName.unpathedNeedPath : -> PromptName [ctor] .
 
   *** the text of a value need, a full path under /workspace, the error of the last failed visit, the entry a
   *** branch runs for, and what the credential helper of a clone is given
@@ -95,6 +98,29 @@ mod PLACEHOLDERS-REPLACING is
     promptHolds(PromptName.gitCredential, stationRun(Run.one, Station.first, 1), none)
       == PromptText.credentialHelper and
     promptHolds(PromptName.gitCredentialUrl, stationRun(Run.one, Station.second, 1), none) == PromptText.asWritten .
+
+  *** @stmt P12 @56a2020e run_id, line_id and node_id give way to a value need of the same name
+  eq promptHolds(PromptName.runIdNeed, CALL, SOUP) = PromptText.needText .
+
+  *** @stmt P13 @94d6c1a5 no path is given for one that leads out of /workspace, and a need with no path is at its name
+  eq promptHolds(PromptName.unpathedNeedPath, CALL, SOUP) = PromptText.workspacePath .
+  eq scenario("placeholders:P13") =
+    promptHolds(PromptName.outsidePath, stationRun(Run.one, Station.first, 1), none) == PromptText.asWritten and
+    promptHolds(PromptName.unpathedNeedPath, stationRun(Run.one, Station.first, 1), none)
+      == PromptText.workspacePath .
+
+  *** @stmt P14 @01e6d7a2 previous_failures leaves out a failed visit with no error before it takes the newest three
+  op placeholdersFailuresSaid : -> Sayings .
+  eq placeholdersFailuresSaid = says("placeholders:P14", "failed visit that recorded no error", "in previous_failures",
+    "left out before the newest three are taken") .
+
+  *** @stmt P15 @aff432aa the failures are those of every failed visit of the node in the run, for an agent's visit only
+  eq scenario("placeholders:P15") =
+    failuresAt(Run.one, Station.first, visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
+      visit(stationRun(Run.one, Station.first, 2), VisitState.failed)
+      openedByHand(stationRun(Run.one, Station.first, 3)) visit(stationRun(Run.one, Station.first, 3), VisitState.open))
+      == 2 and
+    not holds("placeholders:F1", promptFilled(stationRun(Run.one, Station.second, 1), 1)) .
 
   eq claim("placeholders:P5") = "a prompt that tells of an earlier failure belongs to a node with a failed visit." .
 endm

@@ -1,0 +1,61 @@
+*** Aborts: what a cluster agent and a service do with the abort of a visit, and which worker it reaches.
+*** @spec dispatch spec.md#Aborts
+mod DISPATCH-ABORTS is
+  including DISPATCH-WORKERS .
+
+  *** bookkeeping: the cluster agent that made the Agent of a visit, an abort that a worker acked, and an abort
+  *** that was failed back once
+  op agentMadeBy : Visit DispatchWorker -> Fact [ctor] .
+  op abortAcked : Visit -> Fact [ctor] .
+  op abortFailedBack : Visit -> Fact [ctor] .
+
+  vars VISIT : Visit .
+  vars WORKER : DispatchWorker .
+  vars SOUP : Soup .
+
+  eq agentLaunched(VISIT, WORKER, SOUP) = agentResource(VISIT) agentMadeBy(VISIT, WORKER) SOUP .
+
+  *** the cluster of the worker without the Agent of the visit: an Agent it never made is not there to delete
+  op agentDeleted : Visit DispatchWorker Soup -> Soup .
+  eq agentDeleted(VISIT, WORKER, agentResource(VISIT) agentMadeBy(VISIT, WORKER) SOUP) = SOUP .
+  eq agentDeleted(VISIT, WORKER, SOUP) = SOUP [owise] .
+
+  *** the abort waits for a worker: it carries the tags of the visit's dispatch and nobody has acked it
+  op abortWaits : Visit StationKind Soup -> Bool .
+  eq abortWaits(VISIT, KIND:StationKind, SOUP) =
+    kindOf(stationOf(VISIT)) == KIND:StationKind and not has(abortAcked(VISIT), SOUP) .
+
+  *** the abort carries the tags of the dispatch and no more, so any cluster agent that offers them is given it;
+  *** only the abort of a visit that has an Agent somewhere is walked, since the others leave nothing behind
+  *** @stmt A1 @b530c82f a cluster agent that claims an abort deletes the visit's Agent, and a missing Agent is no error
+  crl [abort-cluster-agent-lets-go] : { visitAbort(VISIT) dispatchWorker(WORKER) SOUP } =>
+    { visitAbort(VISIT) dispatchWorker(WORKER) abortAcked(VISIT) agentDeleted(VISIT, WORKER, SOUP) }
+    if launchesInCluster(WORKER) /\ abortWaits(VISIT, StationKind.agent, SOUP) /\ has(agentResource(VISIT), SOUP) .
+
+  *** @stmt A2 @d479e58d an abort whose Agent cannot be deleted is failed back to the queue and tried again
+  crl [abort-is-failed-back] :
+    { visitAbort(VISIT) dispatchWorker(WORKER) agentResource(VISIT) agentMadeBy(VISIT, WORKER) SOUP } =>
+    { visitAbort(VISIT) dispatchWorker(WORKER) agentResource(VISIT) agentMadeBy(VISIT, WORKER)
+      abortFailedBack(VISIT) SOUP }
+    if abortWaits(VISIT, StationKind.agent, SOUP) /\ not has(abortFailedBack(VISIT), SOUP) .
+
+  *** @stmt A3 @5f8ea963 a service that claims an abort acks it and does nothing
+  crl [abort-service-acks] : { visitAbort(VISIT) dispatchWorker(WORKER) SOUP } =>
+    { visitAbort(VISIT) dispatchWorker(WORKER) abortAcked(VISIT) SOUP }
+    if servesStation(WORKER) /\ abortWaits(VISIT, StationKind.service, SOUP) .
+
+  *** @stmt A4 @b106ae04 the abort reaches the worker that claimed the dispatch, so no Agent outlives an acked abort
+  eq holds("dispatch:A4", abortAcked(VISIT) agentResource(VISIT) SOUP) = false .
+  eq holds("dispatch:A4", SOUP) = true [owise] .
+
+  eq say(agentMadeBy(VISIT, WORKER)) =
+    "The Agent of " + visitCalled(VISIT) + " runs in the cluster of " + workerCalled(WORKER) + "." .
+  eq say(abortAcked(VISIT)) = "The abort of " + visitCalled(VISIT) + " is acked." .
+  eq say(abortFailedBack(VISIT)) = "The abort of " + visitCalled(VISIT) + " was failed back to the queue." .
+  eq act('abort-cluster-agent-lets-go) = "A cluster agent that offers the tags claims the abort, deletes the " +
+    "Agent of the visit if its cluster has one, and acks the abort." .
+  eq act('abort-is-failed-back) =
+    "The cluster agent claims the abort, cannot delete the Agent and fails the abort back." .
+  eq act('abort-service-acks) = "The service claims the abort and acks it." .
+  eq claim("dispatch:A4") = "once the abort of a visit is acked, no Agent of the visit is left running." .
+endm

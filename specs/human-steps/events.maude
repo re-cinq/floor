@@ -22,7 +22,8 @@ mod HUMAN-STEPS-EVENTS is
   vars SOUP : Soup .
 
   *** the entries of the reports of each human node of the planning line: one event name each, with a `when` for
-  *** approved and a `when` for rejected
+  *** approved and then a `when` for rejected
+  *** @stmt R5 @fe57e899 of several entries one event satisfies, the entry listed first gives the outcome
   op humanReports : Line Station HumanEvent HumanDecision -> HumanAnswer .
   eq humanReports(Line.planning, Station.reviewer, HumanEvent.productDecided, HumanDecision.approved) =
     humanOutcome(VisitState.succeeded) .
@@ -33,6 +34,16 @@ mod HUMAN-STEPS-EVENTS is
   eq humanReports(Line.planning, Station.signoff, HumanEvent.commsDecided, HumanDecision.rejected) =
     humanOutcome(VisitState.failed) .
   eq humanReports(LINE, STATION, EVENT, DECISION) = HumanAnswer.none [owise] .
+
+  *** @stmt R4 @8fcccda9 a when compares a field as text, and a field the payload lacks does not match
+  eq humanReports(LINE, STATION, EVENT, HumanDecision.approvedAsText) =
+    humanReports(LINE, STATION, EVENT, HumanDecision.approved) .
+  eq humanReports(LINE, STATION, EVENT, HumanDecision.fieldMissing) = HumanAnswer.none .
+  eq scenario("human-steps:R4") =
+    humanReports(Line.planning, Station.signoff, HumanEvent.commsDecided, HumanDecision.approvedAsText) ==
+      humanOutcome(VisitState.succeeded) and
+    humanReports(Line.planning, Station.signoff, HumanEvent.commsDecided, HumanDecision.fieldMissing) ==
+      HumanAnswer.none .
 
   *** some entry of the node's reports has the event's name as its `on`
   op humanListens : Line Station HumanEvent -> Bool .

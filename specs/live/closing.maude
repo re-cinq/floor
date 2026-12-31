@@ -5,53 +5,56 @@ mod LIVE-CLOSING is
 
   sort LiveMishap .
 
-  *** what may still go wrong on the floor: it stops, or it cannot read a run
-  ops LiveMishap.floorStops LiveMishap.readFails : -> LiveMishap [ctor] .
+  *** what may still go wrong on the floor: it stops, it cannot read a run, or it cannot start listening
+  ops LiveMishap.floorStops LiveMishap.readFails LiveMishap.listenFails : -> LiveMishap [ctor] .
   *** bookkeeping: a mishap that may still happen, once
   op liveMishapLeft : LiveMishap -> Fact [ctor] .
-  *** bookkeeping: a viewer that reads slower than its run writes, and one that will not answer the next ping
-  ops liveSlow liveSilent : Viewer -> Fact [ctor] .
+  *** bookkeeping: a viewer that reads slower than its run writes, one that will not answer the next ping, and
+  *** one the floor dropped though the database answered again
+  ops liveSlow liveSilent liveUnheard : Viewer -> Fact [ctor] .
+  *** bookkeeping: the sweeper may still fail a visit that a cancel left open
+  op liveLateReportLeft : -> Fact [ctor] .
 
   vars VIEWER : Viewer .
   vars STANDING : LiveStanding .
-  vars MISHAP : LiveMishap .
   vars RUN : Run .
+  vars LINE : Line .
+  vars CALL : Visit .
   vars CURSOR NUMBER EARLIER CODE : Nat .
   vars SOUP : Soup .
 
-  *** the viewer was sent the settling of its run as the last entry the journal holds
-  op liveAtSettling : Run Nat Soup -> Bool .
-  eq liveAtSettling(RUN, CURSOR, SOUP) =
-    has(liveTurn(RUN, CURSOR, LiveTurn.settled), SOUP) and CURSOR == liveJournalEnd(RUN, SOUP) .
+  eq liveUnheard(VIEWER) liveUnheard(VIEWER) = liveUnheard(VIEWER) .
+
+  *** the journal of the run holds a settling under a number up to that one
+  op liveSettledBy : Run Nat Soup -> Bool .
+  ceq liveSettledBy(RUN, NUMBER, journalled(RUN, EARLIER, JournalEntry.runSettled) SOUP) = true if EARLIER <= NUMBER .
+  eq liveSettledBy(RUN, NUMBER, SOUP) = false [owise] .
+  *** the run has settled, and the viewer was sent every entry of its journal
+  op liveAtEnd : Run Nat Soup -> Bool .
+  eq liveAtEnd(RUN, CURSOR, SOUP) = not working(RUN, SOUP) and CURSOR >= journalLength(RUN, SOUP) .
 
   *** @stmt C1 @417094eb run_settled is the last frame of a run that settles while watched, then comes 1000
   crl [live-watched-run-settles-and-closes] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP } =>
     { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP }
-    if liveAtSettling(RUN, CURSOR, SOUP) .
+    if liveToldSettling(VIEWER, RUN, CURSOR, SOUP) .
   ceq holds("live:C1", liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP) = false
-    if not has(liveTurn(RUN, CURSOR, LiveTurn.settled), SOUP) /\ not has(liveBeforeJournal(RUN), SOUP) .
+    if not liveSettledBy(RUN, CURSOR, SOUP) /\ not has(runBeforeJournal(RUN), SOUP) .
   eq holds("live:C1", SOUP) = true [owise] .
 
-  *** @stmt C2 @6c455038 a run that settled before it was watched is replayed up to its settling and closed with 1000
-  crl [live-replay-ends-at-settling] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } =>
-    { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP }
-    if liveAtSettling(RUN, CURSOR, SOUP) .
-
-  *** @stmt C3 @05b98d2c a run_reopened frame follows the run_settled frame of a run a start by hand reopened
-  op liveSettledBefore : Run Nat Soup -> Bool .
-  ceq liveSettledBefore(RUN, NUMBER, liveTurn(RUN, EARLIER, LiveTurn.settled) SOUP) = true if EARLIER < NUMBER .
-  eq liveSettledBefore(RUN, NUMBER, SOUP) = false [owise] .
-  ceq holds("live:C3", liveTurn(RUN, NUMBER, LiveTurn.reopened) SOUP) = false
-    if not liveSettledBefore(RUN, NUMBER, SOUP) .
-  eq holds("live:C3", SOUP) = true [owise] .
-
+  *** @stmt C2 @e3c29670 a run that settled before it was watched is replayed to the end of its journal, then closed
   *** @stmt C4 @5483f5cb a run that settled before the floor kept a journal replays nothing and closes with 1000
-  crl [live-run-before-journal-closes] : { liveBeforeJournal(RUN) liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP } =>
-    { liveBeforeJournal(RUN) liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP }
-    if liveOpen(STANDING) .
-  eq holds("live:C4", liveBeforeJournal(RUN) liveSocket(VIEWER, RUN, CURSOR, STANDING) liveGot(VIEWER, NUMBER) SOUP) =
+  crl [live-finished-run-closes-after-caught-up] :
+    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP } =>
+    { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP }
+    if liveAtEnd(RUN, CURSOR, SOUP) /\ not liveToldSettling(VIEWER, RUN, CURSOR, SOUP) .
+  eq holds("live:C4", runBeforeJournal(RUN) liveSocket(VIEWER, RUN, CURSOR, STANDING) liveGot(VIEWER, NUMBER) SOUP) =
     false .
   eq holds("live:C4", SOUP) = true [owise] .
+
+  *** @stmt C3 @05b98d2c a run_reopened frame follows the run_settled frame of a run a start by hand reopened
+  ceq holds("live:C3", journalled(RUN, NUMBER, JournalEntry.runReopened) SOUP) = false
+    if not liveSettledBy(RUN, NUMBER, SOUP) .
+  eq holds("live:C3", SOUP) = true [owise] .
 
   *** every connection the floor still sends on is closed with the code
   op liveAllClosed : Nat Soup -> Soup .
@@ -73,7 +76,7 @@ mod LIVE-CLOSING is
   *** @stmt C6 @30e5c769 a viewer that reads slower than its run writes is dropped with no close code once 4 MB wait
   crl [live-slow-viewer-is-dropped] : { liveSlow(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP }
     => { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP }
-    if CURSOR < liveJournalEnd(RUN, SOUP) .
+    if CURSOR < journalLength(RUN, SOUP) .
 
   *** the model has no seconds: the ping is the one the viewer leaves unanswered
   *** @stmt C7 @357b835f the floor pings every 25 seconds and drops a viewer that did not answer the ping before
@@ -81,17 +84,37 @@ mod LIVE-CLOSING is
     { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP }
     if liveOpen(STANDING) .
 
-  eq say(liveMishapLeft(MISHAP)) = "" .
-  eq say(liveSlow(VIEWER)) = "" .
-  eq say(liveSilent(VIEWER)) = "" .
-  eq act('live-watched-run-settles-and-closes) = "The run settled while it was watched, and the floor closes." .
-  eq act('live-replay-ends-at-settling) = "The replay ends at the settling of the run, and the floor closes." .
-  eq act('live-run-before-journal-closes) = "The run is from before the journal, and the floor closes." .
-  eq act('live-floor-stops) = "The floor is stopping and closes its viewers." .
-  eq act('live-run-cannot-be-read) = "The floor could not read the run of a viewer." .
-  eq act('live-slow-viewer-is-dropped) = "A viewer reads slower than its run writes, and the floor cuts it." .
-  eq act('live-silent-viewer-is-dropped) = "A viewer did not answer the ping before, and the floor cuts it." .
-  eq claim("live:C1") = "a viewer closed with 1000 was sent the settling of its run as its last frame." .
-  eq claim("live:C3") = "the reopening of a run follows a settling of it." .
-  eq claim("live:C4") = "a viewer of a run from before the journal is sent no entry." .
+  *** @stmt C8 @152f95ae a viewer whose replay ends at a run_settled entry is closed with 1000 and told no caught_up
+  crl [live-replay-ends-at-settling] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } =>
+    { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP }
+    if liveToldSettling(VIEWER, RUN, CURSOR, SOUP) .
+
+  *** what the sweeper does is the sweep spec's to say: here its report closes the visit of a cancelled run
+  *** @stmt C9 @f3fba6e8 a visit_reported entry may follow run_settled, and a later viewer is sent it, then closed
+  crl [live-sweeper-reports-visit-left-open] :
+    { liveLateReportLeft run(RUN, LINE, settled(Outcome.cancelled)) visit(CALL, VisitState.open) SOUP } =>
+    { visitCloses(CALL, VisitState.failed, run(RUN, LINE, settled(Outcome.cancelled))
+        visit(CALL, VisitState.open) SOUP) }
+    if runOf(CALL) == RUN .
+
+  *** @stmt C10 @cd5bf17e a viewer closed at the settling of its run learns of a reopening only by connecting again
+  crl [live-closed-viewer-connects-again] : { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP } =>
+    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) liveAgain(VIEWER, SOUP) }
+    if working(RUN, SOUP) /\ CURSOR < journalLength(RUN, SOUP) /\
+       liveCounted(liveVia(VIEWER), RUN, SOUP) < liveViewerLimit .
+  ceq holds("live:C10", liveSocket(VIEWER, RUN, CURSOR, closedWith(1000))
+      journalled(RUN, NUMBER, JournalEntry.runReopened) liveGot(VIEWER, NUMBER) SOUP) = false
+    if NUMBER == CURSOR .
+  eq holds("live:C10", SOUP) = true [owise] .
+
+  *** the listener keeps the promise of its first try, so a try that failed fails every viewer after it
+  *** @stmt C11 @8963e68c a viewer whose feed cannot listen is dropped, and the next is served once the floor listens
+  rl [live-feed-cannot-listen] :
+    { liveMishapLeft(LiveMishap.listenFails) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
+    { liveListenStuck liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP } .
+  rl [live-stuck-listener-drops-viewer] :
+    { liveListenStuck liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
+    { liveListenStuck liveUnheard(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP } .
+  eq holds("live:C11", liveUnheard(VIEWER) SOUP) = false .
+  eq holds("live:C11", SOUP) = true [owise] .
 endm

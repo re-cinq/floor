@@ -1,19 +1,23 @@
 *** The known limits of the queue: what a lost ack lets happen a second time.
 *** @spec events spec.md#Known
 mod EVENTS-LIMITS is
-  including EVENTS-POSTING .
+  including EVENTS-LOOP .
 
   *** bookkeeping: an event that starts a line with no subject waits for the loop, such an event started that run,
-  *** and the ack of the event was lost after the start
+  *** and the event will be delivered again after the start
   op subjectlessStartWaits : -> Fact [ctor] .
   op startedBySubjectless : Run -> Fact [ctor] .
   op subjectlessAckLost : -> Fact [ctor] .
+  *** an event answered a waiting visit and is dead, because a line that declares it refused to start
+  op answeredAndDead : QueuedEvent -> Fact [ctor] .
   *** bookkeeping: the ack of a start by hand may still be lost, and the ack of the start by hand that reopened
   *** the run was lost
   op handAckLossLeft : -> Fact [ctor] .
   op handAckLost : Run -> Fact [ctor] .
 
   vars RUN : Run .
+  vars KEY : QueuedEvent .
+  vars COUNT : Nat .
   vars LINE : Line .
   vars OUTCOME : Outcome .
   vars SOUP : Soup .
@@ -37,9 +41,23 @@ mod EVENTS-LIMITS is
   rl [events-unacked-hand-start-comes-again] : { handAckLost(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } =>
     { reopenLeft(RUN) run(RUN, LINE, settled(OUTCOME)) SOUP } .
 
+  *** @stmt K3 @8fb2dcb9 an event that starts several lines and fails on one for no refusal is tried again whole
+  rl [events-start-of-several-lines-fails-on-one] : { subjectlessStartWaits idleRun(RUN) SOUP } =>
+    { subjectlessAckLost subjectlessBegins(RUN, SOUP) } .
+
+  *** @stmt K4 @0d21a458 an event that answered a visit and cannot start a line that declares it is dead
+  crl [events-answering-event-dies] : { queuedEvent(KEY, eventClaimed(COUNT)) SOUP } =>
+    { queuedEvent(KEY, EventStanding.dead) storeRefused(KEY) answeredAndDead(KEY) SOUP }
+    if KEY == QueuedEvent.outside .
+
+  eq say(answeredAndDead(KEY)) = "The event answered a waiting visit before it died, and the answer stays written." .
+  eq act('events-start-of-several-lines-fails-on-one) =
+    "An event starts a line with no subject, and another line it starts fails for a reason that is no refusal." .
+  eq act('events-answering-event-dies) =
+    "An event answers a waiting visit, and a line that declares it then refuses to start." .
   eq say(subjectlessStartWaits) = "" .
   eq say(startedBySubjectless(RUN)) = "The event that names no subject started the " + called(RUN) + "." .
-  eq say(subjectlessAckLost) = "The ack of the event that names no subject is lost." .
+  eq say(subjectlessAckLost) = "The event that names no subject will be delivered again." .
   eq say(handAckLossLeft) = "" .
   eq say(handAckLost(RUN)) = "The ack of the start by hand that reopened the " + called(RUN) + " is lost." .
   eq act('events-subjectless-start-loses-ack) =

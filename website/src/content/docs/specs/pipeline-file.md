@@ -127,8 +127,8 @@ An entry of `reports`:
 | `from` | string | yes | The node the edge leaves. |
 | `to` | string | yes | The node the edge enters. |
 | `on` | string | yes | The outcome that takes this edge, or `always` for any outcome. An edge on the exact outcome wins over `always`. |
-| `iteration_max` | integer above 0 | no | How many times one run may take this edge. A run that needs it once more halts. |
-| `unattended_max` | integer above 0 | no | How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more halts. |
+| `iteration_max` | integer above 0 | no | How many times one run may take this edge. A run that needs it once more settles as `iteration_max`. |
+| `unattended_max` | integer above 0 | no | How many times a run may take this edge without a person acting. The count starts again when a human station reports, or when a node is started by hand. A run that needs it once more settles as `iteration_max`. |
 | `park` | boolean | no | This edge stops the run for a person: a run that takes it counts as parked under `floor_parks_total`, with the outcome as the reason. |
 
 <!-- /generated -->
@@ -169,7 +169,7 @@ A station pinned as `name@hash` is not checked for outcomes and counts as a guar
 | `outcomes` | list of string | yes | The outcomes the station reports. `failed` can be reported whether it is listed or not. |
 | `outcome_descriptions` | map of string | no | Outcome to what picking it means, for a person who reports for the station. `failed` may be described whether it is listed or not. The floor does not act on it, and changing it makes no new version. |
 | `must_change` | boolean | no | Accepted and not acted on. |
-| `result_required` | boolean | no | Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success`. |
+| `result_required` | boolean | no | Agent stations only. An agent that ends without stating a result has `failed`. Without it, silence is read as `success` when every file the station produces by path is there, and as `failed` when one is missing. |
 | `needs` | list of object | yes | The bag items a visit is given. |
 | `produces` | list of object | yes | The bag items a visit writes. |
 | `url` | string | no | Accepted and not acted on. |

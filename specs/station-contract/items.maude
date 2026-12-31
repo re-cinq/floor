@@ -128,6 +128,26 @@ mod STATION-CONTRACT-ITEMS is
   ceq holds("station-contract:B5", openedByHand(CALL) SOUP) = false if requiresFresh(stationOf(CALL)) .
   eq holds("station-contract:B5", SOUP) = true [owise] .
 
+  *** @stmt B8 @a7c7fab3 what a failed visit produced is merged into the bag like what any other reported visit produced
+  eq scenario("station-contract:B8") = bagHas(Run.one, ItemName.draft,
+    visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)) and
+    holds("station-contract:V1", visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
+      producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)) .
+
+  *** @stmt B9 @004ceae6 what the visit of a node with no station produced is not merged into the bag
+  ceq holds("station-contract:B9", producedItem(CALL, NAME) SOUP) = false
+    if kindOf(stationOf(CALL)) == StationKind.marker .
+  eq holds("station-contract:B9", SOUP) = true [owise] .
+
+  *** @stmt B10 @63f6d7fa a station is given a value as its text, a file as /blobs/<hash> and a git item as <ref>@<sha>
+  op contractBagSaid : -> Sayings .
+  eq contractBagSaid =
+    says("station-contract:B10", "value need", "given to the station as", "its text") ;;
+    says("station-contract:B10", "file need", "given to the station as", "/blobs/<hash>") ;;
+    says("station-contract:B10", "git need whose item carries a sha", "given to the station as", "<ref>@<sha>") ;;
+    says("station-contract:B10", "git need whose item carries no sha", "given to the station as", "<ref>") .
+
   eq called(Station.checker) = "the checker" .
   eq called(Station.publisher) = "the publisher" .
   eq called(ItemName.task) = "the task" .
@@ -139,5 +159,6 @@ mod STATION-CONTRACT-ITEMS is
   eq act('contract-person-starts-checker-by-hand) = "A person starts the checker of the settled run by hand." .
   eq claim("station-contract:V1") = "every produced item of the bag comes from a visit that reported." .
   eq claim("station-contract:B2") = "no item ever leaves the bag." .
+  eq claim("station-contract:B9") = "nothing in the bag was produced by the visit of a node with no station." .
   eq claim("station-contract:B5") = "no visit started by hand opens on a required need for a fresh item." .
 endm

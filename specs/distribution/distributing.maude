@@ -1,22 +1,16 @@
-*** Pausing a cluster, and how a new version of an agent definition reaches the clusters and is held by them.
-*** @spec distribution spec.md#Pausing,Distributing+agent+definitions
+*** How a new version of an agent definition reaches the clusters and is held by them.
+*** @spec distribution spec.md#Distributing+agent+definitions
 mod DISTRIBUTION-DISTRIBUTING is
-  including DISTRIBUTION-CLUSTERS .
-  including PROMISE .
+  including DISTRIBUTION-PAUSING .
 
-  *** the agent definition whose versions the clusters of this world are told of
-  op AgentDefinition.shared : -> AgentDefinition [ctor] .
-  eq called(AgentDefinition.shared) = "the shared agent definition" .
-
-  *** bookkeeping: a pause and a put of new content a caller may still ask for, and the cluster of the local agents
-  op clusterPauseAsked : Cluster -> Fact [ctor] .
+  *** bookkeeping: a put of new content a caller may still ask for, and the cluster of the local agents
   op distributionPutAsked : AgentDefinition -> Fact [ctor] .
   op localAgents : Cluster -> Fact [ctor] .
 
   vars CLUSTER : Cluster .
   vars DEFINITION : AgentDefinition .
   vars SEEN : Seen .
-  vars MINUTE VERSION LATEST OLDER : Nat .
+  vars MINUTE TIME VERSION LATEST OLDER : Nat .
   vars HELD : DispatchStanding .
   vars SOUP : Soup .
 
@@ -32,57 +26,47 @@ mod DISTRIBUTION-DISTRIBUTING is
   ceq notBehind(CLUSTER, DEFINITION, VERSION, clusterHolds(CLUSTER, DEFINITION, OLDER) SOUP) = false
     if OLDER < VERSION .
   eq notBehind(CLUSTER, DEFINITION, VERSION, SOUP) = true [owise] .
-  *** the floor wrote the event that tells the cluster of that version
+  *** the floor wrote the event that tells the cluster of that version, and an event of the definition waits for it
   op changeWritten : AgentDefinition Cluster Nat Soup -> Bool .
   eq changeWritten(DEFINITION, CLUSTER, VERSION, definitionChange(DEFINITION, CLUSTER, VERSION, HELD) SOUP) = true .
   eq changeWritten(DEFINITION, CLUSTER, VERSION, SOUP) = false [owise] .
+  op changeWaits : AgentDefinition Cluster Soup -> Bool .
+  ceq changeWaits(DEFINITION, CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, HELD) SOUP) = true
+    if HELD =/= DispatchStanding.acked .
+  eq changeWaits(DEFINITION, CLUSTER, SOUP) = false [owise] .
+  *** the floor has the agent definition
+  op definitionKnown : AgentDefinition Soup -> Bool .
+  eq definitionKnown(DEFINITION, definitionLatest(DEFINITION, LATEST) SOUP) = true .
+  eq definitionKnown(DEFINITION, SOUP) = false [owise] .
 
-  *** @stmt P1 @575bc424 paused true takes a cluster out of rotation, and paused false puts it back
-  rl [distribution-cluster-is-paused] : { clusterPauseAsked(CLUSTER) cluster(CLUSTER, SEEN) SOUP } =>
-    { clusterPaused(CLUSTER) cluster(CLUSTER, SEEN) SOUP } .
-  rl [distribution-cluster-is-put-back] : { clusterPaused(CLUSTER) SOUP } => { SOUP } .
-
-  *** @stmt P2 @84187b08 a paused cluster still registers
-  eq scenario("distribution:P2") =
-    clusterRegistered(Cluster.internal, 1, clusterPaused(Cluster.internal) cluster(Cluster.internal, Seen.never)) ==
-    clusterPaused(Cluster.internal) cluster(Cluster.internal, seenAt(1)) .
-
-  *** @stmt P3 @7168c75c the claims of a paused cluster answer nothing
-  op clusterClaimed : Cluster Soup -> Soup .
-  eq clusterClaimed(CLUSTER, SOUP) =
-    if has(clusterPaused(CLUSTER), SOUP) then SOUP else changesHanded(CLUSTER, SOUP) fi .
-  op changesHanded : Cluster Soup -> Soup .
-  eq changesHanded(CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP) =
-    definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.claimed) changesHanded(CLUSTER, SOUP) .
-  eq changesHanded(CLUSTER, SOUP) = SOUP [owise] .
-  eq scenario("distribution:P3") =
-    clusterClaimed(Cluster.internal, clusterPaused(Cluster.internal)
-      definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued)) ==
-    clusterPaused(Cluster.internal)
-    definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued) .
-  op distributionPausedSaid : Soup -> Sayings .
-  eq distributionPausedSaid(clusterPaused(CLUSTER) SOUP) =
-    answersTo("distribution:P2", "a paused cluster", "PUT /clusters/{id}", "registers", "yes") ;;
-    answersTo("distribution:P3", "a paused cluster", "POST /events/claim", "returns", "nothing") .
-  eq distributionPausedSaid(SOUP) = nothingSaid [owise] .
-
-  *** @stmt D1 @f653146d a put that makes a new latest version writes one changed event for each registered cluster
-  *** @stmt D2 @1e1b3694 a cluster that registers later gets one for every definition whose latest it does not hold
+  *** @stmt D1 @b0db1cb0 a put that makes a new latest version writes one changed event for each cluster on record
   crl [distribution-new-version-is-put] :
     { distributionPutAsked(DEFINITION) definitionLatest(DEFINITION, LATEST) SOUP } =>
-    { definitionLatest(DEFINITION, s LATEST) SOUP }
+    { fannedOut(DEFINITION, s LATEST, definitionLatest(DEFINITION, s LATEST) SOUP) }
     if LATEST < 2 .
-  ceq { cluster(CLUSTER, seenAt(MINUTE)) definitionLatest(DEFINITION, LATEST) SOUP } =
-    { cluster(CLUSTER, seenAt(MINUTE)) definitionLatest(DEFINITION, LATEST)
-      definitionChange(DEFINITION, CLUSTER, LATEST, DispatchStanding.queued) SOUP }
-    if not holdsLatest(CLUSTER, DEFINITION, definitionLatest(DEFINITION, LATEST) SOUP) /\
-      not changeWritten(DEFINITION, CLUSTER, LATEST, SOUP) .
+  op fannedOut : AgentDefinition Nat Soup -> Soup .
+  ceq fannedOut(DEFINITION, VERSION, cluster(CLUSTER, SEEN) SOUP) = fannedOut(DEFINITION, VERSION,
+    definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) cluster(CLUSTER, SEEN) SOUP)
+    if not changeWritten(DEFINITION, CLUSTER, VERSION, SOUP) .
+  eq fannedOut(DEFINITION, VERSION, SOUP) = SOUP [owise] .
   ceq holds("distribution:D1", cluster(CLUSTER, seenAt(MINUTE)) definitionLatest(DEFINITION, LATEST) SOUP) = false
     if not holdsLatest(CLUSTER, DEFINITION, definitionLatest(DEFINITION, LATEST) SOUP) /\
       not changeWritten(DEFINITION, CLUSTER, LATEST, SOUP) .
-  eq holds("distribution:D1",
-    cluster(CLUSTER, Seen.never) definitionChange(DEFINITION, CLUSTER, VERSION, HELD) SOUP) = false .
   eq holds("distribution:D1", SOUP) = true [owise] .
+  eq scenario("distribution:D1") = fannedOut(AgentDefinition.shared, 2, cluster(Cluster.satellite, Seen.never)
+      clusterPaused(Cluster.satellite)) ==
+    cluster(Cluster.satellite, Seen.never) clusterPaused(Cluster.satellite)
+    definitionChange(AgentDefinition.shared, Cluster.satellite, 2, DispatchStanding.queued) .
+
+  *** @stmt D2 @8f841064 a cluster that registers gets one for every definition whose latest it lacks, unless one waits
+  eq clusterRegisters(CLUSTER, TIME, cluster(CLUSTER, SEEN) SOUP) =
+    missingQueued(CLUSTER, cluster(CLUSTER, seenAt(TIME)) SOUP) .
+  op missingQueued : Cluster Soup -> Soup .
+  ceq missingQueued(CLUSTER, definitionLatest(DEFINITION, LATEST) SOUP) = missingQueued(CLUSTER,
+    definitionChange(DEFINITION, CLUSTER, LATEST, DispatchStanding.queued) definitionLatest(DEFINITION, LATEST) SOUP)
+    if not holdsLatest(CLUSTER, DEFINITION, definitionLatest(DEFINITION, LATEST) SOUP) /\
+      not changeWaits(DEFINITION, CLUSTER, SOUP) .
+  eq missingQueued(CLUSTER, SOUP) = SOUP [owise] .
 
   *** @stmt D3 @184c26e5 the agent claims its cluster's events and applies the latest version, never the one named
   crl [distribution-cluster-claims-change] :
@@ -104,11 +88,16 @@ mod DISTRIBUTION-DISTRIBUTING is
   eq promise("distribution:D3") = [] (there(clusterHolds(Cluster.internal, AgentDefinition.shared, 2)) ->
     [] clusterNotBehind(Cluster.internal, AgentDefinition.shared, 2)) .
 
-  *** @stmt D4 @7f289e5d the event is acked only once the cluster reads the version back, and anything else fails it
+  *** @stmt D4 @5af5ef86 the event is acked once the cluster reads the version back or the definition is gone
   rl [distribution-change-fails] : { definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.claimed) SOUP } =>
     { definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP } .
+  crl [distribution-change-of-gone-definition-is-acked] :
+    { definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.claimed) SOUP } =>
+    { definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.acked) SOUP }
+    if not definitionKnown(DEFINITION, SOUP) .
   ceq holds("distribution:D4", definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.acked) SOUP) = false
-    if not holdsSome(CLUSTER, DEFINITION, SOUP) or not notBehind(CLUSTER, DEFINITION, VERSION, SOUP) .
+    if definitionKnown(DEFINITION, SOUP) /\
+      not holdsSome(CLUSTER, DEFINITION, SOUP) or not notBehind(CLUSTER, DEFINITION, VERSION, SOUP) .
   eq holds("distribution:D4", SOUP) = true [owise] .
 
   *** @stmt D5 @db296b82 the local agents are a cluster of their own, routed to like any other, that holds no recipes
@@ -116,48 +105,62 @@ mod DISTRIBUTION-DISTRIBUTING is
   eq holds("distribution:D5", SOUP) = true [owise] .
   eq clusterRemoved(CLUSTER, localAgents(CLUSTER) SOUP) = clusterRemoved(CLUSTER, SOUP) .
 
-  *** @stmt D6 @d51796a1 the presence route answers all, some or none for a definition, by what live clusters hold
+  *** @stmt D6 @b419a3e5 the presence route answers all, some or none for a definition, by what live clusters hold
   op liveHolds : Cluster AgentDefinition Soup -> Bool .
-  eq liveHolds(CLUSTER, DEFINITION, SOUP) = distributionLive(CLUSTER, SOUP) and holdsSome(CLUSTER, DEFINITION, SOUP) .
+  eq liveHolds(CLUSTER, DEFINITION, SOUP) = presenceLive(CLUSTER, SOUP) and holdsSome(CLUSTER, DEFINITION, SOUP) .
   op liveBehind : Cluster AgentDefinition Soup -> Bool .
   eq liveBehind(CLUSTER, DEFINITION, SOUP) =
-    distributionLive(CLUSTER, SOUP) and not holdsLatest(CLUSTER, DEFINITION, SOUP) .
+    presenceLive(CLUSTER, SOUP) and not holdsLatest(CLUSTER, DEFINITION, SOUP) .
   op definitionPresence : AgentDefinition Soup -> String .
   eq definitionPresence(DEFINITION, SOUP) =
     if not (liveHolds(Cluster.internal, DEFINITION, SOUP) or liveHolds(Cluster.satellite, DEFINITION, SOUP))
     then "none"
     else if liveBehind(Cluster.internal, DEFINITION, SOUP) or liveBehind(Cluster.satellite, DEFINITION, SOUP)
       then "some" else "all" fi fi .
-  eq scenario("distribution:D6") = definitionPresence(AgentDefinition.shared, now(8)
+  eq scenario("distribution:D6") = definitionPresence(AgentDefinition.shared, now(8) clusterPaused(Cluster.internal)
     cluster(Cluster.internal, seenAt(7)) cluster(Cluster.satellite, seenAt(1))
     definitionLatest(AgentDefinition.shared, 2) clusterHolds(Cluster.internal, AgentDefinition.shared, 2)
     clusterHolds(Cluster.satellite, AgentDefinition.shared, 1)) == "all" .
 
-  *** @stmt D7 @d3b61388 GET /agent-definitions/{id}/clusters answers the clusters that hold the agent definition
+  *** @stmt D7 @dd45abbb GET /agent-definitions/{id}/clusters answers the clusters that hold the agent definition
+  *** @stmt D9 @b0ecbcfb the presence route also answers the latest hash, each live cluster's hash and modelAvailable
   op distributionHeldSaid : Soup -> Sayings .
-  eq distributionHeldSaid(definitionLatest(DEFINITION, LATEST) SOUP) =
+  eq distributionHeldSaid(definitionLatest(DEFINITION, LATEST) SOUP) = distributionPresenceSaid ;;
     answers("distribution:D6", "GET /agent-definitions/presence", "holding of " + called(DEFINITION),
       definitionPresence(DEFINITION, definitionLatest(DEFINITION, LATEST) SOUP)) ;;
     answers("distribution:D7", "GET /agent-definitions/{id}/clusters", "lists " + called(Cluster.internal),
       distributionYesNo(holdsSome(Cluster.internal, DEFINITION, SOUP))) ;;
     answers("distribution:D7", "GET /agent-definitions/{id}/clusters", "lists " + called(Cluster.satellite),
       distributionYesNo(holdsSome(Cluster.satellite, DEFINITION, SOUP))) .
-  eq distributionHeldSaid(SOUP) = nothingSaid [owise] .
+  eq distributionHeldSaid(SOUP) = distributionPresenceSaid [owise] .
+  op distributionPresenceSaid : -> Sayings .
+  eq distributionPresenceSaid =
+    answers("distribution:D7", "GET /agent-definitions/{id}/clusters", "what it answers for each cluster",
+      "the hash and the body the cluster read back, and when it applied it") ;;
+    answers("distribution:D9", "GET /agent-definitions/presence", "what else it answers for each agent definition",
+      "the hash of its latest version, each live cluster with its hash and whether that is the latest") ;;
+    answers("distribution:D9", "GET /agent-definitions/presence", "modelAvailable",
+      "true, false or unverified, by the catalogs of the live clusters that could take its visits") .
 
-  eq say(clusterPauseAsked(CLUSTER)) = "" .
+  *** @stmt D8 @2469555d a cluster that holds no recipes fails every changed event
+  eq holds("distribution:D8",
+    localAgents(CLUSTER) definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.acked) SOUP) =
+    not definitionKnown(DEFINITION, SOUP) .
+  eq holds("distribution:D8", SOUP) = true [owise] .
+
   eq say(distributionPutAsked(DEFINITION)) = "" .
   eq say(localAgents(CLUSTER)) = "The local agents registered as " + called(CLUSTER) + "." .
-  eq unsay(clusterPaused(CLUSTER), SOUP) = "Back in rotation: " + called(CLUSTER) + "." .
-  eq act('distribution-cluster-is-paused) = "A service pauses a cluster." .
-  eq act('distribution-cluster-is-put-back) = "A service puts a paused cluster back." .
   eq act('distribution-new-version-is-put) = "A put makes a new latest version of an agent definition." .
   eq act('distribution-cluster-claims-change) = "The agent of a cluster claims its cluster's event." .
   eq act('distribution-cluster-applies-latest) =
     "The agent applies the latest version, its cluster reads it back, and the agent acks the event." .
   eq act('distribution-change-fails) = "The cluster does not read the version back, and the agent fails the event." .
+  eq act('distribution-change-of-gone-definition-is-acked) =
+    "The floor no longer has the agent definition, and the agent acks the event with nothing applied." .
   eq claim("distribution:D1") =
-    "a registered cluster that does not hold the latest version has its event, and a cluster never seen has none." .
+    "a cluster that has registered and does not hold the latest version has the event that names it." .
   eq claim("distribution:D3") = "a cluster that holds the latest version is never set back to an older one." .
   eq claim("distribution:D4") = "a cluster whose event is acked holds the version the event named, or a later one." .
   eq claim("distribution:D5") = "the cluster of the local agents holds no recipes." .
+  eq claim("distribution:D8") = "no event of a cluster that holds no recipes is acked while its definition exists." .
 endm

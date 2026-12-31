@@ -12,7 +12,7 @@ mod FAN-OUT-LINE-RULES is
     answers("fan-out:R1", "POST /assembly-lines", "says when fanout.to names no node",
       "node \"X\" fans out to \"T\", which is not a node") .
 
-  *** @stmt R2 @61a1adca a line in which fanout.over is not a value the node's station produces is refused
+  *** @stmt R2 @44eda1bf a line in which fanout.over is not a value the node's unpinned station produces is refused
   op fanoutOverNoValueSaid : -> Sayings .
   eq fanoutOverNoValueSaid =
     answers("fan-out:R2", "POST /assembly-lines", "says when fanout.over is no value the station produces",
@@ -42,14 +42,28 @@ mod FAN-OUT-LINE-RULES is
     answers("fan-out:R6", "POST /assembly-lines", "says when the body of a fan-out has no edge for failed",
       "node \"T\" is the body of a fan-out and needs an edge for failed") .
 
-  *** @stmt R7 @e913e0d3 a line in which a collect names an item not produced by exactly one body is refused
+  *** @stmt R7 @18fe039d a line in which a collect names an item that no fan-out body produces is refused
   op fanoutCollectOfNoBodySaid : -> Sayings .
   eq fanoutCollectOfNoBodySaid =
-    answers("fan-out:R7", "POST /assembly-lines", "says when a collect names what no one body produces",
+    answers("fan-out:R7", "POST /assembly-lines", "says when a collect names what no body produces",
       "node \"X\" collects \"c\", which no fan-out body produces") .
+
+  *** @stmt R8 @6da8c2a5 a line in which a collect names an item that the bodies of two fan-outs produce is refused
+  op fanoutCollectOfTwoBodiesSaid : -> Sayings .
+  eq fanoutCollectOfTwoBodiesSaid =
+    answers("fan-out:R8", "POST /assembly-lines", "says when a collect names what two bodies produce",
+      "node \"X\" collects \"c\", which more than one fan-out body produces") .
+
+  *** @stmt R9 @dc4369dc the checks of fanout.over and of collect are skipped for a pinned station
+  op fanoutOpaqueSaid : -> Sayings .
+  eq fanoutOpaqueSaid =
+    answers("fan-out:R9", "POST /assembly-lines", "check of fanout.over at a pinned station", "skipped") ;;
+    answers("fan-out:R9", "POST /assembly-lines", "check of collect at a pinned station", "skipped") ;;
+    answers("fan-out:R9", "POST /assembly-lines", "check of fanout.over at a node with no station", "passes") .
 
   *** what the route that creates a line says about each fan-out it refuses
   op fanOutSaid : Soup -> Sayings .
   eq fanOutSaid(SOUP) = fanoutToNoNodeSaid ;; fanoutOverNoValueSaid ;; fanoutNoSuccessEdgeSaid ;; fanoutBodyOfTwoSaid ;;
-    fanoutBodyFansOutSaid ;; fanoutBodyLacksFailedSaid ;; fanoutCollectOfNoBodySaid .
+    fanoutBodyFansOutSaid ;; fanoutBodyLacksFailedSaid ;; fanoutCollectOfNoBodySaid ;; fanoutCollectOfTwoBodiesSaid ;;
+    fanoutOpaqueSaid .
 endm

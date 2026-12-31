@@ -1,0 +1,98 @@
+*** The local-floor spec: an embedded floor, its state file, and the agents that run on the same machine.
+*** @spec local-floor spec.md
+mod LOCAL-FLOOR is
+  including RUNS .
+  protecting SERVICE .
+
+  sorts LocalPhase LocalReport .
+
+  *** where a local visit stands: claimed, its init failed, its tool is running, its tool ended with exit code 0
+  *** or with another, or the agents were told to stop while its tool ran
+  ops LocalPhase.claimed LocalPhase.initFailed LocalPhase.running LocalPhase.endedWell LocalPhase.endedBadly
+    LocalPhase.stopped : -> LocalPhase [ctor] .
+  *** what the floor was told of a local visit: that its init failed, that it succeeded or failed, or that its
+  *** agent ended and its report never arrived
+  ops LocalReport.initFailed LocalReport.succeeded LocalReport.failed LocalReport.neverArrived : -> LocalReport [ctor] .
+
+  *** a local visit and where it stands, and what the floor was told of it
+  op localVisit : LocalPhase -> Fact [ctor] .
+  op localTold : LocalReport -> Fact [ctor] .
+  *** bookkeeping: the post of an end that did not reach the floor, a tool that was started, a floor with no
+  *** database that is about to start from its saved state, and a visit that this start reported
+  ops localEndLost localToolStarted localSavedState : -> Fact [ctor] .
+  op localStopped : Visit -> Fact [ctor] .
+
+  vars CALL : Visit .
+  vars PHASE : LocalPhase .
+  vars REPORT : LocalReport .
+  vars SOUP : Soup .
+
+  *** @stmt E1 @5de57303 a floor embedded on memory stores listens on the loopback address alone
+  *** @stmt E2 @2a7424ee a floor embedded on memory stores has no git credential provider and signs no gateway token
+  *** @stmt S1 @800ffc26 a floor with no database saves its whole state to one file, at most once per delay after a
+  *** @stmt S2 @97e14ddf a save writes a temporary file and renames it, so a failed save leaves the last file whole
+  *** @stmt S3 @bf20086a a state file that cannot be read is ignored with a warning, and the floor starts empty
+  op localFloorSaid : -> Sayings .
+  eq localFloorSaid =
+    says("local-floor:E1", "an embedded floor", "listens on", "the loopback address alone") ;;
+    says("local-floor:E2", "an embedded floor", "git credential provider", "none") ;;
+    says("local-floor:E2", "an embedded floor", "gateway tokens it signs", "none") ;;
+    says("local-floor:S1", "the state file", "holds", "the whole state of the floor") ;;
+    says("local-floor:S1", "the state file", "is saved", "at most once per delay after a change") ;;
+    says("local-floor:S2", "the state file", "after a save that fails", "the last file, whole") ;;
+    says("local-floor:S3", "a state file that cannot be read", "is", "ignored with a warning that names it") ;;
+    says("local-floor:S3", "a state file that cannot be read", "the floor starts", "empty") ;;
+    says("local-floor:S3", "a state file that cannot be read", "is overwritten", "by the first change") .
+
+  *** @stmt S4 @467b2887 a start from a saved state reports each unreported agent visit of an open run failed
+  *** the worlds hold one such visit, so one step reports it
+  crl [local-floor-starts-from-saved-state] : { localSavedState visit(CALL, VisitState.open) SOUP } =>
+    { localStopped(CALL) reported(CALL, VisitState.failed, visit(CALL, VisitState.open) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.agent /\ working(runOf(CALL), SOUP) .
+  ceq holds("local-floor:S4", localStopped(CALL) SOUP) = false
+    if kindOf(stationOf(CALL)) =/= StationKind.agent or not has(visit(CALL, VisitState.failed), SOUP) .
+  eq holds("local-floor:S4", SOUP) = true [owise] .
+
+  *** @stmt A5 @0f21fe45 a local visit whose need cannot be prepared is reported as a failed init, and no tool is
+  rl [local-floor-init-fails] : { localVisit(LocalPhase.claimed) SOUP } =>
+    { localVisit(LocalPhase.initFailed) localTold(LocalReport.initFailed) SOUP } .
+  rl [local-floor-tool-starts] : { localVisit(LocalPhase.claimed) SOUP } =>
+    { localVisit(LocalPhase.running) localToolStarted SOUP } .
+  eq holds("local-floor:A5", localVisit(LocalPhase.initFailed) localToolStarted SOUP) = false .
+  eq holds("local-floor:A5", SOUP) = true [owise] .
+
+  *** @stmt A7 @f3e53ca8 when the tool ends, the end is posted as succeeded for exit code 0 and as failed otherwise
+  rl [local-floor-tool-exits-zero] : { localVisit(LocalPhase.running) SOUP } =>
+    { localVisit(LocalPhase.endedWell) SOUP } .
+  rl [local-floor-tool-exits-nonzero] : { localVisit(LocalPhase.running) SOUP } =>
+    { localVisit(LocalPhase.endedBadly) SOUP } .
+  crl [local-floor-end-is-posted] : { localVisit(PHASE) SOUP } =>
+    { localVisit(PHASE) localTold(localEndOf(PHASE)) SOUP }
+    if localEnded(PHASE) /\ not localHeard(SOUP) /\ not has(localEndLost, SOUP) .
+  op localEnded : LocalPhase -> Bool .
+  eq localEnded(LocalPhase.endedWell) = true .
+  eq localEnded(LocalPhase.endedBadly) = true .
+  eq localEnded(PHASE) = false [owise] .
+  op localEndOf : LocalPhase -> LocalReport .
+  eq localEndOf(LocalPhase.endedWell) = LocalReport.succeeded .
+  eq localEndOf(LocalPhase.endedBadly) = LocalReport.failed .
+  op localHeard : Soup -> Bool .
+  eq localHeard(localTold(REPORT) SOUP) = true .
+  eq localHeard(SOUP) = false [owise] .
+  eq holds("local-floor:A7", localTold(LocalReport.succeeded) SOUP) = has(localVisit(LocalPhase.endedWell), SOUP) .
+  eq holds("local-floor:A7", SOUP) = true [owise] .
+
+  *** @stmt A8 @751da33c a local visit whose end could not be posted is failed by the check of ended agents
+  crl [local-floor-end-is-lost] : { localVisit(PHASE) SOUP } => { localVisit(PHASE) localEndLost SOUP }
+    if localEnded(PHASE) /\ not localHeard(SOUP) /\ not has(localEndLost, SOUP) .
+  crl [local-floor-ended-check-fails-visit] : { localEndLost SOUP } =>
+    { localEndLost localTold(LocalReport.neverArrived) SOUP } if not localHeard(SOUP) .
+  ceq holds("local-floor:A8", localEndLost localTold(REPORT) SOUP) = false if REPORT =/= LocalReport.neverArrived .
+  eq holds("local-floor:A8", SOUP) = true [owise] .
+
+  *** @stmt A9 @74722592 agents told to stop end every tool in flight and post nothing more for those visits
+  rl [local-floor-agents-are-stopped] : { localVisit(LocalPhase.running) SOUP } =>
+    { localVisit(LocalPhase.stopped) SOUP } .
+  eq holds("local-floor:A9", localVisit(LocalPhase.stopped) localTold(REPORT) SOUP) = false .
+  eq holds("local-floor:A9", SOUP) = true [owise] .
+endm

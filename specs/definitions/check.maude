@@ -37,9 +37,14 @@ mod DEFINITIONS-CHECK is
     visitSettings(stationRun(Run.one, Station.first, 1), DefinitionSettings.own)
     stationLatest(Station.first, 1) stationLatest(Station.second, 1) definitionLatest(AgentDefinition.writer, 1)
     definitionPutAsked(AgentDefinition.writer, DefinitionPut.newContent)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.earlierContent)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.noVariants)
     variantPutAsked(AgentDefinition.writer, FloorRepo.shop) .
   *** a start on a line whose agent definition nobody created
   eq start("no definition") = idleRun(Run.one) definitionMissing(AgentDefinition.writer) .
+  *** a start on a line whose agent station names no agent definition, and one whose entry station was archived
+  eq start("unnamed agent") = idleRun(Run.one) agentUnnamed(Station.first) .
+  eq start("archived station") = idleRun(Run.one) stationArchived(Station.first) stationLatest(Station.first, 1) .
   *** a settled run, and the deletes and puts that change no version
   eq start("deleting") = run(Run.one, Line.sample, settled(Outcome.failed))
     visit(stationRun(Run.one, Station.first, 1), VisitState.failed)
@@ -48,16 +53,20 @@ mod DEFINITIONS-CHECK is
     stationLatest(Station.first, 1) definitionLatest(AgentDefinition.writer, 1)
     definitionLatest(AgentDefinition.spare, 1) stationDeleteAsked(Station.first)
     definitionDeleteAsked(AgentDefinition.writer) definitionDeleteAsked(AgentDefinition.spare)
-    definitionPutAsked(AgentDefinition.writer, DefinitionPut.sameContent) descriptionPutAsked(Station.first) .
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.sameContent) descriptionPutAsked(Station.first)
+    definitionPutAsked(AgentDefinition.writer, DefinitionPut.underDescriptionKey)
+    definitionRestoreAsked(AgentDefinition.spare) .
   *** the bodies posted as an agent definition
   eq start("bodies") = definitionPosted(DefinitionBody.full) definitionPosted(DefinitionBody.noPrompt)
     definitionPosted(DefinitionBody.noImage) definitionPosted(DefinitionBody.noTimeout)
     definitionPosted(DefinitionBody.badQuantity) definitionPosted(DefinitionBody.unknownConfigKey)
-    definitionPosted(DefinitionBody.unknownKey) .
+    definitionPosted(DefinitionBody.unknownKey) definitionPosted(DefinitionBody.unknownResourceKey)
+    definitionReported(DefinitionBody.noPrompt) .
   eq start("servers and secrets") = definitionPosted(DefinitionBody.stdioNoCommand)
     definitionPosted(DefinitionBody.serverNoUrl) definitionPosted(DefinitionBody.twoAuthorizations)
     definitionPosted(DefinitionBody.stdioVisitToken) definitionPosted(DefinitionBody.secretExtraField)
-    definitionPosted(DefinitionBody.secretNameTwice) definitionPosted(DefinitionBody.secretBadName) .
+    definitionPosted(DefinitionBody.secretNameTwice) definitionPosted(DefinitionBody.secretBadName)
+    definitionPosted(DefinitionBody.zeroTimeout) definitionPosted(DefinitionBody.negativePrice) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) ;; definitionsVersionsSaid(SOUP) ;;
-    definitionsWritingSaid ;; definitionsDeletingSaid .
+    definitionsWritingSaid ;; definitionsStationsSaid ;; definitionsVariantsSaid ;; definitionsDeletingSaid .
 endm

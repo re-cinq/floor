@@ -1,0 +1,61 @@
+*** Presence of workers: which claim the floor records for a tag, under which name, and how long it keeps it.
+*** @spec presence spec.md#Claims
+mod PRESENCE-CLAIMS is
+  including PRESENCE-CLUSTERS .
+  including FLOOR-DISTRIBUTION .
+  including FLOOR-ACCESS .
+  including PROMISE .
+
+  *** who last claimed the tag kind:agent
+  op agentTagClaimedBy : Cluster -> Fact [ctor] .
+
+  vars CLUSTER OTHER : Cluster .
+  vars SEEN : Seen .
+  vars SOUP : Soup .
+
+  *** @stmt K1 @f4669ce3 a claim that offers a tag records who last claimed it, and a paused claim records nothing
+  crl [presence-worker-claims-by-tag] : { cluster(CLUSTER, SEEN) SOUP } =>
+    { claimRecorded(CLUSTER, cluster(CLUSTER, SEEN) SOUP) }
+    if claimRecorded(CLUSTER, cluster(CLUSTER, SEEN) SOUP) =/= cluster(CLUSTER, SEEN) SOUP .
+  op claimRecorded : Cluster Soup -> Soup .
+  eq claimRecorded(CLUSTER, SOUP) =
+    if has(clusterPaused(CLUSTER), SOUP) then SOUP else agentTagClaimedBy(CLUSTER) presenceForget(SOUP) fi .
+  op presenceForget : Soup -> Soup .
+  eq presenceForget(agentTagClaimedBy(CLUSTER) SOUP) = presenceForget(SOUP) .
+  eq presenceForget(SOUP) = SOUP [owise] .
+  eq holds("presence:K1", agentTagClaimedBy(CLUSTER) agentTagClaimedBy(OTHER) SOUP) = false .
+  eq holds("presence:K1", SOUP) = true [owise] .
+  eq scenario("presence:K1") =
+    claimRecorded(Cluster.satellite, clusterPaused(Cluster.satellite) agentTagClaimedBy(Cluster.internal)) ==
+    clusterPaused(Cluster.satellite) agentTagClaimedBy(Cluster.internal) .
+
+  *** @stmt K2 @a7c3aea3 GET /workers answers the service token with the last claim each tag saw, sorted by tag
+  op workersSaid : Soup -> Sayings .
+  eq workersSaid(agentTagClaimedBy(CLUSTER) SOUP) = workersOrderSaid ;;
+    answersTo("presence:K2", callerNamed(Caller.service), "GET /workers", "claimedBy of kind:agent", called(CLUSTER)) .
+  eq workersSaid(SOUP) = workersOrderSaid [owise] .
+  op workersOrderSaid : -> Sayings .
+  eq workersOrderSaid = answers("presence:K2", "GET /workers", "order", "by tag") .
+
+  *** @stmt K3 @7a784eca a cluster claim is recorded under cluster:<id>, another under x-worker-id or its address
+  op claimNameSaid : -> Sayings .
+  eq claimNameSaid =
+    answersTo("presence:K3", callerNamed(Caller.cluster), "POST /events/claim", "name the claim is recorded under",
+      "cluster:<id>, for the tags left after the cut to the tags of its cluster") ;;
+    answersTo("presence:K3", callerNamed(Caller.service), "POST /events/claim", "name the claim is recorded under",
+      "the x-worker-id header, or the caller's address without one") .
+
+  *** @stmt K4 @3f12eb0a the last claim of a tag is kept until another claim replaces it
+  op Prop.tagClaimed : -> Prop [ctor] .
+  eq { agentTagClaimedBy(CLUSTER) SOUP } |= Prop.tagClaimed = true .
+  eq { SOUP } |= Prop.tagClaimed = false [owise] .
+  eq promise("presence:K4") = [] (Prop.tagClaimed -> [] Prop.tagClaimed) .
+
+  op presenceSaid : Soup -> Sayings .
+  eq presenceSaid(SOUP) = presenceClustersSaid(SOUP) ;; workersSaid(SOUP) ;; claimNameSaid .
+
+  eq say(agentTagClaimedBy(CLUSTER)) = "The tag kind:agent was last claimed by " + called(CLUSTER) + "." .
+  eq act('presence-worker-claims-by-tag) = "A cluster agent claims by the tag kind:agent." .
+  eq claim("presence:K1") = "a tag keeps one last claim." .
+  eq claim("presence:K4") = "a tag that has a last claim keeps one." .
+endm

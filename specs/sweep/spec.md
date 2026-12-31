@@ -1,6 +1,6 @@
 # Sweep
 
-The floor acts by itself when nobody reports. This spec says what deadline a visit is given, what the sweeper does with a visit past its deadline and with a dispatch nobody claimed, what a cluster agent does with an agent that ended without a report, what the loop reaps and when, and how a replica says whether it runs the loop. The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, [decisions](../../docs/decisions.md) records why, and the website's pages [run semantics](../../website/src/content/docs/specs/run-semantics.md) and [metrics](../../website/src/content/docs/reference/metrics.md) say the same for whoever writes a line or reads the numbers. That a visit gets a deadline at all is in [station-contract](../station-contract/spec.md), the queue and its claims are in [dispatch](../dispatch/spec.md), and the loop's lease and the retention of events are in [events](../events/spec.md).
+The floor acts by itself when nobody reports. This spec says what deadline a visit is given, what the sweeper does with a visit past its deadline and with a dispatch nobody claimed, what a cluster agent does with an agent that ended without a report, what the loop reaps and when, and how a replica says whether it runs the loop. The design page [assembly_run_storage](../../docs/assembly_run_storage.md) holds the details, [decisions](../../docs/decisions.md) records why, and the website's pages [run semantics](../../website/src/content/docs/specs/run-semantics.md) and [metrics](../../website/src/content/docs/reference/metrics.md) say the same for whoever writes a line or reads the numbers. That a visit gets a deadline at all is in [station-contract](../station-contract/spec.md), how a blob is stored and what a visit's token reads is in [blobs](../blobs/spec.md), the queue and its claims are in [dispatch](../dispatch/spec.md), and the loop's lease and the retention of events are in [events](../events/spec.md).
 
 ## Deadlines
 
@@ -14,6 +14,10 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - The floor reports a visit past its deadline `failed` with the error `timeout`.
 - The sweeper writes that report, and the report on a dispatch past its queue wait, through the store's report, so the walk takes the edge that leaves the node on `failed`.
 - The sweeper never fails a visit of a human station, which has no deadline to pass.
+- A visit that a cancel left open in a settled run is reported `failed` with `timeout` once its deadline passes, and the run keeps its outcome.
+- A dispatch that no worker claimed within 30 minutes of being enqueued fails its visit with the error `unclaimed: no worker offers <tags>`, and the dispatch is dead-lettered with the same words.
+- A dispatch that a worker claimed and failed back is tried again with a backoff, and the sweeper does not fail its visit as one that no worker offers.
+- The sweeper leaves alone a visit that somebody else reported in the meantime and goes on to the next.
 
 ## An agent that ended without a report
 
@@ -21,13 +25,23 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - The cluster agent never posts a success for an Agent that ended without a report.
 - The cluster agent posts as the visit, with the token its own dispatch wrote, and a visit it holds no token for gets no report from it.
 - `POST /station-runs/{id}/sink` answers 409 for a visit that has already reported.
+- The two minutes count from the completion time the Agent's status carries, and for a status that carries none from the moment the cluster agent first saw the Agent finished.
+- The failed end says `the agent ended (<phase>) and its report never arrived`, with the failure reason and the exit code when the Agent gives them.
+- The cluster agent tells the floor of an ended Agent once while the Agent stays listed, and it tells again only a visit the floor could not be reached for.
+- The cluster agent remembers what it told only in its process, so after a restart it posts once more for every finished Agent still listed, and the floor answers 409 for those that have reported.
+- `POST /station-runs/{id}/sink` answers 409 for a uuid that names no visit, and 204 for a visit whose report is still in the queue.
+- A cluster agent removes the Agent of a visit that is finished and was created a day or more ago, since the abort that would have removed it was lost.
 
 ## Reaping
 
 - The loop reaps once an hour, on the instance that holds the lease, and deletes the events past their retention in the same pass.
 - A blob is reaped when nothing names it and it is more than a day old, and no other blob is reaped.
 - A file that an assembly line seeds into its runs is named by the assembly line and is kept.
-- A blob that a visit still running has uploaded is named by nothing until the visit reports, and it is not reaped meanwhile, because a day is longer than any visit lasts.
+- A blob that a visit still running has uploaded is not reaped before the visit reports.
+- A blob is named by a start item of any run, by what the report of any visit produced, by the conversation archive of any visit, by a `produced` or `session` record of any visit, and by the files of any version of any assembly line, archived versions and a repository's own versions included.
+- A blob that the pod of an agent visit uploads is named at once by the `produced` record its sink writes, and a blob uploaded for a visit of a service or a human station is named by nothing until that visit reports.
+- The age of a blob counts from the first time its bytes were stored, and storing the same bytes again does not make the blob younger.
+- A replica reaps on its first pass with the lease, so every restart reaps at once.
 
 ## The replica that runs the loop
 
@@ -35,3 +49,5 @@ The floor acts by itself when nobody reports. This spec says what deadline a vis
 - `GET /version` says whether the instance that answers runs the loop.
 - `GET /metrics` gives `floor_loop_holds_lease` as 1 on the replica that runs the loop and as 0 on any other.
 - `GET /metrics` gives `floor_visits_overdue` as the number of open visits past their deadline.
+- The loop sweeps every 30 seconds by default, and a sweep or a reap that fails is not tried again before the next one is due.
+- A replica that is told to stop waits for the pass in flight and then gives up the lease, so another replica takes over at once.
