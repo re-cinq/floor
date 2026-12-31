@@ -31,8 +31,11 @@ export class ReapReplay {
   private runId = "";
   private visitId = "";
   private uploadLeft: BytesName[] = [];
+  private settledReportLeft: boolean;
 
-  private constructor(private readonly given: Given) {}
+  private constructor(private readonly given: Given) {
+    this.settledReportLeft = given.reaps;
+  }
 
   static async open(backend: FloorBackend, given: Given): Promise<ReapReplay> {
     const replay = new ReapReplay(given);
@@ -53,7 +56,6 @@ export class ReapReplay {
   }
 
   async upload(name: BytesName): Promise<void> {
-    if (!this.uploadLeft.includes(name)) return;
     await this.store(name, visitHeaders(this.visitId));
     this.uploadLeft = this.uploadLeft.filter((waiting) => waiting !== name);
   }
@@ -63,10 +65,17 @@ export class ReapReplay {
 
     await this.floor.server.inject({ method: "POST", url: "/events", headers: serviceHeaders(), payload: { name: "station_run.reported", payload } });
     await this.handleEvents();
+    this.settledReportLeft &&= !(await this.reportedOnSettled());
   }
 
   async cancel(): Promise<void> {
     await this.floor.server.inject({ method: "POST", url: `/assembly-runs/${this.runId}/cancel`, headers: serviceHeaders(), payload: { reason: "the person said so" } });
+  }
+
+  private async reportedOnSettled(): Promise<boolean> {
+    const visit = await this.floor.deps.runs.visit(this.visitId);
+
+    return visit?.report !== null && (await this.floor.deps.runs.get(this.runId))?.outcome === "cancelled";
   }
 
   /** The loop's handling of what is queued, without its pass: a report must not reap. */
@@ -99,9 +108,14 @@ export class ReapReplay {
 
   /** Each module has facts the other knows nothing of. */
   private moduleFacts() {
-    if (this.given.reaps) return { sweepBlobReaped: this.reaped, sweepReapPass: this.passedAt.map((step) => ["leader", step]) };
+    if (!this.given.reaps) return { sweepUploadLeft: this.uploadLeft.map((name) => [name, VISIT]) };
 
-    return { sweepUploadLeft: this.uploadLeft.map((name) => [name, VISIT]) };
+    return {
+      sweepBlobReaped: this.reaped,
+      sweepReapPass: this.passedAt.map((step) => ["leader", step]),
+      settledReportLeft: this.settledReportLeft ? ["one"] : [],
+      reportedOnSettled: this.settledReportLeft ? [] : [[VISIT, "cancelled"]],
+    };
   }
 
   private async begin(): Promise<void> {

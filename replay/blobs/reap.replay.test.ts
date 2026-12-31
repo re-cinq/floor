@@ -8,5 +8,5 @@ describe.each(floorBackends)("an upload for a person's visit under the reap on $
 
   afterAll(close);
   testModel({ checkFile: new URL("reap.maude", import.meta.url), module: "SWEEP-REAP-REPLAY" }, waiting, read);
-  testModel({ checkFile: new URL("upload.maude", import.meta.url), module: "SWEEP-UPLOAD-REPLAY", forbiddenSteps: false }, upload, read);
+  testModel({ checkFile: new URL("upload.maude", import.meta.url), module: "SWEEP-UPLOAD-REPLAY", requests: ["sweepUploadLeft"], forbiddenSteps: false }, upload, read);
 });

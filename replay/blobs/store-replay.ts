@@ -39,7 +39,6 @@ export class StoreReplay {
   }
 
   async upload(caller: ModelCaller, name: BytesName): Promise<void> {
-    if (!this.takes("uploads", [caller, name])) return;
     const contentType = TYPES[caller === "service" ? "pdf" : "text"]!;
     const { statusCode } = await this.floor.server.inject({ method: "POST", url: "/blobs", headers: { ...this.headersOf(caller), "content-type": contentType }, payload: BYTES[name] });
 
@@ -48,7 +47,6 @@ export class StoreReplay {
   }
 
   async name(visit: ModelVisit, name: BytesName): Promise<void> {
-    if (!this.takes("names", [visit, name])) return;
     const visitId = this.visits[visit.stationRun[0]];
     const event = { kind: "file", event: "produced.note", path: "/w/note.md", uploaded: true, sha256: HASHES[name].slice("sha256-".length) };
 
@@ -57,7 +55,7 @@ export class StoreReplay {
   }
 
   async read(caller: ModelCaller, name: BytesName): Promise<void> {
-    if (!this.takes("reads", [caller, name]) || !(await this.answered(caller, name))) return;
+    if (!(await this.answered(caller, name))) return;
     this.outcomes.blobReadBy.push([caller, name]);
     this.drop("reads", [caller, name]);
   }
@@ -65,14 +63,14 @@ export class StoreReplay {
   async readRefused(visit: ModelVisit, name: BytesName): Promise<void> {
     const caller: ModelCaller = { blobVisitToken: visit };
 
-    if (!this.takes("reads", [caller, name]) || (await this.answered(caller, name)) || (await this.coveredUnheld(caller, name))) return;
+    if (!this.waitsToRead(caller, name) || (await this.answered(caller, name)) || (await this.coveredUnheld(caller, name))) return;
     this.outcomes.blobReadRefused.push([caller, name]);
     if (await this.floor.deps.blobs.wasUploadedBy(this.visits[visit.stationRun[0]], HASHES[name])) this.ownRefused.push([visit, name]);
     this.drop("reads", [caller, name]);
   }
 
   async readMissed(caller: ModelCaller, name: BytesName): Promise<void> {
-    if (!this.takes("reads", [caller, name]) || (await this.answered(caller, name)) || !(await this.coveredUnheld(caller, name))) return;
+    if ((await this.answered(caller, name)) || !(await this.coveredUnheld(caller, name))) return;
     this.outcomes.blobReadMissed.push([caller, name]);
     this.drop("reads", [caller, name]);
   }
@@ -147,8 +145,9 @@ export class StoreReplay {
     return statusCode === HTTP_OK;
   }
 
-  private takes(kind: keyof Left, call: unknown[]): boolean {
-    return this.left[kind].some((waiting) => isDeepStrictEqual(waiting, call));
+  /** A request with a nested term, as the token of a visit is, is not one testModel knows from the requests. */
+  private waitsToRead(caller: ModelCaller, name: BytesName): boolean {
+    return this.left.reads.some((waiting) => isDeepStrictEqual(waiting, [caller, name]));
   }
 
   private drop(kind: keyof Left, call: unknown[]): void {
