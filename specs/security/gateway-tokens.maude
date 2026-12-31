@@ -38,7 +38,7 @@ mod SECURITY-GATEWAY-TOKENS is
     false .
   eq holds("security:T2", SOUP) = true [owise] .
 
-  *** @stmt T3 @527d3f18 the brief is refused with 409 rather than sign a token too long-lived, late, repo-less, keyless
+  *** @stmt T3 @93da2ad3 the brief is refused with 422 rather than sign a token too long-lived, late, repo-less, keyless
   ceq tokenBriefAnswered(VISIT, SOUP) = false if asksGatewayToken(stationOf(VISIT)) /\ not has(signingKey, SOUP) .
   ceq holds("security:T3", gatewayToken(VISIT, STANDING) SOUP) = false if not has(signingKey, SOUP) .
   eq holds("security:T3", SOUP) = true [owise] .
@@ -47,15 +47,15 @@ mod SECURITY-GATEWAY-TOKENS is
   op securityGatewaySaid : -> Sayings .
   eq securityGatewaySaid =
     answers("security:T3", "GET /station-runs/{id}/brief",
-      "status when a gateway token would live more than 24 hours", "409") ;;
+      "status when a gateway token would live more than 24 hours", "422") ;;
     answers("security:T3", "GET /station-runs/{id}/brief",
-      "status when a gateway token is asked for a visit whose deadline has passed", "409") ;;
+      "status when a gateway token is asked for a visit whose deadline has passed", "422") ;;
     answers("security:T3", "GET /station-runs/{id}/brief",
-      "status when a gateway token is asked for a run that names no repository", "409") ;;
+      "status when a gateway token is asked for a run that names no repository", "422") ;;
     answers("security:T3", "GET /station-runs/{id}/brief",
-      "status when a gateway token is asked for a repository that is not host/owner/name", "409") ;;
+      "status when a gateway token is asked for a repository that is not host/owner/name", "422") ;;
     answers("security:T3", "GET /station-runs/{id}/brief",
-      "status when a gateway token is asked of a floor with no signing key", "409") ;;
+      "status when a gateway token is asked of a floor with no signing key", "422") ;;
     answers("security:T4", "GET /station-runs/{id}/brief", "a gateway token it carries",
       "an EdDSA JWT with issuer, audience, visit, run, repository in lower case, scopes, issued and expiry") ;;
     answers("security:T5", "GET /.well-known/jwks.json", "lists",

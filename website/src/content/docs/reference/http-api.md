@@ -179,7 +179,7 @@ An MCP server with a [`visit_token`](/floor/specs/agent-file/) gets a token the 
 | `sub`, `run` | The visit's id and its run's |
 | `repo` | The run's repository, `host/owner/name` in lower case |
 | `scope` | The definition's scopes, joined by single spaces |
-| `iat`, `exp` | When it was signed and the visit's deadline, in seconds. Never more than 24 hours apart |
+| `iat`, `exp` | When it was signed and when it expires: at the visit's deadline, or up to `timeoutMinutes` later when the definition names a `modelFallback`. Seconds, never more than 24 hours apart |
 
 | Route | What it does | Who |
 | --- | --- | --- |

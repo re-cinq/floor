@@ -24,6 +24,10 @@ beforeEach(() => {
   clock = START;
 });
 
+async function briefAsked(visitId: string, headers = authHeaders()) {
+  return injectJson<VisitBrief>(floor.server(), { method: "GET", url: `/station-runs/${visitId}/brief`, headers });
+}
+
 async function briefed(timeoutMinutes: number, fallback: { modelFallback?: string } = {}) {
   const { definitions, runs } = deps();
   const settings = { model: "claude-sonnet-5", ...fallback, prompt: "Judge it.", image: "img:1", timeoutMinutes, config: { mcp_servers: [SEARCH_MCP] } };
@@ -33,9 +37,15 @@ async function briefed(timeoutMinutes: number, fallback: { modelFallback?: strin
 
   await floor.loop().pass();
   const [visit] = await runs.visits(run.id);
-  const { statusCode, result } = await injectJson<VisitBrief>(floor.server(), { method: "GET", url: `/station-runs/${visit!.id}/brief`, headers: authHeaders() });
+  const { statusCode, result } = await briefAsked(visit!.id);
 
   return { statusCode, brief: result };
+}
+
+async function briefedAgainAt(minutes: number, visitId: string) {
+  clock = new Date(START.getTime() + minutes * MS_PER_MINUTE);
+
+  return briefAsked(visitId);
 }
 
 async function postedAt(minutes: number, brief: VisitBrief, event: object) {
@@ -76,10 +86,10 @@ describe("the tokens of a brief whose agent names a model fallback", () => {
     expect(brief.deadlineMinutes).toBe(90);
   });
 
-  it("refuses the brief with 409 when 1440 timeoutMinutes put the visit's own deadline 24:30 away", async () => {
+  it("refuses the brief with 422 when 1440 timeoutMinutes put the visit's own deadline 24:30 away", async () => {
     const { statusCode, brief } = await briefed(1440, FALLBACK);
 
-    expect({ statusCode, ...brief }).toMatchObject({ statusCode: 409, detail: "a gateway token cannot be signed for a visit whose deadline is more than 24 hours away" });
+    expect({ statusCode, ...brief }).toMatchObject({ statusCode: 422, detail: "a gateway token cannot be signed for a visit whose deadline is more than 24 hours away" });
   });
 
   it("answers 204 to an end posted at 25:00 with the brief's token after a fallback at 15:00, past the gateway token's 24 hours", async () => {
@@ -104,5 +114,36 @@ describe("the tokens of a brief whose agent names no model fallback", () => {
     const { brief } = await briefed(60);
 
     expect(gatewayExpiry(brief)).toBe(START_SECONDS + 1.5 * SECONDS_PER_HOUR);
+  });
+
+  it("signs a fresh gateway token, issued at 00:10, when the brief is asked for again at 00:10", async () => {
+    const { brief } = await briefed(60);
+    const { result } = await briefedAgainAt(10, brief.visitId);
+
+    expect(partsOf(result.serverTokens!.search!).claims).toMatchObject({ iat: START_SECONDS + 600, exp: START_SECONDS + 1.5 * SECONDS_PER_HOUR });
+  });
+
+  it("refuses the brief with 422 when it is asked for at 01:31, after the 01:30 deadline", async () => {
+    const { brief } = await briefed(60);
+    const { statusCode, result } = await briefedAgainAt(91, brief.visitId);
+
+    expect({ statusCode, ...result }).toMatchObject({ statusCode: 422, detail: "a gateway token cannot be signed for a visit whose deadline has passed" });
+  });
+});
+
+describe("the visit token of a brief whose visit has no deadline", () => {
+  it.each([
+    { minutes: 60, statusCode: 200 },
+    { minutes: 61, statusCode: 401 },
+  ])("is answered $statusCode $minutes minutes after the brief", async ({ minutes, statusCode }) => {
+    const { brief } = await briefed(60);
+
+    await floor.pool().query("update station_runs set deadline = null where station_run_id = $1", [brief.visitId]);
+    const { result } = await briefAsked(brief.visitId);
+
+    clock = new Date(START.getTime() + minutes * MS_PER_MINUTE);
+    const response = await briefAsked(brief.visitId, { authorization: `Bearer ${result.token}` });
+
+    expect(response.statusCode).toBe(statusCode);
   });
 });
