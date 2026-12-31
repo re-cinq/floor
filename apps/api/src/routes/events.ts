@@ -12,9 +12,8 @@ import { clusterClaimant, isClaimedBy } from "./cluster-claim.js";
 import { claimEventsSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
 import { postedEventSchema } from "../schemas.js";
 import { routeReported } from "../engine/route.js";
+import { isSerialId } from "./own-visit.js";
 import { eventsQuerySchema, pageLimitOf } from "./query.js";
-
-
 
 const UNNAMED_WORKER = "x-worker-id must name a worker";
 
@@ -46,9 +45,12 @@ function hasFeedFilter(filter: { after?: string; name?: string; runId?: string; 
 }
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const event = await deps.events.get(request.params.id as string);
+  const id = request.params.id as string;
 
-  return event ?? notFound(toolkit, `no event "${request.params.id}"`);
+  if (!isSerialId(id)) return notFound(toolkit, `nothing is at ${request.path}`);
+  const event = await deps.events.get(id);
+
+  return event ?? notFound(toolkit, `no event "${id}"`);
 }
 
 async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -155,8 +157,7 @@ function claimScopeOf(request: Request, credentials: Credentials, offered: strin
 }
 
 async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  if (workerOf(request) === "") return badRequest(toolkit, UNNAMED_WORKER);
-  const refused = await foreignClaim(deps, request, toolkit);
+  const refused = settlementRefusal(request, toolkit) ?? (await foreignClaim(deps, request, toolkit));
 
   if (refused) return refused;
   await deps.events.ack(request.params.id as string, holderOf(request));
@@ -165,13 +166,15 @@ async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  if (workerOf(request) === "") return badRequest(toolkit, UNNAMED_WORKER);
+  const callRefusal = settlementRefusal(request, toolkit);
+
+  if (callRefusal) return callRefusal;
   const parsed = parseBody(failEventSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid fail request", parsed.errors);
-  const refused = await foreignClaim(deps, request, toolkit);
+  const claimRefusal = await foreignClaim(deps, request, toolkit);
 
-  if (refused) return refused;
+  if (claimRefusal) return claimRefusal;
   const id = request.params.id as string;
   const failure = parsed.value;
   const holder = holderOf(request);
@@ -181,10 +184,17 @@ async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   return toolkit.response().code(HTTP_NO_CONTENT);
 }
 
+function settlementRefusal(request: Request, toolkit: ResponseToolkit) {
+  if (!isSerialId(request.params.id as string)) return notFound(toolkit, `nothing is at ${request.path}`);
+
+  return workerOf(request) === "" ? badRequest(toolkit, UNNAMED_WORKER) : null;
+}
+
 async function renew(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const id = request.params.id as string;
   const worker = workerOf(request);
 
+  if (!isSerialId(id)) return notFound(toolkit, `nothing is at ${request.path}`);
   if (!worker) return badRequest(toolkit, UNNAMED_WORKER);
   if (await deps.events.renew(id, worker)) return toolkit.response().code(HTTP_NO_CONTENT);
 

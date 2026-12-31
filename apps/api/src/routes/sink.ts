@@ -1,5 +1,5 @@
 // What a running visit's executor calls (docs/api_sketch.md, "Station runs"): its structured brief and its event sink. A visit token reaches only its own visit, a cluster token only the brief of a dispatch it holds.
-import type { ResponseToolkit, Server } from "@hapi/hapi";
+import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
 import { Refusal, enforce, type AgentSettings, type DispatchBrief } from "@floor/store";
 import type { BriefSettings, VisitBrief } from "@re-cinq/floor-contracts";
 import { dispatchSettings, modelSecretKeyOf } from "../agent-config.js";
@@ -27,18 +27,19 @@ const MAX_SINK_BYTES = MAX_SINK_MIB * BYTES_PER_KIB * BYTES_PER_KIB;
 export function registerSinkRoutes(server: Server, deps: Deps): void {
   const sink = new Sink(deps);
 
-  server.route({ method: "GET", path: "/station-runs/{id}/brief", options: { auth: VISITS_AND_CLUSTERS_TOO }, handler: forOwnVisit((visitId, request, toolkit) => briefForHolder(deps, { visitId, credentials: request.auth.credentials as Credentials }, toolkit)) });
-  server.route({ method: "POST", path: "/station-runs/{id}/sink", options: { auth: VISITS_TOO, payload: { maxBytes: MAX_SINK_BYTES } }, handler: forOwnVisit((visitId, request, toolkit) => takeEvent(sink, { visitId, body: request.payload }, toolkit)) });
+  server.route({ method: "GET", path: "/station-runs/{id}/brief", options: { auth: VISITS_AND_CLUSTERS_TOO }, handler: forOwnVisit((visitId, request, toolkit) => briefForHolder(deps, visitId, request, toolkit)) });
+  server.route({ method: "POST", path: "/station-runs/{id}/sink", options: { auth: VISITS_TOO, payload: { maxBytes: MAX_SINK_BYTES } }, handler: forOwnVisit((visitId, request, toolkit) => takeEvent(sink, { visitId, body: request.payload, path: request.path }, toolkit)) });
 }
 
-async function briefForHolder(deps: Deps, asking: { visitId: string; credentials: Credentials }, toolkit: ResponseToolkit) {
-  const unheld = await refusalForUnheldDispatch(deps, asking.credentials, asking.visitId);
+async function briefForHolder(deps: Deps, visitId: string, request: Request, toolkit: ResponseToolkit) {
+  const unheld = await refusalForUnheldDispatch(deps, request.auth.credentials as Credentials, visitId);
 
-  return unheld ? forbidden(toolkit, unheld) : brief(deps, asking.visitId, toolkit);
+  return unheld ? forbidden(toolkit, unheld) : brief(deps, visitId, request, toolkit);
 }
 
-async function brief(deps: Deps, visitId: string, toolkit: ResponseToolkit) {
-  const found = isUuid(visitId) ? await deps.briefs.briefFor(visitId, deps.config.baseUrl) : null;
+async function brief(deps: Deps, visitId: string, request: Request, toolkit: ResponseToolkit) {
+  if (!isUuid(visitId)) return notFound(toolkit, `nothing is at ${request.path}`);
+  const found = await deps.briefs.briefFor(visitId, deps.config.baseUrl);
 
   if (!found) return notFound(toolkit, `no station run "${visitId}" to dispatch`);
 
@@ -126,8 +127,8 @@ function serverTokens(deps: Deps, found: DispatchBrief, visit: { settings: Brief
   return Object.fromEntries(asking.map(({ name, audience, scopes }) => [name, mintGatewayToken({ ...ask, audience, scopes }, gatewayKeys.signing!)]));
 }
 
-async function takeEvent(sink: Sink, posted: { visitId: string; body: unknown }, toolkit: ResponseToolkit) {
-  if (!isUuid(posted.visitId)) return notFound(toolkit, `no station run "${posted.visitId}"`);
+async function takeEvent(sink: Sink, posted: { visitId: string; body: unknown; path: string }, toolkit: ResponseToolkit) {
+  if (!isUuid(posted.visitId)) return notFound(toolkit, `nothing is at ${posted.path}`);
 
   try {
     await sink.take(posted.visitId, posted.body);

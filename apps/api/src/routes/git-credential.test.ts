@@ -134,4 +134,17 @@ describe("POST /station-runs/:id/git-credential", () => {
 
     expect(response.statusCode).toBe(409);
   });
+
+  it('answers 404 nothing is at <path> for the id "nope", while keeping no station run for a missing uuid', async () => {
+    const before = provider.asked.length;
+    const headers = { authorization: `Bearer ${SERVICE_TOKEN}` };
+    const bad = await injectJson(server(), { method: "POST", url: "/station-runs/nope/git-credential", headers, payload: { repo: "re-cinq/floor" } });
+    const missing = await injectJson(server(), { method: "POST", url: `/station-runs/${SOMEONE_ELSE}/git-credential`, headers, payload: { repo: "re-cinq/floor" } });
+
+    expect({ bad: { statusCode: bad.statusCode, result: bad.result }, missing: { statusCode: missing.statusCode, result: missing.result }, askedDelta: provider.asked.length - before }).toEqual({
+      bad: { statusCode: 404, result: { type: "about:blank", title: "Not Found", status: 404, detail: "nothing is at /station-runs/nope/git-credential" } },
+      missing: { statusCode: 404, result: { type: "about:blank", title: "Not Found", status: 404, detail: `no station run "${SOMEONE_ELSE}"` } },
+      askedDelta: 0,
+    });
+  });
 });
