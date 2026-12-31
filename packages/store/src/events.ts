@@ -42,6 +42,9 @@ export const CLAIM_STALE_MS = CLAIM_STALE_MINUTES * MS_PER_MINUTE;
 const UNCLAIMED_DISPATCH_MINUTES = 30;
 export const UNCLAIMED_DISPATCH_MS = UNCLAIMED_DISPATCH_MINUTES * MS_PER_MINUTE;
 
+/** The events of a run that a stop leaves queued; a node may name its start anything, so what stays is listed and the rest is dropped. */
+export const KEPT_ON_STOP = { names: ["station_run.reported", "station_run.abort"], prefix: "internal." };
+
 /** SQL for "not yet acked, dead or dropped", the predicate of the `events_claimable` index. */
 export const UNSETTLED = "acked_at is null and dead_at is null and dropped_at is null";
 
@@ -223,12 +226,13 @@ export class EventStore implements EventQueue {
     return (rows[0]?.attempts as number | undefined) ?? 0;
   }
 
-  /** Drops every unclaimed-or-not-yet-run event for a cancelled run; a claimed one is left for its worker to fail or ack. */
+  /** Drops a stopped run's unclaimed events, except those in KEPT_ON_STOP; a claimed one is left for its worker to fail or ack. */
   async dropQueued(runId: string): Promise<void> {
     await this.deps.connection.query(
       `update events set dropped_at = $2
-       where run_id = $1 and ${UNSETTLED} and claimed_at is null`,
-      [runId, this.now()],
+       where run_id = $1 and ${UNSETTLED} and claimed_at is null
+         and name <> all($3::text[]) and not starts_with(name, $4)`,
+      [runId, this.now(), KEPT_ON_STOP.names, KEPT_ON_STOP.prefix],
     );
   }
 

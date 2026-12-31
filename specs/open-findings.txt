@@ -3,7 +3,6 @@
 # scripts/check-specs.sh fails when the checks find anything else, or no longer find one of these.
 # A finding is listed once for every check that finds it.
 HOLE agent-pods:C7
-HOLE assembly-lines:A2
 HOLE assembly-lines:C7
 HOLE costs:C2
 HOLE costs:G17
@@ -27,14 +26,11 @@ HOLE live:O8
 HOLE placeholders:N1
 HOLE records:R4
 HOLE records:W6
-HOLE routing:S1
 HOLE run-reads:P4
 HOLE runs:E7
-HOLE runs:S6
 HOLE schedules:C12
 HOLE schedules:C9
 HOLE security:G7
 HOLE station-contract:D2
 HOLE station-contract:D5
-HOLE station-contract:K1
 HOLE sweep:S6
