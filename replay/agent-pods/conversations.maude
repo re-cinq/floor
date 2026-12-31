@@ -1,0 +1,92 @@
+*** Which conversation a visit of a station that continues is given, small enough to replay against the store:
+*** conversations.replay.test.ts. It states no rule. The rules are those of AGENT-PODS-CONVERSATIONS and of the
+*** parts it includes. The reader leaves out the facts a store holds nothing of: startArrived only keeps a rule of
+*** the runs from firing, and visitDispatch is said by no start.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/outcome.maude
+load ../../specs/security/callers.maude
+load ../../specs/security/visit-tokens.maude
+load ../../specs/agent-pods/pod.maude
+load ../../specs/agent-pods/sink.maude
+load ../../specs/agent-pods/fallback.maude
+load ../../specs/agent-pods/conversations.maude
+
+mod AGENT-PODS-CONVERSATIONS-REPLAY is
+  including AGENT-PODS-CONVERSATIONS .
+  including STORY .
+
+  *** a second node of an agent station, which no rule of a run names
+  op Station.other : -> Station [ctor] .
+  eq kindOf(Station.other) = StationKind.agent .
+
+  *** the visits are of the agent station at Station.first and of Station.other; the one that is open asks. The soup
+  *** holds no run and no Agent, so that no run walks on and nothing is posted to the sink, and a start has already
+  *** arrived, so that start-arrives-for-subject never fires
+  op round : Nat -> Visit .
+  eq round(N:Nat) = stationRun(Run.one, Station.first, N:Nat) .
+  op elsewhere : -> Visit .
+  eq elsewhere = stationRun(Run.one, Station.other, 1) .
+  op otherRun : -> Visit .
+  eq otherRun = stationRun(Run.two, Station.first, 1) .
+  op kept : Visit VisitState -> Soup .
+  eq kept(V:Visit, S:VisitState) = visit(V:Visit, S:VisitState) recordOf(V:Visit, RecordType.session) .
+
+  op continuing : -> Soup .
+  eq continuing = startArrived(SubjectKey.one) conversationContinues(Station.first) .
+
+  *** a cancelled run's visit is closed only when a visit is next opened by hand, after that one's conversation is
+  *** decided: the failed visit of the other node is that start, so the cancelled one is closed when round 3 opens
+  eq start("cancelled") = continuing kept(round(1), VisitState.succeeded) visit(round(2), VisitState.cancelled)
+    visit(elsewhere, VisitState.failed) visit(round(3), VisitState.open) .
+  eq start("saved nothing") = continuing kept(round(1), VisitState.succeeded) visit(round(2), VisitState.succeeded)
+    visit(round(3), VisitState.open) .
+  eq start("failed") = continuing kept(round(1), VisitState.succeeded) kept(round(2), VisitState.failed)
+    visit(round(3), VisitState.open) .
+  eq start("only failed") = continuing kept(round(1), VisitState.failed) visit(round(2), VisitState.open) .
+  eq start("two kept") = continuing kept(round(1), VisitState.succeeded) kept(round(2), VisitState.succeeded)
+    visit(round(3), VisitState.open) .
+  eq start("newer on another node") = continuing kept(round(1), VisitState.succeeded)
+    kept(elsewhere, VisitState.succeeded) visit(round(2), VisitState.open) .
+  eq start("only on another node") = continuing kept(elsewhere, VisitState.succeeded) visit(round(1), VisitState.open) .
+  eq start("only in another run") = continuing kept(otherRun, VisitState.succeeded) visit(round(1), VisitState.open) .
+
+  *** keyed: the other run asks, and the first run holds what it may continue. Which of two visits with the value is
+  *** resumed is not modelled, so each start holds one at most
+  op keyed : -> Soup .
+  eq keyed = continuing conversationKeyed(Station.first) .
+  op sameRepo : -> Soup .
+  eq sameRepo = runRepo(Run.one, FloorRepo.shop) runRepo(Run.two, FloorRepo.shop) .
+  op sameValue : -> Soup .
+  eq sameValue = conversationKeyValue(Run.one, 1) conversationKeyValue(Run.two, 1) .
+
+  eq start("same value") = keyed sameRepo sameValue kept(round(1), VisitState.succeeded) visit(otherRun, VisitState.open) .
+  eq start("same value, no repository") = keyed sameValue kept(round(1), VisitState.succeeded) visit(otherRun, VisitState.open) .
+  eq start("same value behind a cancelled one") = keyed sameRepo sameValue kept(round(1), VisitState.succeeded)
+    visit(round(2), VisitState.cancelled) visit(elsewhere, VisitState.failed) visit(otherRun, VisitState.open) .
+  eq start("same value failed") = keyed sameRepo sameValue kept(round(1), VisitState.failed) visit(otherRun, VisitState.open) .
+  eq start("same value saved nothing") = keyed sameRepo sameValue visit(round(1), VisitState.succeeded)
+    visit(otherRun, VisitState.open) .
+  eq start("another value") = keyed sameRepo conversationKeyValue(Run.one, 1) conversationKeyValue(Run.two, 2)
+    kept(round(1), VisitState.succeeded) visit(otherRun, VisitState.open) .
+  eq start("another repository") = keyed sameValue runRepo(Run.one, FloorRepo.shop)
+    kept(round(1), VisitState.succeeded) visit(otherRun, VisitState.open) .
+  eq start("same value on another node") = keyed sameRepo sameValue kept(elsewhere, VisitState.succeeded)
+    visit(otherRun, VisitState.open) .
+  eq start("same value in the same run") = keyed conversationKeyValue(Run.one, 1) kept(round(1), VisitState.succeeded)
+    visit(round(2), VisitState.open) .
+  eq start("no value") = keyed kept(round(1), VisitState.succeeded) visit(round(2), VisitState.open) .
+endm

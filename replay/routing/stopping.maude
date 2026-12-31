@@ -1,0 +1,68 @@
+*** What a stop leaves in the queue, and who claims an abort, small enough to replay against the stores and the
+*** dispatcher: stopping.replay.test.ts. The rules are those of ROUTING-STOPPING, ROUTING-ABORTS and their parts.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/routing/events.rules.maude
+load ../../specs/routing/stopping.maude
+load ../../specs/routing/stopping.rules.maude
+load ../../specs/routing/aborts.maude
+load ../../specs/routing/aborts.rules.maude
+
+mod ROUTING-STOPPING-REPLAY is
+  including ROUTING-EVENTS-RULES .
+  including ROUTING-STOPPING-RULES .
+  including ROUTING-ABORTS-RULES .
+  including STORY .
+
+  *** a line and two stations of its own, which no rule of a run names, so that only the queue moves the walk
+  op Line.replayed : -> Line [ctor] .
+  ops Station.worked Station.next : -> Station [ctor] .
+  eq kindOf(Station.worked) = StationKind.service .
+  eq kindOf(Station.next) = StationKind.service .
+  eq edgeOn(Line.replayed, Station.worked, VisitState.succeeded) = toNode(Station.next) .
+  eq edgeOn(Line.replayed, Station.next, VisitState.succeeded) = EdgeEnd.exit .
+
+  *** bookkeeping: the queued start of the second node, which the routing models do not have as a fact
+  ops replayedStartQueued replayedStartDropped : -> Fact [ctor] .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars SOUP : Soup .
+
+  *** the spec sentence "drops the run's dispatches and node starts that nobody has claimed", for the node start
+  eq { run(RUN, LINE, settled(Outcome.cancelled)) replayedStartQueued SOUP } =
+    { run(RUN, LINE, settled(Outcome.cancelled)) replayedStartDropped SOUP } .
+  *** nobody posts a report after the stop here: a late post is not what this replay is about
+  eq { run(RUN, LINE, settled(Outcome.cancelled)) routingReportLeft SOUP } =
+    { run(RUN, LINE, settled(Outcome.cancelled)) SOUP } .
+
+  *** a start has already arrived, so that no rule of a start on a subject fires
+  op stopped : -> Soup .
+  eq stopped = startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open) routingExtraLeft .
+  op firstOpen : -> Soup .
+  eq firstOpen = stopped routingReportLeft visit(stationRun(Run.one, Station.worked, 1), VisitState.open) .
+  *** the first visit has reported after a worker claimed and acked its dispatch, so its abort waits
+  op firstReported : -> Soup .
+  eq firstReported = stopped visit(stationRun(Run.one, Station.worked, 1), VisitState.succeeded)
+    visitDispatch(stationRun(Run.one, Station.worked, 1), DispatchStanding.acked)
+    routingClaimedOpen(stationRun(Run.one, Station.worked, 1))
+    agentResource(stationRun(Run.one, Station.worked, 1)) .
+
+  eq start("queued dispatch") = firstOpen visitDispatch(stationRun(Run.one, Station.worked, 1), DispatchStanding.queued) .
+  eq start("held dispatch") = firstOpen visitDispatch(stationRun(Run.one, Station.worked, 1), DispatchStanding.claimed)
+    agentResource(stationRun(Run.one, Station.worked, 1)) .
+  eq start("abort waits") = firstReported routingReportLeft
+    visit(stationRun(Run.one, Station.next, 1), VisitState.open)
+    visitDispatch(stationRun(Run.one, Station.next, 1), DispatchStanding.queued) .
+  eq start("queued node start") = firstReported replayedStartQueued .
+endm

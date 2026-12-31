@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import type { NodeVisit } from "@re-cinq/floor-assembly-lines";
 import { itemsOf, producedValue } from "./fan-items.js";
 import { canonicalRepo } from "./repo-name.js";
+import { subjectCandidates } from "./subject-key.js";
 import type { AgentSettings, Brief, Item, Report, Run, Visit } from "./types.js";
 
 export type Queryable = Pool | PoolClient;
@@ -165,4 +166,15 @@ export async function withTransaction<T>(pool: Pool, work: (client: PoolClient) 
   } finally {
     client.release();
   }
+}
+
+export function addSubjectCondition(conditions: string[], values: unknown[], subjectKey: string | undefined): void {
+  if (subjectKey === undefined) return;
+
+  const { argument, exact, folded } = subjectCandidates(subjectKey);
+
+  values.push([exact, folded], exact, argument);
+  const [keys, written, named] = [values.length - 2, values.length - 1, values.length];
+
+  conditions.push(`subject_key = any($${keys}::text[]) and (subject_key = $${written} or start_items -> $${named}::text ->> 'kind' = 'git')`);
 }
