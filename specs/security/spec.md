@@ -32,7 +32,7 @@ Every request to the floor comes from one kind of caller: a service with the ser
 - The git credential route answers 400 for a request that names no repository and 404 for a visit the floor does not have.
 - A pod names the repository as `owner/name` without the host, in any case and with or without `.git`, and a request that names the host too is answered 403.
 - The floor asks the provider with the provider's own token and never the service token, it tells the provider the clone URL, the access, the run, the visit and how the run was started, it waits 20 seconds for the answer, and an answer that is not a username and a password is a refusal.
-- A visit of a run that has ended gets no git credential.
+- A visit of a run that has ended gets no git credential, and the git credential route answers it 409. ([validated by returns 409 for $access on an open visit whose run $ending, asking the provider nothing](../../apps/api/src/routes/git-credential-run-ended.test.ts#L61), [validated by serves write to the visit a start by hand opened on a cancelled run](../../apps/api/src/routes/git-credential-run-ended.test.ts#L87))
 
 ## Gateway tokens
 

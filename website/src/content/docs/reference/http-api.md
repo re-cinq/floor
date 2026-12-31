@@ -107,7 +107,7 @@ It answers `201`, or `200` with `"joined": true` when a run on that subject was 
 | `GET /station-runs/{id}/brief` | What the visit needs, its settings, a fresh visit token and its gateway tokens | service, visit |
 | `POST /station-runs/{id}/records`, `GET /station-runs/{id}/records` | Writes and reads its logs, turns and model calls | service, visit |
 | `POST /station-runs/{id}/sink` | Takes the events of an agent's supervisor | service, visit |
-| `POST /station-runs/{id}/git-credential` | A git credential for a repository the visit needs. `501` when none is configured | service, visit |
+| `POST /station-runs/{id}/git-credential` | A git credential for a repository the visit needs. `409` once the visit has reported or its run has ended, `501` when none is configured | service, visit |
 | `GET /conversations/{id}`, `POST /conversations/{id}` | Reads and saves a visit's conversation | service, visit |
 | `GET /skills/settings.json` | The agent's settings, which a pod's init fetches with no credential. It answers `{}` | anyone |
 

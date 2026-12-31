@@ -11,3 +11,5 @@ Rules that are one call of the code must share one function in the table, with t
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
+
+`security/` replays the git credential a pod trades its visit token for, through the real route and a stand-in provider over HTTP, while the run is cancelled or walks to an end. It leaves out the rules of a failed first visit and of a second node that cannot be opened: only the first visit of the first round holds a token, so no credential is asked for past them. The reader leaves out `startArrived`, `unattendedVisits` and `edgeTaken`, which are about starting and walking runs.

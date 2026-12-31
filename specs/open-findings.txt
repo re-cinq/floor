@@ -43,7 +43,6 @@ HOLE schedules:C12
 HOLE schedules:C9
 HOLE schedules:K10
 HOLE secrets:V6
-HOLE security:G7
 HOLE security:V5
 HOLE station-contract:D2
 HOLE station-contract:D5

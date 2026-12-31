@@ -211,7 +211,8 @@ GET    /station-runs/:id/brief           // for the executor: the visit's `runId
                                          // that ask for a gateway token. 409 once the visit is done, or once its run has ended
 POST   /station-runs/:id/git-credential  // { repo: "owner/name" }, visit token -> { username, password } for a repository
                                          // the visit has a git need for, read or write as the need declares. 403 for
-                                         // any other repository, 501 on a floor with no provider, 502 when it refuses.
+                                         // any other repository, 409 once the visit is done or its run has ended,
+                                         // 501 on a floor with no provider, 502 when it refuses.
                                          // The provider is asked with `FLOOR_GIT_CREDENTIAL_TOKEN`, never the service token
 ```
 
