@@ -28,8 +28,8 @@ A fan-out runs one node of an assembly line once for each entry of a list that a
 - The outcome is decided when all the branches have reported, so a branch that failed does not cancel the others.
 - Of several branches that report together, the last to commit sees them all, and the node after the body is launched once.
 - An empty list runs no branch, and the walk goes on as if the body reported `success`.
-- The branches of one fan-out count as one visit of the body toward the 200 visits that a run may make with no person acting.
-- A pass over an empty list takes an iteration of the body, so the next fan-out to the body gets the iteration after it.
+- The branches of one fan-out, and a pass over an empty list, count as one visit of the body toward the 200 visits that a run may make with no person acting. ([validated by launches the join when 198 visits and one fan-out of 3 branches make 199](../../packages/assembly-lines/src/transition-fanout-ceiling.test.ts#L31), [validated by halts on maxNodes when 199 visits and one fan-out of 3 branches make 200](../../packages/assembly-lines/src/transition-fanout-ceiling.test.ts#L37), [validated by counts an empty pass as 1 visit, halting at maxNodes 2 after the source](../../packages/assembly-lines/src/transition-fanout-ceiling.test.ts#L71))
+- A pass over an empty list takes the iteration of the body that a visit there would have had, so the next fan-out to the body gets the iteration after it. ([validated by launches the join at iteration 2 when the source listed nothing on iteration 2](../../packages/assembly-lines/src/transition-empty-fanout.test.ts#L15), [validated by fans out at iteration 3 in the round after an empty second round](../../packages/assembly-lines/src/transition-empty-fanout.test.ts#L31))
 
 ## Collecting
 

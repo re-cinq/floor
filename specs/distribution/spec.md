@@ -22,7 +22,7 @@ A floor serves several clusters, and each cluster runs a cluster agent that pull
 
 ## Cluster tokens
 
-- A cluster token is the token of one cluster, and it reaches only the nine routes the cluster agent calls: `PUT /clusters/{id}`, `GET /agent-definitions/{id}/recipes`, the three repository secret routes, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail`.
+- A cluster token is the token of one cluster, and it reaches only the ten routes the cluster agent calls: `PUT /clusters/{id}`, `GET /station-runs/{id}/brief`, `GET /agent-definitions/{id}/recipes`, the three repository secret routes, `POST /events`, `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail`. ([validated by refuses a cluster token on starting or cancelling a run, putting an agent definition, creating a cluster, foreign posts, and every route outside the cluster scope](../../apps/api/src/routes/cluster-tokens.acceptance.test.ts#L222))
 - `POST /clusters/{id}/token` mints a new token for the cluster and answers it once, and it takes no body or a body with `revokePrevious` alone.
 - The token that is in use when a new one is minted keeps working until the new token is first used, and when a second token is minted before the first new one was used, that first new token stops working at once and the token in use keeps working.
 - `POST /clusters/{id}/token` with `revokePrevious: true` stops the old token at once.
@@ -31,13 +31,14 @@ A floor serves several clusters, and each cluster runs a cluster agent that pull
 - A cluster token posts only `agent_definition.reported` to `POST /events`, and only with its own cluster id in the payload, and any other post is answered 403.
 - `GET /agent-definitions/{id}/recipes` answers any cluster token for any agent definition, whatever the tags of its cluster.
 - A cluster agent on its own token dispatches a visit it claimed: it reads the brief of the visit and launches its pod.
+- `GET /station-runs/{id}/brief` answers a cluster token only while its cluster holds the claim on the dispatch of that visit, and any other ask with a cluster token is answered 403, also for a visit the floor does not have. ([validated by returns 200 with the service token's brief for the dispatch east holds](../../apps/api/src/routes/brief-cluster.acceptance.test.ts#L95), [validated by returns 403 for the claim, not the scope, when $holding](../../apps/api/src/routes/brief-cluster.acceptance.test.ts#L84))
 
 ## Pausing
 
 - `PUT /clusters/{id}/paused` with `paused: true` takes a cluster out of rotation, and with `paused: false` it puts the cluster back.
 - A paused cluster still registers.
-- The claim of a paused cluster is answered 204 with no body and claims nothing, and what the cluster claimed before stays claimed.
-- A claim made with the service token says which cluster it is for in the `x-floor-cluster` header and answers nothing when a cluster named there is paused, and a service-token claim that names no cluster is never held back by a pause.
+- The claim of a paused cluster is given no dispatch and is still given aborts and changed agent definitions, it is answered 204 with no body when it claims nothing, and what the cluster claimed before stays claimed. ([validated by returns the abort and leaves the new dispatch queued until resumed, naming it by $naming](../../apps/api/src/routes/clusters-paused-abort.acceptance.test.ts#L39), [validated by returns agent_definition.changed, then 204 with a dispatch still queued, recording no worker claim](../../apps/api/src/routes/clusters-paused-abort.acceptance.test.ts#L60))
+- A claim made with the service token says which cluster it is for in the `x-floor-cluster` header and answers no dispatch when a cluster named there is paused, and a service-token claim that names no cluster is never held back by a pause. ([validated by gives the waiting dispatch to a claim on the service token that names no cluster](../../apps/api/src/routes/clusters-paused-abort.acceptance.test.ts#L83), [validated by returns the abort and leaves the new dispatch queued until resumed, naming it by $naming](../../apps/api/src/routes/clusters-paused-abort.acceptance.test.ts#L39))
 - A pod whose run was cancelled is stopped, also while its cluster is paused.
 
 ## Recipes

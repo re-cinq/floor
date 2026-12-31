@@ -101,6 +101,15 @@ export function peel(body: unknown): unknown {
   return isRecord(body) && "source" in body && "event" in body ? body.event : body;
 }
 
+const namedPod = z.object({ source: z.object({ pod: z.string().min(1) }) });
+
+/** The pod that posted, when the envelope names one. */
+export function podOf(body: unknown): string | undefined {
+  const { data: envelope } = namedPod.safeParse(body);
+
+  return envelope?.source.pod;
+}
+
 export function readSinkEvent(body: unknown): SinkEvent {
   const payload = peel(body);
 

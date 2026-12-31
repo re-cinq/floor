@@ -24,39 +24,44 @@ mod DISTRIBUTION-PAUSING is
     clusterRegisters(Cluster.internal, 1, clusterPaused(Cluster.internal) cluster(Cluster.internal, Seen.never)) ==
     clusterPaused(Cluster.internal) cluster(Cluster.internal, seenAt(1)) .
 
-  *** @stmt P3 @e566166c the claim of a paused cluster answers 204 and claims nothing, and what it claimed stays claimed
+  *** @stmt P3 @0171cb58 a paused cluster claims no dispatch, still claims aborts and changes, and keeps what it holds
   op clusterClaimed : Cluster Soup -> Soup .
   eq clusterClaimed(CLUSTER, SOUP) =
-    if has(clusterPaused(CLUSTER), SOUP) then SOUP else changesHanded(CLUSTER, SOUP) fi .
+    if has(clusterPaused(CLUSTER), SOUP) then changesHanded(CLUSTER, SOUP)
+    else dispatchesHanded(changesHanded(CLUSTER, SOUP)) fi .
+  op dispatchesHanded : Soup -> Soup .
+  eq dispatchesHanded(visitDispatch(VISIT, DispatchStanding.queued) SOUP) =
+    visitDispatch(VISIT, DispatchStanding.claimed) dispatchesHanded(SOUP) .
+  eq dispatchesHanded(SOUP) = SOUP [owise] .
   op changesHanded : Cluster Soup -> Soup .
   eq changesHanded(CLUSTER, definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.queued) SOUP) =
     definitionChange(DEFINITION, CLUSTER, VERSION, DispatchStanding.claimed) changesHanded(CLUSTER, SOUP) .
   eq changesHanded(CLUSTER, SOUP) = SOUP [owise] .
   eq scenario("distribution:P3") =
     clusterClaimed(Cluster.internal, clusterPaused(Cluster.internal)
+      visitDispatch(deskVisit, DispatchStanding.queued)
       definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued)
       definitionChange(AgentDefinition.shared, Cluster.internal, 2, DispatchStanding.claimed)) ==
-    clusterPaused(Cluster.internal)
-    definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued)
+    clusterPaused(Cluster.internal) visitDispatch(deskVisit, DispatchStanding.queued)
+    definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.claimed)
     definitionChange(AgentDefinition.shared, Cluster.internal, 2, DispatchStanding.claimed) .
   op distributionPausedSaid : Soup -> Sayings .
   eq distributionPausedSaid(clusterPaused(CLUSTER) SOUP) = distributionNamedSaid ;;
     answersTo("distribution:P2", "a paused cluster", "PUT /clusters/{id}", "registers", "yes") ;;
-    answersTo("distribution:P3", "a paused cluster", "POST /events/claim", "returns", "nothing") ;;
-    answersTo("distribution:P3", "a paused cluster", "POST /events/claim", "status", "204") .
+    answersTo("distribution:P3", "a paused cluster", "POST /events/claim", "returns", "no dispatch") ;;
+    answersTo("distribution:P3", "a paused cluster", "POST /events/claim", "status when it claims nothing", "204") .
   eq distributionPausedSaid(SOUP) = distributionNamedSaid [owise] .
 
-  *** @stmt P4 @2b8bf16c a service-token claim names its cluster in x-floor-cluster; one that names none is not held
+  *** @stmt P4 @6f395420 a service-token claim names its cluster in x-floor-cluster; one that names none is not held
   op distributionNamedSaid : -> Sayings .
   eq distributionNamedSaid =
     answersTo("distribution:P4", callerNamed(Caller.service), "POST /events/claim",
-      "answer when a cluster named in x-floor-cluster is paused", "nothing") ;;
+      "dispatches answered when a cluster named in x-floor-cluster is paused", "none") ;;
     answersTo("distribution:P4", callerNamed(Caller.service), "POST /events/claim",
       "held back by a pause when it names no cluster", "never") .
 
   *** @stmt P5 @3da4b898 a pod whose run was cancelled is stopped, also while its cluster is paused
-  crl [distribution-agent-claims-abort] : { visitAbort(VISIT) agentResource(VISIT) SOUP } => { SOUP }
-    if not has(clusterPaused(deskCluster), SOUP) .
+  rl [distribution-agent-claims-abort] : { visitAbort(VISIT) agentResource(VISIT) SOUP } => { SOUP } .
   eq promise("distribution:P5") = [] (there(visitAbort(deskVisit)) -> <> ~ there(agentResource(deskVisit))) .
 
   eq say(clusterPauseAsked(CLUSTER)) = "" .

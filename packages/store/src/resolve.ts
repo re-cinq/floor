@@ -26,6 +26,7 @@ export function flattenItem(bagEntry: Item): string {
 
 export interface ResolvedNeeds {
   needs: Record<string, string>;
+  items: Record<string, Item>;
   missing: string[];
 }
 
@@ -39,7 +40,7 @@ export function resolveNeeds(
   const { items: supplied, missing } = needItemsOf(specs, bind, bag, producedSincePerson);
   const needs = Object.fromEntries(Object.entries(supplied).map(([name, bagEntry]) => [name, flattenItem(bagEntry)]));
 
-  return { needs, missing };
+  return { needs, items: supplied, missing };
 }
 
 // A cast to Partial here, not the bag's own declared type: without noUncheckedIndexedAccess, `bag[key]` on a plain Record types as always-defined, which is not true of a bag a key may simply not be in.
