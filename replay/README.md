@@ -8,6 +8,8 @@ Rules that are one call of the code must share one function in the table, with t
 
 `blobs/` replays the blob routes and the reap through the real routes and the floor's loop, so it builds what `apps/api` imports: the packages of the `specs` job are enough. No forbidden upload is tried in `upload.maude`: the route takes an upload from any visit whose token still lives, while the model uploads only while the visit is open. The reap reader leaves out `startArrived`, `runEvent`, `visitAbort` and `unattendedVisits`, which are about starting and walking runs and say nothing of a blob, and `sweepReplica`: the one replica of the model holds the lease from the start, and the loop takes it only at its first pass.
 
+`blobs/seeding.maude` starts a line that ships files through the start route, or by an event where only an event fills an item, and reads the bag back. Its reader leaves out no fact; the items the caller passes, the shas and the event's fills are said back from what the replay still holds of the request. A refusal counts only when it names a file of the line with the line's hash. No start leaves two files both missing and not replaced, since the model allows a refusal naming either and the code names one.
+
 `event-queues.ts` gives the memory and the Postgres event queue on a clock of the replay's own.
 
 `ending/` leaves out `unattendedVisits`: no store keeps that count of a walk, which derives it from the visits each time. Its two checks of a start make no run working, so that the walk past a start is not replayed.
