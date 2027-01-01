@@ -39,16 +39,21 @@ mod SWEEP-CHECK is
   eq sweepEndedGrace = 1 .
   eq sweepReapEvery = 1 .
   eq sweepDay = 2 .
-  *** the whole walk of the sample line, with a start by hand still to come
-  eq start("walk") = now(0) routingExtraLeft idleRun(Run.one) reopenLeft(Run.one) .
+  *** the whole walk of the sample line, once with a worker's claim still to come and once with a start by hand:
+  *** both in one world double the states of the whole check, which Maude then may not finish in time
+  eq start("walk") = now(0) routingExtraLeft idleRun(Run.one) .
+  eq start("walk by hand") = now(0) idleRun(Run.one) reopenLeft(Run.one) .
   *** an agent visit that nobody reports on, of a run no start joins: a worker holds its dispatch and made its
-  *** Agent, the agent names a fallback model, the launch may fail back once and the cluster agent may restart once
-  eq start("silent") = now(0) run(Run.two, Line.sample, RunState.open)
+  *** Agent, the agent names a fallback model, and either the launch may fail back once
+  *** or the cluster agent may restart once
+  op sweepSilentVisit : -> Soup .
+  eq sweepSilentVisit = now(0) run(Run.two, Line.sample, RunState.open)
     visit(stationRun(Run.two, Station.first, 1), VisitState.open)
     visitDispatch(stationRun(Run.two, Station.first, 1), DispatchStanding.claimed)
     agentResource(stationRun(Run.two, Station.first, 1))
-    catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.listed)
-    sweepFailBackLeft sweepRestartLeft .
+    catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.listed) .
+  eq start("silent, launch failing") = sweepSilentVisit sweepFailBackLeft .
+  eq start("silent, agent restarting") = sweepSilentVisit sweepRestartLeft .
   *** a person's visit that waits and two replicas, of which one may be told to stop and one reap may fail; the
   *** blobs: one the produced record of a visit that succeeded names, one the line names as a file, one nothing
   *** names, and one the person's page may still upload

@@ -1,6 +1,6 @@
 # Replaying the models against the code
 
-`npm run specs:replay` runs the steps a model under `specs/` allows against the store and the sink, and the calls it forbids, with [`testModel`](https://re-cinq.github.io/spec-proof/reference/test-model/). It needs Maude (`MAUDE`, or `maude` on the path) and the packages that the store and the sink import, built (`npm run build`, or the list in the `specs` job of `ci.yml`). `FLOOR_TEST_PG=1` replays on Postgres too, and `SPEC_PROOF_REQUIRED=1` fails a run without Maude in place of skipping it.
+`npm run specs:replay` runs the steps a model under `specs/` allows against the store and the sink, and the calls it forbids, with [`testModel`](https://re-cinq.github.io/spec-proof/reference/test-model/). It needs Maude (`MAUDE`, or `maude` on the path) and the packages that the store and the sink import, built (`npm run build`, or the list in the `replays` job of `ci.yml`). `FLOOR_TEST_PG=1` replays on Postgres too, and `SPEC_PROOF_REQUIRED=1` fails a run without Maude in place of skipping it.
 
 An area is a folder of its own: a `.maude` check file that includes the rules of `specs/` and adds only its starts, a `*.replay.test.ts` that calls `testModel`, a table from each rule to the call that does that step, and a reader that says what the store holds. `npx spec-proof steps <check file> <module>` lists the rules and steps. Keep a check file small: every step is a test.
 
@@ -19,7 +19,7 @@ Each check file says in its first lines what it replays. What is not plain from 
 - **`event-queues.ts`** gives the memory and the Postgres event queue on a clock of the replay's own.
 - **`agent-pods/fallback`, `security/tokens`** run the real server and loop of `floor.ts`, on a clock of the replay's own. A gateway token counts as good only when it lives as long as the visit token beside it.
 - **`agent-pods/conversations`**: in the "cancelled" start a start by hand of another node comes between, because the store picks the conversation of a visit before it closes the open visits of a cancelled run.
-- **`blobs/`** goes through the real routes and the floor's loop, so it builds what `apps/api` imports; the packages of the `specs` job are enough. In `seeding.maude` a refusal counts only when it names a file of the line with the line's hash, and no start leaves two files both missing and not replaced, since the model allows a refusal naming either and the code names one.
+- **`blobs/`** goes through the real routes and the floor's loop, so it builds what `apps/api` imports; the packages of the `replays` job are enough. In `seeding.maude` a refusal counts only when it names a file of the line with the line's hash, and no start leaves two files both missing and not replaced, since the model allows a refusal naming either and the code names one.
 - **`costs/missing`** says a priced call as often as the cost of the run counts its dollar, so on Postgres a visit counted twice for a twin station is seen.
 - **`definitions/archived-starts`** counts a 400 as a start turned away and does not compare its words. Its clock goes on a millisecond with each call, which is how the reader tells a retired version from one that a second archiving archived.
 - **`dispatch/local`** runs the real claim loop and `LocalCliLauncher` with a fake CLI, and counts the CLIs alive.
