@@ -234,7 +234,9 @@ export class AssemblyRunStore implements RunStore {
   }
 
   private async reportInClient(client: PoolClient, visitId: string, report: Report, worker?: string): Promise<Visit> {
-    const visit = await writeReport(client, { visitId, report, worker, now: this.now() });
+    const { visit, isFirst } = await writeReport(client, { visitId, report, worker, now: this.now() });
+
+    if (!isFirst) return visit;
 
     await runReportEffects({
       events: this.eventsOn(client),

@@ -155,7 +155,7 @@ export async function insertVisit(client: PoolClient, opening: { runId: string; 
   return { visit: toVisit(row), created: row.created };
 }
 
-export async function writeReport(client: PoolClient, write: ReportWrite): Promise<Visit> {
+export async function writeReport(client: PoolClient, write: ReportWrite): Promise<{ visit: Visit; isFirst: boolean }> {
   const { rows } = await client.query("select * from station_runs where station_run_id = $1 for update", [write.visitId]);
 
   enforce(rows[0], `no visit "${write.visitId}"`);
@@ -171,7 +171,7 @@ export async function writeReport(client: PoolClient, write: ReportWrite): Promi
 
   console.log(`floor store: visit ${visit.id} reported ${visit.report?.outcome}`);
 
-  return visit;
+  return { visit, isFirst: stored.report === null };
 }
 
 export function listQuery(filter: RunFilter, page: Page): { text: string; values: unknown[] } {
