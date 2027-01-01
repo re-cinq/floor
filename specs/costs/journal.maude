@@ -112,7 +112,7 @@ mod COSTS-JOURNAL is
   eq holds("costs:J6", journalled(RUN, NUMBER, JournalEntry.runStarted) SOUP) = false .
   eq holds("costs:J6", SOUP) = true [owise] .
 
-  *** @stmt J7 @128813e2 a run from before the journal has none, and its visits and records stay readable
+  *** @stmt J7 @f0315861 a run settled before the journal has none, and its visits and records stay readable
   eq holds("costs:J7", runBeforeJournal(RUN) journalled(RUN, NUMBER, ENTRY) SOUP) = false .
   eq holds("costs:J7", SOUP) = true [owise] .
   *** @stmt J8 @e367ee46 a record of a visit that nobody opened is kept and gets no journal entry
@@ -122,8 +122,9 @@ mod COSTS-JOURNAL is
       "kept, with no journal entry") .
   op journalSaid : Soup -> Sayings .
   eq journalSaid(runBeforeJournal(RUN) SOUP) = journalReadSaid ;;
-    answers("costs:J7", "GET /station-runs", "a run from before the journal", "its visits are read") ;;
-    answers("costs:J7", "GET /station-runs/{id}/records", "a run from before the journal", "its records are read") .
+    answers("costs:J7", "GET /station-runs", "a run that settled before the journal", "its visits are read") ;;
+    answers("costs:J7", "GET /station-runs/{id}/records", "a run that settled before the journal",
+      "its records are read") .
   eq journalSaid(SOUP) = journalReadSaid [owise] .
 
   eq journalSays(entryVisitOpened(CALL)) = visitCalled(CALL) + " opened" .
@@ -134,7 +135,7 @@ mod COSTS-JOURNAL is
   eq journalSays(JournalEntry.runSettled) = "the run settled" .
   eq journalSays(JournalEntry.runReopened) = "the run was reopened" .
   eq journalSays(JournalEntry.runStarted) = "the run started" .
-  eq say(runBeforeJournal(RUN)) = "The " + called(RUN) + " is from before the floor kept a journal." .
+  eq say(runBeforeJournal(RUN)) = "The " + called(RUN) + " settled before the floor kept a journal." .
   eq say(journalOutcome(RUN, NUMBER, STATE)) = "" .
   eq say(journalSessionLeft(CALL)) = "" .
   eq act('journal-session-record-saved) = "The sink saves a session record on an open visit." .

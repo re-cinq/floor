@@ -53,7 +53,7 @@ mod PLACEHOLDERS-TEMPLATES is
   eq holds("placeholders:T3", templateStarted(TemplatePayload.nested) SOUP) = false .
   eq holds("placeholders:T3", SOUP) = true [owise] .
 
-  *** @stmt T4 @f87e13d8 a payload without the named field starts no run, and the event keeps that reason
+  *** @stmt T4 @9b18c151 a payload without the named field starts no run, and the event keeps that reason
   eq templateReads(TemplatePayload.lacking) = TemplateVerdict.notThere .
   crl [placeholder-event-is-refused] : { templateEvent(PAYLOAD) SOUP } => { templateRouted(PAYLOAD, SOUP) }
     if templateReads(PAYLOAD) =/= TemplateVerdict.filled .
@@ -62,14 +62,14 @@ mod PLACEHOLDERS-TEMPLATES is
     if VERDICT =/= TemplateVerdict.notThere .
   eq holds("placeholders:T4", SOUP) = true [owise] .
 
-  *** @stmt T5 @d6626e41 a field that is an object, a list or null starts no run, and the event keeps that reason
+  *** @stmt T5 @6dc11fc6 a field that is an object, a list or null starts no run, and the event keeps that reason
   eq templateReads(TemplatePayload.objectField) = TemplateVerdict.notScalar .
   eq holds("placeholders:T5", templateStarted(TemplatePayload.objectField) SOUP) = false .
   ceq holds("placeholders:T5", templateRefused(TemplatePayload.objectField, VERDICT) SOUP) = false
     if VERDICT =/= TemplateVerdict.notScalar .
   eq holds("placeholders:T5", SOUP) = true [owise] .
 
-  *** @stmt T6 @3bbb3f40 a filled value over 4096 bytes starts no run, and the event keeps that reason
+  *** @stmt T6 @fe62512f a filled value over 4096 bytes starts no run, and the event keeps that reason
   eq templateReads(TemplatePayload.oversized) = TemplateVerdict.tooLong .
   eq holds("placeholders:T6", templateStarted(TemplatePayload.oversized) SOUP) = false .
   ceq holds("placeholders:T6", templateRefused(TemplatePayload.oversized, VERDICT) SOUP) = false

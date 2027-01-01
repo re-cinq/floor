@@ -15,6 +15,8 @@ mod STATION-CONTRACT-ITEMS is
   op freshFrom : Visit -> Fact [ctor] .
   op staleStartItems : Run -> Fact [ctor] .
   op staleProduce : Visit ItemName -> Fact [ctor] .
+  *** bookkeeping: the store refused a start by hand on the run
+  op contractHandRefused : Run -> Fact [ctor] .
 
   vars RUN : Run .
   vars LINE : Line .
@@ -121,11 +123,20 @@ mod STATION-CONTRACT-ITEMS is
   *** @stmt B5 @f28e8d16 a visit started by hand opens with nothing fresh, so a required fresh need refuses it
   crl [contract-person-starts-checker-by-hand] :
     { reopenLeft(RUN) run(RUN, LINE, settled(OUTCOME)) runAbout(RUN, KEY) SOUP } =>
-    { handOpens(RUN, Station.checker,
-        personActsAt(stationRun(RUN, Station.checker, nextRound(RUN, Station.checker, SOUP)),
-          run(RUN, LINE, RunState.open) runAbout(RUN, KEY) cancelOpen(RUN, SOUP))) }
+    { contractHandStarts(RUN, Station.checker, run(RUN, LINE, settled(OUTCOME)) runAbout(RUN, KEY) SOUP) }
     if not openOnIn(KEY, repoOfRun(RUN, SOUP), SOUP) .
+  *** what the run is once the person has acted and the way is cleared; a need that lacks then refuses the start,
+  *** which leaves the run as it was
+  op contractHandStarts : Run Station Soup -> Soup .
+  op contractCleared : Run Station Soup -> Soup .
+  eq contractCleared(RUN, STATION, run(RUN, LINE, settled(OUTCOME)) SOUP) =
+    personActsAt(stationRun(RUN, STATION, nextRound(RUN, STATION, SOUP)),
+      run(RUN, LINE, RunState.open) cancelOpen(RUN, SOUP)) .
+  eq contractHandStarts(RUN, STATION, SOUP) =
+    if lacksNeed(RUN, STATION, contractCleared(RUN, STATION, SOUP)) then contractHandRefused(RUN) SOUP
+    else handOpens(RUN, STATION, contractCleared(RUN, STATION, SOUP)) fi .
   ceq holds("station-contract:B5", openedByHand(CALL) SOUP) = false if requiresFresh(stationOf(CALL)) .
+  ceq holds("station-contract:B5", contractHandRefused(RUN) SOUP) = false if working(RUN, SOUP) .
   eq holds("station-contract:B5", SOUP) = true [owise] .
 
   *** @stmt B8 @a7c7fab3 what a failed visit produced is merged into the bag like what any other reported visit produced
@@ -154,6 +165,8 @@ mod STATION-CONTRACT-ITEMS is
   eq called(ItemName.note) = "the note" .
   eq say(freshFrom(CALL)) = "" .
   eq say(staleStartItems(RUN)) = "" .
+  eq say(contractHandRefused(RUN)) =
+    "The floor refuses the start by hand, and the " + called(RUN) + " stays as it was." .
   eq say(staleProduce(CALL, NAME)) =
     "What " + visitCalled(CALL) + " produced as " + called(NAME) + " is no longer fresh." .
   eq act('contract-person-starts-checker-by-hand) = "A person starts the checker of the settled run by hand." .

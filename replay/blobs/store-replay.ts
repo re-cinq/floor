@@ -82,7 +82,7 @@ export class StoreReplay {
     return {
       ...held,
       ...this.outcomes,
-      ...(this.ownRefused.length > 0 ? { blobOwnRefused: this.ownRefused } : {}),
+      blobOwnRefused: this.ownRefused,
       blobUploadLeft: this.left.uploads,
       blobReadLeft: this.left.reads,
       blobNameLeft: this.left.names,

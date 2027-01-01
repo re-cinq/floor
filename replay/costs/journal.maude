@@ -1,0 +1,39 @@
+*** The journal of a cancelled run while the sink saves a session record on its open agent visit and a late report
+*** ends it: journal.replay.test.ts. It states no rule. The rules are those of COSTS-JOURNAL and of the parts it
+*** includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/security/callers.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/presence/concurrency.maude
+load ../../specs/costs/collecting.maude
+load ../../specs/costs/sums.maude
+load ../../specs/costs/missing.maude
+load ../../specs/costs/journal.maude
+
+mod COSTS-JOURNAL-REPLAY is
+  including COSTS-JOURNAL .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** no start arrives on a subject, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  eq start("cancelled") = run(Run.one, Line.sample, settled(Outcome.cancelled))
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open) settledReportLeft(Run.one)
+    journalled(Run.one, 1, entryVisitOpened(stationRun(Run.one, Station.first, 1)))
+    journalled(Run.one, 2, JournalEntry.runSettled) journalOutcome(Run.one, 2, settled(Outcome.cancelled))
+    journalSessionLeft(stationRun(Run.one, Station.first, 1)) .
+endm

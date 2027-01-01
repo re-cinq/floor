@@ -1,0 +1,32 @@
+*** What a person's report leaves fresh, on a walk of the line a person reviews: fresh.replay.test.ts. It states no
+*** rule. The rules are those of STATION-CONTRACT-ITEMS and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/station-contract/declaring.maude
+load ../../specs/station-contract/items.maude
+
+mod STATION-CONTRACT-FRESH-REPLAY is
+  including STATION-CONTRACT-ITEMS .
+  including STORY .
+
+  vars SOUP : Soup .
+  vars CALL : Visit .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  *** the reviewer sent the first draft back, and the visit that answers is open
+  eq start("reviewed") = run(Run.one, Line.reviewed, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft) startItem(Run.one, ItemName.task)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.failed)
+    visit(stationRun(Run.one, Station.first, 2), VisitState.open) settledReportLeft(Run.one) .
+endm

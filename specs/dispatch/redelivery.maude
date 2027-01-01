@@ -13,15 +13,15 @@ mod DISPATCH-REDELIVERY is
     { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
     if launchable(VISIT, StationKind.agent, SOUP) /\ launchesInCluster(WORKER) /\ has(agentResource(VISIT), SOUP) .
 
-  *** @stmt R2 @c793e64d when the second ask of the brief fails, the dispatch is failed back and the Agent stays
+  *** @stmt R2 @21ad66c0 when the second ask of the brief fails, the dispatch is failed back and the Agent stays
   crl [dispatch-second-brief-is-unreachable] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { failedBack(VISIT, agentLaunched(VISIT, WORKER, SOUP)) }
-    if launchable(VISIT, StationKind.agent, SOUP) /\ launchesInCluster(WORKER) /\
-       not has(agentResource(VISIT), SOUP) .
+    { failedBack(VISIT, if has(agentResource(VISIT), SOUP) then SOUP else agentLaunched(VISIT, WORKER, SOUP) fi) }
+    if launchable(VISIT, StationKind.agent, SOUP) /\ launchesInCluster(WORKER) .
 
   eq act('dispatch-delivered-again-finds-agent) =
     "The dispatch is delivered again, the cluster agent finds the Agent of the visit and acks the dispatch." .
-  eq act('dispatch-second-brief-is-unreachable) = "The cluster agent creates the Agent, cannot reach the floor " +
-    "for the second ask of the brief and fails the dispatch back." .
+  eq act('dispatch-second-brief-is-unreachable) =
+    "The cluster agent makes or finds the Agent, cannot reach the floor for the second ask of the brief and fails " +
+    "the dispatch back." .
 endm

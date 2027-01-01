@@ -1,0 +1,36 @@
+*** The deletes of a station and of agent definitions, and the put that brings one back: deleting.replay.test.ts. It
+*** states no rule. The rules are those of DEFINITIONS-DELETING and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/station-contract/declaring.maude
+load ../../specs/station-contract/opening.maude
+load ../../specs/definitions/versions.maude
+load ../../specs/definitions/writing.maude
+load ../../specs/definitions/visits.maude
+load ../../specs/definitions/deleting.maude
+
+mod DEFINITIONS-DELETING-REPLAY is
+  including DEFINITIONS-DELETING .
+  including DEFINITIONS-WRITING .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  *** the station has one version, so that a second may be published, which brings an archived one back
+  eq start("deletes") = startArrived(SubjectKey.one) stationLatest(Station.first, 1)
+    definitionLatest(AgentDefinition.writer, 1) definitionLatest(AgentDefinition.spare, 1)
+    stationDeleteAsked(Station.first) definitionDeleteAsked(AgentDefinition.writer)
+    definitionDeleteAsked(AgentDefinition.spare) definitionRestoreAsked(AgentDefinition.spare)
+    definitionRestoreAsked(AgentDefinition.writer)
+    descriptionPutAsked(Station.first) .
+endm

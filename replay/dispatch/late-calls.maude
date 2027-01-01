@@ -1,5 +1,5 @@
-*** The late calls of the dispatch spec alone, small enough to replay against the event queue: late-calls.replay.test.ts.
-*** It states no rule. The rules are those of DISPATCH-LATE and of the parts it includes.
+*** The late calls of the dispatch spec alone, small enough to replay against the event queue: late-
+*** calls.replay.test.ts. It states no rule. The rules are those of DISPATCH-LATE and of the parts it includes.
 load spec-proof.maude
 load ../../specs/vocabulary/all.maude
 load ../../specs/runs/promises.maude
@@ -26,16 +26,17 @@ mod DISPATCH-LATE-REPLAY is
   eq kindOf(Station.replayed) = StationKind.service .
   *** the run of the visit stays open and is not walked
   eq working(Run.one, S:Soup) = true .
+  *** a report closes the visit and takes no edge: the run, its marks and its subject are not the queue's
+  eq edgeTakes(Run.one, Station.replayed, STANDING:VisitState, S:Soup) = S:Soup .
   *** two attempts are left: the replay has failed the dispatch the other six times before it starts
   eq launchAttemptLimit = 2 .
 
-  *** a start has already arrived, so that start-arrives-for-subject never fires; a handler that throws reports to the
-  *** run, which is not the queue's, so the handler returns an unlisted outcome and dispatch:K3 is left out
+  *** a start has already arrived, so that start-arrives-for-subject never fires
   op replayed : -> Soup .
   eq replayed = startArrived(SubjectKey.one) visit(stationRun(Run.one, Station.replayed, 1), VisitState.open)
     visitDispatch(stationRun(Run.one, Station.replayed, 1), DispatchStanding.queued)
     routingClaimedOpen(stationRun(Run.one, Station.replayed, 1)) slowHandler(Station.replayed)
-    answersUnlisted(Station.replayed) lateCallLeft
+    lateCallLeft
     dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
   eq start("slow") = replayed .
   eq start("older") = replayed olderSdk(DispatchWorker.service) olderSdk(DispatchWorker.otherService) .

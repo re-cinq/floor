@@ -51,6 +51,8 @@ export class FallbackReplay {
   private firstEndTaken = false;
 
   private sinkRepeatLeft: ModelVisit[];
+  /** The visits a first end posted again gave a report. */
+  private readonly endedByRepeat: ModelVisit[] = [];
   private readonly late: LateReport<ModelVisit>;
 
   private constructor(
@@ -71,11 +73,22 @@ export class FallbackReplay {
 
   /** The first run's pod posts its end: the first time, and again as the supervisor's retry. */
   async firstRunEnds(visit: ModelVisit): Promise<void> {
+    const repeatedOnOpen = this.firstEndTaken && (await this.isOpen(visit));
+
+    await this.postFirstEnd(visit);
+    if (repeatedOnOpen && !(await this.isOpen(visit))) this.endedByRepeat.push(visit);
+  }
+
+  private async postFirstEnd(visit: ModelVisit): Promise<void> {
     const again = this.firstEndTaken;
     const taken = (await this.podPosts(visit, FIRST_POD, AGENT_FAILED)) === TAKEN;
 
     this.firstEndTaken ||= taken;
     if (again && taken) this.sinkRepeatLeft = [];
+  }
+
+  private async isOpen(visit: ModelVisit): Promise<boolean> {
+    return (await this.visitOf(visit)).report === null;
   }
 
   /** Both runs fail, and the supervisor's retry of the first end is still to come. */
@@ -141,7 +154,7 @@ export class FallbackReplay {
     const run = (await this.floor.runs.get(this.runId))!;
     const facts = await factsOf(this.floor, this.runId, this.replayed);
 
-    return { ...facts, ...refusedFacts(runName, run), ...stopFacts(runName, run), ...this.late.facts(), sinkRepeatLeft: this.sinkRepeatLeft };
+    return { ...facts, ...refusedFacts(runName, run), ...stopFacts(runName, run), ...this.late.facts(), sinkRepeatLeft: this.sinkRepeatLeft, endedByRepeat: this.endedByRepeat };
   }
 
   private async podPosts(visit: ModelVisit, pod: string, event: object): Promise<number> {

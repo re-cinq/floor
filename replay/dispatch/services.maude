@@ -1,0 +1,9 @@
+*** A handler that returns or throws: services.replay.test.ts.
+load services-world.maude
+
+*** a handler that returns or throws
+mod DISPATCH-SERVICE-REPLAY is
+  including DISPATCH-SERVICE-WORLD .
+
+  eq start("service") = queuedVisit .
+endm

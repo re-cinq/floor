@@ -1,0 +1,42 @@
+*** The end of a pod, and what is saved or logged before it: ending.replay.test.ts. This file holds the world, and
+*** each start has a file of its own. It states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/outcome.maude
+load ../../specs/security/callers.maude
+load ../../specs/security/visit-tokens.maude
+load ../../specs/agent-pods/pod.maude
+load ../../specs/agent-pods/sink.maude
+load ../../specs/agent-pods/fallback.maude
+load ../../specs/agent-pods/conversations.maude
+
+mod AGENT-PODS-ENDING-WORLD is
+  including AGENT-PODS-CONVERSATIONS .
+  including STORY .
+
+  *** an agent station of its own, which no rule of a run names
+  op Station.replayed : -> Station [ctor] .
+  eq kindOf(Station.replayed) = StationKind.agent .
+  op Line.replayed : -> Line [ctor] .
+  op replayedVisit : -> Visit .
+  eq replayedVisit = stationRun(Run.one, Station.replayed, 1) .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  op podUp : -> Soup .
+  eq podUp = startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open)
+    visit(replayedVisit, VisitState.open) agentResource(replayedVisit)
+    visitDispatch(replayedVisit, DispatchStanding.acked) routingClaimedOpen(replayedVisit) .
+endm

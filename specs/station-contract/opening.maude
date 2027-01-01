@@ -23,7 +23,10 @@ mod STATION-CONTRACT-OPENING is
   eq visitHasResolved(CALL, SOUP) = false [owise] .
 
   rl [contract-station-version-is-published] :
-    { stationLatest(STATION, 1) SOUP } => { stationLatest(STATION, 2) SOUP } .
+    { stationLatest(STATION, 1) SOUP } => { stationLatest(STATION, 2) stationBack(STATION, SOUP) } .
+  *** a put brings back a station that was archived, which definitions:X4 says
+  op stationBack : Station Soup -> Soup .
+  eq stationBack(STATION, SOUP) = SOUP [owise] .
 
   *** @stmt V2 @7d570ef1 each visit records the station version it resolved to when it opened
   ceq { visit(CALL, VisitState.open) stationLatest(STATION, LATEST) SOUP } =

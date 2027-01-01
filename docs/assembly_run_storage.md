@@ -467,7 +467,7 @@ The floor collects every cost itself.
 - **An agent that says what it cost is believed.** Claude ends with a price. Gemini and Codex end with tokens and no price, and are priced from the agent definition's `prices`. Codex counts what it read from the cache inside its `input_tokens`, so the floor takes that part out and prices it as `cache_read_input_tokens`. The cache is priced as any other reading unless a cache price is stated.
 - **Each model wants its own price.** An agent calls more than the model it was given, such as a cheaper one to classify or to compress what it has read. Each is priced at its own rate, so each wants its own entry in `prices`.
 - **A cost that is short says so.** A model with no price is named as `unpriced` on the visit and in every sum of `GET /costs` it is part of, and its part is left out of the cost.
-- **A visit is priced when it ends**, at what its definition stated then. A price that changes later changes no visit already run.
+- **A visit is priced when it ends**, at the prices of the definition it opened with. A price that changes later changes no visit already opened.
 - **A filtered summary reads only what it filters to.** The filter (run, repository, line, station, dates) picks the visits first, and only those visits' records are summed, so the cost of one run does not read every record the floor holds ([`sums only run r1's model calls when two runs hold calls`](../packages/store/src/costs.test.ts)).
 
 ## Concurrency
@@ -499,7 +499,7 @@ A record's `seq` counts within one visit and one kind. A run had no single order
 - **Every entry is announced.** The trigger calls `pg_notify` on channel `floor_run_feed` with the schema, the run's id and the entry's kind, and no body, because a notice holds 8000 bytes. Whoever hears it reads the journal from its own cursor. The notice is sent when the transaction commits, so what it announces can be read.
 - **A run starting is announced and not journalled.** A trigger on `assembly_runs` sends the same notice with the kind `run_started` and writes no entry. The journal is a run's, and a start is the floor's news. A listener of the whole floor hears every kind but `record`.
 - **A notice is the database's, the journal is the schema's.** Floors that share a database, a schema each, hear each other's notices and drop them by the schema they name.
-- **A run from before the journal has none.** It stays readable by `/station-runs` and `/station-runs/:id/records`.
+- **A run that settled before the journal has none.** One that was open then has the entries made since. Both stay readable by `/station-runs` and `/station-runs/:id/records`.
 
 `RunJournal.since(runId, after, limit)` reads it. `PgRunNotifier` listens, on one connection of its own per process, opened when the first viewer comes. When that connection is lost it listens again, waiting longer each time, and tells every viewer to read again from its cursor, since notices sent in between were missed.
 

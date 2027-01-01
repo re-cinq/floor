@@ -1,0 +1,41 @@
+*** The hold for a provider out of credit, replayed against the floor: credit.replay.test.ts. It states no rule. The
+*** rules are those of DISPATCH-CREDIT and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/credit.maude
+
+mod DISPATCH-CREDIT-REPLAY is
+  including DISPATCH-CREDIT .
+  including STORY .
+
+  *** stations of its own, which no rule of a run names
+  ops Station.replayed Station.served : -> Station [ctor] .
+  eq kindOf(Station.replayed) = StationKind.agent .
+  eq kindOf(Station.served) = StationKind.service .
+  op Line.replayed : -> Line [ctor] .
+
+  *** the Agent of one run's visit, and another run with an agent visit and a service visit whose dispatches are on
+  *** the queue; a start has already arrived, so that start-arrives-for-subject never fires
+  eq start("credit") = startArrived(SubjectKey.one)
+    run(Run.one, Line.replayed, RunState.open) visit(stationRun(Run.one, Station.replayed, 1), VisitState.open)
+    visitDispatch(stationRun(Run.one, Station.replayed, 1), DispatchStanding.acked)
+    routingClaimedOpen(stationRun(Run.one, Station.replayed, 1)) agentResource(stationRun(Run.one, Station.replayed, 1))
+    run(Run.two, Line.replayed, RunState.open) visit(stationRun(Run.two, Station.replayed, 1), VisitState.open)
+    visitDispatch(stationRun(Run.two, Station.replayed, 1), DispatchStanding.queued)
+    visit(stationRun(Run.two, Station.served, 1), VisitState.open)
+    visitDispatch(stationRun(Run.two, Station.served, 1), DispatchStanding.queued)
+    dispatchWorker(DispatchWorker.clusterAgent) .
+endm

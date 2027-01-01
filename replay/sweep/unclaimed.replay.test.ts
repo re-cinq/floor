@@ -6,7 +6,6 @@ import { unclaimedTable } from "./unclaimed-table.js";
 
 const leftOut = {
   facts: { startArrived: NO_ARRIVED_START },
-  rules: { "next-node-cannot-open": "the one line of this replay ends at its first node, so no node is there to open; replay/security/git-credential compares the step" },
 };
 
 describe.each(floorBackends)("a dispatch past its queue wait, on $name", (backend) => {
