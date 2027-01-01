@@ -82,7 +82,7 @@ mod PLACEHOLDERS-FILLING is
     promptHolds(PromptName.previousError, stationRun(Run.one, Station.first, 1),
       promptFilled(stationRun(Run.one, Station.first, 1), 0)) == PromptText.asWritten .
 
-  *** @stmt F6 @1c939295 a ${NAME} in a prompt is never filled and reaches the agent as written
+  *** @stmt F6 @8ddb3af0 the floor never fills a ${NAME} in a prompt: the host's command and the pod have it as written
   eq promptHolds(PromptName.envVariable, CALL, SOUP) = PromptText.asWritten .
 
   eq say(promptFilled(CALL, COUNT)) = "The parameters of the prompt of " + visitCalled(CALL) + " are fixed, with " +
