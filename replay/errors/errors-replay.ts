@@ -2,29 +2,33 @@
 import type { ServerInjectOptions } from "@hapi/hapi";
 import { serviceHeaders, type FloorBackend, type ReplayedFloor } from "../blobs/floor.js";
 
-export type Place = "path" | "queryOrBody";
+export type Place = "path" | "recordsPath" | "queryOrBody";
 
-interface Problem {
+interface Answer {
   errors?: string[];
+  items?: unknown[];
 }
 
 interface BadRequest {
   call: ServerInjectOptions;
-  says: (problem: Problem) => boolean;
+  says: (answer: Answer) => boolean;
 }
 
 const NOW = new Date("2026-01-01T00:00:00Z");
 const NOT_AN_ID = "nope";
 const PAST_BIGINT = "99999999999999999999";
 
-const naming = (field: string) => ({ errors }: Problem) => errors?.some((error) => error.startsWith(`${field}:`)) ?? false;
+const naming = (field: string) => ({ errors }: Answer) => errors?.some((error) => error.startsWith(`${field}:`)) ?? false;
 
 const inPath = (url: string): BadRequest => ({ call: { method: "GET", url }, says: () => true });
+
+const listingNothing = (answer: Answer) => answer.items?.length === 0;
 
 const inQuery = (url: string, field: string): BadRequest => ({ call: { method: "GET", url }, says: naming(field) });
 
 const REQUESTS: Record<Place, BadRequest[]> = {
   path: [inPath(`/events/${NOT_AN_ID}`), inPath(`/events/${PAST_BIGINT}`), inPath(`/assembly-runs/${NOT_AN_ID}`), inPath(`/station-runs/${NOT_AN_ID}`)],
+  recordsPath: [{ call: { method: "GET", url: `/station-runs/${NOT_AN_ID}/records?kind=log` }, says: listingNothing }],
   queryOrBody: [
     inQuery(`/events?run=${NOT_AN_ID}`, "run"),
     inQuery(`/events?since=${NOT_AN_ID}`, "since"),
@@ -61,6 +65,6 @@ export class ErrorsReplay {
   private async answerTo({ call, says }: BadRequest): Promise<number | string> {
     const { statusCode, result } = await this.floor.server.inject({ ...call, headers: serviceHeaders() });
 
-    return says((result ?? {}) as Problem) ? statusCode : `${statusCode} for ${call.url}`;
+    return says((result ?? {}) as Answer) ? statusCode : `${statusCode} for ${call.url}`;
   }
 }

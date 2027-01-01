@@ -19,7 +19,7 @@ A schedule posts a predefined event on a cadence, and that event, its tick, star
 - `POST /schedules` under the name of a schedule that exists replaces it as a put does and answers 201, and `PUT /schedules/{id}` under a name the floor does not have makes the schedule.
 - `PUT /schedules/{id}` with a new body drops every tick of the schedule that the loop has not claimed, an extra tick from a trigger included, and enqueues one pending tick that carries the new body, whether or not the cron changed.
 - Putting a schedule with the body it already has changes nothing and leaves its pending tick in place.
-- A pending event that is dropped gives up its dedupe key, so a schedule that is put again with its cron unchanged has its new pending event at the same occurrence.
+- A tick that is dropped keeps its dedupe key, and the tick that replaces it at the same occurrence gets that key with a number after it, so a schedule that is put again with its cron unchanged has its new pending event at the same occurrence. ([validated by keeps the dropped tick's key with it while enqueuing a replacement tick when put again with the same cron](../../packages/store/src/events-dropped-dedupe-key.acceptance.test.ts#L125))
 - `DELETE /schedules/{id}` archives the schedule and drops every tick of it that the loop has not claimed, an extra tick from a trigger included.
 - `DELETE /schedules/{id}` answers 204, also for a name the floor does not know.
 - `POST /schedules/{id}/trigger` enqueues one extra instance of the schedule's event now.

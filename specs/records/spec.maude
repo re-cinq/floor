@@ -57,7 +57,7 @@ mod RECORDS is
   *** @stmt W2 @27c9128c the records of a visit are numbered one after the other for each kind
   *** @stmt W4 @63246371 the body of a record is at most 64 KiB as JSON
   *** @stmt W8 @f568b954 a body with a storedRef is the sink's own, and the route refuses its batch with 400
-  *** @stmt W7 @89e4ad6a a record for an id that names no visit is written, and it belongs to no run
+  *** @stmt W7 @bb388237 a record for a UUID that names no visit is written, and it belongs to no run
   op recordsWritingSaid : -> Sayings .
   eq recordsWritingSaid =
     answers("records:W1", "POST /station-runs/{id}/records", "kinds it takes", "log, turn, llm_call") ;;
@@ -67,7 +67,7 @@ mod RECORDS is
     answers("records:W4", "POST /station-runs/{id}/records", "largest body of a record", "64 KiB as JSON") ;;
     answers("records:W5", "POST /station-runs/{id}/records", "status for a batch with one record it refuses", "400") ;;
     answers("records:W8", "POST /station-runs/{id}/records", "status for a body with a storedRef", "400") ;;
-    answers("records:W7", "POST /station-runs/{id}/records", "a record for an id that names no visit", "written") .
+    answers("records:W7", "POST /station-runs/{id}/records", "a record for a UUID that names no visit", "written") .
 
   *** @stmt R1 @3355c0ec reading requires kind, one of log, turn, llm_call and fallback, and answers 400 otherwise
   *** @stmt R2 @5e2b3d16 reading answers 50 records a page, never more than 200, on from since, a cursor on a full page

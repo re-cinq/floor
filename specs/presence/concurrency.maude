@@ -18,7 +18,7 @@ mod PRESENCE-CONCURRENCY is
   vars ENTRY OTHER : JournalEntry .
   vars SOUP : Soup .
 
-  *** @stmt C1 @be0daf39 a run has at most one visit for a node and an iteration
+  *** @stmt C1 @a552c4ae a run has at most one visit for a node and an iteration, and in a fan-out one for each branch
   eq holds("presence:C1", visit(CALL, STANDING) visit(CALL, LATER) SOUP) = false .
   eq holds("presence:C1", SOUP) = true [owise] .
 

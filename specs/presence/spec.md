@@ -28,7 +28,7 @@ A cluster agent tells the floor that its cluster is there, and the floor answers
 
 ## Concurrency
 
-- A run has at most one visit for a node and an iteration.
+- A run has at most one visit for a node and an iteration, and in a fan-out at most one for a node, an iteration and a branch. ([validated by opens the same branch once and a second branch beside it](../../packages/store/src/assembly-run-store-fanout.test.ts#L67), [validated by is idempotent on (run, node, iteration): a redelivered open does not create a second visit](../../packages/store/src/assembly-run-store.test.ts#L266))
 - A redelivered start event of a node finds the visit it already opened, and it opens no second visit.
 - A visit takes one report: a second report that says the same writes nothing, and a second report that says something else is refused and its event is dead-lettered.
 - The entries of a run's journal are numbered one after the other, and a number is never skipped.
