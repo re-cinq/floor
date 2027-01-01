@@ -2,19 +2,21 @@ import { expect, it } from "vitest";
 import { describeOnEachStore, fakeRunId } from "./store-harness.fixtures.js";
 
 describeOnEachStore("EventStore.dropByName", ({ events: store }) => {
-  it("frees the dedupe key, so a new event can take it", async () => {
+  // eslint-disable-next-line re-lint/max-comment-lines -- the traceability annotation
+  // lore:validates specs/events/spec.md#1
+  it("keeps the dedupe key with the dropped event, so a repeating post returns it and enqueues nothing", async () => {
     const name = `node.${fakeRunId()}.start`;
     const runId = fakeRunId();
     const dropped = await store().enqueue({ name, payload: {}, runId, dedupeKey: "slot" });
 
     await store().dropByName(name);
 
-    const replacement = await store().enqueue({ name, payload: {}, runId, dedupeKey: "slot" });
+    const repeated = await store().enqueue({ name, payload: {}, runId, dedupeKey: "slot" });
     const claimed = await store().claim({ names: [name], limit: 10, claimedBy: "worker" });
 
-    expect({ isNew: replacement.id !== dropped.id, claimedIds: claimed.map((event) => event.id) }).toEqual({
-      isNew: true,
-      claimedIds: [replacement.id],
+    expect({ repeatedId: repeated.id, claimedIds: claimed.map((event) => event.id) }).toEqual({
+      repeatedId: dropped.id,
+      claimedIds: [],
     });
   });
 
