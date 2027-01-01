@@ -165,6 +165,20 @@ describe("POST /events/:id/ack", () => {
 
     expect(response.statusCode).toBe(204);
   });
+
+  it('answers 404 nothing is at <path> for the id "nope", leaving a claimed event unacked', async () => {
+    const id = await enqueueDispatch([]);
+    await injectJson(server(), { method: "POST", url: "/events/claim", headers: authHeaders(), payload: { tags: [], limit: 10 } });
+
+    const response = await injectJson(server(), { method: "POST", url: "/events/nope/ack", headers: authHeaders() });
+    const event = await injectJson<{ ackedAt: string | null }>(server(), { method: "GET", url: `/events/${id}`, headers: authHeaders() });
+
+    expect({ statusCode: response.statusCode, result: response.result, ackedAt: event.result.ackedAt }).toEqual({
+      statusCode: 404,
+      result: { type: "about:blank", title: "Not Found", status: 404, detail: "nothing is at /events/nope/ack" },
+      ackedAt: null,
+    });
+  });
 });
 
 describe("POST /events/:id/fail", () => {
@@ -184,6 +198,37 @@ describe("POST /events/:id/fail", () => {
     const event = await injectJson<{ deadAt: string | null }>(server(), { method: "GET", url: `/events/${id}`, headers: authHeaders() });
 
     expect(event.result.deadAt).not.toBeNull();
+  });
+
+  it('answers 404 nothing is at <path> for the id "nope", leaving a queued event untouched', async () => {
+    const id = await enqueueDispatch([]);
+
+    const response = await injectJson(server(), { method: "POST", url: "/events/nope/fail", headers: authHeaders(), payload: { error: "boom", permanent: false } });
+    const event = await injectJson<{ attempts: number }>(server(), { method: "GET", url: `/events/${id}`, headers: authHeaders() });
+
+    expect({ statusCode: response.statusCode, result: response.result, attempts: event.result.attempts }).toEqual({
+      statusCode: 404,
+      result: { type: "about:blank", title: "Not Found", status: 404, detail: "nothing is at /events/nope/fail" },
+      attempts: 0,
+    });
+  });
+});
+
+describe("POST /events/:id/renew", () => {
+  it('answers 404 nothing is at <path> for the id "nope" with or without x-worker-id, leaving a claimed event untouched', async () => {
+    const id = await enqueueDispatch([]);
+    await injectJson(server(), { method: "POST", url: "/events/claim", headers: { ...authHeaders(), "x-worker-id": "worker-a" }, payload: { tags: [], limit: 10 } });
+    const before = await deps().events.get(id);
+    const expected = { statusCode: 404, result: { type: "about:blank", title: "Not Found", status: 404, detail: "nothing is at /events/nope/renew" } };
+
+    const withWorker = await injectJson(server(), { method: "POST", url: "/events/nope/renew", headers: { ...authHeaders(), "x-worker-id": "worker-a" } });
+    const withoutWorker = await injectJson(server(), { method: "POST", url: "/events/nope/renew", headers: authHeaders() });
+
+    expect({
+      withWorker: { statusCode: withWorker.statusCode, result: withWorker.result },
+      withoutWorker: { statusCode: withoutWorker.statusCode, result: withoutWorker.result },
+      event: await deps().events.get(id),
+    }).toEqual({ withWorker: expected, withoutWorker: expected, event: before });
   });
 });
 

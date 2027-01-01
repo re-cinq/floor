@@ -369,7 +369,7 @@ describe("GET /assembly-runs/:id", () => {
   it.each([
     ["/assembly-runs/nope", "nothing is at /assembly-runs/nope"],
     ["/events/nope", "nothing is at /events/nope"],
-    ["/station-runs/nope", 'no station run "nope"'],
+    ["/station-runs/nope", "nothing is at /station-runs/nope"],
   ])("returns 404 for %s, whose id cannot be one", async (url, detail) => {
     const response = await injectJson(server(), { method: "GET", url, headers: authHeaders() });
 

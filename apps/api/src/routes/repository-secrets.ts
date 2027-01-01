@@ -10,6 +10,7 @@ import { badRequest, conflict, forbidden, notFound } from "../problem.js";
 import { repositorySecretName } from "../repository-secret.js";
 import { SECRET_KEY_PATTERN, repositorySecretReportSchema, repositorySecretSettlementSchema, setRepositorySecretSchema } from "../schemas.js";
 import { isSealingKey, sealFor } from "../sealing.js";
+import { isSerialId } from "./own-visit.js";
 
 const HTTP_ACCEPTED = 202;
 
@@ -144,9 +145,11 @@ async function settle(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const clusterId = request.params.id as string;
   const changeId = request.params.changeId as string;
   const refusal = refusalForOwnCluster(request, clusterId);
-  const parsed = parseBody(repositorySecretSettlementSchema, request.payload);
 
   if (refusal) return forbidden(toolkit, refusal);
+  if (!isSerialId(changeId)) return notFound(toolkit, `nothing is at ${request.path}`);
+  const parsed = parseBody(repositorySecretSettlementSchema, request.payload);
+
   if (!parsed.success) return badRequest(toolkit, "invalid settlement", parsed.errors);
   if (!(await deps.repositorySecrets.settle(clusterId, changeId, parsed.value.error))) return notFound(toolkit, `cluster "${clusterId}" has no unsettled change "${changeId}"`);
 
