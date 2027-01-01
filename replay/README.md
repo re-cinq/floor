@@ -1,10 +1,19 @@
 # Replaying the models against the code
 
-`npm run specs:replay` runs the steps a model under `specs/` allows against the store, the sink, the API process and the cluster agent, and the calls it forbids, with [`testModel`](https://re-cinq.github.io/spec-proof/reference/test-model/). It needs Maude (`MAUDE`, or `maude` on the path) and the packages that the store and the sink import, built (`npm run build`, or the list in the `replays` job of `ci.yml`). `FLOOR_TEST_PG=1` replays on Postgres too, and `SPEC_PROOF_REQUIRED=1` fails a run without Maude in place of skipping it.
+`npm run specs:replay` runs the steps a model under `specs/` allows against the store, the sink, the API process and the cluster agent, and the calls it forbids, with [`testModel`](https://re-cinq.github.io/spec-proof/reference/test-model/). It needs Maude (`MAUDE`, or `maude` on the path) and the packages that the store and the sink import, built (`npm run build`, or the list in the `replays` job of `ci.yml`). `FLOOR_TEST_PG=1` replays on Postgres too, as `replays-on-postgres.yml` does every night, and `SPEC_PROOF_REQUIRED=1` fails a run without Maude in place of skipping it.
 
 An area is a folder of its own: a `.maude` check file that includes the rules of `specs/` and adds only its starts, a `*.replay.test.ts` that calls `testModel`, a table from each rule to the call that does that step, and a reader that says what the store holds. `npx spec-proof steps <check file> <module>` lists the rules and steps. Keep a check file small: every step is a test.
 
 Rules that are one call of the code must share one function in the table, with the same parameter names, or `testModel` tries the call of one rule where only the other allows it and reports it as not refused.
+
+## Replaying on Postgres
+
+The database of `npm run db:up` waits for the disk at each commit, and every step empties the floor. One that does not wait, and is thrown away after, takes a fraction of the time:
+
+```sh
+docker run -d --rm --name replay-postgres --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=floor -e POSTGRES_DB=floor -p 5434:5432 pgvector/pgvector:pg16 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+FLOOR_TEST_PG=1 FLOOR_TEST_DATABASE_URL=postgres://postgres:floor@localhost:5434/floor_test npm run specs:replay -- replay/sweep
+```
 
 ## What nothing replays
 
