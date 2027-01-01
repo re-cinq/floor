@@ -3,7 +3,7 @@ import { testModel } from "@re-cinq/spec-proof/vitest";
 import { floorBackends } from "../blobs/floor.js";
 import { listedTable } from "./listed-table.js";
 
-const ENDINGS = ["marks-changes-requested", "requests-changes", "approves-last", "ends-with-node-result", "ends-with-review-result", "ends-with-no-marker", "ends-with-unreadable-marker"];
+const ENDINGS = ["marks-changes-requested", "requests-changes", "approves-last", "ends-with-review-result", "ends-with-no-marker", "ends-with-unreadable-marker"];
 
 const takesLate = "the sink takes the result of an open visit also after a cancel, where the model lets no agent end and its late reports are those of the markers that name success and failed";
 

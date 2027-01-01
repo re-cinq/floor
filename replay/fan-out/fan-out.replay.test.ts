@@ -4,20 +4,8 @@ import { fanOutBackends } from "./fan-out-stores.js";
 import { fanOutTable } from "./fan-out-table.js";
 
 const unattendedVisits = "the floor counts unattended visits from the visits each time it walks and stores no such count";
-const triedBySmallStarts = "each try would bring back a run of some 200 visits, and the starts of walk.maude, replayed here too, try the forbidden calls of this rule";
-const CEILING_RULES = [
-  "fan-out-source-lists-two-entries",
-  "fan-out-source-lists-three-entries",
-  "fan-out-source-lists-nothing",
-  "fan-out-source-reports-failed",
-  "fan-out-source-reports-without-list",
-  "fan-out-branch-reports-success",
-  "fan-out-branch-reports-failed",
-  "person-cancels-run",
-];
 const ceilingLeftOut = {
   facts: { unattendedVisits },
-  forbiddenCalls: Object.fromEntries(CEILING_RULES.map((rule) => [rule, triedBySmallStarts])),
 };
 const walkLeftOut = {
   facts: { unattendedVisits, edgeTaken: "the floor counts the times an edge was taken from the visits each time it walks and stores no such count" },
