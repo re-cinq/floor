@@ -24,7 +24,7 @@ export function registerGitCredentialRoutes(server: Server, deps: Deps): void {
     method: "POST",
     path: "/station-runs/{id}/git-credential",
     options: { auth: VISITS_TOO },
-    handler: forOwnVisit((visitId, request, toolkit) => gitCredential(deps, { visitId, body: request.payload }, toolkit)),
+    handler: forOwnVisit((visitId, request, toolkit) => (isUuid(visitId) ? gitCredential(deps, { visitId, body: request.payload }, toolkit) : notFound(toolkit, `nothing is at ${request.path}`))),
   });
 }
 
@@ -51,7 +51,7 @@ async function neededBy(deps: Deps, asking: Asking, toolkit: ResponseToolkit): P
   const body = parseBody(asked, asking.body);
 
   if (!body.success) return badRequest(toolkit, "the request names no repository", body.errors);
-  const found = isUuid(asking.visitId) ? await deps.briefs.briefFor(asking.visitId, deps.config.baseUrl) : null;
+  const found = await deps.briefs.briefFor(asking.visitId, deps.config.baseUrl);
 
   if (!found) return notFound(toolkit, `no station run "${asking.visitId}"`);
   const refusal = refusalOf(found);

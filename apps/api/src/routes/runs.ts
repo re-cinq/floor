@@ -6,6 +6,7 @@ import type { Deps } from "../deps.js";
 import { parseBody } from "../parse.js";
 import { badRequest, notFound } from "../problem.js";
 import { dateOf } from "./date-of.js";
+import { isUuid } from "./own-visit.js";
 import { enforceCursorDate, pageLimitOf, runsQuerySchema } from "./query.js";
 
 const cancelSchema = z.object({ reason: z.string() });
@@ -45,25 +46,33 @@ async function pageOf(deps: Deps, toolkit: ResponseToolkit, filter: RunFilter, q
 }
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const stored = await deps.runs.get(request.params.id as string);
+  const id = request.params.id as string;
 
-  if (!stored) return notFound(toolkit, `no run "${request.params.id}"`);
+  if (!isUuid(id)) return notFound(toolkit, `nothing is at ${request.path}`);
+  const stored = await deps.runs.get(id);
+
+  if (!stored) return notFound(toolkit, `no run "${id}"`);
   const [[run], bag, currentNode, cost] = await Promise.all([withLineScope(deps.definitions, [stored]), deps.runs.bagOf(stored), deps.runs.currentNode(stored.id), deps.costs.ofRun(stored.id)]);
 
   return { run, bag, currentNode, cost };
 }
 
 async function cancel(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const id = request.params.id as string;
+
+  if (!isUuid(id)) return notFound(toolkit, `nothing is at ${request.path}`);
   const parsed = parseBody(cancelSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid cancel request", parsed.errors);
 
   try {
-    const [run] = await withLineScope(deps.definitions, [await deps.runs.cancel(request.params.id as string, parsed.value.reason)]);
+    const [run] = await withLineScope(deps.definitions, [await deps.runs.cancel(id, parsed.value.reason)]);
 
     return run;
   } catch (error) {
-    return badRequest(toolkit, error instanceof Error ? error.message : "could not cancel the run");
+    if (!(error instanceof Refusal)) throw error;
+
+    return badRequest(toolkit, error.message);
   }
 }
 

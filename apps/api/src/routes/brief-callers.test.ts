@@ -33,10 +33,10 @@ describe("GET /station-runs/:id/brief, refusals whatever the run's state", () =>
     });
   });
 
-  it('returns 404 for the id "not-a-uuid", which names no station run', async () => {
+  it('returns 404 for the id "not-a-uuid", which names nothing at its path', async () => {
     expect(await askBrief("not-a-uuid", authHeaders())).toEqual({
       status: 404,
-      body: { type: "about:blank", title: "Not Found", status: 404, detail: 'no station run "not-a-uuid" to dispatch' },
+      body: { type: "about:blank", title: "Not Found", status: 404, detail: "nothing is at /station-runs/not-a-uuid/brief" },
     });
   });
 });
