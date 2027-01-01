@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { RecordsPage } from "@floor/store";
 import { workStarted } from "../test-fixtures.js";
-import { authHeaders, injectJson, setupTestServer } from "../test-server.js";
+import { authHeaders, injectJson, setupTestServer, VISIT_TOKEN_SECRET } from "../test-server.js";
+import { mintVisitToken } from "../visit-token.js";
 
 const { server, deps } = setupTestServer();
 
 const HTTP_OK = 200;
 const ABSENT_VISIT_UUID = "00000000-0000-4000-8000-000000000000";
 const RECORDED_AT = new Date("2026-01-01T00:00:00Z");
+const TOKEN_DEADLINE = new Date("2026-01-01T01:00:00Z");
 
 async function readRecords(visitId: string) {
   return injectJson<RecordsPage>(server(), {
@@ -45,5 +47,34 @@ describe("GET /station-runs/{id}/records for an id that names no visit", () => {
         nextCursor: null,
       },
     });
+  });
+});
+
+describe("GET /station-runs/{id}/records for a non-UUID id, refused before the empty page", () => {
+  const NON_UUID = "not-a-uuid";
+
+  async function statusFor(query: string, headers: Record<string, string>) {
+    const response = await server().inject({ method: "GET", url: `/station-runs/${NON_UUID}/records${query}`, headers });
+
+    return response.statusCode;
+  }
+
+  it("answers 401 to a made-up bearer", async () => {
+    expect(await statusFor("?kind=log", { authorization: "Bearer made-up" })).toBe(401);
+  });
+
+  it("answers 403 to a visit token of another visit", async () => {
+    const { visitId } = await workStarted(deps());
+    const token = mintVisitToken(visitId, TOKEN_DEADLINE, VISIT_TOKEN_SECRET);
+
+    expect(await statusFor("?kind=log", { authorization: `Bearer ${token}` })).toBe(403);
+  });
+
+  it.each([
+    { label: "no kind", query: "" },
+    { label: "an unknown kind", query: "?kind=nonsense" },
+    { label: "a since that is not a number", query: "?kind=log&since=abc" },
+  ])("answers 400 to $label", async ({ query }) => {
+    expect(await statusFor(query, authHeaders())).toBe(400);
   });
 });
