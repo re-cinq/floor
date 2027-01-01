@@ -23,6 +23,15 @@ describeOnEachStore("EventStore.renew", ({ events: store }) => {
     expect({ renewed, takenByB }).toEqual({ renewed: true, takenByB: [] });
   });
 
+  it("gives worker B nothing at 12:04 and the dispatch worker A claimed at 12:00 and never renewed at 12:06", async () => {
+    const event = await dispatchClaimedByA();
+
+    const takenAt1204 = await storeAt("12:04").claim({ ...dispatch, claimedBy: "worker-b" });
+    const takenAt1206 = await storeAt("12:06").claim({ ...dispatch, claimedBy: "worker-b" });
+
+    expect({ takenAt1204, takenAt1206: takenAt1206.map((taken) => taken.id) }).toEqual({ takenAt1204: [], takenAt1206: [event.id] });
+  });
+
   it("answers false to worker A renewing at 12:07 a dispatch worker B took at 12:06, leaving it stale for worker C at 12:12", async () => {
     const event = await dispatchClaimedByA();
     await storeAt("12:06").claim({ ...dispatch, claimedBy: "worker-b" });

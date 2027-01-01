@@ -63,7 +63,7 @@ mod RUNS-SETTLING is
   eq holds("runs:E7", ceilingJudgedAt(RUN, EdgeEnd.exit) SOUP) = settledAs(RUN, Outcome.success, SOUP) .
   eq holds("runs:E7", SOUP) = true [owise] .
 
-  *** @stmt E8 @2c6d2a03 the 200 visits count every visit since a person last acted, a marker's included
+  *** @stmt E8 @118c52d7 the 200 count every visit since a person last acted, a marker's too, and a fan-out as one
   eq scenario("runs:E8") = visitsUnattended(Run.one,
     visitOpens(Run.one, Station.marker, run(Run.one, Line.reviewed, RunState.open))) == 1 .
 

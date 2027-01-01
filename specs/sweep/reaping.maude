@@ -73,13 +73,13 @@ mod SWEEP-REAPING is
   eq holds("sweep:R3", sweepBlobReaped(HASH, STORED, TIME) lineFile(LINE, NAME, HASH) SOUP) = false .
   eq holds("sweep:R3", SOUP) = true [owise] .
 
-  *** @stmt R4 @773c9232 a blob a visit still running has uploaded is not reaped before the visit reports
+  *** @stmt R4 @5097653c a blob a visit uploaded is not reaped while the visit is open in a run that has not finished
   *** a visit that a cancel left open runs no more, and its upload is reaped like any other
   ceq holds("sweep:R4", sweepBlobReaped(HASH, STORED, TIME) sweepUploadFor(HASH, VISIT)
     visit(VISIT, VisitState.open) SOUP) = false if working(runOf(VISIT), SOUP) .
   eq holds("sweep:R4", SOUP) = true [owise] .
 
-  *** @stmt R5 @22b267fe a start item, a report, a conversation archive, a record and a file of a line name a blob
+  *** @stmt R5 @68d7f23a a start item, a report, a conversation archive, a record and a file of a line name a blob
   op sweepNamed : BlobHash Soup -> Bool .
   eq sweepNamed(HASH, bagItemIs(RUN, NAME, KIND, blobRef(HASH), SOURCE) SOUP) = true .
   eq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.succeeded) SOUP) = true .

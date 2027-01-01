@@ -443,7 +443,7 @@ The floor's loop runs on the instance holding the single-instance lease, a Postg
 4. **Fail** by counting the attempt and backing off exponentially up to 10 minutes. After 8 attempts the event is dead, visible, and retryable by a person. An event that is acked, dead or dropped takes no further ack or fail, so a dead one keeps the error it died with.
 5. A stale claim is reclaimable, which is what survives a crash.
 
-A worker still at work keeps its claim with `POST /events/:id/renew`, which restarts the five minutes ([validated by gives worker B at 12:10 a dispatch worker A last renewed at 12:04, and worker C at 12:11 nothing](../packages/store/src/events-renew.test.ts#L51)). The station SDK renews each minute. Cluster agents and stations built with an older SDK do not renew, so their claims still go stale five minutes after the claim.
+A worker still at work keeps its claim with `POST /events/:id/renew`, which restarts the five minutes ([validated by gives worker B at 12:10 a dispatch worker A last renewed at 12:04, and worker C at 12:11 nothing](../packages/store/src/events-renew.test.ts#L60)). The station SDK renews each minute. Cluster agents and stations built with an older SDK do not renew, so their claims still go stale five minutes after the claim.
 
 An event with no handler and no assembly line starting on it is acked and counted.
 
@@ -451,7 +451,7 @@ The lease is checked before every pass, because Postgres drops an advisory lock 
 
 **A schedule's tick enqueues its next occurrence before anything else is done with it.** A tick that is then refused is dead like any other refused event, and the schedule goes on. The refusal costs one tick. A tick that is retried enqueues the same occurrence again, which its dedupe key makes the same event.
 
-**A dropped tick gives up its dedupe key.** Putting a schedule again drops its pending tick and enqueues a new one. With the cron unchanged the new one is due at the same occurrence, under the same key. Were the dropped row to keep the key, the enqueue would find it, insert nothing, and leave the schedule with no pending event at all.
+**A dropped tick keeps its dedupe key.** Putting a schedule again drops its pending tick and enqueues a new one. With the cron unchanged the new one is due at the same occurrence, whose key the dropped tick still holds, so it takes that key with a number after it (`schedule:<name>:<time>:1`). Under the same key the enqueue would find the dropped tick, insert nothing, and leave the schedule with no pending event at all.
 
 **Retention.** The events of a run are kept while it is open and for 30 days after it settles. The age counts from the run settling, never from the event. An old event of a run still open stays, and a run that settled yesterday keeps every event whatever its own age. Two groups are exempt and never deleted. One is the `internal.*` events, the audit log. The other is any event that belongs to no run (outside events, schedule ticks), whose dedupe key is what keeps a redelivery from firing twice. The floor's loop does it beside the blob reaping, on the instance holding the lease, every `FLOOR_REAP_MS` (default an hour).
 

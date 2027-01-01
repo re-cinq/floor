@@ -36,7 +36,7 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 - A run that has made 200 visits with no person acting opens no further visit and settles as `error`, and a walk whose 200th visit leads to the exit or to the fail node settles by where it arrives. ([validated by $ending when $lastStep](../../packages/assembly-lines/src/transition-ceiling-end.test.ts#L35), [validated by halts a machine loop through a fan-out at its 200th counted visit, not its 199th](../../packages/assembly-lines/src/transition-fanout-ceiling.test.ts#L53))
 - A cancel settles an open run as `cancelled`.
 - A run is open or settled with one outcome, never both.
-- The 200 visits count every visit the run made since a person last acted, the visit of a marker included.
+- The 200 visits count every visit the run made since a person last acted, the visit of a marker included, and they count the branches of one fan-out, or a pass over an empty list, as one visit. ([validated by launches the join when 198 visits and one fan-out of 3 branches make 199](../../packages/assembly-lines/src/transition-fanout-ceiling.test.ts#L31), [validated by counts an empty pass as 1 visit, halting at maxNodes 2 after the source](../../packages/assembly-lines/src/transition-fanout-ceiling.test.ts#L71))
 - A cancel writes no report on the visits it leaves open, and they stay open on the settled run until their worker reports, the sweeper closes them or a start by hand closes them.
 - A report on an open visit of a settled run is written on the visit and changes nothing of the run.
 - A cancel of a run that has already settled is refused, and the run keeps its outcome.

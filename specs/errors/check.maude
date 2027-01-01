@@ -10,7 +10,7 @@ mod ERRORS-CHECK is
   vars SOUP : Soup .
 
   eq checked = "errors" .
-  *** a request with a bad id in its path and one with a bad id in its query may come
-  eq start("ids") = errorsAskLeft(IdPlace.path) errorsAskLeft(IdPlace.queryOrBody) .
+  *** a request with a bad id in its path, one in the path of a visit's records and one in its query may come
+  eq start("ids") = errorsAskLeft(IdPlace.path) errorsAskLeft(IdPlace.recordsPath) errorsAskLeft(IdPlace.queryOrBody) .
   eq said(SOUP) = errorsSaid .
 endm
