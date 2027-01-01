@@ -27,6 +27,7 @@ mod DISPATCH-LATE is
 
   eq workEnds(VISIT, WORKER, handlerStarted(VISIT, WORKER) SOUP) = SOUP .
 
+  *** @stmt L4 @fb530cc4 a worker that renews no claim holds it for five minutes, so a second may be given its dispatch
   *** a handler that works longer than five minutes: by dispatch:C3 the claim of a worker that renews nothing grows
   *** stale under it, and a second worker is given the dispatch and the brief
   crl [dispatch-slow-handler-starts] :
@@ -41,11 +42,8 @@ mod DISPATCH-LATE is
   ceq holds("dispatch:L1", handlerStarted(VISIT, WORKER) handlerStarted(VISIT, ANOTHER) SOUP) = false
     if WORKER =/= ANOTHER /\ keptRenewing(WORKER, SOUP) /\ keptRenewing(ANOTHER, SOUP) .
   eq holds("dispatch:L1", SOUP) = true [owise] .
-  *** @stmt L4 @20f54c16 a worker that renews no claim keeps it while it works too
-  ceq holds("dispatch:L4", handlerStarted(VISIT, WORKER) handlerStarted(VISIT, ANOTHER) SOUP) = false
-    if WORKER =/= ANOTHER /\ not renewsClaim(WORKER, SOUP) .
-  eq holds("dispatch:L4", SOUP) = true [owise] .
 
+  *** @stmt L5 @67d094e6 an ack or a fail on the service token that names no worker settles whoever holds the claim
   *** the worker whose claim was taken over ends its handler and acks: the floor changes nothing when the ack names
   *** that worker, and takes an ack that names none, as the one late call that may still happen
   crl [dispatch-former-holder-acks] :
@@ -66,9 +64,6 @@ mod DISPATCH-LATE is
   *** @stmt L2 @2f627c29 an ack or a fail that names a worker whose claim another worker took over changes nothing
   ceq holds("dispatch:L2", ackedWithoutClaim(VISIT, WORKER) SOUP) = false if namesItself(WORKER, SOUP) .
   eq holds("dispatch:L2", SOUP) = true [owise] .
-  *** @stmt L5 @85ef82cc a former holder's ack or fail on the service token that names no worker changes nothing
-  ceq holds("dispatch:L5", ackedWithoutClaim(VISIT, WORKER) SOUP) = false if not namesItself(WORKER, SOUP) .
-  eq holds("dispatch:L5", SOUP) = true [owise] .
 
   *** a fail from the former holder goes as its ack does: named it changes nothing, and nameless it releases the claim
   *** of the worker that holds the dispatch now, or dead-letters what that worker holds
@@ -88,7 +83,6 @@ mod DISPATCH-LATE is
         visitDispatch(VISIT, DispatchStanding.dead) lateCallSpent(SOUP) fi }
     if WORKER =/= ANOTHER /\ (namesItself(WORKER, SOUP) or has(lateCallLeft, SOUP)) .
   ceq holds("dispatch:L2", failedWithoutClaim(VISIT, WORKER) SOUP) = false if namesItself(WORKER, SOUP) .
-  ceq holds("dispatch:L5", failedWithoutClaim(VISIT, WORKER) SOUP) = false if not namesItself(WORKER, SOUP) .
 
   rl [dispatch-ack-of-dead-changes-nothing] : { lateCallLeft visitDispatch(VISIT, DispatchStanding.dead) SOUP } =>
     { visitDispatch(VISIT, DispatchStanding.dead) SOUP } .
@@ -116,7 +110,5 @@ mod DISPATCH-LATE is
     "A call that names no worker acks the dead dispatch, which changes nothing." .
   eq claim("dispatch:L1") = "no handler runs for one dispatch in two workers that renew their claims." .
   eq claim("dispatch:L2") = "an ack or a fail that names a worker whose claim was taken over changes nothing." .
-  eq claim("dispatch:L4") = "no second worker starts on a dispatch that a worker renewing nothing still works." .
-  eq claim("dispatch:L5") = "an ack or a fail that names no worker, from a former holder, changes nothing." .
   eq claim("dispatch:L3") = "a dead dispatch is never acked." .
 endm

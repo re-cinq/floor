@@ -116,6 +116,21 @@ describe("a former holder settling its event", () => {
   });
 });
 
+describe("a former holder that names no worker", () => {
+  it.each([
+    { call: "ack", does: "acks", payload: undefined, changed: { ackedAt: expect.anything() } },
+    { call: "fail", does: "fails back", payload: { error: "boom", permanent: false }, changed: { claimedAt: null, attempts: 1 } },
+    { call: "fail", does: "dead-letters", payload: { error: "boom", permanent: true }, changed: { deadAt: expect.anything() } },
+  ])("$does the event worker-b has taken from it", async ({ call, payload, changed }) => {
+    const id = await enqueueClaimedSixMinutesAgo("worker-a");
+    await injectJson(server(), { method: "POST", url: "/events/claim", headers: workerHeaders("worker-b"), payload: { tags: [], limit: 1 } });
+
+    const response = await injectJson(server(), { method: "POST", url: `/events/${id}/${call}`, headers: authHeaders(), payload });
+
+    expect({ statusCode: response.statusCode, event: await deps().events.get(id) }).toMatchObject({ statusCode: 204, event: changed });
+  });
+});
+
 describe("a cluster token settling its event", () => {
   it("acks the event cluster east claimed although it sends x-worker-id worker-a", async () => {
     const headers = await clusterHeaders();
