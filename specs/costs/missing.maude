@@ -65,7 +65,7 @@ mod COSTS-MISSING is
   *** @stmt M5 @49a401db an llm_call record that states a cost of 0 states a cost
   *** @stmt G1 @a248a5cf GET /costs requires at least one filter and a group, and answers 400 without either
   *** @stmt G2 @74958932 GET /costs returns cost, tokens, visit count, visits with missing cost, unpriced models
-  *** @stmt G4 @295b1527 GET /assembly-runs/{id} answers the run's cost or null, and the visit by its latest record
+  *** @stmt G4 @94906158 GET /assembly-runs/{id} answers the run's cost or null, and the visit by the sum of its records
   op costsSaid : Soup -> Sayings .
   eq costsSaid(SOUP) = costUnpricedSaid(SOUP) ;; costPricingSaid ;; costSumsSaid ;;
     answers("costs:M5", "POST /events", "internal.cost.missing for a visit whose record states a cost of 0",
@@ -78,7 +78,7 @@ mod COSTS-MISSING is
     answers("costs:G4", "GET /assembly-runs/{id}", "cost",
       "the sum of the model calls of its visits, or null when they counted nothing") ;;
     answers("costs:G4", "GET /station-runs/{id}", "cost",
-      "what its latest llm_call record states, without what the agent said") .
+      "the sum of what all its llm_call records state, without what the agent said") .
 
   *** @stmt G3 @268947d7 a summary filtered to one run sums only that run's records
   eq scenario("costs:G3") = costOfRun(Run.one, costSample) == 2 and costOfRun(Run.two, costSample) == 1 .

@@ -1,6 +1,5 @@
 // Station runs (docs/api_sketch.md, "Station runs"): read-only except for a visit's own records; a report itself still arrives as an event.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
-import type { VisitCost } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
 import { VISITS_TOO, refusalForVisit, type Credentials } from "../auth.js";
 import { HTTP_CREATED } from "../http-status.js";
@@ -11,6 +10,7 @@ import { dateOf } from "./date-of.js";
 import { isUuid } from "./own-visit.js";
 import { readBatch, type RecordBatch } from "./record-batch.js";
 import { pageLimitOf, recordsQuerySchema, visitsQuerySchema } from "./query.js";
+import { visitCostOf } from "./visit-cost.js";
 
 export function registerStationRunRoutes(server: Server, deps: Deps): void {
   server.route({ method: "GET", path: "/station-runs", handler: (request, toolkit) => list(deps, request, toolkit) });
@@ -29,9 +29,9 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const visits = await deps.runs.visits(query.run, { station: query.station, since: dateOf(query.since) });
 
   const listed = visits.filter((visit) => matches(visit, query));
-  const counted = await deps.records.latestForVisits(listed.map((visit) => visit.id), "llm_call");
+  const counted = await deps.records.allForVisits(listed.map((visit) => visit.id), "llm_call");
 
-  return { items: listed.map((visit) => ({ ...visit, cost: costOfLatest(counted.get(visit.id)) })) };
+  return { items: listed.map((visit) => ({ ...visit, cost: visitCostOf(bodiesOf(counted.get(visit.id))) })) };
 }
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
@@ -41,19 +41,13 @@ async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const visit = await deps.runs.visit(visitId);
 
   if (!visit) return notFound(toolkit, `no station run "${visitId}"`);
-  const counted = await deps.records.latest(visitId, "llm_call");
+  const counted = await deps.records.allForVisits([visitId], "llm_call");
 
-  return { ...visit, cost: costOfLatest(counted) };
+  return { ...visit, cost: visitCostOf(bodiesOf(counted.get(visitId))) };
 }
 
-const SAID = ["text", "failed", "storedRef"];
-
-// What the agent counted and what it cost, without what it said, or where that is stored: those are the visit's report, and its records.
-function costOfLatest(latest: { body: unknown } | null | undefined): VisitCost | null {
-  if (!latest) return null;
-  const kept = Object.entries(latest.body as Record<string, unknown>).filter(([name]) => !SAID.includes(name));
-
-  return Object.fromEntries(kept) as VisitCost;
+function bodiesOf(calls: { body: unknown }[] = []): unknown[] {
+  return calls.map((call) => call.body);
 }
 
 function createRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
