@@ -1,14 +1,14 @@
-import { createServer } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Server } from "@hapi/hapi";
 import { createMemoryStores } from "@floor/store";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "../config.js";
 import { memoryDeps } from "../deps.js";
 import { buildLoop, type FloorLoop } from "../engine/loop.js";
 import { loadGatewayKeys } from "../gateway-keys.js";
 import { fixDispatched } from "../git-fixtures.js";
-import { HTTP_BAD_GATEWAY } from "../http-status.js";
+import { HTTP_BAD_GATEWAY, HTTP_OK } from "../http-status.js";
 import { LOCAL_HOST, closeServer, vacantPort } from "../port-fixtures.js";
 import { buildServer } from "../server.js";
 import { VISIT_TOKEN_SECRET, injectJson } from "../test-server.js";
@@ -19,14 +19,19 @@ const NOW = new Date("2026-01-01T00:00:00Z");
 const DEADLINE = new Date("2026-01-01T01:00:00Z");
 const LEASE_KEY = 0x74657374n;
 const POLL_MS = 10;
+const SHORT_WAIT_MS = 50;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_INTERNAL_ERROR = 500;
+const A_CREDENTIAL = JSON.stringify({ username: "x-access-token", password: "ghs_write" });
 
 const closers: (() => Promise<void>)[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(closers.splice(0).map((close) => close()));
 });
 
-async function askCredential(gitCredentialUrl: string) {
+async function askCredential(gitCredentialUrl: string, bearer?: string) {
   const stores = createMemoryStores({ now: () => NOW });
   const deps = memoryDeps(stores, providerConfig(gitCredentialUrl));
   const loop: FloorLoop = buildLoop(deps, "floor-test");
@@ -43,7 +48,7 @@ async function askCredential(gitCredentialUrl: string) {
   return injectJson<Record<string, unknown>>(server, {
     method: "POST",
     url: `/station-runs/${visitId}/git-credential`,
-    headers: { authorization: `Bearer ${token}` },
+    headers: { authorization: `Bearer ${bearer ?? token}` },
     payload: { repo: "re-cinq/floor" },
   });
 }
@@ -66,14 +71,25 @@ function providerConfig(gitCredentialUrl: string): Config {
 }
 
 async function startDroppingProviderUrl(): Promise<string> {
-  const provider = createServer((request) => {
+  return startProviderUrl((request) => {
     request.socket.destroy();
   });
+}
+
+async function startProviderUrl(answer: RequestListener): Promise<string> {
+  const provider = createServer(answer);
 
   await new Promise<void>((resolve) => provider.listen(0, LOCAL_HOST, resolve));
   closers.push(() => closeServer(provider));
 
   return `http://${LOCAL_HOST}:${(provider.address() as AddressInfo).port}/git-credentials`;
+}
+
+function answering(status: number, body: string): RequestListener {
+  return (request, response) => {
+    request.resume();
+    response.writeHead(status, { "content-type": "application/json" }).end(body);
+  };
 }
 
 function badGatewayFor(repo: string) {
@@ -100,5 +116,51 @@ describe("POST /station-runs/:id/git-credential when the provider fails", () => 
     const response = await askCredential(await startDroppingProviderUrl());
 
     expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
+  });
+
+  it("answers 502 naming the repository when the provider answers 200 with a body that is not JSON", async () => {
+    const url = await startProviderUrl(answering(HTTP_OK, "<html>not a credential</html>"));
+    const response = await askCredential(url);
+
+    expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
+  });
+
+  it("answers 502 naming the repository when the provider answers 200 with a username and no password", async () => {
+    const url = await startProviderUrl(answering(HTTP_OK, JSON.stringify({ username: "x-access-token" })));
+    const response = await askCredential(url);
+
+    expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
+  });
+
+  it("answers 502 naming the repository when the provider answers 500 with a credential-shaped body", async () => {
+    const url = await startProviderUrl(answering(HTTP_INTERNAL_ERROR, A_CREDENTIAL));
+    const response = await askCredential(url);
+
+    expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
+  });
+
+  it("answers 502 naming the repository when the provider never answers within the wait", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(SHORT_WAIT_MS));
+    const url = await startProviderUrl((request) => {
+      closers.push(async () => {
+        request.socket.destroy();
+      });
+    });
+    const response = await askCredential(url);
+
+    expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
+  });
+
+  it("answers 401 to a made-up bearer and asks the provider nothing", async () => {
+    const asked: string[] = [];
+    const url = await startProviderUrl((request, response) => {
+      asked.push(request.url ?? "");
+      response.writeHead(HTTP_OK, { "content-type": "application/json" }).end(A_CREDENTIAL);
+    });
+    const response = await askCredential(url, "made-up");
+
+    expect({ status: response.statusCode, asked }).toEqual({ status: HTTP_UNAUTHORIZED, asked: [] });
   });
 });
