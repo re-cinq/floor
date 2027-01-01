@@ -27,10 +27,11 @@ mod PRESENCE-CONCURRENCY is
   eq concurrencyOpen(CALL, visit(CALL, STANDING) SOUP) = visit(CALL, STANDING) SOUP .
   eq concurrencyOpen(CALL, SOUP) = visit(CALL, VisitState.open) SOUP [owise] .
 
-  *** @stmt C3 @764b6fbe a visit takes one report: the same again writes nothing, another is refused and dead-lettered
+  *** @stmt C3 @adddf07f a visit takes one report: the same again changes its worker at most, another is dead-lettered
   eq holds("presence:C3", reportTurnedAway(CALL) visit(CALL, VisitState.open) SOUP) = false .
   eq holds("presence:C3", SOUP) = true [owise] .
-  *** what a second report that says the same as the first leaves: what was there
+  *** what a second report that says the same as the first leaves: what was there. The model names no worker, so the
+  *** worker that the first report left out and the second fills in is not in the world
   op sameReportAgain : Visit Soup -> Soup .
   eq sameReportAgain(CALL, SOUP) = SOUP .
   eq scenario("presence:C3") = sameReportAgain(stationRun(Run.one, Station.first, 1),
