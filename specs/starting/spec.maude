@@ -129,10 +129,10 @@ mod STARTING is
   *** @stmt P2 @14324d93 a lineHash that is not a version of the line refuses the start, with 400
   op startingSaid : Soup -> Sayings .
   eq startingSaid(SOUP) =
-    (if openOn(SubjectKey.one, SOUP)
-     then answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that passes the check", "200")
+    (if openOnIn(SubjectKey.one, FloorRepo.none, SOUP)
+     then answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that names no repo", "200")
        ;; answers("starting:D2", "POST /assembly-lines/{id}/start", "joined", "true")
-     else answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that passes the check", "201")
+     else answers("starting:D2", "POST /assembly-lines/{id}/start", "status of a start that names no repo", "201")
      fi) ;;
     answers("starting:R3", "POST /assembly-lines/{id}/start",
       "status when the line has a git argument and no repo is named", "400") ;;

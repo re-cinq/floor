@@ -26,7 +26,7 @@ A viewer watches one run as it happens over a WebSocket, and a second WebSocket 
 - `caught_up` carries the number of the last entry the viewer was sent, which is its own `after` when nothing was replayed.
 - A `run_settled` frame carries the run as it settled at that entry, in a replay as when it was sent live. ([validated by replays cancelled, no longer wanted, at 00:00 once a start by hand has reopened the run](../../packages/store/src/run-journal-settling.test.ts#L43), [validated by replays cancelled at 00:00 and then error at 01:00 for a run settled twice](../../packages/store/src/run-journal-settling.test.ts#L51), [validated by replays to a later viewer the run_settled frame a live one got, once the run is reopened](../../apps/api/src/live/live-socket.test.ts#L193))
 - A `visit_opened` frame shows its visit with no report and no worker, and every other frame of a visit shows the visit as it is when the journal is read.
-- The floor ends the connection of a viewer that says more than 4096 bytes in one message.
+- The floor closes with 1009 a viewer that says more than 4096 bytes in one message.
 - On a database that holds more than one floor, a viewer is sent only the entries of its own floor.
 - The floor tries to listen again 250 ms after it lost the connection it listens on, doubles the wait after each failure up to 10 seconds, and starts again at 250 ms once it listens.
 

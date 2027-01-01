@@ -1,0 +1,36 @@
+*** The starts that a tick, an extra tick, a settling and a service make, and the runs that remember a schedule,
+*** against the loop's dispatcher and the start route: remembering.replay.test.ts. It states no rule. The rules are
+*** those of SCHEDULES-REMEMBERING and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/security/callers.maude
+load ../../specs/security/visit-tokens.maude
+load ../../specs/schedules/schedule.maude
+load ../../specs/schedules/routes.maude
+load ../../specs/schedules/ticks.maude
+load ../../specs/schedules/remembering.maude
+
+mod SCHEDULES-REMEMBERING-REPLAY is
+  including SCHEDULES-REMEMBERING .
+  including STORY .
+
+  vars RUN : Run .
+  vars SOUP : Soup .
+
+  *** the entry's visit is opened by a later event, which the replay leaves queued
+  eq visitOpens(RUN, Station.first, SOUP) = SOUP .
+
+  eq start("ticks") = idleRun(Run.one) schedule(Schedule.nightly, ScheduleBody.second) scheduleExtraTick(Schedule.nightly)
+    scheduleTick(Schedule.nightly, 1, ScheduleBody.second, TickState.pending) .
+  eq start("passing on") = idleRun(Run.two) run(Run.one, Line.sample, settled(Outcome.success))
+    runAbout(Run.one, SubjectKey.one) runStartedBy(Run.one, Schedule.nightly) settledStartLeft(Run.one) .
+endm

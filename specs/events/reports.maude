@@ -62,7 +62,8 @@ mod EVENTS-REPORTS is
   eq reportedVisit(CALL, visit(CALL, CLOSED) SOUP) = visitOver(CLOSED) and CLOSED =/= VisitState.cancelled .
   eq reportedVisit(CALL, SOUP) = false [owise] .
 
-  *** @stmt V2 @680d8528 every event a visit's report enqueues names that visit as its cause
+  *** @stmt V2 @2fbdc84b every event a visit's report enqueues names that visit, under visitId or under causedBy
+  *** which of these events a stop of the run drops from the queue is routing's to say
   crl [events-report-enqueues-follow-up] : { visit(CALL, CLOSED) SOUP } =>
     { visit(CALL, CLOSED) eventEnqueued(causedByVisit(CALL), SOUP) }
     if visitOver(CLOSED) /\ CLOSED =/= VisitState.cancelled /\ not eventQueued(causedByVisit(CALL), SOUP) .

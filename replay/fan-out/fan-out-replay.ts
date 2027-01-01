@@ -20,6 +20,8 @@ export interface GivenRun {
   name: string;
   source: SourceStart;
   nearCeiling: boolean;
+  /** A person may still start the body by hand once the run has settled. */
+  bodyByHand: boolean;
 }
 
 export class FanOutReplay {
@@ -28,10 +30,13 @@ export class FanOutReplay {
   private redelivered: BranchTerm[] = [];
   /** The rounds of the body the walk had gone on from when a person cancelled the run: it goes on from no later one. */
   private passedAtCancel?: number[];
+  private handRefused = false;
+  private handLeft: boolean;
 
   private constructor(private readonly seeded: Seeded, private readonly given: GivenRun) {
     this.runs = seeded.floor.runs();
     this.events = seeded.floor.events();
+    this.handLeft = given.bodyByHand;
   }
 
   static async open(backend: FanOutBackend, given: GivenRun): Promise<FanOutReplay> {
@@ -46,7 +51,23 @@ export class FanOutReplay {
   async read() {
     const facts = await factsOf({ ...this.seeded, ...this.given, passedAtCancel: this.passedAtCancel });
 
-    return { ...facts, ...(!this.given.nearCeiling && { fanoutRedelivered: this.redelivered }) };
+    const name = this.given.name;
+    const hand = { fanoutHandLeft: this.handLeft ? [name] : [], fanoutHandRefused: this.handRefused ? [name] : [] };
+
+    return { ...facts, ...hand, ...(!this.given.nearCeiling && { fanoutRedelivered: this.redelivered }) };
+  }
+
+  /** The real start by hand, which names no branch. The model takes one on a settled run only: on an open run the call is tried and must change nothing. */
+  async startBodyByHand(): Promise<void> {
+    const run = await this.runs.get(this.seeded.runId);
+    const refused = await this.runs.openVisitByHand(this.seeded.runId, BODY, "a-person").then(
+      () => false,
+      (error: unknown) => refusedForItem(error),
+    );
+
+    if (!run!.finishedAt) return;
+    this.handLeft = false;
+    this.handRefused = refused;
   }
 
   sourceReports(round: number, written: Report): Promise<void> {
@@ -108,4 +129,9 @@ export class FanOutReplay {
   private async open({ runId, nodeId, iteration, branch }: NodeStart): Promise<void> {
     await this.runs.openVisit(runId, nodeId, iteration, branch);
   }
+}
+
+function refusedForItem(error: unknown): true {
+  if (error instanceof Refusal && error.message.includes("item")) return true;
+  throw error;
 }

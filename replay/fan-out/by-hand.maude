@@ -1,0 +1,14 @@
+*** A first round on whose settled run a person may start the body by hand: by-hand.replay.test.ts.
+load small-world.maude
+
+mod FAN-OUT-BY-HAND-REPLAY is
+  including FAN-OUT-SMALL-WORLD .
+
+  vars CALL : Visit .
+  vars SOUP : Soup .
+
+  eq start("fanned") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 1)
+    visit(stationRun(Run.two, Station.fanSource, 1), VisitState.open) fanoutHandLeft(Run.two) .
+  *** walk.maude replays the redelivered start of a branch
+  eq has(fanoutRedelivered(CALL), SOUP) = true .
+endm

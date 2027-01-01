@@ -1,0 +1,29 @@
+*** Two replicas in the middle of their start, one holding the migration lock and one waiting for it, on a database
+*** that may go away once: lost.replay.test.ts. It states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/security/callers.maude
+load ../../specs/health/routes.maude
+load ../../specs/health/starting.maude
+
+mod HEALTH-LOST-REPLAY is
+  including HEALTH-STARTING .
+  including STORY .
+
+  op healthUnstarted : -> Soup .
+  eq healthUnstarted = healthDatabase(true) healthSchema(0) .
+  op healthStopped : HealthReplica HealthConfig -> Soup .
+  vars REPLICA : HealthReplica .
+  vars CONFIG : HealthConfig .
+  vars SOUP : Soup .
+  eq healthStopped(REPLICA, CONFIG) = healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, CONFIG) .
+  *** and GET /readyz is not asked: serving.maude and outage.maude ask it
+  eq healthProbes(REPLICA, SOUP) = SOUP .
+  *** no request fills a pool here, so that the replicas that start stay a small world: serving.maude walks that
+  eq has(healthPoolBusy(REPLICA), SOUP) = true .
+
+  *** their port is taken, so none ever serves: a replica that serves while the database goes away is outage.maude's
+  eq start("lost database") = healthDatabase(true) healthOutageLeft healthSchema(0) healthLock(HealthReplica.first)
+    healthReplica(HealthReplica.first, HealthStanding.migrating) healthConfig(HealthReplica.first, HealthConfig.portTaken)
+    healthReplica(HealthReplica.second, HealthStanding.waiting) healthConfig(HealthReplica.second, HealthConfig.portTaken) .
+endm

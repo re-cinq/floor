@@ -27,7 +27,8 @@ mod DISTRIBUTION-RECIPES is
   vars CLUSTER : Cluster .
   vars SETTINGS : RecipeSettings .
   vars AGE OTHER : RecipeAge .
-  vars COUNT : Nat .
+  vars COUNT LATER : Nat .
+  vars REPO : FloorRepo .
   vars SOUP : Soup .
 
   *** an Agent of the cluster names the recipe
@@ -64,12 +65,17 @@ mod DISTRIBUTION-RECIPES is
     clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.young) .
 
   *** @stmt X3 @d1c69332 a sweep removes an old recipe no Agent names, an abort never does, the last pushed stays
-  rl [recipe-visit-is-aborted] : { recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP } => { SOUP } .
+  crl [recipe-visit-is-aborted] : { recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP } => { SOUP }
+    if not has(agentAbandoned(COUNT), SOUP) .
   rl [recipe-grows-old] : { clusterRecipe(CLUSTER, SETTINGS, RecipeAge.young) SOUP } =>
     { clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP } .
   crl [recipe-sweep-removes] : { clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP } =>
     { recipesSwept(CLUSTER, clusterRecipe(CLUSTER, SETTINGS, RecipeAge.old) SOUP) }
-    if recipeSpared(CLUSTER, SETTINGS, SOUP) == false .
+    if recipeSpared(CLUSTER, SETTINGS, SOUP) == false /\ not recipeAgentLeft(CLUSTER, SOUP) .
+  *** the cluster holds an Agent whose abort was lost, which the same sweep takes first
+  op recipeAgentLeft : Cluster Soup -> Bool .
+  eq recipeAgentLeft(CLUSTER, agentAbandoned(COUNT) recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP) = true .
+  eq recipeAgentLeft(CLUSTER, SOUP) = false [owise] .
   op recipeSpared : Cluster RecipeSettings Soup -> Bool .
   eq recipeSpared(CLUSTER, SETTINGS, SOUP) =
     recipeNamed(CLUSTER, SETTINGS, SOUP) or has(recipePushed(CLUSTER, SETTINGS), SOUP) .
@@ -93,13 +99,21 @@ mod DISTRIBUTION-RECIPES is
   eq recipeHeld(CLUSTER, SETTINGS, SOUP) = false [owise] .
 
   *** the cluster agent removes the Agent of a finished visit a day old, which sweep:P10 states; the recipe it
-  *** named is then one that no Agent names
+  *** named is then one that no Agent names, and the same sweep removes it when it is old
   rl [recipe-sweep-removes-abandoned-agent] : { agentAbandoned(COUNT) recipeAgent(CLUSTER, SETTINGS, COUNT) SOUP } =>
-    { SOUP } .
+    { recipesSwept(CLUSTER, SOUP) } .
 
   *** @stmt X8 @136a6414 a pushed recipe carries the definition's id, version, variant and body, and marks one in place
+  *** a push makes the recipe of the base settings and of each variant one after another, so each is a step
   rl [recipe-is-pushed] : { recipePushLeft(CLUSTER, SETTINGS) SOUP } =>
-    { recipePushed(CLUSTER, SETTINGS) recipeMade(CLUSTER, SETTINGS, SOUP) } .
+    { recipePushed(CLUSTER, SETTINGS) recipeMade(CLUSTER, SETTINGS, pushedBefore(CLUSTER, SETTINGS, SOUP)) } .
+  *** the recipe pushed before for the same variant is the newest no more
+  op pushedBefore : Cluster RecipeSettings Soup -> Soup .
+  eq pushedBefore(CLUSTER, recipeSettings(COUNT, REPO), recipePushed(CLUSTER, recipeSettings(LATER, REPO)) SOUP) =
+    SOUP .
+  eq pushedBefore(CLUSTER, SETTINGS, SOUP) = SOUP [owise] .
+  eq holds("distribution:X3", recipePushed(CLUSTER, recipeSettings(COUNT, REPO))
+      recipePushed(CLUSTER, recipeSettings(LATER, REPO)) SOUP) = false .
 
   *** @stmt X4 @063e42f3 the recipes route answers the latest version and one recipe for the base and for each variant
   op distributionRecipesSaid : -> Sayings .

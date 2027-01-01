@@ -21,7 +21,7 @@ mod HEALTH-STARTING is
   *** the lock a migration holds for its whole run, and the replica that holds it
   op healthLock : HealthReplica -> Fact [ctor] .
   *** one of the migration files the build ships fails when it is applied
-  op healthBadMigration : -> Fact [ctor] .
+  op healthBadMigration : Nat -> Fact [ctor] .
   *** bookkeeping: the start of a replica ran the migration, and how many migrations it had left to apply
   op healthMigrated : HealthReplica Nat -> Fact [ctor] .
 
@@ -41,7 +41,6 @@ mod HEALTH-STARTING is
   eq healthSettingFlaw(HealthConfig.noServiceToken) = true .
   eq healthSettingFlaw(HealthConfig.noVisitTokenSecret) = true .
   eq healthSettingFlaw(HealthConfig.retiredKeysNotList) = true .
-  eq healthSettingFlaw(HealthConfig.portTaken) = true .
   eq healthSettingFlaw(CONFIG) = false [owise] .
 
   *** the floor starts on the configuration
@@ -71,9 +70,18 @@ mod HEALTH-STARTING is
     if healthStartable(CONFIG) /\ healthReaches(SOUP) .
   crl [health-migration-ends] :
     { healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) healthSchema(COUNT) SOUP } =>
-    { healthReplica(REPLICA, HealthStanding.serving) healthSchema(healthMigrations)
+    { healthReplica(REPLICA, healthListens(REPLICA, SOUP)) healthSchema(healthMigrations)
       healthMigrated(REPLICA, sd(healthMigrations, COUNT)) SOUP }
-    if COUNT == healthMigrations or not has(healthBadMigration, SOUP) .
+    if healthReaches(SOUP) /\ not healthBlocked(COUNT, SOUP) .
+  *** @stmt S11 @05fe3fb8 a floor whose port is taken does not start
+  *** a replica listens once it has migrated, and only then finds its port taken
+  op healthListens : HealthReplica Soup -> HealthStanding .
+  eq healthListens(REPLICA, healthConfig(REPLICA, HealthConfig.portTaken) SOUP) = HealthStanding.refusedToStart .
+  eq healthListens(REPLICA, SOUP) = HealthStanding.serving [owise] .
+  *** a migration that fails is still to be applied to a schema with that many
+  op healthBlocked : Nat Soup -> Bool .
+  eq healthBlocked(COUNT, healthBadMigration(APPLIED) SOUP) = COUNT < APPLIED .
+  eq healthBlocked(COUNT, SOUP) = false [owise] .
   ceq holds("health:S1", healthReplica(REPLICA, HealthStanding.serving) SOUP) = false
     if not healthRanMigration(REPLICA, SOUP) .
   eq holds("health:S1", SOUP) = true [owise] .
@@ -85,7 +93,7 @@ mod HEALTH-STARTING is
     else healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) SOUP fi .
   crl [health-waiting-replica-takes-lock] : { healthReplica(REPLICA, HealthStanding.waiting) SOUP } =>
     { healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) SOUP }
-    if not healthLocked(SOUP) .
+    if healthReaches(SOUP) /\ not healthLocked(SOUP) .
   ceq holds("health:S2", healthLock(REPLICA) healthLock(OTHER) SOUP) = false if REPLICA =/= OTHER .
   ceq holds("health:S2", healthReplica(REPLICA, HealthStanding.migrating) SOUP) = false
     if not has(healthLock(REPLICA), SOUP) .
@@ -122,19 +130,26 @@ mod HEALTH-STARTING is
     { healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, CONFIG) SOUP } =>
     { healthReplica(REPLICA, HealthStanding.exited) healthConfig(REPLICA, CONFIG) SOUP }
     if healthStartable(CONFIG) /\ not healthReaches(SOUP) .
+  *** a replica that migrates, or waits to, loses its connection with the database, and with it the lock it held
+  crl [health-start-loses-database] : { healthReplica(REPLICA, STANDING) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.exited) healthUnlocked(REPLICA, SOUP) }
+    if (STANDING == HealthStanding.migrating or STANDING == HealthStanding.waiting) /\ not healthReaches(SOUP) .
+  op healthUnlocked : HealthReplica Soup -> Soup .
+  eq healthUnlocked(REPLICA, healthLock(REPLICA) SOUP) = SOUP .
+  eq healthUnlocked(REPLICA, SOUP) = SOUP [owise] .
 
   *** @stmt S7 @c0198160 a migration that fails leaves nothing of itself, and the replica that ran it exits
   crl [health-migration-fails] :
-    { healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) healthSchema(COUNT) SOUP } =>
-    { healthReplica(REPLICA, HealthStanding.exited) healthSchema(COUNT) SOUP }
-    if COUNT < healthMigrations /\ has(healthBadMigration, SOUP) .
-  eq holds("health:S7", healthBadMigration healthSchema(s COUNT) SOUP) = false .
-  eq holds("health:S7", healthBadMigration healthReplica(REPLICA, HealthStanding.serving) SOUP) = false .
+    { healthReplica(REPLICA, HealthStanding.migrating) healthLock(REPLICA) healthSchema(COUNT)
+      healthBadMigration(s APPLIED) SOUP } =>
+    { healthReplica(REPLICA, HealthStanding.exited) healthSchema(APPLIED) healthBadMigration(s APPLIED) SOUP }
+    if healthReaches(SOUP) /\ COUNT <= APPLIED .
+  ceq holds("health:S7", healthBadMigration(APPLIED) healthSchema(COUNT) SOUP) = false if COUNT >= APPLIED .
+  eq holds("health:S7", healthBadMigration(APPLIED) healthReplica(REPLICA, HealthStanding.serving) SOUP) = false .
   eq holds("health:S7", SOUP) = true [owise] .
 
   *** @stmt S8 @49d7889b a floor with no service token or no visit token secret refuses to start
   *** @stmt S9 @c655f9ca a floor whose retired-keys setting is not a JSON array refuses to start
-  *** @stmt S11 @05fe3fb8 a floor whose port is taken does not start
   crl [health-replica-refuses-setting] :
     { healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, CONFIG) SOUP } =>
     { healthReplica(REPLICA, HealthStanding.refusedToStart) healthConfig(REPLICA, CONFIG) SOUP }
@@ -147,7 +162,7 @@ mod HEALTH-STARTING is
     if healthCameUp(STANDING) .
   eq holds("health:S9", SOUP) = true [owise] .
   ceq holds("health:S11", healthReplica(REPLICA, STANDING) healthConfig(REPLICA, HealthConfig.portTaken) SOUP) = false
-    if healthCameUp(STANDING) .
+    if STANDING == HealthStanding.serving .
   eq holds("health:S11", SOUP) = true [owise] .
 
   *** @stmt S10 @78f9fff8 a number in the settings that is not a number is replaced by its default, and the floor starts

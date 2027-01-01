@@ -1,0 +1,62 @@
+*** Two replicas: one holds the lease, may be told to stop and may fail one reap; the other takes over: loop.replay.test.ts.
+*** It states no rule, only a start.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/routing/events.rules.maude
+load ../../specs/sweep/deadlines.maude
+load ../../specs/sweep/sweeper.maude
+
+load ../../specs/blobs/storing.maude
+load ../../specs/blobs/reading.maude
+load ../../specs/blobs/items.maude
+load ../../specs/blobs/seeding.maude
+load ../../specs/sweep/pods.maude
+load ../../specs/sweep/reaping.maude
+load ../../specs/sweep/loop.maude
+
+mod SWEEP-LOOP-REPLAY is
+  including SWEEP-LOOP .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** one step stands for 16 hours: a day is one step, so a blob is reaped when it is two steps old, and a pass is
+  *** due every step
+  eq horizon = 2 .
+  eq sweepDay = 1 .
+  eq sweepReapEvery = 1 .
+  *** no run waits for a start here, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** a person's visit that has reported and saved its conversation, and a stray blob nothing names
+  eq start("replicas") = now(0) run(Run.one, Line.reviewed, settled(Outcome.success))
+    runEvent(Run.one, RunEvent.started) runEvent(Run.one, settledEvent(Outcome.success))
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded)
+    sweepReplica(SweepReplica.leader, true) sweepReplica(SweepReplica.follower, false)
+    sweepReapPass(SweepReplica.leader, 0) sweepStopLeft sweepReapFailLeft
+    blobStored(BlobHash.report) blobHolds(BlobHash.report, BlobBytes.report) blobTyped(BlobHash.report, BlobType.text)
+    sweepStoredAt(BlobHash.report, 0) sweepArchiveOf(stationRun(Run.one, Station.reviewer, 1), BlobHash.report)
+    blobStored(BlobHash.stray) blobHolds(BlobHash.stray, BlobBytes.stray) blobTyped(BlobHash.stray, BlobType.pdf)
+    sweepStoredAt(BlobHash.stray, 0) .
+
+  *** the same, where the leader has the lease and has made no pass with it
+  eq start("leader has not reaped") = now(0) run(Run.one, Line.reviewed, settled(Outcome.success))
+    runEvent(Run.one, RunEvent.started) runEvent(Run.one, settledEvent(Outcome.success))
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded)
+    sweepReplica(SweepReplica.leader, true) sweepReplica(SweepReplica.follower, false)
+    sweepStopLeft sweepReapFailLeft
+    blobStored(BlobHash.report) blobHolds(BlobHash.report, BlobBytes.report) blobTyped(BlobHash.report, BlobType.text)
+    sweepStoredAt(BlobHash.report, 0) sweepArchiveOf(stationRun(Run.one, Station.reviewer, 1), BlobHash.report)
+    blobStored(BlobHash.stray) blobHolds(BlobHash.stray, BlobBytes.stray) blobTyped(BlobHash.stray, BlobType.pdf)
+    sweepStoredAt(BlobHash.stray, 0) .
+endm

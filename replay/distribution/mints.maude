@@ -1,0 +1,22 @@
+*** The mints of a cluster's token and the first use of a new one, on the real routes: mints.replay.test.ts. It states no
+*** rule, it only adds starts.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/tokens.maude
+load ../../specs/distribution/tokens.rules.maude
+
+mod DISTRIBUTION-MINTS-REPLAY is
+  including DISTRIBUTION-TOKENS-RULES .
+  including STORY .
+
+  *** a cluster created with a token of its own: two mints that keep the token before and one that revokes it
+  eq start("own token") = cluster(Cluster.internal, seenAt(0)) clusterToken(Cluster.internal, 1)
+    tokenMintAsked(Cluster.internal, TokenMint.keepPrevious) tokenMintAsked(Cluster.internal, TokenMint.keepPrevious)
+    tokenMintAsked(Cluster.internal, TokenMint.revokePrevious) .
+  *** a cluster on the service token, which gets its first token from a mint
+  eq start("service token") = cluster(Cluster.satellite, seenAt(0))
+    tokenMintAsked(Cluster.satellite, TokenMint.keepPrevious) tokenMintAsked(Cluster.satellite, TokenMint.keepPrevious)
+    tokenMintAsked(Cluster.satellite, TokenMint.revokePrevious) .
+endm

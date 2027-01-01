@@ -1,0 +1,63 @@
+*** Starts through both doors and on a settled run, small enough to replay against the server and the loop:
+*** doors.replay.test.ts. It states no rule. The rules are those of STARTING-RULES and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/starting/spec.maude
+load ../../specs/starting/spec.rules.maude
+load ../../specs/starting/spec.words.maude
+
+mod STARTING-DOORS-REPLAY is
+  including STARTING-RULES .
+  including STARTING-WORDS .
+  including STORY .
+
+  vars RUN : Run .
+  vars LINE : Line .
+  vars OUTCOME : Outcome .
+  vars DOOR : StartDoor .
+  vars ASK : StartAsk .
+  vars SOUP : Soup .
+
+  *** no start arrives but the ones a start state holds
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  *** what a begun run walks is not replayed here, so no report rule fires: the equations of a report ask whether the
+  *** run is working, and the rules of a start and a cancel do not
+  eq working(RUN, SOUP) = false .
+  *** a start state has one run id left to begin with, so whoever settles a run makes no start after
+  eq startAsked(DOOR, ASK) run(RUN, LINE, settled(OUTCOME)) = run(RUN, LINE, settled(OUTCOME)) .
+
+  op asked : StartAsk -> Soup .
+  eq asked(ASK) = idleRun(Run.one) startAsked(StartDoor.api, ASK) .
+
+  eq start("both doors") = asked(StartAsk.plain) startAsked(StartDoor.event, StartAsk.plain) .
+  *** a run with no repo is open, and a start on its subject names the app repo or none
+  eq start("two repos") = run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one)
+    runRepo(Run.one, FloorRepo.none) visit(stationRun(Run.one, Station.first, 1), VisitState.open) idleRun(Run.two) startAsked(StartDoor.event, StartAsk.repoNamed)
+    startAsked(StartDoor.api, StartAsk.plain) .
+  eq start("respelled repo") = idleRun(Run.one) startAsked(StartDoor.event, StartAsk.payloadRepo)
+    startAsked(StartDoor.api, StartAsk.repoRespelled) .
+  eq start("no repo") = asked(StartAsk.gitArgumentNoRepo) startAsked(StartDoor.event, StartAsk.gitArgumentNoRepo) .
+  eq start("arguments off") = asked(argsOff(1, 1)) startAsked(StartDoor.event, argsOff(1, 0)) .
+  eq start("no version") = asked(StartAsk.strangeHash) startAsked(StartDoor.event, StartAsk.templateUndeclared) .
+  eq start("no entry") = asked(atEntry(StartEntry.exit)) startAsked(StartDoor.api, atEntry(StartEntry.failNode))
+    startAsked(StartDoor.api, atEntry(StartEntry.unknown)) .
+  eq start("second entry") = asked(atEntry(StartEntry.second)) .
+  eq start("own entry") = asked(atEntry(StartEntry.ownEntry)) .
+  eq start("pinned") = asked(StartAsk.pinned) .
+  eq start("extra item") = asked(StartAsk.extraItem) .
+  eq start("git argument") = idleRun(Run.one) startAsked(StartDoor.event, StartAsk.gitArgument) .
+  eq start("settling") = run(Run.one, Line.watcher, settled(Outcome.success))
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded) idleRun(Run.two)
+    startsOnSettling(Line.sample) startsOnSettling(Line.watcher) .
+endm

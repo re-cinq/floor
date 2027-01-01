@@ -1,0 +1,39 @@
+*** The events of a run that settled, and those of no run, of a run the floor does not hold and the internal ones,
+*** against the loop's retention: retention.replay.test.ts. It states no rule. The rules are those of
+*** EVENTS-RETENTION and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/events/posting.maude
+load ../../specs/events/posting.words.maude
+load ../../specs/events/reports.maude
+load ../../specs/events/retention.maude
+
+mod EVENTS-RETENTION-REPLAY is
+  including EVENTS-RETENTION .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  eq start("settled") = run(Run.one, Line.sample, settled(Outcome.cancelled))
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.succeeded)
+    runEvent(Run.one, RunEvent.started) runEvent(Run.one, settledEvent(Outcome.cancelled)) routingStopDone(Run.one)
+    queuedEvent(internalAbout(Run.one, RunEvent.started), eventWaiting(0))
+    queuedEvent(internalAbout(Run.one, settledEvent(Outcome.cancelled)), eventWaiting(0))
+    queuedEvent(causedByVisit(stationRun(Run.one, Station.reviewer, 1)), EventStanding.dropped)
+    queuedEvent(reportOn(stationRun(Run.one, Station.reviewer, 1)), eventWaiting(0))
+    queuedEvent(postedFor(Run.one), EventStanding.dropped) queuedEvent(postedFor(Run.two), eventWaiting(0))
+    queuedEvent(QueuedEvent.outside, EventStanding.acked) .
+endm

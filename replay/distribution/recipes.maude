@@ -1,0 +1,29 @@
+*** What a cluster agent does with its recipes as visits run and an abort is lost, replayed against its own classes over
+*** an in-memory Kubernetes: recipes.replay.test.ts. It states no rule, it only adds starts. The visits of a gateway
+*** token are in gateway-recipes.maude, the pushes in recipe-pushes.maude and recipe-put-back.maude.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/distribution/recipes.maude
+
+mod DISTRIBUTION-RECIPES-REPLAY is
+  including DISTRIBUTION-RECIPES .
+  including STORY .
+
+  ops baseSettings shopSettings : -> RecipeSettings .
+  eq baseSettings = recipeSettings(1, FloorRepo.none) .
+  eq shopSettings = recipeSettings(1, FloorRepo.shop) .
+
+  *** two visits that run the same settings
+  eq start("shared") = recipeVisitLeft(Cluster.internal, baseSettings, 1)
+    recipeVisitLeft(Cluster.internal, baseSettings, 2) .
+  *** two repositories that run two recipes of one version
+  eq start("repositories") = recipeVisitLeft(Cluster.internal, baseSettings, 1)
+    recipeVisitLeft(Cluster.internal, shopSettings, 3) .
+  *** an Agent that finished a day ago, on a recipe that was pushed, which a sweep therefore keeps
+  eq start("abandoned on a pushed recipe") = recipeAgent(Cluster.internal, baseSettings, 1)
+    clusterRecipe(Cluster.internal, baseSettings, RecipeAge.young) recipePushed(Cluster.internal, baseSettings)
+    agentAbandoned(1) .
+  *** and one on an old recipe that was never pushed, which the sweep that takes the Agent takes too
+  eq start("abandoned on an old recipe") = recipeAgent(Cluster.internal, baseSettings, 1)
+    clusterRecipe(Cluster.internal, baseSettings, RecipeAge.old) agentAbandoned(1) .
+endm

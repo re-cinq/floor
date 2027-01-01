@@ -1,0 +1,33 @@
+*** A start by hand whose event comes twice, small enough to replay against the dispatcher:
+*** outside-redelivery.replay.test.ts. It states no rule. The rules are those of ROUTING-OUTSIDE-RULES and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/routing/outside.maude
+load ../../specs/routing/outside.rules.maude
+
+mod ROUTING-OUTSIDE-REDELIVERY-REPLAY is
+  including ROUTING-OUTSIDE-RULES .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** no start arrives on a subject and no event is badly named, which outside-unheld.maude replays
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  eq has(routingBadRunRefDeadLettered, SOUP) = true .
+
+  eq start("redelivery") = routingExtraLeft routingHandLeft(Station.first) run(Run.one, Line.approval, RunState.open)
+    runEvent(Run.one, RunEvent.started) visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visitDispatch(stationRun(Run.one, Station.first, 1), DispatchStanding.queued)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) .
+endm

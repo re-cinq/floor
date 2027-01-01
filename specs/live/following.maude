@@ -40,8 +40,11 @@ mod LIVE-FOLLOWING is
 
   *** @stmt F2 @52d22a8c caught_up is said once when the replay is over, and then each entry is sent as it happens
   crl [live-replay-is-over] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } =>
-    { liveCaughtUp(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP }
+    { liveCaughtUp(VIEWER) liveSocket(VIEWER, RUN, CURSOR, liveOnceCaughtUp(RUN, SOUP)) SOUP }
     if CURSOR >= journalLength(RUN, SOUP) /\ not liveToldSettling(VIEWER, RUN, CURSOR, SOUP) .
+  *** the run may have settled before its last entries, or before the floor kept a journal, and nothing more will come
+  op liveOnceCaughtUp : Run Soup -> LiveStanding .
+  eq liveOnceCaughtUp(RUN, SOUP) = if working(RUN, SOUP) then LiveStanding.following else closedWith(1000) fi .
   crl [live-entry-is-sent-as-it-happens] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP } =>
     { liveSocket(VIEWER, RUN, s CURSOR, LiveStanding.following) liveSent(VIEWER, s CURSOR, SOUP) }
     if CURSOR < journalLength(RUN, SOUP) .
@@ -54,6 +57,7 @@ mod LIVE-FOLLOWING is
   op liveLost : LiveStanding -> Bool .
   eq liveLost(LiveStanding.dropped) = true .
   eq liveLost(closedWith(1001)) = true .
+  eq liveLost(closedWith(1009)) = true .
   eq liveLost(closedWith(1011)) = true .
   eq liveLost(STANDING) = false [owise] .
   *** a new connection of the viewer begins: what the floor said on the one before is not said on this one
@@ -109,9 +113,9 @@ mod LIVE-FOLLOWING is
   ceq holds("live:F9", liveSettledFrame(VIEWER, NUMBER, STATE) SOUP) = false if notSettled(STATE) .
   eq holds("live:F9", SOUP) = true [owise] .
 
-  *** @stmt F11 @118a87ba the floor ends the connection of a viewer that says more than 4096 bytes in one message
+  *** @stmt F11 @771cd4ba the floor closes with 1009 a viewer that says more than 4096 bytes in one message
   crl [live-loud-viewer-is-cut] : { liveLoud(VIEWER) liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP } =>
-    { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP }
+    { liveSocket(VIEWER, RUN, CURSOR, closedWith(1009)) SOUP }
     if liveOpen(STANDING) .
 
   *** @skip @c45e3028 the model has no milliseconds

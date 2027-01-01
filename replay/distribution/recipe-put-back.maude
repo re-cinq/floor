@@ -1,0 +1,16 @@
+*** A definition put to a second version and back to the first while the first one's recipe is still there, as
+*** specs/distribution/check.maude starts it, replayed against the cluster agent's own classes:
+*** recipe-put-back.replay.test.ts. It states no rule, it only adds a start.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/distribution/recipes.maude
+
+mod DISTRIBUTION-PUT-BACK-REPLAY is
+  including DISTRIBUTION-RECIPES .
+  including STORY .
+
+  eq start("put back") = clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.old)
+    recipePushed(Cluster.internal, recipeSettings(2, FloorRepo.none))
+    clusterRecipe(Cluster.internal, recipeSettings(2, FloorRepo.none), RecipeAge.young)
+    recipePushLeft(Cluster.internal, recipeSettings(1, FloorRepo.none)) .
+endm

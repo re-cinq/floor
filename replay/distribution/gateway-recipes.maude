@@ -1,0 +1,17 @@
+*** A cluster agent that makes a recipe of its own for each visit of a definition with a gateway token, replayed against
+*** its own classes over an in-memory Kubernetes: gateway-recipes.replay.test.ts. It states no rule, it only adds a start.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/distribution/recipes.maude
+
+mod DISTRIBUTION-GATEWAY-RECIPES-REPLAY is
+  including DISTRIBUTION-RECIPES .
+  including STORY .
+
+  op baseSettings : -> RecipeSettings .
+  eq baseSettings = recipeSettings(1, FloorRepo.none) .
+
+  *** two visits of a definition whose MCP server asks for a gateway token
+  eq start("gateway tokens") = recipeVisitLeft(Cluster.internal, ownSettings(baseSettings, 4), 4)
+    recipeVisitLeft(Cluster.internal, ownSettings(baseSettings, 5), 5) .
+endm
