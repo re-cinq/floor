@@ -1,4 +1,4 @@
-// One replay of the sample run cancelled at its first visit, an agent's: each step is a call of the run, record or definition store, followed by the floor's loop where the run moves.
+// One replay of the sample run at its first visit, an agent's, cancelled or walking on: each step is a call of the run, record or definition store, followed by the floor's loop where the run moves.
 import { SUBJECT_ARGS, endingLines } from "../ending/lines.js";
 import { PERSON, REPO, callOf, openVisitAt, putLines, reportOnOpenRun, runLoop, stateOf, walkFacts } from "../ending/world.js";
 import { costFacts, modelNamed, type CostHarness } from "./missing-facts.js";
@@ -7,14 +7,18 @@ import type { Run } from "../../packages/store/src/types.js";
 export type ModelVisit = { stationRun: [string, string, number] };
 export type Call = [ModelVisit, string, string];
 
-export interface Given {
+export interface Given extends Left {
+  run: [string, string, unknown][];
+}
+
+interface Left {
   costCallLeft: Call[];
   settledReportLeft: string[];
   costReplayLeft: ModelVisit[];
   costTwinLeft: string[];
 }
 
-/** What both starts hold of the run: the subject it is about and the draft it was started with. */
+/** What every start holds of the run: the subject it is about and the draft it was started with. */
 const ABOUT: [string, string][] = [["one", "one"]];
 const STARTED_WITH: [string, string][] = [["one", "draft"]];
 const START_ITEMS = { ticket: { kind: "value" as const, ref: "one", by: "start" }, draft: { kind: "value" as const, ref: "text", by: "start" } };
@@ -24,13 +28,15 @@ const settledAs = (run: Run) => (stateOf(run) as { settled: string }).settled;
 
 export class MissingReplay {
   private runId = "";
-  private left: Given;
+  private left: Left;
   private twins: string[] = [];
   private readonly reportedOnSettled: [ModelVisit, string][] = [];
   private reopenLeft = ["one"];
+  private readonly isWalking: boolean;
 
-  private constructor(private readonly harness: CostHarness, given: Given) {
-    this.left = given;
+  private constructor(private readonly harness: CostHarness, { run, ...left }: Given) {
+    this.left = left;
+    this.isWalking = run.some(([, , state]) => state === "open");
   }
 
   static async open(harness: CostHarness, given: Given): Promise<MissingReplay> {
@@ -77,10 +83,10 @@ export class MissingReplay {
     this.left = { ...this.left, settledReportLeft: [] };
   }
 
-  async callModel(model: string): Promise<void> {
-    const visit = await openVisitAt(this.harness, this.runId, "first");
+  async callModel({ stationRun: [, node, round] }: ModelVisit, model: string): Promise<void> {
+    const visit = await openVisitAt(this.harness, this.runId, node);
 
-    if (!visit) return;
+    if (visit?.iteration !== round) return;
     const body = { costUsd: 1, model: modelNamed(model), usage: { input_tokens: 100, output_tokens: 20 } };
 
     await this.harness.records().append(visit.id, [{ kind: "llm_call", body, occurredAt: new Date() }]);
@@ -124,7 +130,6 @@ export class MissingReplay {
 
     this.runId = run.id;
     await runLoop(this.harness);
-    await this.harness.runs().cancel(run.id, "no longer wanted");
-    await runLoop(this.harness);
+    if (!this.isWalking) await this.cancel();
   }
 }

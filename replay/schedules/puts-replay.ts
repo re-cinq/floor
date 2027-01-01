@@ -32,7 +32,7 @@ const scheduleBody = (body: string) => ({ cron: "0 0 * * *", payload: { body } }
 export class PutsReplay {
   private floor!: ReplayedFloor;
   private clock = new Date();
-  private putFailed: string[] = [];
+  private putFailed: [string, number][] = [];
   private nameRefused: unknown[] = [];
   private unmade: string[];
   private triggerLeft: string[];
@@ -74,16 +74,23 @@ export class PutsReplay {
     this.putFailed = [];
   }
 
-  /** The put of the new body on a queue that refuses the one enqueue the put ends with. */
+  /** The put of the new body on a queue that refuses the one enqueue the put ends with, whose tick names the occurrence that came next. */
   async putHalfway(): Promise<void> {
     const kept = await this.kept();
 
     if (!kept || bodyOf(kept.body) === "second") return;
+    await this.tellTime();
     const { definitions, events } = this.floor.deps;
-    const refusing = Object.create(events, { enqueue: { value: () => Promise.reject(new Error("the queue is gone")) } }) as typeof events;
-    const put = new SchedulesStore({ definitions, events: refusing, now: () => this.clock }).put(NIGHTLY, scheduleBody("second"));
 
-    await put.catch(() => (this.putFailed = [NIGHTLY]));
+    const refuse = (tick: Parameters<typeof events.enqueue>[0]) => {
+      this.putFailed = [[NIGHTLY, momentOf(tick)]];
+
+      return Promise.reject(new Error("the queue is gone"));
+    };
+
+    const refusing = Object.create(events, { enqueue: { value: refuse } }) as typeof events;
+
+    await new SchedulesStore({ definitions, events: refusing, now: () => this.clock }).put(NIGHTLY, scheduleBody("second")).catch(() => undefined);
   }
 
   // DELETE of a schedule that is gone still drops its unclaimed ticks, which no rule of the model says.
@@ -154,9 +161,9 @@ export class PutsReplay {
     return statusCode;
   }
 
-  /** Six hours past the midnight of the last tick the loop has taken: a tick is claimed no earlier than it is due. */
+  /** Six hours past the midnight of the last tick the loop has taken, one that a put dropped since included: a tick is claimed no earlier than it is due. */
   private async tellTime(): Promise<void> {
-    const taken = (await this.ticks()).filter((event) => isCadence(event) && standingOf(event) !== "pending");
+    const taken = (await this.everyTick()).filter((event) => isCadence(event) && standingOf(event) !== "pending");
     const last = Math.max(0, ...taken.map(momentOf));
 
     this.clock = new Date(occurrence(last).getTime() + HOURS_PAST_MIDNIGHT_MS);
@@ -167,9 +174,11 @@ export class PutsReplay {
   }
 
   private async ticks(): Promise<FloorEvent[]> {
-    const page = await this.floor.deps.events.feed({ name: TICK, limit: EVERY_EVENT });
+    return (await this.everyTick()).filter((event) => event.droppedAt === null);
+  }
 
-    return page.items.filter((event) => event.droppedAt === null);
+  private async everyTick(): Promise<FloorEvent[]> {
+    return (await this.floor.deps.events.feed({ name: TICK, limit: EVERY_EVENT })).items;
   }
 
   private async tickAt(moment: number): Promise<FloorEvent | undefined> {

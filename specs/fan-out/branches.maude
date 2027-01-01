@@ -81,7 +81,7 @@ mod FAN-OUT-BRANCHES is
   *** visited, since a step forward keeps the iteration, and otherwise one past the body's highest
   op fanoutCarried : Run Station Soup -> Nat .
   eq fanoutCarried(RUN, STATION, SOUP) = if fanoutRound(RUN, STATION, SOUP) > 1 then fanoutRound(RUN, STATION, SOUP)
-    else sd(nextRound(RUN, fanoutSourceOf(lineOf(RUN, SOUP), STATION), SOUP), 1) fi .
+    else roundCarried(RUN, STATION, SOUP) fi .
 
   *** how many branches the fan-out of that iteration started, and how many strings the newest list holds
   op fanoutBranches : Run Station Nat Soup -> Nat .
@@ -111,10 +111,13 @@ mod FAN-OUT-BRANCHES is
   eq fanoutRelists(RUN, fanoutList(RUN, TEXT) SOUP) = fanoutRelists(RUN, SOUP) .
   eq fanoutRelists(RUN, fanoutFresh(RUN) SOUP) = fanoutRelists(RUN, SOUP) .
   eq fanoutRelists(RUN, SOUP) = SOUP [owise] .
+  *** the walk of a run that has not settled is about to arrive at the body with a list
+  op fanoutArrives : Run Soup -> Soup .
+  eq fanoutArrives(RUN, SOUP) = if working(RUN, SOUP) then fanoutFresh(RUN) else none fi .
   *** the source reports success with that text as its list, which replaces the list of its visit before
   op fanoutSourceLists : Visit ListText Soup -> Soup .
   eq fanoutSourceLists(CALL, TEXT, SOUP) = reported(CALL, VisitState.succeeded, fanoutList(runOf(CALL), TEXT)
-    fanoutFresh(runOf(CALL)) producedItem(CALL, ItemName.sections) visit(CALL, VisitState.open)
+    fanoutArrives(runOf(CALL), SOUP) producedItem(CALL, ItemName.sections) visit(CALL, VisitState.open)
     fanoutRelists(runOf(CALL), SOUP)) .
 
   *** @stmt B1 @dca6a864 a branch is a visit of the body, and its entry fills the item need the body's station declares

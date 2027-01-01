@@ -21,6 +21,7 @@ export function fanOutTable(backend: FanOutBackend, { nearCeiling }: { nearCeili
   // No start near the ceiling has a visit opened by hand, and the start may only ask for facts of its starts.
   const startNearCeiling = (run: [string][], visit: [SourceTerm, string][]) => start(run, visit, []);
 
+  const cancel = () => replay.cancel();
   const redeliver = (call: BranchTerm) => replay.redeliver(call);
 
   return {
@@ -29,6 +30,7 @@ export function fanOutTable(backend: FanOutBackend, { nearCeiling }: { nearCeili
       start: nearCeiling ? startNearCeiling : start,
       ...sourceSteps(() => replay),
       ...branchSteps(() => replay),
+      "person-cancels-run": cancel,
       // A run near the ceiling walks no redelivery.
       ...(!nearCeiling && { "fan-out-branch-start-is-redelivered": redeliver }),
     },

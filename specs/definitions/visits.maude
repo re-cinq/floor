@@ -24,7 +24,7 @@ mod DEFINITIONS-VISITS is
   vars CALL : Visit .
   vars STANDING : VisitState .
   vars SETTINGS OTHER : DefinitionSettings .
-  vars VERSION LATEST : Nat .
+  vars VERSION LATEST ROUND : Nat .
   vars SOUP : Soup .
 
   op latestOf : AgentDefinition Soup -> Nat .
@@ -56,7 +56,8 @@ mod DEFINITIONS-VISITS is
     [] there(visitDefinition(stationRun(Run.one, Station.first, 1), 1))) .
 
   *** @stmt R3 @8a63a2cb a visit whose agent definition does not exist is refused, and the refusal is the run's reason
-  ceq visitOpens(RUN, STATION, SOUP) = noDefinitionReason(RUN, agentOf(STATION)) openRefused(RUN, STATION, SOUP)
+  ceq visitOpensAt(RUN, STATION, ROUND, SOUP) =
+    noDefinitionReason(RUN, agentOf(STATION)) openRefused(RUN, STATION, SOUP)
     if kindOf(STATION) == StationKind.agent /\ has(definitionMissing(agentOf(STATION)), SOUP) .
   ceq holds("definitions:R3", noDefinitionReason(RUN, DEFINITION) SOUP) = false
     if not settledAs(RUN, Outcome.error, SOUP) .

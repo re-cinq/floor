@@ -58,12 +58,15 @@ mod SCHEDULES-ROUTES is
   *** the three writes of a put are not one transaction: one that fails after the new version is stored has
   *** dropped the ticks and enqueued none
   crl [schedule-put-fails-halfway] : { schedule(Schedule.nightly, BODY) SOUP } =>
-    { schedule(Schedule.nightly, ScheduleBody.second) schedulePutFailed(Schedule.nightly)
+    { schedule(Schedule.nightly, ScheduleBody.second)
+      schedulePutFailed(Schedule.nightly, putMoment(Schedule.nightly, SOUP))
       unclaimedDropped(Schedule.nightly, SOUP) }
     if BODY =/= ScheduleBody.second .
   *** @stmt C14 @55cbaad3 the same put sent again after a failure halfway enqueues the tick
-  rl [schedule-put-is-sent-again] : { schedule(Schedule.nightly, BODY) schedulePutFailed(Schedule.nightly) SOUP } =>
-    { schedulePut(Schedule.nightly, BODY, schedule(Schedule.nightly, BODY) SOUP) } .
+  rl [schedule-put-is-sent-again] :
+    { schedule(Schedule.nightly, BODY) schedulePutFailed(Schedule.nightly, MOMENT) SOUP } =>
+    { schedule(Schedule.nightly, BODY) (if tickToCome(Schedule.nightly, SOUP) then SOUP
+      else enqueueTick(Schedule.nightly, MOMENT, BODY, SOUP) fi) } .
 
   *** @stmt R2 @082994bd putting a schedule with the body it already has changes nothing
   eq schedulePut(SCHEDULE, BODY, schedule(SCHEDULE, BODY) SOUP) = schedule(SCHEDULE, BODY)

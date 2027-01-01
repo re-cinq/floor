@@ -1,4 +1,4 @@
-// One replay of a viewer of the journal: the run has walked to its end as success, and the viewer has been sent the entries up to it. Each later step is a call of the run store, or the viewer's read of the journal from its cursor.
+// One replay of a viewer of the journal: the run has walked to its second visit or to its end as success, and the viewer has been sent the entries up to that visit. Each later step is a call of the run store, or the viewer's read of the journal from its cursor.
 import type { JournalEntry } from "../../packages/store/src/run-journal.js";
 import type { StoreHarnessWith } from "../../packages/store/src/store-harness.fixtures.js";
 import { SUBJECT_ARGS, endingLines } from "../ending/lines.js";
@@ -7,8 +7,8 @@ import { PERSON, REPO, RUN, callOf, putLines, reportOnOpenRun, runLoop, stateOf,
 export type JournalHarness = Harness & StoreHarnessWith<"journal">;
 
 export interface Given {
+  run: [string, string, unknown][];
   runAbout: [string, string][];
-  reopenLeft: string[];
   liveCaughtUp: string[];
   liveSocket: [string, string, number, string][];
 }
@@ -20,7 +20,8 @@ const EVERY_ENTRY = 100;
 export class FollowingReplay {
   private runId = "";
   private cursor: number;
-  private reopenLeft: string[];
+  /** Every start leaves the run one start by hand. */
+  private reopenLeft = [RUN];
   private readonly sent: [string, number][] = [];
   private readonly settledFrames: [string, number, Told][] = [];
 
@@ -28,7 +29,6 @@ export class FollowingReplay {
     const [[, , cursor]] = given.liveSocket as [Given["liveSocket"][number]];
 
     this.cursor = cursor;
-    this.reopenLeft = given.reopenLeft;
   }
 
   static async open(harness: JournalHarness, given: Given): Promise<FollowingReplay> {
@@ -36,7 +36,7 @@ export class FollowingReplay {
 
     await harness.reset();
     await putLines(harness, endingLines(SUBJECT_ARGS));
-    await replay.walkToTheEnd();
+    await replay.walkToTheStart();
 
     return replay;
   }
@@ -90,14 +90,14 @@ export class FollowingReplay {
     };
   }
 
-  private async walkToTheEnd(): Promise<void> {
+  private async walkToTheStart(): Promise<void> {
     const about = this.given.runAbout.map(([, key]) => ["ticket", { kind: "value" as const, ref: key, by: "start" }]);
     const { run } = await this.harness.runs().start({ lineId: "sample", repo: REPO, startItems: Object.fromEntries(about) });
 
     this.runId = run.id;
     await runLoop(this.harness);
     await reportOnOpenRun(this.harness, run.id, "first", "success");
-    await reportOnOpenRun(this.harness, run.id, "second", "success");
+    if (this.given.run.some(([, , state]) => state !== "open")) await reportOnOpenRun(this.harness, run.id, "second", "success");
   }
 }
 

@@ -21,7 +21,7 @@ mod DEFINITIONS-DELETING is
   vars STATION : Station .
   vars DEFINITION : AgentDefinition .
   vars CALL : Visit .
-  vars VERSION : Nat .
+  vars VERSION ROUND : Nat .
   vars SOUP : Soup .
 
   *** the latest version of some station of these lines that is not archived references the agent definition
@@ -48,7 +48,7 @@ mod DEFINITIONS-DELETING is
     definitionsDeletesSaid .
 
   *** @stmt X3 @61e5087a a visit at a node that names an archived station by id is refused, and a pinned version opens
-  ceq visitOpens(RUN, STATION, SOUP) = noStationReason(RUN, STATION) openRefused(RUN, STATION, SOUP)
+  ceq visitOpensAt(RUN, STATION, ROUND, SOUP) = noStationReason(RUN, STATION) openRefused(RUN, STATION, SOUP)
     if has(stationArchived(STATION), SOUP) /\ nodePin(STATION) == 0 .
   ceq holds("definitions:X3", noStationReason(RUN, STATION) SOUP) = false
     if not settledAs(RUN, Outcome.error, SOUP) .

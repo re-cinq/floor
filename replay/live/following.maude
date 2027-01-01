@@ -35,12 +35,18 @@ mod LIVE-FOLLOWING-REPLAY is
 
   *** the run has settled as success and may still be started by hand, and the viewer has been sent the entries up to
   *** the second station's visit: it reads each later entry whenever it comes to it, also long after the run has moved
-  *** on. The run is settled from the start, so that no cancel leaves a visit open for the start by hand to cancel:
-  *** the floor enters a report for that visit, which the journal of the model does not (journalReportDue)
+  *** on
   eq start("reopened") = run(Run.one, Line.sample, settled(Outcome.success)) runAbout(Run.one, SubjectKey.one)
     visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
     visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded)
+    reopenLeft(Run.one) liveCaughtUp(Viewer.one)
+    liveSocket(Viewer.one, Run.one, 3, LiveStanding.following) .
+  *** the same run with the second station's visit still open, which a cancel leaves open and the start by hand closes
+  eq start("walking") = run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.second, 1), VisitState.open)
     reopenLeft(Run.one) liveCaughtUp(Viewer.one)
     liveSocket(Viewer.one, Run.one, 3, LiveStanding.following) .
 endm

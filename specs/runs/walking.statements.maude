@@ -21,7 +21,7 @@ mod RUNS-WALKING-STATEMENTS is
   eq scenario("runs:W5") = settledAs(Run.one, Outcome.iterationMax, reviewWalk(VisitState.failed, none)) and
     has(visit(stationRun(Run.one, Station.first, 4), VisitState.open),
       reported(stationRun(Run.one, Station.first, 3), VisitState.failed,
-        reported(stationRun(Run.one, Station.reviewer, 1), VisitState.failed,
+        reported(stationRun(Run.one, Station.reviewer, 2), VisitState.failed,
           reviewWalk(VisitState.succeeded, none)))) .
 
   *** a run of the line of limits whose first station reported that outcome on its first visit
@@ -40,5 +40,10 @@ mod RUNS-WALKING-STATEMENTS is
         reported(stationRun(Run.one, Station.first, 2), VisitState.failed, budgetsWalk(VisitState.failed, none)))) and
     settledAs(Run.one, Outcome.error, budgetsWalk(VisitState.failed, unattendedVisits(Run.one, 200))) .
 
-  *** @skip @d79e0043 the model numbers the first visit of a node 1, and the models of other specs name visits by it
+  *** @stmt W10 @d79e0043 a first visit by an edge with no limit takes the iteration of the visit before it
+  *** a retry of the first station carries iteration 2 to the reviewer, and not over an edge with a limit
+  eq scenario("runs:W10") = has(visit(stationRun(Run.one, Station.reviewer, 2), VisitState.open),
+      reviewWalk(VisitState.succeeded, none)) and
+    has(visit(stationRun(Run.one, Station.second, 1), VisitState.open),
+      reported(stationRun(Run.one, Station.first, 2), VisitState.succeeded, budgetsWalk(VisitState.failed, none))) .
 endm

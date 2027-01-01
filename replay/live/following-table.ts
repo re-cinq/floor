@@ -4,8 +4,8 @@ import { FollowingReplay, type Given, type JournalHarness } from "./following-re
 export function followingTable(harness: JournalHarness) {
   let replay: FollowingReplay;
 
-  const start = async (runAbout: Given["runAbout"], reopenLeft: Given["reopenLeft"], liveCaughtUp: Given["liveCaughtUp"], liveSocket: Given["liveSocket"]) => {
-    replay = await FollowingReplay.open(harness, { runAbout, reopenLeft, liveCaughtUp, liveSocket });
+  const start = async (run: Given["run"], runAbout: Given["runAbout"], liveCaughtUp: Given["liveCaughtUp"], liveSocket: Given["liveSocket"]) => {
+    replay = await FollowingReplay.open(harness, { run, runAbout, liveCaughtUp, liveSocket });
   };
 
   const succeed = () => replay.report("success");

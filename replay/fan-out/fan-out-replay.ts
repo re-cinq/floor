@@ -26,6 +26,8 @@ export class FanOutReplay {
   private readonly runs: RunStore;
   private readonly events: EventQueue;
   private redelivered: BranchTerm[] = [];
+  /** The rounds of the body the walk had gone on from when a person cancelled the run: it goes on from no later one. */
+  private passedAtCancel?: number[];
 
   private constructor(private readonly seeded: Seeded, private readonly given: GivenRun) {
     this.runs = seeded.floor.runs();
@@ -42,7 +44,7 @@ export class FanOutReplay {
   }
 
   async read() {
-    const facts = await factsOf({ ...this.seeded, ...this.given });
+    const facts = await factsOf({ ...this.seeded, ...this.given, passedAtCancel: this.passedAtCancel });
 
     return { ...facts, ...(!this.given.nearCeiling && { fanoutRedelivered: this.redelivered }) };
   }
@@ -53,6 +55,16 @@ export class FanOutReplay {
 
   branchReports({ round, branch }: { round: number; branch: number }, written: Report): Promise<void> {
     return this.report((visit) => visit.nodeId === BODY && visit.iteration === round && visit.branch === branch - 1, written);
+  }
+
+  async cancel(): Promise<void> {
+    const run = await this.runs.get(this.seeded.runId);
+
+    if (run!.finishedAt) return;
+    const { fanoutFolded, fanoutEmptyPass } = await this.read();
+
+    this.passedAtCancel = [...fanoutFolded, ...fanoutEmptyPass].map(([, , round]) => round as number);
+    await this.runs.cancel(this.seeded.runId, "no longer wanted");
   }
 
   /** Delivers again a start the walk did post. The dispatcher dead-letters one the store refuses, such as one of a settled run. */

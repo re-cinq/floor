@@ -17,7 +17,7 @@ mod FAN-OUT-JOIN is
   op fanoutCeilingHit : Run -> Fact [ctor] .
 
   vars RUN : Run .
-  vars STATION : Station .
+  vars STATION OTHER : Station .
   vars ROUND BRANCH COUNT : Nat .
   vars STANDING : VisitState .
   vars END : EdgeEnd .
@@ -33,7 +33,7 @@ mod FAN-OUT-JOIN is
     if working(RUN, SOUP) and has(visit(branchRun(RUN, STATION, ROUND, BRANCH), VisitState.open), SOUP)
     then fanoutJoins(RUN, STATION, ROUND, attended(branchRun(RUN, STATION, ROUND, BRANCH),
       visitCloses(branchRun(RUN, STATION, ROUND, BRANCH), STANDING, SOUP)))
-    else SOUP fi .
+    else reportedLate(branchRun(RUN, STATION, ROUND, BRANCH), STANDING, SOUP) fi .
 
   *** @stmt J2 @ef269a8d the branches of one fan-out count as one visit of the body
   *** @stmt J7 @6e785246 the branches of one fan-out count as one visit toward the 200 visits with no person acting
@@ -61,6 +61,12 @@ mod FAN-OUT-JOIN is
   *** the pass has the iteration the walk carried to the body, as a visit there would have
   eq fanoutRunsNone(RUN, STATION, SOUP) = edgeTakes(RUN, STATION, VisitState.succeeded,
     fanoutEmptyPass(RUN, STATION, fanoutCarried(RUN, STATION, SOUP)) visitCounted(RUN, SOUP)) [owise] .
+
+  *** the branches of a fan-out, and a pass over an empty list, carry the iteration of the body on
+  ceq roundCarried(RUN, STATION, fanoutFolded(RUN, OTHER, ROUND, STANDING) SOUP) = ROUND
+    if leadsOnto(lineOf(RUN, SOUP), OTHER, STANDING, STATION) .
+  ceq roundCarried(RUN, STATION, fanoutEmptyPass(RUN, OTHER, ROUND) SOUP) = ROUND
+    if leadsOnto(lineOf(RUN, SOUP), OTHER, VisitState.succeeded, STATION) .
 
   *** @stmt C1 @9acc11dc a need with collect is what each branch of the latest round produced, in the order of the list
   *** the station has a need that collects the summaries, and the body whose branches produce them
