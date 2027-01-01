@@ -42,7 +42,7 @@ A visit of an agent station is worked by a pod of the ai-agent-subsystem, which 
 - An end with exit code 124 is reported with the error `timeout: the agent ran past its deadline`.
 - For an agent whose result line carries no words, what it said is put together from its turns, which is the assistant messages of Gemini joined or the last message Codex completed.
 - Codex's `turn.completed` and `turn.failed` lines are read as result lines, and Codex's input count is taken less what it read from its cache.
-- Of the file events of one visit only the first 200 count, for what the visit produced and for which blobs its token reads.
+- Of the file events of one visit that name an uploaded file whose blob is in the store, only the first 200 count for what the visit produced. ([validated by produces $holds when the file event of review_findings is the $position](../../apps/api/src/routes/sink-file-events.test.ts#L36), [validated by forged upload: a file event naming a blob nobody stored produces nothing](../../apps/api/src/routes/sink.test.ts#L321), [validated by produces review_findings when 199 counted files and $ignored come before it](../../apps/api/src/routes/sink-file-events.test.ts#L46))
 - The report of a visit carries as `sessionRef` the archive its conversation was last saved as before the end arrived.
 - The end of a visit is one report however often it is posted: the first end the sink takes decides, and a later end that says otherwise is dropped while the first waits in the queue.
 

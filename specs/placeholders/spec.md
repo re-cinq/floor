@@ -21,7 +21,7 @@ A placeholder is a name in braces that is replaced with a value. This spec says 
 - A name in a prompt placeholder starts with a letter or `_`, which letters, digits, `_`, `.` and `-` follow.
 - A placeholder with nothing to fill it is left in the prompt as written, so `{previous_error}` stays as that text on the first visit of a node.
 - Nothing is escaped in a prompt: a value is put in as it is.
-- A `${NAME}` in a prompt is never filled, and it reaches the agent as written.
+- The floor never fills a `${NAME}` in a prompt: the command of a visit on the host is given it as written, and so is the `AgentDefinition` of a visit in a pod. ([validated by fills {run_id} while leaving ${run_id} and unknown placeholders as written](../../packages/agent-runner/src/render-prompt.acceptance.test.ts#L9), [validated by gives the CLI the prompt run-1 beside ${run_id} when the prompt is {run_id} beside ${run_id} and run_id is run-1](../../packages/agent-runner/src/local-cli-launcher.test.ts#L265), [validated by keeps the prompt Echo ${run_id} as written on the AgentDefinition when run_id is run-1](../../apps/cluster-agent/src/domain/agent-triple-recipe.test.ts#L41))
 - No placeholder has conditions, loops or defaults, and a template is filled in a single pass.
 - For a visit that runs on the host and not in a pod, the launcher renders the prompt itself, `{<need>_path}` is the path under the folder of the visit and not under `/workspace`, and the rendered prompt is posted to the sink as a `prompt` event cut to fit 64 KiB.
 

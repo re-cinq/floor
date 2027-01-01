@@ -38,6 +38,12 @@ describe("buildAgentTriple: one recipe per settings", () => {
     expect(second.agentDefinition).toEqual(first.agentDefinition);
   });
 
+  it("keeps the prompt Echo ${run_id} as written on the AgentDefinition when run_id is run-1", () => {
+    const { agentDefinition } = buildAgentTriple(brief({ settings: { prompt: "Echo ${run_id}", image: "i" } }));
+
+    expect(agentDefinition.spec?.prompt).toEqual("Echo ${run_id}");
+  });
+
   it("gives a visit whose prompt changed another recipe name", () => {
     const first = buildAgentTriple(brief());
     const changed = buildAgentTriple(brief({ settings: { ...brief().settings, prompt: "Review it again." } }));

@@ -262,6 +262,16 @@ describe("LocalCliLauncher", () => {
     expect((cliBodies()[0] as { prompt: string }).prompt).toBe("triage/read");
   });
 
+  it("gives the CLI the prompt run-1 beside ${run_id} when the prompt is {run_id} beside ${run_id} and run_id is run-1", async () => {
+    installFakeClaude({ printsWhatItSaw: true });
+    const settings = { model: "claude-sonnet-4-6", prompt: "{run_id} ${run_id}", image: "unused" };
+
+    await launch("v1", briefWith({ settings }));
+    await endPosted();
+
+    expect((cliBodies()[0] as { prompt: string }).prompt).toEqual("run-1 ${run_id}");
+  });
+
   it("gives the CLI the prompt Run settled-7 when the need run_id is settled-7", async () => {
     installFakeClaude({ printsWhatItSaw: true });
     const settings = { model: "claude-sonnet-4-6", prompt: "Run {run_id}", image: "unused" };
