@@ -91,6 +91,17 @@ describe("Dispatcher: events it cannot act on", () => {
     expect(handled.deadAt).not.toBeNull();
   });
 
+  it("dead-letters a report of failed for a visit that reported success, and leaves its success", async () => {
+    const { visits } = await workOpened();
+    const visitId = visits[0]!.id;
+
+    await postedThenHandled("station_run.reported", { visitId, report: { outcome: "success" } });
+    const second = await postedThenHandled("station_run.reported", { visitId, report: { outcome: "failed" } });
+    const visit = await deps().runs.visit(visitId);
+
+    expect({ dead: second.deadAt !== null, error: second.lastError, report: visit!.report }).toEqual({ dead: true, error: `visit "${visitId}" already has a different report`, report: { outcome: "success" } });
+  });
+
   it("dead-letters a report with no outcome, naming what is wrong", async () => {
     const handled = await postedThenHandled("station_run.reported", { visitId: MISSING_VISIT, report: {} });
 
