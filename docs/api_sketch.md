@@ -155,7 +155,7 @@ floor sends    { type: "record",         seq, visitId, nodeId, iteration, record
                { type: "caught_up",      seq }                                       // once: the replay is over
                { type: "unsupported" }                                               // to whatever a viewer says
 
-floor closes   1000   the run settled, now or before it was watched, and the journal ends there
+floor closes   1000   the run has settled, now or before it was watched, and was not reopened since
                1001   the floor is stopping: come back with your cursor
                1011   the floor could not read the run: come back with your cursor
                4400   `after` is not a whole number

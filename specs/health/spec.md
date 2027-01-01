@@ -7,6 +7,8 @@ The floor says of itself whether it is up, what it runs and how much work it hol
 - `GET /healthz` answers while the process is up.
 - `GET /readyz` answers 503 when the replica cannot reach its database within two seconds.
 - `GET /readyz` asks the database on a connection of its own, so a replica whose requests hold every connection of the request pool still answers that it is ready.
+- A replica that serves keeps running when it loses its connections to the database, idle or in use, and asks the next query on a new one. ([validated by answers the next query on a new backend after idle backend termination](../../packages/store/src/pg-lost-connection.test.ts#L38), [validated by rejects the checked-out client's next query and answers 1 on the pool after backend termination](../../packages/store/src/pg-lost-connection.test.ts#L54))
+- A connection that is lost while idle is logged with the reason the database gave. ([validated by logs one database connection line with the Postgres reason for an idle loss](../../packages/store/src/pg-lost-connection.test.ts#L46))
 - `GET /healthz`, `GET /readyz`, `GET /version` and `GET /metrics` need no token and answer a caller who presents no credential.
 - The cluster agent answers 200 with its uptime on every path of its health port for as long as its process runs, whatever the state of the floor or of Kubernetes.
 

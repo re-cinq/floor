@@ -45,6 +45,8 @@ mod HEALTH-ROUTES is
   eq healthServes(healthReplica(REPLICA, HealthStanding.serving) SOUP) = true .
   eq healthServes(SOUP) = false [owise] .
 
+  *** @stmt H5 @64218eee a replica that serves outlives its connections, and asks on a new one once the database is back
+  *** @skip @ad87980d no rule sees what a replica logs
   rl [health-database-drops] : { healthDatabase(true) healthOutageLeft SOUP } => { healthDatabase(false) SOUP } .
   rl [health-database-returns] : { healthDatabase(false) SOUP } => { healthDatabase(true) SOUP } .
   crl [health-requests-fill-pool] : { healthReplica(REPLICA, HealthStanding.serving) SOUP } =>

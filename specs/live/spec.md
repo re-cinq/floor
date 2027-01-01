@@ -32,8 +32,8 @@ A viewer watches one run as it happens over a WebSocket, and a second WebSocket 
 
 ## Closing
 
-- A `run_settled` frame is the last frame of a run that settles while it is watched, and the floor then closes with 1000.
-- A viewer of a run that settled before it was watched is sent the replay to the end of the journal and is then closed with 1000.
+- A `run_settled` frame is the last frame of a run that settles while it is watched, unless a late report was journalled before the floor read on, and the floor then closes with 1000. ([validated by closes with 1000 when run_settled and a late visit_reported arrive in one read](../../apps/api/src/live/run-feed-reopened.test.ts#L99))
+- A viewer of a run that settled before it was watched is sent the replay to the end of the journal and is then closed with 1000, unless a start by hand has reopened the run by then. ([validated by ends the replay with caught_up and stays open](../../apps/api/src/live/run-feed-reopened.test.ts#L66), [validated by sends a record journalled after caught_up](../../apps/api/src/live/run-feed-reopened.test.ts#L74), [validated by closes with 1000 after caught_up when it settled again and then got a visit_reported entry](../../apps/api/src/live/run-feed-reopened.test.ts#L86))
 - A `run_reopened` frame follows the `run_settled` frame of a run that a start by hand reopened.
 - A run that settled before the floor kept a journal replays nothing and closes with 1000.
 - The floor closes with 1001 when it is stopping and with 1011 when it could not read the run, and after either the viewer comes back with its cursor.

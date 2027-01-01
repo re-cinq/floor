@@ -14,8 +14,6 @@ export class DatabaseProbe implements ReadinessProbe {
 
   constructor(connectionString: string, timeoutMs: number = PROBE_TIMEOUT_MS) {
     this.pool = createPool(connectionString, { max: 1, connectionTimeoutMillis: timeoutMs, query_timeout: timeoutMs });
-    // A connection that drops while idle is reported to the pool; unheard, node takes the whole process down. The next probe finds out the same thing by asking.
-    this.pool.on("error", () => undefined);
   }
 
   async reachable(): Promise<boolean> {
