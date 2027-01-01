@@ -5,10 +5,10 @@ The station contract is all a station author sees of Floor: a brief going in and
 ## What a station declares
 
 - A station version declares, by name, what it needs, what it produces and the outcomes it can report.
-- A station that declares no outcomes can report `success` and `failed`.
+- A station lists at least one outcome, and a put of a station whose `outcomes` is an empty list is refused with 400. ([validated by is still read, and its visit opened, when the version is already stored](../../apps/api/src/routes/station-outcomes.test.ts#L29), [validated by is refused on $method with 400, naming outcomes, and stores nothing](../../apps/api/src/routes/station-outcomes.test.ts#L21), [validated by creates a new version and returns its hash](../../apps/api/src/routes/definitions.test.ts#L35))
 - A report that gives a `value` item a value outside the `enum` its station declares for that item is answered 400 by `POST /events`.
 - An agent that gives a `value` item a value outside its `enum` fails its visit.
-- A station can report `failed` whether it lists `failed` among its outcomes or not.
+- A station can report `failed` whether it lists `failed` among its outcomes or not. ([validated by fails the visit with 'GitHub said no' and acks the dispatch when the function throws it](../../apps/api/src/station-sdk-failed.test.ts#L35), [validated by answers 201 to a report of failed and takes $edge](../../apps/api/src/routes/events-failed.test.ts#L52), [validated by accepts outcome failed with the declared produce notes from node publish](../../packages/assembly-lines/src/report-check.test.ts#L84))
 - A report that produces an item under a name its station does not declare as an output is answered 400 by `POST /events`.
 - An item a visit produced has the kind its station declares for that name, and it is a `value` when the station declares none.
 - A `value` an agent states in its `LORE_NODE_RESULT` line reaches the bag only when the station declares it as a `value` output, and a declared value that is not text fails the visit.
@@ -16,8 +16,8 @@ The station contract is all a station author sees of Floor: a brief going in and
 
 ## Reports
 
-- A report carries one outcome, and a report that a worker or a person posts carries one of the outcomes the station of the visit lists.
-- `POST /events` answers 400 to a report whose outcome the station of the visit does not list, `failed` included, with the detail `<node> cannot report <outcome>: its station <station> has the outcomes <list>`, and the report is not written.
+- A report carries one outcome, and a report that a worker or a person posts carries `failed` or one of the outcomes the station of the visit lists. ([validated by answers 400 and queues nothing for a report of the two outcomes approved and failed](../../apps/api/src/routes/events-failed.test.ts#L42), [validated by lets a visit token post station_run.reported for its own visit](../../apps/api/src/routes/events.test.ts#L203), [validated by answers 201 to a report of failed and takes $edge](../../apps/api/src/routes/events-failed.test.ts#L52), [validated by answers 400 and queues nothing for the visit token's own report of outcome shipped](../../apps/api/src/routes/events.test.ts#L307))
+- `POST /events` answers 400 to a report whose outcome is not `failed` and is not one the station of the visit lists, with the detail `<node> cannot report <outcome>: its station <station> has the outcomes <list>`, and the report is not written. ([validated by answers 400 and queues nothing for a report of outcome changes_requested](../../apps/api/src/routes/events-failed.test.ts#L36), [validated by answers 400 and queues nothing for a report of outcome shipped, which station publisher does not declare](../../apps/api/src/routes/events.test.ts#L269), [validated by answers 201 to a report of failed and takes $edge](../../apps/api/src/routes/events-failed.test.ts#L52))
 - Nothing refuses `cancelled` as the outcome of a report: a station that lists `cancelled` has that report taken, and a station that does not list it has it refused like any other outcome it does not list.
 - A service posts its report once: when the post fails it hands its dispatch back, so its handler runs again on a later delivery, and when the post is answered 400 it gives the dispatch up for good.
 - A report that arrives again for a visit that already holds an equal report leaves the visit, the bag and the walk as they are, and it fills in the worker when the first report named none.
@@ -49,8 +49,8 @@ The station contract is all a station author sees of Floor: a brief going in and
 
 ## Asking for the brief
 
-- The brief of an open visit gives each need the item the visit was given when it opened, however late the brief is asked for.
-- The brief of an open visit gives a `value` need the text that was frozen when the visit opened, and it gives a `file` need and a `git` need the item the bag holds at the moment the brief is asked for.
+- The brief of an open visit gives each need the item the visit was given when it opened, however late the brief is asked for. ([validated by gives branch 1 the doc blob it opened with after branch 0 reported a new doc](../../packages/store/src/dispatch-brief-given.test.ts#L96), [validated by gives branch 1 plan, bound to draft, the blob it opened with after branch 0 reported a new draft](../../packages/store/src/dispatch-brief-given.test.ts#L104), [validated by gives branch 1 the workspace at sha 9e1f after branch 0 reported another repo](../../packages/store/src/dispatch-brief-given.test.ts#L112), [validated by gives branch 1 the item "second" after branch 0 reported an item of its own](../../packages/store/src/dispatch-brief-given.test.ts#L127), [validated by gives the join the collected results ["a","b"] after a later visit produced results](../../packages/store/src/dispatch-brief-given.test.ts#L135))
+- A need that was empty when the visit opened stays empty in its brief, whatever a later visit produced under its name. ([validated by gives branch 1 no notes, empty when it opened, after branch 0 produced notes](../../packages/store/src/dispatch-brief-given.test.ts#L88))
 
 ## The handler of a service
 

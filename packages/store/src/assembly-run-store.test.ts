@@ -143,7 +143,13 @@ describeOnEachStore("RunStore.start", (harness) => {
   });
 
   it("joins the open run holding the subject when both starts have a null repo", async () => {
-    await seedDigestLine({ channel: { kind: "value", subject: true } });
+    await definitions().put("line", "digest", {
+      entry: "post",
+      exit: "done",
+      args: { channel: { kind: "value", subject: true } },
+      nodes: [{ id: "post", station: "poster" }, { id: "done" }],
+      edges: [{ from: "post", to: "done", on: "success" }],
+    } satisfies LineBody);
     const startItemsForChannel = { channel: { kind: "value", ref: "C123", by: "start" } } as const;
     const first = await store().start({ lineId: "digest", repo: null, startItems: { ...startItemsForChannel } });
 
@@ -214,7 +220,7 @@ describeOnEachStore("RunStore.openVisit", (harness) => {
     const visit = await store().visit(visitId);
 
     expect(JSON.stringify(visit?.brief)).toEqual(
-      '{"needs":{"pr_url":"https://github.com/re-cinq/lore/pull/412","workspace":"github.com/re-cinq/lore@main@9e1f"},"iteration":1}',
+      '{"items":{"pr_url":{"by":"start","ref":"https://github.com/re-cinq/lore/pull/412","kind":"value"},"workspace":{"by":"start","ref":"github.com/re-cinq/lore@main","sha":"9e1f","kind":"git"}},"needs":{"pr_url":"https://github.com/re-cinq/lore/pull/412","workspace":"github.com/re-cinq/lore@main@9e1f"},"iteration":1}',
     );
   });
 

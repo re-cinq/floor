@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import type { NodeVisit } from "@re-cinq/floor-assembly-lines";
 import { itemsOf, producedValue } from "./fan-items.js";
 import { canonicalRepo } from "./repo-name.js";
+import { subjectCandidates } from "./subject-key.js";
 import type { AgentSettings, Brief, Item, Report, Run, Visit } from "./types.js";
 
 export type Queryable = Pool | PoolClient;
@@ -124,6 +125,18 @@ export async function visitsWith(connection: Queryable, runId: string, filter: V
   return rows.map(toVisit);
 }
 
+export async function visitWith(connection: Queryable, visitId: string): Promise<Visit | null> {
+  const { rows } = await connection.query(`select * from station_runs where station_run_id = $1`, [visitId]);
+
+  return rows[0] ? toVisit(rows[0]) : null;
+}
+
+export async function visitsByIdsWith(connection: Queryable, visitIds: string[]): Promise<Visit[]> {
+  const { rows } = await connection.query(`select * from station_runs where station_run_id = any($1::uuid[])`, [visitIds]);
+
+  return rows.map(toVisit);
+}
+
 /** Appends `template` (its `$%` replaced with the next placeholder) to `conditions` and its value to `values`, unless the value is undefined. */
 export function addCondition(conditions: string[], values: unknown[], template: string, value: unknown): void {
   if (value === undefined) return;
@@ -153,4 +166,15 @@ export async function withTransaction<T>(pool: Pool, work: (client: PoolClient) 
   } finally {
     client.release();
   }
+}
+
+export function addSubjectCondition(conditions: string[], values: unknown[], subjectKey: string | undefined): void {
+  if (subjectKey === undefined) return;
+
+  const { argument, exact, folded } = subjectCandidates(subjectKey);
+
+  values.push([exact, folded], exact, argument);
+  const [keys, written, named] = [values.length - 2, values.length - 1, values.length];
+
+  conditions.push(`subject_key = any($${keys}::text[]) and (subject_key = $${written} or start_items -> $${named}::text ->> 'kind' = 'git')`);
 }

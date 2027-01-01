@@ -73,6 +73,17 @@ describeOnEachStore("ClusterStore.putAgentDefinition",(harness) => {
     expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash: first.hash } }]);
   });
 
+  it("writes an event for cluster east when only its env variable named description changes", async () => {
+    const describing = (description: string) => ({ settings: { ...reviewer.settings, config: { env: { description } } } });
+    const clusters = harness.clusters();
+    await clusters.register("east", []);
+    await clusters.putAgentDefinition("reviewer", describing("short"));
+    await drainChanged(harness);
+    const { hash } = await clusters.putAgentDefinition("reviewer", describing("long"));
+
+    expect(await drainChanged(harness)).toEqual([{ tags: ["cluster:east"], payload: { id: "reviewer", hash } }]);
+  });
+
   it("writes no event when no cluster is registered", async () => {
     await harness.clusters().putAgentDefinition("reviewer", reviewer);
 
@@ -118,7 +129,7 @@ describeOnEachStore("ClusterStore.create", (harness) => {
   it("finds the cluster a token hash names, with the tags it was created with", async () => {
     await harness.clusters().create("east", ["kind:agent"], "hash-east");
 
-    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"] });
+    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"], registrableTags: ["kind:agent"] });
   });
 
   it("finds nobody for a hash no cluster holds", async () => {
@@ -131,7 +142,7 @@ describeOnEachStore("ClusterStore.create", (harness) => {
     await harness.clusters().create("east", ["kind:agent"], "hash-east");
     await harness.clusters().register("east", ["kind:agent"]);
 
-    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"] });
+    expect(await harness.clusters().byTokenHash("hash-east")).toEqual({ id: "east", tags: ["kind:agent"], registrableTags: ["kind:agent"] });
   });
 }, needs);
 

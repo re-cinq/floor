@@ -1,6 +1,7 @@
 *** What the check of the live spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -54,9 +55,10 @@ mod LIVE-CHECK is
   *** the same visit, watched by a viewer that leaves a ping unanswered and may say too much
   eq start("silent") = liveAtSecond liveSilent(Viewer.one) liveLoud(Viewer.one)
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(3)) .
-  *** the same visit on a replica whose first try at listening may fail
+  *** the same visit on a replica whose first try at listening may fail, and a viewer that asks after it
   eq start("deaf") = liveAtSecond liveMishapLeft(LiveMishap.listenFails)
-    liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0)) .
+    liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0))
+    liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), afterEntry(0)) .
   *** callers the floor closes at once: no token, a cluster token, no such run, an after that is no number or
   *** is empty, and callers that fail two checks
   eq start("refused") = liveAtSecond

@@ -7,18 +7,19 @@ mod DISPATCH-SERVICES is
   vars WORKER : DispatchWorker .
   vars SOUP : Soup .
 
-  *** the handler threw at a station that does not list failed: the report of failed is the one the floor refuses
-  *** @stmt H1 @76dc5cdc a service whose report is refused with 400 dead-letters its dispatch, and the visit stays open
+  *** the handler returns an outcome its station does not list, and the floor refuses that report; it takes failed
+  *** from every station (dispatch:K3)
+  *** @stmt H1 @ea2b216d a service whose report is refused with 400 dead-letters its dispatch, and the visit fails
   crl [dispatch-service-report-is-refused] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.dead) handlerThrew(VISIT) SOUP }
-    if launchable(VISIT, StationKind.service, SOUP) /\ has(failedUnlisted(stationOf(VISIT)), SOUP) .
+    { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.dead) SOUP) }
+    if launchable(VISIT, StationKind.service, SOUP) /\ has(answersUnlisted(stationOf(VISIT)), SOUP) .
 
   *** @stmt H2 @52314028 a service that is told to stop lets the visit in hand finish and claims nothing more
   crl [dispatch-service-stops] : { dispatchWorker(WORKER) SOUP } => { stoppedWorker(WORKER) SOUP }
     if servesStation(WORKER) .
 
-  eq act('dispatch-service-report-is-refused) = "The service's handler throws, the floor refuses the report " +
-    "of failed with 400 because the station does not list it, and the service dead-letters the dispatch." .
+  eq act('dispatch-service-report-is-refused) = "The service's handler returns an outcome its station " +
+    "does not list, the floor refuses the report with 400, and the service dead-letters the dispatch." .
   eq act('dispatch-service-stops) = "A service is told to stop." .
 endm

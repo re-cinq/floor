@@ -51,3 +51,17 @@ it.each<{ reader: string; read: (store: EventQueue) => Promise<FloorEvent | unde
 
   expect((await store.get(id))!.payload).toEqual({ count: 1 });
 });
+
+it("keeps only the open run's renewal when a settled run's events are reaped", async () => {
+  const state = createMemoryEventState();
+  const store = new MemoryEventStore({ state, now: () => now, settledAt: (runId) => (runId === "run-settled" ? now : null) });
+  const settled = await store.enqueue({ name: dispatchName, payload: {}, runId: "run-settled" });
+  const open = await store.enqueue({ name: dispatchName, payload: {}, runId: "run-open" });
+  await store.claim({ names: [dispatchName], limit: 2, claimedBy: "worker-1" });
+  await store.renew(settled.id, "worker-1");
+  await store.renew(open.id, "worker-1");
+
+  const reaped = await store.reapSettledRunEvents(dayLater);
+
+  expect({ reaped, renewed: [...state.renewals!.keys()] }).toEqual({ reaped: 1, renewed: [open.id] });
+});

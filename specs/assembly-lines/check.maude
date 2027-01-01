@@ -1,6 +1,7 @@
 *** What the check of the assembly-lines spec runs: the kernel, the shared words, runs, starting, the parts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -75,7 +76,8 @@ mod ASSEMBLY-LINES-CHECK is
     lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineDraft(LineScope.floorWide, LineBody.markerCycle) .
   *** a stored version, and a put of its content with an argument named description changed
   eq start("description") = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
-    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineProseDraft(LineScope.floorWide, LineBody.first) .
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first))
+    lineDraft(LineScope.floorWide, LineBody.otherDescriptionArg) .
   *** a line with two versions and a repository's own, each of which may be archived and brought back once
   eq start("brought back") = lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
     lineVersionStored(LineScope.floorWide, hashOf(LineBody.second))

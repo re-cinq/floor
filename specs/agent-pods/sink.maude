@@ -11,9 +11,9 @@ mod AGENT-PODS-SINK is
   ops SinkEvent.plainLine SinkEvent.oversizedResult : -> SinkEvent [ctor] .
   *** bookkeeping: an event the supervisor of the visit has yet to post
   op sinkEventLeft : Visit SinkEvent -> Fact [ctor] .
-  *** bookkeeping: a file event the sink took nothing from, and a result line the sink refused for its size
+  *** bookkeeping: a file event the sink took nothing from, and a result line the sink keeps whole in the blob store
   op sinkFileDropped : Visit -> Fact [ctor] .
-  op sinkResultDropped : Visit -> Fact [ctor] .
+  op sinkResultStored : Visit -> Fact [ctor] .
 
   vars VISIT : Visit .
   vars EVENT : SinkEvent .
@@ -35,7 +35,7 @@ mod AGENT-PODS-SINK is
     answers("agent-pods:S8", "POST /station-runs/{id}/sink", "status for an event it took", "204") ;;
     answers("agent-pods:S8", "POST /station-runs/{id}/sink", "status for an id that is no uuid", "404") ;;
     answers("agent-pods:S8", "POST /station-runs/{id}/sink", "status for a uuid that names no visit", "409") ;;
-    answers("agent-pods:S9", "POST /station-runs/{id}/sink", "status for an event over 64 KiB", "409") .
+    answers("agent-pods:S9", "POST /station-runs/{id}/sink", "status for an event over 64 KiB", "204") .
 
   *** @stmt S2 @03a3ccec a line of the agent's stream becomes a turn record on the visit
   crl [sink-takes-stream-line] : { sinkEventLeft(VISIT, SinkEvent.streamLine) SOUP } =>
@@ -49,10 +49,10 @@ mod AGENT-PODS-SINK is
 
   *** @stmt S4 @feffa21b a file event becomes a produced item only when the station declares it and the blob is stored
   crl [sink-takes-file-event] : { sinkEventLeft(VISIT, SinkEvent.fileUploaded) SOUP } =>
-    { recordOf(VISIT, RecordType.produced) SOUP }
+    { recordOf(VISIT, RecordType.log) recordOf(VISIT, RecordType.produced) SOUP }
     if sinkTakes(VISIT, SOUP) /\ producesItem(stationOf(VISIT), ItemName.draft) .
   crl [sink-drops-file-event] : { sinkEventLeft(VISIT, SinkEvent.fileMissing) SOUP } =>
-    { sinkFileDropped(VISIT) SOUP }
+    { recordOf(VISIT, RecordType.log) sinkFileDropped(VISIT) SOUP }
     if sinkTakes(VISIT, SOUP) .
   ceq holds("agent-pods:S4", recordOf(VISIT, RecordType.produced) SOUP) = false
     if not producesItem(stationOf(VISIT), ItemName.draft) .
@@ -81,15 +81,19 @@ mod AGENT-PODS-SINK is
     { recordOf(VISIT, RecordType.log) SOUP }
     if sinkTakes(VISIT, SOUP) .
 
-  *** @stmt S9 @86534a7a an event whose record would be over 64 KiB is answered 409, and nothing of it is kept
-  crl [sink-refuses-oversized-result] : { sinkEventLeft(VISIT, SinkEvent.oversizedResult) SOUP } =>
-    { sinkResultDropped(VISIT) SOUP }
+  *** @stmt S9 @4ef54556 an event whose record would be over 64 KiB is kept whole in the blob store beside a stub
+  crl [sink-stores-oversized-result] : { sinkEventLeft(VISIT, SinkEvent.oversizedResult) SOUP } =>
+    { sinkResultStored(VISIT) recordOf(VISIT, RecordType.llmCall) SOUP }
     if sinkTakes(VISIT, SOUP) .
 
-  *** @stmt S10 @5409c7ba the result line of a visit is never dropped for its size
-  eq holds("agent-pods:S10", sinkResultDropped(VISIT) SOUP) = false .
+  *** @stmt S10 @2cc65aab the result line of a visit is never dropped for being too long for a record
+  ceq holds("agent-pods:S10", sinkResultStored(VISIT) SOUP) = false
+    if not has(recordOf(VISIT, RecordType.llmCall), SOUP) .
   eq holds("agent-pods:S10", SOUP) = true [owise] .
 
+  *** @skip @1458fd2d the fields of a record are outside what the model walks
+  *** @skip @0cf9a558 what a report is read from is outside what the model walks
+  *** @skip @d0acd3b6 the model has one size over the cap of a record, and none over the limit of a post
   *** @skip @dfcdb0e7 the model carries no error text
   *** @skip @2faf6980 the words of an agent are outside what the model walks
   *** @skip @885fcbb4 the lines of one vendor's stream are outside what the model walks
@@ -108,8 +112,8 @@ mod AGENT-PODS-SINK is
 
   eq say(sinkEventLeft(VISIT, EVENT)) = "" .
   eq say(sinkFileDropped(VISIT)) = "The sink takes nothing from a file event of " + visitCalled(VISIT) + "." .
-  eq say(sinkResultDropped(VISIT)) =
-    "The sink refused the result line of " + visitCalled(VISIT) + " for its size and kept nothing of it." .
+  eq say(sinkResultStored(VISIT)) =
+    "The blob store holds the whole result line of " + visitCalled(VISIT) + "." .
   eq act('sink-takes-stream-line) = "The pod posts a line of the agent's stream to the sink." .
   eq act('sink-takes-result-line) = "The pod posts the agent's result line to the sink." .
   eq act('sink-takes-file-event) = "The pod posts a file event for a file it uploaded." .
@@ -117,9 +121,9 @@ mod AGENT-PODS-SINK is
   eq act('sink-phase-fails) = "The pod posts that a phase failed." .
   eq act('sink-agent-erred) = "The agent phase ends, and the agent's last result line says it erred." .
   eq act('sink-takes-plain-line) = "The pod posts an event that is no object with a type." .
-  eq act('sink-refuses-oversized-result) =
-    "The pod posts a result line whose record would be over 64 KiB, and the sink answers 409." .
+  eq act('sink-stores-oversized-result) =
+    "The pod posts a result line whose record would be over 64 KiB, and the sink stores it whole beside its record." .
   eq claim("agent-pods:S4") = "a produced item comes only from a file the station declares." .
   eq claim("agent-pods:S6") = "no silent pod that did not upload its declared files has a visit that succeeded." .
-  eq claim("agent-pods:S10") = "no result line is dropped for its size." .
+  eq claim("agent-pods:S10") = "no result line is dropped for being too long for a record." .
 endm

@@ -1,4 +1,4 @@
-// The floor's own timeout loop: an overdue visit fails as a timeout; a dispatch no worker ever claimed fails its visit and dead-letters the event.
+// The floor's own timeout loop: a visit whose dispatch is dead fails with the reason; an overdue visit fails as a timeout; a dispatch no worker ever claimed fails its visit and dead-letters the event.
 import { Refusal, type RunStore, type EventQueue, type FloorEvent } from "@floor/store";
 
 export interface SweeperDeps {
@@ -10,9 +10,20 @@ export interface SweeperDeps {
 export class Sweeper {
   constructor(private readonly deps: SweeperDeps) {}
 
-  /** One pass over overdue visits and unclaimed dispatches; returns how many it swept. */
+  /** One pass over given-up visits, overdue visits and unclaimed dispatches; returns how many it swept. */
   async sweep(): Promise<number> {
-    return (await this.sweepOverdueVisits()) + (await this.sweepUnclaimedDispatches());
+    return (await this.sweepGivenUpVisits()) + (await this.sweepOverdueVisits()) + (await this.sweepUnclaimedDispatches());
+  }
+
+  // First, so a visit that is also overdue keeps the reason its dispatch died with.
+  private async sweepGivenUpVisits(): Promise<number> {
+    const givenUp = await this.deps.runs.visitsGivenUp();
+
+    for (const { visitId, error } of givenUp) {
+      await this.failVisit(visitId, error);
+    }
+
+    return givenUp.length;
   }
 
   private async sweepOverdueVisits(): Promise<number> {

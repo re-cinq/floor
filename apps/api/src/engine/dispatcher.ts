@@ -13,6 +13,8 @@ import {
   type Run,
   type SchedulesStore,
 } from "@floor/store";
+import { parseBody } from "../parse.js";
+import { agentDefinitionBodySchema } from "../schemas.js";
 import { routeEvent, type Route } from "./route.js";
 
 const DEFAULT_BATCH_SIZE = 20;
@@ -28,6 +30,8 @@ export interface DispatcherDeps {
 }
 
 type RunEvent = Extract<Route, { kind: "run-event" }>;
+
+type HoldingReport = Extract<Route, { kind: "holding" }>;
 
 interface NodeStart {
   runId: string;
@@ -89,10 +93,18 @@ export class Dispatcher {
     await this.deps.runs.report(route.visitId, route.report, route.worker);
   }
 
-  private async recordHolding(route: Extract<Route, { kind: "holding" }>): Promise<void> {
+  private async recordHolding(route: HoldingReport): Promise<void> {
+    const checked = parseBody(agentDefinitionBodySchema, route.body);
+
+    if (!checked.success) return this.refuseHolding(route, checked.errors);
     const recorded = await this.deps.clusters.recordHolding(route.clusterId, route.definitionId, route.body);
 
     if (recorded.adopted) console.log(`floor dispatcher: adopted agent definition ${route.definitionId} ${recorded.hash} as edited on cluster ${route.clusterId}`);
+  }
+
+  private async refuseHolding(route: HoldingReport, problems: string[]): Promise<void> {
+    await this.deps.clusters.recordRefusedHolding(route.clusterId, route.definitionId, route.body);
+    console.log(`floor dispatcher: refused agent definition ${route.definitionId} as reported by cluster ${route.clusterId}: ${problems.join("; ")}`);
   }
 
   /** True when the event was a node's start in the run it names. When it was not, the run's waiting nodes get to take it as their answer. */
@@ -126,7 +138,7 @@ export class Dispatcher {
     try {
       await this.open(start);
     } catch (error) {
-      await this.failRunThatCannotGoOn(start.runId, error);
+      await this.failRunThatCannotGoOn(start, error);
       throw error;
     }
   }
@@ -140,9 +152,9 @@ export class Dispatcher {
     if (opened.created) console.log(`floor dispatcher: run ${start.runId} opened node ${start.nodeId}`);
   }
 
-  // A node the store refuses to open would leave its run with nothing open and nothing queued, waiting forever, unless the refusal is a visit already open.
-  private async failRunThatCannotGoOn(runId: string, error: unknown): Promise<void> {
-    if (!(error instanceof Refusal) || error instanceof VisitAlreadyOpen) return;
+  // A node the walk posted that the store refuses to open would leave its run with nothing open and nothing queued, waiting forever, unless the refusal is a visit already open. A refused start by hand changes nothing.
+  private async failRunThatCannotGoOn({ runId, iteration }: NodeStart, error: unknown): Promise<void> {
+    if (!iteration || !(error instanceof Refusal) || error instanceof VisitAlreadyOpen) return;
     const run = await this.deps.runs.get(runId);
 
     if (run && !run.finishedAt) await this.deps.runs.fail(runId, error.message);

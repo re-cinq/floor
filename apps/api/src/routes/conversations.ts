@@ -13,13 +13,14 @@ export function registerConversationRoutes(server: Server, deps: Deps): void {
     method: "POST",
     path: "/conversations/{id}",
     options: { auth: VISITS_TOO, payload: { parse: false, maxBytes: MAX_ARCHIVE_BYTES } },
-    handler: forOwnVisit((visitId, request, toolkit) => save(deps, { visitId, archive: request.payload as Buffer }, toolkit)),
+    handler: forOwnVisit((visitId, request, toolkit) => save(deps, { visitId, archive: request.payload as Buffer, path: request.path }, toolkit)),
   });
 }
 
-async function save(deps: Deps, saved: { visitId: string; archive: Buffer }, toolkit: ResponseToolkit) {
+async function save(deps: Deps, saved: { visitId: string; archive: Buffer; path: string }, toolkit: ResponseToolkit) {
   const visitId = saved.visitId;
 
+  if (!isUuid(visitId)) return notFound(toolkit, `nothing is at ${saved.path}`);
   if (!(await openVisit(deps, visitId))) return notFound(toolkit, `no open station run "${visitId}" to save a conversation for`);
 
   try {
@@ -36,13 +37,15 @@ async function save(deps: Deps, saved: { visitId: string; archive: Buffer }, too
 }
 
 async function openVisit(deps: Deps, visitId: string) {
-  const visit = isUuid(visitId) ? await deps.runs.visit(visitId) : null;
+  const visit = await deps.runs.visit(visitId);
 
   return visit && !visit.report ? visit : null;
 }
 
 async function restore(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const savedBy = request.params.id as string;
+
+  if (!isUuid(savedBy)) return notFound(toolkit, `nothing is at ${request.path}`);
   const sessionRef = await sessionSavedBy(deps, savedBy);
 
   if (!sessionRef) return notFound(toolkit, `station run "${savedBy}" saved no conversation`);
@@ -53,7 +56,7 @@ async function restore(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 async function sessionSavedBy(deps: Deps, visitId: string): Promise<string | null> {
-  const visit = isUuid(visitId) ? await deps.runs.visit(visitId) : null;
+  const visit = await deps.runs.visit(visitId);
 
   return visit?.report?.sessionRef ?? null;
 }

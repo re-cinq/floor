@@ -60,6 +60,7 @@ export {
   type RecordsPage,
   type RecordsStoreDeps,
 } from "./records.js";
+export { fitsRecord } from "./record-caps.js";
 export {
   AssemblyRunStore,
   type RunStore,
@@ -114,3 +115,4 @@ export { mergeAgentSettings } from "./resolve.js";
 export { createMemoryStores, type MemoryState, type MemoryStores, type MemoryStoresDeps } from "./memory-stores.js";
 export { loadSnapshot, stopRunningAgents } from "./memory-snapshot.js";
 export { persistMemoryStores, type MemoryAutosave } from "./memory-snapshot-autosave.js";
+export { decodeRunCursor } from "./run-cursor.js";

@@ -15,8 +15,9 @@ mod ASSEMBLY-LINES-VERSIONS is
   op LineScope.floorWide : -> LineScope [ctor] .
   op ownOf : FloorRepo -> LineScope [ctor] .
   *** the content of a line someone puts: two contents of the floor-wide line, the second of which declares no
-  *** start event, and the content a repository puts for itself, which declares one
-  ops LineBody.first LineBody.second LineBody.forWidgets : -> LineBody [ctor] .
+  *** start event, and the content a repository puts for itself, which declares one; and the first content with its
+  *** argument named description changed, which is content like any other
+  ops LineBody.first LineBody.second LineBody.forWidgets LineBody.otherDescriptionArg : -> LineBody [ctor] .
   *** a version is named by the hash of its content
   op hashOf : LineBody -> LineVersion [ctor] .
   *** what a start asks for: no lineHash through the route, no lineHash through an event, or a lineHash
@@ -30,10 +31,6 @@ mod ASSEMBLY-LINES-VERSIONS is
   op lineArchived : LineScope -> Fact [ctor] .
   *** a version that stayed archived when its line was brought back by a put
   op lineVersionRetired : LineScope LineVersion -> Fact [ctor] .
-  *** bookkeeping: a put of the content of a stored version with a change under a key named description that is
-  *** no prose, such as an argument of that name, and the version whose stored body such a put rewrote
-  op lineProseDraft : LineScope LineBody -> Fact [ctor] .
-  op lineVersionRewritten : LineScope LineVersion -> Fact [ctor] .
   *** bookkeeping: a content a caller may put, a start a caller may make, a put of older content still to make
   op lineDraft : LineScope LineBody -> Fact [ctor] .
   op lineStartOffer : LineStartAsk -> Fact [ctor] .
@@ -147,19 +144,10 @@ mod ASSEMBLY-LINES-VERSIONS is
     if lineStartKnown(ASK, SOUP) /\ not lineStartRefused(ASK, SOUP) /\
        not openOnIn(SubjectKey.one, lineStartRepo(ASK), SOUP) .
 
-  *** @stmt V4 @e6b9cce7 a version never changes once stored, and archiving removes none
-  *** the hash leaves out every key named description, so a put that changes an argument of that name is taken
-  *** for a rewording of the stored version, whose body it overwrites
-  crl [lines-description-key-rewrites-version] :
-    { lineProseDraft(SCOPE, BODY) lineVersionStored(SCOPE, hashOf(BODY)) SOUP } =>
-    { lineProseDraft(SCOPE, BODY) lineVersionStored(SCOPE, hashOf(BODY)) lineVersionRewritten(SCOPE, hashOf(BODY))
-      SOUP }
-    if not has(lineVersionRewritten(SCOPE, hashOf(BODY)), SOUP) .
-
   *** @stmt V6 @49d5bfe8 the list holds the latest of every line not archived, and GET of one its latest version or 404
   *** @stmt V7 @17d9c8b6 the versions route answers every version, archived too, newest first, the hash route that one
   *** @stmt V8 @0b3efb12 POST under an id the floor holds stores a new version like a put and answers 201
-  *** @stmt V9 @d6a5e1ae the hash leaves out prose and the order of keys, and changes with the order of nodes
+  *** @stmt V9 @be392b82 the hash covers content under any key, whatever the order of the keys, and the order of nodes
   op linesVersionsSaid : Soup -> Sayings .
   eq linesVersionsSaid(SOUP) =
     linesPutSaid ;;
@@ -179,8 +167,8 @@ mod ASSEMBLY-LINES-VERSIONS is
     answers("assembly-lines:V8", "POST /assembly-lines", "status when the floor already holds the id", "201") ;;
     answers("assembly-lines:V8", "POST /assembly-lines", "stores when the floor already holds the id",
       "a new version") ;;
-    answers("assembly-lines:V9", "PUT /assembly-lines/{id}", "hash when only a description differs",
-      "the hash of the stored version") ;;
+    answers("assembly-lines:V9", "PUT /assembly-lines/{id}", "hash when only an argument named description differs",
+      "another hash") ;;
     answers("assembly-lines:V9", "PUT /assembly-lines/{id}", "hash when only the order of the keys differs",
       "the hash of the stored version") ;;
     answers("assembly-lines:V9", "PUT /assembly-lines/{id}", "hash when the order of the nodes or the edges differs",

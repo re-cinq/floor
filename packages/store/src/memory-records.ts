@@ -2,7 +2,7 @@
 
 import { toJsonForm } from "./json-form.js";
 import { statesCost } from "./llm-call.js";
-import { enforceBodySize, groupByKind } from "./record-caps.js";
+import { appendWithinCaps, groupByKind } from "./record-caps.js";
 import { ListRecordsOptions, type RecordInput, type RecordKind, type RecordsPage, type RecordTrail, type StationRunRecord } from "./records.js";
 
 export interface MemoryRecordState {
@@ -14,9 +14,13 @@ export function createMemoryRecordState(): MemoryRecordState {
   return { trails: new Map() };
 }
 
-/** The hashes the produced and session records name. */
+/** The hashes the produced and session records name, and those any record names as storedRef. */
 export function blobsNamedByRecords(state: MemoryRecordState): string[] {
-  const refs = [...state.trails.values()].flat().filter(({ kind }) => kind === "produced" || kind === "session").map(({ body }) => (body as { ref?: string }).ref);
+  const refs = [...state.trails.values()].flat().flatMap(({ kind, body }) => {
+    const { ref, storedRef } = (body ?? {}) as { ref?: string; storedRef?: string };
+
+    return [kind === "produced" || kind === "session" ? ref : undefined, storedRef];
+  });
 
   return refs.filter((hash): hash is string => typeof hash === "string");
 }
@@ -38,8 +42,10 @@ export class MemoryRecordTrail implements RecordTrail {
 
   /** Copies in on the way to state, copies out on the way back: callers never share an object with the trail. */
   async append(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]> {
-    for (const record of records) enforceBodySize(record.body);
+    return appendWithinCaps(records, async (batch) => this.write(visitId, batch));
+  }
 
+  private write(visitId: string, records: RecordInput[]): StationRunRecord[] {
     const stored: StationRunRecord[] = [];
 
     for (const [kind, group] of groupByKind(records)) {
@@ -82,6 +88,12 @@ export class MemoryRecordTrail implements RecordTrail {
 
   async pricedCallExists(visitId: string): Promise<boolean> {
     return this.trailOf(visitId, "llm_call").some(({ body }) => statesCost(body));
+  }
+
+  async pricedVisitIds(visitIds: string[]): Promise<Set<string>> {
+    const priced = await Promise.all(visitIds.map(async (visitId) => ((await this.pricedCallExists(visitId)) ? [visitId] : [])));
+
+    return new Set(priced.flat());
   }
 
   /** The stored trail of a visit's kind, empty when nothing was appended; reads never write state. Not copies, so never hand them out. */

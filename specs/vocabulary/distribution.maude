@@ -12,7 +12,7 @@ fmod FLOOR-DISTRIBUTION is
   *** a token of its own that works for a cluster, numbered in the order the floor minted them; a cluster with no
   *** such fact uses the service token
   op clusterToken : Cluster Nat -> Fact [ctor] .
-  *** the version of an agent definition a cluster holds as its recipes
+  *** the version of an agent definition a cluster holds as its recipes, 0 for a body that is no version
   op clusterHolds : Cluster AgentDefinition Nat -> Fact [ctor] .
   *** agent_definition.changed for one cluster: the definition, the cluster, the version it names, how it stands
   op definitionChange : AgentDefinition Cluster Nat DispatchStanding -> Fact [ctor] .

@@ -11,8 +11,7 @@ mod RUNS-SETTLING is
   op ceilingJudgedAt : Run EdgeEnd -> Fact [ctor] .
 
   vars RUN : Run .
-  vars LINE ANOTHER : Line .
-  vars STATE LATER : RunState .
+  vars LINE : Line .
   vars OUTCOME : Outcome .
   vars STATION : Station .
   vars ROUND : Nat .
@@ -35,9 +34,9 @@ mod RUNS-SETTLING is
 
   *** @stmt E6 @f41c0317 a run settles as error when no edge leaves a node for the reported outcome
   eq arrives(RUN, EdgeEnd.none, SOUP) = runSettles(RUN, Outcome.error, SOUP) [owise] .
-  eq scenario("runs:E6") = edgeFrom(Line.review, Station.gate, VisitState.failed) == EdgeEnd.none and
-    settledAs(Run.one, Outcome.error, reported(stationRun(Run.one, Station.gate, 1), VisitState.failed,
-      run(Run.one, Line.review, RunState.open) visit(stationRun(Run.one, Station.gate, 1), VisitState.open))) .
+  eq scenario("runs:E6") = edgeFrom(Line.reviewed, Station.marker, VisitState.failed) == EdgeEnd.none and
+    settledAs(Run.one, Outcome.error, reported(stationRun(Run.one, Station.marker, 1), VisitState.failed,
+      run(Run.one, Line.reviewed, RunState.open) visit(stationRun(Run.one, Station.marker, 1), VisitState.open))) .
 
   *** @stmt E3 @94e00646 a node that cannot be opened records no visit, and the run settles as error
   eq openRefused(RUN, STATION, SOUP) = runSettles(RUN, Outcome.error, SOUP) [owise] .
@@ -54,19 +53,19 @@ mod RUNS-SETTLING is
   eq scenario("runs:E7") = settledAs(Run.one, Outcome.error,
     reported(stationRun(Run.one, Station.first, 1), VisitState.succeeded, unattendedVisits(Run.one, 200)
       run(Run.one, Line.sample, RunState.open) visit(stationRun(Run.one, Station.first, 1), VisitState.open))) .
-  *** the store judges the 200 visits when a report arrives, before it looks at where the report leads
+  *** the walk looks where the 200th report leads first, and judges the ceiling only where a visit would open
   crl [two-hundredth-visit-reports] :
     { ceilingLeft(RUN) visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP } =>
     { ceilingJudgedAt(RUN, edgeFrom(lineOf(RUN, SOUP), Station.second, VisitState.succeeded))
-      visitsRanOut(RUN, visitCloses(stationRun(RUN, Station.second, ROUND), VisitState.succeeded,
-        visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP)) }
+      reported(stationRun(RUN, Station.second, ROUND), VisitState.succeeded,
+        visit(stationRun(RUN, Station.second, ROUND), VisitState.open) SOUP) }
     if working(RUN, SOUP) /\ visitsUnattended(RUN, SOUP) >= visitLimit .
   eq holds("runs:E7", ceilingJudgedAt(RUN, EdgeEnd.exit) SOUP) = settledAs(RUN, Outcome.success, SOUP) .
   eq holds("runs:E7", SOUP) = true [owise] .
 
   *** @stmt E8 @2c6d2a03 the 200 visits count every visit since a person last acted, a marker's included
   eq scenario("runs:E8") = visitsUnattended(Run.one,
-    visitOpens(Run.one, Station.gate, run(Run.one, Line.review, RunState.open))) == 1 .
+    visitOpens(Run.one, Station.marker, run(Run.one, Line.reviewed, RunState.open))) == 1 .
 
   *** @stmt E4 @b5205d58 a cancel settles an open run as cancelled
   rl [person-cancels-run] : { run(RUN, LINE, RunState.open) SOUP } =>
@@ -94,16 +93,12 @@ mod RUNS-SETTLING is
 
   *** @skip @3acafa5f the model keeps the walk and the visits as one, so they cannot differ
 
-  *** @stmt E5 @9e5f2d42 a run is open or settled with one outcome, never both
-  eq holds("runs:E5", run(RUN, LINE, STATE) run(RUN, ANOTHER, LATER) SOUP) = false .
-  eq holds("runs:E5", SOUP) = true [owise] .
-
   eq act('second-reports-success) = "The second station reports success, and the walk arrives at the exit." .
   eq act('second-reports-failed) = "The second station reports failed, and the walk arrives at the fail node." .
   eq act('next-node-cannot-open) = "The first station reports success, and the second cannot be opened." .
   eq act('person-cancels-run) = "A person cancels the run." .
   eq act('two-hundredth-visit-reports) =
-    "The second station reports success, and the store judges the 200 visits before it looks where that leads." .
+    "The second station reports success on the 200th visit, and the walk looks where that leads." .
   eq act('report-arrives-on-settled-run) = "A report arrives on an open visit of the settled run." .
   eq say(settledReportLeft(RUN)) = "" .
   eq say(ceilingLeft(RUN)) = "" .
@@ -114,5 +109,4 @@ mod RUNS-SETTLING is
   eq claim("runs:E7") = "a walk whose 200th visit leads to the exit settles as success." .
   eq claim("runs:E10") = "a report on a visit of a settled run closes the visit and leaves the run as it settled." .
   eq claim("runs:E3") = "no visit is open at a node whose required need the bag lacks." .
-  eq claim("runs:E5") = "a run is open or settled with one outcome, never both." .
 endm

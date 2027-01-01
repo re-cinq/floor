@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsApi } from "./events.js";
+import { eventsApi, type EventsApi } from "./events.js";
 import { reach } from "./send.js";
 import { serviceToken } from "./tokens.js";
 
@@ -64,5 +64,84 @@ describe("events.feed", () => {
     await eventsApi(reach("http://floor.test", serviceToken("service-token"), { fetchFn })).feed({ stationRun: "visit-1" });
 
     expect(asked).toEqual(["http://floor.test/events?station-run=visit-1"]);
+  });
+});
+
+describe("events.renew", () => {
+  const renewal = (options: { fetchFn: typeof fetch; timeoutMs?: number }): Promise<boolean> =>
+    eventsApi(reach("http://floor.test", serviceToken("service-token"), options)).renew("7", "worker-1");
+  const answering = (response: Response): typeof fetch => (async () => response) as unknown as typeof fetch;
+  const refusal = (status: number): Response =>
+    new Response(JSON.stringify({ type: "about:blank", title: "refused", status }), { status, headers: { "content-type": "application/problem+json" } });
+
+  it("resolves to false when the floor answers 409 to worker-1 renewing event 7", async () => {
+    const asked: { url: string; method: string | undefined; worker: string | undefined }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit = {}) => {
+      asked.push({ url, method: init.method, worker: (init.headers as Record<string, string>)["x-worker-id"] });
+
+      return refusal(409);
+    }) as unknown as typeof fetch;
+
+    const renewed = await renewal({ fetchFn });
+
+    expect({ renewed, asked }).toEqual({ renewed: false, asked: [{ url: "http://floor.test/events/7/renew", method: "POST", worker: "worker-1" }] });
+  });
+
+  it("resolves to true when the floor answers 204 to worker-1 renewing event 7", async () => {
+    await expect(renewal({ fetchFn: answering(new Response(null, { status: 204 })) })).resolves.toBe(true);
+  });
+
+  it.each([401, 404, 500])("rejects with a FloorProblem carrying the status when the floor answers %i", async (status) => {
+    await expect(renewal({ fetchFn: answering(refusal(status)) })).rejects.toMatchObject({ name: "FloorProblem", status, method: "POST", path: "/events/7/renew" });
+  });
+
+  it("rejects with a TimeoutError when the floor does not answer within 10 ms", async () => {
+    const fetchFn = ((url: string, init: RequestInit = {}) =>
+      new Promise<Response>((resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+
+    await expect(renewal({ fetchFn, timeoutMs: 10 })).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+});
+
+describe("events x-worker-id header", () => {
+  type Call = (api: EventsApi) => Promise<unknown>;
+
+  async function headersSent(call: Call): Promise<Record<string, string>[]> {
+    const sent: Record<string, string>[] = [];
+    const fetchFn = (async (url: string, init: RequestInit = {}) => {
+      sent.push(init.headers as Record<string, string>);
+
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch;
+
+    await call(eventsApi(reach("http://floor.test", serviceToken("service-token"), { fetchFn })));
+
+    return sent;
+  }
+
+  it.each<[string, Call, Record<string, string>]>([
+    ["claim for cluster east", (api) => api.claim({ tags: ["agent"], limit: 4 }, "east", "worker-1"), { "x-floor-cluster": "east", "x-worker-id": "worker-1" }],
+    ["ack of event 7", (api) => api.ack("7", "worker-1"), { "x-worker-id": "worker-1" }],
+    ["fail of event 7", (api) => api.fail("7", "boom", "worker-1"), { "x-worker-id": "worker-1" }],
+    ["deadLetter of event 7", (api) => api.deadLetter("7", "boom", "worker-1"), { "x-worker-id": "worker-1" }],
+  ])("sends x-worker-id worker-1 on the %s when given worker-1", async (label, call, expected) => {
+    expect(await headersSent(call)).toMatchObject([expected]);
+  });
+
+  it("sends an empty x-worker-id header on the ack of event 7 when the worker id is empty", async () => {
+    expect(await headersSent((api) => api.ack("7", ""))).toMatchObject([{ "x-worker-id": "" }]);
+  });
+
+  it.each<[string, Call]>([
+    ["claim", (api) => api.claim({ tags: ["agent"], limit: 4 })],
+    ["ack of event 7", (api) => api.ack("7")],
+    ["fail of event 7", (api) => api.fail("7", "boom")],
+    ["deadLetter of event 7", (api) => api.deadLetter("7", "boom")],
+  ])("leaves the x-worker-id header out of the %s when no worker is named", async (label, call) => {
+    const sent = await headersSent(call);
+
+    expect(sent.map((headers) => "x-worker-id" in headers)).toEqual([false]);
   });
 });

@@ -1,9 +1,11 @@
 // The queue every worker pulls from: the floor's own loop claims every name except station_run.dispatch/abort, a cluster agent claims only those, by tag.
 
 import type { Pool, PoolClient } from "pg";
+import { abortTags } from "./abort-tags.js";
 import { addCondition } from "./rows.js";
 import { nextAttempt } from "./event-retry.js";
 import { reapSettledRunEvents } from "./events-retention.js";
+import { toEvent } from "./event-row.js";
 import type { Visit } from "./types.js";
 
 export interface EnqueueInput {
@@ -41,6 +43,22 @@ export const CLAIM_STALE_MS = CLAIM_STALE_MINUTES * MS_PER_MINUTE;
 const UNCLAIMED_DISPATCH_MINUTES = 30;
 export const UNCLAIMED_DISPATCH_MS = UNCLAIMED_DISPATCH_MINUTES * MS_PER_MINUTE;
 
+/** The events of a run that a stop leaves queued; a node may name its start anything, so what stays is listed and the rest is dropped. */
+export const KEPT_ON_STOP = { names: ["station_run.reported", "station_run.abort"], prefix: "internal." };
+
+/** SQL for "not yet acked, dead or dropped", the predicate of the `events_claimable` index. */
+export const UNSETTLED = "acked_at is null and dead_at is null and dropped_at is null";
+
+/** SQL for "the worker in this parameter, such as $3, holds the claim". */
+function heldBy(workerParam: string): string {
+  return `claimed_by = ${workerParam} and claimed_at is not null and ${UNSETTLED}`;
+}
+
+/** SQL for an unsettled event the caller may change: a null in the parameter names no worker and lets any claim through. */
+function mayBeChangedBy(workerParam: string): string {
+  return `${UNSETTLED} and (${workerParam}::text is null or (${heldBy(workerParam)}))`;
+}
+
 export interface EventStoreDeps {
   connection: Pool | PoolClient;
   now?: () => Date;
@@ -52,13 +70,17 @@ export interface EventQueue {
   enqueue(input: EnqueueInput): Promise<FloorEvent>;
   claim(input: { names: string[]; tags?: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
   claimExcept(input: { excludedNames: string[]; limit: number; claimedBy: string }): Promise<FloorEvent[]>;
-  ack(id: string): Promise<void>;
-  fail(id: string, error: string): Promise<void>;
-  deadLetter(id: string, error: string): Promise<void>;
+  /** Restarts the CLAIM_STALE_MS a claim has left, from now; claimedAt keeps the instant of the claim. True when that worker holds the claim and it was renewed; false when it does not, with nothing changed. */
+  renew(id: string, claimedBy: string): Promise<boolean>;
+  /** For ack, fail and deadLetter: only an event not yet acked, dead or dropped changes. Naming a worker changes it only while that worker holds the claim; naming none changes it whoever holds it. */
+  ack(id: string, claimedBy?: string): Promise<void>;
+  fail(id: string, error: string, claimedBy?: string): Promise<void>;
+  deadLetter(id: string, error: string, claimedBy?: string): Promise<void>;
   dropQueued(runId: string): Promise<void>;
   unclaimedDispatches(now: Date): Promise<FloorEvent[]>;
   dropByName(name: string): Promise<void>;
   pendingByName(name: string): Promise<FloorEvent | null>;
+  unsettledByName(name: string): Promise<FloorEvent[]>;
   claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null>;
   deferPendingAgentDispatches(heldUntil: Date): Promise<void>;
   claimableCount(): Promise<number>;
@@ -134,50 +156,69 @@ export class EventStore implements EventQueue {
     const now = this.now();
     const staleBefore = new Date(now.getTime() - CLAIM_STALE_MS);
 
+    // greatest() ignores a null renewed_at, and outranks a renewal older than the claim, which an API without renewals leaves behind.
     const { rows } = await this.deps.connection.query(
       `with candidate as (
          select id from events
          where ${input.nameFilter}
            and not_before <= $2
-           and acked_at is null and dead_at is null and dropped_at is null
-           and (claimed_at is null or claimed_at < $3)
+           and ${UNSETTLED}
+           and (claimed_at is null or greatest(claimed_at, renewed_at) < $3)
            and ($6::text[] is null or tags <@ $6::text[])
          order by id
          limit $4
          for update skip locked
+       ), claimed as (
+         update events set claimed_at = $2, claimed_by = $5
+         from candidate where events.id = candidate.id
+         returning events.*
        )
-       update events set claimed_at = $2, claimed_by = $5
-       from candidate where events.id = candidate.id
-       returning events.*`,
+       select * from claimed order by id`,
       [input.nameFilterValue, now, staleBefore, input.limit, input.claimedBy, input.tags ?? null],
     );
 
     return rows.map(toEvent);
   }
 
-  async ack(id: string): Promise<void> {
-    await this.deps.connection.query(`update events set acked_at = $2 where id = $1`, [id, this.now()]);
+  async renew(id: string, claimedBy: string): Promise<boolean> {
+    const { rowCount } = await this.deps.connection.query(
+      `update events set renewed_at = $2
+       where id = $1 and ${heldBy("$3")}`,
+      [id, this.now(), claimedBy],
+    );
+
+    return rowCount === 1;
+  }
+
+  async ack(id: string, claimedBy?: string): Promise<void> {
+    await this.deps.connection.query(
+      `update events set acked_at = $2
+       where id = $1 and ${mayBeChangedBy("$3")}`,
+      [id, this.now(), claimedBy ?? null],
+    );
   }
 
   /** Requeues with exponential backoff, unclaimed, unless the max attempts are already spent. */
-  async fail(id: string, error: string): Promise<void> {
+  async fail(id: string, error: string, claimedBy?: string): Promise<void> {
     const attempts = await this.attemptsOf(id);
 
     const next = nextAttempt(attempts, this.now());
 
-    if (next.kind === "dead") return this.deadLetter(id, error);
+    if (next.kind === "dead") return this.deadLetter(id, error, claimedBy);
 
     await this.deps.connection.query(
-      `update events set attempts = attempts + 1, last_error = $2, not_before = $3, claimed_at = null where id = $1`,
-      [id, error, next.availableAt],
+      `update events set attempts = attempts + 1, last_error = $2, not_before = $3, claimed_at = null
+       where id = $1 and ${mayBeChangedBy("$4")}`,
+      [id, error, next.availableAt, claimedBy ?? null],
     );
   }
 
   /** No retry: an unknown event name, for instance, would never succeed. */
-  async deadLetter(id: string, error: string): Promise<void> {
+  async deadLetter(id: string, error: string, claimedBy?: string): Promise<void> {
     await this.deps.connection.query(
-      `update events set attempts = attempts + 1, last_error = $2, dead_at = $3, claimed_at = null where id = $1`,
-      [id, error, this.now()],
+      `update events set attempts = attempts + 1, last_error = $2, dead_at = $3, claimed_at = null
+       where id = $1 and ${mayBeChangedBy("$4")}`,
+      [id, error, this.now(), claimedBy ?? null],
     );
   }
 
@@ -187,24 +228,25 @@ export class EventStore implements EventQueue {
     return (rows[0]?.attempts as number | undefined) ?? 0;
   }
 
-  /** Drops every unclaimed-or-not-yet-run event for a cancelled run; a claimed one is left for its worker to fail or ack. */
+  /** Drops a stopped run's unclaimed events, except those in KEPT_ON_STOP; a claimed one is left for its worker to fail or ack. */
   async dropQueued(runId: string): Promise<void> {
     await this.deps.connection.query(
       `update events set dropped_at = $2
-       where run_id = $1 and acked_at is null and dead_at is null and dropped_at is null and claimed_at is null`,
-      [runId, this.now()],
+       where run_id = $1 and ${UNSETTLED} and claimed_at is null
+         and name <> all($3::text[]) and not starts_with(name, $4)`,
+      [runId, this.now(), KEPT_ON_STOP.names, KEPT_ON_STOP.prefix],
     );
   }
 
-  /** Every station_run.dispatch no worker has ever claimed, aged past UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
+  /** Every unsettled station_run.dispatch no worker has ever claimed (claimed_by is never cleared), claimable for more than UNCLAIMED_DISPATCH_MINUTES: a sweep's cue that no worker offers its tags. */
   async unclaimedDispatches(now: Date): Promise<FloorEvent[]> {
     const before = new Date(now.getTime() - UNCLAIMED_DISPATCH_MS);
 
     const { rows } = await this.deps.connection.query(
       `select * from events
        where name = 'station_run.dispatch'
-         and claimed_at is null and acked_at is null and dead_at is null and dropped_at is null
-         and created_at < $1`,
+         and claimed_by is null and ${UNSETTLED}
+         and greatest(created_at, not_before) < $1`,
       [before],
     );
 
@@ -215,16 +257,22 @@ export class EventStore implements EventQueue {
   async dropByName(name: string): Promise<void> {
     await this.deps.connection.query(
       `update events set dropped_at = $2, dedupe_key = null
-       where name = $1 and acked_at is null and dead_at is null and dropped_at is null and claimed_at is null`,
+       where name = $1 and ${UNSETTLED} and claimed_at is null`,
       [name, this.now()],
     );
+  }
+
+  async unsettledByName(name: string): Promise<FloorEvent[]> {
+    const { rows } = await this.deps.connection.query(`select * from events where name = $1 and ${UNSETTLED}`, [name]);
+
+    return rows.map(toEvent);
   }
 
   /** The one unresolved event of this name due furthest out: a schedule's own cadence event, distinct from an extra triggered one due now. */
   async pendingByName(name: string): Promise<FloorEvent | null> {
     const { rows } = await this.deps.connection.query(
       `select * from events
-       where name = $1 and acked_at is null and dead_at is null and dropped_at is null
+       where name = $1 and ${UNSETTLED}
        order by not_before desc, id desc
        limit 1`,
       [name],
@@ -233,16 +281,16 @@ export class EventStore implements EventQueue {
     return rows[0] ? toEvent(rows[0]) : null;
   }
 
-  /** The tags of this visit's dispatch, when a worker claimed it: only then may something of the visit exist outside the floor. Null when nobody did. */
+  /** The tags for this visit's abort, when a worker ever claimed its dispatch: only then may something of the visit exist outside the floor. Null when nobody did. A failed dispatch loses claimed_at, so claimed_by tells. */
   async claimedDispatchTags(visit: Pick<Visit, "id" | "runId">): Promise<string[] | null> {
     const { rows } = await this.deps.connection.query(
-      `select tags from events
-       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and (claimed_at is not null or acked_at is not null)
+      `select tags, claimed_by from events
+       where name = 'station_run.dispatch' and run_id = $2 and payload->>'visitId' = $1 and claimed_by is not null
        limit 1`,
       [visit.id, visit.runId],
     );
 
-    return rows[0] ? (rows[0].tags as string[]) : null;
+    return rows[0] ? abortTags(rows[0].tags as string[], rows[0].claimed_by as string) : null;
   }
 
   /** Pending agent dispatches only: one a worker has claimed is being worked on, and a service station's has nothing to do with a model provider. Never pulls a later `not_before` earlier. */
@@ -250,7 +298,7 @@ export class EventStore implements EventQueue {
     await this.deps.connection.query(
       `update events set not_before = greatest(not_before, $1)
        where name = 'station_run.dispatch' and tags @> array['kind:agent']
-         and claimed_at is null and acked_at is null and dead_at is null and dropped_at is null`,
+         and claimed_at is null and ${UNSETTLED}`,
       [heldUntil],
     );
   }
@@ -258,7 +306,7 @@ export class EventStore implements EventQueue {
   /** For GET /metrics: due, unclaimed-or-not work, the same condition as the `events_claimable` index (not_before is a scheduling detail, not queue depth). */
   async claimableCount(): Promise<number> {
     const { rows } = await this.deps.connection.query<{ count: string }>(
-      `select count(*) as count from events where acked_at is null and dead_at is null and dropped_at is null`,
+      `select count(*) as count from events where ${UNSETTLED}`,
     );
 
     return Number(rows[0]!.count);
@@ -325,46 +373,5 @@ export interface EventsFeedPage {
   nextCursor: string | null;
 }
 
-// snake_case here mirrors Postgres's own column names verbatim, a third-party shape (the plugin's own naming-convention exemption case) rather than ours to rename.
-/* eslint-disable @typescript-eslint/naming-convention */
-interface EventRow {
-  id: number | string;
-  name: string;
-  payload: unknown;
-  dedupe_key: string | null;
-  tags: string[] | null;
-  run_id: string | null;
-  not_before: Date;
-  created_at: Date;
-  claimed_at: Date | null;
-  claimed_by: string | null;
-  acked_at: Date | null;
-  attempts: number;
-  last_error: string | null;
-  dead_at: Date | null;
-  dropped_at: Date | null;
-}
-/* eslint-enable @typescript-eslint/naming-convention */
-
 // Written back onto the event so a reader of the queue can tell which visits it answered; the visit itself only says `event:<name>`. A list, since one event can answer several waiting nodes.
 const NOTE_ANSWERED = `update events set payload = payload || jsonb_build_object('answeredVisitIds', coalesce(payload->'answeredVisitIds', '[]'::jsonb) || jsonb_build_array($2::text)) where id = $1`;
-
-function toEvent(row: EventRow): FloorEvent {
-  return {
-    id: String(row.id),
-    name: row.name,
-    payload: row.payload,
-    dedupeKey: row.dedupe_key,
-    tags: row.tags ?? [],
-    runId: row.run_id,
-    availableAt: row.not_before,
-    createdAt: row.created_at,
-    claimedAt: row.claimed_at,
-    claimedBy: row.claimed_by,
-    ackedAt: row.acked_at,
-    attempts: row.attempts,
-    lastError: row.last_error,
-    deadAt: row.dead_at,
-    droppedAt: row.dropped_at,
-  };
-}

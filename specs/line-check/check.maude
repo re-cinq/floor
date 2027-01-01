@@ -1,6 +1,7 @@
 *** What the check of the line-check spec runs: the kernel, the shared words, runs, the fan-out parts, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -32,13 +33,7 @@ mod LINE-CHECK-CHECK is
   vars SOUP : Soup .
 
   eq checked = "line-check" .
-  *** a run makes 3 visits with no person acting, so that the cycle of markers ends soon
-  eq visitLimit = 3 .
-  *** one world for each shape the check accepts
-  eq start("marker-cycle") = lineStartLeft(Run.one, Line.markerCycle) .
-  eq start("retried-body") = lineStartLeft(Run.one, Line.retriedBody) .
-  eq start("rejoined-body") = lineStartLeft(Run.one, Line.rejoinedBody) .
-  eq start("body-first") = lineStartLeft(Run.one, Line.bodyFirst) .
+  *** one world for each shape the check accepts, and one for a line stored before the check refused it
   eq start("exit-station") = lineStartLeft(Run.one, Line.exitStation) .
   eq start("twin-edges") = lineStartLeft(Run.one, Line.twinEdges) .
   eq start("failed-maker") = lineStartLeft(Run.one, Line.failedMaker) .
@@ -46,6 +41,5 @@ mod LINE-CHECK-CHECK is
   eq start("wants-error") = lineStartLeft(Run.one, Line.wantsError) .
   eq start("wants-failures") = lineStartLeft(Run.one, Line.wantsFailures) .
   eq start("wants-item") = lineStartLeft(Run.one, Line.wantsItem) .
-  eq start("shared-start") = lineStartLeft(Run.one, Line.sharedStart) .
   eq said(SOUP) = floorRunsSaid(SOUP) ;; lineCheckNeedsSaid ;; lineCheckAcceptsSaid .
 endm

@@ -1,14 +1,14 @@
-// The clusters a floor drives, and what each holds of every agent definition. An agent definition is pushed, not fetched per visit: a new latest version queues one claimable event per cluster, and a cluster reports back what its kube really holds, so a version edited by hand in kube becomes the floor's own newest.
+// The clusters a floor drives, and what each holds of every agent definition. An agent definition is pushed, not fetched per visit: a new latest version queues one claimable event per cluster, and a cluster reports back what its kube really holds, so a valid version edited by hand in kube becomes the floor's own newest.
 
 import type { Pool, PoolClient } from "pg";
 import { definitionHash } from "@re-cinq/floor-assembly-lines";
 import type { ModelCatalogStatus, SubsystemVersions } from "@re-cinq/floor-contracts";
 import { isLive, liveSince, presenceState, type AgentPresence, type ClusterHolding } from "./agent-presence.js";
 import { DefinitionsStore, type DefinitionRow, type PutResult } from "./definitions.js";
-import { EventStore, type EnqueueInput, type FloorEvent } from "./events.js";
+import { EventStore, UNSETTLED, type EnqueueInput, type FloorEvent } from "./events.js";
 import { modelAvailability } from "./model-availability.js";
-import type { OpenContext } from "./open-visit.js";
 import { withTransaction } from "./rows.js";
+import { catalogsTaking } from "./unrunnable-model.js";
 
 export const AGENT_DEFINITION_CHANGED = "agent_definition.changed";
 
@@ -30,11 +30,20 @@ export interface RecordedHolding {
   adopted: boolean;
 }
 
+interface HoldingWrite extends DefinitionHolding {
+  body: unknown;
+}
+
 /** What a cluster agent says it runs when it registers; an older agent sends neither. */
 export interface ClusterBuild {
   build?: string;
   subsystem?: SubsystemVersions | null;
   models?: ModelCatalogStatus | null;
+}
+
+export interface ClusterRegistration extends ClusterBuild {
+  /** True for a registration by the cluster's own token, which widens nothing; any other adds its tags to those the token may register. */
+  byOwnToken?: boolean;
 }
 
 export interface ClusterVersionsRow {
@@ -66,7 +75,9 @@ export interface ClusterListRow {
 /** The cluster a token's hash names. */
 export interface ClusterIdentity {
   id: string;
+  /** The tags it registered last, which bound what it may claim. */
   tags: string[];
+  registrableTags: string[];
 }
 
 export interface ClusterStoreDeps {
@@ -76,7 +87,7 @@ export interface ClusterStoreDeps {
 
 /** What the floor asks of its clusters, whatever keeps them. */
 export interface ClusterRegistry {
-  register(id: string, tags: string[], running?: ClusterBuild): Promise<void>;
+  register(id: string, tags: string[], running?: ClusterRegistration): Promise<void>;
   /** Creates a cluster before it is ever seen, known by the SHA-256 of its token; false when the id exists. */
   create(id: string, tags: string[], tokenHash: string): Promise<boolean>;
   /** The cluster either of whose tokens has this hash; a match on the current token retires the previous one. */
@@ -87,6 +98,8 @@ export interface ClusterRegistry {
   remove(id: string): Promise<boolean>;
   putAgentDefinition(id: string, body: unknown, createdBy?: string): Promise<PutResult>;
   recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding>;
+  /** Records what a cluster holds when its body is no agent definition: never a version, nothing queued. */
+  recordRefusedHolding(clusterId: string, definitionId: string, body: unknown): Promise<void>;
   holdings(definitionId: string): Promise<ClusterHoldingRow[]>;
   liveVersions(): Promise<ClusterVersionsRow[]>;
   /** Every cluster the floor knows, offline ones included, ordered by id. */
@@ -172,7 +185,7 @@ export class ClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     const { rowCount } = await this.deps.pool.query(
-      `insert into clusters (id, tags, registered_at, last_seen_at, token_hash) values ($1, $2::text[], $3, null, $4) on conflict (id) do nothing`,
+      `insert into clusters (id, tags, registrable_tags, registered_at, last_seen_at, token_hash) values ($1, $2::text[], $2::text[], $3, null, $4) on conflict (id) do nothing`,
       [id, tags, this.now(), tokenHash],
     );
 
@@ -181,9 +194,9 @@ export class ClusterStore implements ClusterRegistry {
 
   async byTokenHash(tokenHash: string): Promise<ClusterIdentity | null> {
     await this.deps.pool.query(`update clusters set previous_token_hash = null where token_hash = $1 and previous_token_hash is not null`, [tokenHash]);
-    const { rows } = await this.deps.pool.query(`select id, tags from clusters where token_hash = $1 or previous_token_hash = $1`, [tokenHash]);
+    const { rows } = await this.deps.pool.query(`select id, tags, coalesce(registrable_tags, tags) as registrable_tags from clusters where token_hash = $1 or previous_token_hash = $1`, [tokenHash]);
 
-    return rows[0] ? { id: rows[0].id, tags: rows[0].tags } : null;
+    return rows[0] ? { id: rows[0].id, tags: rows[0].tags, registrableTags: rows[0].registrable_tags } : null;
   }
 
   async rotateToken(id: string, tokenHash: string, options: { revokePrevious?: boolean } = {}): Promise<boolean> {
@@ -201,7 +214,7 @@ export class ClusterStore implements ClusterRegistry {
     return withTransaction(this.deps.pool, async (client) => {
       await client.query(
         `update events set dropped_at = $3, dedupe_key = null
-         where name = $1 and tags = array[$2]::text[] and acked_at is null and dead_at is null and dropped_at is null`,
+         where name = $1 and tags = array[$2]::text[] and ${UNSETTLED}`,
         [AGENT_DEFINITION_CHANGED, clusterTag(id), this.now()],
       );
       const { rowCount } = await client.query(`delete from clusters where id = $1`, [id]);
@@ -211,12 +224,13 @@ export class ClusterStore implements ClusterRegistry {
   }
 
   /** Registers or refreshes a cluster, and queues every agent definition whose latest version it does not hold, unless one is already on its way. */
-  async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
+  async register(id: string, tags: string[], running: ClusterRegistration = {}): Promise<void> {
     await withTransaction(this.deps.pool, async (client) => {
       await client.query(
-        `insert into clusters (id, tags, registered_at, last_seen_at, build, subsystem, models) values ($1, $2::text[], $3, $3, $4, $5::jsonb, $6::jsonb)
-         on conflict (id) do update set tags = excluded.tags, last_seen_at = excluded.last_seen_at, build = excluded.build, subsystem = excluded.subsystem, models = excluded.models`,
-        [id, tags, this.now(), running.build ?? null, running.subsystem ? JSON.stringify(running.subsystem) : null, running.models ? JSON.stringify(running.models) : null],
+        `insert into clusters (id, tags, registrable_tags, registered_at, last_seen_at, build, subsystem, models) values ($1, $2::text[], $2::text[], $3, $3, $4, $5::jsonb, $6::jsonb)
+         on conflict (id) do update set tags = excluded.tags,
+         registrable_tags = coalesce(clusters.registrable_tags, clusters.tags) || array(select unnest($7::text[]) except select unnest(coalesce(clusters.registrable_tags, clusters.tags))), last_seen_at = excluded.last_seen_at, build = excluded.build, subsystem = excluded.subsystem, models = excluded.models`,
+        [id, tags, this.now(), running.build ?? null, running.subsystem ? JSON.stringify(running.subsystem) : null, running.models ? JSON.stringify(running.models) : null, running.byOwnToken ? [] : tags],
       );
       await this.queueMissing(client, id);
     });
@@ -227,22 +241,26 @@ export class ClusterStore implements ClusterRegistry {
     return withTransaction(this.deps.pool, (client) => this.putAndFanOut(client, id, body, createdBy));
   }
 
-  /** What a cluster read back out of its kube. A body the floor never stored for this id is adopted as the newest version; an older stored one is only a cluster behind. */
+  /** What a cluster read back out of its kube. A body the floor never stored for this id is adopted as the newest version, unless the cluster only repeats what it last reported; an older stored one is only a cluster behind. */
   async recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding> {
     return withTransaction(this.deps.pool, async (client) => {
       const hash = definitionHash(body);
       const known = await new DefinitionsStore({ connection: client }).byHash("agent_definition", definitionId, hash);
 
-      if (!known) await this.putAndFanOut(client, definitionId, body, clusterTag(clusterId));
-      await client.query(
-        `insert into cluster_agent_definitions (cluster_id, definition_id, hash, body, applied_at)
-         values ($1, $2, $3, $4::jsonb, $5)
-         on conflict (cluster_id, definition_id) do update set hash = excluded.hash, body = excluded.body, applied_at = excluded.applied_at`,
-        [clusterId, definitionId, hash, JSON.stringify(body), this.now()],
-      );
+      // A recorded hash can be unknown here: its row was written under an older hash rule.
+      const repeated = known ? undefined : await this.recordedHash(client, clusterId, definitionId, body);
+      const adopted = !known && !repeated;
+      const held = repeated ?? hash;
 
-      return { hash, adopted: !known };
+      if (adopted) await this.putAndFanOut(client, definitionId, body, clusterTag(clusterId));
+      await this.writeHolding(client, { clusterId, definitionId, hash: held, body });
+
+      return { hash: held, adopted };
     });
+  }
+
+  async recordRefusedHolding(clusterId: string, definitionId: string, body: unknown): Promise<void> {
+    await this.writeHolding(this.deps.pool, { clusterId, definitionId, hash: definitionHash(body), body });
   }
 
   async holdings(definitionId: string): Promise<ClusterHoldingRow[]> {
@@ -315,6 +333,21 @@ export class ClusterStore implements ClusterRegistry {
     });
   }
 
+  private async writeHolding(connection: Pool | PoolClient, { clusterId, definitionId, hash, body }: HoldingWrite): Promise<void> {
+    await connection.query(
+      `insert into cluster_agent_definitions (cluster_id, definition_id, hash, body, applied_at)
+       values ($1, $2, $3, $4::jsonb, $5)
+       on conflict (cluster_id, definition_id) do update set hash = excluded.hash, body = excluded.body, applied_at = excluded.applied_at`,
+      [clusterId, definitionId, hash, JSON.stringify(body), this.now()],
+    );
+  }
+
+  private async recordedHash(client: PoolClient, clusterId: string, definitionId: string, body: unknown): Promise<string | undefined> {
+    const { rows } = await client.query<{ hash: string }>(`select hash from cluster_agent_definitions where cluster_id = $1 and definition_id = $2 and body = $3::jsonb`, [clusterId, definitionId, JSON.stringify(body)]);
+
+    return rows[0]?.hash;
+  }
+
   private async putAndFanOut(client: PoolClient, id: string, body: unknown, createdBy?: string): Promise<PutResult> {
     const put = await new DefinitionsStore({ connection: client }).put("agent_definition", id, body, createdBy);
 
@@ -341,7 +374,7 @@ export class ClusterStore implements ClusterRegistry {
          and not exists (
            select 1 from events
            where name = $2 and tags = array[$3]::text[] and payload->>'id' = latest.id
-             and acked_at is null and dead_at is null and dropped_at is null
+             and ${UNSETTLED}
          )
        order by latest.id`,
       [clusterId, AGENT_DEFINITION_CHANGED, clusterTag(clusterId)],
@@ -352,29 +385,4 @@ export class ClusterStore implements ClusterRegistry {
       await events.enqueue(changedEvent(row.id, row.hash, clusterId));
     }
   }
-}
-
-/** The refusal for an agent naming a model no live cluster's catalog lists, or null when some cluster can run it or none can say. */
-export async function unrunnableModelError(client: PoolClient, context: OpenContext, now: Date): Promise<string | null> {
-  if (!context.agentSettings?.model) return null;
-  const { rows } = await client.query<{ models: ModelCatalogStatus | null }>(`select models from clusters where last_seen_at >= $1 and tags @> $2::text[]`, [liveSince(now), context.dispatchTags]);
-
-  return unrunnableModelRefusal(context, rows.map((row) => row.models));
-}
-
-/** The refusal for an agent whose model and fallback none of the catalogs of the live clusters that could take its visits lists, or null. */
-export function unrunnableModelRefusal(context: OpenContext, catalogs: (ModelCatalogStatus | null)[]): string | null {
-  const { model, modelFallback } = context.agentSettings ?? {};
-
-  if (!model) return null;
-  const candidates = modelFallback ? [model, modelFallback] : [model];
-  if (candidates.some((candidate) => modelAvailability(candidate, catalogs) !== false)) return null;
-  const refreshedAt = catalogs.map((catalog) => catalog?.refreshedAt ?? "").sort().at(-1);
-
-  return `agent ${context.agentId} names model ${candidates.join(" and fallback ")}, which no cluster can run (catalog refreshed ${refreshedAt})`;
-}
-
-// The catalogs of the clusters whose tags include every wanted one: the clusters that could claim an agent's visits, as dispatch tags them.
-export function catalogsTaking(clusters: { tags: string[]; models: ModelCatalogStatus | null }[], wanted: string[]): (ModelCatalogStatus | null)[] {
-  return clusters.filter((cluster) => wanted.every((tag) => cluster.tags.includes(tag))).map((cluster) => cluster.models);
 }

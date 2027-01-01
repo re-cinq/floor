@@ -22,6 +22,8 @@ mod RUNS-STARTING is
   vars RUN OTHER : Run .
   vars KEY : SubjectKey .
   vars STATE : RunState .
+  vars ROUND : Nat .
+  vars STANDING : VisitState .
   vars SOUP : Soup .
 
   eq kindOf(Station.done) = StationKind.marker .
@@ -47,20 +49,21 @@ mod RUNS-STARTING is
   eq holds("runs:S3", SOUP) = true [owise] .
 
   *** @stmt S4 @68368fc1 a start of a line whose entry is its exit opens no visit, and the run settles as success
-  *** the store opens a visit at the entry all the same, and no edge leaves the exit for what it reports
   rl [start-begins-run-of-one-node-line] : { oneNodeStart(RUN) idleRun(RUN) SOUP } =>
-    { visitOpens(RUN, entryOf(Line.single), run(RUN, Line.single, RunState.open) SOUP) } .
-  eq holds("runs:S4", run(RUN, Line.single, STATE) SOUP) = STATE == settled(Outcome.success) .
+    { runSettles(RUN, Outcome.success, run(RUN, Line.single, RunState.open) SOUP) } .
+  eq holds("runs:S4", run(RUN, Line.single, STATE) SOUP) = STATE == settled(Outcome.success) and
+    not atTheExit(RUN, SOUP) .
   eq holds("runs:S4", SOUP) = true [owise] .
+  op atTheExit : Run Soup -> Bool .
+  eq atTheExit(RUN, visit(stationRun(RUN, Station.done, ROUND), STANDING) SOUP) = true .
+  eq atTheExit(RUN, SOUP) = false [owise] .
 
   *** @stmt S5 @5b60cba3 a subject does not name the line, so a start joins the open run of another line on it
   eq scenario("runs:S5") = openOnIn(SubjectKey.one, FloorRepo.none,
-    run(Run.one, Line.review, RunState.open) runAbout(Run.one, SubjectKey.one)) .
+    run(Run.one, Line.reviewed, RunState.open) runAbout(Run.one, SubjectKey.one)) .
 
   *** @stmt S6 @9cad6f0a a git subject is one subject however the case of its repository is spelled
-  *** the store builds the subject from the item as it was given, before it folds the case
-  crl [respelled-start-begins-second-run] : { respelledStart(KEY) idleRun(RUN) SOUP } =>
-    { visitOpens(RUN, entryOf(Line.sample), run(RUN, Line.sample, RunState.open) runAbout(RUN, respelled(KEY)) SOUP) }
+  crl [respelled-start-joins-open-run] : { respelledStart(KEY) SOUP } => { SOUP }
     if openOnIn(KEY, FloorRepo.none, SOUP) .
   ceq holds("runs:S6", runAbout(RUN, KEY) runAbout(OTHER, respelled(KEY)) SOUP) = false
     if working(RUN, SOUP) /\ working(OTHER, SOUP) /\ repoOfRun(RUN, SOUP) == repoOfRun(OTHER, SOUP) .
@@ -73,8 +76,8 @@ mod RUNS-STARTING is
   eq say(oneNodeStart(RUN)) = "" .
   eq say(respelledStart(KEY)) = "" .
   eq act('start-begins-run-of-one-node-line) = "A start begins a run of the line of one node." .
-  eq act('respelled-start-begins-second-run) =
-    "A start names the subject of an open run with its repository spelled in another case, and begins a run." .
+  eq act('respelled-start-joins-open-run) =
+    "A start names the subject of an open run with its repository spelled in another case, and gets that run." .
   eq claim("runs:S4") = "a run of a line whose entry is its exit settles as success." .
   eq claim("runs:S6") = "one git subject spelled in two cases is held by one open run." .
   eq say(idleRun(RUN)) = "" .

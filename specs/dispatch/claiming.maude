@@ -9,11 +9,15 @@ mod DISPATCH-CLAIMING is
   op staleClaim : Visit -> Fact [ctor] .
   op failedLaunches : Visit Nat -> Fact [ctor] .
   op stoppedWorker : DispatchWorker -> Fact [ctor] .
+  *** a worker of an older SDK, which names no worker on its calls and renews no claim
+  op olderSdk : DispatchWorker -> Fact [ctor] .
+  *** bookkeeping: a worker whose renewals stopped reaching the floor
+  op renewalLost : DispatchWorker -> Fact [ctor] .
 
   vars VISIT : Visit .
   vars COUNT : Nat .
   vars HELD : DispatchStanding .
-  vars WORKER ANOTHER : DispatchWorker .
+  vars WORKER ANOTHER HOLDER : DispatchWorker .
   vars SOUP : Soup .
 
   op dispatchIsHeld : Visit Soup -> Bool .
@@ -21,6 +25,15 @@ mod DISPATCH-CLAIMING is
   eq dispatchIsHeld(VISIT, SOUP) = false [owise] .
   *** a claim that ended is no longer a stale one
   ceq { staleClaim(VISIT) SOUP } = { SOUP } if not dispatchIsHeld(VISIT, SOUP) .
+
+  *** the worker renews the claims it holds until it has settled them: a service on the current SDK does, and a cluster
+  *** agent, the local agents and a service on an older SDK do not
+  op renewsClaim : DispatchWorker Soup -> Bool .
+  eq renewsClaim(WORKER, SOUP) = servesStation(WORKER) and not has(olderSdk(WORKER), SOUP) .
+  *** the work of that worker on the visit is over, because the worker settled the dispatch; a later part of the spec
+  *** says what work that is
+  op workEnds : Visit DispatchWorker Soup -> Soup .
+  eq workEnds(VISIT, WORKER, SOUP) = SOUP [owise] .
 
   *** the floor holds the dispatch back from every claim, which a later part of the spec says when
   op claimHeldBack : Visit Soup -> Bool .
@@ -54,14 +67,19 @@ mod DISPATCH-CLAIMING is
   eq holds("dispatch:C2", dispatchClaim(VISIT, WORKER) dispatchClaim(VISIT, ANOTHER) SOUP) = false .
   eq holds("dispatch:C2", SOUP) = true [owise] .
 
-  *** @stmt C3 @617389ba a dispatch whose worker died is claimed again once its claim is more than five minutes old
+  *** @stmt C3 @3d9a0051 a dispatch whose worker died is claimed again five minutes after its last renewal or its claim
+  *** the claim of a worker that renews it grows stale only once its renewals stop reaching the floor, because it
+  *** died, because the floor cannot be reached or because it stopped at the deadline of the visit
   crl [dispatch-claim-grows-stale] : { dispatchClaim(VISIT, WORKER) SOUP } =>
     { dispatchClaim(VISIT, WORKER) staleClaim(VISIT) SOUP }
-    if not has(staleClaim(VISIT), SOUP) .
+    if not has(staleClaim(VISIT), SOUP) /\ not renewsClaim(WORKER, SOUP) .
+  crl [dispatch-renewals-are-lost] : { dispatchClaim(VISIT, WORKER) SOUP } =>
+    { dispatchClaim(VISIT, WORKER) staleClaim(VISIT) renewalLost(WORKER) SOUP }
+    if renewsClaim(WORKER, SOUP) /\ not has(staleClaim(VISIT), SOUP) /\ not has(renewalLost(WORKER), SOUP) .
   crl [dispatch-stale-claim-is-taken] :
-    { staleClaim(VISIT) dispatchClaim(VISIT, WORKER) dispatchWorker(ANOTHER) SOUP } =>
-    { dispatchClaim(VISIT, ANOTHER) dispatchWorker(ANOTHER) SOUP }
-    if ANOTHER =/= WORKER /\ offersTagsOf(ANOTHER, stationOf(VISIT)) .
+    { staleClaim(VISIT) dispatchClaim(VISIT, HOLDER) dispatchWorker(WORKER) SOUP } =>
+    { dispatchClaim(VISIT, WORKER) dispatchWorker(WORKER) SOUP }
+    if offersTagsOf(WORKER, stationOf(VISIT)) .
 
   *** @stmt C4 @a5ccc4cb an acked dispatch is never returned by a claim again
   eq holds("dispatch:C4", visitDispatch(VISIT, DispatchStanding.acked) dispatchClaim(VISIT, WORKER) SOUP) = false .
@@ -70,13 +88,13 @@ mod DISPATCH-CLAIMING is
   *** @stmt C5 @448b652d a fail puts the dispatch back on the queue, or dead-letters it when the failure is permanent
   rl [dispatch-fails-for-good] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.dead) SOUP } .
+    { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.dead) SOUP) } .
   op dispatchSaid : Soup -> Sayings .
   eq dispatchSaid(SOUP) =
     answers("dispatch:C1", "POST /events/claim", "returns", "the dispatches whose tags the caller offers") ;;
     answers("dispatch:C5", "POST /events/{id}/fail", "on a permanent failure", "dead-letters the dispatch") ;;
     answers("dispatch:C5", "POST /events/{id}/fail", "on any other failure", "requeues the dispatch with a backoff") ;;
-    dispatchRoutesSaid .
+    dispatchRoutesSaid ;; dispatchRenewSaid .
 
   *** @stmt C9 @5acd3557 a claim requires tags and a whole limit above zero, and answers 204 when it claims nothing
   *** @stmt C10 @9e290608 a cluster token's claim offers only its cluster's tags, and another tag is left out unrefused
@@ -109,10 +127,25 @@ mod DISPATCH-CLAIMING is
     answersTo("dispatch:C13", callerNamed(Caller.cluster), "POST /events/{id}/fail",
       "status for an event its cluster was not the last to claim", "403") .
 
+  *** @stmt C14 @329adc7d renew answers 204 to the holder, and 409 with nothing changed to any other worker
+  *** @stmt C15 @8a54d7e2 renew requires x-worker-id, and renew, claim, ack and fail answer 400 to an empty one
+  *** @stmt C16 @45924252 renew is for a service token alone
+  op dispatchRenewSaid : -> Sayings .
+  eq dispatchRenewSaid =
+    answers("dispatch:C14", "POST /events/{id}/renew", "status for the worker that holds the claim", "204") ;;
+    answers("dispatch:C14", "POST /events/{id}/renew", "status for a worker that does not hold the claim", "409") ;;
+    answers("dispatch:C15", "POST /events/{id}/renew", "status without x-worker-id", "400") ;;
+    answers("dispatch:C15", "POST /events/{id}/renew", "status with an empty x-worker-id", "400") ;;
+    answers("dispatch:C15", "POST /events/claim", "status with an empty x-worker-id", "400") ;;
+    answers("dispatch:C15", "POST /events/{id}/ack", "status with an empty x-worker-id", "400") ;;
+    answers("dispatch:C15", "POST /events/{id}/fail", "status with an empty x-worker-id", "400") ;;
+    answersTo("dispatch:C16", callerNamed(Caller.cluster), "POST /events/{id}/renew", "access",
+      accessNamed(Access.forbidden)) .
+
   *** @stmt C6 @bf71500c a failed launch is failed back and counted, and after 8 attempts the dispatch is dead
   crl [dispatch-launch-fails-back] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { failedBack(VISIT, SOUP) }
+    { workEnds(VISIT, WORKER, failedBack(VISIT, SOUP)) }
     if briefAnswered(VISIT, SOUP) .
   ceq holds("dispatch:C6", visitDispatch(VISIT, queuedAfter(COUNT)) SOUP) = false if COUNT >= launchAttemptLimit .
   eq holds("dispatch:C6", visitDispatch(VISIT, DispatchStanding.dead) dispatchClaim(VISIT, WORKER) SOUP) = false .
@@ -121,8 +154,8 @@ mod DISPATCH-CLAIMING is
   *** @stmt C7 @24719f20 a worker refused the brief of a visit that is done, ended or unknown launches nothing and acks
   crl [dispatch-acked-for-ended-visit] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.acked) SOUP }
-    if not briefAnswered(VISIT, SOUP) .
+    { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.acked) SOUP) }
+    if not briefAnswered(VISIT, SOUP) /\ not briefWithheld(VISIT, SOUP) .
 
   *** @stmt C8 @f2f65ec2 a cluster agent in Kubernetes told to stop finishes what it holds and claims nothing more
   crl [dispatch-cluster-agent-stops] : { dispatchWorker(WORKER) SOUP } => { stoppedWorker(WORKER) SOUP }
@@ -133,9 +166,15 @@ mod DISPATCH-CLAIMING is
   eq say(failedLaunches(VISIT, COUNT)) =
     string(COUNT, 10) + " launches of " + visitCalled(VISIT) + " have failed." .
   eq say(stoppedWorker(WORKER)) = "Told to stop: " + workerCalled(WORKER) + "." .
+  eq say(olderSdk(WORKER)) =
+    "An older SDK, which names no worker and renews no claim, runs " + workerCalled(WORKER) + "." .
+  eq say(renewalLost(WORKER)) = "The renewals no longer reach the floor from " + workerCalled(WORKER) + "." .
   eq act('dispatch-worker-claims) = "A worker that offers the dispatch's tags claims it." .
-  eq act('dispatch-claim-grows-stale) = "Five minutes pass, and the worker has neither acked nor failed the dispatch." .
-  eq act('dispatch-stale-claim-is-taken) = "Another worker that offers the tags claims the stale dispatch." .
+  eq act('dispatch-claim-grows-stale) =
+    "Five minutes pass, and the worker has neither acked, failed nor renewed the dispatch." .
+  eq act('dispatch-renewals-are-lost) =
+    "The worker dies or cannot reach the floor, its claim is renewed no more, and five minutes pass." .
+  eq act('dispatch-stale-claim-is-taken) = "A worker that offers the tags claims the stale dispatch." .
   eq act('dispatch-fails-for-good) = "The worker fails the dispatch as permanent, and it is dead-lettered." .
   eq act('dispatch-launch-fails-back) = "The launch fails, and the worker fails the dispatch back to the queue." .
   eq act('dispatch-acked-for-ended-visit) = "The worker is refused the brief, launches nothing and acks the dispatch." .

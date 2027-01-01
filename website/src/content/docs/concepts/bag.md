@@ -102,4 +102,4 @@ curl -H "authorization: Bearer $FLOOR_SERVICE_TOKEN" http://localhost:8180/assem
 
 ## What floor checks
 
-Floor refuses a line in which a required need can be empty. The rules are in [Rules of the bag](/floor/specs/pipeline-file/#5-rules-of-the-bag).
+Floor refuses a line in which nothing would fill a required need. The rules are in [Rules of the bag](/floor/specs/pipeline-file/#5-rules-of-the-bag).

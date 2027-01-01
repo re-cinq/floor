@@ -1,0 +1,14 @@
+*** The starts near the ceiling of 200 visits. The replay tries no forbidden call from them: walk.maude tries the same
+*** calls, and here each would stand behind some 200 visits.
+load small-world.maude
+
+mod FAN-OUT-CEILING-REPLAY is
+  including FAN-OUT-SMALL-WORLD .
+
+  *** runs whose first node was tried again and again, so that the source's visit is their 198th and their 199th
+  *** with no person acting; the store holds the visits before it, which the reader leaves out
+  eq start("two short of the ceiling") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 198)
+    visit(stationRun(Run.two, Station.fanSource, 197), VisitState.open) .
+  eq start("one short of the ceiling") = run(Run.two, Line.fanned, RunState.open) unattendedVisits(Run.two, 199)
+    visit(stationRun(Run.two, Station.fanSource, 198), VisitState.open) .
+endm

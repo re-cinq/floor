@@ -8,7 +8,7 @@ import { CostsStore, type CostLedger } from "./costs.js";
 import { DefinitionsStore, type DefinitionCatalog } from "./definitions.js";
 import { DispatchBriefs, type BriefSource } from "./dispatch-brief.js";
 import { EventStore, type EventQueue } from "./events.js";
-import { createMemoryStores } from "./memory-stores.js";
+import { createMemoryStores, type MemoryStores } from "./memory-stores.js";
 import { PgJournalFeed, type JournalFeed } from "./journal-feed.js";
 import { MemoryJournalFeed } from "./memory-journal-feed.js";
 import { OutsideEvents } from "./outside-events.js";
@@ -52,6 +52,8 @@ export interface StoreHarness extends Partial<OptionalStores> {
   reset: () => Promise<void>;
   close: () => Promise<void>;
   events: (now?: () => Date) => EventQueue;
+  /** Leaves on the visit's row only what a floor wrote before it recorded the items of the needs: the texts. */
+  keepOnlyNeedTexts: (visitId: string) => Promise<void>;
 }
 
 export type StoreHarnessWith<Needs extends StoreName> = StoreHarness & Required<Pick<OptionalStores, Needs>>;
@@ -71,6 +73,7 @@ function createPostgresHarness(): StoreHarness {
     reset: async () => void (await notifiers.closeAll().then(() => pool.query(`truncate ${EVERY_TABLE} restart identity cascade`))),
     close: () => notifiers.closeAll().then(() => pool.end()),
     events,
+    keepOnlyNeedTexts: (visitId) => keepOnlyNeedTextsInRow(pool, visitId),
     runs,
     definitions,
     blobs: () => new BlobsStore({ connection: pool }),
@@ -86,6 +89,16 @@ function createPostgresHarness(): StoreHarness {
     repositorySecrets: (now = () => FIXED_NOW) => new PgRepositorySecrets({ pool, now }),
     notifier: notifiers.open,
   };
+}
+
+async function keepOnlyNeedTextsInRow(pool: PgPool, visitId: string): Promise<void> {
+  await pool.query(
+    `update station_runs set input = jsonb_build_object(
+       'brief', jsonb_build_object('needs', input->'brief'->'needs', 'iteration', input->'brief'->'iteration'),
+       'agentSettings', input->'agentSettings', 'resumedFrom', input->'resumedFrom', 'dispatchTags', input->'dispatchTags')
+     where station_run_id = $1`,
+    [visitId],
+  );
 }
 
 /** Notifiers on the test database, each its own connection as each replica's would be, all closed together. */
@@ -118,6 +131,7 @@ function createMemoryHarness(): StoreHarness {
     },
     close: async () => {},
     events: (now) => stores.events(now),
+    keepOnlyNeedTexts: async (visitId) => keepOnlyNeedTextsInMemory(stores.state.runs, visitId),
     runs: (now) => stores.runs(now),
     definitions: () => stores.definitions(),
     blobs: () => stores.blobs(),
@@ -133,6 +147,12 @@ function createMemoryHarness(): StoreHarness {
     repositorySecrets: (now) => stores.repositorySecrets(now),
     notifier: () => stores.notifier,
   };
+}
+
+function keepOnlyNeedTextsInMemory({ visits }: MemoryStores["state"]["runs"], visitId: string): void {
+  const visit = visits.find((candidate) => candidate.id === visitId)!;
+
+  visit.brief = { needs: visit.brief.needs, iteration: visit.brief.iteration };
 }
 
 export function storeHarnessNamesFor(env: Record<string, string | undefined>): string[] {

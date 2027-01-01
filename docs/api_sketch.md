@@ -9,12 +9,12 @@ Vocabulary from lore ADR-024: Factory ⊃ Floor ⊃ AssemblyLine ⊃ Station ⊃
 - **Auth.** Services present a bearer token. Humans present a session, which carries the repos they may act on. A station presents a visit token, minted afresh each time the visit's brief is read. That token is scoped to the visit and expires at its deadline, or 60 minutes after the brief for a visit that has none. It is good for reading the visit's brief and its needs' blobs, writing its produces' blobs, its records and its report, and trading for a git credential for a repository it has a `git` need for, read or write as the need declares. A human session on the visit's repo satisfies the same check for a human visit. *Human sessions are not built yet, so a person acts through the service token.* A gateway token (see "Gateway tokens") is for a service outside the floor. The floor's routes that ask for a token answer it 401, and a live socket closes it with 4401.
 - **A route is a service's alone unless it says otherwise.** A visit token is held by an agent in a pod, so it reaches eleven routes and no more. They are its brief, its sink, its git credential, its records, its conversation, and blobs, all under `/station-runs/:id`, `/conversations/:id` and `/blobs`, `POST /events` for its own report, and `POST /assembly-lines/:id/start`, which answers only the visit of a service station. Every other route answers it 403, and a route added later is closed to it without being told to be.
 - **Errors.** RFC 9457 problem details, `application/problem+json`. A refused write returns 409 and names the resource holding it in `detail`.
-- **Pagination.** Every list takes `limit` (default 50, max 200) and an opaque `cursor`, a string to hand back unchanged. The run list is ordered newest first on `(created_at, id)` and its cursor holds both, so a page never repeats or skips a run. A cursor the floor did not return is 400. Lists marked "filter required" return 400 without one. *This is built for runs, records and the events feed. The other lists return everything.*
+- **Pagination.** Every list takes `limit` (default 50, max 200; anything but a whole number above 0 reads as the default) and an opaque `cursor`, a string to hand back unchanged. The run list is ordered newest first on `(created_at, id)` and its cursor holds both, so a page never repeats or skips a run. A cursor the floor did not return is 400. Lists marked "filter required" return 400 without one. *This is built for runs, records and the events feed. The other lists return everything.*
 - **Creates are idempotent by their natural key**, not by a header. The key is a run's subject, the content hash of a definition or a blob, and an event's `dedupe_key`. Repeating a create returns what already exists.
 - **Type safety.** Definitions, run arguments and event payloads are typed schemas. A failing POST returns 400 with every error, not the first. An assembly line is also checked for what it refers to. Entry, exit and every edge name a real node, every node but the exit and the fail node has an outgoing edge, and every node's station is a known one. An assembly line may name a `fail` node beside its `exit`, and a run arriving there settles as `failed`.
 - **Field names.** Request and response bodies are `camelCase`, such as `runId`, `dedupeKey`, `availableAt`, `startItems`.
 - **Tenancy is the database.** One floor serves one tenant. Lore gives each team its own schema, and standalone has one. No row carries a tenant column.
-- **Size bounds.** A `value` item is at most 4 KB, a brief at most 64 KB, a blob at most 64 MB, a conversation archive at most 256 MB, a record at most 64 KB. Over the bound is refused with a named error, never truncated. *The bounds on a value item and on a brief are not enforced yet, except for a value rendered from a template.*
+- **Size bounds.** A `value` item is at most 4 KB, a brief at most 64 KB, a blob at most 64 MB, a conversation archive at most 256 MB, a record at most 64 KB. Over the bound is refused with a named error, never truncated, except that the sink keeps an event whose record would be over 64 KB whole in a blob. *The bounds on a value item and on a brief are not enforced yet, except for a value rendered from a template.*
 
 ## Health and version
 
@@ -61,9 +61,9 @@ The token is a JWT in compact form, signed with Ed25519. Its header is `{ "alg":
 
 **Delivery.** The cluster agent writes each token into `agent-secrets`, the Secret that holds the visit's own token, as `Bearer <token>` under the key `visit-<visitId>-gateway-token.<server name>`, and names that key as the server's `headers_secret` in the visit's recipe. The pod sends it as the server's `Authorization` header, so the pod image needs no change. The token is in no other place: not in the `Agent`, not in a parameter. A server that asks for a token the brief does not carry fails the dispatch before anything is written, naming the server, and so do two servers whose names give one key. The keys go when the visit's abort is claimed.
 
-**Lifetime.** A token is not renewed. Its `exp` is the visit's deadline, and the floor ends a visit at its deadline. A node that runs again is a new visit, with its own id, its own brief and so its own token, which names that visit as `sub`. A dispatch delivered twice for one visit is briefed twice, and the second brief's tokens replace the first's in the Secret.
+**Lifetime.** A token is not renewed. Its `exp` is the visit's deadline, plus the agent's `timeout_minutes` when its definition names a model fallback, which moves the deadline when it starts. That added time never takes a token past 24 hours. The floor ends a visit at its deadline. A node that runs again is a new visit, with its own id, its own brief and so its own token, which names that visit as `sub`. A dispatch delivered twice for one visit is briefed twice, and the second brief's tokens replace the first's in the Secret.
 
-The floor signs nothing that would live more than 24 hours, nothing for a run that names no `host/owner/name` repository, and nothing without a key: each refuses the brief with 409, so the visit's pod never starts.
+The floor signs nothing that would live more than 24 hours, nothing for a run that names no `host/owner/name` repository, and nothing without a key: each refuses the brief with 422, so the visit's pod never starts and the visit fails with the reason.
 
 **Keys.** `FLOOR_GATEWAY_SIGNING_KEY` is an Ed25519 private key as PKCS#8 PEM. `FLOOR_GATEWAY_RETIRED_KEYS` is a JSON array of public JWKs (`kty: "OKP"`, `crv: "Ed25519"`, `x`), the keys the floor signed with before. Both are optional. A floor with neither serves an empty key set and starts, and refuses only the visit that asks for a token. The floor does not start with a signing key that is not Ed25519, or a retired entry that is not a public Ed25519 JWK or carries its private member `d`. The key set never holds a private member.
 
@@ -122,7 +122,7 @@ GET    /assembly-runs                    // filter required: line, open, repo, w
                                          // `withoutRepo=true` lists the runs that have no repo, and is refused together with `repo`;
                                          // each run with its createdAt; `cursor` is opaque, and one that is not a cursor this returned is 400
 GET    /assembly-runs/:id                // run + bag + currentNode (the open visit's node, else the last opened; null) + cost (null if nothing counted)
-POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued events that no worker has claimed, and posts
+POST   /assembly-runs/:id/cancel         // settles the run as cancelled, drops its queued dispatches and node starts that nobody has claimed, and posts
                                          // station_run.abort for each open visit. It writes no report: an open visit of an agent or a
                                          // service stays open until its deadline, when it has failed with `timeout`, and a human
                                          // visit stays open. The run stays cancelled
@@ -208,10 +208,13 @@ GET    /station-runs/:id                 // the visit + outcome + worker + deadl
                                          // what that cost, model by model; null for a visit nothing was counted for
 GET    /station-runs/:id/brief           // for the executor: the visit's `runId`, `lineId` and `nodeId`, each need with its kind, path
                                          // and access, the resolved settings, a freshly minted visit token, and `serverTokens` for the MCP servers
-                                         // that ask for a gateway token. 409 once the visit is done, or once its run has ended
+                                         // that ask for a gateway token. 409 once the visit is done, or once its run has ended.
+                                         // 422 with the reason for an open visit this floor cannot brief, such as a git need
+                                         // with write access and no git credential provider
 POST   /station-runs/:id/git-credential  // { repo: "owner/name" }, visit token -> { username, password } for a repository
                                          // the visit has a git need for, read or write as the need declares. 403 for
-                                         // any other repository, 501 on a floor with no provider, 502 when it refuses.
+                                         // any other repository, 409 once the visit is done or its run has ended,
+                                         // 501 on a floor with no provider, 502 when it refuses.
                                          // The provider is asked with `FLOOR_GIT_CREDENTIAL_TOKEN`, never the service token
 ```
 
@@ -223,7 +226,9 @@ GET    /station-runs/:id/records         // filter required: kind (log | turn | 
 POST   /station-runs/:id/sink            // one event of the ai-agent-subsystem's supervisor per request, in its
                                          // `{source, event}` envelope. Turns and cost become records; file events
                                          // become produced items; the event ending the visit is enqueued as
-                                         // `station_run.reported`, once. 409 for a visit already done.
+                                         // `station_run.reported`, once. 409 for a visit already done, 413 over
+                                         // 8 MiB. An event too long for a record is stored as a blob, which its
+                                         // record names as `storedRef`.
                                          // The cluster agent posts here too, with the visit's own token: a
                                          // failed end for a visit whose Agent finished two minutes ago and
                                          // never reported. It looks once a minute.
@@ -318,7 +323,9 @@ GET    /costs                            // service token only. filter required:
 GET    /blobs/:hash                      // 404 unless the caller's token covers this hash: a service reads any, a
                                          // visit the files it was given and the ones it has uploaded
 POST   /blobs                            // body bytes, 64 MiB at most; 201 { hash: "sha256-<hex>", size }, and the same
-                                         // answer for the same bytes again; 413 above the cap
+                                         // answer for the same bytes again; 413 above the cap.
+                                         // A visit token's upload is recorded against its visit, which reads it at
+                                         // once and keeps it from the reaper while the visit is open
 ```
 
 ## Events - the queue that drives everything
@@ -334,17 +341,22 @@ POST   /events                           // body: name, payload, optional dedupe
                                          // A `schedule.<name>.tick` is refused with 403: the schedule posts its own,
                                          // and `POST /schedules/:id/trigger` sends one now. An `internal.*` event
                                          // is refused with 403 too: only the floor posts one.
+                                         // A `dedupeKey` that begins with `schedule:`, `station_run.` or `internal.`
+                                         // is refused with 400, save `station_run.reported:<visitId>` on that visit's report.
                                          // A report is stamped with the run of the visit it names
 ```
 
-Workers pull. Opening a visit for an agent or service station enqueues `station_run.dispatch`. A report enqueues `station_run.abort` for the worker that claimed the visit's dispatch, and none when no worker did. A cancel or a fail enqueues one for each open visit, claimed or not. A visit that a start by hand closes as `cancelled` gets none.
+Workers pull. Opening a visit for an agent or service station enqueues `station_run.dispatch`. A report enqueues `station_run.abort` for the worker that claimed the visit's dispatch, and none when no worker did. When a cluster claimed it, the abort also carries `cluster:<id>`, so no other worker can take it. A cancel or a fail enqueues one for each open visit, claimed or not. A visit that a start by hand closes as `cancelled` gets none.
 
 ```
 POST   /events/claim                     // body: tags, limit; returns dispatch and abort events whose tags the caller offers
 GET    /workers                          // service token only. [{ tag, claimedBy, lastClaimAt }], the last claim each tag saw, by tag
 POST   /events/:id/ack
 POST   /events/:id/fail                  // body: error, permanent; requeues with backoff, or dead-letters
+POST   /events/:id/renew                 // service token only. x-worker-id; 204, or 409 when that worker does not hold the claim
 ```
+
+A claim goes stale five minutes after it was made or last renewed, and then another worker may claim the event. `x-worker-id` names the worker on claim, ack, fail and renew; an empty one is refused with 400. An ack or fail from a worker that no longer holds the claim answers 204 and changes nothing. Naming a worker on claim, ack and fail is optional. Cluster agents and stations built with an older SDK do not renew.
 
 ## Schedules - predefined events on a cadence
 
@@ -356,7 +368,7 @@ Handling a schedule's tick enqueues the next occurrence first, and only then sta
 GET    /schedules
 GET    /schedules/:id                    // includes the pending event's availableAt
 POST   /schedules                        // enqueues the first occurrence
-PUT    /schedules/:id                    // replaces the one pending event with one carrying the new body, whether or not the cron changed
+PUT    /schedules/:id                    // replaces the one pending event with one carrying the new body, whether or not the cron changed; the same body again only repairs a missing one
 DELETE /schedules/:id                    // drops the one pending event
 POST   /schedules/:id/trigger            // enqueue one extra instance now
 ```

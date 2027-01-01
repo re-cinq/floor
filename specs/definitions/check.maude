@@ -1,6 +1,7 @@
 *** What the check of the definitions spec runs: the kernel, the shared words, the specs, where a search starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -61,7 +62,7 @@ mod DEFINITIONS-CHECK is
     definitionPosted(DefinitionBody.noImage) definitionPosted(DefinitionBody.noTimeout)
     definitionPosted(DefinitionBody.badQuantity) definitionPosted(DefinitionBody.unknownConfigKey)
     definitionPosted(DefinitionBody.unknownKey) definitionPosted(DefinitionBody.unknownResourceKey)
-    definitionReported(DefinitionBody.noPrompt) .
+    definitionReported(DefinitionBody.noPrompt) definitionReported(DefinitionBody.unknownConfigKey) .
   eq start("servers and secrets") = definitionPosted(DefinitionBody.stdioNoCommand)
     definitionPosted(DefinitionBody.serverNoUrl) definitionPosted(DefinitionBody.twoAuthorizations)
     definitionPosted(DefinitionBody.stdioVisitToken) definitionPosted(DefinitionBody.secretExtraField)

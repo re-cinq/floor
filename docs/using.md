@@ -160,7 +160,7 @@ Every route a floor serves is listed in [api_sketch.md](api_sketch.md), with its
 | what you see | where to look |
 |---|---|
 | Nothing happens at all | `GET /version` on each api replica says which holds the loop's lease. |
-| A dispatch sits unclaimed | Tags. The claimer must offer every tag on the dispatch. Compare the agent definition's `settings.tags` with the chart's `clusterAgent.tags`. An unclaimed dispatch fails at 30 minutes. |
+| A dispatch sits unclaimed | Tags. The claimer must offer every tag on the dispatch. Compare the agent definition's `settings.tags` with the chart's `clusterAgent.tags`. A dispatch no worker ever claimed fails at 30 minutes, not counting a hold of its model provider. |
 | A visit failed with `timeout` | It passed its deadline, which is queue wait plus the agent definition's timeout, set when the visit opened. |
 | An agent pod starts and dies | The model credential in `agent-secrets`, under the key its model family reads. |
 | A visit cannot write to a repository | Floor mints no credentials. It asks the provider the chart's `api.gitCredentialUrl` names. With none, it answers `501` and refuses the brief. |

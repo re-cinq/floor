@@ -3,7 +3,7 @@
 mod COSTS-MISSING is
   including COSTS-SUMS .
 
-  *** internal.cost.missing raised for a visit, which names its node, and how the visit stood when it was raised
+  *** internal.cost.missing raised for a visit, which names its node and its run, and how the visit stood then
   op costMissing : Visit VisitState -> Fact [ctor] .
   *** another station id has the same content as the station, and so the same hash
   op costTwinStation : Station -> Fact [ctor] .
@@ -31,7 +31,7 @@ mod COSTS-MISSING is
 
   *** an agent visit that ended, and no record of it states a cost
   op costIsMissing : Visit VisitState Soup -> Bool .
-  eq costIsMissing(CALL, STANDING, SOUP) = costVisitEnded(STANDING) and
+  eq costIsMissing(CALL, STANDING, SOUP) = visitOver(STANDING) and
     kindOf(stationOf(CALL)) == StationKind.agent and costOfVisit(CALL, SOUP) == 0 .
 
   *** the visits with missing cost that GET /costs counts, which are the agent visits that hold a report and state
@@ -45,7 +45,7 @@ mod COSTS-MISSING is
   eq costRaisedCount(SOUP) = 0 [owise] .
 
   *** the event is raised as the report is written, once the calls of the visit are priced
-  *** @stmt M1 @8e3e6258 an agent visit that ends with no record stating a cost raises internal.cost.missing
+  *** @stmt M1 @8f6d16aa an agent visit that ends with no record stating a cost raises internal.cost.missing
   ceq { visit(CALL, STANDING) SOUP } = { costMissing(CALL, STANDING) visit(CALL, STANDING) SOUP }
     if costIsMissing(CALL, STANDING, SOUP) /\ not costPending(CALL, SOUP) /\ not costRaised(CALL, SOUP) .
 
@@ -84,11 +84,11 @@ mod COSTS-MISSING is
   eq scenario("costs:G3") = costOfRun(Run.one, costSample) == 2 and costOfRun(Run.two, costSample) == 1 .
 
   *** @stmt G17 @5623878b a visit is counted once in every sum, whatever other station has the content of its station
-  *** on Postgres the sum joins a visit to every station id that has its station's hash
+  *** the sum takes one station for each hash, so a twin adds nothing
   rl [cost-twin-station-put] : { costTwinLeft(STATION) SOUP } => { costTwinStation(STATION) SOUP } .
   op costAnswered : Run Soup -> Nat .
   ceq costAnswered(RUN, costPriced(CALL, MODEL, SOURCE) SOUP) =
-    (if has(costTwinStation(stationOf(CALL)), SOUP) then 2 else 1 fi) + costAnswered(RUN, SOUP)
+    s costAnswered(RUN, SOUP)
     if runOf(CALL) == RUN /\ SOURCE =/= PriceSource.none .
   eq costAnswered(RUN, SOUP) = 0 [owise] .
   eq holds("costs:G17", SOUP) = costAnswered(Run.one, SOUP) == costOfRun(Run.one, SOUP) and

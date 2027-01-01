@@ -1,7 +1,7 @@
 // The clusters a floor drives (docs/assembly_run_storage.md, "Distribution and presence"): a cluster-agent registers on start and every minute after, and a reader asks which clusters hold an agent definition's latest version.
 import { createHash, randomBytes } from "node:crypto";
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
-import { mergeAgentSettings, type AgentDefinitionBody } from "@floor/store";
+import { Refusal, mergeAgentSettings, type AgentDefinitionBody } from "@floor/store";
 import { dispatchSettings, modelSecretKeyOf } from "../agent-config.js";
 import { CLUSTERS_TOO, refusalForCluster, type Credentials } from "../auth.js";
 import type { Deps } from "../deps.js";
@@ -59,10 +59,11 @@ async function register(deps: Deps, request: Request, toolkit: ResponseToolkit) 
   if (!parsed.success) return badRequest(toolkit, "invalid cluster", parsed.errors);
   const { tags, build, subsystem, models } = parsed.value;
 
-  const refusal = refusalForCluster(request.auth.credentials as Credentials, request.params.id as string, tags);
+  const credentials = request.auth.credentials as Credentials;
+  const refusal = refusalForCluster(credentials, request.params.id as string, tags);
 
   if (refusal) return forbidden(toolkit, refusal);
-  await deps.clusters.register(request.params.id as string, tags, { build, subsystem, models });
+  await deps.clusters.register(request.params.id as string, tags, { build, subsystem, models, byOwnToken: credentials.kind === "cluster" });
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }
@@ -110,11 +111,17 @@ async function recipes(deps: Deps, request: Request, toolkit: ResponseToolkit) {
     ...Object.entries(variants ?? {}).map(([repo, variant]) => ({ variant: repo, merged: mergeAgentSettings(settings, variant) })),
   ];
 
-  return {
-    id,
-    hash: latest.hash,
-    body: latest.body,
-    floorBaseUrl: deps.config.baseUrl,
-    recipes: resolved.map(({ variant, merged }) => ({ variant, settings: dispatchSettings(merged), modelSecretKey: modelSecretKeyOf(merged) })),
-  };
+  try {
+    return {
+      id,
+      hash: latest.hash,
+      body: latest.body,
+      floorBaseUrl: deps.config.baseUrl,
+      recipes: resolved.map(({ variant, merged }) => ({ variant, settings: dispatchSettings(merged), modelSecretKey: modelSecretKeyOf(merged) })),
+    };
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+
+    return conflict(toolkit, error.message);
+  }
 }

@@ -1,5 +1,6 @@
 // Cost rollups (docs/assembly_run_storage.md, "Costs"): sums over station_run_records' llm_call rows, grouped in SQL, never in JavaScript.
 import type { Pool, PoolClient } from "pg";
+import { STATION_OF_VISIT } from "./costs-station-sql.js";
 import { pipelineVersionSql } from "./pipeline-version.js";
 import { addCondition, addRepoCondition, type Queryable } from "./rows.js";
 
@@ -166,7 +167,7 @@ function scopedSql(where: string): string {
       select sr.station_run_id, sr.opened_at, sr.input, sr.agent_definition_hash, sr.report, ar.id as run_id, ar.line_id, d.id as station_id
       from station_runs sr
       join assembly_runs ar on ar.id = sr.assembly_run_id
-      left join definitions d on d.kind = 'station' and d.hash = sr.station_hash
+      ${STATION_OF_VISIT}
       ${where}
     )`;
 }

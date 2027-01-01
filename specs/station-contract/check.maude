@@ -1,6 +1,7 @@
 *** What the check of the station contract runs: the kernel, the shared words, the runs, where a search starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -29,9 +30,6 @@ mod STATION-CONTRACT-CHECK is
   *** a service whose station does not list failed, with its one visit open
   eq start("strict station") = run(Run.one, Line.strict, RunState.open)
     visit(stationRun(Run.one, Station.inspector, 1), VisitState.open) stationLatest(Station.inspector, 1) .
-  *** a service whose station lists no outcome, with its one visit open
-  eq start("no outcomes") = run(Run.one, Line.silent, RunState.open)
-    visit(stationRun(Run.one, Station.mute, 1), VisitState.open) stationLatest(Station.mute, 1) .
   *** two branches of a fan-out, both open on the draft the first station produced
   eq start("branches") = visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
     producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
@@ -39,6 +37,6 @@ mod STATION-CONTRACT-CHECK is
     visit(branchRun(Run.one, Station.editor, 1, 2), VisitState.open)
     needGiven(branchRun(Run.one, Station.editor, 1, 1), ItemName.draft, stationRun(Run.one, Station.first, 1))
     needGiven(branchRun(Run.one, Station.editor, 1, 2), ItemName.draft, stationRun(Run.one, Station.first, 1)) .
-  eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) ;; contractReportsSaid ;; contractBagSaid ;;
-    contractHandlerSaid .
+  eq said(SOUP) = floorRunsSaid(SOUP) ;; stationContractSaid(SOUP) ;; contractReportsSaid ;;
+    contractBagSaid ;; contractBriefSaid ;; contractHandlerSaid .
 endm

@@ -1,7 +1,7 @@
 // A visit's own log/turn/llm_call trail (docs/api_sketch.md, "Records"): one append-only, per-kind sequence over station_run_records.
 
 import type { Pool, PoolClient } from "pg";
-import { enforceBodySize, groupByKind } from "./record-caps.js";
+import { appendWithinCaps, groupByKind } from "./record-caps.js";
 import { withTransaction, type Queryable } from "./rows.js";
 
 /** `produced`, `session` and `fallback` are the sink's own notes on a visit still running: what it has uploaded so far, where its conversation was saved, and that the agent CLI failed and the run restarted on its fallback model (its presence means the next end is final). */
@@ -44,6 +44,8 @@ export interface RecordTrail {
   latestForVisits(visitIds: string[], kind: RecordKind): Promise<Map<string, StationRunRecord>>;
   list(visitId: string, kind: RecordKind, options: ListRecordsOptions): Promise<RecordsPage>;
   pricedCallExists(visitId: string): Promise<boolean>;
+  /** Which of these visits pricedCallExists holds for. */
+  pricedVisitIds(visitIds: string[]): Promise<Set<string>>;
 }
 
 export class RecordsStore implements RecordTrail {
@@ -51,8 +53,10 @@ export class RecordsStore implements RecordTrail {
 
   /** Assigns each record the next seq for its own (visitId, kind); one insert per kind, inside one transaction, an advisory lock on the visit serializing concurrent appends. */
   async append(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]> {
-    for (const record of records) enforceBodySize(record.body);
+    return appendWithinCaps(records, (batch) => this.write(visitId, batch));
+  }
 
+  private write(visitId: string, records: RecordInput[]): Promise<StationRunRecord[]> {
     return withTransaction(this.deps.pool, async (client) => {
       await client.query("select pg_advisory_xact_lock(hashtext($1))", [visitId]);
       const appended: StationRunRecord[] = [];
@@ -101,14 +105,19 @@ export class RecordsStore implements RecordTrail {
 
   /** Whether this visit counted a model call that says what it cost: what makes its cost present rather than missing (docs/assembly_run_storage.md, "Costs"). The same reading as `CostsStore.summary`'s own missing-cost count, so the two never disagree. */
   async pricedCallExists(visitId: string): Promise<boolean> {
+    const priced = await this.pricedVisitIds([visitId]);
+
+    return priced.has(visitId);
+  }
+
+  async pricedVisitIds(visitIds: string[]): Promise<Set<string>> {
     const { rows } = await this.connection.query(
-      `select 1 from station_run_records
-       where station_run_id = $1 and kind = 'llm_call' and body->>'costUsd' is not null
-       limit 1`,
-      [visitId],
+      `select distinct station_run_id as "visitId" from station_run_records
+       where station_run_id = any($1::uuid[]) and kind = 'llm_call' and body->>'costUsd' is not null`,
+      [visitIds],
     );
 
-    return rows.length > 0;
+    return new Set(rows.map((row: { visitId: string }) => row.visitId));
   }
 }
 

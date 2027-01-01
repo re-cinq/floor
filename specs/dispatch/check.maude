@@ -1,6 +1,7 @@
 *** What the check of the dispatch spec runs: the kernel, the shared words, the runs spec, the parts, the starts.
 load spec-proof.maude
 load ../vocabulary/all.maude
+load ../runs/promises.maude
 load ../runs/walking.maude
 load ../runs/walking.statements.maude
 load ../runs/walking.words.maude
@@ -57,9 +58,13 @@ mod DISPATCH-CHECK is
     dispatchWorker(DispatchWorker.clusterAgent) dispatchWorker(DispatchWorker.otherClusterAgent) .
   *** the service and its station's visit after the agent's produced the draft
   eq start("service") = serviceVisit(Run.one) dispatchWorker(DispatchWorker.service) .
-  *** two replicas of the service at a station whose handler is slow and which does not list failed, and one
+  *** two replicas of the service at a station whose handler is slow and returns an unlisted outcome, and one
   *** late call still to come
-  eq start("slow") = serviceVisit(Run.one) slowHandler(Station.second) failedUnlisted(Station.second) lateCallLeft
+  eq start("slow") = serviceVisit(Run.one) slowHandler(Station.second) answersUnlisted(Station.second) lateCallLeft
+    dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
+  *** the same two replicas on an older SDK
+  eq start("older") = serviceVisit(Run.one) slowHandler(Station.second) lateCallLeft
+    olderSdk(DispatchWorker.service) olderSdk(DispatchWorker.otherService)
     dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
   *** the local agents and the last visit of the agent station, and the same for a model with no local command
   eq start("local") = secondVisit(Run.one) dispatchWorker(DispatchWorker.localAgents) .

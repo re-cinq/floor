@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coverageContextOf, needCoverage } from "./line-needs.js";
+import { fanLine } from "./fanout.fixtures.js";
 import { DIAMOND_STATIONS, agentStation, diamondLine as diamond } from "./diamond.fixtures.js";
 import type { LineBody, NeedSpec } from "@re-cinq/floor-contracts";
 
@@ -54,8 +55,12 @@ describe("needCoverage", () => {
     expect(coverageAt(diamond(), "join", { ...TICKET, optional: true })).toEqual({ kind: "optional" });
   });
 
-  it("is floor-filled for item, which the floor fills in a fan-out branch", () => {
-    expect(coverageAt(diamond(), "join", { name: "item", kind: "value" })).toEqual({ kind: "floor-filled" });
+  it("is floor-filled for item at work, the body of the fan-out over items", () => {
+    expect(coverageAt(fanLine(), "work", { name: "item", kind: "value" })).toEqual({ kind: "floor-filled" });
+  });
+
+  it("is branch-only for item at join, which no fan-out runs", () => {
+    expect(coverageAt(diamond(), "join", { name: "item", kind: "value" })).toEqual({ kind: "branch-only", alsoReachedBy: [] });
   });
 
   it("is collected for a need that gathers the branches of a fan-out", () => {

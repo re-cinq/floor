@@ -1,20 +1,21 @@
 // The queue (docs/api_sketch.md, "Events"): the feed workers poll and claim, and the one write path a visit token is trusted with.
 import type { Request, ResponseToolkit, Server } from "@hapi/hapi";
-import { enforce, scheduleOfTick, versionOfRun, type StationBody, type Visit } from "@floor/store";
-import { WORKER_EVENT_NAMES, reportRefusalOf } from "@re-cinq/floor-assembly-lines";
+import { clusterTag, enforce, scheduleOfTick, versionOfRun, type StationBody, type Visit } from "@floor/store";
+import { PAUSED_WORKER_EVENT_NAMES, WORKER_EVENT_NAMES, keyRefusalOf, reportRefusalOf } from "@re-cinq/floor-assembly-lines";
 import type { Report } from "@re-cinq/floor-contracts";
 import type { Deps } from "../deps.js";
 import { CLUSTERS_TOO, VISITS_AND_CLUSTERS_TOO, type Credentials } from "../auth.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
-import { badRequest, forbidden, notFound } from "../problem.js";
-import { claimEventsSchema, enqueueEventSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
+import { badRequest, conflict, forbidden, notFound } from "../problem.js";
+import { clusterClaimant, isClaimedBy } from "./cluster-claim.js";
+import { claimEventsSchema, failEventSchema } from "@re-cinq/floor-pipeline/wire-schemas";
+import { postedEventSchema } from "../schemas.js";
 import { routeReported } from "../engine/route.js";
+import { isSerialId } from "./own-visit.js";
+import { eventsQuerySchema, pageLimitOf } from "./query.js";
 
-
-
-const DEFAULT_FEED_LIMIT = 50;
-const MAX_FEED_LIMIT = 200;
+const UNNAMED_WORKER = "x-worker-id must name a worker";
 
 export function registerEventRoutes(server: Server, deps: Deps): void {
   server.route({ method: "GET", path: "/events", handler: (request, toolkit) => feed(deps, request, toolkit) });
@@ -23,13 +24,18 @@ export function registerEventRoutes(server: Server, deps: Deps): void {
   server.route({ method: "POST", path: "/events/claim", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => claim(deps, request, toolkit) });
   server.route({ method: "POST", path: "/events/{id}/ack", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => ack(deps, request, toolkit) });
   server.route({ method: "POST", path: "/events/{id}/fail", options: { auth: CLUSTERS_TOO }, handler: (request, toolkit) => fail(deps, request, toolkit) });
+  server.route({ method: "POST", path: "/events/{id}/renew", handler: (request, toolkit) => renew(deps, request, toolkit) });
 }
 
 async function feed(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const query = request.query as Record<string, string | undefined>;
-  const filter = { after: query.since, name: query.name, runId: query.run, visitId: query["station-run"], limit: feedLimitOf(query.limit) };
+  const filter = { after: query.since, name: query.name, runId: query.run, visitId: query["station-run"], limit: pageLimitOf(query.limit) };
 
   if (!hasFeedFilter(filter)) return badRequest(toolkit, "at least one filter is required: since, name, run, or station-run");
+
+  const parsed = parseBody(eventsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
 
   return deps.events.feed(filter);
 }
@@ -38,27 +44,24 @@ function hasFeedFilter(filter: { after?: string; name?: string; runId?: string; 
   return [filter.after, filter.name, filter.runId, filter.visitId].some((value) => value !== undefined);
 }
 
-function feedLimitOf(value: string | undefined): number {
-  const parsed = value ? Number(value) : DEFAULT_FEED_LIMIT;
-
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, MAX_FEED_LIMIT) : DEFAULT_FEED_LIMIT;
-}
-
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const event = await deps.events.get(request.params.id as string);
+  const id = request.params.id as string;
 
-  return event ?? notFound(toolkit, `no event "${request.params.id}"`);
+  if (!isSerialId(id)) return notFound(toolkit, `nothing is at ${request.path}`);
+  const event = await deps.events.get(id);
+
+  return event ?? notFound(toolkit, `no event "${id}"`);
 }
 
 async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const parsed = parseBody(enqueueEventSchema, request.payload);
+  const parsed = parseBody(postedEventSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid event", parsed.errors);
   const credentials = request.auth.credentials as Credentials;
   const guarded = guardPost(credentials, parsed.value);
 
   if (guarded) return forbidden(toolkit, guarded);
-  const { visit, refusal } = await vetReport(deps, parsed.value);
+  const { visit, refusal } = await vetPost(deps, parsed.value);
 
   if (refusal) return refusal(toolkit);
   const event = await deps.events.enqueue({ ...parsed.value, runId: visit?.runId ?? parsed.value.runId });
@@ -67,6 +70,12 @@ async function enqueue(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 type Answer = (toolkit: ResponseToolkit) => ReturnType<ResponseToolkit["response"]>;
+
+async function vetPost(deps: Deps, event: Parameters<typeof keyRefusalOf>[0] & { runId?: string }): Promise<{ visit?: Visit; refusal?: Answer }> {
+  const reason = keyRefusalOf(event);
+
+  return reason === undefined ? vetReport(deps, event) : { refusal: (toolkit) => badRequest(toolkit, reason) };
+}
 
 // A report names its visit, not its run; the visit found here stamps the run, keeping the report in that run's own trail.
 async function vetReport(deps: Deps, event: { name: string; runId?: string; payload: Record<string, unknown> }): Promise<{ visit?: Visit; refusal?: Answer }> {
@@ -109,66 +118,109 @@ async function stationOfVisit(deps: Deps, visit: Visit): Promise<StationBody | u
 }
 
 async function claim(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  if (workerOf(request) === "") return badRequest(toolkit, UNNAMED_WORKER);
   const parsed = parseBody(claimEventsSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid claim request", parsed.errors);
   const credentials = request.auth.credentials as Credentials;
 
-  if (await pausedClusterOf(deps, request, credentials)) return toolkit.response().code(HTTP_NO_CONTENT);
+  const paused = await pausedClusterOf(deps, request, credentials);
   const { claimedBy, tags } = claimScopeOf(request, credentials, parsed.value.tags);
-  await deps.workerClaims.record({ tags, claimedBy });
-  const claimed = await deps.events.claim({ names: WORKER_EVENT_NAMES, tags, limit: parsed.value.limit, claimedBy });
+  if (!paused) await deps.workerClaims.record({ tags, claimedBy });
+  const names = paused ? PAUSED_WORKER_EVENT_NAMES : WORKER_EVENT_NAMES;
+  const claimed = await deps.events.claim({ names, tags, limit: parsed.value.limit, claimedBy });
 
   return claimed.length > 0 ? claimed : toolkit.response().code(HTTP_NO_CONTENT);
 }
 
-// A cluster token names its own cluster; a service-token claim names it in x-floor-cluster, and a paused cluster's claim answers nothing.
+// A cluster token names its own cluster; a service-token claim names it in x-floor-cluster, and a paused cluster's claim takes no dispatch.
 async function pausedClusterOf(deps: Deps, request: Request, credentials: Credentials): Promise<boolean> {
   if (credentials.kind === "cluster") return deps.clusters.isPaused(credentials.clusterId);
-  const named = request.headers["x-floor-cluster"];
-
-  if (named === undefined) return false;
-  // A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster is refused.
-  const names = (Array.isArray(named) ? named : [named]).flatMap((value) => value.split(",")).map((value) => value.trim());
-  const verdicts = await Promise.all(names.filter((name) => name !== "").map((name) => deps.clusters.isPaused(name)));
+  const verdicts = await Promise.all(namedClusters(request).map((name) => deps.clusters.isPaused(name)));
 
   return verdicts.some(Boolean);
 }
 
+// A repeated header arrives as an array or a comma-joined string: a claim naming any paused cluster counts as paused.
+function namedClusters(request: Request): string[] {
+  const named = String(request.headers["x-floor-cluster"] ?? "");
+
+  return named.split(",").map((value) => value.trim()).filter(Boolean);
+}
+
 function claimScopeOf(request: Request, credentials: Credentials, offered: string[]): { claimedBy: string; tags: string[] } {
   if (credentials.kind === "cluster") {
-    const allowed = new Set([...credentials.tags, `cluster:${credentials.clusterId}`]);
+    const allowed = new Set([...credentials.claimTags, `cluster:${credentials.clusterId}`]);
 
-    return { claimedBy: `cluster:${credentials.clusterId}`, tags: offered.filter((tag) => allowed.has(tag)) };
+    return { claimedBy: clusterClaimant(credentials.clusterId), tags: offered.filter((tag) => allowed.has(tag)) };
   }
 
-  const workerHeader = request.headers["x-worker-id"];
+  return { claimedBy: workerOf(request) ?? soleClusterClaimer(request) ?? request.info.remoteAddress, tags: offered };
+}
 
-  return { claimedBy: typeof workerHeader === "string" ? workerHeader : request.info.remoteAddress, tags: offered };
+function soleClusterClaimer(request: Request): string | undefined {
+  const [cluster, ...others] = namedClusters(request);
+
+  return cluster && others.length === 0 ? clusterTag(cluster) : undefined;
 }
 
 async function ack(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const refused = await foreignClaim(deps, request, toolkit);
+  const refused = settlementRefusal(request, toolkit) ?? (await foreignClaim(deps, request, toolkit));
 
   if (refused) return refused;
-  await deps.events.ack(request.params.id as string);
+  await deps.events.ack(request.params.id as string, holderOf(request));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
 }
 
 async function fail(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const callRefusal = settlementRefusal(request, toolkit);
+
+  if (callRefusal) return callRefusal;
   const parsed = parseBody(failEventSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid fail request", parsed.errors);
-  const refused = await foreignClaim(deps, request, toolkit);
+  const claimRefusal = await foreignClaim(deps, request, toolkit);
 
-  if (refused) return refused;
+  if (claimRefusal) return claimRefusal;
   const id = request.params.id as string;
   const failure = parsed.value;
+  const holder = holderOf(request);
 
-  await (failure.permanent ? deps.events.deadLetter(id, failure.error) : deps.events.fail(id, failure.error));
+  await (failure.permanent ? deps.events.deadLetter(id, failure.error, holder) : deps.events.fail(id, failure.error, holder));
 
   return toolkit.response().code(HTTP_NO_CONTENT);
+}
+
+function settlementRefusal(request: Request, toolkit: ResponseToolkit) {
+  if (!isSerialId(request.params.id as string)) return notFound(toolkit, `nothing is at ${request.path}`);
+
+  return workerOf(request) === "" ? badRequest(toolkit, UNNAMED_WORKER) : null;
+}
+
+async function renew(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const id = request.params.id as string;
+  const worker = workerOf(request);
+
+  if (!isSerialId(id)) return notFound(toolkit, `nothing is at ${request.path}`);
+  if (!worker) return badRequest(toolkit, UNNAMED_WORKER);
+  if (await deps.events.renew(id, worker)) return toolkit.response().code(HTTP_NO_CONTENT);
+
+  return conflict(toolkit, `this worker does not hold the claim on event "${id}"`);
+}
+
+// Undefined when the header is left out; empty when it is sent and names nobody.
+function workerOf(request: Request): string | undefined {
+  const header = request.headers["x-worker-id"];
+
+  return typeof header === "string" ? header.trim() : undefined;
+}
+
+// The worker a service token settles as: a former holder's call changes nothing. A cluster token is checked by foreignClaim instead.
+function holderOf(request: Request): string | undefined {
+  const credentials = request.auth.credentials as Credentials;
+
+  return credentials.kind === "cluster" ? undefined : workerOf(request);
 }
 
 // A cluster token settles only what its own cluster claimed.
@@ -178,7 +230,7 @@ async function foreignClaim(deps: Deps, request: Request, toolkit: ResponseToolk
   if (credentials.kind !== "cluster") return null;
   const event = await deps.events.get(request.params.id as string);
 
-  return event?.claimedBy === `cluster:${credentials.clusterId}` ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
+  return event && isClaimedBy(event, credentials.clusterId) ? null : forbidden(toolkit, "a cluster token may only settle an event its own cluster claimed");
 }
 
 function guardPost(credentials: Credentials, event: { name: string; payload: Record<string, unknown> }): string | null {

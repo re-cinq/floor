@@ -13,7 +13,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 
 - `POST /events/claim` returns the dispatches whose tags the caller offers, and a caller is given a dispatch only when it offers every tag the dispatch carries.
 - A dispatch that a worker holds is not returned to another claim, so no dispatch is held by two workers at once.
-- A dispatch whose worker died is claimed again by another worker once its claim is more than five minutes old.
+- A dispatch whose worker died is claimed again by another worker once five minutes have passed since its claim was last renewed, or since the claim when it was never renewed. ([validated by gives worker B at 12:10 a dispatch worker A last renewed at 12:04, and worker C at 12:11 nothing](../../packages/store/src/events-renew.test.ts#L51))
 - `POST /events/{id}/ack` ends the work on a dispatch: an acked dispatch is never returned by a claim again.
 - `POST /events/{id}/fail` puts the dispatch back on the queue, to be tried again after a backoff, and dead-letters it at once when the failure is permanent.
 - A launch that fails is failed back to the queue and counted as an attempt, and after 8 attempts the dispatch is dead and nobody will work the visit.
@@ -24,28 +24,34 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 - `POST /events/{id}/ack` and `POST /events/{id}/fail` answer 204, also for an id the floor does not have and for an event that is already acked, dead or dropped.
 - `POST /events/{id}/fail` requires an error text and a `permanent` flag, and the error becomes the last error of the event.
 - A cluster token that acks or fails an event which its own cluster was not the last to claim is answered 403.
+- `POST /events/{id}/renew` answers 204 to the worker that holds the claim, which restarts the five minutes, and 409 with nothing changed to a worker that does not hold it. ([validated by answers 204 to worker-a and keeps its four minute old claim from worker-b two minutes later](../../apps/api/src/routes/events-renew.test.ts#L54), [validated by answers 409 to worker-a once worker-b has taken over its six minute old claim](../../apps/api/src/routes/events-renew.test.ts#L41))
+- `POST /events/{id}/renew` requires an `x-worker-id` header, and it answers 400 to an empty one, as `POST /events/claim`, `POST /events/{id}/ack` and `POST /events/{id}/fail` do. ([validated by answers 400 to $call $given and leaves the event as it was](../../apps/api/src/routes/events-renew.test.ts#L92))
+- `POST /events/{id}/renew` is for a service token alone. ([validated by answers $statusCode to a renewal with $caller](../../apps/api/src/routes/events-renew.test.ts#L74))
 
 ## Late calls
 
-- A worker that is still working a dispatch keeps its claim, so a claim grows stale only when its worker is gone, and no handler runs for one dispatch in two workers at the same time.
-- An ack or a fail from a worker whose claim another worker has taken over changes nothing.
-- An ack or a fail on a dispatch that is already dead changes nothing, so a dead dispatch keeps its last error and is never acked.
+- A worker that renews its claim keeps it while it works, so no handler runs for one dispatch in two such workers at the same time. ([validated by keeps a dispatch claimed at 12:00 and renewed at 12:04 from another worker's claim at 12:06](../../packages/store/src/events-renew.test.ts#L17))
+- A worker that renews no claim, such as a cluster agent or a station of an older SDK, keeps its claim while it works too, so no second worker starts on a dispatch it is still working.
+- An ack or a fail that names a worker whose claim another worker has taken over changes nothing. ([validated by leaves a dispatch with $history that worker B took at 12:06 unchanged when worker A $does it at 12:07](../../packages/store/src/events-former-holder.test.ts#L33), [validated by answers 204 to worker-a's $settled once worker-b has taken its claim, and leaves the event as it was](../../apps/api/src/routes/events-renew.test.ts#L108))
+- An ack or a fail on the service token that names no worker, from a worker whose claim another worker has taken over, changes nothing.
+- An ack or a fail on a dispatch that is already dead changes nothing, so a dead dispatch keeps its last error and is never acked. ([validated by keeps an event $state at 11:00 as it was when a call naming no worker $does it at 12:00](../../packages/store/src/events-settled.test.ts#L20))
 
 ## The kinds of worker
 
 - A cluster agent that claims the dispatch of an agent visit creates one `Agent` resource for that visit.
 - A service claims the dispatches tagged with its station and runs its handler on the brief.
+- A service names itself with a worker id of its own and renews the claim of every dispatch it holds each minute until that dispatch is settled, and it stops renewing at the deadline of the visit in hand. ([validated by runs each of two claimed visits once when the first takes six minutes and the other replica polls](../../apps/api/src/station-sdk-renewal.test.ts#L112), [validated by sends no renewal for event-1 or the waiting event-2 once the deadline of visit-1 has passed with its handler still working](../../packages/station/src/renewal.test.ts#L182))
 - A service handler that throws has failed its visit, which is reported `failed` with what was thrown.
 - A service whose brief or report could not reach the floor has failed nothing on the visit: it fails the dispatch back to the queue, which counts as an attempt, and its handler runs again when the dispatch is delivered again.
-- A cluster agent never dead-letters a dispatch itself: every failure of a launch, also one that can never succeed, is failed back as one to try again, and the dispatch dies only at its eighth attempt.
-- A launch is refused, and its dispatch failed back, when the brief carries no settings, when an MCP server asks for a gateway token the brief does not carry, when two MCP servers that ask for a gateway token have names that fold to one pod variable, and when the definition names secrets and the brief names no repository Secret.
+- A cluster agent dead-letters a dispatch itself when the launch is refused for a reason no other attempt can change, and every other failure of a launch is failed back as one to try again. ([validated by dead-letters the dispatch of v1 with the message of a LaunchRefused](../../packages/agent-runner/src/claim-loop-refused.test.ts#L46))
+- A launch is refused, and its dispatch dead-lettered with the reason, when the brief carries no settings, when an MCP server asks for a gateway token the brief does not carry, when two MCP servers that ask for a gateway token have names that fold to one pod variable, and when the definition names secrets and the brief names no repository Secret. ([validated by rejects with a LaunchRefused](../../apps/cluster-agent/src/kube/kube-launcher.test.ts#L133))
 - A cluster agent asks for at most 10 events in one claim and handles them all at once, and it holds no limit on how many Agents run in its cluster at a time.
 - A cluster agent that claimed nothing rests 5 seconds before it claims again, and one that claimed something claims again at once.
 - A cluster agent that cannot reach the floor treats the claim as one that found nothing and goes on, so it survives a floor that is down or not yet up.
 
 ## A service that is refused or told to stop
 
-- A service whose report the floor refuses with 400 dead-letters its dispatch with the floor's reason, and the visit then stays open until its deadline.
+- A service whose report the floor refuses with 400 dead-letters its dispatch with the floor's reason, and the sweeper then fails the visit with that reason.
 - A service that is told to stop lets the visit in hand finish and claims nothing more.
 
 ## A dispatch delivered again
@@ -58,13 +64,13 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 - A cluster agent that claims `station_run.abort` deletes the visit's Agent and removes the visit's token key and gateway token keys from the Secret, and an Agent that is already gone, or a key that cannot be removed, is no error.
 - An abort whose Agent cannot be deleted is failed back to the queue and tried again like a dispatch.
 - A service that claims `station_run.abort` acks it and does nothing, since it holds nothing between visits.
-- The abort of a visit reaches the worker that claimed the visit's dispatch, so once the abort is acked no Agent of the visit is left running.
+- The abort of a visit whose dispatch a cluster claimed carries the tag `cluster:<id>` of that cluster and only its agent can claim it, so once the abort is acked no Agent of the visit is left running. ([validated by carries kind:agent and cluster:east after $ending](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L52), [validated by is claimed by cluster:east and not by cluster:west, which offers kind:agent and claims first](../../packages/store/src/assembly-run-store-abort-claimer.test.ts#L90), [validated by answers 204 to west's claim and hands east the abort of the dispatch east claimed](../../apps/api/src/routes/events-abort-claimer.test.ts#L40))
 
 ## The local agents
 
 - The local agents, which [local-floor](../local-floor/spec.md) describes, run the claim loop of a cluster agent and start the agent's command on the host where a cluster agent creates an `Agent`.
 - A visit whose model belongs to a vendor with no local command, which is `opencode` or `exec`, cannot be launched locally, and its dispatch is failed back.
-- A dispatch that is delivered again for a visit the local agents already run starts no second command.
+- A dispatch that is delivered again for a visit the local agents already run starts no second command. ([validated by starts 1 CLI and posts no init failure when a running visit with $workspace is launched again](../../packages/agent-runner/src/local-cli-launcher-redelivery.test.ts#L136), [validated by acks a dispatch with $workspace that was failed back after its launch and delivered again, with 1 CLI started](../../packages/agent-runner/src/local-cli-launcher-redelivery.test.ts#L161))
 - The local agents that claim `station_run.abort` end the command of the visit.
 - The local agents that are told to stop end every command in flight and post nothing more for those visits, which then wait for their deadline.
 
@@ -97,5 +103,5 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 ## The outcomes a station lists
 
 - An agent may always report `failed` by its marker, whether or not its station lists it, and a marker that names any other outcome the station does not list makes the outcome `failed`.
-- The outcome the floor reads from an agent's result is `failed` or one of the outcomes the agent's station lists, by either marker, so a `REVIEW_RESULT: CHANGES_REQUESTED` from an agent whose station does not list `changes_requested` fails the visit.
+- The outcome the floor reads from an agent's result is `failed` or one of the outcomes the agent's station lists, by either marker, so a `REVIEW_RESULT: CHANGES_REQUESTED` from an agent whose station does not list `changes_requested` fails the visit. ([validated by fails the visit, naming changes_requested and the listed approved, when the station does not list changes_requested](../../apps/api/src/routes/sink-review-verdict.test.ts#L36), [validated by reads an outcome only this station declares](../../packages/assembly-lines/src/agent-verdict.test.ts#L19), [validated by reads failed though the station does not declare it](../../packages/assembly-lines/src/agent-verdict.test.ts#L23), [validated by fails on an outcome the station does not declare, quoting the line](../../packages/assembly-lines/src/agent-verdict.test.ts#L72), [validated by fails REVIEW_RESULT: APPROVED, naming success and the listed approved, when success is not listed](../../packages/assembly-lines/src/agent-verdict.test.ts#L102), [validated by falls back to REVIEW_RESULT when there is no marker](../../packages/assembly-lines/src/agent-verdict.test.ts#L91))
 - When an agent's text holds more than one `REVIEW_RESULT:` verdict the last one decides, as it does for the marker.

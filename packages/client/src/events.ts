@@ -1,14 +1,15 @@
 // The queue: what a worker claims from, and what anything posts to. Nothing is pushed — every worker offers its tags and takes what matches.
 import type { ClaimedEvent, FloorEventView } from "@re-cinq/floor-contracts";
 import type { EventFilter } from "./filters.js";
-import { asked, done, type Reachable } from "./send.js";
+import { asked, done, doneUnless, type Reachable } from "./send.js";
 
 const HTTP_NOT_FOUND = 404;
+const HTTP_CONFLICT = 409;
 
 export interface EnqueueEvent {
   name: string;
   payload: Record<string, unknown>;
-  /** The same key twice is the same event: a redelivered webhook enqueues once. */
+  /** The same key twice is the same event: a redelivered webhook enqueues once. One that begins with `schedule:`, `station_run.` or `internal.` is refused. */
   dedupeKey?: string;
   availableAt?: Date;
   runId?: string;
@@ -19,36 +20,48 @@ export interface EventsPage {
   nextCursor: string | null;
 }
 
+/** Naming a worker on ack, fail or deadLetter makes it change the event only while that worker holds the claim. */
 export interface EventsApi {
   feed(filter: EventFilter, page?: { limit?: number }): Promise<EventsPage>;
   get(eventId: string): Promise<FloorEventView | null>;
   post(event: EnqueueEvent): Promise<FloorEventView>;
-  /** Empty when nothing matching the tags is waiting. */
-  claim(claiming: { tags: string[]; limit: number }, cluster?: string): Promise<ClaimedEvent[]>;
-  ack(eventId: string): Promise<void>;
+  /** Empty when nothing matching the tags is waiting, or only dispatches are and the cluster is paused. */
+  claim(claiming: { tags: string[]; limit: number }, cluster?: string, workerId?: string): Promise<ClaimedEvent[]>;
+  ack(eventId: string, workerId?: string): Promise<void>;
+  /** True when the claim was renewed, false when this worker no longer holds it. */
+  renew(eventId: string, workerId: string): Promise<boolean>;
   /** Back on the queue after a backoff, and dead-lettered once it has been tried too often. */
-  fail(eventId: string, error: string): Promise<void>;
+  fail(eventId: string, error: string, workerId?: string): Promise<void>;
   /** Straight to the dead letters: trying again would never help. */
-  deadLetter(eventId: string, error: string): Promise<void>;
+  deadLetter(eventId: string, error: string, workerId?: string): Promise<void>;
 }
 
 export function eventsApi(floor: Reachable): EventsApi {
-  const refused = async (eventId: string, body: { error: string; permanent: boolean }): Promise<void> => {
-    await done(floor, { method: "POST", path: `/events/${eventId}/fail`, body });
+  const refused = async (eventId: string, body: { error: string; permanent: boolean }, workerId?: string): Promise<void> => {
+    await done(floor, { method: "POST", path: `/events/${eventId}/fail`, body, headers: workerHeader(workerId) });
   };
 
   return {
     feed: async (filter, page) => (await asked<EventsPage>(floor, { method: "GET", path: "/events", query: { ...filterQueryOf(filter), ...page } }))!,
     get: (eventId) => asked<FloorEventView>(floor, { method: "GET", path: `/events/${eventId}` }, [HTTP_NOT_FOUND]),
     post: async (event) => (await asked<FloorEventView>(floor, { method: "POST", path: "/events", body: { ...event, availableAt: event.availableAt?.toISOString() } }))!,
-    claim: async (claiming, cluster) =>
-      listOfEvents(await asked<unknown>(floor, { method: "POST", path: "/events/claim", body: claiming, headers: cluster ? { "x-floor-cluster": cluster } : undefined })),
-    ack: async (eventId) => {
-      await done(floor, { method: "POST", path: `/events/${eventId}/ack` });
+    claim: async (claiming, cluster, workerId) => {
+      const headers = { ...(cluster ? { "x-floor-cluster": cluster } : {}), ...workerHeader(workerId) };
+
+      return listOfEvents(await asked<unknown>(floor, { method: "POST", path: "/events/claim", body: claiming, headers }));
     },
-    fail: (eventId, error) => refused(eventId, { error, permanent: false }),
-    deadLetter: (eventId, error) => refused(eventId, { error, permanent: true }),
+    ack: async (eventId, workerId) => {
+      await done(floor, { method: "POST", path: `/events/${eventId}/ack`, headers: workerHeader(workerId) });
+    },
+    renew: (eventId, workerId) => doneUnless(floor, { method: "POST", path: `/events/${eventId}/renew`, headers: workerHeader(workerId) }, HTTP_CONFLICT),
+    fail: (eventId, error, workerId) => refused(eventId, { error, permanent: false }, workerId),
+    deadLetter: (eventId, error, workerId) => refused(eventId, { error, permanent: true }, workerId),
   };
+}
+
+// An empty id is still sent, so the floor refuses it instead of reading the caller as unnamed.
+function workerHeader(workerId: string | undefined): Record<string, string> {
+  return workerId === undefined ? {} : { "x-worker-id": workerId };
 }
 
 function listOfEvents(answer: unknown): ClaimedEvent[] {

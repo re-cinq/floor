@@ -3,6 +3,7 @@
 import { canonicalRepoOrNull } from "./repo-name.js";
 import { cursorTextOf, dateOfCursorText, decodeRunCursor, encodeRunCursor, type RunPosition } from "./run-cursor.js";
 import type { Page, PageOf, RunFilter } from "./run-shapes.js";
+import { isOnSubject } from "./subject-key.js";
 import type { Run } from "./types.js";
 
 export function positionOf(run: Run): RunPosition {
@@ -18,7 +19,7 @@ export function matchesFilter(run: Run, filter: RunFilter): boolean {
   return [
     agrees(filter.lineId, (lineId) => run.lineId === lineId),
     agrees(filter.repo, (repo) => run.repo === canonicalRepoOrNull(repo)),
-    agrees(filter.subjectKey, (subjectKey) => run.subjectKey === subjectKey),
+    agrees(filter.subjectKey, (subjectKey) => isOnSubject(run, subjectKey)),
     agrees(filter.since, (since) => run.createdAt >= since),
     agrees(filter.open, (open) => (run.finishedAt === null) === open),
   ].every(Boolean);

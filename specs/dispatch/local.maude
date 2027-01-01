@@ -43,7 +43,7 @@ mod DISPATCH-LOCAL is
     if has(vendorNotLocal(stationOf(VISIT)), SOUP) .
   eq holds("dispatch:G2", SOUP) = true [owise] .
 
-  *** what the code does: the launch never asks whether it already runs the visit
+  *** the command runs on when the floor cannot be reached after the launch, and the dispatch is delivered again
   crl [local-agents-lose-floor-after-launch] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents) SOUP } =>
     { failedBack(VISIT, localCommand(VISIT, 1) SOUP) }
@@ -51,8 +51,8 @@ mod DISPATCH-LOCAL is
        not has(vendorNotLocal(stationOf(VISIT)), SOUP) .
   crl [local-agents-launch-again] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents)
-      localCommand(VISIT, 1) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.acked) localCommand(VISIT, 2) SOUP }
+      localCommand(VISIT, COUNT) SOUP } =>
+    { visitDispatch(VISIT, DispatchStanding.acked) localCommand(VISIT, COUNT) SOUP }
     if localLaunchable(VISIT, SOUP) .
   *** @stmt G3 @4746307f a dispatch delivered again for a visit the local agents run starts no second command
   eq holds("dispatch:G3", localCommand(VISIT, s s COUNT) SOUP) = false .
@@ -61,7 +61,7 @@ mod DISPATCH-LOCAL is
   *** @stmt G4 @d84259de the local agents that claim an abort end the command of the visit
   crl [local-agents-abort] : { visitAbort(VISIT) dispatchWorker(DispatchWorker.localAgents) SOUP } =>
     { visitAbort(VISIT) dispatchWorker(DispatchWorker.localAgents) abortAcked(VISIT) commandsEnded(VISIT, SOUP) }
-    if abortWaits(VISIT, StationKind.agent, SOUP) .
+    if abortWaits(VISIT, StationKind.agent, SOUP) /\ not has(agentResource(VISIT), SOUP) .
 
   *** @stmt G5 @595dfc92 the local agents told to stop end every command in flight and post nothing more
   rl [local-agents-stop] : { dispatchWorker(DispatchWorker.localAgents) SOUP } =>
@@ -79,7 +79,7 @@ mod DISPATCH-LOCAL is
   eq act('local-agents-lose-floor-after-launch) = "The local agents start the agent's command, cannot reach " +
     "the floor for the second ask of the brief and fail the dispatch back." .
   eq act('local-agents-launch-again) =
-    "The dispatch is delivered again, and the local agents start a second command for the visit." .
+    "The dispatch is delivered again, and the local agents, which run the visit already, ack it." .
   eq act('local-agents-abort) = "The local agents claim the abort and end the command of the visit." .
   eq act('local-agents-stop) = "The local agents are told to stop, and they end every command in flight." .
   eq claim("dispatch:G2") = "no command runs for a visit whose model has no local command." .

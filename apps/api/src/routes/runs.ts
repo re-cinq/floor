@@ -6,9 +6,8 @@ import type { Deps } from "../deps.js";
 import { parseBody } from "../parse.js";
 import { badRequest, notFound } from "../problem.js";
 import { dateOf } from "./date-of.js";
-
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 200;
+import { isUuid } from "./own-visit.js";
+import { enforceCursorDate, pageLimitOf, runsQuerySchema } from "./query.js";
 
 const cancelSchema = z.object({ reason: z.string() });
 
@@ -26,8 +25,17 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
   if (!hasFilter(filter)) return badRequest(toolkit, "at least one filter is required: line, repo, withoutRepo, subject, open, or since");
 
+  const parsed = parseBody(runsQuerySchema, query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
+
+  return pageOf(deps, toolkit, filter, query);
+}
+
+async function pageOf(deps: Deps, toolkit: ResponseToolkit, filter: RunFilter, query: Record<string, string | undefined>) {
   try {
-    const page = await deps.runs.list(filter, { limit: limitOf(query.limit), cursor: query.cursor });
+    enforceCursorDate(query.cursor);
+    const page = await deps.runs.list(filter, { limit: pageLimitOf(query.limit), cursor: query.cursor });
 
     return { ...page, items: await withLineScope(deps.definitions, page.items) };
   } catch (error) {
@@ -38,25 +46,33 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 }
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  const stored = await deps.runs.get(request.params.id as string);
+  const id = request.params.id as string;
 
-  if (!stored) return notFound(toolkit, `no run "${request.params.id}"`);
+  if (!isUuid(id)) return notFound(toolkit, `nothing is at ${request.path}`);
+  const stored = await deps.runs.get(id);
+
+  if (!stored) return notFound(toolkit, `no run "${id}"`);
   const [[run], bag, currentNode, cost] = await Promise.all([withLineScope(deps.definitions, [stored]), deps.runs.bagOf(stored), deps.runs.currentNode(stored.id), deps.costs.ofRun(stored.id)]);
 
   return { run, bag, currentNode, cost };
 }
 
 async function cancel(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  const id = request.params.id as string;
+
+  if (!isUuid(id)) return notFound(toolkit, `nothing is at ${request.path}`);
   const parsed = parseBody(cancelSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid cancel request", parsed.errors);
 
   try {
-    const [run] = await withLineScope(deps.definitions, [await deps.runs.cancel(request.params.id as string, parsed.value.reason)]);
+    const [run] = await withLineScope(deps.definitions, [await deps.runs.cancel(id, parsed.value.reason)]);
 
     return run;
   } catch (error) {
-    return badRequest(toolkit, error instanceof Error ? error.message : "could not cancel the run");
+    if (!(error instanceof Refusal)) throw error;
+
+    return badRequest(toolkit, error.message);
   }
 }
 
@@ -74,10 +90,4 @@ function openFilter(value: string | undefined): boolean | undefined {
   if (value === undefined) return undefined;
 
   return value === "true";
-}
-
-function limitOf(value: string | undefined): number {
-  const parsed = value ? Number(value) : DEFAULT_LIMIT;
-
-  return Number.isFinite(parsed) ? Math.min(parsed, MAX_LIMIT) : DEFAULT_LIMIT;
 }

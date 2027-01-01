@@ -28,7 +28,6 @@ mod FAN-OUT-BRANCHES is
   op fanoutEmptyPass : Run Station Nat -> Fact [ctor] .
   op fanoutItem : Visit Nat -> Fact [ctor] .
   op fanoutRedelivered : Visit -> Fact [ctor] .
-  op fanoutBeyondFirst : Run Nat -> Fact [ctor] .
   *** bookkeeping: a start by hand at the body that a person may still make, and one the floor refused
   ops fanoutHandLeft fanoutHandRefused : Run -> Fact [ctor] .
 
@@ -84,8 +83,7 @@ mod FAN-OUT-BRANCHES is
   eq fanoutCarried(RUN, STATION, SOUP) = if fanoutRound(RUN, STATION, SOUP) > 1 then fanoutRound(RUN, STATION, SOUP)
     else sd(nextRound(RUN, fanoutSourceOf(lineOf(RUN, SOUP), STATION), SOUP), 1) fi .
 
-  *** how many branches the fan-out of that iteration started, how many strings the newest list holds, and how
-  *** many branches beyond the first of each fan-out the run started
+  *** how many branches the fan-out of that iteration started, and how many strings the newest list holds
   op fanoutBranches : Run Station Nat Soup -> Nat .
   eq fanoutBranches(RUN, STATION, ROUND, fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = COUNT .
   eq fanoutBranches(RUN, STATION, ROUND, SOUP) = 0 [owise] .
@@ -95,15 +93,6 @@ mod FAN-OUT-BRANCHES is
   op fanoutListed : Run Soup -> Nat .
   eq fanoutListed(RUN, fanoutList(RUN, TEXT) SOUP) = fanoutEntries(TEXT) .
   eq fanoutListed(RUN, SOUP) = 0 [owise] .
-  op fanoutBeyond : Run Soup -> Nat .
-  eq fanoutBeyond(RUN, fanoutBeyondFirst(RUN, COUNT) SOUP) = COUNT .
-  eq fanoutBeyond(RUN, SOUP) = 0 [owise] .
-  op fanoutCountsBeyond : Run Nat Soup -> Soup .
-  eq fanoutCountsBeyond(RUN, COUNT, SOUP) =
-    fanoutBeyondFirst(RUN, fanoutBeyond(RUN, SOUP) + COUNT) fanoutForgets(RUN, SOUP) .
-  op fanoutForgets : Run Soup -> Soup .
-  eq fanoutForgets(RUN, fanoutBeyondFirst(RUN, COUNT) SOUP) = SOUP .
-  eq fanoutForgets(RUN, SOUP) = SOUP [owise] .
 
   *** a visit of that place stands in the fan-out, whatever its state
   op fanoutBranchExists : Visit Nat Soup -> Bool .
@@ -146,7 +135,7 @@ mod FAN-OUT-BRANCHES is
     if fanoutListed(RUN, SOUP) == 0 then fanoutRunsNone(RUN, STATION, SOUP)
     else fanoutStartsAll(branchRun(RUN, STATION, fanoutCarried(RUN, STATION, SOUP), 1), fanoutListed(RUN, SOUP),
       fanoutRegion(RUN, STATION, fanoutCarried(RUN, STATION, SOUP), fanoutListed(RUN, SOUP))
-      fanoutCountsBeyond(RUN, sd(fanoutListed(RUN, SOUP), 1), visitCounted(RUN, SOUP))) fi .
+      visitCounted(RUN, SOUP)) fi .
   eq fanoutLaunches(RUN, STATION, SOUP) = visitOpens(RUN, STATION, SOUP) [owise] .
   *** what a fan-out over an empty list does, which the part on the join says
   op fanoutRunsNone : Run Station Soup -> Soup .

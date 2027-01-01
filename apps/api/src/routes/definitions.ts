@@ -7,8 +7,9 @@ import type { Deps } from "../deps.js";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "../http-status.js";
 import { parseBody } from "../parse.js";
 import { badRequest, conflict, notFound } from "../problem.js";
-import { agentDefinitionBodySchema, lineBodySchema, stationBodySchema } from "../schemas.js";
+import { agentDefinitionBodySchema, bodyIdSchema, lineBodySchema, stationBodySchema } from "../schemas.js";
 import { registerStartRoute } from "./start.js";
+import { definitionsQuerySchema } from "./query.js";
 
 interface KindRoutes<Body> {
   base: string;
@@ -41,9 +42,9 @@ export function registerDefinitionRoutes(server: Server, deps: Deps): void {
 
 function registerKindRoutes<Body>(server: Server, deps: Deps, routes: KindRoutes<Body>): void {
   const { base, kind, bodySchema } = routes;
-  const idSchema = z.intersection(z.object({ id: z.string() }), bodySchema);
+  const idSchema = z.intersection(z.object({ id: bodyIdSchema }), bodySchema);
 
-  server.route({ method: "GET", path: `/${base}`, handler: (request) => listLatest(deps, kind, request) });
+  server.route({ method: "GET", path: `/${base}`, handler: (request, toolkit) => listLatest(deps, kind, request, toolkit) });
   server.route({ method: "GET", path: `/${base}/{id}`, handler: (request, toolkit) => getLatest(deps, kind, request, toolkit) });
   server.route({ method: "GET", path: `/${base}/{id}/versions`, handler: (request) => listVersions(deps, kind, request) });
   server.route({ method: "GET", path: `/${base}/{id}/versions/{hash}`, handler: (request, toolkit) => getVersion(deps, kind, request, toolkit) });
@@ -99,7 +100,10 @@ async function validateLineBody(deps: Deps, body: LineBody): Promise<string[]> {
   return validateLine(body, { stations: new Set(bodies.keys()), bodies });
 }
 
-async function listLatest(deps: Deps, kind: DefinitionKind, request: Request) {
+async function listLatest(deps: Deps, kind: DefinitionKind, request: Request, toolkit: ResponseToolkit) {
+  const parsed = parseBody(definitionsQuerySchema, request.query);
+
+  if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
   const name = typeof request.query.name === "string" ? request.query.name : undefined;
 
   return { items: await deps.definitions.listLatest(kind, name) };

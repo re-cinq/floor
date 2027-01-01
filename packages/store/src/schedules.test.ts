@@ -38,6 +38,17 @@ describeOnEachStore("SchedulesStore.put", (harness) => {
     });
   });
 
+  it("puts the payload description weekly in the pending event when only that field changes from nightly", async () => {
+    const schedules = harness.schedules();
+    await schedules.put("nightly", { ...SCHEDULE_BODY, payload: { description: "nightly" } });
+    await schedules.put("nightly", { ...SCHEDULE_BODY, payload: { description: "weekly" } });
+
+    expect(await schedules.pending("nightly")).toMatchObject({
+      availableAt: NEXT_OCCURRENCE,
+      payload: { description: "weekly" },
+    });
+  });
+
   it("replaces the pending event's id when put again", async () => {
     const schedules = harness.schedules();
     await schedules.put("nightly", SCHEDULE_BODY);

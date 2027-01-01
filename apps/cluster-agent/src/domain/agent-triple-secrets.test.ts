@@ -1,3 +1,4 @@
+import { LaunchRefused } from "@floor/agent-runner";
 import { describe, expect, it } from "vitest";
 import { buildAgentTriple } from "./agent-triple.js";
 import { brief } from "./agent-triple.fixture.js";
@@ -40,5 +41,14 @@ describe("buildAgentTriple, for a visit a secrets provider answered", () => {
     const { spec } = buildAgentTriple(brief({ settings: { ...settings, secrets: [{ name: "NPM_TOKEN", ref: "npm-token" }] } })).agent;
 
     expect(spec?.secrets).toBeUndefined();
+  });
+});
+
+describe("buildAgentTriple for a gateway token nothing holds", () => {
+  it("throws a LaunchRefused for a visit whose server search has no secret key", () => {
+    const search = { name: "search", transport: "http" as const, url: "http://search.test/mcp", visitToken: { audience: "search", scopes: ["context:read"] } };
+    const input = brief({ settings: { prompt: "p", image: "i", mcpServers: [search] } });
+
+    expect(() => buildAgentTriple(input)).toThrow(LaunchRefused);
   });
 });

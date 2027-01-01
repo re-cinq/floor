@@ -42,6 +42,7 @@ export function pipelineProblems(
     ...agentDeclarationProblems(checked, prompts),
     ...unkeyedLine(checked),
     ...malformedEnums(checked),
+    ...emptyOutcomes(checked),
     ...undeclaredBags(checked),
     ...allNodeProblems(checked, prompts),
     ...graphRuleProblems(checked),
@@ -196,6 +197,13 @@ function undescribedOutcome(
           `outcome_descriptions names ${name}, which its station does not declare`,
         ),
       ];
+}
+
+// The floor refuses the put of a station that lists none.
+function emptyOutcomes(checked: Checked): PipelineProblem[] {
+  return Object.entries(checked.stations)
+    .filter(([, station]) => station.emptyOutcomes)
+    .map(([id]) => problem(checked, undefined, "undeclared-outcome", `station ${id}: outcomes is empty, and a station must list at least one`));
 }
 
 interface EnumProduce {

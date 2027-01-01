@@ -1,0 +1,41 @@
+*** The posts of RECORDS and the malformed batch of COSTS-COLLECTING, small enough to replay against the records
+*** route: batches.replay.test.ts. It states no rule. The read with a limit of 0 is in no start.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/presence/concurrency.maude
+load ../../specs/costs/collecting.maude
+load ../../specs/records/spec.maude
+
+mod RECORDS-BATCHES-REPLAY is
+  including RECORDS .
+  including COSTS-COLLECTING .
+  including STORY .
+
+  *** in every start a start has already arrived, so that start-arrives-for-subject never fires
+  *** an open visit to which each kind of batch may be posted
+  eq start("open") = startArrived(SubjectKey.one) visit(stationRun(Run.one, Station.recorded, 1), VisitState.open)
+    recordsPostLeft(stationRun(Run.one, Station.recorded, 1), RecordBatch.sound)
+    recordsPostLeft(stationRun(Run.one, Station.recorded, 1), RecordBatch.oversized)
+    recordsPostLeft(stationRun(Run.one, Station.recorded, 1), RecordBatch.sinkKind) .
+  *** a visit that has reported, to which a worker still posts
+  eq start("reported") = startArrived(SubjectKey.one) visit(stationRun(Run.two, Station.recorded, 1), VisitState.succeeded)
+    recordsPostLeft(stationRun(Run.two, Station.recorded, 1), RecordBatch.sound)
+    recordsPostLeft(stationRun(Run.two, Station.recorded, 1), RecordBatch.oversized)
+    recordsPostLeft(stationRun(Run.two, Station.recorded, 1), RecordBatch.sinkKind) .
+  *** an open visit for which a partly malformed batch with a model call arrives
+  eq start("malformed") = startArrived(SubjectKey.one) visit(stationRun(Run.one, Station.recorded, 1), VisitState.open)
+    costBatchLeft(stationRun(Run.one, Station.recorded, 1))
+    recordsPostLeft(stationRun(Run.one, Station.recorded, 1), RecordBatch.sound) .
+endm

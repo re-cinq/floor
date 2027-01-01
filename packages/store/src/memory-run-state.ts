@@ -2,7 +2,10 @@
 
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { StoredVisit } from "./memory-open-visit.js";
+import type { FloorEvent } from "./events.js";
 import { canonicalRepoOrNull } from "./repo-name.js";
+import type { GivenUpVisit } from "./run-store.js";
+import { isOnSubject } from "./subject-key.js";
 import type { Run } from "./types.js";
 
 export interface StoredRun {
@@ -26,6 +29,13 @@ export function blobsNamedByRuns(state: MemoryRunState): string[] {
   const reportRefs = state.visits.flatMap((visit) => [...Object.values(visit.report?.produced ?? {}), visit.report?.sessionRef]);
 
   return [...startRefs, ...reportRefs].filter((hash): hash is string => typeof hash === "string");
+}
+
+/** A visit is open while it has no report and its run has not finished. */
+export function openVisitIds({ runs, visits }: MemoryRunState): Set<string> {
+  const openRunIds = new Set(runs.filter(({ run }) => run.finishedAt === null).map(({ run }) => run.id));
+
+  return new Set(visits.filter((visit) => visit.report === null && openRunIds.has(visit.runId)).map((visit) => visit.id));
 }
 
 export function findRun(state: MemoryRunState, runId: string): StoredRun | undefined {
@@ -64,6 +74,14 @@ export function runOfVisit(state: MemoryRunState, visitId: string): string | und
   return opened?.runId;
 }
 
+/** The join in sql.ts's givenUpVisitRows. */
+export function givenUpVisitsOf(state: MemoryRunState, events: FloorEvent[]): GivenUpVisit[] {
+  const dead = events.filter((event) => event.name === "station_run.dispatch" && event.deadAt !== null);
+  const waiting = state.visits.filter((visit) => visit.report === null && settledAtOf(state, visit.runId) === null);
+
+  return waiting.flatMap((visit) => dead.filter((event) => event.runId === visit.runId && (event.payload as { visitId: string }).visitId === visit.id).map((event) => ({ visitId: visit.id, error: event.lastError! })));
+}
+
 /** The run lock's key for starts on one subject, which the unique index serialises in SQL. */
 export function subjectLockKey(repo: string | null, subjectKey: string): string {
   return `subject:${canonicalRepoOrNull(repo)}:${subjectKey}`;
@@ -77,4 +95,11 @@ export function settledAtOf(state: MemoryRunState, runId: string): Date | null |
 /** The unique index in SQL: one open run per repo and subject key. */
 export function openRunBySubject(state: MemoryRunState, repo: string | null, subjectKey: string): StoredRun | undefined {
   return state.runs.find(({ run }) => run.repo === canonicalRepoOrNull(repo) && run.subjectKey === subjectKey && run.finishedAt === null);
+}
+
+/** The run a caller's spelling of a subject finds: the one kept under it as written, before one kept folded. */
+export function runOnSubject(state: MemoryRunState, repo: string | null, subjectKey: string): StoredRun | undefined {
+  const respelled = state.runs.find(({ run }) => run.repo === canonicalRepoOrNull(repo) && run.finishedAt === null && isOnSubject(run, subjectKey));
+
+  return openRunBySubject(state, repo, subjectKey) ?? respelled;
 }

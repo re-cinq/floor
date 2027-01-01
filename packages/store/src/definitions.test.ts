@@ -71,6 +71,19 @@ describeOnEachStore("DefinitionsStore.put", ({ definitions }) => {
     });
   });
 
+  it("stores another version of a line when its argument named description turns from a value to a file, keeping the first body", async () => {
+    const declaredValue = { args: { description: { kind: "value" } } };
+    const first = await definitions().put("line", "ship", declaredValue);
+    const second = await definitions().put("line", "ship", { args: { description: { kind: "file" } } });
+    const pinned = await definitions().byHash("line", "ship", first.hash);
+
+    expect({ created: second.created, rehashed: second.hash !== first.hash, pinned: pinned?.body }).toEqual({
+      created: true,
+      rehashed: true,
+      pinned: declaredValue,
+    });
+  });
+
   it("keeps kinds separate, so a line and a station may share an id", async () => {
     const line = await definitions().put("line", "review", { entry: "a" });
     const station = await definitions().put("station", "review", { kind: "agent" });

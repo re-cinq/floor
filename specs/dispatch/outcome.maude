@@ -30,11 +30,13 @@ mod DISPATCH-OUTCOME is
 
   *** the outcome read from the text of an agent's result alone, given whether its station requires one
   op outcomeRead : AgentResult Bool -> VisitState .
-  *** the outcome of the visit: a marker is checked against the outcomes of the station, and without a marker
-  *** the files come first and the text is read after
+  *** the outcome of the visit: a marker and a verdict are checked against the outcomes of the station, and without
+  *** a marker the files come after that check and the text is read last
   op verdictOf : Visit AgentResult Soup -> VisitState .
   eq verdictOf(VISIT, agentResult(markerSays(STANDING), MARKER), SOUP) =
     if outcomeListed(stationOf(VISIT), STANDING, SOUP) then STANDING else VisitState.failed fi .
+  ceq verdictOf(VISIT, agentResult(ResultMarker.absent, markerSays(STANDING)), SOUP) = VisitState.failed
+    if not outcomeListed(stationOf(VISIT), STANDING, SOUP) .
   eq verdictOf(VISIT, RESULT, SOUP) = if filesMissing(VISIT, SOUP) then VisitState.failed
     else outcomeRead(RESULT, has(resultRequired(stationOf(VISIT)), SOUP)) fi [owise] .
   *** the report the floor writes when the agent of the visit ends with that result

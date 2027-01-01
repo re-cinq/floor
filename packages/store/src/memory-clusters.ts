@@ -7,7 +7,7 @@ import {
   clusterTag,
   pendingChangeIds,
   presenceByDefinition,
-  type ClusterBuild,
+  type ClusterRegistration,
   type ClusterHoldingRow,
   type ClusterIdentity,
   type ClusterListRow,
@@ -25,6 +25,8 @@ import { compareText } from "./memory-collation.js";
 import type { MemoryEventState } from "./memory-events.js";
 
 export interface MemoryCluster extends Omit<ClusterVersionsRow, "lastSeenAt">, ClusterSnapshot {
+  /** Missing on a cluster restored from a snapshot of an older floor, and read as `tags`. */
+  registrableTags?: string[];
   tokenHash?: string;
   previousTokenHash?: string;
   pausedAt: Date | null;
@@ -60,7 +62,7 @@ export interface MemoryClusterStoreDeps {
 export class MemoryClusterStore implements ClusterRegistry {
   constructor(private readonly deps: MemoryClusterStoreDeps) {}
 
-  async register(id: string, tags: string[], running: ClusterBuild = {}): Promise<void> {
+  async register(id: string, tags: string[], running: ClusterRegistration = {}): Promise<void> {
     const pausedAt = this.pausedAtOf(id);
     const existing = this.deps.state.clusters.find((cluster) => cluster.id === id);
     const registered: MemoryCluster = {
@@ -68,6 +70,7 @@ export class MemoryClusterStore implements ClusterRegistry {
       ...existing,
       id,
       tags: [...tags],
+      registrableTags: registrableAfter(existing, tags, running.byOwnToken ? [] : tags),
       build: running.build ?? null,
       subsystem: toJsonForm(running.subsystem ?? null),
       models: toJsonForm(running.models ?? null),
@@ -83,7 +86,7 @@ export class MemoryClusterStore implements ClusterRegistry {
 
   async create(id: string, tags: string[], tokenHash: string): Promise<boolean> {
     if (this.deps.state.clusters.some((cluster) => cluster.id === id)) return false;
-    this.deps.state.clusters.push({ id, tags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, registeredAt: this.deps.now(), lastSeenAt: null, tokenHash });
+    this.deps.state.clusters.push({ id, tags: [...tags], registrableTags: [...tags], build: null, subsystem: null, models: null, paused: false, pausedAt: null, registeredAt: this.deps.now(), lastSeenAt: null, tokenHash });
 
     return true;
   }
@@ -94,7 +97,7 @@ export class MemoryClusterStore implements ClusterRegistry {
     if (current) delete current.previousTokenHash;
     const found = current ?? this.deps.state.clusters.find((cluster) => cluster.previousTokenHash === tokenHash);
 
-    return found ? { id: found.id, tags: [...found.tags] } : null;
+    return found ? { id: found.id, tags: [...found.tags], registrableTags: [...registrableOf(found)] } : null;
   }
 
   async rotateToken(id: string, tokenHash: string, options: { revokePrevious?: boolean } = {}): Promise<boolean> {
@@ -138,16 +141,29 @@ export class MemoryClusterStore implements ClusterRegistry {
   }
 
   async recordHolding(clusterId: string, definitionId: string, body: unknown): Promise<RecordedHolding> {
-    enforce(this.deps.state.clusters.some((cluster) => cluster.id === clusterId), `cluster "${clusterId}" is not registered`);
+    this.requireRegistered(clusterId);
     const hash = definitionHash(body);
     const known = await this.deps.definitions.byHash("agent_definition", definitionId, hash);
 
     if (!known) await this.putAgentDefinition(definitionId, body, clusterTag(clusterId));
+    this.writeHolding({ clusterId, definitionId, hash, body });
+
+    return { hash, adopted: !known };
+  }
+
+  async recordRefusedHolding(clusterId: string, definitionId: string, body: unknown): Promise<void> {
+    this.requireRegistered(clusterId);
+    this.writeHolding({ clusterId, definitionId, hash: definitionHash(body), body });
+  }
+
+  private requireRegistered(clusterId: string): void {
+    enforce(this.deps.state.clusters.some((cluster) => cluster.id === clusterId), `cluster "${clusterId}" is not registered`);
+  }
+
+  private writeHolding({ clusterId, definitionId, hash, body }: Omit<MemoryHolding, "appliedAt">): void {
     const held: MemoryHolding = { clusterId, definitionId, hash, body: toJsonForm(body), appliedAt: this.deps.now() };
 
     upsert(this.deps.state.holdings, held, (holding) => holding.clusterId === clusterId && holding.definitionId === definitionId);
-
-    return { hash, adopted: !known };
   }
 
   async holdings(definitionId: string): Promise<ClusterHoldingRow[]> {
@@ -228,6 +244,16 @@ export class MemoryClusterStore implements ClusterRegistry {
       await this.deps.events.enqueue(changedEvent(id, hash, clusterId));
     }
   }
+}
+
+function registrableOf(cluster: MemoryCluster): string[] {
+  return cluster.registrableTags ?? cluster.tags;
+}
+
+function registrableAfter(existing: MemoryCluster | undefined, tags: string[], added: string[]): string[] {
+  const held = existing ? registrableOf(existing) : tags;
+
+  return [...new Set([...held, ...added])];
 }
 
 function upsert<Row>(rows: Row[], row: Row, isSame: (existing: Row) => boolean): void {

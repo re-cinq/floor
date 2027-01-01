@@ -156,6 +156,78 @@ describe("loadSnapshot", () => {
   });
 });
 
+describe("loadSnapshot of a blob section with no uploads", () => {
+  it("loads hello bytes with no warning and records an upload of note.md afterwards", async () => {
+    const { stores, hash, visitId } = await seededStores();
+    delete (stores.state.blobs as { uploads?: unknown }).uploads;
+    await saveSnapshot(file, stores.state);
+
+    const { state, warning } = await loadSnapshot(file);
+    const blobs = createMemoryStores({ now: () => NOW, state }).blobs();
+    const note = await blobs.putForVisit(visitId, Buffer.from("note.md"));
+
+    expect({
+      warning,
+      held: (await blobs.get(hash))?.bytes.toString(),
+      uploaded: await blobs.wasUploadedBy(visitId, note.hash),
+    }).toEqual({ warning: null, held: "hello bytes", uploaded: true });
+  });
+});
+
+describe("loadSnapshot of a visit's upload", () => {
+  it("still knows the visit uploaded note.md after a save and load", async () => {
+    const { stores, visitId } = await seededStores();
+    const { hash } = await stores.blobs().putForVisit(visitId, Buffer.from("note.md"));
+    await saveSnapshot(file, stores.state);
+
+    const { state, warning } = await loadSnapshot(file);
+    const restored = createMemoryStores({ now: () => NOW, state }).blobs();
+
+    expect({ warning, uploaded: await restored.wasUploadedBy(visitId, hash) }).toEqual({ warning: null, uploaded: true });
+  });
+});
+
+describe("loadSnapshot of claimed events", () => {
+  const clockAt = (time: string) => () => new Date(`2026-12-05T${time}:00Z`);
+  const dispatch = { names: ["station_run.dispatch"], limit: 10 };
+
+  async function claimedByA() {
+    const stores = createMemoryStores({ now: () => NOW });
+    const { id } = await stores.events(clockAt("08:00")).enqueue({ name: "station_run.dispatch", payload: {} });
+    await stores.events(clockAt("08:00")).claim({ ...dispatch, claimedBy: "worker-a" });
+
+    return { stores, id };
+  }
+
+  async function reloaded(state: MemoryState) {
+    await saveSnapshot(file, state);
+    const loaded = await loadSnapshot(file);
+    const restored = createMemoryStores({ now: () => NOW, state: loaded.state });
+    const claimByB = async (time: string) => (await restored.events(clockAt(time)).claim({ ...dispatch, claimedBy: "worker-b" })).map((event) => event.id);
+
+    return { warning: loaded.warning, claimByB };
+  }
+
+  it("keeps a dispatch claimed at 08:00 and renewed at 08:04 from worker B at 08:06 after a save and load", async () => {
+    const { stores, id } = await claimedByA();
+    await stores.events(clockAt("08:04")).renew(id, "worker-a");
+
+    const { warning, claimByB } = await reloaded(stores.state);
+
+    expect({ warning, takenAt0806: await claimByB("08:06"), takenAt0810: await claimByB("08:10") }).toEqual({ warning: null, takenAt0806: [], takenAt0810: [id] });
+  });
+
+  it("gives worker B at 08:06 a dispatch claimed at 08:00 in a snapshot saved with no renewals", async () => {
+    const { stores, id } = await claimedByA();
+    const { events: eventState } = stores.state;
+    delete eventState.renewals;
+
+    const { warning, claimByB } = await reloaded(stores.state);
+
+    expect({ warning, takenAt0806: await claimByB("08:06") }).toEqual({ warning: null, takenAt0806: [id] });
+  });
+});
+
 describe("saveSnapshot", () => {
   it("creates the folder when it does not exist", async () => {
     const nested = path.join(folder, "missing", ".floor-studio", "floor-state.json");
@@ -254,5 +326,19 @@ describe("saveSnapshot", () => {
       records: await stores.records().list(visitId, "log", { limit: 10 }),
       clusters: await stores.clusters().liveVersions(),
     });
+  });
+});
+
+describe("a settling in a saved snapshot", () => {
+  it("replays cancelled at 08:00 after the file is reloaded and the run reopened by hand", async () => {
+    const { stores, runId } = await seededStores();
+    await stores.runs().cancel(runId, "no longer wanted");
+    await saveSnapshot(file, stores.state);
+    const reloaded = createMemoryStores({ now: () => NOW, state: (await loadSnapshot(file)).state });
+    await reloaded.runs().openVisitByHand(runId, "review", "ana");
+
+    const page = await reloaded.journal().since(runId, 0, 100);
+
+    expect(page!.items.find((entry) => entry.kind === "run_settled")).toMatchObject({ run: { outcome: "cancelled", reason: "no longer wanted", finishedAt: NOW } });
   });
 });

@@ -20,6 +20,7 @@ mod FAN-OUT-JOIN is
   vars STATION : Station .
   vars ROUND BRANCH COUNT : Nat .
   vars STANDING : VisitState .
+  vars END : EdgeEnd .
   vars SOUP : Soup .
 
   *** a branch of that iteration of the body is still open
@@ -35,12 +36,16 @@ mod FAN-OUT-JOIN is
     else SOUP fi .
 
   *** @stmt J2 @ef269a8d the branches of one fan-out count as one visit of the body
-  *** @stmt J7 @5616f419 the branches of one fan-out count as one visit toward the 200 visits with no person acting
-  *** the floor counts every branch as a visit, and judges the ceiling before it looks where the body's edge leads
+  *** @stmt J7 @6e785246 the branches of one fan-out count as one visit toward the 200 visits with no person acting
+  *** the floor judges the ceiling only where the body's edge leads to a node, whose visit would be one too many
+  op fanoutLeadsOn : EdgeEnd -> Bool .
+  eq fanoutLeadsOn(toNode(STATION)) = true .
+  eq fanoutLeadsOn(END) = false [owise] .
   op fanoutJoins : Run Station Nat Soup -> Soup .
   eq fanoutJoins(RUN, STATION, ROUND, SOUP) =
     if fanoutBranchOpen(RUN, STATION, ROUND, SOUP) then SOUP
-    else if visitsUnattended(RUN, SOUP) + fanoutBeyond(RUN, SOUP) >= visitLimit
+    else if visitsUnattended(RUN, SOUP) >= visitLimit and
+        fanoutLeadsOn(edgeFrom(lineOf(RUN, SOUP), STATION, fanoutOutcome(RUN, STATION, ROUND, SOUP)))
       then visitsRanOut(RUN, fanoutCeilingHit(RUN) SOUP)
     else edgeTakes(RUN, STATION, fanoutOutcome(RUN, STATION, ROUND, SOUP),
       fanoutFolded(RUN, STATION, ROUND, fanoutOutcome(RUN, STATION, ROUND, SOUP)) SOUP) fi fi [owise] .
@@ -52,16 +57,12 @@ mod FAN-OUT-JOIN is
   eq fanoutOutcome(RUN, STATION, ROUND, SOUP) = VisitState.succeeded [owise] .
 
   *** @stmt J6 @18c4d888 an empty list runs no branch, and the walk goes on as if the body reported success
-  *** @stmt J8 @850b5b4b a pass over an empty list takes an iteration of the body
-  *** the floor numbers the pass one past the body's highest iteration, and ends the run as error when the walk
-  *** carried another iteration to the body
-  eq fanoutRunsNone(RUN, STATION, SOUP) =
-    if fanoutCarried(RUN, STATION, SOUP) =/= fanoutRound(RUN, STATION, SOUP)
-    then runSettles(RUN, Outcome.error, fanoutEmptyPass(RUN, STATION, fanoutRound(RUN, STATION, SOUP)) SOUP)
-    else edgeTakes(RUN, STATION, VisitState.succeeded,
-      fanoutEmptyPass(RUN, STATION, fanoutRound(RUN, STATION, SOUP)) SOUP) fi [owise] .
+  *** @stmt J8 @54b8b148 a pass over an empty list takes an iteration of the body
+  *** the pass has the iteration the walk carried to the body, as a visit there would have
+  eq fanoutRunsNone(RUN, STATION, SOUP) = edgeTakes(RUN, STATION, VisitState.succeeded,
+    fanoutEmptyPass(RUN, STATION, fanoutCarried(RUN, STATION, SOUP)) visitCounted(RUN, SOUP)) [owise] .
 
-  *** @stmt C1 @5258b24c a need with collect is what each branch of the latest round produced, in the order of the list
+  *** @stmt C1 @9acc11dc a need with collect is what each branch of the latest round produced, in the order of the list
   *** the station has a need that collects the summaries, and the body whose branches produce them
   op fanoutCollector : Station -> Bool .
   eq fanoutCollector(Station.fanJoin) = true .
@@ -73,16 +74,8 @@ mod FAN-OUT-JOIN is
   eq fanoutLatest(RUN, STATION, SOUP) =
     fanoutGathers(branchRun(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), 1),
       fanoutBranches(RUN, STATION, sd(fanoutRound(RUN, STATION, SOUP), 1), SOUP), SOUP) .
-  *** the floor answers the newest round in which some branch produced a summary, which can be an older one
-  op fanoutProducing : Run Station Soup -> Nat .
-  eq fanoutProducing(RUN, STATION, producedItem(branchRun(RUN, STATION, ROUND, BRANCH), ItemName.summary) SOUP) =
-    max(ROUND, fanoutProducing(RUN, STATION, SOUP)) .
-  eq fanoutProducing(RUN, STATION, SOUP) = 0 [owise] .
-  op fanoutAnswered : Run Station Soup -> Collected .
-  eq fanoutAnswered(RUN, STATION, SOUP) = fanoutGathers(branchRun(RUN, STATION, fanoutProducing(RUN, STATION, SOUP), 1),
-    fanoutBranches(RUN, STATION, fanoutProducing(RUN, STATION, SOUP), SOUP), SOUP) .
   ceq visitOpened(stationRun(RUN, STATION, ROUND), SOUP) = visit(stationRun(RUN, STATION, ROUND), VisitState.open)
-      fanoutCollected(stationRun(RUN, STATION, ROUND), fanoutAnswered(RUN, fanoutCollectedBody(STATION), SOUP)) SOUP
+      fanoutCollected(stationRun(RUN, STATION, ROUND), fanoutLatest(RUN, fanoutCollectedBody(STATION), SOUP)) SOUP
     if fanoutCollector(STATION) .
 
   *** @stmt C3 @0b9ab24e a branch that produced nothing under the name is left out of the array

@@ -111,7 +111,7 @@ The cluster agent hands the token to the pod. It writes `Bearer <token>` into `a
 
 Two servers of one definition that both have a `visit_token` MUST NOT have names that differ only in case or in characters other than letters and digits, such as `my-search` and `my_search`. The cluster agent then starts no pod for the visit, and its dispatch fails with an error naming both. The same happens, naming the server, when the floor's brief carries no token for a server that has a `visit_token`. The visit ends at its deadline.
 
-The token is not renewed. It expires at the visit's deadline, and the floor ends a visit at its deadline. A visit that runs again is a new visit and gets a new token.
+The token is not renewed. It expires at the visit's deadline, or up to `timeout_minutes` later when the definition names a `model_fallback`, and the floor ends a visit at its deadline. A visit that runs again is a new visit and gets a new token.
 
 An entry of `headers` or of a server's `env`:
 
@@ -191,7 +191,7 @@ kubectl -n <agents namespace> create secret generic agent-secrets-acme-shop-c566
 
 The secrets are on the visit's `Agent`, not on the recipe, so visits of two repositories that run the same settings still share one recipe. ([validated by `agent-triple-secrets.test.ts:25`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/agent-triple-secrets.test.ts#L25))
 
-This needs an ai-agent-subsystem that reads `secret` on a secrets entry, which is v0.23.0 or later. An older one ignores it and would read the key from `agent-secrets`, so the cluster agent MUST refuse the visit, before it writes anything, on a cluster whose subsystem names an older version or none. ([validated by `kube-launcher.test.ts:70`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/kube-launcher.test.ts#L70), [validated by `kube-launcher.test.ts:80`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/kube-launcher.test.ts#L80), [validated by `secrets-subsystem.test.ts:13`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/secrets-subsystem.test.ts#L13))
+This needs an ai-agent-subsystem that reads `secret` on a secrets entry, which is v0.23.0 or later. An older one ignores it and would read the key from `agent-secrets`, so the cluster agent MUST refuse the visit, before it writes anything, on a cluster whose subsystem names an older version or none. The visit then fails with that reason, without waiting for its deadline. ([validated by `kube-launcher.test.ts:70`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/kube-launcher.test.ts#L70), [validated by `kube-launcher.test.ts:80`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/kube-launcher.test.ts#L80), [validated by `secrets-subsystem.test.ts:13`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/domain/secrets-subsystem.test.ts#L13))
 
 The cluster agent MUST create an Agent that names secrets with strict field validation, so a cluster whose CRDs are older than v0.23.0 and have no `secret` field refuses the Agent instead of storing it without one. ([validated by `agent-resources.test.ts:47`](https://github.com/re-cinq/floor/blob/main/apps/cluster-agent/src/kube/agent-resources.test.ts#L47))
 
@@ -231,8 +231,8 @@ An agent says how its visit ended on a line of its own in its last reply.
 | A line `LORE_NODE_RESULT: <outcome>`, where the outcome is one the station lists, or `failed` | That outcome |
 | A line `LORE_NODE_RESULT: {"outcome": "<outcome>", "produced": {"<name>": "<text>"}}` | That outcome, and each named `value` the station produces |
 | A `LORE_NODE_RESULT:` line with anything else | `failed` |
-| No such line, and `REVIEW_RESULT: CHANGES_REQUESTED` | `changes_requested` |
-| No such line, and `REVIEW_RESULT: APPROVED` | `success` |
+| No such line, and a last verdict of `REVIEW_RESULT: CHANGES_REQUESTED` | `changes_requested`, or `failed` when the station does not list it |
+| No such line, and a last verdict of `REVIEW_RESULT: APPROVED` | `success`, or `failed` when the station does not list it |
 | None of these | `success`, or `failed` when the station sets `result_required` |
 
 Every value of `produced` MUST be text. A value that is not text (a number, a list, an object, `true`, `null`) under a `value` the station produces fails the visit, and the error names it: `produced review_mode is 3, not text`. ([validated by `sink.test.ts:290`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink.test.ts#L290)) The error is cut to its first 300 characters. ([validated by `sink.test.ts:294`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink.test.ts#L294)) Under a name the station does not produce, it is dropped. ([validated by `sink.test.ts:300`](https://github.com/re-cinq/floor/blob/main/apps/api/src/routes/sink.test.ts#L300)) A list for a fan-out is a JSON array written as text, such as `"topics": "[\"billing\", \"search\"]"`.

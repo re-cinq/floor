@@ -26,7 +26,7 @@ A station and an agent definition are the two definitions a line's node leads to
 - A key the floor does not know is dropped at the top of a definition's body, in its settings, in a variant and in a price, and the body is not refused for it, while such a key inside `pod_resources`, inside its `requests` or `limits`, or inside the `visit_token` of an MCP server refuses the body.
 - A put of a station or an agent definition that is refused answers 400 with the detail `invalid <kind> "<id>" body` and a list of every error, as a post does, and stores nothing.
 - The `timeout_minutes` of an agent definition must be a whole number above 0, and a price may not be negative.
-- A body that a cluster reports with `agent_definition.reported`, and that is no version the floor holds of that agent definition, is stored as its latest version without the check that a put makes.
+- A body that a cluster reports with `agent_definition.reported`, and that is no version the floor holds of that agent definition, is stored as its latest version when it passes the check that a put makes, and makes no version when it fails it. ([validated by adopts config.warm_pool, a key the floor does not know, reported by east as reviewer's latest version](../../apps/api/src/routes/clusters.test.ts#L127), [validated by keeps the put version of reviewer latest and holds east's body with $problem](../../apps/api/src/routes/clusters.test.ts#L148))
 - A `POST` of a station or an agent definition under an id that exists stores a new version as a put does, and answers 201.
 
 ## Versions
@@ -36,7 +36,7 @@ A station and an agent definition are the two definitions a line's node leads to
 - A new version of an agent definition makes no new version of a station that names it.
 - `GET /stations/{id}` and `GET /agent-definitions/{id}` answer the latest version, and the routes under `versions` answer every version or the one a hash names.
 - Putting again the content of an earlier version makes that version the latest again under the hash it had, makes no new version, and answers `created: true`.
-- The hash that names a version leaves out every key named `description` or `outcomeDescriptions` at any depth of the body, so a put that differs from a stored version only under such a key makes no new version and overwrites the body of that version.
+- The hash that names a version leaves out a `description` and an `outcomeDescriptions` on the body itself and on an entry of a list directly under it, such as an item a station produces, so a put that rewords only those makes no new version and the floor answers the newest words, and a key of one of those names any deeper, such as an environment variable named `description`, is content like any other. ([validated by writes an event for cluster east when only its env variable named description changes](../../packages/store/src/clusters.test.ts#L76))
 - Two definitions of one kind with the same content under different ids have the same hash, and a visit records only the hash.
 - The versions of a definition are listed newest first by the time each was last put, archived versions included, and the list of latest definitions is ordered by id in code-point order.
 - `GET /stations` and `GET /agent-definitions` leave out what is archived, and `?name=<id>` narrows the list to that one id.

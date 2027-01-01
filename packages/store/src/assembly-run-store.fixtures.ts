@@ -101,8 +101,20 @@ export interface RunScenarios extends RunPorts {
   reviewSucceedsIntoRetrospective: () => Promise<RetrospectiveOpened>;
 }
 
+/** The payloads of the start events the run has posted for `node`, oldest first. */
+export async function startPayloadsOf(events: () => EventQueue, runId: string, node: string): Promise<unknown[]> {
+  const all = await events().listByRun(runId);
+
+  return all.filter((event) => event.name === `node.${node}.start`).map((event) => event.payload);
+}
+
 export interface StoreFixture extends RunScenarios {
   pool: () => PgPool;
+}
+
+/** A line whose run stays open after its start: its first node waits for the loop. */
+export function openDigestLine(args: LineBody["args"]): LineBody {
+  return { entry: "digest", exit: "done", args, nodes: [{ id: "digest", station: "digest" }, { id: "done" }], edges: [{ from: "digest", to: "done", on: "success" }] };
 }
 
 export function runScenarios(harness: StoreHarnessWith<"runs" | "definitions">): RunScenarios {

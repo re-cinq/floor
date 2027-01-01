@@ -36,29 +36,25 @@ mod DISTRIBUTION-TOKENS is
     clusterToken(CLUSTER, OTHER) SOUP) = clusterToken(CLUSTER, OTHER) SOUP .
   eq unusedStopped(CLUSTER, NEWEST, tokenUnused(CLUSTER, NEWEST) SOUP) = SOUP .
   eq unusedStopped(CLUSTER, NEWEST, SOUP) = SOUP [owise] .
-  *** the brief of a visit answers the agent of the cluster: the service token reaches it, a cluster token does not
-  op briefReached : Cluster Soup -> Bool .
-  eq briefReached(CLUSTER, SOUP) = not distributionOwnToken(CLUSTER, SOUP) .
-
-  *** @stmt T1 @9b2145b5 a cluster token is one cluster's, and it reaches only the nine routes the cluster agent calls
+  *** @stmt T1 @e050cacb a cluster token is one cluster's, and it reaches only the ten routes the cluster agent calls
   *** @stmt T10 @d332c00e the recipes route answers any cluster token for any agent definition
   op distributionReachSaid : -> Sayings .
   eq distributionReachSaid =
-    clusterReach("distribution:T1", "POST /clusters" & "GET /clusters" & "PUT /clusters/{id}/paused" &
-      "POST /clusters/{id}/token" & "DELETE /clusters/{id}" & "GET /station-runs/{id}/brief" &
-      "POST /station-runs/{id}/sink" & "GET /agent-definitions/presence" & "GET /agent-definitions/{id}/clusters",
+    clusterReach("distribution:T1", "POST /clusters" +& "GET /clusters" +& "PUT /clusters/{id}/paused" +&
+      "POST /clusters/{id}/token" +& "DELETE /clusters/{id}" +&
+      "POST /station-runs/{id}/sink" +& "GET /agent-definitions/presence" +& "GET /agent-definitions/{id}/clusters",
       Access.forbidden) ;;
-    clusterReach("distribution:T1", "PUT /clusters/{id}" & "POST /events" & "POST /events/claim" &
-      "POST /events/{id}/ack" & "POST /events/{id}/fail", Access.own) ;;
-    clusterReach("distribution:T1", "PUT /clusters/{id}/repository-secrets" &
-      "GET /clusters/{id}/repository-secret-changes" &
+    clusterReach("distribution:T1", "PUT /clusters/{id}" +& "POST /events" +& "POST /events/claim" +&
+      "POST /events/{id}/ack" +& "POST /events/{id}/fail" +& "GET /station-runs/{id}/brief", Access.own) ;;
+    clusterReach("distribution:T1", "PUT /clusters/{id}/repository-secrets" +&
+      "GET /clusters/{id}/repository-secret-changes" +&
       "POST /clusters/{id}/repository-secret-changes/{changeId}/settled", Access.own) ;;
     clusterReach("distribution:T10", "GET /agent-definitions/{id}/recipes", Access.open) ;;
     answersTo("distribution:T10", callerNamed(Caller.cluster), "GET /agent-definitions/{id}/recipes",
       "agent definitions it is answered for", "any, whatever the tags of its cluster") .
   op clusterReach : String RouteList Access -> Sayings .
   eq clusterReach(STATEMENT, noRoute, HOW) = nothingSaid .
-  eq clusterReach(STATEMENT, ROUTE & ROUTES, HOW) =
+  eq clusterReach(STATEMENT, ROUTE +& ROUTES, HOW) =
     answersTo(STATEMENT, callerNamed(Caller.cluster), ROUTE, "access", accessNamed(HOW)) ;;
     clusterReach(STATEMENT, ROUTES, HOW) .
 
@@ -89,6 +85,7 @@ mod DISTRIBUTION-TOKENS is
   eq scenario("distribution:T6") =
     tokenMinted(Cluster.satellite, TokenMint.keepPrevious, tokenNewest(Cluster.satellite, none), none) ==
     clusterToken(Cluster.satellite, 1) tokenUnused(Cluster.satellite, 1) .
+  *** @stmt T12 @ed7d6251 a brief answers a cluster token only while its cluster holds the claim on the visit's dispatch
   op distributionTokensSaid : -> Sayings .
   eq distributionTokensSaid = distributionReachSaid ;;
     answers("distribution:T3", "POST /clusters/{id}/token", "answers", "the new token, once") ;;
@@ -99,7 +96,11 @@ mod DISTRIBUTION-TOKENS is
     answers("distribution:T7", "POST /clusters/{id}/token", "status for an unknown id", "404") ;;
     answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "event it may post",
       "agent_definition.reported with its own cluster id") ;;
-    answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "status for any other post", "403") .
+    answersTo("distribution:T8", callerNamed(Caller.cluster), "POST /events", "status for any other post", "403") ;;
+    answersTo("distribution:T12", callerNamed(Caller.cluster), "GET /station-runs/{id}/brief",
+      "status for a visit whose dispatch its cluster does not hold", "403") ;;
+    answersTo("distribution:T12", callerNamed(Caller.cluster), "GET /station-runs/{id}/brief",
+      "status for a visit the floor does not have", "403") .
 
   *** @stmt T11 @9baba196 a cluster agent on its own token dispatches a visit it claimed
   eq promise("distribution:T11") =
@@ -114,9 +115,7 @@ mod DISTRIBUTION-TOKENS is
   eq act('distribution-new-token-is-first-used) = "The agent of the cluster uses its new token for the first time." .
   eq act('distribution-agent-claims-dispatch) = "The agent of the cluster claims the dispatch of the visit." .
   eq act('distribution-agent-launches-visit) =
-    "The agent reads the brief of the visit with the service token, launches its pod and acks the dispatch." .
-  eq act('distribution-agent-is-refused-brief) =
-    "The agent asks for the brief with its cluster token, is answered 403, and fails the dispatch back." .
+    "The agent reads the brief of the visit whose dispatch it holds, launches its pod and acks the dispatch." .
   eq claim("distribution:T4") =
     "a cluster has two tokens that work only while its agent has not used the newer one, and never three." .
   eq claim("distribution:T11") = "a visit whose dispatch a cluster agent claimed gets its pod." .

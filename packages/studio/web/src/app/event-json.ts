@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { outcomeRefusalOf } from "@re-cinq/floor-assembly-lines/outcome-refusal";
 import type { Produced, ReportField, StandInAction } from "./stand-in-report";
 
 export type ReportAction = Extract<StandInAction, { kind: "report" }>;
@@ -93,17 +94,9 @@ export function answerOfEventText(text: string, check: EventCheck): EventRead {
   const { outcome, produced } = payload.report;
   const outputs = outputFieldsOf(check.actions);
   const refusal =
-    outcomeRefusalOf(check, outcome) ?? undeclaredRefusalOf(check.stationId, produced, outputs) ?? outsideEnumRefusalOf(check.stationId, produced, outputs);
+    outcomeRefusalOf({ ...check, outcomes: check.actions.map((action) => action.outcome), outcome }) ?? undeclaredRefusalOf(check.stationId, produced, outputs) ?? outsideEnumRefusalOf(check.stationId, produced, outputs);
 
   return refusal === undefined ? { outcome, produced } : { refusal };
-}
-
-function outcomeRefusalOf(check: EventCheck, outcome: string): string | undefined {
-  const outcomes = check.actions.map((action) => action.outcome);
-
-  return outcomes.includes(outcome)
-    ? undefined
-    : `${check.nodeId} cannot report ${outcome}: its station ${check.stationId} has the outcomes ${outcomes.join(", ")}`;
 }
 
 export function outputFieldsOf(actions: StandInAction[]): ReportField[] {

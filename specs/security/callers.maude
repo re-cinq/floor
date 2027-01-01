@@ -12,60 +12,65 @@ mod SECURITY-CALLERS is
 
   *** the six routes served with no credential, and the two live sockets
   ops openRoutes socketRoutes : -> RouteList .
-  eq openRoutes = "GET /healthz" & "GET /readyz" & "GET /version" & "GET /metrics" & "GET /.well-known/jwks.json" &
+  eq openRoutes = "GET /healthz" +& "GET /readyz" +& "GET /version" +& "GET /metrics" +& "GET /.well-known/jwks.json" +&
     "GET /skills/settings.json" .
-  eq socketRoutes = "GET /assembly-runs/live" & "GET /assembly-runs/{id}/live" .
+  eq socketRoutes = "GET /assembly-runs/live" +& "GET /assembly-runs/{id}/live" .
 
-  *** the routes a visit token reaches for its own visit, and the two it reaches whatever it names
+  *** the routes a visit token reaches for its own visit, and the two it reaches whatever it names; the brief is one
+  *** a cluster token reaches too
   ops visitOwnRoutes visitOpenRoutes visitRoutes : -> RouteList .
-  eq visitOwnRoutes =
-    "GET /station-runs/{id}/brief" & "POST /station-runs/{id}/sink" & "POST /station-runs/{id}/git-credential" &
-    "POST /station-runs/{id}/records" & "GET /station-runs/{id}/records" & "POST /conversations/{id}" &
-    "GET /conversations/{id}" & "GET /blobs/{hash}" .
-  eq visitOpenRoutes = "POST /blobs" & "POST /assembly-lines/{id}/start" .
-  eq visitRoutes = visitOwnRoutes & visitOpenRoutes & "POST /events" .
+  eq visitOwnRoutes = "GET /station-runs/{id}/brief" +& visitAloneRoutes .
+  op visitAloneRoutes : -> RouteList .
+  eq visitAloneRoutes = "POST /station-runs/{id}/sink" +& "POST /station-runs/{id}/git-credential" +&
+    "POST /station-runs/{id}/records" +& "GET /station-runs/{id}/records" +& "POST /conversations/{id}" +&
+    "GET /conversations/{id}" +& "GET /blobs/{hash}" .
+  eq visitOpenRoutes = "POST /blobs" +& "POST /assembly-lines/{id}/start" .
+  eq visitRoutes = visitOwnRoutes +& visitOpenRoutes +& "POST /events" .
 
   *** the routes a cluster token reaches for its own cluster, beside the recipes route and POST /events
   ops clusterOwnRoutes clusterRoutes : -> RouteList .
-  eq clusterOwnRoutes = "PUT /clusters/{id}" & "POST /events/claim" & "POST /events/{id}/ack" &
-    "POST /events/{id}/fail" & "PUT /clusters/{id}/repository-secrets" &
-    "GET /clusters/{id}/repository-secret-changes" &
+  eq clusterOwnRoutes = "PUT /clusters/{id}" +& "POST /events/claim" +& "POST /events/{id}/ack" +&
+    "POST /events/{id}/fail" +& "PUT /clusters/{id}/repository-secrets" +&
+    "GET /clusters/{id}/repository-secret-changes" +&
     "POST /clusters/{id}/repository-secret-changes/{changeId}/settled" .
-  eq clusterRoutes = clusterOwnRoutes & "GET /agent-definitions/{id}/recipes" & "POST /events" .
+  eq clusterRoutes = clusterOwnRoutes +& "GET /station-runs/{id}/brief" +&
+    "GET /agent-definitions/{id}/recipes" +& "POST /events" .
 
   *** every guarded route that only the service token reaches
   op serviceRoutes : -> RouteList .
   eq serviceRoutes =
-    "DELETE /agent-definitions/{id}" & "DELETE /assembly-lines/{id}" & "DELETE /assembly-lines/{id}/repos/{repo}" &
-    "DELETE /clusters/{id}" & "DELETE /repository-secrets/keys/{key}" & "DELETE /schedules/{id}" &
-    "DELETE /stations/{id}" & "GET /agent-definitions" & "GET /agent-definitions/presence" &
-    "GET /agent-definitions/{id}" & "GET /agent-definitions/{id}/clusters" & "GET /agent-definitions/{id}/versions" &
-    "GET /agent-definitions/{id}/versions/{hash}" & "GET /assembly-lines" & "GET /assembly-lines/{id}" &
-    "GET /assembly-lines/{id}/repos/{repo}" & "GET /assembly-lines/{id}/repos/{repo}/versions" &
-    "GET /assembly-lines/{id}/versions" & "GET /assembly-lines/{id}/versions/{hash}" & "GET /assembly-runs" &
-    "GET /assembly-runs/{id}" & "GET /clusters" & "GET /costs" & "GET /events" & "GET /events/{id}" &
-    "GET /migrations" & "GET /migrations/{name}" & "GET /repository-secrets" & "GET /schedules" &
-    "GET /schedules/{id}" & "GET /station-runs" & "GET /station-runs/{id}" & "GET /stations" & "GET /stations/{id}" &
-    "GET /stations/{id}/versions" & "GET /stations/{id}/versions/{hash}" & "GET /workers" &
-    "POST /agent-definitions" & "POST /assembly-lines" & "POST /assembly-runs/{id}/cancel" & "POST /clusters" &
-    "POST /clusters/{id}/token" & "POST /schedules" & "POST /schedules/{id}/trigger" & "POST /stations" &
-    "PUT /agent-definitions/{id}" & "PUT /assembly-lines/{id}" & "PUT /assembly-lines/{id}/repos/{repo}" &
-    "PUT /clusters/{id}/paused" & "PUT /migrations/{name}" & "PUT /repository-secrets/keys/{key}" &
-    "PUT /schedules/{id}" & "PUT /stations/{id}" .
+    "DELETE /agent-definitions/{id}" +& "DELETE /assembly-lines/{id}" +& "DELETE /assembly-lines/{id}/repos/{repo}" +&
+    "DELETE /clusters/{id}" +& "DELETE /repository-secrets/keys/{key}" +& "DELETE /schedules/{id}" +&
+    "DELETE /stations/{id}" +& "GET /agent-definitions" +& "GET /agent-definitions/presence" +&
+    "GET /agent-definitions/{id}" +& "GET /agent-definitions/{id}/clusters" +& "GET /agent-definitions/{id}/versions" +&
+    "GET /agent-definitions/{id}/versions/{hash}" +& "GET /assembly-lines" +& "GET /assembly-lines/{id}" +&
+    "GET /assembly-lines/{id}/repos/{repo}" +& "GET /assembly-lines/{id}/repos/{repo}/versions" +&
+    "GET /assembly-lines/{id}/versions" +& "GET /assembly-lines/{id}/versions/{hash}" +& "GET /assembly-runs" +&
+    "GET /assembly-runs/{id}" +& "GET /clusters" +& "GET /costs" +& "GET /events" +& "GET /events/{id}" +&
+    "GET /migrations" +& "GET /migrations/{name}" +& "GET /repository-secrets" +& "GET /schedules" +&
+    "GET /schedules/{id}" +& "GET /station-runs" +& "GET /station-runs/{id}" +& "GET /stations" +&
+    "GET /stations/{id}" +&
+    "GET /stations/{id}/versions" +& "GET /stations/{id}/versions/{hash}" +& "GET /workers" +&
+    "POST /agent-definitions" +& "POST /assembly-lines" +& "POST /assembly-runs/{id}/cancel" +& "POST /clusters" +&
+    "POST /clusters/{id}/token" +& "POST /events/{id}/renew" +& "POST /schedules" +& "POST /schedules/{id}/trigger" +&
+    "POST /stations" +&
+    "PUT /agent-definitions/{id}" +& "PUT /assembly-lines/{id}" +& "PUT /assembly-lines/{id}/repos/{repo}" +&
+    "PUT /clusters/{id}/paused" +& "PUT /migrations/{name}" +& "PUT /repository-secrets/keys/{key}" +&
+    "PUT /schedules/{id}" +& "PUT /stations/{id}" .
 
   *** every route that asks for a credential, the sockets apart
   op guardedRoutes : -> RouteList .
-  eq guardedRoutes = visitOwnRoutes & visitOpenRoutes & "POST /events" & clusterOwnRoutes &
-    "GET /agent-definitions/{id}/recipes" & serviceRoutes .
+  eq guardedRoutes = visitOwnRoutes +& visitOpenRoutes +& "POST /events" +& clusterOwnRoutes +&
+    "GET /agent-definitions/{id}/recipes" +& serviceRoutes .
 
   *** what each of the routes answers one kind of caller, and what each answers every caller
   op answersEach : String String RouteList String String -> Sayings .
   eq answersEach(STATEMENT, CALLER, noRoute, PROPERTY, VALUE) = nothingSaid .
-  eq answersEach(STATEMENT, CALLER, ROUTE & ROUTES, PROPERTY, VALUE) =
+  eq answersEach(STATEMENT, CALLER, ROUTE +& ROUTES, PROPERTY, VALUE) =
     answersTo(STATEMENT, CALLER, ROUTE, PROPERTY, VALUE) ;; answersEach(STATEMENT, CALLER, ROUTES, PROPERTY, VALUE) .
   op answersAll : String RouteList String String -> Sayings .
   eq answersAll(STATEMENT, noRoute, PROPERTY, VALUE) = nothingSaid .
-  eq answersAll(STATEMENT, ROUTE & ROUTES, PROPERTY, VALUE) =
+  eq answersAll(STATEMENT, ROUTE +& ROUTES, PROPERTY, VALUE) =
     answers(STATEMENT, ROUTE, PROPERTY, VALUE) ;; answersAll(STATEMENT, ROUTES, PROPERTY, VALUE) .
   *** a caller is answered that access by each of the routes
   op reachesEach : String Caller RouteList Access -> Sayings .
@@ -80,7 +85,7 @@ mod SECURITY-CALLERS is
   *** the sayings below are the same in every state, so each is worked out once
   op securityOpenSaid : -> Sayings [memo] .
   eq securityOpenSaid =
-    reachesEach("security:C1", Caller.service, guardedRoutes & socketRoutes & openRoutes, Access.open) ;;
+    reachesEach("security:C1", Caller.service, guardedRoutes +& socketRoutes +& openRoutes, Access.open) ;;
     reachesEach("security:C2", Caller.gateway, guardedRoutes, Access.unauthenticated) ;;
     answersAll("security:C3", openRoutes, "access", accessNamed(Access.open)) ;;
     reachesEach("security:C4", Caller.visit, socketRoutes, Access.socketClosed) ;;
@@ -89,14 +94,17 @@ mod SECURITY-CALLERS is
     reachesEach("security:C4", Caller.nobody, socketRoutes, Access.socketClosed) ;;
     reachesEach("security:C5", Caller.nobody, guardedRoutes, Access.unauthenticated) .
 
-  *** @stmt C7 @05d81343 a cluster token reaches nine routes
-  *** @stmt C8 @490783db every other guarded route answers a cluster token 403, and so does another cluster's id
+  *** @stmt C7 @7db6cc04 a cluster token reaches ten routes
+  *** @stmt C8 @1a1c5c6d every other guarded route answers a cluster token 403, and so does another cluster's id
   op securityClusterSaid : -> Sayings [memo] .
   eq securityClusterSaid =
-    reachesEach("security:C7", Caller.cluster, clusterOwnRoutes & "POST /events", Access.own) ;;
+    reachesEach("security:C7", Caller.cluster, clusterOwnRoutes +& "POST /events" +&
+      "GET /station-runs/{id}/brief", Access.own) ;;
     reachesEach("security:C7", Caller.cluster, "GET /agent-definitions/{id}/recipes", Access.open) ;;
-    reachesEach("security:C8", Caller.cluster, visitOwnRoutes & visitOpenRoutes & serviceRoutes, Access.forbidden) ;;
-    answersEach("security:C8", callerNamed(Caller.cluster), clusterOwnRoutes & "POST /events",
+    reachesEach("security:C8", Caller.cluster, visitAloneRoutes +& visitOpenRoutes +& serviceRoutes,
+      Access.forbidden) ;;
+    answersEach("security:C8", callerNamed(Caller.cluster),
+      clusterOwnRoutes +& "POST /events" +& "GET /station-runs/{id}/brief",
       "status for what is another cluster's", "403") .
 
   op securityCallersSaid : -> Sayings .

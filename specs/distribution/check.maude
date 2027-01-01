@@ -40,7 +40,9 @@ mod DISTRIBUTION-CHECK is
   *** two clusters that hold version 1, one of which reports a body the floor holds no version of
   eq start("reported holding") = cluster(Cluster.internal, seenAt(0)) cluster(Cluster.satellite, seenAt(0))
     definitionLatest(AgentDefinition.shared, 1) clusterHolds(Cluster.internal, AgentDefinition.shared, 1)
-    clusterHolds(Cluster.satellite, AgentDefinition.shared, 1) unknownBodyReportLeft(Cluster.satellite) .
+    clusterHolds(Cluster.satellite, AgentDefinition.shared, 1)
+    unknownBodyReportLeft(Cluster.satellite, ReportedBody.valid)
+    unknownBodyReportLeft(Cluster.satellite, ReportedBody.invalid) .
   *** an event of an agent definition the floor no longer has
   eq start("gone definition") = cluster(Cluster.internal, seenAt(0))
     definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued) .

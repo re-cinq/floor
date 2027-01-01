@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LineBody, StationBody, Visit } from "@floor/store";
+import type { LineBody, RunStore, StationBody, Visit } from "@floor/store";
 import { setupTestServer } from "../test-server.js";
 import { SERVICE_STATION } from "../test-fixtures.js";
 import { Sweeper } from "./sweep.js";
@@ -20,8 +20,8 @@ const WORK_LINE: LineBody = {
   ],
 };
 
-function sweeper(): Sweeper {
-  return new Sweeper({ runs: deps().runs, events: deps().events, now: deps().now });
+function sweeper(runs: RunStore = deps().runs): Sweeper {
+  return new Sweeper({ runs, events: deps().events, now: deps().now });
 }
 
 async function startWork(workStation: StationBody): Promise<{ runId: string; visit: Visit }> {
@@ -97,7 +97,7 @@ async function unclaimedDispatchScenario(): Promise<{ visit: Visit; dispatchId: 
 }
 
 async function backdateEventCreatedAt(eventId: string, createdAt: Date): Promise<void> {
-  await pool().query(`update events set created_at = $1 where id = $2`, [createdAt, eventId]);
+  await pool().query(`update events set created_at = $1, not_before = $1 where id = $2`, [createdAt, eventId]);
 }
 
 describe("Sweeper: unclaimed dispatches", () => {
@@ -139,5 +139,60 @@ describe("Sweeper: repeated sweeps", () => {
     const secondSweep = await sweeper().sweep();
 
     expect(secondSweep).toBe(0);
+  });
+});
+
+const SECRET_REFUSED = "station run names the secret NPM_TOKEN";
+
+async function givenUpVisit(): Promise<{ runId: string; visitId: string }> {
+  const { runId, visit } = await startWork(SERVICE_STATION);
+  const runEvents = await deps().events.listByRun(runId);
+  const dispatch = runEvents.find((event) => event.name === "station_run.dispatch")!;
+
+  await deps().events.deadLetter(dispatch.id, SECRET_REFUSED);
+
+  return { runId, visitId: visit.id };
+}
+
+function closingTheFirstAfterTheRead(): RunStore {
+  const { runs } = deps();
+
+  return Object.assign(Object.create(runs) as RunStore, {
+    visitsGivenUp: async () => {
+      const givenUp = await runs.visitsGivenUp();
+
+      await runs.report(givenUp[0]!.visitId, { outcome: "success" });
+
+      return givenUp;
+    },
+  });
+}
+
+describe("Sweeper: visits whose dispatch is dead", () => {
+  it("reports failed with station run names the secret NPM_TOKEN before the visit's deadline", async () => {
+    const { visitId } = await givenUpVisit();
+
+    await sweeper().sweep();
+    const swept = await deps().runs.visit(visitId);
+
+    expect(swept!.report).toEqual({ outcome: "failed", error: SECRET_REFUSED });
+  });
+
+  it("starts node recover, along the failed edge", async () => {
+    const { runId } = await givenUpVisit();
+
+    await sweeper().sweep();
+    const runEvents = await deps().events.listByRun(runId);
+
+    expect(runEvents.map((event) => event.name).filter((name) => name === "node.recover.start")).toEqual(["node.recover.start"]);
+  });
+
+  it("fails the second visit when another report closed the first as success after the read", async () => {
+    const opened = [await givenUpVisit(), await givenUpVisit()];
+
+    await sweeper(closingTheFirstAfterTheRead()).sweep();
+    const swept = await Promise.all(opened.map(({ visitId }) => deps().runs.visit(visitId)));
+
+    expect(swept.map((visit) => visit!.report?.outcome).sort()).toEqual(["failed", "success"]);
   });
 });

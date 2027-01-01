@@ -1,0 +1,46 @@
+*** The loop's claim, ack, fail and dead-letter of one event, small enough to replay against the event queue:
+*** queue.replay.test.ts. It states no rule. The rules are those of EVENTS-LOOP and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/events/posting.maude
+load ../../specs/events/posting.words.maude
+load ../../specs/events/reports.maude
+load ../../specs/events/loop.maude
+load ../../specs/events/loop.words.maude
+
+mod EVENTS-QUEUE-REPLAY is
+  including EVENTS-LOOP-WORDS .
+  including STORY .
+
+  vars KEY : QueuedEvent .
+  vars STANDING : EventStanding .
+  vars SOUP : Soup .
+
+  *** an event of its own that a handler takes: not the outside one, so that one-line-refuses-beside-another never
+  *** fires, which is one dead-letter for the queue like any other refusal
+  op QueuedEvent.replayed : -> QueuedEvent [ctor] .
+  *** the queue holds no lease: one instance has it again as soon as it is lost, so that no replay doubles into a
+  *** walk without the lease, where the queue is asked nothing new
+  ceq { queuedEvent(KEY, STANDING) SOUP } = { queuedEvent(KEY, STANDING) leaseHeld(LoopInstance.one) SOUP }
+    if not leaseTaken(SOUP) .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  *** two attempts are left: the replay has failed the handling the other six times before it starts
+  eq start("handled") = startArrived(SubjectKey.one)
+    queuedEvent(QueuedEvent.replayed, eventWaiting(6)) lateCallOnSettledLeft .
+  *** no rule of the loop drops an event, so the dropped one is dropped before the replay starts
+  eq start("dropped") = startArrived(SubjectKey.one)
+    queuedEvent(QueuedEvent.replayed, EventStanding.dropped) lateCallOnSettledLeft .
+  *** the event nobody handles; its late call is the one of the handled event once acked
+  eq start("unhandled") = startArrived(SubjectKey.one) queuedEvent(QueuedEvent.stray, eventWaiting(0)) .
+endm

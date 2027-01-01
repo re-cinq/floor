@@ -63,6 +63,9 @@ mod FAN-OUT-JOIN-STATEMENTS is
 
   ceq holds("fan-out:J7", fanoutCeilingHit(RUN) SOUP) = false if visitsUnattended(RUN, SOUP) < visitLimit .
   eq holds("fan-out:J7", SOUP) = true [owise] .
+  *** the pass and the visit of the join
+  eq scenario("fan-out:J7") = visitsUnattended(Run.one, fanoutSourceLists(stationRun(Run.one, Station.fanSource, 1),
+    listOf(0, 0), run(Run.one, Line.fanned, RunState.open))) == 2 .
 
   eq holds("fan-out:J8", fanoutEmptyPass(RUN, STATION, ROUND) fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = false .
   eq holds("fan-out:J8", fanoutEmptyPass(RUN, STATION, ROUND) fanoutEmptyPass(RUN, STATION, ROUND) SOUP) = false .
