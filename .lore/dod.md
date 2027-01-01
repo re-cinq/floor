@@ -13,8 +13,8 @@ The red bar is CI's to show (this pod has no workspace `dist/` build and no Post
 
 ## Facets
 
-- [ ] In `apps/api/src/routes/station-runs.ts` (`listRecords`), return `{ items: [], nextCursor: null }` when `!isUuid(visitId)` after `refusalForVisit` and `recordsQuerySchema` parsing, without calling `deps.records.list`.
-- [ ] Keep missing/invalid `kind`, visit-token 403 refusal, and invalid query 400 checks before the `isUuid` short-circuit, and verify `station-runs.test.ts` and `bad-requests.test.ts` stay green.
+- [x] In `apps/api/src/routes/station-runs.ts` (`listRecords`), return `{ items: [], nextCursor: null }` when `!isUuid(visitId)` after `refusalForVisit` and `recordsQuerySchema` parsing, without calling `deps.records.list`.
+- [x] Keep missing/invalid `kind`, visit-token 403 refusal, and invalid query 400 checks before the `isUuid` short-circuit, and verify `station-runs.test.ts` and `bad-requests.test.ts` stay green.
 
 ## Out of scope
 

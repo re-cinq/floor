@@ -103,6 +103,8 @@ async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolki
 
   if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
 
+  if (!isUuid(visitId)) return { items: [], nextCursor: null };
+
   return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit: pageLimitOf(query.limit) });
 }
 
