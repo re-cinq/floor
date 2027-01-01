@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentDefinitionBody, AgentRecipes } from "@re-cinq/floor-contracts";
 import { buildRecipe, type Recipe } from "./agent-triple.js";
 import { modelSecretKeyFor } from "./model-secret.js";
-import { BODY_ANNOTATION, DEFINITION_LABEL, HASH_ANNOTATION, VARIANT_ANNOTATION, heldBody, pushedRecipes, type HeldRecipe } from "./pushed-recipe.js";
+import { BODY_ANNOTATION, DEFINITION_LABEL, HASH_ANNOTATION, PUSHED_AT_ANNOTATION, VARIANT_ANNOTATION, heldBody, pushedRecipes, type HeldRecipe } from "./pushed-recipe.js";
 
 const BODY: AgentDefinitionBody = {
   settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 },
@@ -51,12 +51,12 @@ describe("pushedRecipes", () => {
     expect(resources?.mcp_servers).toEqual([{ name: "search", transport: "http", url: "http://search.test/mcp", headers_secret: "no-visit-gateway-token.search" }]);
   });
 
-  it("labels the otto variant's AgentDefinition with reviewer and annotates its version, variant and body", () => {
+  it("labels the otto variant's AgentDefinition with reviewer and annotates its version, variant, body and push at 10:00", () => {
     const otto = pushedRecipes(RECIPES, { pushedAt: PUSHED_AT })[1]!;
 
     expect(otto.agentDefinition.metadata).toMatchObject({
       labels: { [DEFINITION_LABEL]: "reviewer" },
-      annotations: { [HASH_ANNOTATION]: "h1", [VARIANT_ANNOTATION]: "github.com/re-cinq/otto", [BODY_ANNOTATION]: JSON.stringify(BODY) },
+      annotations: { [HASH_ANNOTATION]: "h1", [VARIANT_ANNOTATION]: "github.com/re-cinq/otto", [BODY_ANNOTATION]: JSON.stringify(BODY), [PUSHED_AT_ANNOTATION]: "2026-12-01T10:00:00.000Z" },
     });
   });
 });
