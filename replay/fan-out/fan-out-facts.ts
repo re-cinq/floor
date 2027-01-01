@@ -11,6 +11,7 @@ export interface Reading extends Seeded {
   name: string;
   /** A run that starts near the ceiling: its model leaves out the visits of the first node, and only it can run out of visits. */
   nearCeiling: boolean;
+  passedAtCancel?: number[];
 }
 
 interface Branch {
@@ -20,11 +21,11 @@ interface Branch {
 
 const STATES: Record<string, string> = { success: "succeeded", failed: "failed", cancelled: "cancelled" };
 
-export async function factsOf({ floor, runId, name, nearCeiling }: Reading) {
+export async function factsOf({ floor, runId, name, nearCeiling, passedAtCancel }: Reading) {
   const [run, visits, started] = await Promise.all([floor.runs().get(runId), floor.runs().visits(runId), branchesStarted(floor, runId)]);
   const shown = visits.filter((visit) => !(nearCeiling && visit.nodeId === PREP));
-  const termOf = (visit: Visit) => visitTerm(name, visit, visits);
-  const passes = await bodyPasses(floor, visits);
+  const termOf = (visit: Visit) => visitTerm(name, visit);
+  const passes = await bodyPasses(floor, visits, passedAtCancel);
   const ranOut = run!.reason?.includes("maxNodes") === true && started.length > 0;
   const rounds = [...new Set(started.map((branch) => branch.iteration))];
 
@@ -58,12 +59,10 @@ function stateOf(visit: Visit) {
   return visit.report === null ? "open" : STATES[visit.report.outcome];
 }
 
-/** The model numbers a visit the walk opens one past the station's last, and the floor carries the iteration on a first step forward, so the join's visits are counted. */
-function visitTerm(run: string, visit: Visit, visits: Visit[]) {
+function visitTerm(run: string, visit: Visit) {
   if (visit.branch !== null) return { branchRun: [run, visit.nodeId, visit.iteration, visit.branch + 1] };
-  const iteration = visit.nodeId === JOIN ? visits.filter((other) => other.nodeId === JOIN).findIndex((other) => other.id === visit.id) + 1 : visit.iteration;
 
-  return { stationRun: [run, visit.nodeId, iteration] };
+  return { stationRun: [run, visit.nodeId, visit.iteration] };
 }
 
 /** The branches the start events name, whether or not their visits opened. */
@@ -86,10 +85,10 @@ function listOf(visits: Visit[]) {
 }
 
 /** The floor stores no fold: these are the visits of the body its own walk routes on, one for each round all of whose branches reported and one for each empty list. */
-async function bodyPasses(floor: Floor, visits: Visit[]) {
+async function bodyPasses(floor: Floor, visits: Visit[], passedAtCancel?: number[]) {
   const graph = await buildWalkGraph(floor.definitions(), LINE_ID, LINE);
   const walked = visits.map((visit) => toNodeVisit(visit, new Map([[SOURCE, "sections"]])));
-  const passes = foldFans(graph, walked).filter((visit) => visit.nodeId === BODY);
+  const passes = foldFans(graph, walked).filter((visit) => visit.nodeId === BODY && (passedAtCancel?.includes(visit.iteration) ?? true));
   const branched = (iteration: number) => visits.filter((visit) => visit.nodeId === BODY && visit.iteration === iteration);
 
   return {

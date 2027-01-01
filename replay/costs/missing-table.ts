@@ -5,8 +5,10 @@ import { MissingReplay, type Given, type ModelVisit } from "./missing-replay.js"
 export function missingTable(harness: CostHarness) {
   let replay: MissingReplay;
 
-  const start = async (settledReportLeft: Given["settledReportLeft"], costCallLeft: Given["costCallLeft"], costReplayLeft: ModelVisit[], costTwinLeft: Given["costTwinLeft"]) => {
-    replay = await MissingReplay.open(harness, { settledReportLeft, costCallLeft, costReplayLeft, costTwinLeft });
+  // testModel reads the facts to hand over from the names of the parameters.
+  // eslint-disable-next-line max-params
+  const start = async (run: Given["run"], settledReportLeft: Given["settledReportLeft"], costCallLeft: Given["costCallLeft"], costReplayLeft: ModelVisit[], costTwinLeft: Given["costTwinLeft"]) => {
+    replay = await MissingReplay.open(harness, { run, settledReportLeft, costCallLeft, costReplayLeft, costTwinLeft });
   };
 
   return {
@@ -16,10 +18,15 @@ export function missingTable(harness: CostHarness) {
 }
 
 function walkSteps(replay: () => MissingReplay) {
+  const firstSucceeds = () => replay().report("first", "success");
+  const firstFails = () => replay().report("first", "failed");
   const secondSucceeds = () => replay().report("second", "success");
   const secondFails = () => replay().report("second", "failed");
 
   return {
+    "first-reports-success": firstSucceeds,
+    "first-fails-and-is-tried-again": firstFails,
+    "first-fails-past-iteration-max": firstFails,
     "second-reports-success": secondSucceeds,
     "second-reports-failed": secondFails,
   };
@@ -28,7 +35,7 @@ function walkSteps(replay: () => MissingReplay) {
 function costSteps(replay: () => MissingReplay) {
   const cancel = () => replay().cancel();
   const startSecond = () => replay().startSecondByHand();
-  const callModel = (call: ModelVisit, model: string) => replay().callModel(model);
+  const callModel = (call: ModelVisit, model: string) => replay().callModel(call, model);
   const replayReport = () => replay().replayReport();
   const putTwin = () => replay().putTwin();
   const reportLate = (call: ModelVisit) => replay().reportOnCancelled(call);

@@ -7,7 +7,7 @@ export const START = new Date("2026-01-01T00:00:00Z");
 
 const DAY_MS = 86_400_000;
 
-export function momentOf(event: FloorEvent): number {
+export function momentOf(event: Pick<FloorEvent, "payload">): number {
   return (scheduledFor(event) - START.getTime()) / DAY_MS;
 }
 
@@ -36,6 +36,6 @@ export function bodyOf({ payload }: { payload: unknown }): string {
   return (payload as { body: string }).body;
 }
 
-function scheduledFor({ payload }: FloorEvent): number {
+function scheduledFor({ payload }: Pick<FloorEvent, "payload">): number {
   return Date.parse((payload as { scheduledFor: string }).scheduledFor);
 }

@@ -43,7 +43,7 @@ mod DEFINITIONS-WRITING is
   vars STATION : Station .
   vars BODY : DefinitionBody .
   vars CALL : Visit .
-  vars VERSION LATEST : Nat .
+  vars VERSION LATEST ROUND : Nat .
   vars SOUP : Soup .
 
   *** @stmt S1 @07093178 a station is an agent, service or human one, and only an agent station's definition is read
@@ -83,7 +83,7 @@ mod DEFINITIONS-WRITING is
     says("definitions:S8", "item produced under a name two produces declare", "kind", "the last declared") .
 
   *** @stmt S7 @2be1be35 a visit of an agent station that names no definition is refused, and its run ends as error
-  ceq visitOpens(RUN, STATION, SOUP) = noAgentNamedReason(RUN, STATION) openRefused(RUN, STATION, SOUP)
+  ceq visitOpensAt(RUN, STATION, ROUND, SOUP) = noAgentNamedReason(RUN, STATION) openRefused(RUN, STATION, SOUP)
     if kindOf(STATION) == StationKind.agent /\ has(agentUnnamed(STATION), SOUP) .
   ceq holds("definitions:S7", noAgentNamedReason(RUN, STATION) SOUP) = false
     if not settledAs(RUN, Outcome.error, SOUP) .

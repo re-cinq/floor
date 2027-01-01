@@ -26,15 +26,18 @@ mod COSTS-MISSING-REPLAY is
   eq has(startArrived(SubjectKey.one), SOUP) = true .
 
   *** a cancelled run whose agent visit is still open: its pod may still call a model or report, and a person may
-  *** start the run by hand, which closes the visit as cancelled. The run is cancelled from the start, so that no walk
-  *** past a report of the first station fires, which numbers the visits of the second other than the model does
+  *** start the run by hand, which closes the visit as cancelled
   eq start("cancelled") = cancelled reopenLeft(Run.one) settledReportLeft(Run.one)
     costReplayLeft(stationRun(Run.one, Station.first, 1))
     costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.given, CallSays.price) .
   *** the same visit, on a floor where a second station may be put with the content of its station
   eq start("twin") = cancelled reopenLeft(Run.one) costTwinLeft(Station.first)
     costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.given, CallSays.price) .
-  op cancelled : -> Soup .
-  eq cancelled = run(Run.one, Line.sample, settled(Outcome.cancelled)) runAbout(Run.one, SubjectKey.one)
+  *** the visit of a run that walks on from it, after one retry at most, to the second station
+  eq start("walking") = run(Run.one, Line.sample, RunState.open) about reopenLeft(Run.one)
+    costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.given, CallSays.price) .
+  ops cancelled about : -> Soup .
+  eq cancelled = run(Run.one, Line.sample, settled(Outcome.cancelled)) about .
+  eq about = runAbout(Run.one, SubjectKey.one)
     startItem(Run.one, ItemName.draft) visit(stationRun(Run.one, Station.first, 1), VisitState.open) .
 endm

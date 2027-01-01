@@ -21,8 +21,8 @@ mod SCHEDULES-SCHEDULE is
   op scheduleTick : Schedule Nat ScheduleBody TickState -> Fact [ctor] .
   *** the extra instance a trigger enqueued, not yet handled
   op scheduleExtraTick : Schedule -> Fact [ctor] .
-  *** the last put of the schedule failed after its new version was stored
-  op schedulePutFailed : Schedule -> Fact [ctor] .
+  *** the last put of the schedule failed after its new version was stored, and the occurrence that came next then
+  op schedulePutFailed : Schedule Nat -> Fact [ctor] .
   *** bookkeeping: a post of a schedule with an empty id was refused
   op scheduleNameRefused : -> Fact [ctor] .
   *** bookkeeping: an event that is not the schedule's tick was refused the dedupe key of an occurrence
@@ -71,9 +71,12 @@ mod SCHEDULES-SCHEDULE is
   ceq holds("schedules:C1", schedule(SCHEDULE, BODY) SOUP) = false if pendingTicks(SCHEDULE, SOUP) > 1 .
   eq holds("schedules:C1", SOUP) = true [owise] .
 
+  op putFailed : Schedule Soup -> Bool .
+  eq putFailed(SCHEDULE, schedulePutFailed(SCHEDULE, MOMENT) SOUP) = true .
+  eq putFailed(SCHEDULE, SOUP) = false [owise] .
   *** @stmt C9 @52f243d7 a schedule that exists has a tick pending or being handled, unless a put of it failed halfway
   ceq holds("schedules:C9", schedule(SCHEDULE, BODY) SOUP) = false
-    if not tickToCome(SCHEDULE, SOUP) /\ not has(schedulePutFailed(SCHEDULE), SOUP) .
+    if not tickToCome(SCHEDULE, SOUP) /\ not putFailed(SCHEDULE, SOUP) .
   eq holds("schedules:C9", SOUP) = true [owise] .
 
   *** @stmt C12 @6de982a7 the name of a schedule is not empty
@@ -111,7 +114,7 @@ mod SCHEDULES-SCHEDULE is
   eq unsay(scheduleTick(SCHEDULE, MOMENT, BODY, STANDING), SOUP) =
     "Occurrence " + string(MOMENT, 10) + " of " + called(SCHEDULE) + " is dropped." .
   eq say(scheduleExtraTick(SCHEDULE)) = "An extra instance of the tick of " + called(SCHEDULE) + " is pending." .
-  eq say(schedulePutFailed(SCHEDULE)) = "The put of " + called(SCHEDULE) + " was answered with an error." .
+  eq say(schedulePutFailed(SCHEDULE, MOMENT)) = "The put of " + called(SCHEDULE) + " was answered with an error." .
   eq say(scheduleNameRefused) = "The floor answers 400 to a schedule with an empty id." .
   eq say(tickKeyRefused(SCHEDULE, MOMENT)) = "An event of a visit's own was refused the dedupe key of occurrence " +
     string(MOMENT, 10) + " of " + called(SCHEDULE) + "." .

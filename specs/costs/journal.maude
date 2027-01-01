@@ -48,7 +48,7 @@ mod COSTS-JOURNAL is
   *** the entry the run's journal still lacks: a report on a visit the journal has opened, a reopening, an
   *** opening, a settling, what happened to a dispatch, then a record
   op journalDue : Run Soup -> JournalEntry .
-  eq journalDue(RUN, SOUP) = journalFirst(journalReportDue(RUN, SOUP), journalFirst(journalReopeningDue(RUN, SOUP),
+  eq journalDue(RUN, SOUP) = journalFirst(journalReopeningDue(RUN, SOUP), journalFirst(journalReportDue(RUN, SOUP),
     journalFirst(journalOpeningDue(RUN, SOUP), journalFirst(journalSettlingDue(RUN, SOUP),
     journalFirst(journalDispatchDue(RUN, SOUP), journalRecordDue(RUN, SOUP)))))) .
 
@@ -73,7 +73,7 @@ mod COSTS-JOURNAL is
   eq journalOpeningDue(RUN, SOUP) = JournalEntry.nothing [owise] .
   op journalReportDue : Run Soup -> JournalEntry .
   ceq journalReportDue(RUN, visit(CALL, STANDING) SOUP) = entryVisitReported(CALL)
-    if runOf(CALL) == RUN /\ costVisitEnded(STANDING) /\ journalCount(RUN, entryVisitOpened(CALL), SOUP) > 0 /\
+    if runOf(CALL) == RUN /\ visitOver(STANDING) /\ journalCount(RUN, entryVisitOpened(CALL), SOUP) > 0 /\
       journalCount(RUN, entryVisitReported(CALL), SOUP) == 0 .
   eq journalReportDue(RUN, SOUP) = JournalEntry.nothing [owise] .
 

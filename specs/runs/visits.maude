@@ -6,13 +6,36 @@ mod RUNS-VISITS is
   protecting SERVICE .
 
   vars RUN : Run .
-  vars STATION : Station .
+  vars LINE : Line .
+  vars STATION OTHER : Station .
+  vars STANDING : VisitState .
+  vars ROUND : Nat .
   vars CALL : Visit .
   vars SOUP : Soup .
 
   *** the walk waits to open the next visit while one is open, which keeps the promise W6
   eq arrives(RUN, toNode(STATION), SOUP) =
     if walkWaits(RUN, SOUP) then SOUP else visitOpens(RUN, STATION, SOUP) fi [owise] .
+
+  eq visitOpensAt(RUN, STATION, ROUND, SOUP) =
+    if lacksNeed(RUN, STATION, SOUP) then openRefused(RUN, STATION, SOUP)
+    else if visitsUnattended(RUN, SOUP) >= visitLimit then visitsRanOut(RUN, SOUP)
+    else visitOpened(stationRun(RUN, STATION, ROUND), visitCounted(RUN, SOUP)) fi fi [owise] .
+  eq reportedLate(CALL, STANDING, SOUP) =
+    if has(visit(CALL, VisitState.open), SOUP) then visitCloses(CALL, STANDING, SOUP) else SOUP fi .
+
+  *** a first visit by an edge with no limit takes the iteration of the visit before it, as runs:W10 says
+  *** the one visit whose edge leads to a station never visited is the visit before it
+  eq roundOnto(RUN, STATION, SOUP) = if nextRound(RUN, STATION, SOUP) > 1 then nextRound(RUN, STATION, SOUP)
+    else roundCarried(RUN, STATION, SOUP) fi .
+  op roundCarried : Run Station Soup -> Nat .
+  ceq roundCarried(RUN, STATION, visit(stationRun(RUN, OTHER, ROUND), STANDING) SOUP) = ROUND
+    if leadsOnto(lineOf(RUN, SOUP), OTHER, STANDING, STATION) .
+  eq roundCarried(RUN, STATION, SOUP) = 1 [owise] .
+  *** the edge the station takes on that outcome leads to the other one and has no limit
+  op leadsOnto : Line Station VisitState Station -> Bool .
+  eq leadsOnto(LINE, OTHER, STANDING, STATION) = edgeFrom(LINE, OTHER, STANDING) == toNode(STATION) and
+    iterationMax(LINE, OTHER, STANDING) + unattendedMax(LINE, OTHER, STANDING) == 0 .
 
   *** @stmt W7 @13ab7305 a visit at a marker reports success at once
   eq visitOpened(CALL, SOUP) = if kindOf(stationOf(CALL)) == StationKind.marker

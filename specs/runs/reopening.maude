@@ -43,7 +43,7 @@ mod RUNS-REOPENING is
   eq handOpens(RUN, STATION, SOUP) =
     if lacksNeed(RUN, STATION, SOUP) then openRefused(RUN, STATION, SOUP)
     else openedByHand(stationRun(RUN, STATION, nextRound(RUN, STATION, SOUP)))
-      visitOpens(RUN, STATION, countsStartAgain(RUN, SOUP)) fi [owise] .
+      visitOpensAt(RUN, STATION, nextRound(RUN, STATION, SOUP), countsStartAgain(RUN, SOUP)) fi [owise] .
   ceq holds("runs:H3", openedByHand(CALL) visit(CALL, VisitState.open) SOUP) = false
     if lacksNeed(runOf(CALL), stationOf(CALL), SOUP) .
   eq holds("runs:H3", SOUP) = true [owise] .

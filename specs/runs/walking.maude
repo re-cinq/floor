@@ -149,12 +149,14 @@ mod RUNS-WALKING is
   eq reported(CALL, STANDING, SOUP) =
     if working(runOf(CALL), SOUP) and has(visit(CALL, VisitState.open), SOUP)
     then edgeTakes(runOf(CALL), stationOf(CALL), STANDING, attended(CALL, visitCloses(CALL, STANDING, SOUP)))
-    else SOUP fi [owise] .
+    else reportedLate(CALL, STANDING, SOUP) fi [owise] .
+  *** a report on an open visit of a run that has settled closes the visit and moves no walk
+  op reportedLate : Visit VisitState Soup -> Soup .
+  *** the iteration the walk opens the station at, which the part on visits says
+  op roundOnto : Run Station Soup -> Nat .
   op visitOpens : Run Station Soup -> Soup .
-  eq visitOpens(RUN, STATION, SOUP) =
-    if lacksNeed(RUN, STATION, SOUP) then openRefused(RUN, STATION, SOUP)
-    else if visitsUnattended(RUN, SOUP) >= visitLimit then visitsRanOut(RUN, SOUP)
-    else visitOpened(stationRun(RUN, STATION, nextRound(RUN, STATION, SOUP)), visitCounted(RUN, SOUP)) fi fi [owise] .
+  eq visitOpens(RUN, STATION, SOUP) = visitOpensAt(RUN, STATION, roundOnto(RUN, STATION, SOUP), SOUP) [owise] .
+  op visitOpensAt : Run Station Nat Soup -> Soup .
   crl [first-reports-success] : { visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP } =>
     { reported(stationRun(RUN, Station.first, ROUND), VisitState.succeeded,
         visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP) }

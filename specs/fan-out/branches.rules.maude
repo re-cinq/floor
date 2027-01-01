@@ -12,28 +12,25 @@ mod FAN-OUT-BRANCHES-RULES is
   vars SOUP : Soup .
 
   *** @stmt L3 @c245ef3c an entry that is not a string is dropped, and text that is no JSON array is an empty list
-  crl [fan-out-source-lists-two-entries] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
-    { fanoutSourceLists(stationRun(RUN, Station.fanSource, ROUND), listOf(2, 1), SOUP) } if working(RUN, SOUP) .
-  crl [fan-out-source-lists-three-entries] :
+  rl [fan-out-source-lists-two-entries] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
+    { fanoutSourceLists(stationRun(RUN, Station.fanSource, ROUND), listOf(2, 1), SOUP) } .
+  rl [fan-out-source-lists-three-entries] :
     { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
-    { fanoutSourceLists(stationRun(RUN, Station.fanSource, ROUND), listOf(3, 0), SOUP) } if working(RUN, SOUP) .
-  crl [fan-out-source-lists-nothing] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
-    { fanoutSourceLists(stationRun(RUN, Station.fanSource, ROUND), ListText.notAnArray, SOUP) }
-    if working(RUN, SOUP) .
+    { fanoutSourceLists(stationRun(RUN, Station.fanSource, ROUND), listOf(3, 0), SOUP) } .
+  rl [fan-out-source-lists-nothing] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
+    { fanoutSourceLists(stationRun(RUN, Station.fanSource, ROUND), ListText.notAnArray, SOUP) } .
 
   *** @stmt L4 @f4a6219f with any outcome other than success the walk takes that outcome's edge and starts no branch
-  crl [fan-out-source-reports-failed] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
+  rl [fan-out-source-reports-failed] : { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
     { reported(stationRun(RUN, Station.fanSource, ROUND), VisitState.failed,
-        visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP) }
-    if working(RUN, SOUP) .
+        visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP) } .
 
   *** the source reports success and leaves out the value it lists, which fan-out:L5 speaks of
-  crl [fan-out-source-reports-without-list] :
+  rl [fan-out-source-reports-without-list] :
     { visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open) SOUP } =>
     { reported(stationRun(RUN, Station.fanSource, ROUND), VisitState.succeeded,
-        fanoutFresh(RUN) visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open)
-        fanoutRelists(RUN, SOUP)) }
-    if working(RUN, SOUP) .
+        fanoutArrives(RUN, SOUP) visit(stationRun(RUN, Station.fanSource, ROUND), VisitState.open)
+        fanoutRelists(RUN, SOUP)) } .
 
   *** @stmt B4 @15068550 a branch's visit is unique, so a redelivered start event of a branch opens no second visit
   crl [fan-out-branch-start-is-redelivered] : { visit(CALL, STANDING) fanoutItem(CALL, BRANCH) SOUP } =>

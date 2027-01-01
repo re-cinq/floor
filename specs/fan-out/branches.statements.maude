@@ -19,9 +19,12 @@ mod FAN-OUT-BRANCHES-STATEMENTS is
     if not bagHas(RUN, fanoutOver(lineOf(RUN, SOUP), STATION), SOUP) .
   eq holds("fan-out:L2", SOUP) = true [owise] .
 
-  *** the newest fan-out of a body is the one the newest list was read for
+  *** the newest fan-out of a body is the one the newest list was read for, when the walk arrived at the body with
+  *** every list: a source that reports after its run has settled starts none
   ceq holds("fan-out:L3", fanoutList(RUN, TEXT) fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) = false
-    if s ROUND == fanoutRound(RUN, STATION, fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) /\
+    if s fanoutStarted(RUN, STATION, SOUP) ==
+       fanoutSucceeded(RUN, fanoutSourceOf(lineOf(RUN, SOUP), STATION), SOUP) /\
+       s ROUND == fanoutRound(RUN, STATION, fanoutRegion(RUN, STATION, ROUND, COUNT) SOUP) /\
        COUNT =/= fanoutEntries(TEXT) .
   eq holds("fan-out:L3", SOUP) = true [owise] .
   eq scenario("fan-out:L3") = fanoutEntries(listOf(2, 1)) == 2 and fanoutEntries(ListText.notAnArray) == 0 .
