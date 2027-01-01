@@ -61,7 +61,7 @@ export class AssemblyRunStore implements RunStore {
     ({ bag: this.bag, bagOf: this.bagOf } = bagReaders({ runs: this, definitions: this.definitions }));
     this.openVisitResolver = new OpenVisitResolver({
       history: new PgVisitHistory(deps.pool),
-      blobs: new BlobsStore({ connection: deps.pool }),
+      blobs: new BlobsStore({ connection: deps.pool, now: this.now.bind(this) }),
       definitions: this.definitions,
       now: this.now.bind(this),
       visits: (runId) => this.visits(runId),

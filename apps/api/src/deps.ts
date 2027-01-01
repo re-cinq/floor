@@ -98,7 +98,7 @@ export function buildDeps(pool: PgPool, config: Config, now: () => Date = () => 
     events,
     workerClaims: new PgWorkerClaims({ pool, now }),
     repositorySecrets: new PgRepositorySecrets({ pool, now }),
-    blobs: new BlobsStore({ connection: pool }),
+    blobs: new BlobsStore({ connection: pool, now }),
     records: new RecordsStore({ pool }),
     briefs: new DispatchBriefs({ runs, definitions, history: new PgVisitHistory(pool) }),
     costs: new CostsStore({ connection: pool }),

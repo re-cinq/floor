@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
+import { runScenarios } from "./assembly-run-store.fixtures.js";
 import { MAX_ARCHIVE_BYTES, MAX_BLOB_BYTES } from "./blobs.js";
-import { describeOnEachStore } from "./store-harness.fixtures.js";
+import { describeOnEachStore, FIXED_NOW } from "./store-harness.fixtures.js";
 
 describeOnEachStore("BlobsStore.put", ({ blobs }) => {
   it("returns the sha256 of the bytes, prefixed", async () => {
@@ -40,6 +41,19 @@ describeOnEachStore("BlobsStore.get", ({ blobs }) => {
     expect(await blobs().get("sha256-nonexistent")).toBeNull();
   });
 }, { needs: ["blobs"] });
+
+describeOnEachStore("BlobsStore createdAt", (harness) => {
+  const { openEntryVisit } = runScenarios(harness);
+
+  it.each([
+    { method: "put", save: () => harness.blobs().put(Buffer.from("hello")) },
+    { method: "putForVisit", save: async () => harness.blobs().putForVisit((await openEntryVisit()).visitId, Buffer.from("hello")) },
+  ])("is the floor's clock time 2026-01-01 for hello stored with $method", async ({ save }) => {
+    const { hash } = await save();
+
+    expect(await harness.blobs().get(hash)).toMatchObject({ createdAt: FIXED_NOW });
+  });
+}, { needs: ["blobs", "runs", "definitions"] });
 
 describeOnEachStore("BlobsStore.putArchive", ({ blobs }) => {
   it("refuses an archive one byte over the archive cap", async () => {

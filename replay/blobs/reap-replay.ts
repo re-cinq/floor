@@ -174,7 +174,6 @@ export class ReapReplay {
 
   private async store(name: BytesName, headers: Record<string, string>): Promise<void> {
     await this.floor.server.inject({ method: "POST", url: "/blobs", headers: { ...headers, "content-type": TYPES.pdf! }, payload: BYTES[name] });
-    await this.floor.date(HASHES[name], this.now());
   }
 
   private async runState() {
