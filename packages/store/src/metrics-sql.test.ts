@@ -27,10 +27,8 @@ describe("doublingBounds", () => {
 });
 
 describe("HUMAN_WAIT_BOUNDS", () => {
-  // lore:validates specs/health/spec.md#what-the-metrics-count
   it("starts at 60 and doubles on each step", () => {
-    expect(HUMAN_WAIT_BOUNDS[0]).toBe(60);
-    HUMAN_WAIT_BOUNDS.slice(1).forEach((bound, index) => expect(bound).toBe(HUMAN_WAIT_BOUNDS[index] * 2));
+    expect(HUMAN_WAIT_BOUNDS.map((bound, index) => (index === 0 ? bound : bound / HUMAN_WAIT_BOUNDS[index - 1]))).toEqual([60, ...HUMAN_WAIT_BOUNDS.slice(1).map(() => 2)]);
   });
 });
 
