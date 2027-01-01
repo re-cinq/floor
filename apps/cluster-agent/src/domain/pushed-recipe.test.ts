@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentDefinitionBody, AgentRecipes } from "@re-cinq/floor-contracts";
 import { buildRecipe, type Recipe } from "./agent-triple.js";
 import { modelSecretKeyFor } from "./model-secret.js";
-import { BODY_ANNOTATION, DEFINITION_LABEL, HASH_ANNOTATION, VARIANT_ANNOTATION, heldBody, pushedRecipes, type HeldRecipe } from "./pushed-recipe.js";
+import { BODY_ANNOTATION, DEFINITION_LABEL, HASH_ANNOTATION, PUSHED_AT_ANNOTATION, VARIANT_ANNOTATION, heldBody, pushedRecipes, type HeldRecipe } from "./pushed-recipe.js";
 
 const BODY: AgentDefinitionBody = {
   settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 },
@@ -20,7 +20,9 @@ const RECIPES: AgentRecipes<AgentDefinitionBody> = {
   ],
 };
 
-function held(variant: string | null, spec: Partial<HeldRecipe["spec"]> = {}, createdAt = "2026-11-01T12:00:00Z"): HeldRecipe {
+const PUSHED_AT = new Date("2026-12-01T10:00:00Z");
+
+function held(variant: string | null, spec: Partial<HeldRecipe["spec"]> = {}, pushedAt = "2026-11-01T12:00:00Z"): HeldRecipe {
   const [base, otto] = RECIPES.recipes;
   const { settings } = (variant ? otto : base)!;
 
@@ -28,14 +30,14 @@ function held(variant: string | null, spec: Partial<HeldRecipe["spec"]> = {}, cr
     hash: "h1",
     variant,
     body: BODY,
-    createdAt,
+    pushedAt,
     spec: { model: settings.model, prompt: settings.prompt, image: settings.image, timeoutMinutes: settings.timeoutMinutes, ...spec },
   };
 }
 
 describe("pushedRecipes", () => {
   it("names each variant's recipe as a visit with the same settings would", () => {
-    const names = pushedRecipes(RECIPES, {}).map((recipe) => recipe.name);
+    const names = pushedRecipes(RECIPES, { pushedAt: PUSHED_AT }).map((recipe) => recipe.name);
 
     expect(names).toEqual(RECIPES.recipes.map((recipe) => buildRecipe({ settings: recipe.settings, floorBaseUrl: "http://floor", modelSecretKey: modelSecretKeyFor(recipe.settings.model) }).name));
   });
@@ -43,18 +45,18 @@ describe("pushedRecipes", () => {
   it("names, for a server that asks for a gateway token, a key no visit writes, so a pod of the pushed recipe never calls it with no token", () => {
     const search = { name: "search", transport: "http" as const, url: "http://search.test/mcp", visitToken: { audience: "search", scopes: ["context:read"] } };
     const settings = { ...BODY.settings, mcpServers: [search] };
-    const [{ agentDefinition }] = pushedRecipes({ ...RECIPES, recipes: [{ variant: null, settings }] }, {}) as [Recipe];
+    const [{ agentDefinition }] = pushedRecipes({ ...RECIPES, recipes: [{ variant: null, settings }] }, { pushedAt: PUSHED_AT }) as [Recipe];
     const resources = agentDefinition.spec?.resources;
 
     expect(resources?.mcp_servers).toEqual([{ name: "search", transport: "http", url: "http://search.test/mcp", headers_secret: "no-visit-gateway-token.search" }]);
   });
 
-  it("labels the otto variant's AgentDefinition with reviewer and annotates its version, variant and body", () => {
-    const otto = pushedRecipes(RECIPES, {})[1]!;
+  it("labels the otto variant's AgentDefinition with reviewer and annotates its version, variant, body and push at 10:00", () => {
+    const otto = pushedRecipes(RECIPES, { pushedAt: PUSHED_AT })[1]!;
 
     expect(otto.agentDefinition.metadata).toMatchObject({
       labels: { [DEFINITION_LABEL]: "reviewer" },
-      annotations: { [HASH_ANNOTATION]: "h1", [VARIANT_ANNOTATION]: "github.com/re-cinq/otto", [BODY_ANNOTATION]: JSON.stringify(BODY) },
+      annotations: { [HASH_ANNOTATION]: "h1", [VARIANT_ANNOTATION]: "github.com/re-cinq/otto", [BODY_ANNOTATION]: JSON.stringify(BODY), [PUSHED_AT_ANNOTATION]: "2026-12-01T10:00:00.000Z" },
     });
   });
 });
@@ -64,7 +66,7 @@ describe("pushedRecipes with a model fallback", () => {
   const withFallback: AgentRecipes<AgentDefinitionBody> = { ...RECIPES, recipes: [{ variant: null, settings }] };
 
   function secretsOf(overrides: Record<string, string>): unknown {
-    const [{ agentDefinition }] = pushedRecipes(withFallback, overrides) as [Recipe];
+    const [{ agentDefinition }] = pushedRecipes(withFallback, { modelSecretKeys: overrides, pushedAt: PUSHED_AT }) as [Recipe];
     const resources = agentDefinition.spec?.resources;
 
     return resources?.secrets;
