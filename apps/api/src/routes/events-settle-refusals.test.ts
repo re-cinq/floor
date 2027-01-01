@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { setupMemoryServer } from "../memory-server-fixtures.js";
 import { authHeaders, injectJson } from "../test-server.js";
-import { SETTLE_CASES } from "./events-settle-fixtures.js";
+import { SETTLE_CASES, type SettleCase } from "./events-settle-fixtures.js";
 
 const HTTP_NO_CONTENT = 204;
 const HTTP_INTERNAL_ERROR = 500;
@@ -80,43 +80,43 @@ describe("an unnamed service-token ack or fail on a claim it does not hold", () 
   });
 });
 
+async function settleOne(id: string, settle: SettleCase, headers: Record<string, string>) {
+  const response = await injectJson(server(), {
+    method: "POST",
+    url: `/events/${id}/${settle.url}`,
+    headers,
+    payload: settle.payload,
+    remoteAddress: STRANGER_ADDRESS,
+  });
+
+  return { statusCode: response.statusCode, event: await deps().events.get(id) };
+}
+
 describe("an unnamed service-token ack or fail on an event it may settle", () => {
-  it.each(SETTLE_CASES)("settles a dispatch claimed with x-floor-cluster for a cluster outside the registry when an unnamed service token $action it", async ({ url, payload, expected }) => {
+  it.each(SETTLE_CASES)("settles a dispatch claimed with x-floor-cluster for a cluster outside the registry when an unnamed service token $action it", async (settle) => {
     const id = await claimedAs({ ...authHeaders(), "x-floor-cluster": "adhoc" }, [AGENT_TAG]);
 
-    const response = await injectJson(server(), { method: "POST", url: `/events/${id}/${url}`, headers: authHeaders(), payload, remoteAddress: STRANGER_ADDRESS });
-
-    expect({ statusCode: response.statusCode, event: await deps().events.get(id) }).toMatchObject({
+    expect(await settleOne(id, settle, authHeaders())).toMatchObject({
       statusCode: HTTP_NO_CONTENT,
-      event: { claimedBy: "cluster:adhoc", ...expected },
+      event: { claimedBy: "cluster:adhoc", ...settle.expected },
     });
   });
 
-  it.each(SETTLE_CASES)("settles a dispatch cluster east holds when a service token naming cluster east $action it", async ({ url, payload, expected }) => {
+  it.each(SETTLE_CASES)("settles a dispatch cluster east holds when a service token naming cluster east $action it", async (settle) => {
     const id = await claimedAs(await clusterHeaders("east"), [AGENT_TAG]);
 
-    const response = await injectJson(server(), {
-      method: "POST",
-      url: `/events/${id}/${url}`,
-      headers: { ...authHeaders(), "x-floor-cluster": "east" },
-      payload,
-      remoteAddress: STRANGER_ADDRESS,
-    });
-
-    expect({ statusCode: response.statusCode, event: await deps().events.get(id) }).toMatchObject({
+    expect(await settleOne(id, settle, { ...authHeaders(), "x-floor-cluster": "east" })).toMatchObject({
       statusCode: HTTP_NO_CONTENT,
-      event: { claimedBy: "cluster:east", ...expected },
+      event: { claimedBy: "cluster:east", ...settle.expected },
     });
   });
 
-  it.each(SETTLE_CASES)("settles a waiting dispatch when a service token $action it with no worker id, no cluster header, and an empty remoteAddress", async ({ url, payload, expected }) => {
+  it.each(SETTLE_CASES)("settles a waiting dispatch when a service token $action it with no worker id and no cluster header", async (settle) => {
     const { id } = await deps().events.enqueue({ name: "station_run.dispatch", payload: { visitId: "v1" }, tags: [] });
 
-    const response = await injectJson(server(), { method: "POST", url: `/events/${id}/${url}`, headers: authHeaders(), payload, remoteAddress: "" });
-
-    expect({ statusCode: response.statusCode, event: await deps().events.get(id) }).toMatchObject({
+    expect(await settleOne(id, settle, authHeaders())).toMatchObject({
       statusCode: HTTP_NO_CONTENT,
-      event: { claimedBy: null, ...expected },
+      event: { claimedBy: null, ...settle.expected },
     });
   });
 });
