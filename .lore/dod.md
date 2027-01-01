@@ -6,16 +6,16 @@
 
 ## Done when these pass
 
-- [ ] **answers 502 naming the repository when the git credential provider is unreachable** — `POST /station-runs/{id}/git-credential` returns `502 Bad Gateway` naming `re-cinq/floor` instead of `500` when the configured provider port refuses connections.
+- [x] **answers 502 naming the repository when the git credential provider is unreachable** — `POST /station-runs/{id}/git-credential` returns `502 Bad Gateway` naming `re-cinq/floor` instead of `500` when the configured provider port refuses connections.
   `apps/api/src/routes/git-credential-provider-failure.acceptance.test.ts`
 
-- [ ] **answers 502 naming the repository when the git credential provider drops the connection** — `POST /station-runs/{id}/git-credential` returns `502 Bad Gateway` naming `re-cinq/floor` instead of `500` when the provider accepts the request and destroys the socket without answering.
+- [x] **answers 502 naming the repository when the git credential provider drops the connection** — `POST /station-runs/{id}/git-credential` returns `502 Bad Gateway` naming `re-cinq/floor` instead of `500` when the provider accepts the request and destroys the socket without answering.
   `apps/api/src/routes/git-credential-provider-failure.acceptance.test.ts`
 
 ## Facets
 
-- [ ] Wrap the `askProvider` call in `apps/api/src/routes/git-credential.ts` (`gitCredential`) in `try/catch` so any thrown fetch error (network failure or `AbortSignal.timeout`) returns `badGateway` naming the repository.
-- [ ] Verify the new acceptance tests and existing `apps/api/src/routes/git-credential.test.ts` (refusing provider 502 and live visit credential) pass in CI.
+- [x] Wrap the `askProvider` call in `apps/api/src/routes/git-credential.ts` (`gitCredential`) in `try/catch` so any thrown fetch error (network failure or `AbortSignal.timeout`) returns `badGateway` naming the repository.
+- [x] Verify the new acceptance tests and existing `apps/api/src/routes/git-credential.test.ts` (refusing provider 502 and live visit credential) pass in CI.
 
 ## Out of scope
 
