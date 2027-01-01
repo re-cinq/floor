@@ -1,5 +1,5 @@
-*** The world of the errors spec, a request with an id that cannot be one in its path and one with such an id in its
-*** query or its body, replayed against the routes: errors.replay.test.ts. It states no rule.
+*** The world of the errors spec, a request with an id that cannot be one in its path, one in the path of a visit's
+*** records and one in its query or its body, replayed against the routes: errors.replay.test.ts. It states no rule.
 load spec-proof.maude
 load ../../specs/vocabulary/all.maude
 load ../../specs/errors/spec.maude
@@ -8,5 +8,5 @@ mod ERRORS-REPLAY is
   including ERRORS .
   including STORY .
 
-  eq start("ids") = errorsAskLeft(IdPlace.path) errorsAskLeft(IdPlace.queryOrBody) .
+  eq start("ids") = errorsAskLeft(IdPlace.path) errorsAskLeft(IdPlace.recordsPath) errorsAskLeft(IdPlace.queryOrBody) .
 endm
