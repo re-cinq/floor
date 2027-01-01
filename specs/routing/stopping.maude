@@ -21,6 +21,7 @@ mod ROUTING-STOPPING is
   vars ABOUT : RunEvent .
   vars CALL : Visit .
   vars STANDING : VisitState .
+  vars HELD : DispatchStanding .
   vars SOUP : Soup .
 
   *** the queue was already told how the abort of the visit, or the internal event, stands
@@ -45,8 +46,8 @@ mod ROUTING-STOPPING is
   *** @stmt S1 @2294536e a stop leaves a queued report, the abort of a reported visit and the run's internal events
   *** what a stop of the run takes from the queue: the dispatches of its visits that no worker claimed
   op routingStopDrops : Run Soup -> Soup .
-  ceq routingStopDrops(RUN, visitDispatch(CALL, DispatchStanding.queued) SOUP) = routingStopDrops(RUN, SOUP)
-    if runOf(CALL) == RUN .
+  ceq routingStopDrops(RUN, visitDispatch(CALL, HELD) SOUP) = routingStopDrops(RUN, SOUP)
+    if runOf(CALL) == RUN /\ routingUnclaimed(HELD) .
   eq routingStopDrops(RUN, SOUP) = SOUP [owise] .
   op routingToldOfRun : -> Soup .
   eq routingToldOfRun = routingReportQueued(stationRun(Run.one, Station.second, 1))
@@ -55,8 +56,14 @@ mod ROUTING-STOPPING is
     routingStopDrops(Run.one, routingToldOfRun
       visitDispatch(stationRun(Run.one, Station.second, 1), DispatchStanding.queued)) == routingToldOfRun .
 
-  *** @skip @a9668723 runs settles as error alike for a refused node and a halted walk, so no state shows a fail
+  *** @stmt S2 @a9668723 a fail ends a run as error because a node cannot be opened, and stops it as a cancel does
+  *** the store's fail is told from a walk that halted by the reason of the run, which runs:E3 leaves
+  ceq holds("routing:S2", run(RUN, LINE, settled(Outcome.error)) runRefused(RUN)
+      visitDispatch(CALL, DispatchStanding.queued) SOUP) = false
+    if runOf(CALL) == RUN /\ not has(routingClaimedOpen(CALL), SOUP) .
+  eq holds("routing:S2", SOUP) = true [owise] .
 
+  eq claim("routing:S2") = "a run the store failed has no dispatch left on the queue that nobody claimed." .
   eq say(routingReportQueued(CALL)) = "A station_run.reported for " + visitCalled(CALL) + " waits in the queue." .
   eq say(routingAbortWaits(CALL)) = "The abort of " + visitCalled(CALL) + " waits in the queue." .
   eq say(routingRunEventWaits(RUN, ABOUT)) = "The loop has not handled that event yet." .

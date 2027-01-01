@@ -32,7 +32,7 @@ async function callsOf(harness: CostHarness, visit: Visit): Promise<{ visit: Vis
 
 const STANDINGS: Record<string, string> = { success: "succeeded", failed: "failed", cancelled: "cancelled" };
 
-async function missingFacts(harness: CostHarness, visits: Visit[]) {
+export async function missingFacts(harness: Harness, visits: Visit[]) {
   const page = await harness.events().feed({ name: "internal.cost.missing", limit: EVERY_EVENT });
 
   return page.items.map((event) => {

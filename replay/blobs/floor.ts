@@ -25,7 +25,7 @@ export interface FloorBackend {
 
 const SERVICE_TOKEN = "replay-service-token";
 const VISIT_TOKEN_SECRET = "replay-visit-secret";
-const FAR_DEADLINE = new Date("2027-01-01T00:00:00Z");
+const FAR_DEADLINE = new Date("2100-01-01T00:00:00Z");
 // Deletes, in the order the references allow: a truncate syncs files to disk, which every one of the replays would wait for.
 const EMPTIED = ["visit_uploads", "station_run_records", "station_runs", "run_feed", "assembly_runs", "events", "blobs", "definitions"].map((table) => `delete from ${table}`).join("; ");
 

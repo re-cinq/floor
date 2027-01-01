@@ -7,6 +7,8 @@ import { serviceHeaders } from "../blobs/floor.js";
 
 const NO_CONTENT = 204;
 const FLOOR_URL = "http://floor.test";
+const CLUSTER = "east";
+const TAGS = ["kind:agent", `cluster:${CLUSTER}`];
 
 /** A promise and the call that resolves it. */
 function deferred() {
@@ -59,22 +61,26 @@ export class LocalAgent {
   }
 
   private run(beforeBrief: () => Promise<void>): Promise<void> {
-    let rests = 0;
+    let turns = 0;
 
     return runClaimLoop({
-      floor: createFloorClient({ url: FLOOR_URL, token: serviceToken(bearerToken()), fetchFn: this.fetchOver(beforeBrief) }),
-      clusterId: "east",
-      tags: ["kind:agent", "cluster:east"],
+      floor: this.client(beforeBrief),
+      clusterId: CLUSTER,
+      tags: TAGS,
       launcher: this.launcher,
+      claimLimit: 1,
       logName: "replay",
-      sleep: async () => {
-        rests += 1;
-      },
-      running: () => rests === 0,
+      sleep: async () => {},
+      // One claim of one event, so that one step of the replay is one claim.
+      running: () => turns++ === 0,
       onError: (error) => {
         throw error;
       },
     });
+  }
+
+  private client(beforeBrief: () => Promise<void>) {
+    return createFloorClient({ url: FLOOR_URL, token: serviceToken(bearerToken()), fetchFn: this.fetchOver(beforeBrief) });
   }
 
   /** The client's HTTP, put into the floor's own server; a floor that is lost cannot be reached from the second ask of the brief on. */
@@ -95,6 +101,9 @@ export class LocalAgent {
   }
 }
 
+/** A registered cluster is queued news of the definitions, which the model has none of and one claim would take first. */
+const isRegistration = (pathname: string) => pathname.startsWith("/clusters/");
+
 function bearerToken(): string {
   const { authorization } = serviceHeaders();
 
@@ -102,6 +111,7 @@ function bearerToken(): string {
 }
 
 async function injected(server: Server, { pathname, search }: URL, init: RequestInit): Promise<Response> {
+  if (isRegistration(pathname)) return new Response(null, { status: NO_CONTENT });
   const answered = await server.inject({ method: init.method!, url: `${pathname}${search}`, headers: init.headers as Record<string, string>, payload: init.body as string | undefined });
   const body = answered.statusCode === NO_CONTENT ? null : answered.payload;
 

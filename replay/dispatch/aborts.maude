@@ -26,6 +26,8 @@ mod DISPATCH-ABORTS-REPLAY is
   op Station.replayed : -> Station [ctor] .
   eq kindOf(Station.replayed) = StationKind.agent .
 
+  op Line.replayed : -> Line [ctor] .
+
   op replayedVisit : -> Visit .
   eq replayedVisit = stationRun(Run.one, Station.replayed, 1) .
 
@@ -38,9 +40,14 @@ mod DISPATCH-ABORTS-REPLAY is
   op madeBy : DispatchWorker -> Soup .
   eq madeBy(W:DispatchWorker) = agentResource(replayedVisit) agentMadeBy(replayedVisit, W:DispatchWorker) .
 
-  eq start("east") = replayed visit(replayedVisit, VisitState.succeeded) madeBy(DispatchWorker.clusterAgent) .
-  eq start("west") = replayed visit(replayedVisit, VisitState.succeeded) madeBy(DispatchWorker.otherClusterAgent) .
-  eq start("local") = replayed visit(replayedVisit, VisitState.succeeded) localCommand(replayedVisit, 1) .
-  eq start("cancelled") = replayed run(Run.one, Line.sample, settled(Outcome.cancelled))
+  *** a report of the visit ends the run
+  op reportedRun : -> Soup .
+  eq reportedRun = replayed run(Run.one, Line.replayed, settled(Outcome.success))
+    visit(replayedVisit, VisitState.succeeded) .
+
+  eq start("east") = reportedRun madeBy(DispatchWorker.clusterAgent) .
+  eq start("west") = reportedRun madeBy(DispatchWorker.otherClusterAgent) .
+  eq start("local") = reportedRun localCommand(replayedVisit, 1) .
+  eq start("cancelled") = replayed run(Run.one, Line.replayed, settled(Outcome.cancelled))
     visit(replayedVisit, VisitState.open) madeBy(DispatchWorker.clusterAgent) .
 endm

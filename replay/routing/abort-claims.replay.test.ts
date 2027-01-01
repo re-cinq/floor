@@ -16,7 +16,7 @@ describe.each(floorBackends)("the claims of an abort on $name", (backend) => {
 
   afterAll(backend.close);
   testModel(
-    { checkFile: new URL("abort-claims.maude", import.meta.url), module: "ROUTING-ABORT-CLAIMS-REPLAY", requests: ["routingExtraLeft"] },
+    { checkFile: new URL("abort-claims.maude", import.meta.url), module: "ROUTING-ABORT-CLAIMS-REPLAY", requests: ["routingExtraLeft"], leftOut: { facts: { startArrived: "every start holds it only so that no other start is made: it stands for a start somebody asks for, of which the floor keeps nothing" } } },
     { start, "routing-holder-claims-abort": holderClaims, "routing-other-worker-claims-abort": otherClaims },
     () => replay.read(),
   );

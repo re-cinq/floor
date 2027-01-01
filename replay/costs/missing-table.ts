@@ -33,12 +33,11 @@ function walkSteps(replay: () => MissingReplay) {
 }
 
 function costSteps(replay: () => MissingReplay) {
-  const cancel = () => replay().cancel();
   const startSecond = () => replay().startSecondByHand();
   const callModel = (call: ModelVisit, model: string) => replay().callModel(call, model);
   const replayReport = () => replay().replayReport();
   const putTwin = () => replay().putTwin();
-  const reportLate = (call: ModelVisit) => replay().reportOnCancelled(call);
+  const cancel = () => replay().cancel();
 
   return {
     "person-cancels-run": cancel,
@@ -46,6 +45,13 @@ function costSteps(replay: () => MissingReplay) {
     "cost-model-call-recorded": callModel,
     "cost-report-replayed": replayReport,
     "cost-twin-station-put": putTwin,
-    "report-arrives-on-settled-run": reportLate,
+    ...lateSteps(replay),
   };
+}
+
+function lateSteps(replay: () => MissingReplay) {
+  const reportLate = (call: ModelVisit) => replay().reportOnCancelled(call, "success");
+  const failLate = (call: ModelVisit) => replay().reportOnCancelled(call, "failed");
+
+  return { "report-arrives-on-settled-run": reportLate, "report-fails-on-settled-run": failLate };
 }

@@ -11,12 +11,19 @@ const STATION: StationBody = { kind: "agent", agentDefinition: "drafter", outcom
 
 const AGENT = { settings: { model: "claude-sonnet-5-6", prompt: "Draft it.", image: "img:1", timeoutMinutes: 20 } };
 
+const CLUSTER = "replay-cluster-agent";
+
 async function openVisit(stores: MemoryStores): Promise<string> {
   const definitions = stores.definitions();
 
   await Promise.all([definitions.put("line", "sample", LINE), definitions.put("station", "first", STATION), definitions.put("agent_definition", "drafter", AGENT)]);
   const { run } = await stores.runs().start({ lineId: "sample", repo: "r", startItems: {} });
   const { visit } = await stores.runs().openVisit(run.id, "first", 1);
+
+  // The agent's pod is up: its cluster claimed the dispatch and acked it.
+  const [dispatch] = await stores.events().claim({ names: ["station_run.dispatch"], tags: ["kind:agent"], limit: 1, claimedBy: CLUSTER });
+
+  await stores.events().ack(dispatch!.id, CLUSTER);
 
   return visit.id;
 }

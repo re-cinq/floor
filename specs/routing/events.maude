@@ -19,6 +19,11 @@ mod ROUTING-EVENTS is
   *** bookkeeping: a worker claimed the dispatch of the visit while the visit was open
   op routingClaimedOpen : Visit -> Fact [ctor] .
 
+  *** bookkeeping: the stop of the run dropped what it drops, which it does once
+  op routingStopDone : Run -> Fact [ctor] .
+  *** the dispatches of the run that no worker holds, marked as dropped
+  op routingDropped : Run Soup -> Soup .
+
   vars RUN : Run .
   vars LINE : Line .
   vars STATE : RunState .
@@ -44,7 +49,28 @@ mod ROUTING-EVENTS is
 
   *** the visit was closed by a report, not by the store
   op routingReported : VisitState -> Bool .
-  eq routingReported(STANDING) = STANDING == VisitState.succeeded or STANDING == VisitState.failed .
+  eq routingReported(VisitState.succeeded) = true .
+  eq routingReported(VisitState.failed) = true .
+  eq routingReported(STANDING) = false [owise] .
+
+  *** no worker holds the dispatch: it waits for its first claim or, in a later spec, for the next one
+  op routingUnclaimed : DispatchStanding -> Bool .
+  eq routingUnclaimed(DispatchStanding.queued) = true .
+  eq routingUnclaimed(HELD) = false [owise] .
+
+  *** the run settled by a stop: a person's cancel, or the store's fail
+  op routingStops : Run Outcome Soup -> Bool .
+  eq routingStops(RUN, Outcome.cancelled, SOUP) = true .
+  eq routingStops(RUN, Outcome.error, runRefused(RUN) SOUP) = true .
+  eq routingStops(RUN, OUTCOME, SOUP) = false [owise] .
+
+  *** how many internal.run.settled the store posted about the run, and how many internal.run.reopened
+  op routingSettlings : Run Soup -> Nat .
+  eq routingSettlings(RUN, runEvent(RUN, settledEvent(OUTCOME)) SOUP) = s routingSettlings(RUN, SOUP) .
+  eq routingSettlings(RUN, SOUP) = 0 [owise] .
+  op routingReopenings : Run Soup -> Nat .
+  eq routingReopenings(RUN, runEvent(RUN, RunEvent.reopened) SOUP) = s routingReopenings(RUN, SOUP) .
+  eq routingReopenings(RUN, SOUP) = 0 [owise] .
 
   *** the outcome is a cancel or a fail
   op routingCutShort : Outcome -> Bool .
@@ -83,11 +109,13 @@ mod ROUTING-EVENTS is
   eq holds("routing:E3", SOUP) = true [owise] .
 
   *** @stmt E4 @8f26f90b settling a run enqueues internal.run.settled with the outcome, in the same transaction
+  *** one per settling: a settled run is announced while it has no more settlings than reopenings
   ceq { run(RUN, LINE, settled(OUTCOME)) SOUP } =
     { run(RUN, LINE, settled(OUTCOME)) runEvent(RUN, settledEvent(OUTCOME)) SOUP }
-    if not has(runEvent(RUN, settledEvent(OUTCOME)), SOUP) .
+    if routingSettlings(RUN, SOUP) <= routingReopenings(RUN, SOUP) .
   ceq holds("routing:E4", run(RUN, LINE, settled(OUTCOME)) SOUP) = false
-    if not has(runEvent(RUN, settledEvent(OUTCOME)), SOUP) .
+    if routingSettlings(RUN, SOUP) <= routingReopenings(RUN, SOUP) or
+       not has(runEvent(RUN, settledEvent(OUTCOME)), SOUP) .
   eq holds("routing:E4", SOUP) = true [owise] .
 
   *** @stmt E5 @8d8741db a cancel, or a fail, enqueues an abort for each open visit of the run, a human visit's too
@@ -96,12 +124,21 @@ mod ROUTING-EVENTS is
     if runOf(CALL) == RUN /\ routingCutShort(OUTCOME) /\ not has(visitAbort(CALL), SOUP) .
 
   *** @stmt E6 @e1c14d78 a cancel drops the run's dispatches nobody claimed, and a dispatch a worker holds stays
-  ceq { run(RUN, LINE, settled(Outcome.cancelled)) visitDispatch(CALL, DispatchStanding.queued) SOUP } =
-    { run(RUN, LINE, settled(Outcome.cancelled)) visitDispatch(CALL, DispatchStanding.dropped) SOUP }
-    if runOf(CALL) == RUN .
+  *** a fail drops them too, which the part on what a stop leaves says. The stop drops once: a dispatch a worker
+  *** held then and fails back later waits again, and the next worker is refused its brief and acks it
+  ceq routingDropped(RUN, visitDispatch(CALL, HELD) SOUP) =
+    visitDispatch(CALL, DispatchStanding.dropped) routingDropped(RUN, SOUP)
+    if runOf(CALL) == RUN /\ routingUnclaimed(HELD) .
+  eq routingDropped(RUN, SOUP) = SOUP [owise] .
+  ceq { run(RUN, LINE, settled(OUTCOME)) SOUP } =
+    { run(RUN, LINE, settled(OUTCOME)) routingStopDone(RUN) routingDropped(RUN, SOUP) }
+    if routingStops(RUN, OUTCOME, SOUP) /\ not has(routingStopDone(RUN), SOUP) .
+  eq { run(RUN, LINE, RunState.open) routingStopDone(RUN) SOUP } = { run(RUN, LINE, RunState.open) SOUP } .
+  ceq holds("routing:E6", run(RUN, LINE, settled(Outcome.cancelled)) SOUP) = false
+    if not has(routingStopDone(RUN), SOUP) .
   ceq holds("routing:E6", run(RUN, LINE, settled(Outcome.cancelled))
       visitDispatch(CALL, DispatchStanding.queued) SOUP) = false
-    if runOf(CALL) == RUN .
+    if runOf(CALL) == RUN /\ not has(routingClaimedOpen(CALL), SOUP) .
   eq holds("routing:E6", SOUP) = true [owise] .
 
   *** @stmt E7 @9fa8ee34 starting a run enqueues internal.run.started in the transaction that writes the run
@@ -109,10 +146,11 @@ mod ROUTING-EVENTS is
     if not has(runEvent(RUN, RunEvent.started), SOUP) .
 
   *** @stmt E8 @b3380d8f a start by hand that reopens a finished run enqueues internal.run.reopened
-  *** a run that is open and has an internal.run.settled behind it was reopened
+  *** a run that is open and has an internal.run.settled behind it was reopened; the one the equation matches is not
+  *** counted in SOUP
   ceq { run(RUN, LINE, RunState.open) runEvent(RUN, settledEvent(OUTCOME)) SOUP } =
     { run(RUN, LINE, RunState.open) runEvent(RUN, settledEvent(OUTCOME)) runEvent(RUN, RunEvent.reopened) SOUP }
-    if not has(runEvent(RUN, RunEvent.reopened), SOUP) .
+    if routingReopenings(RUN, SOUP) <= routingSettlings(RUN, SOUP) .
 
   *** @stmt E10 @d307d952 a line that names an outcome in its start when starts only for a run settled with it
   ceq holds("routing:E10", routingAlertStarted(RUN) SOUP) = false
@@ -127,6 +165,7 @@ mod ROUTING-EVENTS is
   eq say(routingAlertStarted(RUN)) = "An assembly line that starts on runs settled as failed starts." .
   eq say(routingExtraLeft) = "" .
   eq say(routingClaimedOpen(CALL)) = "" .
+  eq say(routingStopDone(RUN)) = "" .
   eq act('routing-person-reports) = "A person reports on the human node, and the walk moves on." .
   eq act('routing-worker-claims-dispatch) = "A worker claims the dispatch of a visit." .
   eq act('routing-follower-line-starts) = "The event internal.run.settled is handled." .

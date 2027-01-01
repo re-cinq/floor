@@ -31,7 +31,7 @@ function memoryBackend(): QueueBackend {
   };
 }
 
-/** Each replay is one transaction that is rolled back: nothing to empty, and no commit to wait for. */
+/** Each replay is one transaction that is rolled back: the table is emptied inside it, and there is no commit to wait for. */
 function postgresBackend(): QueueBackend {
   let opened: Promise<postgres.PoolClient> | undefined;
   let pool: postgres.Pool | undefined;
@@ -48,7 +48,8 @@ function postgresBackend(): QueueBackend {
       const client = await (opened ??= open());
       const queue = new EventStore({ connection: client, now });
 
-      await client.query("rollback; begin");
+      // Earlier files on the same database may have committed events, which a claim here would be given.
+      await client.query("rollback; begin; delete from events");
 
       return {
         queue,

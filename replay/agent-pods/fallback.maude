@@ -32,7 +32,8 @@ mod AGENT-PODS-FALLBACK-REPLAY is
   *** an open visit of an agent that names a fallback, whose supervisor may post its first end a second time
   *** and a start has already arrived, so that start-arrives-for-subject never fires
   eq start("fallback") = startArrived(SubjectKey.one) run(Run.one, Line.sample, RunState.open)
-    visit(replayedVisit, VisitState.open) agentResource(replayedVisit) sinkRepeatLeft(replayedVisit)
+    visit(replayedVisit, VisitState.open) agentResource(replayedVisit) sinkRepeatLeft(replayedVisit) settledReportLeft(Run.one)
+    visitDispatch(replayedVisit, DispatchStanding.acked) routingClaimedOpen(replayedVisit)
     catalogAnswer(Cluster.satellite, AgentModel.fallback, CatalogAnswer.unverified) .
 
   *** the same visit once both runs have failed, the next one open, the first end still to be posted again. The
@@ -40,5 +41,7 @@ mod AGENT-PODS-FALLBACK-REPLAY is
   *** closed visit must refuse are tried
   eq start("both runs failed") = startArrived(SubjectKey.one) run(Run.one, Line.sample, RunState.open)
     visit(replayedVisit, VisitState.failed) visit(stationRun(Run.one, Station.first, 2), VisitState.open)
-    recordOf(replayedVisit, RecordType.fallback) sinkRepeatLeft(replayedVisit) .
+    recordOf(replayedVisit, RecordType.fallback) sinkRepeatLeft(replayedVisit) settledReportLeft(Run.one)
+    edgeTaken(Run.one, Station.first, VisitState.failed, 1, 1)
+    visitDispatch(replayedVisit, DispatchStanding.acked) routingClaimedOpen(replayedVisit) .
 endm

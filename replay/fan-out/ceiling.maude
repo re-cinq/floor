@@ -1,5 +1,5 @@
-*** The starts near the ceiling of 200 visits. The replay tries no forbidden call from them: walk.maude tries the same
-*** calls, and here each would stand behind some 200 visits.
+*** The starts near the ceiling of 200 visits. A file of its own, so that the
+*** replay can leave the visits of the first node out of what it reads.
 load small-world.maude
 
 mod FAN-OUT-CEILING-REPLAY is

@@ -3,11 +3,13 @@ import type { FloorBackend } from "../blobs/floor.js";
 import { AbortsReplay } from "./aborts-replay.js";
 import type { Visit, Worker } from "./aborts-world.js";
 
+const isCancelled = ({ settled }: { settled: string }) => settled === "cancelled";
+
 export function abortsTable(backend: FloorBackend) {
   let replay: AbortsReplay;
 
-  const start = async (visit: [Visit, string][], agentMadeBy: [Visit, Worker][], localCommand: [Visit, number][], run: unknown[]) => {
-    const given = { visit: visit[0]![0], maker: agentMadeBy[0]?.[1], command: localCommand.length > 0, cancelled: run.length > 0 };
+  const start = async (visit: [Visit, string][], agentMadeBy: [Visit, Worker][], localCommand: [Visit, number][], run: [string, string, { settled: string }][]) => {
+    const given = { visit: visit[0]![0], maker: agentMadeBy[0]?.[1], command: localCommand.length > 0, cancelled: isCancelled(run[0]![2]) };
 
     replay = await AbortsReplay.open(backend, given);
   };

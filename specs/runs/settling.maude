@@ -9,6 +9,8 @@ mod RUNS-SETTLING is
   op reportedOnSettled : Visit Outcome -> Fact [ctor] .
   op ceilingLeft : Run -> Fact [ctor] .
   op ceilingJudgedAt : Run EdgeEnd -> Fact [ctor] .
+  *** bookkeeping: the reason of the run says that the store failed it, since a node could not be opened
+  op runRefused : Run -> Fact [ctor] .
 
   vars RUN : Run .
   vars LINE : Line .
@@ -39,7 +41,9 @@ mod RUNS-SETTLING is
       run(Run.one, Line.reviewed, RunState.open) visit(stationRun(Run.one, Station.marker, 1), VisitState.open))) .
 
   *** @stmt E3 @94e00646 a node that cannot be opened records no visit, and the run settles as error
-  eq openRefused(RUN, STATION, SOUP) = runSettles(RUN, Outcome.error, SOUP) [owise] .
+  eq openRefused(RUN, STATION, SOUP) = runRefused(RUN) runSettles(RUN, Outcome.error, SOUP) [owise] .
+  *** a reopening takes the reason of the run away
+  eq { run(RUN, LINE, RunState.open) runRefused(RUN) SOUP } = { run(RUN, LINE, RunState.open) SOUP } .
   crl [next-node-cannot-open] : { visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP } =>
     { openRefused(RUN, Station.second, visitCloses(stationRun(RUN, Station.first, ROUND), VisitState.succeeded,
         visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP)) }
@@ -82,6 +86,11 @@ mod RUNS-SETTLING is
     { reportedOnSettled(CALL, OUTCOME)
       visitCloses(CALL, VisitState.succeeded, run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) SOUP) }
     if runOf(CALL) == RUN .
+  crl [report-fails-on-settled-run] :
+    { settledReportLeft(RUN) run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) SOUP } =>
+    { reportedOnSettled(CALL, OUTCOME)
+      visitCloses(CALL, VisitState.failed, run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) SOUP) }
+    if runOf(CALL) == RUN .
   eq holds("runs:E10", reportedOnSettled(CALL, OUTCOME) SOUP) =
     settledAs(runOf(CALL), OUTCOME, SOUP) and not has(visit(CALL, VisitState.open), SOUP) .
   eq holds("runs:E10", SOUP) = true [owise] .
@@ -99,7 +108,9 @@ mod RUNS-SETTLING is
   eq act('person-cancels-run) = "A person cancels the run." .
   eq act('two-hundredth-visit-reports) =
     "The second station reports success on the 200th visit, and the walk looks where that leads." .
-  eq act('report-arrives-on-settled-run) = "A report arrives on an open visit of the settled run." .
+  eq act('report-arrives-on-settled-run) = "A report of success arrives on an open visit of the settled run." .
+  eq act('report-fails-on-settled-run) = "A report of failure arrives on an open visit of the settled run." .
+  eq say(runRefused(RUN)) = "The " + called(RUN) + " failed, since a node could not be opened." .
   eq say(settledReportLeft(RUN)) = "" .
   eq say(ceilingLeft(RUN)) = "" .
   eq say(reportedOnSettled(CALL, OUTCOME)) =

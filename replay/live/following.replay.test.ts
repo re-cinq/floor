@@ -9,5 +9,5 @@ describe.each(storeHarnesses as JournalHarness[])("a viewer of the journal of a 
 
   beforeAll(harness.open);
   afterAll(harness.close);
-  testModel({ checkFile: new URL("following.maude", import.meta.url), module: "LIVE-FOLLOWING-REPLAY", requests: ["reopenLeft"] }, table, read);
+  testModel({ checkFile: new URL("following.maude", import.meta.url), module: "LIVE-FOLLOWING-REPLAY", requests: ["reopenLeft"], leftOut: { facts: { unattendedVisits: "no store keeps this count of a walk, which derives it from the visits each time it is asked; ../fan-out/fan-out.replay.test.ts replays runs near the ceiling of 200 that it feeds", visitDispatch: "this model walks without the routing rules that queue a dispatch, so its states hold none; ../ending/refused-by-hand.replay.test.ts compares the queued dispatches", liveListening: "no socket is opened here, so the floor never listens; ./feed.replay.test.ts compares it" } } }, table, read);
 });

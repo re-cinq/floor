@@ -12,9 +12,8 @@ export function feedTable(backend: ListeningBackend) {
 
   const dial = (viewer: string, cursor: number) => replay!.dial(viewer, cursor);
 
-  const readRun = (viewer: string) => replay!.readRun(viewer);
-  const leaveDuringRead = (viewer: string) => replay!.leaveDuringRead(viewer);
-  const failToListen = (viewer: string) => replay!.failToListen(viewer);
+  const comeBack = (viewer: string, cursor: number) => replay!.comeBack(viewer, cursor);
+  const letReplayRead = (viewer: string) => replay!.letReplayRead(viewer);
 
   return {
     read: () => replay!.read(),
@@ -26,9 +25,24 @@ export function feedTable(backend: ListeningBackend) {
       start,
       "live-viewer-connects": dial,
       "live-viewer-is-one-too-many": dial,
-      "live-run-is-read": readRun,
-      "live-viewer-leaves-during-read": leaveDuringRead,
-      "live-feed-cannot-listen": failToListen,
+      ...readingSteps(() => replay!),
+      "live-replay-sends-entry": letReplayRead,
+      "live-viewer-comes-back": comeBack,
+      "live-viewer-comes-back-to-a-full-run": comeBack,
+      "live-replay-ends-at-settling": letReplayRead,
     },
+  };
+}
+
+/** The steps that meet a viewer whose run the floor is reading. */
+function readingSteps(current: () => FeedReplay) {
+  const readRun = (viewer: string) => current().readRun(viewer);
+  const leaveDuringRead = (viewer: string) => current().leaveDuringRead(viewer);
+  const failToListen = (viewer: string) => current().failToListen(viewer);
+
+  return {
+    "live-run-is-read": readRun,
+    "live-viewer-leaves-during-read": leaveDuringRead,
+    "live-feed-cannot-listen": failToListen,
   };
 }

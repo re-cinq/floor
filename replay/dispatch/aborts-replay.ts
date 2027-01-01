@@ -1,6 +1,8 @@
 // One replay of an abort: the visit's Agent or command as the workers' own machines hold them, and what the floor holds of the dispatch and the abort.
 import type { FloorBackend } from "../blobs/floor.js";
 import { AbortWorld, type Visit, type Worker } from "./aborts-world.js";
+import { runEventsOf } from "./run-events.js";
+import { stopFacts } from "./stop-facts.js";
 
 export interface Given {
   visit: Visit;
@@ -8,9 +10,6 @@ export interface Given {
   command: boolean;
   cancelled: boolean;
 }
-
-/** The workers every start holds: two clusters that offer the same tags, and the local agents. */
-const WORKERS: Worker[] = ["clusterAgent", "otherClusterAgent", "localAgents"];
 
 export class AbortsReplay {
   private maker: Worker | undefined;
@@ -60,7 +59,7 @@ export class AbortsReplay {
   }
 
   async read() {
-    const { visit, dispatch, claimed, abort } = await this.world.read();
+    const [{ visit, dispatch, claimed, abort }, run] = await Promise.all([this.world.read(), this.world.run()]);
     const call = this.given.visit;
 
     return {
@@ -73,8 +72,9 @@ export class AbortsReplay {
       agentResource: [call].filter(() => this.maker),
       agentMadeBy: this.maker ? [[call, this.maker]] : [],
       localCommand: this.command ? [[call, 1]] : [],
-      dispatchWorker: WORKERS,
-      ...(this.given.cancelled ? { run: [["one", "sample", { settled: await this.world.runOutcome() }]] } : {}),
+      ...stopFacts("one", run),
+      run: [["one", run.lineId, run.outcome === null ? "open" : { settled: run.outcome }]],
+      runEvent: runEventsOf(run.events),
     };
   }
 }

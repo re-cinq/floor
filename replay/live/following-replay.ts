@@ -1,7 +1,10 @@
 // One replay of a viewer of the journal: the run has walked to its second visit or to its end as success, and the viewer has been sent the entries up to that visit. Each later step is a call of the run store, or the viewer's read of the journal from its cursor.
 import type { JournalEntry } from "../../packages/store/src/run-journal.js";
 import type { StoreHarnessWith } from "../../packages/store/src/store-harness.fixtures.js";
+import { missingFacts } from "../costs/missing-facts.js";
+import { stopFacts } from "../dispatch/stop-facts.js";
 import { SUBJECT_ARGS, endingLines } from "../ending/lines.js";
+import { queueFacts } from "../ending/queue-facts.js";
 import { PERSON, REPO, RUN, callOf, putLines, reportOnOpenRun, runLoop, stateOf, walkFacts, type Harness } from "../ending/world.js";
 
 export type JournalHarness = Harness & StoreHarnessWith<"journal">;
@@ -74,11 +77,16 @@ export class FollowingReplay {
   }
 
   async read() {
+    const { visitAbort, runEvent } = await queueFacts(this.harness, this.runId);
     const page = await this.harness.journal().since(this.runId, 0, EVERY_ENTRY);
     const settlings = page!.items.flatMap((entry) => (entry.kind === "run_settled" ? [[RUN, entry.seq, stateOf(entry.run)]] : []));
 
     return {
       ...(await walkFacts(this.harness, this.runId)),
+      visitAbort,
+      runEvent,
+      ...stopFacts(RUN, (await this.harness.runs().get(this.runId))!),
+      costMissing: await missingFacts(this.harness, await this.harness.runs().visits(this.runId)),
       runAbout: this.given.runAbout,
       reopenLeft: this.reopenLeft,
       liveCaughtUp: this.given.liveCaughtUp,
@@ -103,7 +111,7 @@ export class FollowingReplay {
 
 const VISIT_ENTRIES = { visit_opened: "entryVisitOpened", visit_claimed: "entryVisitClaimed", visit_gave_up: "entryVisitGaveUp", visit_reported: "entryVisitReported" };
 
-function entryTerm(entry: JournalEntry): string | Record<string, unknown> {
+export function entryTerm(entry: JournalEntry): string | Record<string, unknown> {
   if ("run" in entry) return entry.kind === "run_settled" ? "runSettled" : "runReopened";
 
   if (entry.kind === "record") return { entryRecord: [callOf(entry.visit), entry.record.kind] };

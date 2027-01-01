@@ -24,3 +24,10 @@ export function resultText(node: ResultMarker, review: ResultMarker, earlier: Re
 }
 
 export const isSilent = (text: string): boolean => text === SILENT_TEXT;
+
+/** The text holds the verdict CHANGES_REQUESTED and after it the verdict APPROVED. */
+export function approvedAfterChanges(text: string): boolean {
+  const changes = text.indexOf("REVIEW_RESULT: CHANGES_REQUESTED");
+
+  return changes >= 0 && text.lastIndexOf("REVIEW_RESULT: APPROVED") > changes;
+}

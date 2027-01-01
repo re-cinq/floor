@@ -32,6 +32,7 @@ mod LIVE-OPENING-WORDS is
   eq say(liveFullWith(VIEWER, COUNT)) = "The run had " + string(COUNT, 10) + " viewers on that replica then." .
   eq say(liveLeaveLeft(VIEWER)) = "" .
   eq say(liveFresh(VIEWER)) = "" .
+  eq say(liveListening(REPLICA:LiveReplica)) = "" .
   eq say(liveListenFailed) = "The replica could not listen when it tried." .
   eq act('live-viewer-connects) = "A viewer with the service token asks for the feed of a run and is let in." .
   eq act('live-run-is-read) = "The floor has read the run of a viewer and starts the replay." .

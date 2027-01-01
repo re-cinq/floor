@@ -93,7 +93,7 @@ mod EVENTS-POSTING is
   *** the store's posts are the ones routing:E4, routing:E7 and routing:E8 state
   ceq holds("events:P6", run(RUN, LINE, STATE) SOUP) = false
     if not has(runEvent(RUN, RunEvent.started), SOUP) or
-       (STATE == RunState.open and settledBefore(RUN, SOUP) and not has(runEvent(RUN, RunEvent.reopened), SOUP)) .
+       (STATE == RunState.open and routingReopenings(RUN, SOUP) < routingSettlings(RUN, SOUP)) .
   eq holds("events:P6", SOUP) = true [owise] .
 
   *** @stmt P7 @b9a83307 GET /events requires at least one of since, name, run and station-run

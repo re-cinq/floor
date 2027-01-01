@@ -15,6 +15,7 @@ mod DISPATCH-LISTED is
   vars SOUP : Soup .
 
   eq visitOver(VisitState.changesRequested) = true .
+  eq routingReported(VisitState.changesRequested) = true .
   eq described(VisitState.changesRequested) = "ended as changes_requested" .
   eq outcomeListed(STATION, VisitState.changesRequested, SOUP) = has(listsChangesRequested(STATION), SOUP) .
 
@@ -41,7 +42,7 @@ mod DISPATCH-LISTED is
 
   crl [dispatch-agent-approves-last] : { agentResource(VISIT) SOUP } => { agentResource(VISIT) approvedLast(VISIT)
       agentEnds(VISIT, agentResult(ResultMarker.absent, markerSays(VisitState.succeeded)), SOUP) }
-    if briefAnswered(VISIT, SOUP) /\ has(listsChangesRequested(stationOf(VISIT)), SOUP) .
+    if briefAnswered(VISIT, SOUP) .
   *** @stmt N3 @edebae46 of several REVIEW_RESULT verdicts in an agent's text the last one decides
   eq holds("dispatch:N3", approvedLast(VISIT) visit(VISIT, VisitState.changesRequested) SOUP) = false .
   eq holds("dispatch:N3", SOUP) = true [owise] .

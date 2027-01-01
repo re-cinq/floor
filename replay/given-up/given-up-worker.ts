@@ -1,9 +1,9 @@
-// A cluster agent of the replay: the real claim loop and the real client over the floor's routes, one tick at a time, stopped where it asks for the brief. Its launcher reaches no cluster: every launch fails in the way the step says.
+// A cluster agent of the replay: the real claim loop and the real client over the floor's routes, one tick at a time, stopped where it asks for the brief. Its launcher reaches no cluster: a launch succeeds or fails as the step says.
 import type { Server } from "@hapi/hapi";
 import { createFloorClient, serviceToken } from "@re-cinq/floor-client";
 import { runClaimLoop } from "../../packages/agent-runner/src/claim-loop.js";
 import type { AgentLauncher } from "../../packages/agent-runner/src/agent-launcher.js";
-import { LaunchRefused } from "../../packages/agent-runner/src/launch-refused.js";
+import { createStoppable } from "../../packages/agent-runner/src/stoppable.js";
 import { SERVICE_TOKEN } from "./given-up-floor.js";
 
 export const CLUSTER = "east";
@@ -13,7 +13,7 @@ export const REFUSAL = "this cluster can never launch it";
 const NO_CONTENT = 204;
 const FLOOR_URL = "http://floor.test";
 
-export type Failure = "once" | "for good";
+export type Launch = "succeeds" | "fails";
 
 /** A promise and the call that resolves it. */
 function deferred<Value>() {
@@ -31,11 +31,12 @@ interface Held {
 }
 
 export class ClusterAgent {
-  /** The visits this agent made an Agent for: none, since every launch fails. */
-  private readonly agents: string[] = [];
+  /** The visits this agent made an Agent for and has not deleted. */
+  private readonly agents = new Set<string>();
+  private readonly stoppable = createStoppable();
   private refusals = 0;
   private held: Held | null = null;
-  private failure: Failure = "once";
+  private launching: Launch = "fails";
 
   constructor(private readonly server: Server) {}
 
@@ -45,15 +46,23 @@ export class ClusterAgent {
   }
 
   get launched(): string[] {
-    return this.agents;
+    return [...this.agents];
   }
 
-  /** The floor's own answer to the brief, asked beside the tick: whether this visit is over. */
-  async isOver(visitId: string): Promise<boolean> {
-    const floor = createFloorClient({ url: FLOOR_URL, token: serviceToken(SERVICE_TOKEN), fetchFn: this.fetchOver(async () => {}) });
-    const { kind } = await floor.stationRuns.brief(visitId);
+  get stopped(): boolean {
+    return !this.stoppable.running();
+  }
 
-    return kind === "reported";
+  /** Told to stop: the tick in hand is finished and no other claims. */
+  stop(): void {
+    this.stoppable.stop();
+  }
+
+  /** The permanent fail a worker sends for the dispatch it holds; the tick that held it is left behind. */
+  async failForGood(dispatchId: string): Promise<void> {
+    if (!this.held) return;
+    this.held = null;
+    await this.client(async () => {}).events.deadLetter(dispatchId, REFUSAL);
   }
 
   /** A tick that claims a dispatch waits at the brief until it is answered; one that claims nothing just ends. */
@@ -69,22 +78,21 @@ export class ClusterAgent {
     if (answer) this.held = { answer, ticked };
   }
 
-  async answer(failure: Failure): Promise<void> {
+  async answer(launching: Launch): Promise<void> {
     const { held } = this;
 
     if (!held) return;
     this.held = null;
-    this.failure = failure;
+    this.launching = launching;
     held.answer();
     await held.ticked;
   }
 
   private tick(beforeBrief: () => Promise<void>): Promise<void> {
-    const floor = createFloorClient({ url: FLOOR_URL, token: serviceToken(SERVICE_TOKEN), fetchFn: this.fetchOver(beforeBrief) });
     let rests = 0;
 
     return runClaimLoop({
-      floor,
+      floor: this.client(beforeBrief),
       clusterId: CLUSTER,
       tags: ["kind:agent"],
       launcher: this.launcher(),
@@ -92,20 +100,27 @@ export class ClusterAgent {
       sleep: async () => {
         rests += 1;
       },
-      running: () => rests === 0,
+      running: () => rests === 0 && this.stoppable.running(),
       onError: (error) => {
         throw error;
       },
     });
   }
 
+  private client(beforeBrief: () => Promise<void>) {
+    return createFloorClient({ url: FLOOR_URL, token: serviceToken(SERVICE_TOKEN), fetchFn: this.fetchOver(beforeBrief) });
+  }
+
   private launcher(): AgentLauncher {
     return {
       name: "replay",
-      launch: async () => {
-        throw this.failure === "once" ? new Error(LAUNCH_ERROR) : new LaunchRefused(REFUSAL);
+      launch: async (visitId) => {
+        if (this.launching === "fails") throw new Error(LAUNCH_ERROR);
+        this.agents.add(visitId);
       },
-      abort: async () => {},
+      abort: async (visitId) => {
+        this.agents.delete(visitId);
+      },
       ended: async () => [],
     };
   }

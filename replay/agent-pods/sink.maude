@@ -32,7 +32,8 @@ mod AGENT-PODS-SINK-REPLAY is
   *** fire then is pod-launch-undone-on-refused-brief, which is a worker's and has no step in the table
   op podPosts : -> Soup .
   *** and a start has already arrived, so that start-arrives-for-subject never fires
-  eq podPosts = startArrived(SubjectKey.one) visit(replayedVisit, VisitState.open) agentResource(replayedVisit) .
+  eq podPosts = startArrived(SubjectKey.one) visit(replayedVisit, VisitState.open) agentResource(replayedVisit)
+    visitDispatch(replayedVisit, DispatchStanding.acked) .
 
   eq start("sink") = podPosts
     sinkEventLeft(replayedVisit, SinkEvent.streamLine)

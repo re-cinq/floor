@@ -12,11 +12,13 @@ mod AGENT-PODS-FALLBACK is
   vars STANDING : VisitState .
   vars SOUP : Soup .
 
+  *** the sink takes a post on any visit that has not reported, also after a cancel of its run
   *** an agent names a fallback when a catalog answers for one, as dispatch has it
   *** @stmt F1 @bb8effcc a CLI failure of an agent with a fallback keeps a fallback record and reports at the second end
   crl [sink-waits-for-fallback-run] : { agentResource(VISIT) SOUP } =>
     { agentResource(VISIT) recordOf(VISIT, RecordType.fallback) SOUP }
-    if briefAnswered(VISIT, SOUP) /\ fallbackNamed(SOUP) /\ not has(recordOf(VISIT, RecordType.fallback), SOUP) .
+    if has(visit(VISIT, VisitState.open), SOUP) /\ fallbackNamed(SOUP) /\
+       not has(recordOf(VISIT, RecordType.fallback), SOUP) .
   ceq holds("agent-pods:F1", recordOf(VISIT, RecordType.fallback) SOUP) = false
     if not visitRecorded(VISIT, SOUP) .
   eq holds("agent-pods:F1", SOUP) = true [owise] .
@@ -43,7 +45,7 @@ mod AGENT-PODS-FALLBACK is
     if podKept then SOUP else endedByRepeat(VISIT) reported(VISIT, VisitState.failed, SOUP) fi .
   crl [sink-first-end-posted-again] : { sinkRepeatLeft(VISIT) recordOf(VISIT, RecordType.fallback) SOUP } =>
     { recordOf(VISIT, RecordType.fallback) afterRepeat(VISIT, SOUP) }
-    if briefAnswered(VISIT, SOUP) .
+    if has(visit(VISIT, VisitState.open), SOUP) .
   *** @stmt F4 @c55e97bf a first end posted again while the fallback run works changes nothing
   eq holds("agent-pods:F4", endedByRepeat(VISIT) SOUP) = false .
   eq holds("agent-pods:F4", SOUP) = true [owise] .

@@ -45,6 +45,7 @@ export function factsOf(event: FloorEvent, visit: Record<string, unknown>, obser
 
   return {
     visitDispatch: [[visit, standingOf(event)]],
+    routingClaimedOpen: claimedEver(event, visit),
     dispatchClaim: holder === null ? [] : [[visit, holder]],
     staleClaim: observed.stale ? [visit] : [],
     failedLaunches: failed > 0 ? [[visit, failed]] : [],
@@ -53,6 +54,11 @@ export function factsOf(event: FloorEvent, visit: Record<string, unknown>, obser
     ackedWithoutClaim: ofVisit(observed.ackedWithoutClaim),
     failedWithoutClaim: ofVisit(observed.failedWithoutClaim),
   };
+}
+
+/** The queue remembers who claimed last, after the claim is failed back or acked too. */
+function claimedEver({ claimedBy }: FloorEvent, visit: Record<string, unknown>) {
+  return claimedBy === null ? [] : [visit];
 }
 
 function standingOf(event: FloorEvent): string | { queuedAfter: number } {

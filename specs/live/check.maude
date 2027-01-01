@@ -44,6 +44,11 @@ mod LIVE-CHECK is
   eq start("crowded") = liveAtSecond
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0))
     liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), afterEntry(2)) .
+  *** the same visit, a viewer that watches the run settle, and another that may take its place before a start by
+  *** hand reopens the run and the first connects again
+  eq start("reopened full") = liveAtSecond reopenLeft(Run.one)
+    liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(2))
+    liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), afterEntry(2)) .
   *** the same visit, a viewer that may leave while the floor reads its run, and one that asks after it
   eq start("left") = liveAtSecond liveLeaveLeft(Viewer.one)
     liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(0))

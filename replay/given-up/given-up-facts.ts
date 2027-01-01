@@ -9,15 +9,16 @@ export interface Held {
   events: FloorEvent[];
   dispatch: FloorEvent;
   now: Date;
-  /** The dispatch has been claimed since the replay opened, while the visit was open. */
-  claimedOpen: boolean;
   deadLettered: number;
   launched: unknown[];
+  /** The report came from the agent's own result, so its error is not one the sweeper wrote. */
+  agentEnded: boolean;
 }
 
 export type ModelVisit = Record<string, unknown>;
 
 const WORKER = "clusterAgent";
+const STANDINGS: Record<string, string> = { success: "succeeded" };
 const RUN_EVENTS = new Map<string, (outcome: unknown) => unknown>([
   ["internal.run.started", () => "started"],
   ["internal.run.settled", (outcome) => ({ settledEvent: outcome })],
@@ -38,15 +39,31 @@ function runFacts({ run, events, station }: Held) {
   };
 }
 
-function visitFacts(modelVisit: ModelVisit, { visit, events, dispatch, claimedOpen }: Held) {
-  const error = visit.report?.error;
+function visitFacts(modelVisit: ModelVisit, held: Held) {
+  const { visit, events, dispatch } = held;
+  const error = sweeperError(held);
 
   return {
-    visit: [[modelVisit, visit.report?.outcome ?? "open"]],
+    visit: [[modelVisit, standingOfVisit(visit)]],
     visitAbort: events.filter((event) => event.name === "station_run.abort").map(() => modelVisit),
-    routingClaimedOpen: claimedOpen ? [modelVisit] : [],
+    routingClaimedOpen: claimedWhileOpen(visit, events, dispatch) ? [modelVisit] : [],
     sweepError: error ? [[modelVisit, sweepErrorOf(error, dispatch)]] : [],
   };
+}
+
+function standingOfVisit({ report }: Visit): string {
+  const outcome = report?.outcome ?? "open";
+
+  return STANDINGS[outcome] ?? outcome;
+}
+
+function sweeperError({ visit, agentEnded }: Held) {
+  return agentEnded ? undefined : visit.report?.error;
+}
+
+/** The floor remembers a claim on the dispatch itself; of a reported visit, its abort says the claim came before the report. */
+function claimedWhileOpen(visit: Visit, events: FloorEvent[], dispatch: FloorEvent): boolean {
+  return dispatch.claimedBy !== null && (visit.report === null || events.some((event) => event.name === "station_run.abort"));
 }
 
 function dispatchFacts(modelVisit: ModelVisit, { dispatch, deadLettered }: Held) {
@@ -64,11 +81,9 @@ function workerFacts(modelVisit: ModelVisit, { dispatch, now, launched }: Held) 
   const stale = holds && now.getTime() - dispatch.claimedAt!.getTime() > CLAIM_STALE_MS;
 
   return {
-    dispatchWorker: [WORKER],
-    stoppedWorker: [],
     dispatchClaim: holds ? [[modelVisit, WORKER]] : [],
     staleClaim: stale ? [modelVisit] : [],
-    agentResource: launched,
+    agentResource: launched.map(() => modelVisit),
   };
 }
 

@@ -6,6 +6,7 @@ mod SECURITY-VISIT-TOKENS-RULES is
   vars STATION : Station .
   vars VISIT : Visit .
   vars STANDING : TokenStanding .
+  var STATE : VisitState .
   vars SOUP : Soup .
 
   *** @stmt V1 @08e6449e a visit token is minted at every ask for the brief, and an older one works until it expires
@@ -31,7 +32,14 @@ mod SECURITY-VISIT-TOKENS-RULES is
   eq deadlineMoved(VISIT) = if signedForFallback(stationOf(VISIT)) then none else deadlineBeyondToken(VISIT) fi .
   rl [security-token-expires] :
     { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.good) SOUP } =>
-    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired) afterDeadline(VISIT, SOUP) } .
+    { visit(VISIT, VisitState.open) visitToken(VISIT, TokenStanding.expired)
+      afterDeadline(VISIT, earlierExpired(SOUP)) } .
+  *** one clock: past the deadline of the open visit, the tokens of the visits that are done have expired too
+  op earlierExpired : Soup -> Soup .
+  ceq earlierExpired(visit(VISIT, STATE) visitToken(VISIT, TokenStanding.good) SOUP) =
+    visit(VISIT, STATE) visitToken(VISIT, TokenStanding.expired) afterDeadline(VISIT, earlierExpired(SOUP))
+    if visitOver(STATE) .
+  eq earlierExpired(SOUP) = SOUP [owise] .
   op securitySignedSaid : -> Sayings .
   eq securitySignedSaid =
     answers("security:V8", "GET /station-runs/{id}/brief", "expiry of the token it mints",

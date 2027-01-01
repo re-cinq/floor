@@ -99,6 +99,11 @@ mod LIVE-CLOSING is
     { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) liveAgain(VIEWER, SOUP) }
     if working(RUN, SOUP) /\ CURSOR < journalLength(RUN, SOUP) /\
        liveCounted(liveVia(VIEWER), RUN, SOUP) < liveViewerLimit .
+  crl [live-closed-viewer-connects-again-to-a-full-run] :
+    { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP } =>
+    { liveTurnedAway(VIEWER, RUN, SOUP) liveAgain(VIEWER, SOUP) }
+    if working(RUN, SOUP) /\ CURSOR < journalLength(RUN, SOUP) /\
+       liveCounted(liveVia(VIEWER), RUN, SOUP) >= liveViewerLimit .
   ceq holds("live:C10", liveSocket(VIEWER, RUN, CURSOR, closedWith(1000))
       journalled(RUN, NUMBER, JournalEntry.runReopened) liveGot(VIEWER, NUMBER) SOUP) = false
     if NUMBER == CURSOR .
@@ -106,9 +111,10 @@ mod LIVE-CLOSING is
 
   *** a try that failed is forgotten, so it costs only the viewer that asked for it
   *** @stmt C11 @8963e68c a viewer whose feed cannot listen is dropped, and the next is served once the floor listens
-  rl [live-feed-cannot-listen] :
+  crl [live-feed-cannot-listen] :
     { liveMishapLeft(LiveMishap.listenFails) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
-    { liveListenFailed liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP } .
+    { liveListenFailed liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP }
+    if not has(liveListening(liveVia(VIEWER)), SOUP) .
   eq holds("live:C11", liveListenFailed liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped)
       liveSocket(NEXT, RUN, NUMBER, LiveStanding.dropped) SOUP) = false .
   eq holds("live:C11", SOUP) = true [owise] .

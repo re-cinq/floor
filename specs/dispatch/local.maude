@@ -27,6 +27,11 @@ mod DISPATCH-LOCAL is
   eq localLaunchable(VISIT, SOUP) = launchable(VISIT, StationKind.agent, SOUP) and
     not has(stoppedWorker(DispatchWorker.localAgents), SOUP) .
 
+  *** refused the brief of a visit that is over, the local agents end what they run of it before they ack
+  ceq workEnds(VISIT, DispatchWorker.localAgents, visitDispatch(VISIT, DispatchStanding.acked) SOUP) =
+    commandsEnded(VISIT, visitDispatch(VISIT, DispatchStanding.acked) SOUP)
+    if not visitLive(VISIT, SOUP) .
+
   *** @stmt G1 @4611bcd9 the local agents run the claim loop of a cluster agent and the agent's command on the host
   crl [local-agents-launch] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, DispatchWorker.localAgents) SOUP } =>

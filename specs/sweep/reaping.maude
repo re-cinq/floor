@@ -19,6 +19,8 @@ mod SWEEP-REAPING is
   op sweepStoredAt : BlobHash Nat -> Fact [ctor] .
   *** the blob was uploaded for the visit with POST /blobs, and the report of the visit names it when it succeeds
   op sweepUploadFor : BlobHash Visit -> Fact [ctor] .
+  *** the blob was first uploaded for the visit after it had reported, so no report names it
+  op sweepUploadedLate : BlobHash Visit -> Fact [ctor] .
   *** the conversation archive of a visit
   op sweepArchiveOf : Visit BlobHash -> Fact [ctor] .
   *** bookkeeping: a blob that was reaped, the step it was stored at and the step it was reaped at; the step of
@@ -27,12 +29,14 @@ mod SWEEP-REAPING is
   op sweepReapPass : SweepReplica Nat -> Fact [ctor] .
   op sweepUploadLeft : BlobBytes Visit -> Fact [ctor] .
 
+  vars OUTCOME : Outcome .
   vars RUN : Run .
   vars LINE : Line .
   vars NAME : ItemName .
   vars KIND : ItemKind .
   vars SOURCE : ItemSource .
   vars VISIT : Visit .
+  vars STANDING : VisitState .
   vars BYTES : BlobBytes .
   vars HASH : BlobHash .
   vars REPLICA : SweepReplica .
@@ -85,6 +89,9 @@ mod SWEEP-REAPING is
   eq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.succeeded) SOUP) = true .
   ceq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.open) SOUP) = true
     if working(runOf(VISIT), SOUP) .
+  *** a failed report that arrives on a settled run names its upload too; a visit the sweeper failed has no report
+  eq sweepNamed(HASH, sweepUploadFor(HASH, VISIT) visit(VISIT, VisitState.failed) reportedOnSettled(VISIT, OUTCOME)
+      SOUP) = true .
   eq sweepNamed(HASH, sweepArchiveOf(VISIT, HASH) SOUP) = true .
   eq sweepNamed(HASH, blobRecorded(VISIT, HASH) SOUP) = true .
   eq sweepNamed(HASH, lineFile(LINE, NAME, HASH) SOUP) = true .
@@ -97,9 +104,15 @@ mod SWEEP-REAPING is
 
   *** the page of a person's visit, like the worker of a service station, stores its file with POST /blobs
   *** @stmt R6 @be199eb1 an upload is named while its visit is open, then by a produced record or the report
-  crl [sweep-visit-uploads-blob] : { sweepUploadLeft(BYTES, VISIT) SOUP } =>
-    { sweepUploadFor(blobSha(BYTES), VISIT) blobStores(BYTES, BlobType.pdf, SOUP) }
-    if sweepOpen(VISIT, SOUP) .
+  *** POST /blobs takes the upload whatever the visit and its run stand at
+  rl [sweep-visit-uploads-blob] : { sweepUploadLeft(BYTES, VISIT) visit(VISIT, STANDING) SOUP } =>
+    { sweepUpload(blobSha(BYTES), VISIT, visit(VISIT, STANDING) blobStores(BYTES, BlobType.pdf, SOUP)) } .
+  *** bytes uploaded again keep what their first upload was
+  op sweepUpload : BlobHash Visit Soup -> Soup .
+  ceq sweepUpload(HASH, VISIT, SOUP) = SOUP
+    if has(sweepUploadFor(HASH, VISIT), SOUP) or has(sweepUploadedLate(HASH, VISIT), SOUP) .
+  ceq sweepUpload(HASH, VISIT, SOUP) = sweepUploadFor(HASH, VISIT) SOUP if sweepWaits(VISIT, SOUP) [owise] .
+  eq sweepUpload(HASH, VISIT, SOUP) = sweepUploadedLate(HASH, VISIT) SOUP [owise] .
   eq holds("sweep:R6", sweepBlobReaped(HASH, STORED, TIME) blobRecorded(VISIT, HASH) SOUP) = false .
   eq holds("sweep:R6", SOUP) = true [owise] .
 
@@ -120,6 +133,8 @@ mod SWEEP-REAPING is
   eq say(sweepStoredAt(HASH, STORED)) = "The bytes of " + called(HASH) + " were first stored at step " +
     string(STORED, 10) + "." .
   eq say(sweepUploadFor(HASH, VISIT)) = "The upload of " + called(HASH) + " was made for " + visitCalled(VISIT) + "." .
+  eq say(sweepUploadedLate(HASH, VISIT)) = "The upload of " + called(HASH) + " was made for " + visitCalled(VISIT) +
+    " after it had reported." .
   eq say(sweepArchiveOf(VISIT, HASH)) = "" .
   eq say(sweepBlobReaped(HASH, STORED, TIME)) = "Reaped at step " + string(TIME, 10) + ": " + called(HASH) +
     ", stored at step " + string(STORED, 10) + "." .
@@ -127,7 +142,7 @@ mod SWEEP-REAPING is
   eq say(sweepUploadLeft(BYTES, VISIT)) = "" .
   eq act('sweep-loop-reaps) = "The loop makes its hourly pass and reaps." .
   eq act('sweep-loop-reaps-on-first-pass) = "A replica makes its first pass with the lease and reaps." .
-  eq act('sweep-visit-uploads-blob) = "The page of the open visit uploads a blob." .
+  eq act('sweep-visit-uploads-blob) = "The page of a visit uploads a blob." .
   eq claim("sweep:R1") = "the pass a replica remembers was made while it held the lease." .
   eq claim("sweep:R2") = "a reaped blob was more than a day old." .
   eq claim("sweep:R3") = "no file an assembly line names is reaped." .

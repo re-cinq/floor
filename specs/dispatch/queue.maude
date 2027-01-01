@@ -24,14 +24,18 @@ mod DISPATCH-QUEUE is
   eq dispatchWaits(DispatchStanding.queued) = true .
   eq dispatchWaits(queuedAfter(COUNT)) = true .
   eq dispatchWaits(HELD) = false [owise] .
+  *** a dispatch that waits again is one nobody holds, which a stop of its run drops
+  eq routingUnclaimed(queuedAfter(COUNT)) = true .
 
   *** the floor cannot grant the brief of the visit for a reason of its own, which the spec of the brief says when
   op briefWithheld : Visit Soup -> Bool .
   eq briefWithheld(VISIT, SOUP) = false [owise] .
-  *** the floor answers the visit's brief: the visit is open, its run has not ended and nothing withholds the brief
+  *** the visit is open and its run has not ended
+  op visitLive : Visit Soup -> Bool .
+  eq visitLive(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) .
+  *** the floor answers the visit's brief: the visit is live and nothing withholds the brief
   op briefAnswered : Visit Soup -> Bool .
-  eq briefAnswered(VISIT, SOUP) = working(runOf(VISIT), SOUP) and has(visit(VISIT, VisitState.open), SOUP) and
-    not briefWithheld(VISIT, SOUP) .
+  eq briefAnswered(VISIT, SOUP) = visitLive(VISIT, SOUP) and not briefWithheld(VISIT, SOUP) .
 
   *** a worker of the service: the service or its second replica
   op servesStation : DispatchWorker -> Bool .

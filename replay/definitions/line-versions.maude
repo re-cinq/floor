@@ -1,0 +1,39 @@
+*** The puts of a line, small enough to replay against the in-memory catalog: versions.replay.test.ts.
+*** A file of its own, since testModel takes every start a check file declares. It states no rule. The rules are
+*** those of ASSEMBLY-LINES-VERSIONS and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/station-contract/declaring.maude
+load ../../specs/station-contract/opening.maude
+load ../../specs/definitions/versions.maude
+load ../../specs/starting/spec.maude
+load ../../specs/starting/spec.statements.maude
+load ../../specs/starting/spec.words.maude
+load ../../specs/assembly-lines/versions.maude
+
+mod ASSEMBLY-LINES-VERSIONS-REPLAY is
+  including ASSEMBLY-LINES-VERSIONS .
+  including STORY .
+
+  *** in every start a start has already arrived, so that start-arrives-for-subject never fires
+  *** one content waits in each start: a draft stays after its put, and putting it again once another content is
+  *** the latest is the put of older content, which this replay leaves out
+  eq start("created") = startArrived(SubjectKey.one)
+    lineDraft(LineScope.floorWide, LineBody.first) .
+  eq start("second") = startArrived(SubjectKey.one)
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first)) lineDraft(LineScope.floorWide, LineBody.second) .
+  eq start("description") = startArrived(SubjectKey.one)
+    lineVersionStored(LineScope.floorWide, hashOf(LineBody.first))
+    lineLatest(LineScope.floorWide, hashOf(LineBody.first))
+    lineDraft(LineScope.floorWide, LineBody.otherDescriptionArg) .
+endm

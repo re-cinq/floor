@@ -7,13 +7,12 @@ type StationCall = { stationRun: [string, string, number] };
 
 export interface Given {
   visit: [[StationCall, string]];
-  unattendedVisits: [string, number][];
 }
 
 export class CeilingReplay {
-  private constructor(private readonly harness: Harness, private readonly runId: string, private readonly unattendedVisits: Given["unattendedVisits"]) {}
+  private constructor(private readonly harness: Harness, private readonly runId: string) {}
 
-  static async open(harness: Harness, { visit, unattendedVisits }: Given): Promise<CeilingReplay> {
+  static async open(harness: Harness, { visit }: Given): Promise<CeilingReplay> {
     const [[{ stationRun: [, , tries] }]] = visit;
 
     await harness.reset();
@@ -24,7 +23,7 @@ export class CeilingReplay {
     for (let tried = 1; tried < tries; tried += 1) await reportOnOpenRun(harness, run.id, "first", "failed");
     await reportOnOpenRun(harness, run.id, "first", "success");
 
-    return new CeilingReplay(harness, run.id, unattendedVisits);
+    return new CeilingReplay(harness, run.id);
   }
 
   async reportSecond(outcome: string): Promise<void> {
@@ -39,11 +38,11 @@ export class CeilingReplay {
     await runLoop(this.harness);
   }
 
-  /** The model leaves out the visits of the first station and holds their number in the count. */
+  /** The model leaves out the visits of the first station. */
   async read() {
     const { run, visit } = await walkFacts(this.harness, this.runId);
 
-    return { run, visit: visit.filter(([call]) => (call as StationCall).stationRun[1] !== "first"), unattendedVisits: this.unattendedVisits };
+    return { run, visit: visit.filter(([call]) => (call as StationCall).stationRun[1] !== "first") };
   }
 }
 

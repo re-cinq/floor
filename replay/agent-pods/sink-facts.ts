@@ -1,6 +1,7 @@
 // What the stores hold of the visit, said as the facts of the model.
 import type { MemoryStores } from "../../packages/store/src/memory-stores.js";
 import type { StationRunRecord } from "../../packages/store/src/records.js";
+import { walkEventFacts } from "./walk-facts.js";
 
 export type ModelVisit = Record<string, unknown>;
 
@@ -20,7 +21,12 @@ const bodyOf = (record: StationRunRecord) => (record.body ?? {}) as RecordBody;
 export async function factsOf(stores: MemoryStores, visitId: string, visit: ModelVisit) {
   const [stored, records] = await Promise.all([stores.runs().visit(visitId), recordsOf(stores, visitId)]);
 
+  const visits = await stores.runs().visits(stored!.runId);
+
+  const { visitDispatch } = await walkEventFacts(stores.events(), visits, "one", () => visit);
+
   return {
+    visitDispatch,
     visit: [[visit, stored?.report ? stored.report.outcome : "open"]],
     recordOf: records.map((record) => [visit, RECORD_TYPES[record.kind as keyof typeof RECORD_TYPES]]),
     sinkFileDropped: droppedFiles(records).map(() => visit),
