@@ -119,7 +119,6 @@ export class MemoryClusterStore implements ClusterRegistry {
     for (const event of eventState.events.filter((candidate) => candidate.name === AGENT_DEFINITION_CHANGED && candidate.tags.length === 1 && candidate.tags[0] === ownTag)) {
       if (event.ackedAt === null && event.deadAt === null && event.droppedAt === null) {
         event.droppedAt = this.deps.now();
-        event.dedupeKey = null;
       }
     }
 
