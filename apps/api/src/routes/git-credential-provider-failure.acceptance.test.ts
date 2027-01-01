@@ -19,10 +19,18 @@ const NOW = new Date("2026-01-01T00:00:00Z");
 const DEADLINE = new Date("2026-01-01T01:00:00Z");
 const LEASE_KEY = 0x74657374n;
 const POLL_MS = 10;
+const PROVIDER_WAIT_MS = 20_000;
 const SHORT_WAIT_MS = 50;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_INTERNAL_ERROR = 500;
 const A_CREDENTIAL = JSON.stringify({ username: "x-access-token", password: "ghs_write" });
+const NOT_A_CREDENTIAL = [
+  { answer: "a body that is not JSON", body: "<html>not a credential</html>" },
+  { answer: "a username and no password", body: JSON.stringify({ username: "x-access-token" }) },
+  { answer: "a password and no username", body: JSON.stringify({ password: "ghs_write" }) },
+  { answer: "a blank username", body: JSON.stringify({ username: "", password: "ghs_write" }) },
+  { answer: "a blank password", body: JSON.stringify({ username: "x-access-token", password: "" }) },
+];
 
 const closers: (() => Promise<void>)[] = [];
 
@@ -118,15 +126,8 @@ describe("POST /station-runs/:id/git-credential when the provider fails", () => 
     expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
   });
 
-  it("answers 502 naming the repository when the provider answers 200 with a body that is not JSON", async () => {
-    const url = await startProviderUrl(answering(HTTP_OK, "<html>not a credential</html>"));
-    const response = await askCredential(url);
-
-    expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
-  });
-
-  it("answers 502 naming the repository when the provider answers 200 with a username and no password", async () => {
-    const url = await startProviderUrl(answering(HTTP_OK, JSON.stringify({ username: "x-access-token" })));
+  it.each(NOT_A_CREDENTIAL)("answers 502 naming the repository when the provider answers 200 with $answer", async ({ body }) => {
+    const url = await startProviderUrl(answering(HTTP_OK, body));
     const response = await askCredential(url);
 
     expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
@@ -139,10 +140,15 @@ describe("POST /station-runs/:id/git-credential when the provider fails", () => 
     expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
   });
 
-  it("answers 502 naming the repository when the provider never answers within the wait", async () => {
+  it("waits 20 seconds for the provider and answers 502 naming the repository when it never answers", async () => {
     const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const waits: number[] = [];
 
-    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(SHORT_WAIT_MS));
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
+      waits.push(milliseconds);
+
+      return timeout(SHORT_WAIT_MS);
+    });
     const url = await startProviderUrl((request) => {
       closers.push(async () => {
         request.socket.destroy();
@@ -150,7 +156,10 @@ describe("POST /station-runs/:id/git-credential when the provider fails", () => 
     });
     const response = await askCredential(url);
 
-    expect({ status: response.statusCode, body: response.result }).toEqual(badGatewayFor("re-cinq/floor"));
+    expect({ waits, status: response.statusCode, body: response.result }).toEqual({
+      waits: [PROVIDER_WAIT_MS],
+      ...badGatewayFor("re-cinq/floor"),
+    });
   });
 
   it("answers 401 to a made-up bearer and asks the provider nothing", async () => {
