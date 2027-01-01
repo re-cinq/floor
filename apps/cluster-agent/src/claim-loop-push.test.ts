@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { AgentDefinitionBody, AgentRecipes, FloorEventView } from "@re-cinq/floor-contracts";
 import { claiming, fakeFloor, type FakeFloor } from "@floor/agent-runner/testing";
 import { fakeResources, fakeSecrets, runOneTick } from "./claim-loop.fixtures.js";
-import type { AgentResourcesApi } from "./kube/agent-resources.js";
+import { KubeAgentResourcesApi, type AgentResourcesApi } from "./kube/agent-resources.js";
+import { memoryCustomObjects, metadataOf } from "./kube/custom-objects.fixtures.js";
+import { buildRecipe } from "./domain/agent-triple.js";
+import { modelSecretKeyFor } from "./domain/model-secret.js";
 import type { HeldRecipe } from "./domain/pushed-recipe.js";
 
 const REVIEWER_BODY: AgentDefinitionBody = { settings: { model: "claude-sonnet-4-6", prompt: "Review the change.", image: "agent:1", timeoutMinutes: 30 } };
@@ -40,7 +43,40 @@ function heldAt(hash: string): HeldRecipe {
   return { hash, variant: null, body: REVIEWER_BODY, pushedAt: "2026-11-01T12:00:00Z", spec: REVIEWER_BODY.settings };
 }
 
+async function pushedOver(visitRecipe?: ReturnType<typeof buildRecipe>) {
+  const api = memoryCustomObjects(() => new Date("2026-12-01T10:00:00Z"));
+  const resources = new KubeAgentResourcesApi(() => api, "floor-agents");
+
+  if (visitRecipe) await resources.applyRecipe(visitRecipe);
+  const floor = fakeFloor({ claim: claiming([changedOf("e7", "reviewer", "h2")]), recipes: vi.fn(() => Promise.resolve(REVIEWER_RECIPES)) });
+
+  await runOneTick(floor, { resources, secrets: fakeSecrets(), tags: ["kind:agent"], sleep: async () => {} });
+
+  return Promise.all([metadataOf(api, "stations"), metadataOf(api, "agentdefinitions")]);
+}
+
+const REVIEWER_MARKS = {
+  labels: { "floor.re-cinq.com/definition": "reviewer" },
+  annotations: {
+    "floor.re-cinq.com/definition-hash": "h2",
+    "floor.re-cinq.com/variant": "",
+    "floor.re-cinq.com/body": JSON.stringify(REVIEWER_BODY),
+    "floor.re-cinq.com/pushed-at": expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+  },
+};
+
 describe("runClaimLoop: a changed agent definition", () => {
+  it("writes reviewer's id, version h2, variant, body and push time on the Station and the AgentDefinition", async () => {
+    expect(await pushedOver()).toMatchObject([[REVIEWER_MARKS], [REVIEWER_MARKS]]);
+  });
+
+  it("marks the one Station and AgentDefinition a visit made first with the same id, version, variant, body and push time", async () => {
+    const { settings } = REVIEWER_BODY;
+    const visitRecipe = buildRecipe({ settings, floorBaseUrl: "http://floor", modelSecretKey: modelSecretKeyFor(settings.model) });
+
+    expect(await pushedOver(visitRecipe)).toMatchObject([[REVIEWER_MARKS], [REVIEWER_MARKS]]);
+  });
+
   it("applies the recipe of the latest version h2 the floor answers, though the event named h1", async () => {
     const { resources } = await pushScenario({ named: "h1" });
 

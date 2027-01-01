@@ -48,6 +48,15 @@ describe("unusedRecipes", () => {
     });
   });
 
+  it("keeps unmarked floor-dddddddddddd, created at 10:00, and removes floor-eeeeeeeeeeee, pushed at 09:30", () => {
+    const pushedBefore = { ...pushed("floor-eeeeeeeeeeee", "", "2026-10-30T09:00:00Z"), annotations: { "floor.re-cinq.com/variant": "", "floor.re-cinq.com/pushed-at": "2026-10-30T09:30:00Z" } };
+
+    expect(unusedRecipes({ agentStationRefs: [], stations: [pushed("floor-dddddddddddd", ""), pushedBefore], definitions: [], now: NOW })).toEqual({
+      stations: ["floor-eeeeeeeeeeee"],
+      definitions: [],
+    });
+  });
+
   it("keeps the base and the otto variant of reviewer side by side, each the newest of its own", () => {
     const newer = "2026-10-30T11:00:00Z";
     const otto = "github.com/re-cinq/otto";
@@ -82,6 +91,15 @@ describe("unusedRecipes", () => {
         now: NOW,
       }),
     ).toEqual({ stations: [], definitions: [] });
+  });
+
+  it.each([
+    { age: "9 minutes 59 seconds", createdAt: "2026-10-30T11:50:01Z", removed: [] },
+    { age: "10 minutes", createdAt: "2026-10-30T11:50:00Z", removed: ["floor-cccccccccccc"] },
+  ])("removes $removed of an unused recipe floor-cccccccccccc that is $age old", ({ createdAt, removed }) => {
+    const recipe = station("floor-cccccccccccc", "floor-cccccccccccc", RECIPE, createdAt);
+
+    expect(unusedRecipes({ agentStationRefs: [], stations: [recipe], definitions: [], now: NOW }).stations).toEqual(removed);
   });
 
   it("removes the unlabelled per-visit triple floor-<uuid> of an earlier release once its Agent is gone", () => {

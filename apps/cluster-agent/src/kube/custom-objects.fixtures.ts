@@ -51,6 +51,13 @@ class MemoryCustomObjects {
   }
 }
 
+/** The metadata of every object of one plural, as the namespace holds it. */
+export async function metadataOf(api: CustomObjectsApi, plural: string): Promise<Metadata[]> {
+  const { items: held } = (await api.listNamespacedCustomObject({ group: "", version: "", namespace: "", plural })) as { items: StoredObject[] };
+
+  return held.map(({ metadata }) => metadata);
+}
+
 export function memoryCustomObjects(now: () => Date): CustomObjectsApi {
   return new MemoryCustomObjects(now) as unknown as CustomObjectsApi;
 }
