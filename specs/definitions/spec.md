@@ -31,7 +31,7 @@ A station and an agent definition are the two definitions a line's node leads to
 
 ## Versions
 
-- Every version of a station and of an agent definition is named by the hash of its content, and a version the floor holds never changes or goes away.
+- Every version of a station and of an agent definition is named by the hash of its content, and a version the floor holds never goes away and never changes in anything that hash covers. ([validated by stores the description Reviews the PR on a body that differs only in it, keeping its hash and reporting it not created](../../packages/store/src/definitions.test.ts#L62))
 - Putting a definition with new content makes a new version, which becomes the latest, and putting the content of the latest version again changes nothing and answers `created: false`.
 - A new version of an agent definition makes no new version of a station that names it.
 - `GET /stations/{id}` and `GET /agent-definitions/{id}` answer the latest version, and the routes under `versions` answer every version or the one a hash names.

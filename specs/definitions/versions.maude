@@ -35,7 +35,7 @@ mod DEFINITIONS-VERSIONS is
   eq stationHolds(STATION, VERSION, stationLatest(STATION, LATEST) SOUP) = VERSION > 0 and VERSION <= LATEST .
   eq stationHolds(STATION, VERSION, SOUP) = false [owise] .
 
-  *** @stmt V1 @9cf0470f a version is named by the hash of its content, and never changes or goes away
+  *** @stmt V1 @9eba93c7 a version is named by the hash of its content, never goes away or changes in what it covers
   op definitionKept : AgentDefinition Nat -> Prop [ctor] .
   op stationKept : Station Nat -> Prop [ctor] .
   eq { SOUP } |= definitionKept(DEFINITION, VERSION) = definitionHolds(DEFINITION, VERSION, SOUP) .

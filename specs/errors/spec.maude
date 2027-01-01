@@ -6,8 +6,9 @@ mod ERRORS is
 
   sort IdPlace .
 
-  *** where a request carries an id that cannot be one: in its path, or in its query or its body
-  ops IdPlace.path IdPlace.queryOrBody : -> IdPlace [ctor] .
+  *** where a request carries an id that cannot be one: in its path, in the path that reads the records of a visit,
+  *** or in its query or its body
+  ops IdPlace.path IdPlace.recordsPath IdPlace.queryOrBody : -> IdPlace [ctor] .
 
   *** bookkeeping: a request with such an id that may still come, and the status the floor answered one with
   op errorsAskLeft : IdPlace -> Fact [ctor] .
@@ -31,12 +32,14 @@ mod ERRORS is
   *** the status the floor answers: a path with such an id leads nowhere, and a field with one is refused
   op errorsStatusFor : IdPlace -> Nat .
   eq errorsStatusFor(IdPlace.path) = 404 .
+  eq errorsStatusFor(IdPlace.recordsPath) = 200 .
   eq errorsStatusFor(IdPlace.queryOrBody) = 400 .
 
-  *** @stmt I1 @5577cb36 an id in a path that cannot be an id names nothing, and the route answers 404
+  *** @stmt I1 @0a2e63fb an id in a path that cannot be one is answered 404, and by a visit's records with an empty list
   rl [errors-caller-names-bad-id] : { errorsAskLeft(PLACE) SOUP } =>
     { errorsAnswered(PLACE, errorsStatusFor(PLACE)) SOUP } .
   ceq holds("errors:I1", errorsAnswered(IdPlace.path, STATUS) SOUP) = false if STATUS =/= 404 .
+  ceq holds("errors:I1", errorsAnswered(IdPlace.recordsPath, STATUS) SOUP) = false if STATUS =/= 200 .
   eq holds("errors:I1", SOUP) = true [owise] .
   op errorsIdSaid : -> Sayings .
   eq errorsIdSaid = says("errors:I1", "a refusal of an id in a path that cannot be an id", "detail",
@@ -52,11 +55,13 @@ mod ERRORS is
 
   op errorsPlaceText : IdPlace -> String .
   eq errorsPlaceText(IdPlace.path) = "in its path" .
+  eq errorsPlaceText(IdPlace.recordsPath) = "in the path of a visit's records" .
   eq errorsPlaceText(IdPlace.queryOrBody) = "in its query or its body" .
   eq say(errorsAskLeft(PLACE)) = "" .
   eq say(errorsAnswered(PLACE, STATUS)) = "The floor answers " + string(STATUS, 10) +
     " to a request with an id " + errorsPlaceText(PLACE) + " that cannot be an id." .
   eq act('errors-caller-names-bad-id) = "A caller sends a request with an id that cannot be an id." .
-  eq claim("errors:I1") = "an id in a path that cannot be an id is answered 404." .
+  eq claim("errors:I1") =
+    "an id in a path that cannot be an id is answered 404, and an empty list by the records of a visit." .
   eq claim("errors:I2") = "an id in a query or a body that cannot be an id is answered 400." .
 endm

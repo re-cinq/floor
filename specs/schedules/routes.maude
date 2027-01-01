@@ -72,7 +72,7 @@ mod SCHEDULES-ROUTES is
   eq scenario("schedules:R2") =
     schedulePut(Schedule.nightly, ScheduleBody.first, scheduleSample) == scheduleSample .
 
-  *** @stmt C5 @38f5a72b the dropped event gives up its key, so the new pending event is at the same occurrence
+  *** @stmt C5 @6491755d a dropped tick keeps its key, and its replacement at the same occurrence has a numbered one
   eq scenario("schedules:C5") = schedulePut(Schedule.nightly, ScheduleBody.second, scheduleSample) ==
     schedule(Schedule.nightly, ScheduleBody.second)
     scheduleTick(Schedule.nightly, 1, ScheduleBody.second, TickState.pending) .
