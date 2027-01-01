@@ -87,7 +87,6 @@ async function writeBatch(deps: Deps, toolkit: ResponseToolkit, visitId: string,
 }
 
 async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  if (!isUuid(request.params.id as string)) return notFound(toolkit, `nothing is at ${request.path}`);
   const query = request.query as Record<string, string | undefined>;
 
   if (!query.kind) return badRequest(toolkit, "filter required: kind");
