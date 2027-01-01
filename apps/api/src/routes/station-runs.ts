@@ -87,7 +87,6 @@ async function writeBatch(deps: Deps, toolkit: ResponseToolkit, visitId: string,
 }
 
 async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
-  if (!isUuid(request.params.id as string)) return notFound(toolkit, `nothing is at ${request.path}`);
   const query = request.query as Record<string, string | undefined>;
 
   if (!query.kind) return badRequest(toolkit, "filter required: kind");
@@ -102,6 +101,8 @@ async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolki
   const parsed = parseBody(recordsQuerySchema, query);
 
   if (!parsed.success) return badRequest(toolkit, "invalid query", parsed.errors);
+
+  if (!isUuid(visitId)) return { items: [], nextCursor: null };
 
   return deps.records.list(visitId, kind.data, { after: sinceOf(query.since), limit: pageLimitOf(query.limit) });
 }
