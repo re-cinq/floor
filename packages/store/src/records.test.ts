@@ -199,25 +199,25 @@ describeOnEachStore("RecordsStore.latest", ({ records }) => {
   });
 }, { needs: ["records"] });
 
-describeOnEachStore("RecordsStore.latestForVisits", ({ records }) => {
+describeOnEachStore("RecordsStore.allForVisits", ({ records }) => {
   it("leaves out a visit with no record of the kind", async () => {
     await records().append(VISIT_A, [{ kind: "log", body: { line: "hello" }, occurredAt: FIXED_AT }]);
-    await records().append(VISIT_B, [{ kind: "llm_call", body: { costUsd: 1 }, occurredAt: FIXED_AT }]);
+    await records().append(VISIT_B, [priced(1)]);
 
-    const latestByVisit = await records().latestForVisits([VISIT_A, VISIT_B], "llm_call");
+    const callsByVisit = await records().allForVisits([VISIT_A, VISIT_B], "llm_call");
 
-    expect([...latestByVisit.keys()]).toEqual([VISIT_B]);
+    expect([...callsByVisit.keys()]).toEqual([VISIT_B]);
   });
 
-  it("gives the record with the higher seq for a visit with two llm_calls", async () => {
-    await records().append(VISIT_A, [
-      { kind: "llm_call", body: { costUsd: 1 }, occurredAt: FIXED_AT },
-      { kind: "llm_call", body: { costUsd: 2 }, occurredAt: FIXED_AT },
+  it("gives both records, seq 1 then 2, for a visit with two llm_calls", async () => {
+    await records().append(VISIT_A, [priced(1), priced(2)]);
+
+    const callsByVisit = await records().allForVisits([VISIT_A], "llm_call");
+
+    expect(callsByVisit.get(VISIT_A)).toMatchObject([
+      { seq: 1, body: { costUsd: 1 } },
+      { seq: 2, body: { costUsd: 2 } },
     ]);
-
-    const latestByVisit = await records().latestForVisits([VISIT_A], "llm_call");
-
-    expect(latestByVisit.get(VISIT_A)).toMatchObject({ seq: 2, body: { costUsd: 2 } });
   });
 }, { needs: ["records"] });
 

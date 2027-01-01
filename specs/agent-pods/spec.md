@@ -68,4 +68,4 @@ A visit of an agent station is worked by a pod of the ai-agent-subsystem, which 
 
 ## What the visit routes answer
 
-- Each visit that `GET /station-runs` lists carries its cost, which is what the latest `llm_call` record of the visit states, or null when nothing was counted for the visit.
+- Each visit that `GET /station-runs` lists carries its cost, which is the sum of what all `llm_call` records of the visit state, or null when nothing was counted for the visit. ([validated by lists costUsd 0.3 and durationMs 10000 for a visit with calls of 0.1 and 0.2](../../apps/api/src/routes/station-runs.test.ts#L180))

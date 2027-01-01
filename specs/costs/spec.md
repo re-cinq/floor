@@ -47,7 +47,7 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 - Grouped by `day`, a visit counts on the day it opened.
 - A filtered summary sums only the records of the visits its filter picks, so the cost of one run reads no record of another run.
 - A visit is counted once in every sum, whatever other station has the same content as its station. ([validated by counts the 1 USD visit and its 100 and 20 tokens once, grouped by %s](../../packages/store/src/costs-twin-stations.test.ts#L57), [validated by answers 1 USD and 100 and 20 tokens as the cost of the run](../../packages/store/src/costs-twin-stations.test.ts#L63), [validated by files the visit under %s, the station its line names for the node](../../packages/store/src/costs-twin-stations.test.ts#L69))
-- `GET /assembly-runs/{id}` answers the run with its cost, which is null when its visits counted no cost, no tokens and no unpriced model, and `GET /station-runs/{id}` answers the visit with what its latest `llm_call` record states, without what the agent said.
+- `GET /assembly-runs/{id}` answers the run with its cost, which is null when its visits counted no cost, no tokens and no unpriced model, and `GET /station-runs/{id}` answers the visit with the sum of what all its `llm_call` records state, without what the agent said. ([validated by answers costUsd 0.3 and durationMs 10000 for a visit with calls of 0.1 and 0.2](../../apps/api/src/routes/station-runs.test.ts#L222))
 
 ## The run journal
 

@@ -6,6 +6,11 @@ import { SERVICE_STATION, WORK_LINE } from "../test-fixtures.js";
 
 const { server, deps } = setupTestServer();
 const FUTURE_DEADLINE = new Date("2026-01-01T01:00:00Z");
+const TWO_CALLS = [
+  { kind: "llm_call", body: { costUsd: 0.1, durationMs: 9000 } },
+  { kind: "llm_call", body: { costUsd: 0.2, durationMs: 1000 } },
+];
+const TWO_CALLS_COST = { costUsd: 0.3, durationMs: 10000 };
 
 function visitAuth(visitId: string): Record<string, string> {
   const token = mintVisitToken(visitId, FUTURE_DEADLINE, VISIT_TOKEN_SECRET);
@@ -171,6 +176,16 @@ describe("GET /station-runs", () => {
 
       expect(costs).toEqual([await singleCost(visitId)]);
     });
+
+    it("lists costUsd 0.3 and durationMs 10000 for a visit with calls of 0.1 and 0.2", async () => {
+      const visitId = await openVisit();
+      const visit = await deps().runs.visit(visitId);
+
+      await postRecords(visitId, TWO_CALLS);
+      const costs = await listedCosts(visit!.runId);
+
+      expect(costs).toEqual([TWO_CALLS_COST]);
+    });
   });
 
   it("combines station, since and open", async () => {
@@ -202,6 +217,15 @@ describe("GET /station-runs/{id}", () => {
     const response = await visitRead(visitId);
 
     expect(response.result.cost).toEqual(COUNTED);
+  });
+
+  it("answers costUsd 0.3 and durationMs 10000 for a visit with calls of 0.1 and 0.2", async () => {
+    const visitId = await openVisit();
+
+    await postRecords(visitId, TWO_CALLS);
+    const response = await visitRead(visitId);
+
+    expect(response.result.cost).toEqual(TWO_CALLS_COST);
   });
 
   it("says null for a visit no agent counted anything for", async () => {
