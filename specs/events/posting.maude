@@ -40,7 +40,7 @@ mod EVENTS-POSTING is
   eq eventQueued(KEY, queuedEvent(KEY, STANDING) SOUP) = true .
   eq eventQueued(KEY, SOUP) = false [owise] .
 
-  *** @stmt P8 @5aa04ac7 a dedupe key stays with its event, so a post that repeats it enqueues nothing
+  *** @stmt P8 @937a80cb a dedupe key stays with its event while kept, so a post that repeats it enqueues nothing
   *** what a post does: an event already in the queue under that key is the event, and nothing is added
   op eventEnqueued : QueuedEvent Soup -> Soup .
   eq eventEnqueued(KEY, SOUP) =

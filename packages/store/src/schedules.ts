@@ -14,7 +14,7 @@ export interface SchedulesStoreDeps {
 export class SchedulesStore {
   constructor(private readonly deps: SchedulesStoreDeps) {}
 
-  /** Stores the version and enqueues the first occurrence; an existing schedule's old pending event is dropped first. A body identical to the current latest stores nothing and leaves the pending cadence tick untouched, so a repeated create never resets the timer; it enqueues one only when none is unsettled, as after a put that failed between storing and enqueueing. */
+  /** Stores the version and enqueues the first occurrence, stepping past any dropped tick's key; an existing schedule's old pending event is dropped first. A body identical to the current latest stores nothing and leaves the pending cadence tick untouched, so a repeated create never resets the timer; it enqueues one only when none is unsettled, as after a put that failed between storing and enqueueing. */
   async put(name: string, body: ScheduleBody, createdBy?: string): Promise<PutResult> {
     const current = await this.deps.definitions.latest<ScheduleBody>("schedule", name);
     const hash = definitionHash(body);
@@ -28,9 +28,18 @@ export class SchedulesStore {
     await this.deps.events.dropByName(tickName(name));
     const result = await this.deps.definitions.put("schedule", name, body, createdBy);
 
-    await this.enqueueTick(name, body, nextOccurrence(body, this.deps.now()));
+    await this.enqueueFresh(name, body, nextOccurrence(body, this.deps.now()));
 
     return result;
+  }
+
+  /** Enqueues the tick under the occurrence's key, or under a numbered variant when a dropped tick still holds it. */
+  private async enqueueFresh(name: string, body: ScheduleBody, scheduledFor: Date): Promise<FloorEvent> {
+    for (let attempt = 0; ; attempt++) {
+      const tick = await this.enqueueTick(name, body, scheduledFor, attempt > 0 ? String(attempt) : undefined);
+
+      if (!tick.droppedAt) return tick;
+    }
   }
 
   /** Archives the schedule and drops its pending event. */
@@ -58,22 +67,27 @@ export class SchedulesStore {
 
     if (!schedule) return null;
 
-    return this.enqueueTick(name, schedule.body, nextOccurrence(schedule.body, after));
+    const scheduledFor = nextOccurrence(schedule.body, after);
+    const pending = await this.deps.events.pendingByName(tickName(name));
+
+    if (pending?.availableAt.getTime() === scheduledFor.getTime()) return pending;
+
+    return this.enqueueFresh(name, schedule.body, scheduledFor);
   }
 
   private async ensureCadenceTick(name: string, body: ScheduleBody): Promise<void> {
     const unsettled = await this.deps.events.unsettledByName(tickName(name));
 
     if (unsettled.some((tick) => isOccurrence(body, tick))) return;
-    await this.enqueueTick(name, body, nextOccurrence(body, this.deps.now()));
+    await this.enqueueFresh(name, body, nextOccurrence(body, this.deps.now()));
   }
 
-  private async enqueueTick(name: string, body: ScheduleBody, scheduledFor: Date): Promise<FloorEvent> {
+  private async enqueueTick(name: string, body: ScheduleBody, scheduledFor: Date, suffix?: string): Promise<FloorEvent> {
     return this.deps.events.enqueue({
       name: tickName(name),
       payload: { ...body.payload, scheduledFor: scheduledFor.toISOString() },
       availableAt: scheduledFor,
-      dedupeKey: `schedule:${name}:${scheduledFor.toISOString()}`,
+      dedupeKey: `schedule:${name}:${scheduledFor.toISOString()}${suffix ? `:${suffix}` : ""}`,
     });
   }
 }
