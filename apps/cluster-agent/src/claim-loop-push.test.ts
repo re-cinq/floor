@@ -37,7 +37,7 @@ function changedOf(id: string, definitionId: string, hash: string): FloorEventVi
 }
 
 function heldAt(hash: string): HeldRecipe {
-  return { hash, variant: null, body: REVIEWER_BODY, createdAt: "2026-11-01T12:00:00Z", spec: REVIEWER_BODY.settings };
+  return { hash, variant: null, body: REVIEWER_BODY, pushedAt: "2026-11-01T12:00:00Z", spec: REVIEWER_BODY.settings };
 }
 
 describe("runClaimLoop: a changed agent definition", () => {

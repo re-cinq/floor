@@ -45,11 +45,11 @@ A floor serves several clusters, and each cluster runs a cluster agent that pull
 
 - A cluster agent makes one recipe for each settings a visit runs, and the visits that run the same settings share it, except that a visit whose agent definition names an MCP server that asks for a gateway token gets a recipe of its own.
 - A recipe is one Station and one AgentDefinition of the same name, which is `floor-` and the first 12 hex characters of the SHA-256 of their content, and that content holds the version merged with the variant of the visit's repository, so two repositories can run two recipes of one version.
-- A recipe is removed by a sweep and never by the abort of a visit, and the sweep removes a recipe the floor made that is ten minutes old or more and that no Agent names, and it keeps the newest pushed recipe of each agent definition and variant though no Agent runs it.
+- A recipe is removed by a sweep and never by the abort of a visit, and the sweep removes a recipe the floor made that is ten minutes old or more and that no Agent names, and it keeps the recipe of each agent definition and variant that was pushed last though no Agent runs it. ([validated by keeps only version 1's recipe when swept 11 minutes after version 1, 2, then 1 again](../../apps/cluster-agent/src/kube/kube-recipe-holder.test.ts#L63))
 - `GET /agent-definitions/{id}/recipes` answers the id, the hash and the body of the definition's latest version, the floor's base URL, and one recipe for the base settings and one for each repository variant, each with the settings a visit gets and its model secret key, and it answers 404 for an id the floor does not know.
 - A recipe that already exists under the name is taken as the one the visit runs, and it is not compared or rewritten.
 - A cluster agent sweeps when it starts and every ten minutes after, after the dispatches of the tick and never beside one, and the sweep touches only what carries the floor's recipe label or is named `floor-<uuid>`.
-- A recipe that the cluster agent pushes for an `agent_definition.changed` event carries the agent definition's id as a label and the version, the variant and the whole body as annotations, and a recipe that a visit made first is marked in place.
+- A recipe that the cluster agent pushes for an `agent_definition.changed` event carries the agent definition's id as a label and the version, the variant, the whole body and the time of the push as annotations, and a recipe that is there already is marked in place.
 - A recipe that was pushed before any visit names, for an MCP server that asks for a gateway token, a Secret key that nothing writes, so a pod started from it by hand does not start.
 
 ## Distributing agent definitions

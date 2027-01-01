@@ -20,7 +20,9 @@ const RECIPES: AgentRecipes<AgentDefinitionBody> = {
   ],
 };
 
-function held(variant: string | null, spec: Partial<HeldRecipe["spec"]> = {}, createdAt = "2026-11-01T12:00:00Z"): HeldRecipe {
+const PUSHED_AT = new Date("2026-12-01T10:00:00Z");
+
+function held(variant: string | null, spec: Partial<HeldRecipe["spec"]> = {}, pushedAt = "2026-11-01T12:00:00Z"): HeldRecipe {
   const [base, otto] = RECIPES.recipes;
   const { settings } = (variant ? otto : base)!;
 
@@ -28,14 +30,14 @@ function held(variant: string | null, spec: Partial<HeldRecipe["spec"]> = {}, cr
     hash: "h1",
     variant,
     body: BODY,
-    createdAt,
+    pushedAt,
     spec: { model: settings.model, prompt: settings.prompt, image: settings.image, timeoutMinutes: settings.timeoutMinutes, ...spec },
   };
 }
 
 describe("pushedRecipes", () => {
   it("names each variant's recipe as a visit with the same settings would", () => {
-    const names = pushedRecipes(RECIPES, {}).map((recipe) => recipe.name);
+    const names = pushedRecipes(RECIPES, { pushedAt: PUSHED_AT }).map((recipe) => recipe.name);
 
     expect(names).toEqual(RECIPES.recipes.map((recipe) => buildRecipe({ settings: recipe.settings, floorBaseUrl: "http://floor", modelSecretKey: modelSecretKeyFor(recipe.settings.model) }).name));
   });
@@ -43,14 +45,14 @@ describe("pushedRecipes", () => {
   it("names, for a server that asks for a gateway token, a key no visit writes, so a pod of the pushed recipe never calls it with no token", () => {
     const search = { name: "search", transport: "http" as const, url: "http://search.test/mcp", visitToken: { audience: "search", scopes: ["context:read"] } };
     const settings = { ...BODY.settings, mcpServers: [search] };
-    const [{ agentDefinition }] = pushedRecipes({ ...RECIPES, recipes: [{ variant: null, settings }] }, {}) as [Recipe];
+    const [{ agentDefinition }] = pushedRecipes({ ...RECIPES, recipes: [{ variant: null, settings }] }, { pushedAt: PUSHED_AT }) as [Recipe];
     const resources = agentDefinition.spec?.resources;
 
     expect(resources?.mcp_servers).toEqual([{ name: "search", transport: "http", url: "http://search.test/mcp", headers_secret: "no-visit-gateway-token.search" }]);
   });
 
   it("labels the otto variant's AgentDefinition with reviewer and annotates its version, variant and body", () => {
-    const otto = pushedRecipes(RECIPES, {})[1]!;
+    const otto = pushedRecipes(RECIPES, { pushedAt: PUSHED_AT })[1]!;
 
     expect(otto.agentDefinition.metadata).toMatchObject({
       labels: { [DEFINITION_LABEL]: "reviewer" },
@@ -64,7 +66,7 @@ describe("pushedRecipes with a model fallback", () => {
   const withFallback: AgentRecipes<AgentDefinitionBody> = { ...RECIPES, recipes: [{ variant: null, settings }] };
 
   function secretsOf(overrides: Record<string, string>): unknown {
-    const [{ agentDefinition }] = pushedRecipes(withFallback, overrides) as [Recipe];
+    const [{ agentDefinition }] = pushedRecipes(withFallback, { modelSecretKeys: overrides, pushedAt: PUSHED_AT }) as [Recipe];
     const resources = agentDefinition.spec?.resources;
 
     return resources?.secrets;

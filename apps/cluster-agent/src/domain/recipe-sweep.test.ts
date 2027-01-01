@@ -39,6 +39,15 @@ describe("unusedRecipes", () => {
     ).toEqual({ stations: ["floor-dddddddddddd"], definitions: ["floor-dddddddddddd"] });
   });
 
+  it("removes unmarked floor-dddddddddddd, created at 10:00, once floor-eeeeeeeeeeee, created at 09:00, is pushed at 11:00", () => {
+    const putBack = { ...pushed("floor-eeeeeeeeeeee", "", "2026-10-30T09:00:00Z"), annotations: { "floor.re-cinq.com/variant": "", "floor.re-cinq.com/pushed-at": "2026-10-30T11:00:00Z" } };
+
+    expect(unusedRecipes({ agentStationRefs: [], stations: [pushed("floor-dddddddddddd", ""), putBack], definitions: [], now: NOW })).toEqual({
+      stations: ["floor-dddddddddddd"],
+      definitions: [],
+    });
+  });
+
   it("keeps the base and the otto variant of reviewer side by side, each the newest of its own", () => {
     const newer = "2026-10-30T11:00:00Z";
     const otto = "github.com/re-cinq/otto";

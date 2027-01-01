@@ -10,6 +10,8 @@ export interface KubeRecipeHolderDeps {
   modelSecretKeys?: KeyByFamily;
   /** The MCP server whose gateway token a pod also sends the skills source; none when left out. */
   skillsTokenServer?: string;
+  /** When a push is made; the real clock when left out. */
+  now?: () => Date;
 }
 
 /** Holds recipes as kube resources. */
@@ -17,9 +19,9 @@ export class KubeRecipeHolder implements RecipeHolder {
   constructor(private readonly deps: KubeRecipeHolderDeps) {}
 
   async hold(recipes: AgentRecipes<AgentDefinitionBody>): Promise<AgentDefinitionBody | null> {
-    const { resources, modelSecretKeys, skillsTokenServer } = this.deps;
+    const { resources, modelSecretKeys, skillsTokenServer, now = () => new Date() } = this.deps;
 
-    for (const recipe of pushedRecipes(recipes, modelSecretKeys, skillsTokenServer)) {
+    for (const recipe of pushedRecipes(recipes, { modelSecretKeys, skillsTokenServer, pushedAt: now() })) {
       await resources.applyRecipe(recipe);
     }
 

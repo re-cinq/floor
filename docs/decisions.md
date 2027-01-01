@@ -267,6 +267,8 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **Named after the merged settings, not the version hash.** A visit's settings are the version merged with its repository's variant, so two repositories can run two recipes of one version. The visit's `agentDefinitionHash` still names the version.
 
+**The newest recipe is the one pushed last, not the one created last.** Decided 2027-01-01 (#617). A definition put back to earlier content finds that content's recipe still in the cluster, and the push marks it in place. Its creation time is then older than that of the version it replaces, so the cluster agent reported the replaced version as held and its sweep kept the wrong recipe. Each push now writes its time as the annotation `floor.re-cinq.com/pushed-at`. A recipe an earlier release pushed has none and is compared by its creation time.
+
 **A sweep, not an owner, removes a recipe.** Many Agents share one, so no single abort may delete it. The sweep runs inside the claim loop, after a tick's dispatches, so it never removes a recipe a dispatch is about to use, and it spares a recipe younger than ten minutes. It removes the floor's own Stations that no Agent names, then the floor's AgentDefinitions that no remaining Station names, and it keeps the newest pushed recipe of each definition and variant.
 
 **Not done:** the visit records no name of the recipe it ran. Its Agent's `agents.re-cinq.com/agent-definition` label says it while the Agent lives.
