@@ -1,0 +1,25 @@
+*** Two replicas that start at once: booting.replay.test.ts. It states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/security/callers.maude
+load ../../specs/health/routes.maude
+load ../../specs/health/starting.maude
+
+mod HEALTH-BOOTING-REPLAY is
+  including HEALTH-STARTING .
+  including STORY .
+
+  op healthUnstarted : -> Soup .
+  eq healthUnstarted = healthDatabase(true) healthSchema(0) .
+  op healthStopped : HealthReplica HealthConfig -> Soup .
+  vars REPLICA : HealthReplica .
+  vars CONFIG : HealthConfig .
+  vars SOUP : Soup .
+  eq healthStopped(REPLICA, CONFIG) = healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, CONFIG) .
+  *** no request fills a pool here, so that the replicas that start stay a small world: serving.maude walks that
+  eq has(healthPoolBusy(REPLICA), SOUP) = true .
+
+  *** two replicas that start at once, which is what the migration lock is for
+  eq start("boot") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.sound)
+    healthStopped(HealthReplica.second, HealthConfig.noGatewayKeys) .
+endm

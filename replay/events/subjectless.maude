@@ -1,0 +1,36 @@
+*** An event that starts a line with no subject, handled with its ack lost or beside a line that fails, and delivered
+*** again, against the loop's dispatcher: subjectless.replay.test.ts. It states no rule. The rules are those of
+*** EVENTS-LIMITS and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/events/posting.maude
+load ../../specs/events/posting.words.maude
+load ../../specs/events/reports.maude
+load ../../specs/events/loop.maude
+load ../../specs/events/loop.words.maude
+load ../../specs/events/limits.maude
+
+mod EVENTS-SUBJECTLESS-REPLAY is
+  including EVENTS-LIMITS .
+  including STORY .
+
+  vars RUN : Run .
+  vars SOUP : Soup .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  *** the entry's visit is opened by a later event, which the replay leaves queued
+  eq visitOpens(RUN, Station.first, SOUP) = SOUP .
+
+  eq start("no subject") = idleRun(Run.one) idleRun(Run.two) subjectlessStartWaits .
+endm

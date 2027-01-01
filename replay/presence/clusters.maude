@@ -1,0 +1,21 @@
+*** Two clusters created, registered and claiming by a tag, and a paused one whose claim records nothing, against
+*** the cluster, claim and worker routes: clusters.replay.test.ts. It states no rule. The rules are those of
+*** PRESENCE-CLAIMS and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/presence/claims.maude
+
+mod PRESENCE-CLUSTERS-REPLAY is
+  including PRESENCE-CLAIMS .
+  including STORY .
+
+  *** the clock stands at minute 0: a minute passing is no call of the floor
+  eq horizon = 0 .
+
+  eq start("clusters") = now(0) clusterToCreate(Cluster.internal) clusterToCreate(Cluster.satellite)
+    olderAgent(Cluster.satellite) .
+  *** the paused cluster claims after the other one, and leaves the other's claim as it was
+  eq start("paused") = now(0) cluster(Cluster.satellite, seenAt(0)) clusterPaused(Cluster.satellite)
+    cluster(Cluster.internal, seenAt(0)) .
+endm

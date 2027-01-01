@@ -20,7 +20,7 @@ Routing is what the store enqueues when something happens to a run, and what an 
 
 - The walk never opens a visit directly: it posts the start event of the next node, which is `node.<id>.start` by default, and the handler of that event opens the visit.
 - A start event that names no iteration is a start by hand, and on an open run whose named node has no open visit the store first closes every open human visit of that run as `cancelled` and then opens the named node at its next iteration.
-- A redelivered start by hand finds the visit it already opened and opens nothing while that visit is open, and once that visit has reported it is one more start by hand, which opens the node at its next iteration.
+- A redelivered start by hand on an open run finds the visit it already opened and opens nothing while that visit is open, and once that visit has reported, or the run has settled, it is one more start by hand.
 - A start that names an iteration, for a node that has a visit of another iteration open, is refused as `VisitAlreadyOpen` and its event is dead-lettered.
 - The refusal `VisitAlreadyOpen` does not fail the run: the run keeps its open visit and goes on when that visit reports.
 - A start that names an iteration is refused on a finished run.

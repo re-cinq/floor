@@ -19,7 +19,10 @@ const isRunEvent = ({ name }: FloorEvent) => name.startsWith("internal.run.");
 function runEventOf({ name, payload }: FloorEvent) {
   const kind = name.slice("internal.run.".length);
 
-  return kind === "settled" ? { settledEvent: (payload as { outcome: string }).outcome } : kind;
+  if (kind !== "settled") return kind;
+  const { outcome } = payload as { outcome: string };
+
+  return { settledEvent: outcome === "iteration_max" ? "iterationMax" : outcome };
 }
 
 function standingOf({ droppedAt, claimedAt }: FloorEvent): string {

@@ -1,0 +1,25 @@
+*** A new version put, a change claimed late and a change of an archived definition, each with the real cluster agent over an in-memory Kubernetes: distributing.replay.test.ts. It states no rule, it only adds
+*** starts. The agents sign with their clusters' own tokens.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/pausing.maude
+load ../../specs/distribution/distributing.maude
+
+mod DISTRIBUTION-DISTRIBUTING-REPLAY is
+  including DISTRIBUTION-DISTRIBUTING .
+  including STORY .
+
+  ops internalOnRecord satelliteNeverSeen : -> Soup .
+  eq internalOnRecord = cluster(Cluster.internal, seenAt(0)) clusterToken(Cluster.internal, 1) .
+  eq satelliteNeverSeen = cluster(Cluster.satellite, Seen.never) clusterToken(Cluster.satellite, 1) .
+
+  eq start("a put") = internalOnRecord satelliteNeverSeen definitionLatest(AgentDefinition.shared, 1)
+    clusterHolds(Cluster.internal, AgentDefinition.shared, 1) distributionPutAsked(AgentDefinition.shared) .
+  eq start("a put after the change") = internalOnRecord definitionLatest(AgentDefinition.shared, 1)
+    definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued)
+    distributionPutAsked(AgentDefinition.shared) .
+  eq start("gone definition") = internalOnRecord
+    definitionChange(AgentDefinition.shared, Cluster.internal, 1, DispatchStanding.queued) .
+endm

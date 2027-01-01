@@ -21,8 +21,8 @@ mod HEALTH-READING is
   *** the numbers a replica keeps, and when its last read ended
   op healthNumbers : HealthReplica HealthKept -> Fact [ctor] .
   op healthLastRead : HealthReplica HealthLast -> Fact [ctor] .
-  *** a read of a replica that runs in the background
-  op healthReading : HealthReplica -> Fact [ctor] .
+  *** a read of a replica that runs in the background, and the step it began at
+  op healthReading : HealthReplica Nat -> Fact [ctor] .
   *** bookkeeping: what the last scrape of a replica was answered and what held then; the step a read began at
   *** and when the read before it ended; a read that failed and what was kept then
   op healthScraped : HealthReplica HealthAnswer HealthThen -> Fact [ctor] .
@@ -48,15 +48,16 @@ mod HEALTH-READING is
 
   *** the next read of the replica is due: none runs, and a minute has passed since the last one ended
   op healthDue : HealthReplica Nat Soup -> Bool .
-  eq healthDue(REPLICA, TIME, healthReading(REPLICA) SOUP) = false .
+  eq healthDue(REPLICA, TIME, healthReading(REPLICA, BEGAN) SOUP) = false .
   eq healthDue(REPLICA, TIME, healthLastRead(REPLICA, endedAt(ENDED)) SOUP) = TIME >= ENDED + healthMinute .
   eq healthDue(REPLICA, TIME, SOUP) = true [owise] .
 
   *** @stmt N1 @82da8bc9 a replica reads again no sooner than a minute after its last read ended, failed or not
-  op healthReadEnds : HealthReplica Nat Soup -> Soup .
-  eq healthReadEnds(REPLICA, TIME, healthLastRead(REPLICA, LAST) healthNumbers(REPLICA, KEPT) SOUP) =
+  *** numbers are dated by the step their read began at, and the next read is due by the step this one ended at
+  op healthReadEnds : HealthReplica Nat Nat Soup -> Soup .
+  eq healthReadEnds(REPLICA, BEGAN, TIME, healthLastRead(REPLICA, LAST) healthNumbers(REPLICA, KEPT) SOUP) =
     healthLastRead(REPLICA, endedAt(TIME))
-    (if healthReaches(SOUP) then healthNumbers(REPLICA, keptFrom(TIME)) SOUP
+    (if healthReaches(SOUP) then healthNumbers(REPLICA, keptFrom(BEGAN)) SOUP
      else healthNumbers(REPLICA, KEPT) healthNoted(healthReadFailed(REPLICA, KEPT), SOUP) fi) .
   ceq holds("health:N1", healthReadBegan(REPLICA, BEGAN, endedAt(ENDED)) SOUP) = false
     if BEGAN < ENDED + healthMinute .
@@ -68,20 +69,21 @@ mod HEALTH-READING is
   crl [health-metrics-scraped] : { now(TIME) healthReplica(REPLICA, HealthStanding.serving) SOUP } =>
     { now(TIME) healthReplica(REPLICA, HealthStanding.serving) healthScrapes(REPLICA, TIME, SOUP) }
     if healthScrapes(REPLICA, TIME, SOUP) =/= SOUP .
-  rl [health-background-read-ends] : { now(TIME) healthReading(REPLICA) SOUP } =>
-    { now(TIME) healthReadEnds(REPLICA, TIME, SOUP) } .
+  rl [health-background-read-ends] : { now(TIME) healthReading(REPLICA, BEGAN) SOUP } =>
+    { now(TIME) healthReadEnds(REPLICA, BEGAN, TIME, SOUP) } .
   op healthScrapes : HealthReplica Nat Soup -> Soup .
   eq healthScrapes(REPLICA, TIME, healthScraped(REPLICA, ANSWER, THEN) SOUP) = healthScrapes(REPLICA, TIME, SOUP) .
   ceq healthScrapes(REPLICA, TIME, healthNumbers(REPLICA, keptFrom(READ)) healthLastRead(REPLICA, LAST) SOUP) =
     healthScraped(REPLICA, numbersAged(sd(TIME, READ)), heldThen(keptFrom(READ), DUE))
     healthNumbers(REPLICA, keptFrom(READ)) healthLastRead(REPLICA, LAST)
-    (if DUE then healthReading(REPLICA) healthNoted(healthReadBegan(REPLICA, TIME, LAST), SOUP) else SOUP fi)
+    (if DUE then healthReading(REPLICA, TIME) healthNoted(healthReadBegan(REPLICA, TIME, LAST), SOUP) else SOUP fi)
     if DUE := healthDue(REPLICA, TIME, healthLastRead(REPLICA, LAST) SOUP) .
   ceq healthScrapes(REPLICA, TIME, healthNumbers(REPLICA, HealthKept.nothing) healthLastRead(REPLICA, LAST) SOUP) =
     if DUE
     then healthScraped(REPLICA, if healthReaches(SOUP) then numbersAged(0) else HealthAnswer.error fi,
            heldThen(HealthKept.nothing, true))
-         healthReadEnds(REPLICA, TIME, healthLastRead(REPLICA, LAST) healthNumbers(REPLICA, HealthKept.nothing)
+         healthReadEnds(REPLICA, TIME, TIME, healthLastRead(REPLICA, LAST)
+           healthNumbers(REPLICA, HealthKept.nothing)
            healthNoted(healthReadBegan(REPLICA, TIME, LAST), SOUP))
     else healthScraped(REPLICA, HealthAnswer.unavailable, heldThen(HealthKept.nothing, false))
          healthNumbers(REPLICA, HealthKept.nothing) healthLastRead(REPLICA, LAST) SOUP fi
@@ -104,7 +106,7 @@ mod HEALTH-READING is
   eq holds("health:N5", SOUP) = true [owise] .
 
   *** @stmt N7 @3f463174 scrapes that arrive while a read is running share that one read
-  eq holds("health:N7", healthReading(REPLICA) healthReading(REPLICA) SOUP) = false .
+  eq holds("health:N7", healthReading(REPLICA, BEGAN) healthReading(REPLICA, TIME) SOUP) = false .
   eq holds("health:N7", SOUP) = true [owise] .
 
   *** @stmt N6 @f2a6347a floor_metrics_age_seconds says how many seconds old the numbers are at the scrape

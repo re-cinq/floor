@@ -21,7 +21,7 @@ mod HEALTH-STARTING-WORDS is
   eq say(healthMigrated(REPLICA, s COUNT)) =
     "The migration of " + healthCalled(REPLICA) + " applied " + string(s COUNT, 10) + " migrations." .
   eq act('health-replica-starts) = "A replica starts and asks for the migration lock." .
-  eq act('health-migration-ends) = "A replica ends its migration, lets go of the lock and serves." .
+  eq act('health-migration-ends) = "A replica ends its migration, lets go of the lock and listens." .
   eq act('health-waiting-replica-takes-lock) = "A replica that waited takes the migration lock." .
   eq act('health-replica-refuses-provider) = "A replica refuses to start without a token for its provider." .
   eq act('health-replica-refuses-key) = "A replica refuses to start on a key it does not accept." .
@@ -35,13 +35,15 @@ mod HEALTH-STARTING-WORDS is
   eq healthHolds(HealthConfig.retiredKeysNotList) = "a retired-keys setting that is not a JSON array" .
   eq healthHolds(HealthConfig.numberNotANumber) = "a number that is not a number" .
   eq healthHolds(HealthConfig.portTaken) = "a port that another process holds" .
-  eq say(healthBadMigration) = "One migration file of the build fails when it is applied." .
+  eq say(healthBadMigration(COUNT)) =
+    "Migration file " + string(COUNT, 10) + " of the build fails when it is applied." .
   eq act('health-replica-exits-without-database) = "A replica starts, cannot reach its database and exits." .
+  eq act('health-start-loses-database) = "A replica loses its database while it starts, and exits." .
   eq act('health-migration-fails) = "A migration fails, is rolled back, and its replica exits." .
   eq act('health-replica-refuses-setting) = "A replica refuses to start on a setting it cannot start with." .
-  eq claim("health:S7") = "a failed migration leaves the schema as it was, and its replica does not serve." .
+  eq claim("health:S7") = "a failed migration leaves nothing of itself in the schema, and its replica does not serve." .
   eq claim("health:S8") = "no replica comes up without a service token or a visit token secret." .
   eq claim("health:S9") = "no replica comes up on a retired-keys setting that is not a JSON array." .
   eq claim("health:S10") = "a replica with a number that is not a number does not refuse to start." .
-  eq claim("health:S11") = "no replica comes up on a port that is taken." .
+  eq claim("health:S11") = "no replica serves on a port that is taken." .
 endm

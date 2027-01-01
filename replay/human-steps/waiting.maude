@@ -1,0 +1,32 @@
+*** A person completes the human visits of a run, small enough to replay against the server and the loop:
+*** waiting.replay.test.ts. It states no rule. The rules are those of HUMAN-STEPS-WAITING and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/human-steps/waiting.maude
+
+mod HUMAN-STEPS-WAITING-REPLAY is
+  including HUMAN-STEPS-WAITING .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** no start arrives on a subject, which a start spec replays
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** a run of the planning line that waits at the reviewer
+  op waiting : -> Soup .
+  eq waiting = run(Run.one, Line.planning, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open) .
+  eq start("waiting") = waiting .
+endm

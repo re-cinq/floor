@@ -1,0 +1,55 @@
+*** An agent visit whose pod ends without a report, with the cluster agent that finds it: pods.replay.test.ts.
+*** It states no rule, only starts. Left out: the sweeper's deadline, which this world never reaches.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/routing/events.rules.maude
+load ../../specs/sweep/deadlines.maude
+load ../../specs/sweep/sweeper.maude
+
+load ../../specs/sweep/pods.maude
+
+mod SWEEP-PODS-REPLAY is
+  including SWEEP-PODS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a line with no failed edge, so that a visit the sweeper fails opens no other and settles the run
+  op Line.replayed : -> Line [ctor] .
+  eq entryOf(Line.replayed) = Station.first .
+  eq edgeOn(Line.replayed, Station.first, VisitState.succeeded) = EdgeEnd.exit .
+
+  op replayedVisit : -> Visit .
+  eq replayedVisit = stationRun(Run.one, Station.first, 1) .
+
+  *** one step stands for the two minutes of the grace and is twelve hours, so that a day is two steps; the
+  *** agent's timeout is longer than the walk, so that no visit is overdue
+  eq horizon = 2 .
+  eq sweepQueueWait = 1 .
+  eq sweepAgentTimeout = 5 .
+  eq sweepEndedGrace = 1 .
+  eq sweepDay = 2 .
+  *** no run waits for a start here, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** two starts and not one with both, which would walk every late report once more after a restart: the restart
+  *** comes on a visit that has reported, whose Agent has ended
+  eq start("late report") = now(0) settledReportLeft(Run.one) run(Run.one, Line.replayed, RunState.open)
+    visit(replayedVisit, VisitState.open) visitDispatch(replayedVisit, DispatchStanding.claimed)
+    agentResource(replayedVisit) .
+  eq start("restart") = now(0) run(Run.one, Line.replayed, settled(Outcome.success))
+    visit(replayedVisit, VisitState.succeeded) producedItem(replayedVisit, ItemName.draft)
+    visitDispatch(replayedVisit, DispatchStanding.claimed) agentResource(replayedVisit)
+    visitAbort(replayedVisit) routingClaimedOpen(replayedVisit) sweepAgentEnded(replayedVisit, 0) runEvent(Run.one, RunEvent.started)
+    runEvent(Run.one, settledEvent(Outcome.success)) sweepTimes(replayedVisit, 0, 6) sweepRestartLeft .
+endm

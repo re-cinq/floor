@@ -1,0 +1,44 @@
+*** An agent visit that nobody reports on: its fallback run, its deadline and the sweeper: deadlines.replay.test.ts.
+*** It states no rule, only starts.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/routing/events.rules.maude
+load ../../specs/sweep/deadlines.maude
+load ../../specs/sweep/sweeper.maude
+
+
+mod SWEEP-DEADLINES-REPLAY is
+  including SWEEP-SWEEPER .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a line with no failed edge, so that a visit the sweeper fails opens no other and settles the run
+  op Line.replayed : -> Line [ctor] .
+  eq entryOf(Line.replayed) = Station.first .
+  eq edgeOn(Line.replayed, Station.first, VisitState.succeeded) = EdgeEnd.exit .
+
+  op replayedVisit : -> Visit .
+  eq replayedVisit = stationRun(Run.one, Station.first, 1) .
+
+  *** one step is the queue wait of 30 minutes and an agent's timeout of as long, and a deadline is the two of them
+  eq horizon = 3 .
+  eq sweepQueueWait = 1 .
+  eq sweepAgentTimeout = 1 .
+  *** no run waits for a start here, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  eq start("silent") = now(0) settledReportLeft(Run.one) run(Run.one, Line.replayed, RunState.open)
+    visit(replayedVisit, VisitState.open) visitDispatch(replayedVisit, DispatchStanding.claimed)
+    catalogAnswer(Cluster.internal, AgentModel.fallback, CatalogAnswer.listed) .
+endm

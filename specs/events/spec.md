@@ -31,7 +31,7 @@ Every change to a run arrives as an event in one queue, and the floor's loop app
 ## The visit an event names
 
 - The events `station_run.dispatch`, `station_run.abort` and `station_run.reported` name the visit they are about.
-- Every event that a visit's report enqueues names that visit as its cause.
+- Every event that a visit's report enqueues names that visit: an event about the visit itself, which is `station_run.abort` or `internal.cost.missing`, under `visitId`, and every other one as its cause under `causedBy`.
 
 ## The loop
 

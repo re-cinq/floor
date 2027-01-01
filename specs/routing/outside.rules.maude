@@ -16,10 +16,10 @@ mod ROUTING-OUTSIDE-RULES is
     { routingHandArrives(CALL, STATION, visit(CALL, VisitState.open) SOUP) }
     if kindOf(stationOf(CALL)) == StationKind.human /\ working(runOf(CALL), SOUP) .
 
-  *** @stmt H2 @eae9fbdf a redelivered start by hand opens nothing while its visit is open, and is one more start after
+  *** @stmt H2 @426d0c3f a redelivered start by hand opens nothing while its visit is open, and is one more start after
   crl [routing-hand-start-redelivered] : { openedByHand(CALL) visit(CALL, VisitState.open) SOUP } =>
     { openedByHand(CALL) visit(CALL, VisitState.open) routingHandRedelivered(CALL) SOUP }
-    if not has(routingHandRedelivered(CALL), SOUP) .
+    if working(runOf(CALL), SOUP) /\ not has(routingHandRedelivered(CALL), SOUP) .
   crl [routing-hand-start-redelivered-after-report] :
     { routingExtraLeft openedByHand(CALL) visit(CALL, STANDING) SOUP } =>
     { routingHandRedelivered(CALL)
@@ -63,7 +63,7 @@ mod ROUTING-OUTSIDE-RULES is
     if not routingStartsLines(RoutingReading.badRunRef) /\ not has(routingBadRunRefDeadLettered, SOUP) .
 
   crl [routing-event-answers-and-starts-lines] : { routingExtraLeft visit(CALL, VisitState.open) SOUP } =>
-    { routingAnsweredAndStarted(CALL) reported(CALL, VisitState.succeeded, visit(CALL, VisitState.open) SOUP) }
-    if kindOf(stationOf(CALL)) == StationKind.human /\ working(runOf(CALL), SOUP) /\
+    { routingAnsweredAndStarted(CALL) routingAnswersVisit(CALL, visit(CALL, VisitState.open) SOUP) }
+    if kindOf(stationOf(CALL)) == StationKind.human /\
        routingStartsLines(RoutingReading.answer) .
 endm

@@ -1,0 +1,25 @@
+*** A cluster agent that is told of a changed definition: while a visit waits, after an earlier version, and between the
+*** recipe of the base settings and that of a variant, replayed against its own classes over an
+*** in-memory Kubernetes: recipe-pushes.replay.test.ts. It states no rule, it only adds starts.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/distribution/recipes.maude
+
+mod DISTRIBUTION-PUSHES-REPLAY is
+  including DISTRIBUTION-RECIPES .
+  including STORY .
+
+  op baseSettings : -> RecipeSettings .
+  eq baseSettings = recipeSettings(1, FloorRepo.none) .
+
+  *** a visit and a push of the settings it runs, in either order
+  eq start("push and a visit") = recipeVisitLeft(Cluster.internal, baseSettings, 1)
+    recipePushLeft(Cluster.internal, baseSettings) .
+  *** a second version, told after the first was pushed
+  eq start("a second version") = clusterRecipe(Cluster.internal, baseSettings, RecipeAge.young)
+    recipePushed(Cluster.internal, baseSettings) recipePushLeft(Cluster.internal, recipeSettings(2, FloorRepo.none)) .
+  *** a push that has made the recipe of the base settings and has yet to make the variant's. The other order is not
+  *** here: the code makes the base first, and the model allows either
+  eq start("the variant after the base") = clusterRecipe(Cluster.internal, baseSettings, RecipeAge.young)
+    recipePushed(Cluster.internal, baseSettings) recipePushLeft(Cluster.internal, recipeSettings(1, FloorRepo.shop)) .
+endm

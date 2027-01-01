@@ -1,0 +1,30 @@
+*** An outside event posted twice under one key, and an event posted with the id of a run that is then cancelled,
+*** against POST /events and the cancel route: posting.replay.test.ts. It states no rule. The rules are those of
+*** EVENTS-POSTING and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/events/posting.maude
+load ../../specs/events/posting.words.maude
+
+mod EVENTS-POSTING-REPLAY is
+  including EVENTS-POSTING .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  eq start("twice") = outsidePostsLeft(2) .
+  eq start("for a run") = run(Run.one, Line.sample, RunState.open) runPostLeft .
+endm

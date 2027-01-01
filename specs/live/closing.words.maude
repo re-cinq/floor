@@ -12,7 +12,8 @@ mod LIVE-CLOSING-WORDS is
   eq say(liveSilent(VIEWER)) = "" .
   eq say(liveLateReportLeft) = "" .
   eq act('live-watched-run-settles-and-closes) = "The run settled while it was watched, and the floor closes." .
-  eq act('live-finished-run-closes-after-caught-up) = "The run of a viewer that was told caught_up has settled." .
+  eq act('live-finished-run-closes-after-late-report) =
+    "A late report came right behind the settling of a watched run, and the floor closes." .
   eq act('live-replay-ends-at-settling) = "The replay ends at the settling of the run, and the floor closes." .
   eq act('live-floor-stops) = "The floor is stopping and closes its viewers." .
   eq act('live-run-cannot-be-read) = "The floor could not read the run of a viewer." .

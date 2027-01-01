@@ -1,0 +1,15 @@
+*** One replica that starts and serves, asked its readiness while requests may hold its whole request pool:
+*** serving.replay.test.ts. It states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/security/callers.maude
+load ../../specs/health/routes.maude
+load ../../specs/health/starting.maude
+
+mod HEALTH-SERVING-REPLAY is
+  including HEALTH-STARTING .
+  including STORY .
+
+  eq start("serving") = healthDatabase(true) healthSchema(0)
+    healthReplica(HealthReplica.first, HealthStanding.stopped) healthConfig(HealthReplica.first, HealthConfig.sound) .
+endm

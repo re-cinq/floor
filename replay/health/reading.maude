@@ -1,0 +1,20 @@
+*** One replica that reads the numbers of its metrics, on a database that may stop answering once, replayed against the
+*** metrics route: reading.replay.test.ts. It states no rule. A step of the clock is half a minute.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/security/callers.maude
+load ../../specs/health/routes.maude
+load ../../specs/health/reading.maude
+
+mod HEALTH-READING-REPLAY is
+  including HEALTH-READING .
+  including STORY .
+
+  eq healthMinute = 2 .
+  *** the clock goes one step past the second read, so that time passes while that read runs
+  eq horizon = healthMinute + 1 .
+
+  eq start("scrapes") = now(0) healthDatabase(true) healthOutageLeft healthSchema(2)
+    healthReplica(HealthReplica.first, HealthStanding.serving)
+    healthNumbers(HealthReplica.first, HealthKept.nothing) healthLastRead(HealthReplica.first, HealthLast.never) .
+endm
