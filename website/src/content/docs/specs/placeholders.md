@@ -96,6 +96,6 @@ image: ${AGENT_IMAGE}
 
 1. A name is an uppercase letter, then uppercase letters, digits and `_`.
 2. It is filled anywhere in `assembly-line.yaml`, comments included, and in every text value of an agent file's frontmatter.
-3. It is never filled in a prompt. `${HOME}` in a prompt reaches the agent as written.
+3. It is never filled in a prompt. The floor hands `${HOME}` in a prompt over as written, to the command on the host and to the pod's `AgentDefinition`.
 4. A variable that is not set refuses the file with `NAME is not set, and a pipeline names it`.
 5. `floor-pipeline lint` does not need the variables. It checks the collection as if each were set.
