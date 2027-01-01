@@ -5,7 +5,8 @@ import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { collectionOnDisk, openClient } from "../backend/studio.fixtures.js";
-import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
+import { listenOnLoopback } from "./loopback-server.js";
+import { vacantPort } from "./vacant-port.fixtures.js";
 import { closeStarted, collected, floorConnectionAnswer, heldPort, printedExport, startedStudio, WAIT_MS } from "./studio-command.fixtures.js";
 import { studioCommand, USAGE } from "./studio-command.js";
 
@@ -150,7 +151,7 @@ describe("studioCommand", () => {
   });
 
   it("frees its --floor-port when the running studio closes", async () => {
-    const floorPort = await freeLoopbackPort();
+    const floorPort = await vacantPort();
     const { running: started } = await startedStudio([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--floor-port", String(floorPort)], collected().shell);
 
     await started.close();
@@ -171,7 +172,7 @@ describe("studioCommand", () => {
   });
 
   it("frees its --port again when --floor-port is taken", async () => {
-    const backendPort = await freeLoopbackPort();
+    const backendPort = await vacantPort();
     const outcome = await studioCommand([collectionOnDisk(WORKER_COLLECTION), "--no-open", "--port", String(backendPort), "--floor-port", String(await heldPort(holders))], collected().shell);
 
     expect({ outcome, rebound: await rebindResult(backendPort) }).toEqual({ outcome: { exitCode: 1 }, rebound: true });
@@ -179,7 +180,7 @@ describe("studioCommand", () => {
 
   it("exits 1 with EISDIR and frees its --port when .floor-studio/floor.env is a folder", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const port = await freeLoopbackPort();
+    const port = await vacantPort();
     const { err, shell } = collected();
 
     mkdirSync(join(dir, ".floor-studio", "floor.env"), { recursive: true });

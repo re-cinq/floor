@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { collectionOnDisk } from "../backend/studio.fixtures.js";
-import { freeLoopbackPort } from "./loopback-server.js";
+import { vacantPort } from "./vacant-port.fixtures.js";
 import { startAgentRun } from "../backend/embedded-floor.fixtures.js";
 import { ANSWER_STATION, ANSWER_TEXT, canListenOn, claimOn, connectFailureOf, EMBEDDED_ARGUMENTS, floorEnvPathIn, installAnswerWritingClaude, liveClusterIds, printedFloor, removeAnswerWritingClaudes, SNAPSHOT_WITH_TAGLESS_CHANGE_EVENT, startedEmbedded, stateFileIn, waitForLingeringClaude } from "./studio-command-embedded-floor.fixtures.js";
 import { closeStarted, collected, floorConnectionAnswer, heldPort, serversClosedTo, settledServerCount, startedStudio } from "./studio-command.fixtures.js";
@@ -113,7 +113,7 @@ describe("studioCommand with --embedded-floor", () => {
   });
 
   it("frees the floor port and refuses a claim to it after the running studio closes", async () => {
-    const floorPort = await freeLoopbackPort();
+    const floorPort = await vacantPort();
     const { dir, running } = await startedEmbedded(collectionOnDisk(WORKER_COLLECTION), ["--floor-port", String(floorPort)]);
     const floor = printedFloor(dir);
 

@@ -15,7 +15,7 @@ import { collectionOnDisk } from "../../../src/backend/studio.fixtures";
 import { startStudio, type Studio } from "../../../src/backend/start-studio";
 import { startEmbeddedAgents } from "../../../src/backend/embedded-agents";
 import { startEmbeddedFloor } from "../../../src/backend/embedded-floor";
-import { vacantPort } from "../../../src/backend/embedded-floor.fixtures";
+import { vacantPort } from "../../../src/shell/vacant-port.fixtures";
 import { STORE_FOLDER } from "../../../src/backend/store-folder";
 import App from "./App";
 

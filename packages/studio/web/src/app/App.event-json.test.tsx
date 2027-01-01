@@ -64,7 +64,7 @@ describe("App waiting visit answer with its Event JSON", () => {
       await startServiceLine(workspace);
       const text = await openEventJson();
       const { visitId } = JSON.parse(text).payload;
-      const steps = screen.getByRole("list", { name: "Worker steps" });
+      const steps = await screen.findByRole("list", { name: "Worker steps" });
       const stepTexts = within(steps).getAllByRole("listitem").map((step) => step.textContent);
       await userEvent.click(screen.getByRole("button", { name: /^floor server/ }));
       const exportLine = await within(await screen.findByRole("dialog", { name: "Run your own stations" })).findByText(/export FLOOR_API_URL=/);
