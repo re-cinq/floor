@@ -6,17 +6,17 @@
 
 ## Done when these pass
 
-- [ ] **appends failed when a station lists only success, and readAgentVerdict accepts failed without a malformed error** — `agentOutcomes(["success"])` returns `["success", "failed"]` and `readAgentVerdict` accepts bare and JSON `failed` markers without setting `error`
+- [x] **appends failed when a station lists only success, and readAgentVerdict accepts failed without a malformed error** — `agentOutcomes(["success"])` returns `["success", "failed"]` and `readAgentVerdict` accepts bare and JSON `failed` markers without setting `error`
   `packages/assembly-lines/src/agent-verdict.acceptance.test.ts`
 
-- [ ] **keeps outcomes unchanged without duplicating failed when the station already lists failed** — `agentOutcomes(["success", "failed"])` returns `["success", "failed"]`
+- [x] **keeps outcomes unchanged without duplicating failed when the station already lists failed** — `agentOutcomes(["success", "failed"])` returns `["success", "failed"]`
   `packages/assembly-lines/src/agent-verdict.acceptance.test.ts`
 
 ## Facets
 
-- [ ] Export `agentOutcomes(outcomes: readonly string[]): string[]` from `packages/assembly-lines/src/agent-verdict.ts` returning `outcomes` plus `"failed"` when unlisted.
-- [ ] Replace the inline `[...outcomes, "failed"]` in `readAgentVerdict` with `agentOutcomes(outcomes)`.
-- [ ] Extend `packages/assembly-lines/src/agent-verdict.test.ts` if desired to assert no malformed `error` when a station lists only `success` and the agent reports `failed`.
+- [x] Export `agentOutcomes(outcomes: readonly string[]): string[]` from `packages/assembly-lines/src/agent-verdict.ts` returning `outcomes` plus `"failed"` when unlisted.
+- [x] Replace the inline `[...outcomes, "failed"]` in `readAgentVerdict` with `agentOutcomes(outcomes)`.
+- [x] Extend `packages/assembly-lines/src/agent-verdict.test.ts` if desired to assert no malformed `error` when a station lists only `success` and the agent reports `failed`.
 
 ## Out of scope
 
