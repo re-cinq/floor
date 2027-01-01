@@ -68,7 +68,7 @@ mod FAN-OUT-JOIN is
   ceq roundCarried(RUN, STATION, fanoutEmptyPass(RUN, OTHER, ROUND) SOUP) = ROUND
     if leadsOnto(lineOf(RUN, SOUP), OTHER, VisitState.succeeded, STATION) .
 
-  *** @stmt C1 @9acc11dc a need with collect is what each branch of the latest round produced, in the order of the list
+  *** @stmt C1 @5258b24c a need with collect is what each branch of the latest round produced, in the order of the list
   *** the station has a need that collects the summaries, and the body whose branches produce them
   op fanoutCollector : Station -> Bool .
   eq fanoutCollector(Station.fanJoin) = true .

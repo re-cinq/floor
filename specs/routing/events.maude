@@ -121,7 +121,7 @@ mod ROUTING-EVENTS is
   *** @stmt E5 @8d8741db a cancel, or a fail, enqueues an abort for each open visit of the run, a human visit's too
   ceq { run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) SOUP } =
     { run(RUN, LINE, settled(OUTCOME)) visit(CALL, VisitState.open) visitAbort(CALL) SOUP }
-    if runOf(CALL) == RUN /\ routingCutShort(OUTCOME) /\ not has(visitAbort(CALL), SOUP) .
+    if runOf(CALL) == RUN /\ routingStops(RUN, OUTCOME, SOUP) /\ not has(visitAbort(CALL), SOUP) .
 
   *** @stmt E6 @e1c14d78 a cancel drops the run's dispatches nobody claimed, and a dispatch a worker holds stays
   *** a fail drops them too, which the part on what a stop leaves says. The stop drops once: a dispatch a worker
