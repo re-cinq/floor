@@ -105,6 +105,18 @@ describe("runProcess", () => {
     expect(await running.done).toEqual({ exitCode: null });
   });
 
+  it("ends with exit code 0 after cancel() when a claude starts a 30 second sleep on TERM and exits", async () => {
+    const { folder, bin } = await fakeClaude(
+      `#!/bin/sh\ntrap 'sleep 30 & exit 0' TERM\necho ready\nwhile :; do sleep 0.05; done\n`,
+    );
+    const running = runProcess(
+      { command: ["claude", "--print"], folder, env: { PATH: `${bin}:${process.env.PATH}` } },
+      () => running.cancel(),
+    );
+
+    expect(await running.done).toEqual({ exitCode: 0 });
+  });
+
   it("does nothing when cancel() is called after a claude printing one line has exited", async () => {
     const { folder, bin } = await fakeClaude(`#!/bin/sh\necho '{"type":"system"}'\n`);
     const running = runProcess(

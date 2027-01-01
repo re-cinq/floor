@@ -6,7 +6,8 @@ import type { RunView, VisitView } from "@re-cinq/floor-contracts";
 import { afterEach, beforeEach, vi } from "vitest";
 import { startEmbeddedAgents } from "./embedded-agents.js";
 import type { EmbeddedFloor } from "./embedded-floor.js";
-import { AGENT_STATION_BODY, LOCAL_HOST, readJson, SERVICE_TOKEN, startAgentRun, startFloorIn, vacantPort, visitsOf } from "./embedded-floor.fixtures.js";
+import { AGENT_STATION_BODY, LOCAL_HOST, readJson, SERVICE_TOKEN, startAgentRun, startFloorIn, visitsOf } from "./embedded-floor.fixtures.js";
+import { vacantPort } from "../shell/vacant-port.fixtures.js";
 import { fakeClaudeScratch } from "./studio.fixtures.js";
 
 const IDLE_MS = 20;

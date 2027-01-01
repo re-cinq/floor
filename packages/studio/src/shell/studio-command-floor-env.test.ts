@@ -5,7 +5,8 @@ import { parseEnv } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { WORKER_COLLECTION } from "../backend/collection-view.fixtures.js";
 import { collectionOnDisk } from "../backend/studio.fixtures.js";
-import { freeLoopbackPort, listenOnLoopback } from "./loopback-server.js";
+import { listenOnLoopback } from "./loopback-server.js";
+import { vacantPort } from "./vacant-port.fixtures.js";
 import { closeStarted, collected, heldPort, serversClosedTo, settledServerCount, startedStudio, WAIT_MS } from "./studio-command.fixtures.js";
 import { studioCommand } from "./studio-command.js";
 
@@ -63,7 +64,7 @@ describe("studioCommand with floor.env", () => {
 
   it("uses --floor-port and writes it to floor.env", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const port = await freeLoopbackPort();
+    const port = await vacantPort();
 
     await startedStudio([dir, "--no-open", "--floor-port", String(port)], collected().shell);
 
@@ -72,7 +73,7 @@ describe("studioCommand with floor.env", () => {
 
   it("keeps the stored port and token in floor.env when --floor-port names a port another server holds", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const storedPort = await freeLoopbackPort();
+    const storedPort = await vacantPort();
     const takenPort = await heldPort(holders);
     const { shell } = collected();
 
@@ -94,8 +95,8 @@ describe("studioCommand with floor.env", () => {
 
   it("replaces the stored port with --floor-port and keeps the token when the port is free", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const storedPort = await freeLoopbackPort();
-    const givenPort = await freeLoopbackPort();
+    const storedPort = await vacantPort();
+    const givenPort = await vacantPort();
 
     storeFloorEnv(dir, storedPort);
     await startedStudio([dir, "--no-open", "--floor-port", String(givenPort)], collected().shell);

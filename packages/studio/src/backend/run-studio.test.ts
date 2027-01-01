@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { recordingLauncher } from "@floor/agent-runner/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisitView } from "@re-cinq/floor-contracts";
-import { closeServer, freeLoopbackPort } from "../shell/loopback-server.js";
+import { closeServer } from "../shell/loopback-server.js";
+import { vacantPort } from "../shell/vacant-port.fixtures.js";
 import { canListenOn, floorEnvPathIn } from "../shell/studio-command-embedded-floor.fixtures.js";
 import { heldPort, serversClosedTo, settledServerCount } from "../shell/studio-command.fixtures.js";
 import { call, startAgentRun } from "./embedded-floor.fixtures.js";
@@ -29,7 +30,7 @@ describe("runStudio", () => {
     const geminiLauncher = recordingLauncher("recording gemini");
     const { launched } = geminiLauncher;
 
-    running = await runStudio({ dir: collectionOnDisk(WORKER_COLLECTION), port: 0, floorPort: await freeLoopbackPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher }, agentTimings: { idleMs: 200, maxIdleMs: 200 } });
+    running = await runStudio({ dir: collectionOnDisk(WORKER_COLLECTION), port: 0, floorPort: await vacantPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher }, agentTimings: { idleMs: 200, maxIdleMs: 200 } });
     const { floor } = running;
     const runId = await startAgentRun(floor, floor.token, undefined, "gemini-2.5-pro");
 
@@ -50,7 +51,7 @@ describe("runStudio", () => {
     const geminiLauncher = recordingLauncher("recording gemini");
     const { launched } = geminiLauncher;
 
-    running = await runStudio({ dir: collectionOnDisk(WORKER_COLLECTION), port: 0, floorPort: await freeLoopbackPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher } });
+    running = await runStudio({ dir: collectionOnDisk(WORKER_COLLECTION), port: 0, floorPort: await vacantPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher } });
     const { floor } = running;
 
     await startAgentRun(floor, floor.token, undefined, "gemini-2.5-pro");
@@ -67,7 +68,7 @@ describe("runStudio", () => {
       { path: "flow/agents/checker.md", text: agentMarkdown("Review it.") },
     ]);
 
-    running = await runStudio({ dir, port: 0, floorPort: await freeLoopbackPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher }, agentTimings: { idleMs: 200, maxIdleMs: 200 } });
+    running = await runStudio({ dir, port: 0, floorPort: await vacantPort(), hostKeys: [], origins: [], launchers: { gemini: geminiLauncher }, agentTimings: { idleMs: 200, maxIdleMs: 200 } });
     const client = await openClient(running.url, { token: running.token });
 
     client.send({ id: "p1", type: "test.preview", line: "flow", entered: {} });
@@ -81,7 +82,7 @@ describe("runStudio", () => {
 
   it("rejects naming the vendors, frees the floor port, closes the studio and writes no floor.env when launchers holds llama", async () => {
     const dir = collectionOnDisk(WORKER_COLLECTION);
-    const floorPort = await freeLoopbackPort();
+    const floorPort = await vacantPort();
     const serversBefore = await settledServerCount();
 
     const refusal = await runStudio({ dir, port: 0, floorPort, hostKeys: [], origins: [], launchers: { llama: recordingLauncher("recorder") } as unknown as RunStudioOptions["launchers"], agentTimings: { idleMs: 200, maxIdleMs: 200 } }).then(
@@ -126,7 +127,7 @@ describe("runStudio", () => {
     const dir = join(collectionOnDisk(WORKER_COLLECTION), "flow", "assembly-line.yaml");
     const serversBefore = await settledServerCount();
 
-    const refusal = await runStudio({ dir, port: 0, floorPort: await freeLoopbackPort(), hostKeys: [], origins: [] }).then(
+    const refusal = await runStudio({ dir, port: 0, floorPort: await vacantPort(), hostKeys: [], origins: [] }).then(
       (started) => {
         running = started;
 

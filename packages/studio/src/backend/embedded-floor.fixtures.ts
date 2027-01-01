@@ -3,21 +3,13 @@ import { vi } from "vitest";
 import { enforce } from "@re-cinq/floor-assembly-lines";
 import type { LineBody, StationBody, VisitView } from "@re-cinq/floor-contracts";
 import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
+import { vacantPort } from "../shell/vacant-port.fixtures.js";
 
 export const LOCAL_HOST = "127.0.0.1";
 export const SERVICE_TOKEN = "embedded-service-token";
 export const VISIT_TOKEN_SECRET = "embedded-visit-token-secret";
 const REQUEST_TIMEOUT_MS = 5000;
 const NO_CONTENT = 204;
-
-export async function vacantPort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((listening) => probe.listen(0, LOCAL_HOST, listening));
-  const { port } = probe.address() as { port: number };
-  await new Promise((closed) => probe.close(closed));
-
-  return port;
-}
 
 export interface RelayedFloor {
   url: string;

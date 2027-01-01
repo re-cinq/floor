@@ -23,7 +23,7 @@ export default function PathPicker({ mode, startDir, list, masks = [], onChoose,
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [pickedPath, setPickedPath] = useState<string>();
   const [maskIndex, setMaskIndex] = useState(0);
-  const { listing, refusal, browse } = useFolderListing(list);
+  const { listing, refusal, isPending, browse } = useFolderListing(list);
   const mask = [...masks, ALL_FILES][maskIndex]!;
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function PathPicker({ mode, startDir, list, masks = [], onChoose,
   const { typed, openFolder, changeTyped } = usePathBar(listing, browse);
   const shown = shownEntries(listing, splitTyped(typed).filter, shownMask(mode, mask));
 
-  const onEnter = () => listing && applyEnter(enterAction(mode, splitTyped(typed).filter, shown), { path: listing.path, typed, onChoose, changeTyped });
+  const onEnter = () => listing && !isPending && applyEnter(enterAction(mode, splitTyped(typed).filter, shown), { path: listing.path, typed, onChoose, changeTyped });
 
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} className={styles.dialog} onCancel={onClose}>
@@ -46,7 +46,7 @@ export default function PathPicker({ mode, startDir, list, masks = [], onChoose,
       {refusal && <p role="alert" className={styles.refusal}>{refusal}</p>}
       <PathPickerList listing={listing} browse={openFolder} pickFile={pickFile} pickedPath={offeredFile} shown={shown} />
       <Footer mode={mode} masks={masks} maskIndex={maskIndex} chooseMask={setMaskIndex} onClose={onClose}>
-        {listing && <Choice mode={mode} path={listing.path} filePath={offeredFile} onChoose={onChoose} />}
+        {listing && <Choice mode={mode} isPending={isPending} path={listing.path} filePath={offeredFile} onChoose={onChoose} />}
       </Footer>
     </dialog>
   );
@@ -159,32 +159,44 @@ function offeredPath(pickedPath: string | undefined, listing: FolderListing | un
 function useFolderListing(list: Props["list"]) {
   const [listing, setListing] = useState<FolderListing>();
   const [refusal, setRefusal] = useState<string>();
+  const [isPending, setPending] = useState(false);
   const latestRequest = useRef(0);
 
   const browse = (path?: string) => {
     const request = ++latestRequest.current;
     const isLatest = () => request === latestRequest.current;
 
+    setPending(true);
     void list(path).then(
       (listed) => {
         if (!isLatest()) return;
+        setPending(false);
         setRefusal(undefined);
         setListing(listed);
       },
       (error: Error) => {
         if (!isLatest()) return;
+        setPending(false);
         setRefusal(error.message);
         setListing(undefined);
       },
     );
   };
 
-  return { listing, refusal, browse };
+  return { listing, refusal, isPending, browse };
 }
 
-function Choice({ mode, path, filePath, onChoose }: { mode: PathMode; path: string; filePath: string | undefined; onChoose: Props["onChoose"] }) {
-  if (mode === "folder") return <button type="button" className={styles.primary} onClick={() => onChoose(path)}>Use this folder</button>;
+interface ChoiceProps {
+  mode: PathMode;
+  isPending: boolean;
+  path: string;
+  filePath: string | undefined;
+  onChoose: Props["onChoose"];
+}
+
+function Choice({ mode, isPending, path, filePath, onChoose }: ChoiceProps) {
+  if (mode === "folder") return <button type="button" className={styles.primary} disabled={isPending} onClick={() => onChoose(path)}>Use this folder</button>;
   if (!filePath) return null;
 
-  return <button type="button" className={styles.primary} onClick={() => onChoose(filePath)}>Use this file</button>;
+  return <button type="button" className={styles.primary} disabled={isPending} onClick={() => onChoose(filePath)}>Use this file</button>;
 }

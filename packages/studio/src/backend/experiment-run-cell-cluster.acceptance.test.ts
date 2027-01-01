@@ -32,7 +32,7 @@ import {
   waitForCellFrame,
   writeClusterExperiment,
 } from "./experiment-run-cell-cluster.fixtures.js";
-import { vacantPort } from "./embedded-floor.fixtures.js";
+import { vacantPort } from "../shell/vacant-port.fixtures.js";
 import { closeStartedStudios } from "./studio.fixtures.js";
 
 const TEN_MINUTES_MS = 600_000;

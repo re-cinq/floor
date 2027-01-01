@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startAgentRun, vacantPort } from "./embedded-floor.fixtures.js";
+import { startAgentRun } from "./embedded-floor.fixtures.js";
+import { vacantPort } from "../shell/vacant-port.fixtures.js";
 import { cancelRun, cleanUpFloors, endedAfter, endedAfterProblemThrows, endedWatch, lineWithoutWork, postLog, postTurn, problemsAfterStateThrows, problemsOf, reportAfterRecords, reportOpenVisit, startedWatch, startTempFloor, stayQuiet, transcriptLinesOf, turnSeqsOf, UNKNOWN_RUN_ID, watching } from "./floor-run-watch.fixtures.js";
 
 const MOST_STATES_FROM_VISIT_AND_RUN_FRAMES = 4;

@@ -21,7 +21,7 @@ The floor says of itself whether it is up, what it runs and how much work it hol
 ## Starting
 
 - Every replica of the API migrates the schema of its database when it starts.
-- A migration holds a lock for its whole run, so of two replicas that start at once the second waits and then finds nothing left to do.
+- A migration holds a lock for its whole run, so of two replicas that start at once the second waits, for as long as the first takes, and then finds nothing left to do. ([validated by applies a migration once when two pools migrate at the same moment](../../packages/store/src/migrate.test.ts#L49), [validated by applies nothing after waiting for another migrate's lock longer than a statement_timeout of 100 ms](../../packages/store/src/migrate.test.ts#L83))
 - A floor with a URL for its git credential provider and no token for that provider refuses to start.
 - The floor does not start with a gateway signing key that is not Ed25519, or with a retired key that is not a public Ed25519 key or that carries its private member.
 - A floor with no gateway signing key and no retired key starts, and `GET /.well-known/jwks.json` answers an empty key set.
@@ -32,7 +32,7 @@ The floor says of itself whether it is up, what it runs and how much work it hol
 - A number in the floor's settings that is not a number, such as `PORT` or `FLOOR_POLL_MS`, is replaced by its default, and the floor starts.
 - A floor whose port is taken does not start.
 - A floor that is told to stop ends its loop first, then stops answering requests, then closes its listening connection and its probe.
-- The database stops any statement of the floor that runs longer than 30 seconds, except a migration, which has no time limit.
+- The database stops any statement of the floor that runs longer than 30 seconds, except a migration, which has no time limit. ([validated by applies a migration that runs longer than the pool's statement_timeout](../../packages/store/src/migrate.test.ts#L61))
 
 ## What the metrics count
 

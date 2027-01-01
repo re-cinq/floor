@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPool, migrate, type PgPool } from "./pg.js";
 import { connectionString, describeOnPostgres, ensureTestDatabase } from "./pg-test-pool.js";
 
@@ -36,6 +36,15 @@ function inSchema(url: string): string {
   return target.toString();
 }
 
+async function migrationLockHeld(): Promise<void> {
+  const { rowCount } = await admin.query(
+    `select 1 from pg_locks where locktype = 'advisory' and granted and classid = 0 and objid = ${0x6d696772}
+       and database = (select oid from pg_database where datname = current_database())`,
+  );
+
+  if (!rowCount) throw new Error("the migration lock is not held yet");
+}
+
 describeOnPostgres("migrate",() => {
   it("applies a migration once when two pools migrate at the same moment", async () => {
     const runs = await Promise.all([migrate(poolA, FIXTURE_DIR), migrate(poolB, FIXTURE_DIR)]);
@@ -67,6 +76,20 @@ describeOnPostgres("migrate",() => {
 
       await expect(impatient.query("select pg_sleep(0.5)")).rejects.toThrow("canceling statement due to statement timeout");
     } finally {
+      await impatient.end();
+    }
+  });
+
+  it("applies nothing after waiting for another migrate's lock longer than a statement_timeout of 100 ms", async () => {
+    const impatient = createPool(inSchema(connectionString), { statement_timeout: 100 });
+    const first = migrate(poolA, LONG_FIXTURE_DIR);
+
+    try {
+      await vi.waitFor(migrationLockHeld);
+
+      expect(await migrate(impatient, LONG_FIXTURE_DIR)).toEqual([]);
+    } finally {
+      await first;
       await impatient.end();
     }
   });

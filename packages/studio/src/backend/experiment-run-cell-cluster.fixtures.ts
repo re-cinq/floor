@@ -9,7 +9,7 @@ import type { AgentDefinitionBody, LineBody, RunView, StationBody } from "@re-ci
 import type { CollectionFile } from "@re-cinq/floor-pipeline";
 import { agentMarkdown } from "./collection-view.fixtures.js";
 import { CELL_LINE_YAML, NEWLINE, sendRequest } from "./experiment-run-cell.fixtures.js";
-import { vacantPort } from "./embedded-floor.fixtures.js";
+import { vacantPort } from "../shell/vacant-port.fixtures.js";
 import type { FloorEntry } from "./floors-file.js";
 import { collectionOnDisk, openClient, startedStudio, type Client } from "./studio.fixtures.js";
 

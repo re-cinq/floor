@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type EmbeddedFloor, startEmbeddedFloor } from "./embedded-floor.js";
-import { call, LOCAL_HOST, postJson, readJson, SERVICE_TOKEN, startAgentRun, vacantPort, VISIT_TOKEN_SECRET, visitsOf } from "./embedded-floor.fixtures.js";
+import { call, LOCAL_HOST, postJson, readJson, SERVICE_TOKEN, startAgentRun, VISIT_TOKEN_SECRET, visitsOf } from "./embedded-floor.fixtures.js";
+import { vacantPort } from "../shell/vacant-port.fixtures.js";
 
 const AUTOSAVE_SETTLE_MS = 1200;
 
