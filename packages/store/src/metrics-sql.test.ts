@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { HUMAN_WAIT_BOUNDS } from "./metrics-human-sql.js";
 import { doublingBounds, foldHistogramRows, histogram } from "./metrics-sql.js";
 import type { PgPool } from "./pg.js";
 import { describeOnPostgres } from "./pg-test-pool.js";
@@ -22,6 +23,14 @@ describe("foldHistogramRows", () => {
 describe("doublingBounds", () => {
   it("gives 10, 20, 40, 80 for four steps from 10", () => {
     expect(doublingBounds(10, 4)).toEqual([10, 20, 40, 80]);
+  });
+});
+
+describe("HUMAN_WAIT_BOUNDS", () => {
+  // lore:validates specs/health/spec.md#what-the-metrics-count
+  it("starts at 60 and doubles on each step", () => {
+    expect(HUMAN_WAIT_BOUNDS[0]).toBe(60);
+    HUMAN_WAIT_BOUNDS.slice(1).forEach((bound, index) => expect(bound).toBe(HUMAN_WAIT_BOUNDS[index] * 2));
   });
 });
 
