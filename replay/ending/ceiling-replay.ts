@@ -38,6 +38,13 @@ export class CeilingReplay {
     await runLoop(this.harness);
   }
 
+  /** The visits of the second station that a report has closed with an outcome of the station's own. */
+  async reportedSecond() {
+    const visits = await this.harness.runs().visits(this.runId);
+
+    return visits.filter((visit) => visit.nodeId === "second" && visit.report !== null && visit.report.outcome !== "cancelled");
+  }
+
   /** The model leaves out the visits of the first station. */
   async read() {
     const { run, visit } = await walkFacts(this.harness, this.runId);

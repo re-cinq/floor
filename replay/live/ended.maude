@@ -1,0 +1,76 @@
+*** Viewers of a run that has settled, and callers the floor closes at once, replayed against the live socket:
+*** ended.replay.test.ts. It states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/security/callers.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/presence/concurrency.maude
+load ../../specs/costs/collecting.maude
+load ../../specs/costs/sums.maude
+load ../../specs/costs/missing.maude
+load ../../specs/costs/journal.maude
+load ../../specs/live/opening.maude
+load ../../specs/live/opening.words.maude
+load ../../specs/live/following.maude
+load ../../specs/live/following.words.maude
+load ../../specs/live/closing.maude
+load ../../specs/live/closing.words.maude
+
+mod LIVE-ENDED-REPLAY is
+  including LIVE-CLOSING .
+  including LIVE-CLOSING-WORDS .
+  including LIVE-FOLLOWING-WORDS .
+  including LIVE-OPENING-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** no start arrives on a subject, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  eq liveViewerLimit = 1 .
+
+  *** a run whose first station produced the draft, as far as its second visit, with the journal of that
+  op liveWalked : -> Soup .
+  eq liveWalked = runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    journalled(Run.one, 1, entryVisitOpened(stationRun(Run.one, Station.first, 1)))
+    journalled(Run.one, 2, entryVisitReported(stationRun(Run.one, Station.first, 1)))
+    journalled(Run.one, 3, entryVisitOpened(stationRun(Run.one, Station.second, 1))) .
+  *** the run settled as success, and nothing of it moves again
+  op liveSucceeded : -> Soup .
+  eq liveSucceeded = liveWalked run(Run.one, Line.sample, settled(Outcome.success))
+    visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded)
+    journalled(Run.one, 4, entryVisitReported(stationRun(Run.one, Station.second, 1)))
+    journalled(Run.one, 5, JournalEntry.runSettled) journalOutcome(Run.one, 5, settled(Outcome.success)) .
+  op liveCancelled : -> Soup .
+  eq liveCancelled = liveWalked run(Run.one, Line.sample, settled(Outcome.cancelled))
+    journalled(Run.one, 4, JournalEntry.runSettled) journalOutcome(Run.one, 4, settled(Outcome.cancelled))
+    visitAbort(stationRun(Run.one, Station.second, 1)) .
+
+  *** callers the floor closes at once: no token, a visit token, no such run, an after that is no number or empty
+  eq start("refused") = liveSucceeded
+    liveDial(Viewer.one, LiveCaller.nobody, watchedRun(Run.one), afterEntry(0))
+    liveDial(Viewer.two, LiveCaller.service, LiveTarget.unknown, afterEntry(0)) .
+  eq start("refused too") = liveSucceeded
+    liveDial(Viewer.one, LiveCaller.visitToken, LiveTarget.unknown, LiveAfter.empty)
+    liveDial(Viewer.two, LiveCaller.service, watchedRun(Run.one), LiveAfter.notWhole) .
+  *** a cancelled run whose second visit the sweeper failed after the run settled, and a viewer that comes later
+  eq start("finished") = liveCancelled visit(stationRun(Run.one, Station.second, 1), VisitState.failed)
+    journalled(Run.one, 5, entryVisitReported(stationRun(Run.one, Station.second, 1)))
+    liveDial(Viewer.one, LiveCaller.service, watchedRun(Run.one), afterEntry(3)) .
+  *** the same run before the sweeper's report, with no viewer
+  eq start("late") = liveCancelled visit(stationRun(Run.one, Station.second, 1), VisitState.open) liveLateReportLeft .
+endm

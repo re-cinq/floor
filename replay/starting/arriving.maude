@@ -1,0 +1,27 @@
+*** A start that arrives and is handled later, small enough to replay against the run stores and the dispatcher:
+*** arriving.replay.test.ts. It states no rule. The rules are those of RUNS and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+
+mod RUNS-ARRIVING-REPLAY is
+  including RUNS .
+  including STORY .
+
+  vars RUN : Run .
+  vars SOUP : Soup .
+
+  *** what a begun run walks is not replayed here, so no report rule fires: the equations of a report ask whether the
+  *** run is working, and the rules of a start and a cancel do not
+  eq working(RUN, SOUP) = false .
+
+  eq start("arrives") = idleRun(Run.one) .
+endm

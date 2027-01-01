@@ -40,7 +40,8 @@ mod LIVE-CLOSING is
 
   *** @stmt C2 @4c9d5b1f a run settled before it was watched is replayed, then closed unless it was reopened by then
   *** @stmt C4 @5483f5cb a run that settled before the floor kept a journal replays nothing and closes with 1000
-  crl [live-finished-run-closes-after-caught-up] :
+  *** a viewer that follows is closed also when a late report was journalled behind the settling
+  crl [live-finished-run-closes-after-late-report] :
     { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP } =>
     { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP }
     if liveAtEnd(RUN, CURSOR, SOUP) /\ not liveToldSettling(VIEWER, RUN, CURSOR, SOUP) .
@@ -71,9 +72,9 @@ mod LIVE-CLOSING is
 
   *** the model has no bytes: a slow viewer is dropped while an entry waits for it
   *** @stmt C6 @30e5c769 a viewer that reads slower than its run writes is dropped with no close code once 4 MB wait
-  crl [live-slow-viewer-is-dropped] : { liveSlow(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP }
+  crl [live-slow-viewer-is-dropped] : { liveSlow(VIEWER) liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP }
     => { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.dropped) SOUP }
-    if CURSOR < journalLength(RUN, SOUP) .
+    if liveOpen(STANDING) /\ CURSOR < journalLength(RUN, SOUP) .
 
   *** the model has no seconds: the ping is the one the viewer leaves unanswered
   *** @stmt C7 @357b835f the floor pings every 25 seconds and drops a viewer that did not answer the ping before

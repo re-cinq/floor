@@ -15,7 +15,7 @@ mod HEALTH-READING-WORDS is
   eq say(healthLastRead(REPLICA, HealthLast.never)) = "" .
   eq say(healthLastRead(REPLICA, endedAt(TIME))) =
     "The last read of " + healthCalled(REPLICA) + " ended at step " + string(TIME, 10) + "." .
-  eq say(healthReading(REPLICA)) = "A read of " + healthCalled(REPLICA) + " runs in the background." .
+  eq say(healthReading(REPLICA, TIME)) = "A read of " + healthCalled(REPLICA) + " runs in the background." .
   eq say(healthScraped(REPLICA, numbersAged(AGE), THEN)) =
     "A scrape of " + healthCalled(REPLICA) + " gets numbers " + string(AGE, 10) + " steps old." .
   eq say(healthScraped(REPLICA, HealthAnswer.error, THEN)) =

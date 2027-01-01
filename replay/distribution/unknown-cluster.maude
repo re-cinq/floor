@@ -1,0 +1,20 @@
+*** A cluster nobody created, whose real cluster agent registers it with the service token and is told of the definition:
+*** distributing.replay.test.ts. It states no rule, it only adds a start.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/registering.maude
+load ../../specs/distribution/pausing.maude
+load ../../specs/distribution/distributing.maude
+
+mod DISTRIBUTION-UNKNOWN-REPLAY is
+  including DISTRIBUTION-DISTRIBUTING .
+  including DISTRIBUTION-REGISTERING .
+  including STORY .
+
+  *** the clock stands at minute 0, so a cluster that registered at it does not register again
+  eq horizon = 0 .
+
+  eq start("unknown cluster") = now(0) clusterToCreate(Cluster.satellite) definitionLatest(AgentDefinition.shared, 1) .
+endm

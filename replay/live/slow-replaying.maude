@@ -1,0 +1,60 @@
+*** A viewer that reads too slowly in the middle of the replay of a settled run: slow-replaying.replay.test.ts. It
+*** states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/security/callers.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/presence/concurrency.maude
+load ../../specs/costs/collecting.maude
+load ../../specs/costs/sums.maude
+load ../../specs/costs/missing.maude
+load ../../specs/costs/journal.maude
+load ../../specs/live/opening.maude
+load ../../specs/live/opening.words.maude
+load ../../specs/live/following.maude
+load ../../specs/live/following.words.maude
+load ../../specs/live/closing.maude
+load ../../specs/live/closing.words.maude
+
+mod LIVE-SLOW-REPLAYING-REPLAY is
+  including LIVE-CLOSING .
+  including LIVE-CLOSING-WORDS .
+  including LIVE-FOLLOWING-WORDS .
+  including LIVE-OPENING-WORDS .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** no start arrives on a subject, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  eq liveViewerLimit = 1 .
+
+  *** a run whose first station produced the draft, as far as its second visit, with the journal of that
+  op liveWalked : -> Soup .
+  eq liveWalked = runAbout(Run.one, SubjectKey.one)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.succeeded)
+    producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft)
+    journalled(Run.one, 1, entryVisitOpened(stationRun(Run.one, Station.first, 1)))
+    journalled(Run.one, 2, entryVisitReported(stationRun(Run.one, Station.first, 1)))
+    journalled(Run.one, 3, entryVisitOpened(stationRun(Run.one, Station.second, 1))) .
+  *** a run that has settled, and a viewer whose replay of it has begun
+  op liveReplaying : -> Soup .
+  eq liveReplaying = liveWalked run(Run.one, Line.sample, settled(Outcome.success))
+    visit(stationRun(Run.one, Station.second, 1), VisitState.succeeded)
+    journalled(Run.one, 4, entryVisitReported(stationRun(Run.one, Station.second, 1)))
+    journalled(Run.one, 5, JournalEntry.runSettled) journalOutcome(Run.one, 5, settled(Outcome.success))
+    liveSocket(Viewer.one, Run.one, 3, LiveStanding.replaying) liveFresh(Viewer.one) liveListening(LiveReplica.near) .
+  eq start("slow replay") = liveReplaying liveSlow(Viewer.one) .
+endm

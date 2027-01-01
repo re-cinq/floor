@@ -112,6 +112,11 @@ mod ROUTING-OUTSIDE is
   *** @stmt A8 @7f558dfd an event that names a run and starts none of its nodes answers its nodes, then starts lines
   eq routingStartsLines(RoutingReading.answer) = true .
 
+  *** an event that names its run by id finds a settled run too, where its report is written and moves no walk
+  op routingAnswersVisit : Visit Soup -> Soup .
+  eq routingAnswersVisit(CALL, SOUP) = if working(runOf(CALL), SOUP) then reported(CALL, VisitState.succeeded, SOUP)
+    else visitCloses(CALL, VisitState.succeeded, SOUP) fi .
+
   *** @stmt A9 @d79e3432 an event that is the start event of a node in the run it names starts no assembly line
   eq routingStartsLines(RoutingReading.nodeStart) = false .
   eq scenario("routing:A9") = not routingStartsLines(RoutingReading.nodeStart) .

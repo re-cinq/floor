@@ -17,9 +17,9 @@ mod STARTING-RULES is
   crl [starting-start-begins-run] : { startAsked(DOOR, ASK) idleRun(RUN) SOUP } =>
     { visitOpens(RUN, entryStation(ASK), run(RUN, Line.sample, RunState.open) runAbout(RUN, SubjectKey.one)
         runRepo(RUN, repoFor(ASK)) startBegins(RUN, DOOR, ASK, SOUP) keptItems(RUN, ASK) SOUP) }
-    if startFault(ASK) == StartFault.nothing /\ not openOn(SubjectKey.one, SOUP) .
+    if startFault(ASK) == StartFault.nothing /\ not openOnIn(SubjectKey.one, repoFor(ASK), SOUP) .
   crl [starting-start-joins-open-run] : { startAsked(DOOR, ASK) SOUP } => { startJoined(DOOR, ASK) SOUP }
-    if startFault(ASK) == StartFault.nothing /\ openOn(SubjectKey.one, SOUP) .
+    if startFault(ASK) == StartFault.nothing /\ openOnIn(SubjectKey.one, repoFor(ASK), SOUP) .
 
   *** @stmt I2 @6de1a91f a line starts on an internal event of another line's run, so two lines start each other
   crl [starting-line-starts-on-settling] :

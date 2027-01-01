@@ -34,6 +34,7 @@ export async function factsOf({ floor, runId, name, nearCeiling, passedAtCancel 
     visit: shown.map((visit) => [termOf(visit), stateOf(visit)]),
     fanoutItem: shown.filter((visit) => visit.branch !== null).map((visit) => [termOf(visit), entryOf(visit)]),
     producedItem: shown.flatMap((visit) => Object.keys(visit.report?.produced ?? {}).map((produced) => [termOf(visit), produced])),
+    fanoutFresh: listsWaiting(name, run!, visits),
     fanoutList: listOf(visits).map((list) => [name, list]),
     fanoutRegion: rounds.map((iteration) => [name, BODY, iteration, new Set(started.filter((branch) => branch.iteration === iteration).map((branch) => branch.branch)).size]),
     fanoutFolded: (ranOut ? [] : passes.folded).map((pass) => [name, BODY, pass.iteration, STATES[pass.outcome!]]),
@@ -71,6 +72,14 @@ async function branchesStarted(floor: Floor, runId: string): Promise<Branch[]> {
   const starts = events.filter((event) => START_EVENTS.includes(event.name)).map((event) => event.payload as Partial<Branch>);
 
   return starts.filter((start): start is Branch => start.branch !== undefined);
+}
+
+/** A list the walk has not yet arrived at the body for: the run is open and nothing was opened after the source succeeded with it. */
+function listsWaiting(name: string, run: Run, visits: Visit[]) {
+  const last = visits.at(-1);
+  const isWaiting = run.outcome === null && last?.nodeId === SOURCE && last.report?.outcome === "success";
+
+  return isWaiting ? [name] : [];
 }
 
 function listOf(visits: Visit[]) {

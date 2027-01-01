@@ -59,15 +59,19 @@ mod HUMAN-STEPS-WAITING is
 
   *** @stmt W2 @c198527a a person completes a human visit through a page, which posts a report with the chosen outcome
   op humanPersonReports : Visit VisitState Soup -> Soup .
-  eq humanPersonReports(CALL, STANDING, SOUP) = humanReportByPerson(CALL) reported(CALL, STANDING, SOUP) [owise] .
+  eq humanPersonReports(CALL, STANDING, SOUP) = humanReportByPerson(CALL) humanReported(CALL, STANDING, SOUP) [owise] .
+  *** on a run that has settled the report is written on the visit and moves no walk, as runs:E10 says
+  op humanReported : Visit VisitState Soup -> Soup .
+  eq humanReported(CALL, STANDING, SOUP) =
+    if working(runOf(CALL), SOUP) then reported(CALL, STANDING, SOUP) else visitCloses(CALL, STANDING, SOUP) fi .
   crl [human-person-approves] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
     { humanPersonReports(stationRun(RUN, STATION, ROUND), VisitState.succeeded,
         visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
-    if kindOf(STATION) == StationKind.human /\ working(RUN, SOUP) .
+    if kindOf(STATION) == StationKind.human .
   crl [human-person-asks-for-changes] : { visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP } =>
     { humanPersonReports(stationRun(RUN, STATION, ROUND), VisitState.failed,
         visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) }
-    if kindOf(STATION) == StationKind.human /\ working(RUN, SOUP) .
+    if kindOf(STATION) == StationKind.human .
 
   *** a start by hand opened a visit of the run
   op humanStartedByHand : Run Soup -> Bool .

@@ -13,6 +13,7 @@ mod HUMAN-STEPS-EVENTS is
 
   vars RUN : Run .
   vars LINE : Line .
+  vars STATE : RunState .
   vars STATION : Station .
   vars ROUND : Nat .
   vars CALL : Visit .
@@ -61,11 +62,11 @@ mod HUMAN-STEPS-EVENTS is
   op humanEventAnswers : Run HumanEvent HumanDecision Soup -> Soup .
   ceq humanEventAnswers(RUN, EVENT, DECISION, visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) =
       humanReportByEvent(stationRun(RUN, STATION, ROUND), EVENT, DECISION)
-      reported(stationRun(RUN, STATION, ROUND), STANDING,
+      humanReported(stationRun(RUN, STATION, ROUND), STANDING,
         visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP)
     if humanOutcome(STANDING) := humanReports(lineOf(RUN, SOUP), STATION, EVENT, DECISION) .
-  rl [human-event-arrives] : { humanEventDue(EVENT, DECISION) run(RUN, LINE, RunState.open) SOUP } =>
-    { humanEventAnswers(RUN, EVENT, DECISION, run(RUN, LINE, RunState.open) SOUP) } .
+  rl [human-event-arrives] : { humanEventDue(EVENT, DECISION) run(RUN, LINE, STATE) SOUP } =>
+    { humanEventAnswers(RUN, EVENT, DECISION, run(RUN, LINE, STATE) SOUP) } .
   ceq holds("human-steps:R1", humanReportByEvent(CALL, EVENT, DECISION) visit(CALL, STANDING) SOUP) = false
     if humanReports(lineOf(runOf(CALL), SOUP), stationOf(CALL), EVENT, DECISION) =/= humanOutcome(STANDING) .
   eq holds("human-steps:R1", SOUP) = true [owise] .

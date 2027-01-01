@@ -1,0 +1,17 @@
+*** The local agents, a cluster that holds no recipes, told of a definition, replayed with the real claim loop wired
+*** without a recipe holder: distributing.replay.test.ts. It states no rule, it only adds a start.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/presence/clusters.maude
+load ../../specs/distribution/clusters.maude
+load ../../specs/distribution/pausing.maude
+load ../../specs/distribution/distributing.maude
+
+mod DISTRIBUTION-LOCAL-REPLAY is
+  including DISTRIBUTION-DISTRIBUTING .
+  including STORY .
+
+  eq start("local agents") = cluster(Cluster.satellite, seenAt(0)) localAgents(Cluster.satellite)
+    definitionLatest(AgentDefinition.shared, 1)
+    definitionChange(AgentDefinition.shared, Cluster.satellite, 1, DispatchStanding.queued) .
+endm

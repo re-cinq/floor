@@ -59,7 +59,13 @@ mod DISTRIBUTION-CHECK is
   eq start("recipes") = recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.none), 1)
     recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.none), 2)
     recipeVisitLeft(Cluster.internal, recipeSettings(1, FloorRepo.shop), 3)
-    recipePushLeft(Cluster.internal, recipeSettings(1, FloorRepo.none)) agentAbandoned(2) .
+    recipePushLeft(Cluster.internal, recipeSettings(1, FloorRepo.none))
+    recipePushLeft(Cluster.internal, recipeSettings(1, FloorRepo.shop)) agentAbandoned(2) .
+  *** a definition put to a second version, and back to the first while its recipe is still there
+  eq start("put back") = clusterRecipe(Cluster.internal, recipeSettings(1, FloorRepo.none), RecipeAge.old)
+    recipePushed(Cluster.internal, recipeSettings(2, FloorRepo.none))
+    clusterRecipe(Cluster.internal, recipeSettings(2, FloorRepo.none), RecipeAge.young)
+    recipePushLeft(Cluster.internal, recipeSettings(1, FloorRepo.none)) .
   eq said(SOUP) = securityCallersSaid ;; distributionClustersSaid(SOUP) ;; distributionRegisterSaid ;;
     distributionTokensSaid ;; distributionPausedSaid(SOUP) ;; distributionHeldSaid(SOUP) ;;
     distributionReportedSaid ;; distributionRecipesSaid .

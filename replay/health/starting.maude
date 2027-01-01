@@ -1,0 +1,36 @@
+*** Replicas that start on a database, and the health routes of the ones that serve, small enough to replay against the
+*** real process of apps/api: starting.replay.test.ts. It states no rule.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/security/callers.maude
+load ../../specs/health/routes.maude
+load ../../specs/health/starting.maude
+
+mod HEALTH-STARTING-REPLAY is
+  including HEALTH-STARTING .
+  including STORY .
+
+  op healthUnstarted : -> Soup .
+  eq healthUnstarted = healthDatabase(true) healthSchema(0) .
+  op healthStopped : HealthReplica HealthConfig -> Soup .
+  vars REPLICA : HealthReplica .
+  vars CONFIG : HealthConfig .
+  vars SOUP : Soup .
+  eq healthStopped(REPLICA, CONFIG) = healthReplica(REPLICA, HealthStanding.stopped) healthConfig(REPLICA, CONFIG) .
+  *** no request fills a pool here, so that the replicas that start stay a small world: serving.maude walks that
+  eq has(healthPoolBusy(REPLICA), SOUP) = true .
+
+  *** one replica on each configuration the floor refuses, and on one with settings that are no numbers
+  eq start("no provider token") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.providerWithoutToken) .
+  eq start("signing key") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.signingKeyOfOtherKind) .
+  eq start("retired key") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.retiredKeyNotPublic) .
+  eq start("private member") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.retiredKeyWithPrivateMember) .
+  eq start("no service token") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.noServiceToken) .
+  eq start("no visit secret") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.noVisitTokenSecret) .
+  eq start("retired keys") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.retiredKeysNotList) .
+  eq start("not a number") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.numberNotANumber) .
+  *** a replica whose port another process holds
+  eq start("taken port") = healthUnstarted healthStopped(HealthReplica.first, HealthConfig.portTaken) .
+  eq start("no database") = healthDatabase(false) healthSchema(0)
+    healthStopped(HealthReplica.first, HealthConfig.sound) .
+endm
