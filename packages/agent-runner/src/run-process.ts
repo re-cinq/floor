@@ -1,5 +1,5 @@
 // Spawns an agent CLI in a folder, feeding it the input on stdin and streaming its stdout and stderr line by line, with cancel; ends with its exit code or why it could not start.
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable } from "node:stream";
 import { createInterface } from "node:readline";
 
@@ -49,11 +49,22 @@ export function runProcess(
     child.on("close", (exitCode) => resolve({ exitCode }));
   });
 
-  const cancel = (signal: NodeJS.Signals = "SIGTERM") => {
+  return { done, cancel: cancelOf(child) };
+}
+
+// A shell blocks signals while it starts a program, so one started at the moment of the cancel never gets the signal; the group is signalled again when the command ends.
+function cancelOf(child: ChildProcess): RunningProcess["cancel"] {
+  let lastSignal: NodeJS.Signals | undefined;
+
+  child.on("exit", () => {
+    if (lastSignal !== undefined) signalGroup(child.pid!, lastSignal);
+  });
+
+  return (signal = "SIGTERM") => {
+    lastSignal = signal;
+
     if (child.pid !== undefined) signalGroup(child.pid, signal);
   };
-
-  return { done, cancel };
 }
 
 function signalGroup(pid: number, signal: NodeJS.Signals): void {
