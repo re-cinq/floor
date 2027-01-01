@@ -15,6 +15,7 @@ export interface Blob {
 
 export interface BlobsStoreDeps {
   connection: Pool | PoolClient;
+  now: () => Date;
 }
 
 /** Where content-addressed bytes live, whatever holds them. */
@@ -33,14 +34,14 @@ export class BlobsStore extends CappedBlobStorage implements BlobStorage {
   }
 
   protected async save({ hash, bytes, size, contentType }: BlobToSave): Promise<void> {
-    await this.deps.connection.query(`insert into blobs (hash, bytes, size, content_type) values ($1, $2, $3, $4) on conflict (hash) do nothing`, [hash, bytes, size, contentType]);
+    await this.deps.connection.query(`insert into blobs (hash, bytes, size, content_type, created_at) values ($1, $2, $3, $4, $5) on conflict (hash) do nothing`, [hash, bytes, size, contentType, this.deps.now()]);
   }
 
   protected async saveForVisit(visitId: string, { hash, bytes, size, contentType }: BlobToSave): Promise<void> {
     await this.deps.connection.query(
-      `with stored as (insert into blobs (hash, bytes, size, content_type) values ($1, $2, $3, $4) on conflict (hash) do nothing)
+      `with stored as (insert into blobs (hash, bytes, size, content_type, created_at) values ($1, $2, $3, $4, $6) on conflict (hash) do nothing)
        insert into visit_uploads (station_run_id, hash) values ($5, $1) on conflict do nothing`,
-      [hash, bytes, size, contentType, visitId],
+      [hash, bytes, size, contentType, visitId, this.deps.now()],
     );
   }
 

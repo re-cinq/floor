@@ -76,7 +76,7 @@ function createPostgresHarness(): StoreHarness {
     keepOnlyNeedTexts: (visitId) => keepOnlyNeedTextsInRow(pool, visitId),
     runs,
     definitions,
-    blobs: () => new BlobsStore({ connection: pool }),
+    blobs: () => new BlobsStore({ connection: pool, now: () => FIXED_NOW }),
     records: () => new RecordsStore({ pool }),
     briefs: () => new DispatchBriefs({ runs: runs(), definitions: definitions(), history: new PgVisitHistory(pool) }),
     journal: () => new RunJournal({ runs: runs(), feed: new PgJournalFeed(pool) }),

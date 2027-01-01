@@ -13,8 +13,6 @@ export interface ReplayedFloor {
   server: Server;
   /** Takes a blob out of the store, leaving no trace of it. */
   forget: (hash: string) => Promise<void>;
-  /** Says when the store first held the bytes of a blob: Postgres dates them by its own clock. */
-  date: (hash: string, storedAt: Date) => Promise<void>;
 }
 
 export interface FloorBackend {
@@ -45,7 +43,6 @@ function memoryBackend(): FloorBackend {
         deps,
         server: await buildServer(deps, () => true),
         forget: async (hash) => void blobs.delete(hash),
-        date: async (hash, storedAt) => void (blobs.get(hash)!.createdAt = storedAt),
       };
     },
     close: async () => {},
@@ -70,7 +67,6 @@ function postgresBackend(): FloorBackend {
         deps,
         server: await buildServer(deps, () => true),
         forget: async (hash) => void (await opened.query("delete from blobs where hash = $1", [hash])),
-        date: async (hash, storedAt) => void (await opened.query("update blobs set created_at = $2 where hash = $1", [hash, storedAt])),
       };
     },
     close: async () => {

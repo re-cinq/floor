@@ -1,0 +1,46 @@
+name: Replays on Postgres
+
+# ci.yml replays the models on the memory store. On Postgres the same steps take about five times longer, so they run every night, and on a pull request that changes this file.
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/replays-on-postgres.yml'
+
+concurrency:
+  group: replays-on-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  replays:
+    name: replays on postgres ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]
+    steps:
+      - uses: actions/checkout@v5
+      # A database that is thrown away need not wait for the disk, and the replays empty it before every step.
+      - name: Postgres
+        run: |
+          docker run -d --name postgres --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=floor -e POSTGRES_DB=floor -p 5433:5432 pgvector/pgvector:pg16 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+          for attempt in $(seq 1 30); do docker exec postgres pg_isready -h 127.0.0.1 -U postgres -q && exit 0; sleep 1; done
+          echo "postgres did not get ready in 30 s" >&2; exit 1
+      - uses: ./.github/actions/install
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/maude
+      - name: Build
+        run: npm run build
+      - name: Replay the models against the code on Postgres
+        env:
+          SPEC_PROOF_REQUIRED: "1"
+          FLOOR_TEST_PG: "1"
+        run: npm run specs:replay -- --shard=${{ matrix.shard }}
