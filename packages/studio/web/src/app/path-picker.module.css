@@ -123,6 +123,11 @@
   color: #fff;
 }
 
-.primary:hover {
+.primary:hover:not(:disabled) {
   background: var(--primary-hover);
+}
+
+.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

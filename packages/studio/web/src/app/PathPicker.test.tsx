@@ -20,6 +20,16 @@ function controlledList() {
   return { calls, list };
 }
 
+async function openRuns() {
+  const { calls, list } = controlledList();
+  const chosen: string[] = [];
+  render(<PathPicker mode="folder" startDir="/w" list={list} onChoose={(path) => chosen.push(path)} onClose={() => undefined} />);
+  await act(async () => calls[0]!.resolve({ path: "/w", parent: "/", folders: ["runs"], files: [] }));
+  await userEvent.click(screen.getByRole("button", { name: "runs" }));
+
+  return { calls, chosen };
+}
+
 describe("PathPicker", () => {
   it("shows inside-fast when the slow answer for slow arrives after the answer for fast", async () => {
     const { calls, list } = controlledList();
@@ -109,5 +119,42 @@ describe("PathPicker", () => {
     await userEvent.type(await screen.findByRole("textbox", { name: "Path" }), keys);
 
     expect({ chosen: chosenPaths, asked: calls.map((call) => call.path) }).toEqual({ chosen, asked });
+  });
+
+  it("disables Use this folder while /w/runs is loading", async () => {
+    await openRuns();
+
+    const useFolder = screen.getByRole<HTMLButtonElement>("button", { name: "Use this folder" });
+
+    expect(useFolder.disabled).toEqual(true);
+  });
+
+  it("chooses nothing on Enter while /w/runs is loading", async () => {
+    const { chosen } = await openRuns();
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Path" }), "{Enter}");
+
+    expect(chosen).toEqual([]);
+  });
+
+  it("chooses /w/runs on Use this folder once its listing arrives", async () => {
+    const { calls, chosen } = await openRuns();
+    await act(async () => calls[1]!.resolve({ path: "/w/runs", parent: "/w", folders: [], files: [] }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Use this folder" }));
+
+    expect(chosen).toEqual(["/w/runs"]);
+  });
+
+  it("disables Use this file for the picked notes.md while /w/runs is loading", async () => {
+    const { calls, list } = controlledList();
+    render(<PathPicker mode="file" startDir="/w" list={list} onChoose={() => undefined} onClose={() => undefined} />);
+    await act(async () => calls[0]!.resolve({ path: "/w", parent: "/", folders: ["runs"], files: ["notes.md"] }));
+    await userEvent.click(screen.getByRole("button", { name: "notes.md" }));
+    await userEvent.click(screen.getByRole("button", { name: "runs" }));
+
+    const useFile = screen.getByRole<HTMLButtonElement>("button", { name: "Use this file" });
+
+    expect(useFile.disabled).toEqual(true);
   });
 });
