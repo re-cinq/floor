@@ -1,6 +1,6 @@
 // What no visit needs any more: a finished visit Agent whose abort never came, then the floor's Stations no Agent points at, then the floor's AgentDefinitions no remaining Station points at.
 import { RECIPE_LABEL, agentNameOf } from "./agent-triple.js";
-import { DEFINITION_LABEL, VARIANT_ANNOTATION } from "./pushed-recipe.js";
+import { DEFINITION_LABEL, VARIANT_ANNOTATION, pushedAtOf } from "./pushed-recipe.js";
 
 /** One Station or AgentDefinition as listed; `ref` is a Station's `agentDefRef`. */
 export interface Listed {
@@ -77,10 +77,14 @@ function newestPushed(stations: readonly Listed[]): Set<string> {
     const key = pushedKey(station);
     const held = newest.get(key);
 
-    if (!held || Date.parse(station.createdAt) > Date.parse(held.createdAt)) newest.set(key, station);
+    if (!held || pushTime(station) > pushTime(held)) newest.set(key, station);
   }
 
   return new Set([...newest.values()].flatMap((station) => [station.name, station.ref ?? station.name]));
+}
+
+function pushTime(station: Listed): number {
+  return Date.parse(pushedAtOf(station.annotations, station.createdAt));
 }
 
 function isPushed(station: Listed): boolean {

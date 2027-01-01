@@ -11,6 +11,13 @@ export const HASH_ANNOTATION = "floor.re-cinq.com/definition-hash";
 export const VARIANT_ANNOTATION = "floor.re-cinq.com/variant";
 /** The whole floor body the recipe was pushed from, so what kube holds can be read back as a body the floor hashes. */
 export const BODY_ANNOTATION = "floor.re-cinq.com/body";
+/** When the recipe was last pushed: a version put back keeps its resources, so their creation time is older than the push. */
+export const PUSHED_AT_ANNOTATION = "floor.re-cinq.com/pushed-at";
+
+/** Recipes of earlier releases carry no push time, so their creation time stands in. */
+export function pushedAtOf(annotations: Record<string, string> | undefined, createdAt: string): string {
+  return annotations?.[PUSHED_AT_ANNOTATION] ?? createdAt;
+}
 
 /** The fields a person edits on a recipe in kube and the floor takes back: the prompt and the pod's values. */
 const HELD_FIELDS = ["model", "modelFallback", "prompt", "image", "timeoutMinutes"] as const;
@@ -21,14 +28,21 @@ export interface HeldRecipe {
   hash: string;
   variant: string | null;
   body: AgentDefinitionBody;
-  createdAt: string;
+  pushedAt: string;
   spec: Partial<Pick<AgentSettings, HeldField>>;
 }
 
-export function pushedRecipes(recipes: AgentRecipes<AgentDefinitionBody>, modelSecretKeys: KeyByFamily | undefined, skillsTokenServer?: string): Recipe[] {
+/** What of the cluster goes into a push, and when it is made. */
+export interface RecipePush {
+  modelSecretKeys?: KeyByFamily;
+  skillsTokenServer?: string;
+  pushedAt: Date;
+}
+
+export function pushedRecipes(recipes: AgentRecipes<AgentDefinitionBody>, { modelSecretKeys, skillsTokenServer, pushedAt }: RecipePush): Recipe[] {
   return recipes.recipes.map(({ variant, settings, modelSecretKey }) => {
     const recipe = buildRecipe({ settings, floorBaseUrl: recipes.floorBaseUrl, modelSecretKey: modelSecretKey ?? modelSecretKeyFor(settings.model, modelSecretKeys), fallbackSecretKey: modelSecretKeyFor(settings.modelFallback, modelSecretKeys), skillsTokenServer });
-    const marked = marking(recipes, variant);
+    const marked = marking(recipes, variant, pushedAt);
 
     return {
       name: recipe.name,
@@ -43,10 +57,10 @@ interface Marking {
   annotations: Record<string, string>;
 }
 
-function marking(recipes: AgentRecipes<AgentDefinitionBody>, variant: string | null): Marking {
+function marking(recipes: AgentRecipes<AgentDefinitionBody>, variant: string | null, pushedAt: Date): Marking {
   return {
     labels: { [DEFINITION_LABEL]: recipes.id },
-    annotations: { [HASH_ANNOTATION]: recipes.hash, [VARIANT_ANNOTATION]: variant ?? "", [BODY_ANNOTATION]: JSON.stringify(recipes.body) },
+    annotations: { [HASH_ANNOTATION]: recipes.hash, [VARIANT_ANNOTATION]: variant ?? "", [BODY_ANNOTATION]: JSON.stringify(recipes.body), [PUSHED_AT_ANNOTATION]: pushedAt.toISOString() },
   };
 }
 
@@ -58,7 +72,7 @@ function withMarking<Metadata extends { labels?: Record<string, string>; annotat
 
 /** The newest pushed version's body, with every field edited in kube written back where it came from: the base recipe's into `settings`, a variant's into that variant. Null when kube holds no recipe of it. */
 export function heldBody(held: readonly HeldRecipe[]): AgentDefinitionBody | null {
-  const newest = [...held].sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt)).at(0);
+  const newest = [...held].sort((left, right) => Date.parse(right.pushedAt) - Date.parse(left.pushedAt)).at(0);
 
   if (!newest) return null;
 

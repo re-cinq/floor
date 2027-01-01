@@ -29,7 +29,7 @@ export function fakeSecrets(overrides: Partial<SecretKeyWriter> = {}): SecretKey
 }
 
 /** The loop's deps, with the Kubernetes launcher built over the given resources and secrets when no launcher is given. */
-export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher" | "recipes"> & KubeRecipeHolderDeps & {
+export type KubeLoopDeps = Omit<ClaimLoopDeps, "launcher" | "recipes"> & Omit<KubeRecipeHolderDeps, "now"> & {
   secrets: SecretKeyWriter;
   secretName?: string;
   readKeys?: KubeLauncherDeps["readKeys"];

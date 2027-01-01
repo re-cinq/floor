@@ -4,7 +4,7 @@ import { GROUP, VERSION } from "@re-cinq/agent-contracts";
 import { PatchStrategy, setHeaderOptions } from "@kubernetes/client-node";
 import type { AgentDefinitionBody } from "@re-cinq/floor-contracts";
 import type { AgentTriple, Recipe } from "../domain/agent-triple.js";
-import { BODY_ANNOTATION, DEFINITION_LABEL, HASH_ANNOTATION, VARIANT_ANNOTATION, type HeldRecipe } from "../domain/pushed-recipe.js";
+import { BODY_ANNOTATION, DEFINITION_LABEL, HASH_ANNOTATION, VARIANT_ANNOTATION, pushedAtOf, type HeldRecipe } from "../domain/pushed-recipe.js";
 import { agentsNamespace, customObjectsApi } from "./clients.js";
 import { isConflict, isMissing } from "../lib/k8s-errors.js";
 import { abandonedAgents, unusedRecipes, type Listed, type ListedAgent, type Unused } from "../domain/recipe-sweep.js";
@@ -192,7 +192,7 @@ function heldRecipe(station: ListedObject, definition: ListedObject): HeldRecipe
 function pushMarks(metadata: ListedObject["metadata"] = {}): Omit<HeldRecipe, "spec"> {
   const { annotations = {}, creationTimestamp = "" } = metadata;
 
-  return { ...annotated(annotations), createdAt: creationTimestamp };
+  return { ...annotated(annotations), pushedAt: pushedAtOf(annotations, creationTimestamp) };
 }
 
 function annotated(annotations: Record<string, string>): Pick<HeldRecipe, "hash" | "variant" | "body"> {

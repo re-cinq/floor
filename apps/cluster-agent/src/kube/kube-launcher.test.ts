@@ -3,6 +3,8 @@ import type { SubsystemVersions, VisitBrief } from "@re-cinq/floor-contracts";
 import { LaunchRefused } from "@floor/agent-runner";
 import { dispatchBrief } from "@floor/agent-runner/testing";
 import { fakeResources, fakeSecrets } from "../claim-loop.fixtures.js";
+import { memoryCustomObjects, metadataOf } from "./custom-objects.fixtures.js";
+import { KubeAgentResourcesApi } from "./agent-resources.js";
 import type { AgentTriple } from "../domain/agent-triple.js";
 import type { ListedAgent } from "../domain/recipe-sweep.js";
 import type { SecretsProvider } from "../domain/secrets-provider.js";
@@ -169,6 +171,17 @@ describe("KubeLauncher.abort", () => {
     await launcher.abort(VISIT);
 
     expect(deleteAgent.mock.calls).toEqual([[`floor-${VISIT}`]]);
+  });
+
+  it("removes the Agent of a launched visit and leaves its Station and AgentDefinition", async () => {
+    const api = memoryCustomObjects(() => new Date("2026-12-01T10:00:00Z"));
+    const launcher = new KubeLauncher({ resources: new KubeAgentResourcesApi(() => api, "floor-agents"), secrets: fakeSecrets(), secretName: "agent-secrets" });
+
+    await launcher.launch(VISIT, dispatchBrief);
+    await launcher.abort(VISIT);
+    const held = await Promise.all(["agents", "stations", "agentdefinitions"].map((plural) => metadataOf(api, plural)));
+
+    expect(held.map((objects) => objects.length)).toEqual([0, 1, 1]);
   });
 });
 
