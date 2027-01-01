@@ -22,3 +22,16 @@ describe("agentOutcomes", () => {
     expect(agentOutcomes(outcomes)).toEqual(["success", "failed"]);
   });
 });
+
+describe("readAgentVerdict refusals beside the failed rule", () => {
+  it("fails a JSON marker naming an outcome a station listing only success does not declare, quoting the line", () => {
+    const payload = '{"outcome":"approved","produced":{"note":"done"}}';
+
+    expect(readAgentVerdict(`LORE_NODE_RESULT: ${payload}`, ["success"])).toEqual({
+      outcome: "failed",
+      produced: {},
+      error: `unparseable LORE_NODE_RESULT line: LORE_NODE_RESULT: ${payload}`,
+      spoke: "marker",
+    });
+  });
+});
