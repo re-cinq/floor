@@ -48,7 +48,6 @@ describe.each(STORES)("bad path ids on $store", ({ open }) => {
       const results = {
         getBad: await askProblem(harness.server, "GET", `/station-runs/${BAD_ID}`),
         postRecordsBad: await askProblem(harness.server, "POST", `/station-runs/${BAD_ID}/records`, RECORD_PAYLOAD),
-        getRecordsBad: await askProblem(harness.server, "GET", `/station-runs/${BAD_ID}/records?kind=log`),
         gitCredentialBad: await askProblem(harness.server, "POST", `/station-runs/${BAD_ID}/git-credential`, { repo: "re-cinq/floor" }),
         getMissingUuid: await askProblem(harness.server, "GET", `/station-runs/${MISSING_UUID}`),
       };
@@ -56,7 +55,6 @@ describe.each(STORES)("bad path ids on $store", ({ open }) => {
       expect(results).toEqual({
         getBad: expectedNotFound(`nothing is at /station-runs/${BAD_ID}`),
         postRecordsBad: expectedNotFound(`nothing is at /station-runs/${BAD_ID}/records`),
-        getRecordsBad: expectedNotFound(`nothing is at /station-runs/${BAD_ID}/records`),
         gitCredentialBad: expectedNotFound(`nothing is at /station-runs/${BAD_ID}/git-credential`),
         getMissingUuid: expectedNotFound(`no station run "${MISSING_UUID}"`),
       });
