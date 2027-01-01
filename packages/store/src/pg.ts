@@ -15,7 +15,13 @@ const DEFAULT_STATEMENT_TIMEOUT_MS = 30_000;
 const NO_JIT = "-c jit=off";
 
 export function createPool(connectionString: string, options: postgres.PoolConfig = {}): postgres.Pool {
-  return new postgres.Pool({ statement_timeout: DEFAULT_STATEMENT_TIMEOUT_MS, options: NO_JIT, ...options, connectionString });
+  const pool = new postgres.Pool({ statement_timeout: DEFAULT_STATEMENT_TIMEOUT_MS, options: NO_JIT, ...options, connectionString });
+
+  // Node exits on an unheard "error" event, and a checked-out client has no listener of the pool's.
+  pool.on("error", (err) => console.error(`a database connection was lost while idle: ${err.message}`));
+  pool.on("connect", (client) => client.on("error", () => undefined));
+
+  return pool;
 }
 
 // Distinct from the floor lease key and the test lease key, so migrating never waits on a floor.

@@ -36,6 +36,8 @@ export class RunFeed {
   private hasMore = false;
   private stopped = false;
   private settledLast = false;
+  private isOver: boolean;
+  private caughtUp = false;
   private stopListening: () => void = () => undefined;
 
   constructor(
@@ -43,6 +45,7 @@ export class RunFeed {
     private readonly viewing: Viewing,
   ) {
     this.cursor = viewing.after;
+    this.isOver = viewing.run.finishedAt !== null;
   }
 
   /** Listens before it reads, so nothing written between the two is missed. */
@@ -51,8 +54,9 @@ export class RunFeed {
     await this.read();
     if (this.stopped) return;
     this.viewing.viewer.send({ type: "caught_up", seq: this.cursor });
-    // A run settled before it had a journal has no settling in it, and nothing more will come.
-    if (this.viewing.run.finishedAt) this.end(SETTLED);
+    this.caughtUp = true;
+    // A run over with no settling last in its journal (late entries, or no journal when it settled) ends here.
+    if (this.isOver) this.end(SETTLED);
   }
 
   stop(): void {
@@ -84,8 +88,8 @@ export class RunFeed {
         await this.readToTheEnd();
       }
 
-      // A run reopened by hand has a settling that was not its last, so only the journal's end can say the run is over.
-      if (this.settledLast) this.end(SETTLED);
+      // A run reopened by hand has a settling that was not its last, so in the replay only the journal's end can say the run is over; after it, entries may follow the last settling.
+      if (this.caughtUp ? this.isOver : this.settledLast) this.end(SETTLED);
     } catch {
       this.end(FAILED);
     }
@@ -107,6 +111,7 @@ export class RunFeed {
     this.viewing.viewer.send(frameOf(entry));
     this.cursor = entry.seq;
     this.settledLast = entry.kind === "run_settled";
+    if (entry.kind === "run_settled" || entry.kind === "run_reopened") this.isOver = this.settledLast;
   }
 
   private end(why: { code: number; reason: string }): void {

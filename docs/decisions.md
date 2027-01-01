@@ -447,6 +447,10 @@ A flag on the station was chosen over failing every silent agent, because a prom
 
 **A `REVIEW_RESULT` verdict is held to the station's outcomes, and the last one decides.** Decided 2026-12-31 (#500, #511), as for the marker. `CHANGES_REQUESTED` at a station that does not list `changes_requested`, or `APPROVED` at one that does not list `success`, fails the visit and names the list; before, the run settled as `error` for want of an edge, with no word of why. An agent that says nothing is still `success`, whatever is listed: `result_required` is there for who wants more.
 
+## A replica that loses its database
+
+**A replica outlives its database connections.** Decided 2027-01-01 (#619). Node ends a process on an `error` event nobody listens to, and `pg` raises one for every connection it loses, so a database that restarted took each replica with an open connection down with it. `createPool` now listens: a connection lost while idle is logged ([validated by logs one database connection line with the Postgres reason for an idle loss](../packages/store/src/pg-lost-connection.test.ts#L46)), one lost in use fails the query that follows ([validated by rejects the checked-out client's next query and answers 1 on the pool after backend termination](../packages/store/src/pg-lost-connection.test.ts#L54)), and the pool opens another ([validated by answers the next query on a new backend after idle backend termination](../packages/store/src/pg-lost-connection.test.ts#L38)). Exiting was the alternative, and the orchestrator would start the replica again, but a replica exits at its start for as long as the database is away, and `/readyz` already keeps requests from one that cannot reach it.
+
 ## Known and accepted, for now
 
 - A start for a repository whose name holds an `@` can read as the repository version of another line (`a@b` of `h/o/r` against `a` of `b@h/o/r`); a line id with an `@` is allowed, and the put of a repository version refuses a name holding one.

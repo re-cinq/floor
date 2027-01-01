@@ -159,6 +159,17 @@ describe("GET /assembly-runs/:id/live, watched", () => {
     expect(await watch({ floor: server(), runId }).closed).toBe(1000);
   });
 
+  it("sends visit_opened and then run_settled, the whole journal, to a viewer of a run cancelled before it was watched", async () => {
+    const { runId } = await workStarted(deps());
+
+    await deps().runs.cancel(runId, "no longer wanted");
+    const watched = watch({ floor: server(), runId });
+
+    await watched.closed;
+
+    expect(watched.frames.map((frame) => frame.type)).toEqual(["visit_opened", "run_settled"]);
+  });
+
   it("replays a run reopened by hand past its first settling, and keeps it open", async () => {
     const runId = await cancelledThenReopenedByAna();
     const watched = watch({ floor: server(), runId });

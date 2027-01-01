@@ -30,7 +30,7 @@ mod LIVE-CLOSING is
   op liveAtEnd : Run Nat Soup -> Bool .
   eq liveAtEnd(RUN, CURSOR, SOUP) = not working(RUN, SOUP) and CURSOR >= journalLength(RUN, SOUP) .
 
-  *** @stmt C1 @417094eb run_settled is the last frame of a run that settles while watched, then comes 1000
+  *** @stmt C1 @1370dd8f run_settled is the last frame of a run watched as it settles, a late report aside, then 1000
   crl [live-watched-run-settles-and-closes] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP } =>
     { liveSocket(VIEWER, RUN, CURSOR, closedWith(1000)) SOUP }
     if liveToldSettling(VIEWER, RUN, CURSOR, SOUP) .
@@ -38,7 +38,7 @@ mod LIVE-CLOSING is
     if not liveSettledBy(RUN, CURSOR, SOUP) /\ not has(runBeforeJournal(RUN), SOUP) .
   eq holds("live:C1", SOUP) = true [owise] .
 
-  *** @stmt C2 @e3c29670 a run that settled before it was watched is replayed to the end of its journal, then closed
+  *** @stmt C2 @4c9d5b1f a run settled before it was watched is replayed, then closed unless it was reopened by then
   *** @stmt C4 @5483f5cb a run that settled before the floor kept a journal replays nothing and closes with 1000
   crl [live-finished-run-closes-after-caught-up] :
     { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.following) SOUP } =>
