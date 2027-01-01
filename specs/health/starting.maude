@@ -78,7 +78,7 @@ mod HEALTH-STARTING is
     if not healthRanMigration(REPLICA, SOUP) .
   eq holds("health:S1", SOUP) = true [owise] .
 
-  *** @stmt S2 @881cb611 a migration holds a lock for its whole run, so the second waits and finds nothing left to do
+  *** @stmt S2 @ef333991 a migration holds a lock for its whole run; the second waits as long and finds nothing to do
   op healthBegins : HealthReplica Soup -> Soup .
   eq healthBegins(REPLICA, SOUP) =
     if healthLocked(SOUP) then healthReplica(REPLICA, HealthStanding.waiting) SOUP
