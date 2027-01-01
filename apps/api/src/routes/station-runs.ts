@@ -36,7 +36,9 @@ async function list(deps: Deps, request: Request, toolkit: ResponseToolkit) {
 
 async function getOne(deps: Deps, request: Request, toolkit: ResponseToolkit) {
   const visitId = request.params.id as string;
-  const visit = isUuid(visitId) ? await deps.runs.visit(visitId) : null;
+
+  if (!isUuid(visitId)) return notFound(toolkit, `nothing is at ${request.path}`);
+  const visit = await deps.runs.visit(visitId);
 
   if (!visit) return notFound(toolkit, `no station run "${visitId}"`);
   const counted = await deps.records.latest(visitId, "llm_call");
@@ -54,7 +56,8 @@ function costOfLatest(latest: { body: unknown } | null | undefined): VisitCost |
   return Object.fromEntries(kept) as VisitCost;
 }
 
-async function createRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+function createRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  if (!isUuid(request.params.id as string)) return notFound(toolkit, `nothing is at ${request.path}`);
   const parsed = parseBody(recordListSchema, request.payload);
 
   if (!parsed.success) return badRequest(toolkit, "invalid records", parsed.errors);
@@ -63,8 +66,12 @@ async function createRecords(deps: Deps, request: Request, toolkit: ResponseTool
 
   if (guarded) return forbidden(toolkit, guarded);
 
+  return appendRecords(deps, toolkit, visitId, parsed.value.records);
+}
+
+async function appendRecords(deps: Deps, toolkit: ResponseToolkit, visitId: string, records: unknown[]) {
   try {
-    return await writeBatch(deps, toolkit, visitId, readBatch(parsed.value.records));
+    return await writeBatch(deps, toolkit, visitId, readBatch(records));
   } catch (error) {
     return badRequest(toolkit, error instanceof Error ? error.message : "could not append the record(s)");
   }
@@ -80,6 +87,7 @@ async function writeBatch(deps: Deps, toolkit: ResponseToolkit, visitId: string,
 }
 
 async function listRecords(deps: Deps, request: Request, toolkit: ResponseToolkit) {
+  if (!isUuid(request.params.id as string)) return notFound(toolkit, `nothing is at ${request.path}`);
   const query = request.query as Record<string, string | undefined>;
 
   if (!query.kind) return badRequest(toolkit, "filter required: kind");

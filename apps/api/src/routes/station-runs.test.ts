@@ -249,4 +249,22 @@ describe("GET /station-runs/{id}/records", () => {
 
     expect(response.statusCode).toBe(403);
   });
+
+  it("returns an empty page on GET and 201 on POST for a valid uuid that names no visit", async () => {
+    const missingVisitId = "00000000-0000-0000-0000-000000000000";
+
+    const listed = await getRecords(missingVisitId, "?kind=log");
+    const posted = await postRecords(missingVisitId, [{ kind: "log", body: { line: "orphan" } }]);
+    const { items: postedItems } = posted.result;
+
+    expect({
+      listed: { statusCode: listed.statusCode, result: listed.result },
+      postedStatus: posted.statusCode,
+      postedItems: postedItems.map(({ visitId, kind, seq, body }) => ({ visitId, kind, seq, body })),
+    }).toEqual({
+      listed: { statusCode: 200, result: { items: [], nextCursor: null } },
+      postedStatus: 201,
+      postedItems: [{ visitId: missingVisitId, kind: "log", seq: 1, body: { line: "orphan" } }],
+    });
+  });
 });
