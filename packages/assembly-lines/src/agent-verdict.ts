@@ -19,12 +19,17 @@ const REVIEW_VERDICT = /REVIEW_RESULT:\s*(APPROVED|CHANGES_REQUESTED)/gi;
 const MAX_ERROR_CHARS = 300;
 export const UNSPOKEN_RESULT = "the agent ended without a LORE_NODE_RESULT or REVIEW_RESULT line, and its station requires one";
 
+/** What an agent may report: its station's outcomes, and `failed`, which every station accepts. */
+export function agentOutcomes(outcomes: readonly string[]): string[] {
+  return outcomes.includes("failed") ? [...outcomes] : [...outcomes, "failed"];
+}
+
 export function readAgentVerdict(output: string | undefined, outcomes: readonly string[]): AgentVerdict {
   const payload = lastMarkerPayload(output ?? "");
 
   if (payload === null) return reviewVerdict(output ?? "", outcomes);
 
-  return verdictFromPayload(payload, [...outcomes, "failed"]) ?? malformed(payload);
+  return verdictFromPayload(payload, agentOutcomes(outcomes)) ?? malformed(payload);
 }
 
 export function requiredVerdict(verdict: AgentVerdict, station: { resultRequired?: boolean }): AgentVerdict {
