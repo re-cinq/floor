@@ -123,7 +123,7 @@ A visit that a start by hand opened is stated with `openedByHand(Visit)`, or two
 
 ## Checking the models
 
-`npm run specs:check` runs the lint, the links of every statement to its `spec.md`, and the check of every model. A finding of a check (`HOLE`, `BREAKS` or `CONFLICT`) does not fail the command by itself: the findings of all the checks must be exactly the ones `open-findings.txt` lists, so a new finding fails, and so does one that went away while its line stayed. A spec that builds on another finds that spec's findings too, so a finding is listed once for every check that finds it. A start that walks no state also fails the command, because it means Maude did not finish its search. It needs Maude 3.5.1: the binary that `MAUDE` points at, or `maude` on the path. CI runs the same command in the job `spec models`.
+`npm run specs:check` runs the lint, the links of every statement to its `spec.md`, and the check of every model, one folder per core. A finding of a check (`HOLE`, `BREAKS` or `CONFLICT`) does not fail the command by itself: the findings of all the checks must be exactly the ones `open-findings.txt` lists, so a new finding fails, and so does one that went away while its line stayed. A spec that builds on another finds that spec's findings too, so a finding is listed once for every check that finds it. A start that walks no state also fails the command, because it means Maude did not finish its search. It needs Maude 3.5.1: the binary that `MAUDE` points at, or `maude` on the path. CI runs the same command in the job `spec models`.
 
 After a model is added, moved or split, run `npm run specs:index` and commit the two generated files.
 
