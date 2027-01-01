@@ -11,7 +11,6 @@ const leftOut = {
   },
   rules: {
     "sweep-worker-fails-dispatch-back": "the sweeper's world counts no attempt on the failed-back dispatch, while here the same call is dispatch-launch-fails-back and counts one; replay/sweep/unclaimed replays it",
-    "next-node-cannot-open": "the line of this world leads from its first node to the exit, so it has no second node to be refused",
     "pod-launch-undone-on-refused-brief": "the claim loop asks for the brief again only inside the tick that launched, which has ended when this step fires here; packages/agent-runner/src/claim-loop-recheck.test.ts holds it",
   },
   forbiddenCalls: {

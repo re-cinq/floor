@@ -7,9 +7,9 @@ A placeholder is a name in braces that is replaced with a value. This spec says 
 - A value of a line's `start.args` is a template, and when an event starts a run each `{name}` in it is replaced with the payload's field of that name, which gives one argument of the run.
 - A name in a start template is a letter or `_`, followed by letters, digits and `_`.
 - A start template reads only the top-level fields of the payload, so a field inside an object is not there to fill it.
-- When the payload has no field that a start template names, the run does not start and the event keeps the reason `a template names {x}, which is not there to fill it`.
-- When the field a start template names is an object, a list or null, the run does not start and the event keeps the reason `{x} is not text, a number or a boolean`.
-- When a filled value is over 4096 bytes, the run does not start and the event keeps the reason `a rendered value is over 4096 bytes`.
+- When the payload has no field that a start template names, the run does not start and the event keeps the reason `line "<id>": a template names {x}, which is not there to fill it`.
+- When the field a start template names is an object, a list or null, the run does not start and the event keeps the reason `line "<id>": {x} is not text, a number or a boolean`.
+- When a filled value is over 4096 bytes, the run does not start and the event keeps the reason `line "<id>": a rendered value is over 4096 bytes`.
 - A start template has no way to write a literal `{name}`: every `{name}` in it is a placeholder, and one that the payload cannot fill refuses the start.
 - The bound of 4096 bytes is on the whole value after filling, so a template with no placeholder that is longer than 4096 bytes refuses the start too.
 - A field is put into a start template as its text with nothing escaped, so a number and a boolean are written as they read.

@@ -77,7 +77,7 @@ mod DEFINITIONS-VISITS is
   *** @stmt T1 @4070eb63 a variant is part of the body, so a put of the definition sets it and makes a new version
   crl [definitions-variant-is-put] :
     { variantPutAsked(DEFINITION, REPO) definitionLatest(DEFINITION, LATEST) SOUP } =>
-    { definitionVariant(DEFINITION, REPO) definitionLatest(DEFINITION, s LATEST) SOUP }
+    { definitionVariant(DEFINITION, REPO) definitionLatest(DEFINITION, s LATEST) definitionBack(DEFINITION, SOUP) }
     if not has(definitionVariant(DEFINITION, REPO), SOUP) .
 
   *** @stmt T2 @067f7d61 a run with a repository that has a variant runs the variant laid over the definition's settings
@@ -109,7 +109,8 @@ mod DEFINITIONS-VISITS is
     definitionLatest(DEFINITION, s LATEST) withoutVariants(DEFINITION, SOUP) .
   rl [definitions-body-without-variants-is-put] :
     { definitionPutAsked(DEFINITION, DefinitionPut.noVariants) definitionLatest(DEFINITION, LATEST) SOUP } =>
-    { definitionPutTakes(DEFINITION, DefinitionPut.noVariants, definitionLatest(DEFINITION, LATEST) SOUP) } .
+    { definitionPutTakes(DEFINITION, DefinitionPut.noVariants,
+        definitionLatest(DEFINITION, LATEST) definitionBack(DEFINITION, SOUP)) } .
   eq scenario("definitions:T4") =
     definitionPutTakes(AgentDefinition.writer, DefinitionPut.noVariants, definitionLatest(AgentDefinition.writer, 1)
       definitionVariant(AgentDefinition.writer, FloorRepo.shop)) == definitionLatest(AgentDefinition.writer, 2) and

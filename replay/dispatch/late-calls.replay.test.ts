@@ -10,7 +10,8 @@ const leftOut = {
     dispatchWorker: "the queue keeps no list of workers, a worker is only the name a claim carries",
     olderSdk: "the queue keeps nothing of a worker's SDK, the replay only makes an older one call without its name",
     slowHandler: "it is a property of the service's handler, which this replay does not run",
-    answersUnlisted: "it is a property of the service's handler, which this replay does not run",
+    visitAbort: "this replay drives the event queue alone, to which no report posts an abort; replay/dispatch/aborts and replay/dispatch/services compare it",
+    handlerThrew: "this replay drives the event queue alone, which holds no report; replay/dispatch/services compares it",
   },
 };
 

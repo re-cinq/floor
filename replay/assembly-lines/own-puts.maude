@@ -1,0 +1,27 @@
+*** A repository's own version put before and after the line has a floor-wide one: puts.replay.test.ts. It states no
+*** rule. The rules are those of ASSEMBLY-LINES-REPOSITORIES and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/starting/spec.maude
+load ../../specs/starting/spec.statements.maude
+load ../../specs/starting/spec.words.maude
+load ../../specs/assembly-lines/versions.maude
+load ../../specs/assembly-lines/repositories.maude
+
+mod ASSEMBLY-LINES-OWN-PUTS-REPLAY is
+  including ASSEMBLY-LINES-REPOSITORIES .
+  including STORY .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq start("own version") = startArrived(SubjectKey.one)
+    lineDraft(LineScope.floorWide, LineBody.first) lineDraft(ownOf(FloorRepo.widgets), LineBody.forWidgets) .
+endm

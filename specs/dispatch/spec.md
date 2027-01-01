@@ -57,7 +57,7 @@ Every worker pulls its work from the floor. This spec says which tags a visit's 
 ## A dispatch delivered again
 
 - A dispatch that is delivered again for a visit whose Agent already exists creates no second Agent and is acked, and it replaces the visit's token key and gateway token keys in the Secret with those of the newest brief.
-- When the second ask of the brief cannot reach the floor, the dispatch is failed back and the Agent just made is left running, and the retry finds it.
+- When the second ask of the brief cannot reach the floor, the dispatch is failed back and the Agent of the visit, made just now or found, is left running, and the retry finds it.
 
 ## Aborts
 

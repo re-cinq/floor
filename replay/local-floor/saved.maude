@@ -1,0 +1,35 @@
+*** A floor with no database that starts from its saved state, replayed against the state file: saved.replay.test.ts.
+*** It states no rule. The rules are those of LOCAL-FLOOR and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/local-floor/spec.maude
+
+mod LOCAL-FLOOR-SAVED-REPLAY is
+  including LOCAL-FLOOR .
+  including STORY .
+
+  *** a line and stations of its own, so that no rule of a walk fires on the saved run
+  op Line.replayed : -> Line [ctor] .
+  ops Station.agentStep Station.serviceStep Station.humanStep : -> Station [ctor] .
+  eq kindOf(Station.agentStep) = StationKind.agent .
+  eq kindOf(Station.serviceStep) = StationKind.service .
+  eq kindOf(Station.humanStep) = StationKind.human .
+
+  *** two open runs, each at a visit with no report: one of an agent station and one of a station a person or a
+  *** service works; a start has already arrived, so that start-arrives-for-subject never fires
+  op saved : Station -> Soup .
+  eq saved(S:Station) = startArrived(SubjectKey.one) localSavedState
+    run(Run.one, Line.replayed, RunState.open) visit(stationRun(Run.one, Station.agentStep, 1), VisitState.open)
+    run(Run.two, Line.replayed, RunState.open) visit(stationRun(Run.two, S:Station, 1), VisitState.open) .
+  eq start("saved beside a service") = saved(Station.serviceStep) .
+  eq start("saved beside a human") = saved(Station.humanStep) .
+endm

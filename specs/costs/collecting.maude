@@ -16,6 +16,8 @@ mod COSTS-COLLECTING is
   op costCall : Visit CostModel CallSays -> Fact [ctor] .
   *** the agent definition states a price for the model, in its prices
   op costPriceStated : CostModel -> Fact [ctor] .
+  *** the visit was open already when the definition came to state the price, so its own definition states none
+  op costPriceCameLater : Visit CostModel -> Fact [ctor] .
   *** the visit's calls of that model, priced when the visit ended
   op costPriced : Visit CostModel PriceSource -> Fact [ctor] .
   *** a cost of a run kept in a place of its own: no rule here writes one
@@ -99,12 +101,24 @@ mod COSTS-COLLECTING is
 
   *** the pricing is done as the report is written, so it is part of the step that ends the visit; the calls of a
   *** visit that a start by hand closes as cancelled are priced the same way
-  *** @stmt P4 @b6a52772 a visit is priced when it ends, and a price that changes later changes no visit already run
+  *** @stmt P4 @2483a311 a visit is priced when it ends, at the prices of the definition it opened with
   ceq { costCall(CALL, MODEL, WORD) visit(CALL, STANDING) SOUP } =
-    { costCall(CALL, MODEL, WORD) visit(CALL, STANDING) costPriced(CALL, MODEL, costSource(WORD, MODEL, SOUP)) SOUP }
+    { costCall(CALL, MODEL, WORD) visit(CALL, STANDING) costPriced(CALL, MODEL, costSourceFor(CALL, WORD, MODEL, SOUP))
+      SOUP }
     if visitOver(STANDING) /\ not costSettled(CALL, MODEL, SOUP) .
-  rl [cost-definition-states-price] : { costPriceLeft(MODEL) SOUP } => { costPriceStated(MODEL) SOUP } .
+  *** a visit that is open when the price is stated keeps the definition it opened with, which states none
+  rl [cost-definition-states-price] : { costPriceLeft(MODEL) SOUP } =>
+    { costPriceStated(MODEL) costOpenedBefore(MODEL, SOUP) SOUP } .
+  op costOpenedBefore : CostModel Soup -> Soup .
+  eq costOpenedBefore(MODEL, visit(CALL, VisitState.open) SOUP) =
+    costPriceCameLater(CALL, MODEL) costOpenedBefore(MODEL, SOUP) .
+  eq costOpenedBefore(MODEL, SOUP) = none [owise] .
+  op costSourceFor : Visit CallSays CostModel Soup -> PriceSource .
+  eq costSourceFor(CALL, CallSays.tokens, MODEL, costPriceCameLater(CALL, MODEL) SOUP) = PriceSource.none .
+  eq costSourceFor(CALL, WORD, MODEL, SOUP) = costSource(WORD, MODEL, SOUP) [owise] .
   eq holds("costs:P4", costPriced(CALL, MODEL, SOURCE) visit(CALL, VisitState.open) SOUP) = false .
+  eq holds("costs:P4",
+    costPriced(CALL, MODEL, PriceSource.definition) costPriceCameLater(CALL, MODEL) SOUP) = false .
   eq holds("costs:P4", costPriced(CALL, MODEL, SOURCE) costPriced(CALL, MODEL, OTHER) SOUP) = false .
   eq holds("costs:P4", SOUP) = true [owise] .
 
@@ -150,6 +164,7 @@ mod COSTS-COLLECTING is
   eq say(costPriceStated(MODEL)) = "The agent definition states a price for " + costModelCalled(MODEL) + "." .
   eq say(costPriced(CALL, MODEL, SOURCE)) =
     "The calls of " + costModelCalled(MODEL) + " in " + visitCalled(CALL) + " are " + costSourceSays(SOURCE) + "." .
+  eq say(costPriceCameLater(CALL, MODEL)) = "" .
   eq say(storedRunCost(RUN, COUNT)) = "A cost of the " + called(RUN) + " is stored." .
   eq say(costCallLeft(CALL, MODEL, WORD)) = "" .
   eq say(costBatchLeft(CALL)) = "" .

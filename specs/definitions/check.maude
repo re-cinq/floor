@@ -45,7 +45,8 @@ mod DEFINITIONS-CHECK is
   eq start("no definition") = idleRun(Run.one) definitionMissing(AgentDefinition.writer) .
   *** a start on a line whose agent station names no agent definition, and one whose entry station was archived
   eq start("unnamed agent") = idleRun(Run.one) agentUnnamed(Station.first) .
-  eq start("archived station") = idleRun(Run.one) stationArchived(Station.first) stationLatest(Station.first, 1) .
+  eq start("archived station") = idleRun(Run.one) stationArchived(Station.first) stationLatest(Station.first, 1)
+    definitionLatest(AgentDefinition.writer, 1) .
   *** a settled run, and the deletes and puts that change no version
   eq start("deleting") = run(Run.one, Line.sample, settled(Outcome.failed))
     visit(stationRun(Run.one, Station.first, 1), VisitState.failed)

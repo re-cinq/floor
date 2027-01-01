@@ -9,6 +9,8 @@ mod DEFINITIONS-DELETING is
   *** a station and an agent definition that were archived
   op stationArchived : Station -> Fact [ctor] .
   op definitionArchived : AgentDefinition -> Fact [ctor] .
+  *** bookkeeping: a put brought the archived station back, which asks nothing of the definition it names
+  op stationPutBack : Station -> Fact [ctor] .
   *** bookkeeping: a delete that waits to be taken, and a delete of an agent definition that was refused
   op stationDeleteAsked : Station -> Fact [ctor] .
   op definitionDeleteAsked : AgentDefinition -> Fact [ctor] .
@@ -40,7 +42,8 @@ mod DEFINITIONS-DELETING is
     { definitionArchived(DEFINITION) SOUP } if not stationNames(DEFINITION, SOUP) .
   crl [definitions-delete-is-refused] : { definitionDeleteAsked(DEFINITION) SOUP } =>
     { definitionDeleteRefused(DEFINITION) SOUP } if stationNames(DEFINITION, SOUP) .
-  ceq holds("definitions:X2", definitionArchived(DEFINITION) SOUP) = false if stationNames(DEFINITION, SOUP) .
+  ceq holds("definitions:X2", definitionArchived(DEFINITION) SOUP) = false
+    if stationNames(DEFINITION, SOUP) /\ not has(stationPutBack(Station.first), SOUP) .
   eq holds("definitions:X2", SOUP) = true [owise] .
   op definitionsDeletingSaid : -> Sayings .
   eq definitionsDeletingSaid = answers("definitions:X2", "DELETE /agent-definitions/{id}",
@@ -58,7 +61,9 @@ mod DEFINITIONS-DELETING is
       run(Run.one, Line.sample, RunState.open) stationArchived(Station.second)
       producedItem(stationRun(Run.one, Station.first, 1), ItemName.draft))) .
 
-  *** @stmt X4 @599bfaf5 putting an archived definition brings it back, with the version that was put as the latest
+  *** @stmt X4 @599bfaf5 putting an archived station or definition brings it back, as its latest version
+  eq definitionBack(DEFINITION, definitionArchived(DEFINITION) SOUP) = SOUP .
+  eq stationBack(STATION, stationArchived(STATION) SOUP) = stationPutBack(STATION) SOUP .
   rl [definitions-archived-definition-is-put] :
     { definitionRestoreAsked(DEFINITION) definitionArchived(DEFINITION) SOUP } => { SOUP } .
 
@@ -73,6 +78,7 @@ mod DEFINITIONS-DELETING is
 
   eq called(AgentDefinition.spare) = "the spare agent definition" .
   eq say(stationArchived(STATION)) = "The floor archived " + called(STATION) + "." .
+  eq say(stationPutBack(STATION)) = "A put brought " + called(STATION) + " back." .
   eq say(definitionArchived(DEFINITION)) = "The floor archived " + called(DEFINITION) + "." .
   eq say(stationDeleteAsked(STATION)) = "A delete of " + called(STATION) + " waits." .
   eq say(definitionDeleteAsked(DEFINITION)) = "A delete of " + called(DEFINITION) + " waits." .
@@ -87,5 +93,5 @@ mod DEFINITIONS-DELETING is
   eq act('definitions-delete-is-refused) = "The floor refuses the delete, since a station references the definition." .
   eq claim("definitions:X1") = "every station version a visit references is kept." .
   eq claim("definitions:X2") =
-    "no agent definition is archived while the latest version of a live station references it." .
+    "no agent definition is archived while the latest version of a station that was never put back references it." .
 endm

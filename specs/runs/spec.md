@@ -46,7 +46,7 @@ An assembly run is one execution of one assembly line. This spec says how a run 
 
 - A start by hand on a settled run reopens it: the run is open again, every visit its settling left open is closed as `cancelled`, and the named node opens at its next iteration.
 - A start by hand on a settled run is refused while another open run holds its subject in its repository.
-- A start by hand on a settled run whose named node cannot be opened records no visit.
+- A start by hand on a settled run whose named node cannot be opened is refused: it records no visit and leaves the run settled, with the visits it had.
 - A start by hand starts the count of every edge's `iteration_max` and `unattended_max` again.
 - The visit a start by hand opens records who asked for it.
 - A start by hand on an open run leaves the open visits of agent and service stations open, and the walk goes on from the named node only when every one of them has reported.

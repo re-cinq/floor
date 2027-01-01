@@ -1,0 +1,9 @@
+*** The first round of a station that continues, whose pod saves its conversation: ending.replay.test.ts.
+load ending-world.maude
+
+mod AGENT-PODS-SAVED-REPLAY is
+  including AGENT-PODS-ENDING-WORLD .
+
+  eq start("first round") = podUp conversationContinues(Station.replayed)
+    conversationOf(replayedVisit, ConversationSource.new) .
+endm

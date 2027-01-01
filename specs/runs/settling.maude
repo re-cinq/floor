@@ -47,7 +47,8 @@ mod RUNS-SETTLING is
   crl [next-node-cannot-open] : { visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP } =>
     { openRefused(RUN, Station.second, visitCloses(stationRun(RUN, Station.first, ROUND), VisitState.succeeded,
         visit(stationRun(RUN, Station.first, ROUND), VisitState.open) SOUP)) }
-    if working(RUN, SOUP) .
+    if working(RUN, SOUP) /\
+      edgeFrom(lineOf(RUN, SOUP), Station.first, VisitState.succeeded) == toNode(Station.second) .
   ceq holds("runs:E3", visit(stationRun(RUN, STATION, ROUND), VisitState.open) SOUP) = false
     if lacksNeed(RUN, STATION, SOUP) .
   eq holds("runs:E3", SOUP) = true [owise] .

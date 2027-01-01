@@ -1,0 +1,8 @@
+*** A pod whose result line said it erred: ending.replay.test.ts.
+load ending-world.maude
+
+mod AGENT-PODS-ERRED-REPLAY is
+  including AGENT-PODS-ENDING-WORLD .
+
+  eq start("erred") = podUp recordOf(replayedVisit, RecordType.llmCall) .
+endm

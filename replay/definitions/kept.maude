@@ -1,0 +1,49 @@
+*** What the visits of a walking run record when no repository picks a variant, and when a station is archived under
+*** the run: kept.replay.test.ts. It states no rule. The rules are those of DEFINITIONS-DELETING and of the parts it
+*** includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/station-contract/declaring.maude
+load ../../specs/station-contract/opening.maude
+load ../../specs/definitions/versions.maude
+load ../../specs/definitions/writing.maude
+load ../../specs/definitions/visits.maude
+load ../../specs/definitions/deleting.maude
+
+mod DEFINITIONS-KEPT-REPLAY is
+  including DEFINITIONS-DELETING .
+  including DEFINITIONS-WRITING .
+  including STORY .
+
+  vars SOUP : Soup .
+  vars CALL : Visit .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+  *** no deadline passes here, so that contract-deadline-passes never fires; station-contract replays it
+  eq has(deadlinePassed(CALL), SOUP) = true .
+
+  *** a run whose first visit is open, on the version of its station and of its agent definition, beside stations
+  *** that have two versions already, so that none is published
+  op firstOpen : -> Soup .
+  eq firstOpen = visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    visitResolved(stationRun(Run.one, Station.first, 1), 1) visitDefinition(stationRun(Run.one, Station.first, 1), 1)
+    run(Run.one, Line.sample, RunState.open) runAbout(Run.one, SubjectKey.one) settledReportLeft(Run.one)
+    stationLatest(Station.first, 2) stationLatest(Station.second, 2) definitionLatest(AgentDefinition.writer, 1) .
+
+  eq start("no repository") = firstOpen visitSettings(stationRun(Run.one, Station.first, 1), DefinitionSettings.own)
+    definitionVariant(AgentDefinition.writer, FloorRepo.shop) .
+  eq start("archived entry") = firstOpen visitSettings(stationRun(Run.one, Station.first, 1), DefinitionSettings.own)
+    stationArchived(Station.first) .
+  eq start("archived pinned") = firstOpen visitSettings(stationRun(Run.one, Station.first, 1), DefinitionSettings.own)
+    stationArchived(Station.second) .
+endm

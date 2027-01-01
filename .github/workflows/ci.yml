@@ -142,7 +142,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/3", "2/3", "3/3"]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/install
@@ -154,7 +154,34 @@ jobs:
       - name: Replay the models against the code
         env:
           SPEC_PROOF_REQUIRED: "1"
-        run: npm run specs:replay -- --shard=${{ matrix.shard }}
+          SPEC_PROOF_REPLAYED_TO: ${{ runner.temp }}/replayed
+        run: |
+          mkdir "${SPEC_PROOF_REPLAYED_TO}"
+          npm run specs:replay -- --shard=${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replayed-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/replayed
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only all shards together say which rules and facts of the models nothing holds against the code.
+  replayed:
+    name: nothing left unreplayed
+    needs: replays
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/install
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: replayed-*
+          path: ${{ runner.temp }}/replayed
+          merge-multiple: true
+      - name: Every rule and fact is replayed or left out with a reason
+        run: npm run specs:replayed -- "${{ runner.temp }}/replayed"
 
   # The release scripts decide what npm receives and a published version cannot be taken back, so their tests run on every change. They need no install: node:test and a fake npm.
   scripts:
