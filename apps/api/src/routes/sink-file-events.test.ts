@@ -27,17 +27,36 @@ interface Brief {
   token: string;
 }
 
+const PRODUCED_FINDINGS = { review_findings: expect.stringMatching(/^sha256-[0-9a-f]{64}$/) };
+
 describe("the file events of one visit", () => {
   it.each([
-    { position: "200th", others: 199, holds: "review_findings", produced: { review_findings: expect.stringMatching(/^sha256-[0-9a-f]{64}$/) } },
+    { position: "200th", others: 199, holds: "review_findings", produced: PRODUCED_FINDINGS },
     { position: "201st", others: 200, holds: "nothing", produced: {} },
   ])("produces $holds when the file event of review_findings is the $position", async ({ others, produced }) => {
     const brief = await findingsDispatched();
-    await deps().records.append(brief.visitId, [...Array(others).keys()].map((index) => ({ kind: "produced", occurredAt: new Date("2026-01-01T00:00:00Z"), body: { name: `other_${index}`, ref: "sha256-other" } })));
+    await noteOtherFiles(brief, others);
 
     expect(await reportAfterFindings(brief)).toEqual({ outcome: "success", produced });
   });
+
+  it.each([
+    { ignored: "an event of a file that was not uploaded", event: { reason: "missing" } },
+    { ignored: "an event naming a blob nobody stored", event: { uploaded: true, sha256: "b".repeat(64) } },
+  ])("produces review_findings when 199 counted files and $ignored come before it", async ({ event }) => {
+    const brief = await findingsDispatched();
+    await noteOtherFiles(brief, 199);
+    await post(brief, { kind: "file", event: "produced.other", ...event });
+
+    expect(await reportAfterFindings(brief)).toEqual({ outcome: "success", produced: PRODUCED_FINDINGS });
+  });
 });
+
+function noteOtherFiles(brief: Brief, count: number) {
+  const records = [...Array(count).keys()].map((index) => ({ kind: "produced" as const, occurredAt: new Date("2026-01-01T00:00:00Z"), body: { name: `other_${index}`, ref: "sha256-other" } }));
+
+  return deps().records.append(brief.visitId, records);
+}
 
 async function reportAfterFindings(brief: Brief) {
   const { result } = await injectJson<{ hash: string }>(server(), { method: "POST", url: "/blobs", headers: { authorization: `Bearer ${brief.token}` }, payload: Buffer.from("# findings") });
