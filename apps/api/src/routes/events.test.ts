@@ -405,12 +405,3 @@ describe("POST /events with station_run.reported", () => {
     expect(refusal).toEqual({ ...problem(500, "Internal Server Error", "An internal server error occurred"), queued: [] });
   });
 });
-
-describe("POST /events/{id}/ack with a cluster token", () => {
-  it("answers 204 for an id the floor does not have", async () => {
-    const created = await injectJson<{ token: string }>(server(), { method: "POST", url: "/clusters", headers: authHeaders(), payload: { id: "east", tags: ["kind:agent"] } });
-    const response = await injectJson(server(), { method: "POST", url: "/events/900000000000099/ack", headers: { authorization: `Bearer ${created.result.token}` } });
-
-    expect(response.statusCode).toBe(204);
-  });
-});

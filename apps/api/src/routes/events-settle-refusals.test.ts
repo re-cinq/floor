@@ -120,3 +120,11 @@ describe("an unnamed service-token ack or fail on an event it may settle", () =>
     });
   });
 });
+
+describe("POST /events/{id}/ack with a cluster token", () => {
+  it("answers 204 for an id the floor does not have", async () => {
+    const response = await injectJson(server(), { method: "POST", url: "/events/900000000000099/ack", headers: await clusterHeaders("east") });
+
+    expect(response.statusCode).toBe(HTTP_NO_CONTENT);
+  });
+});
