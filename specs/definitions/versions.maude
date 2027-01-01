@@ -49,12 +49,17 @@ mod DEFINITIONS-VERSIONS is
   eq definitionPutTakes(DEFINITION, DefinitionPut.newContent, definitionLatest(DEFINITION, LATEST) SOUP) =
     definitionLatest(DEFINITION, s LATEST) SOUP .
   eq definitionPutTakes(DEFINITION, PUT, SOUP) = SOUP [owise] .
+  *** a put brings back what was archived, which the part on deleting says
+  op definitionBack : AgentDefinition Soup -> Soup .
+  eq definitionBack(DEFINITION, SOUP) = SOUP [owise] .
   rl [definitions-new-content-is-put] :
     { definitionPutAsked(DEFINITION, DefinitionPut.newContent) definitionLatest(DEFINITION, LATEST) SOUP } =>
-    { definitionPutTakes(DEFINITION, DefinitionPut.newContent, definitionLatest(DEFINITION, LATEST) SOUP) } .
+    { definitionPutTakes(DEFINITION, DefinitionPut.newContent,
+        definitionLatest(DEFINITION, LATEST) definitionBack(DEFINITION, SOUP)) } .
   rl [definitions-same-content-is-put] :
     { definitionPutAsked(DEFINITION, DefinitionPut.sameContent) definitionLatest(DEFINITION, LATEST) SOUP } =>
-    { definitionPutTakes(DEFINITION, DefinitionPut.sameContent, definitionLatest(DEFINITION, LATEST) SOUP) } .
+    { definitionPutTakes(DEFINITION, DefinitionPut.sameContent,
+        definitionLatest(DEFINITION, LATEST) definitionBack(DEFINITION, SOUP)) } .
   eq scenario("definitions:V2") =
     definitionPutTakes(AgentDefinition.writer, DefinitionPut.sameContent,
       definitionPutTakes(AgentDefinition.writer, DefinitionPut.sameContent,
@@ -69,7 +74,8 @@ mod DEFINITIONS-VERSIONS is
     definitionLatest(DEFINITION, s LATEST) definitionKeeps(DEFINITION, s s LATEST) SOUP .
   rl [definitions-earlier-content-is-put] :
     { definitionPutAsked(DEFINITION, DefinitionPut.earlierContent) definitionLatest(DEFINITION, s s LATEST) SOUP } =>
-    { definitionPutTakes(DEFINITION, DefinitionPut.earlierContent, definitionLatest(DEFINITION, s s LATEST) SOUP) } .
+    { definitionPutTakes(DEFINITION, DefinitionPut.earlierContent,
+        definitionLatest(DEFINITION, s s LATEST) definitionBack(DEFINITION, SOUP)) } .
   eq scenario("definitions:V5") =
     definitionHolds(AgentDefinition.writer, 2, definitionPutTakes(AgentDefinition.writer, DefinitionPut.earlierContent,
       definitionLatest(AgentDefinition.writer, 2))) and
@@ -85,7 +91,7 @@ mod DEFINITIONS-VERSIONS is
   rl [definitions-content-under-description-key-is-put] :
     { definitionPutAsked(DEFINITION, DefinitionPut.underDescriptionKey) definitionLatest(DEFINITION, LATEST) SOUP } =>
     { definitionPutTakes(DEFINITION, DefinitionPut.underDescriptionKey,
-        definitionLatest(DEFINITION, LATEST) SOUP) } .
+        definitionLatest(DEFINITION, LATEST) definitionBack(DEFINITION, SOUP)) } .
 
   *** @stmt V3 @6368ad54 a new version of an agent definition makes no new version of a station that names it
   eq scenario("definitions:V3") =

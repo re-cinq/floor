@@ -1,0 +1,9 @@
+*** One start of the services replay, which services.replay.test.ts runs; a file holds one module with starts.
+load services-world.maude
+
+*** a handler that returns an outcome its station does not list
+mod DISPATCH-SERVICE-REFUSED-REPLAY is
+  including DISPATCH-SERVICE-WORLD .
+
+  eq start("unlisted") = queuedVisit answersUnlisted(Station.replayed) .
+endm

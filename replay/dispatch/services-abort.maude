@@ -1,0 +1,11 @@
+*** One start of the services replay, which services.replay.test.ts runs; a file holds one module with starts.
+load services-world.maude
+
+*** a person has cancelled the run after the service claimed and acked the dispatch, and the abort waits
+mod DISPATCH-SERVICE-ABORT-REPLAY is
+  including DISPATCH-SERVICE-WORLD .
+
+  eq start("cancelled") = startArrived(SubjectKey.one) run(Run.one, Line.replayed, settled(Outcome.cancelled))
+    visit(replayedVisit, VisitState.open) visitDispatch(replayedVisit, DispatchStanding.acked)
+    routingClaimedOpen(replayedVisit) visitAbort(replayedVisit) dispatchWorker(DispatchWorker.service) .
+endm

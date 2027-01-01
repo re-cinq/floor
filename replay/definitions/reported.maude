@@ -1,0 +1,46 @@
+*** Every body a cluster reports as an agent definition, one a start: bodies.replay.test.ts. It states no rule. The
+*** rules are those of DEFINITIONS-WRITING and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/station-contract/declaring.maude
+load ../../specs/station-contract/opening.maude
+load ../../specs/definitions/versions.maude
+load ../../specs/definitions/writing.maude
+
+mod DEFINITIONS-REPORTED-REPLAY is
+  including DEFINITIONS-WRITING .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** one body a start, as above
+  eq start("full") = definitionReported(DefinitionBody.full) .
+  eq start("noPrompt") = definitionReported(DefinitionBody.noPrompt) .
+  eq start("noImage") = definitionReported(DefinitionBody.noImage) .
+  eq start("noTimeout") = definitionReported(DefinitionBody.noTimeout) .
+  eq start("stdioNoCommand") = definitionReported(DefinitionBody.stdioNoCommand) .
+  eq start("serverNoUrl") = definitionReported(DefinitionBody.serverNoUrl) .
+  eq start("twoAuthorizations") = definitionReported(DefinitionBody.twoAuthorizations) .
+  eq start("stdioVisitToken") = definitionReported(DefinitionBody.stdioVisitToken) .
+  eq start("secretExtraField") = definitionReported(DefinitionBody.secretExtraField) .
+  eq start("secretNameTwice") = definitionReported(DefinitionBody.secretNameTwice) .
+  eq start("secretBadName") = definitionReported(DefinitionBody.secretBadName) .
+  eq start("badQuantity") = definitionReported(DefinitionBody.badQuantity) .
+  eq start("unknownConfigKey") = definitionReported(DefinitionBody.unknownConfigKey) .
+  eq start("unknownKey") = definitionReported(DefinitionBody.unknownKey) .
+  eq start("unknownResourceKey") = definitionReported(DefinitionBody.unknownResourceKey) .
+  eq start("zeroTimeout") = definitionReported(DefinitionBody.zeroTimeout) .
+  eq start("negativePrice") = definitionReported(DefinitionBody.negativePrice) .
+endm

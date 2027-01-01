@@ -53,7 +53,7 @@ mod DEFINITIONS-WRITING is
 
   *** @stmt S2 @99ce031c a description is kept and not acted on, and new words are stored on the version already there
   rl [definitions-description-is-reworded] : { descriptionPutAsked(STATION) stationLatest(STATION, LATEST) SOUP } =>
-    { descriptionStored(STATION, LATEST) stationLatest(STATION, LATEST) SOUP } .
+    { descriptionStored(STATION, LATEST) stationLatest(STATION, LATEST) stationBack(STATION, SOUP) } .
   eq holds("definitions:S2", descriptionStored(STATION, VERSION) SOUP) = stationHolds(STATION, VERSION, SOUP) .
   eq holds("definitions:S2", SOUP) = true [owise] .
 

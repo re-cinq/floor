@@ -1,0 +1,8 @@
+*** No Agent of the visit exists yet: redelivery.replay.test.ts.
+load redelivery-world.maude
+
+mod DISPATCH-REDELIVERY-REPLAY is
+  including DISPATCH-REDELIVERY-WORLD .
+
+  eq start("queued") = queuedVisit .
+endm

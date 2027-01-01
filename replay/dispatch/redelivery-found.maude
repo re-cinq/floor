@@ -1,0 +1,8 @@
+*** The dispatch comes again to a cluster that holds the Agent of the visit: redelivery.replay.test.ts.
+load redelivery-world.maude
+
+mod DISPATCH-REDELIVERY-FOUND-REPLAY is
+  including DISPATCH-REDELIVERY-WORLD .
+
+  eq start("agent there") = queuedVisit agentResource(replayedVisit) .
+endm

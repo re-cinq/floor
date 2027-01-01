@@ -1,0 +1,34 @@
+*** The calls of one agent visit of a cancelled run, priced when a late report ends it: prices.replay.test.ts. It
+*** states no rule. The rules are those of COSTS-COLLECTING and of the parts it includes. A price stated while the visit
+*** is open is in open-price.maude.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/costs/collecting.maude
+
+mod COSTS-PRICES-REPLAY is
+  including COSTS-COLLECTING .
+  including STORY .
+
+  vars SOUP : Soup .
+
+  *** no start arrives on a subject, so that start-arrives-for-subject never fires
+  eq has(startArrived(SubjectKey.one), SOUP) = true .
+
+  *** the definition states a price for the model given and none for the one called on the side
+  eq start("tokens") = begun costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.given, CallSays.tokens) .
+  eq start("said") = begun costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.given, CallSays.price) .
+  op begun : -> Soup .
+  eq begun = run(Run.one, Line.sample, settled(Outcome.cancelled))
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    settledReportLeft(Run.one) costPriceStated(CostModel.given)
+    costCallLeft(stationRun(Run.one, Station.first, 1), CostModel.side, CallSays.tokens) .
+endm

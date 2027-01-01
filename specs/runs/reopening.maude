@@ -37,7 +37,7 @@ mod RUNS-REOPENING is
     { handOpens(RUN, Station.second, run(RUN, LINE, RunState.open) runAbout(RUN, KEY) cancelOpen(RUN, SOUP)) }
     if not openOnIn(KEY, repoOfRun(RUN, SOUP), SOUP) /\ not lacksNeed(RUN, Station.second, SOUP) .
 
-  *** @stmt H3 @8535df00 a start by hand whose node cannot be opened records no visit
+  *** @stmt H3 @d202985b a start by hand whose node cannot be opened is refused, and the run stays settled
   *** @stmt H5 @80ff74cc the visit a start by hand opens records who asked for it
   op handOpens : Run Station Soup -> Soup .
   eq handOpens(RUN, STATION, SOUP) =

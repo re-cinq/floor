@@ -1,0 +1,31 @@
+*** A visit token at the start route, on a walk whose second station is a service's: starts.replay.test.ts. It states no
+*** rule. The rules are those of SECURITY-VISIT-TOKENS-RULES and of the parts it includes.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/security/callers.maude
+load ../../specs/security/visit-tokens.maude
+load ../../specs/security/visit-tokens.rules.maude
+
+mod SECURITY-STARTS-REPLAY is
+  including SECURITY-VISIT-TOKENS-RULES .
+  including STORY .
+
+  vars SOUP : Soup .
+  vars VISIT : Visit .
+
+  *** no model fallback runs here, so that security-fallback-moves-deadline never fires; tokens.maude replays it
+  eq has(fallbackRan(VISIT), SOUP) = true .
+
+  eq start("walking") = run(Run.one, Line.sample, RunState.open)
+    visit(stationRun(Run.one, Station.first, 1), VisitState.open)
+    settledReportLeft(Run.one) .
+endm

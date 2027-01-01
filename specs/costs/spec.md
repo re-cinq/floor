@@ -14,7 +14,7 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 - An agent that says what a model call cost is believed.
 - An agent that ends with tokens and no price is priced from the `prices` of its agent definition, because the floor holds no price of its own.
 - Each model an agent calls is priced at its own rate, from its own entry in `prices`.
-- A visit is priced when it ends, at what its agent definition stated then, and a price that changes later changes no visit already run.
+- A visit is priced when it ends, at the prices of the agent definition it opened with, and a price that changes later changes no visit already opened.
 - A model with no price is named as `unpriced` on the visit and in every sum of `GET /costs` it is part of, and its part is left out of the cost.
 - An agent that counts tokens and names no model is counted for the model its agent definition names.
 - A result that arrives after a `fallback` record and names no model is priced as the fallback model's.
@@ -57,5 +57,5 @@ The floor collects the cost of every visit itself and keeps one numbered journal
 - The journal gets an entry when a record is appended to a visit of the run, except a `session` record, which is left out.
 - The journal gets an entry when the run settles and when a start by hand reopens it.
 - A run that starts is announced and gets no journal entry.
-- A run from before the journal has none, and it stays readable by `GET /station-runs` and `GET /station-runs/{id}/records`.
+- A run that settled before the floor kept a journal has none, a run that was open then has the entries made since, and both stay readable by `GET /station-runs` and `GET /station-runs/{id}/records`.
 - A record of a visit that nobody opened is kept and gets no journal entry.

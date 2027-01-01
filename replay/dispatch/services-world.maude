@@ -1,0 +1,42 @@
+*** A service at work on one visit, refused by the floor, told to stop and given an abort, replayed against the station
+*** SDK: services.replay.test.ts. This file holds the world, and each start has a file of its own. It states no rule.
+*** The rules are those of DISPATCH-SERVICES, DISPATCH-ABORTS and of the parts they include.
+load spec-proof.maude
+load ../../specs/vocabulary/all.maude
+load ../../specs/runs/promises.maude
+load ../../specs/runs/walking.maude
+load ../../specs/runs/walking.statements.maude
+load ../../specs/runs/walking.words.maude
+load ../../specs/runs/visits.maude
+load ../../specs/runs/settling.maude
+load ../../specs/runs/starting.maude
+load ../../specs/runs/reopening.maude
+load ../../specs/runs/spec.maude
+load ../../specs/routing/events.maude
+load ../../specs/dispatch/queue.maude
+load ../../specs/dispatch/claiming.maude
+load ../../specs/dispatch/workers.maude
+load ../../specs/dispatch/services.maude
+load ../../specs/dispatch/aborts.maude
+
+mod DISPATCH-SERVICE-WORLD is
+  including DISPATCH-SERVICES .
+  including DISPATCH-ABORTS .
+  including STORY .
+
+  *** a service station of its own, which no rule of a run names, so that no run walks on
+  op Station.replayed : -> Station [ctor] .
+  eq kindOf(Station.replayed) = StationKind.service .
+  op Line.replayed : -> Line [ctor] .
+  op replayedVisit : -> Visit .
+  eq replayedVisit = stationRun(Run.one, Station.replayed, 1) .
+
+  *** two attempts are left: the replay has failed the dispatch the other six times before it starts
+  eq launchAttemptLimit = 2 .
+
+  *** a start has already arrived, so that start-arrives-for-subject never fires
+  op queuedVisit : -> Soup .
+  eq queuedVisit = startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open)
+    visit(replayedVisit, VisitState.open) visitDispatch(replayedVisit, DispatchStanding.queued)
+    routingClaimedOpen(replayedVisit) dispatchWorker(DispatchWorker.service) .
+endm

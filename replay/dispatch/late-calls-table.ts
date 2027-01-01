@@ -43,6 +43,7 @@ function settleSteps(replay: () => LateCallsReplay) {
 
   return {
     "dispatch-service-runs-handler": ack,
+    "dispatch-service-handler-throws": ack,
     "dispatch-former-holder-acks": ack,
     "dispatch-launch-fails-back": failBack,
     "dispatch-service-loses-floor": failBack,
