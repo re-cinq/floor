@@ -20,6 +20,8 @@ mod LIVE-CLOSING-WORDS is
   eq act('live-silent-viewer-is-dropped) = "A viewer did not answer the ping before, and the floor cuts it." .
   eq act('live-sweeper-reports-visit-left-open) = "The sweeper fails the visit that the cancel left open." .
   eq act('live-closed-viewer-connects-again) = "A viewer that was closed at the settling connects again." .
+  eq act('live-closed-viewer-connects-again-to-a-full-run) =
+    "A viewer that was closed at the settling connects again to a run that has all its viewers." .
   eq act('live-feed-cannot-listen) = "The database refuses the connection the floor listens on, for a moment." .
   eq claim("live:C1") = "a viewer closed with 1000 watched a run whose journal held its settling by then." .
   eq claim("live:C3") = "the reopening of a run follows a settling of it." .

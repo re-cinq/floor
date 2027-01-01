@@ -155,7 +155,7 @@ mod DISPATCH-CLAIMING is
   crl [dispatch-acked-for-ended-visit] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
     { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.acked) SOUP) }
-    if not briefAnswered(VISIT, SOUP) /\ not briefWithheld(VISIT, SOUP) .
+    if not visitLive(VISIT, SOUP) .
 
   *** @stmt C8 @f2f65ec2 a cluster agent in Kubernetes told to stop finishes what it holds and claims nothing more
   crl [dispatch-cluster-agent-stops] : { dispatchWorker(WORKER) SOUP } => { stoppedWorker(WORKER) SOUP }

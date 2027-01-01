@@ -65,6 +65,9 @@ mod LIVE-FOLLOWING is
   crl [live-viewer-comes-back] : { liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP } =>
     { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) liveAgain(VIEWER, SOUP) }
     if liveLost(STANDING) /\ liveCounted(liveVia(VIEWER), RUN, SOUP) < liveViewerLimit .
+  crl [live-viewer-comes-back-to-a-full-run] : { liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP } =>
+    { liveTurnedAway(VIEWER, RUN, SOUP) liveAgain(VIEWER, SOUP) }
+    if liveLost(STANDING) /\ liveCounted(liveVia(VIEWER), RUN, SOUP) >= liveViewerLimit .
   eq holds("live:F3", liveGot(VIEWER, NUMBER) liveGot(VIEWER, NUMBER) SOUP) = false .
   ceq holds("live:F3", liveGot(VIEWER, NUMBER) liveGot(VIEWER, LATER) SOUP) = false
     if s NUMBER < LATER /\ not has(liveGot(VIEWER, s NUMBER), SOUP) .

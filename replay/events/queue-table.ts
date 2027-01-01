@@ -1,4 +1,4 @@
-// From each rule of queue.maude to the step of the replay that does it. Every replay starts on a queue of its own. events-lease-is-lost has no step: the queue holds no lease.
+// From each rule of queue.maude to the step of the replay that does it. Every replay starts on a queue of its own.
 import type { QueueBackend } from "../event-queues.js";
 import { QueueReplay, type Standing } from "./queue-replay.js";
 

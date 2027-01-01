@@ -32,22 +32,24 @@ mod DISPATCH-LOCAL-REPLAY is
   op replayedVisit : -> Visit .
   eq replayedVisit = stationRun(Run.one, Station.replayed, 1) .
 
+  *** two attempts are left: the replay has failed the dispatch the other six times before it starts
+  eq launchAttemptLimit = 2 .
+
   *** a start has already arrived, so that start-arrives-for-subject never fires
   eq start("local") = startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open)
     visit(replayedVisit, VisitState.open) visitDispatch(replayedVisit, DispatchStanding.queued)
-    dispatchWorker(DispatchWorker.localAgents) .
+    routingClaimedOpen(replayedVisit) dispatchWorker(DispatchWorker.localAgents) .
 
-  *** a person has cancelled the run and the abort waits: these are starts of their own, because a cancel inside a walk
-  *** drops a dispatch that was failed back, which the model leaves on the queue
+  *** a person has cancelled the run and the abort waits
   op cancelledRun : -> Soup .
   eq cancelledRun = startArrived(SubjectKey.one) run(Run.one, Line.replayed, settled(Outcome.cancelled))
     visit(replayedVisit, VisitState.open) visitAbort(replayedVisit) dispatchWorker(DispatchWorker.localAgents) .
-  eq start("cancelled while claimed") = cancelledRun visitDispatch(replayedVisit, DispatchStanding.claimed)
+  eq start("cancelled while claimed") = cancelledRun routingClaimedOpen(replayedVisit) visitDispatch(replayedVisit, DispatchStanding.claimed)
     dispatchClaim(replayedVisit, DispatchWorker.localAgents) .
-  eq start("cancelled with its command running") = cancelledRun
+  eq start("cancelled with its command running") = cancelledRun routingClaimedOpen(replayedVisit)
     visitDispatch(replayedVisit, DispatchStanding.acked) localCommand(replayedVisit, 1) .
-  eq start("cancelled after its dispatch was delivered again") = cancelledRun
+  eq start("cancelled after its dispatch was delivered again") = cancelledRun routingClaimedOpen(replayedVisit)
     visitDispatch(replayedVisit, DispatchStanding.acked) failedLaunches(replayedVisit, 1) localCommand(replayedVisit, 1) .
-  eq start("cancelled before its dispatch was delivered again") = cancelledRun
+  eq start("cancelled before its dispatch was delivered again") = cancelledRun routingClaimedOpen(replayedVisit)
     visitDispatch(replayedVisit, DispatchStanding.dropped) failedLaunches(replayedVisit, 1) localCommand(replayedVisit, 1) .
 endm

@@ -75,7 +75,7 @@ mod FAN-OUT-BRANCHES-STATEMENTS is
 
   eq scenario("fan-out:B6") = fanoutBranchStarts(branchRun(Run.one, Station.fanBody, 1, 3),
       run(Run.one, Line.fanned, RunState.open) fanoutList(Run.one, listOf(2, 0))) ==
-    run(Run.one, Line.fanned, settled(Outcome.error)) fanoutList(Run.one, listOf(2, 0)) .
+    runRefused(Run.one) run(Run.one, Line.fanned, settled(Outcome.error)) fanoutList(Run.one, listOf(2, 0)) .
 
   ceq holds("fan-out:B7", openedByHand(stationRun(RUN, STATION, ROUND)) SOUP) = false
     if fanoutBodyOn(lineOf(RUN, SOUP), STATION) /\ not bagHas(RUN, ItemName.item, SOUP) .

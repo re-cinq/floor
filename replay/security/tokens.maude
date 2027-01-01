@@ -26,7 +26,7 @@ mod SECURITY-TOKENS-REPLAY is
   *** an open visit of the agent station whose server asks for a gateway token, on a floor with a signing key
   *** and a start has already arrived, so that start-arrives-for-subject never fires
   eq start("fallback") = startArrived(SubjectKey.one) run(Run.one, Line.sample, RunState.open)
-    visit(replayedVisit, VisitState.open) signingKey .
+    visit(replayedVisit, VisitState.open) signingKey settledReportLeft(Run.one) .
 
   *** a reported visit whose deadline had moved past its expired token. No rule fires from it. It is here so that
   *** deadlineBeyondToken is a fact of the model: the rules reach it only where an equation of them is wrong, and a

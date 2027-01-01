@@ -5,6 +5,7 @@ import { RUN, REPO, callOf, stateOf } from "../ending/world.js";
 import { emptyFloor, postLine, type FloorBackend, type ReplayedFloor } from "./floor.js";
 import { LINES, STATIONS } from "./shapes.js";
 import type { Visit } from "../../packages/store/src/types.js";
+import { refusedFacts } from "../dispatch/stop-facts.js";
 
 const AGENT = { settings: { prompt: "Draft it.", image: "img:1", timeoutMinutes: 20 } };
 
@@ -67,6 +68,7 @@ export class WalksReplay {
 
     return {
       lineStartLeft: this.waiting,
+      ...(run ? refusedFacts(RUN, run) : { runRefused: [] }),
       run: run ? [[RUN, run.lineId, stateOf(run)]] : [],
       visit: visits.map((visit) => [callOf(visit), standingOf(visit)]),
       producedItem: visits.filter(producedDraft).map((visit) => [callOf(visit), "draft"]),

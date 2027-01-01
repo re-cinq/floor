@@ -35,9 +35,15 @@ mod SWEEP-REAP-REPLAY is
   *** one replica, which holds the lease. The person may cancel the run or report, and a report may still arrive on
   *** the open visit of a cancelled run. A start has already arrived, so that start-arrives-for-subject never fires
   eq start("waiting") = now(0) startArrived(SubjectKey.one) sweepReplica(SweepReplica.leader, true)
-    run(Run.one, Line.reviewed, RunState.open) settledReportLeft(Run.one)
+    run(Run.one, Line.reviewed, RunState.open) runEvent(Run.one, RunEvent.started) settledReportLeft(Run.one)
     visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open)
     sweepUploadFor(BlobHash.plan, stationRun(Run.one, Station.reviewer, 1))
     blobStored(BlobHash.plan) blobHolds(BlobHash.plan, BlobBytes.plan) blobTyped(BlobHash.plan, BlobType.pdf)
     blobStored(BlobHash.stray) blobHolds(BlobHash.stray, BlobBytes.stray) blobTyped(BlobHash.stray, BlobType.pdf) .
+  *** a page that has uploaded nothing yet: the person may report first and the upload arrive late, which no report
+  *** names, so the reap takes it a day later
+  eq start("late") = now(0) startArrived(SubjectKey.one) sweepReplica(SweepReplica.leader, true)
+    run(Run.one, Line.reviewed, RunState.open) runEvent(Run.one, RunEvent.started) settledReportLeft(Run.one)
+    visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open)
+    sweepUploadLeft(BlobBytes.plan, stationRun(Run.one, Station.reviewer, 1)) .
 endm

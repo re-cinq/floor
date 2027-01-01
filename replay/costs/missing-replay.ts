@@ -3,6 +3,7 @@ import { SUBJECT_ARGS, endingLines } from "../ending/lines.js";
 import { PERSON, REPO, callOf, openVisitAt, putLines, reportOnOpenRun, runLoop, stateOf, walkFacts } from "../ending/world.js";
 import { costFacts, modelNamed, type CostHarness } from "./missing-facts.js";
 import type { Run } from "../../packages/store/src/types.js";
+import { refusedFacts } from "../dispatch/stop-facts.js";
 
 export type ModelVisit = { stationRun: [string, string, number] };
 export type Call = [ModelVisit, string, string];
@@ -70,13 +71,13 @@ export class MissingReplay {
     await runLoop(this.harness);
   }
 
-  async reportOnCancelled({ stationRun: [, node] }: ModelVisit): Promise<void> {
+  async reportOnCancelled({ stationRun: [, node] }: ModelVisit, outcome: "success" | "failed"): Promise<void> {
     const run = await this.harness.runs().get(this.runId);
     const visit = await openVisitAt(this.harness, this.runId, node);
 
     if (!run!.finishedAt || !visit) return;
-    const produced: Record<string, string> = node === "first" ? { draft: "text" } : {};
-    const reported = await this.harness.runs().report(visit.id, { outcome: "success", produced });
+    const produced: Record<string, string> = node === "first" && outcome === "success" ? { draft: "text" } : {};
+    const reported = await this.harness.runs().report(visit.id, { outcome, produced });
 
     await runLoop(this.harness);
     this.reportedOnSettled.push([callOf(reported) as ModelVisit, settledAs(run!)]);
@@ -116,6 +117,7 @@ export class MissingReplay {
     return {
       ...(await walkFacts(this.harness, this.runId)),
       ...(await costFacts(this.harness, this.runId)),
+      ...refusedFacts("one", (await this.harness.runs().get(this.runId))!),
       ...this.left,
       runAbout: ABOUT,
       startItem: STARTED_WITH,

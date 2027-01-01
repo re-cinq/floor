@@ -20,6 +20,10 @@ const STATIONS: Record<string, StationBody> = {
 
 const AGENT = { settings: { prompt: "Draft it.", image: "img:1", timeoutMinutes: 20 } };
 
+export const LEFT_OUT = {
+  facts: { unattendedVisits: "no store keeps this count of a walk, which derives it from the visits each time it is asked; ../fan-out/fan-out.replay.test.ts replays runs near the ceiling of 200 that it feeds" },
+};
+
 export async function putLines(harness: Harness, lines: Record<string, LineBody>): Promise<void> {
   const definitions = harness.definitions();
 

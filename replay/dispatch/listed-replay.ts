@@ -1,10 +1,12 @@
 // One replay of an agent's result: its pod posts the result and its exit to the sink route, and the floor's loop walks the report.
 import type { StationBody } from "@floor/store";
+import type { FloorEvent } from "../../packages/store/src/events.js";
 import { visitHeaders, type FloorBackend } from "../blobs/floor.js";
 import { WalkedRun, type ModelVisit } from "../walked-run.js";
-import { isSilent } from "./listed-facts.js";
+import { approvedAfterChanges, isSilent } from "./listed-facts.js";
+import { runEventsOf } from "./run-events.js";
+import { stopFacts } from "./stop-facts.js";
 
-const HTTP_REFUSED_FROM = 300;
 const DISPATCH = "station_run.dispatch";
 const AGENT_EXITED = { kind: "lifecycle", phase: "agent", status: "succeeded", exitCode: 0 };
 
@@ -15,9 +17,6 @@ export interface Given {
 }
 
 export class ListedReplay {
-  private silent = false;
-  private approvedLast = false;
-
   private constructor(
     private readonly walked: WalkedRun,
     private readonly given: Given,
@@ -35,13 +34,8 @@ export class ListedReplay {
 
   async agentEnds(text: string): Promise<void> {
     await this.post({ type: "result", result: text, total_cost_usd: 1.5, num_turns: 3 });
-    if (await this.post(AGENT_EXITED)) this.silent = isSilent(text);
+    await this.post(AGENT_EXITED);
     await this.walked.walk();
-  }
-
-  async approvesLast(text: string): Promise<void> {
-    await this.agentEnds(text);
-    this.approvedLast = true;
   }
 
   cancelRun(): Promise<void> {
@@ -50,24 +44,67 @@ export class ListedReplay {
 
   async read() {
     const { visit, listed, required } = this.given;
-    const dispatches = await this.walked.eventsNamed(DISPATCH);
+    const [dispatches, posted, result] = await Promise.all([this.walked.eventsNamed(DISPATCH), this.posted(), this.agentResult()]);
+
+    const walked = await this.walked.facts(visit);
 
     return {
-      ...(await this.walked.facts(visit)),
+      ...walked,
+      ...lateFacts(visit, walked),
+      ...listedStopFacts(walked.run),
       visitDispatch: dispatches.map((event) => [visit, event.ackedAt === null ? "queued" : "acked"]),
-      agentSilent: this.silent ? [visit] : [],
-      approvedLast: this.approvedLast ? [visit] : [],
+      ...eventFacts(visit, posted),
+      ...resultFacts(visit, result),
       listsChangesRequested: listed ? ["replayed"] : [],
       resultRequired: required ? ["replayed"] : [],
     };
   }
 
-  private async post(body: object): Promise<boolean> {
-    const { visitId, floor } = this.walked;
-    const { statusCode } = await floor.server.inject({ method: "POST", url: `/station-runs/${visitId}/sink`, headers: visitHeaders(visitId), payload: body });
+  private async posted() {
+    const { runs, events } = this.walked.floor.deps;
+    const visit = await runs.visit(this.walked.visitId);
 
-    return statusCode < HTTP_REFUSED_FROM;
+    return events.listByRun(visit!.runId);
   }
+
+  /** The text of the agent's result as the floor recorded it; none where no agent ended. */
+  private async agentResult(): Promise<string | undefined> {
+    const record = await this.walked.floor.deps.records.latest(this.walked.visitId, "llm_call");
+
+    return (record?.body as { text: string } | undefined)?.text;
+  }
+
+  private async post(body: object): Promise<void> {
+    const { visitId, floor } = this.walked;
+
+    await floor.server.inject({ method: "POST", url: `/station-runs/${visitId}/sink`, headers: visitHeaders(visitId), payload: body });
+  }
+}
+
+/** The one late report of the model is a success on the cancelled run, which a cancel itself writes none of. */
+function lateFacts(visit: ModelVisit, { run, visit: visits }: Awaited<ReturnType<WalkedRun["facts"]>>) {
+  const [, , state] = run[0]!;
+  const [, standing] = visits[0]!;
+  const arrived = typeof state === "object" && state.settled === "cancelled" && standing !== "open";
+
+  return { reportedOnSettled: arrived ? [[visit, "cancelled"]] : [], settledReportLeft: arrived ? [] : ["one"] };
+}
+
+/** No node of this world can be refused, so a person's cancel is the one stop. */
+function listedStopFacts([[, , state]]: Awaited<ReturnType<WalkedRun["facts"]>>["run"]) {
+  return stopFacts("one", { outcome: typeof state === "object" ? state.settled : null, reason: null });
+}
+
+function eventFacts(visit: ModelVisit, posted: FloorEvent[]) {
+  return {
+    routingClaimedOpen: posted.filter((event) => event.name === DISPATCH && event.claimedBy !== null).map(() => visit),
+    visitAbort: posted.filter((event) => event.name === "station_run.abort").map(() => visit),
+    runEvent: runEventsOf(posted),
+  };
+}
+
+function resultFacts(visit: ModelVisit, result = "") {
+  return { agentSilent: isSilent(result) ? [visit] : [], approvedLast: approvedAfterChanges(result) ? [visit] : [] };
 }
 
 function stationOf({ listed, required }: Given): StationBody {

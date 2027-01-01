@@ -3,15 +3,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isAlive, pause, type LauncherHarness } from "../../packages/agent-runner/src/local-cli-launcher.fixtures.js";
 import { LocalCliLauncher } from "../../packages/agent-runner/src/local-cli-launcher.js";
+import { CLAIM_STALE_MS } from "../../packages/store/src/events.js";
 import type { FloorBackend, ReplayedFloor } from "../blobs/floor.js";
 import { LocalAgent } from "./local-agent.js";
-import { factsOf, type ModelVisit } from "./local-facts.js";
+import { ATTEMPTS_SPENT, factsOf, type ModelVisit } from "./local-facts.js";
 
 const LINE_ID = "replayed";
 const AGENT = { settings: { model: "claude-sonnet-4-6", prompt: "Draft it.", image: "img:1", timeoutMinutes: 20 } };
 /** How long a CLI takes to say that it started, or to die. */
 const SETTLE_MS = 400;
 const CLI_LIFE_MS = 600_000;
+const MINUTE_MS = 60_000;
 
 interface Opened {
   floor: ReplayedFloor;
@@ -34,6 +36,7 @@ export class LocalReplay {
   private launcher!: LocalCliLauncher;
   private startsLog = "";
   private stopped = false;
+  private launchRefused = false;
 
   private constructor(private readonly visit: ModelVisit) {}
 
@@ -45,13 +48,26 @@ export class LocalReplay {
     replay.opened = await openVisit(floor);
     replay.startsLog = join(harness.tempDir("replay-starts-"), "pids");
     harness.installFakeClaude({ startsLog: replay.startsLog, lingerMs: CLI_LIFE_MS });
-    replay.launcher = new LocalCliLauncher({ root: harness.root, permission: "acceptEdits", gitAndGh: false, checkoutOf: () => undefined });
+    replay.launcher = new LocalCliLauncher({ root: harness.root, permission: "acceptEdits", gitAndGh: false, checkoutOf: () => undefined, picksOfRun: () => replay.picks() });
     const { server } = floor;
 
     replay.agent = new LocalAgent(server, replay.launcher);
+    await replay.spendAttempts();
     await replay.arrive(given);
 
     return replay;
+  }
+
+  /** The dispatch has already failed every attempt but those the model leaves it. */
+  private async spendAttempts(): Promise<void> {
+    const { events } = this.opened.floor.deps;
+    const { id } = await this.dispatch();
+
+    for (let attempt = 0; attempt < ATTEMPTS_SPENT; attempt += 1) {
+      await events.claim({ names: ["station_run.dispatch"], tags: ["kind:agent"], limit: 1, claimedBy: "localAgents" });
+      await events.fail(id, "the launch failed");
+      this.clock = (await this.dispatch()).availableAt;
+    }
   }
 
   /** The loop's tick, which claims the dispatch once its backoff has passed, or the abort. */
@@ -68,6 +84,24 @@ export class LocalReplay {
     if (this.stopped && (await this.isOpen())) return;
     if (!(await this.agent.answer())) return;
     await pause(SETTLE_MS);
+  }
+
+  /** The launcher rejects the launch of the held tick, and the claim loop fails the dispatch back. */
+  async failLaunch(): Promise<void> {
+    this.launchRefused = true;
+    await this.agent.answer();
+    this.launchRefused = false;
+  }
+
+  /** Longer than a claim stays fresh, which the local agents never renew. */
+  claimAges(): void {
+    this.clock = new Date(this.clock.getTime() + CLAIM_STALE_MS + MINUTE_MS);
+  }
+
+  private picks(): undefined {
+    if (this.launchRefused) throw new Error("the launch failed");
+
+    return undefined;
   }
 
   /** The floor is lost between the two asks of one launch, so only a visit the floor still briefs, with no command yet, has that step. */
@@ -109,7 +143,7 @@ export class LocalReplay {
     const { runs, events } = floor.deps;
     const [run, visit, posted] = await Promise.all([runs.get(runId), runs.visit(visitId), events.listByRun(runId)]);
 
-    return factsOf(this.visit, { run: run!, visit: visit!, events: posted, commands: this.alive().length, stopped: this.stopped });
+    return factsOf(this.visit, { run: run!, visit: visit!, events: posted, commands: this.alive().length, stopped: this.stopped, now: this.clock });
   }
 
   private async isOpen(): Promise<boolean> {

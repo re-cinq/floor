@@ -24,6 +24,7 @@ export class ArchivedStartsReplay {
   private bringBackLeft: string[];
   private turnedAway: Ask[] = [];
   private archiveRefused: unknown[] = [];
+  private began: unknown[] = [];
   private floor!: ReplayedFloor;
 
   private constructor(private readonly given: Given) {
@@ -40,9 +41,14 @@ export class ArchivedStartsReplay {
     return replay;
   }
 
-  /** A start that is turned away is remembered, and no other. */
+  /** A start that is turned away is remembered, and one the run appeared after is noted with its door. */
   async start(ask: Ask): Promise<void> {
+    const before = await listedRuns(this.floor);
+
     if (await this.isTurnedAway(ask)) this.turnedAway = [ask];
+    const after = await listedRuns(this.floor);
+
+    if (after.length > before.length) this.began = [...this.began, ["one", "eventFor" in ask ? "event" : "api", ask]];
   }
 
   async archiveLine(): Promise<void> {
@@ -81,6 +87,7 @@ export class ArchivedStartsReplay {
       lineDraft: draftDropped ? [] : this.given.lineDraft,
       lineBringBackLeft: this.bringBackLeft,
       lineStartTurnedAway: this.turnedAway,
+      startBegan: this.began,
       lineArchiveRefused: this.archiveRefused,
     };
   }

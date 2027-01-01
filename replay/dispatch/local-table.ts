@@ -19,23 +19,35 @@ export function localTable(backend: FloorBackend, harness: LauncherHarness) {
     replay = undefined;
   };
 
-  const tick = () => replay!.tick();
-  const answer = () => replay!.answer();
-  const loseFloor = () => replay!.loseFloor();
-  const stop = () => replay!.stop();
+  return { close, read: () => replay!.read(), table: { start, ...agentSteps(() => replay!), ...worldSteps(() => replay!) } };
+}
+
+function agentSteps(replay: () => LocalReplay) {
+  const tick = () => replay().tick();
+  const answer = () => replay().answer();
 
   return {
-    close,
-    read: () => replay!.read(),
-    table: {
-      start,
-      "dispatch-worker-claims": tick,
-      "local-agents-abort": tick,
-      "local-agents-launch": answer,
-      "local-agents-launch-again": answer,
-      "dispatch-acked-for-ended-visit": answer,
-      "local-agents-lose-floor-after-launch": loseFloor,
-      "local-agents-stop": stop,
-    },
+    "dispatch-worker-claims": tick,
+    "dispatch-stale-claim-is-taken": tick,
+    "local-agents-abort": tick,
+    "local-agents-launch": answer,
+    "local-agents-launch-again": answer,
+    "dispatch-acked-for-ended-visit": answer,
+  };
+}
+
+function worldSteps(replay: () => LocalReplay) {
+  const claimAges = () => replay().claimAges();
+  const failLaunch = () => replay().failLaunch();
+  const loseFloor = () => replay().loseFloor();
+  const cancel = () => replay().cancel();
+  const stop = () => replay().stop();
+
+  return {
+    "dispatch-claim-grows-stale": claimAges,
+    "dispatch-launch-fails-back": failLaunch,
+    "local-agents-lose-floor-after-launch": loseFloor,
+    "person-cancels-run": cancel,
+    "local-agents-stop": stop,
   };
 }

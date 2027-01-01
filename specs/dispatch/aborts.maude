@@ -20,10 +20,12 @@ mod DISPATCH-ABORTS is
   eq agentDeleted(VISIT, WORKER, agentResource(VISIT) agentMadeBy(VISIT, WORKER) SOUP) = SOUP .
   eq agentDeleted(VISIT, WORKER, SOUP) = SOUP [owise] .
 
-  *** the abort waits for a worker: nobody has acked it
+  *** the abort waits for a worker: nobody has acked it, and no stale claim on the older dispatch of the visit, which
+  *** a claim is given first, is there to take
   op abortWaits : Visit StationKind Soup -> Bool .
   eq abortWaits(VISIT, KIND:StationKind, SOUP) =
-    kindOf(stationOf(VISIT)) == KIND:StationKind and not has(abortAcked(VISIT), SOUP) .
+    kindOf(stationOf(VISIT)) == KIND:StationKind and not has(abortAcked(VISIT), SOUP) and
+    not has(staleClaim(VISIT), SOUP) .
 
   *** the abort carries the tag of the cluster that claimed the dispatch, so only its agent is given it; only the
   *** abort of a visit that has an Agent somewhere is walked, since the others leave nothing behind

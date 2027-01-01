@@ -37,7 +37,8 @@ mod DISPATCH-LISTED-REPLAY is
   eq launched = startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open)
     visit(stationRun(Run.one, Station.replayed, 1), VisitState.open)
     visitDispatch(stationRun(Run.one, Station.replayed, 1), DispatchStanding.acked)
-    agentResource(stationRun(Run.one, Station.replayed, 1)) .
+    routingClaimedOpen(stationRun(Run.one, Station.replayed, 1))
+    agentResource(stationRun(Run.one, Station.replayed, 1)) settledReportLeft(Run.one) .
   eq start("plain") = launched .
   eq start("listed") = launched listsChangesRequested(Station.replayed) .
   eq start("strict") = launched resultRequired(Station.replayed) .

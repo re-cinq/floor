@@ -1,9 +1,11 @@
 // One replay of a person's visit under the floor's loop: the upload its page makes through the route, the hours that pass and the loop's own pass, which reaps when it is due.
-import type { LineBody, StationBody } from "@floor/store";
+import type { LineBody, StationBody, Visit } from "@floor/store";
 import { Dispatcher } from "../../apps/api/src/engine/dispatcher.js";
 import { buildLoop, type FloorLoop } from "../../apps/api/src/engine/loop.js";
+import { walkEventFacts } from "../agent-pods/walk-facts.js";
 import { BYTES, HASHES, TYPES, heldFacts, type BytesName, type ModelVisit } from "./facts.js";
 import { serviceHeaders, visitHeaders, type FloorBackend, type ReplayedFloor } from "./floor.js";
+import { stopFacts } from "../dispatch/stop-facts.js";
 
 const HOURS_PER_STEP = 16;
 const MS_PER_HOUR = 3_600_000;
@@ -31,11 +33,9 @@ export class ReapReplay {
   private runId = "";
   private visitId = "";
   private uploadLeft: BytesName[] = [];
-  private settledReportLeft: boolean;
+  private settledReportLeft = true;
 
-  private constructor(private readonly given: Given) {
-    this.settledReportLeft = given.reaps;
-  }
+  private constructor(private readonly given: Given) {}
 
   static async open(backend: FloorBackend, given: Given): Promise<ReapReplay> {
     const replay = new ReapReplay(given);
@@ -60,8 +60,10 @@ export class ReapReplay {
     this.uploadLeft = this.uploadLeft.filter((waiting) => waiting !== name);
   }
 
-  async report(): Promise<void> {
-    const payload = { visitId: this.visitId, report: { outcome: "success", produced: { plan: HASHES.plan } } };
+  async report(outcome: "success" | "failed"): Promise<void> {
+    // The page names in its report the file it has uploaded by then.
+    const uploaded = await this.floor.deps.blobs.wasUploadedBy(this.visitId, HASHES.plan);
+    const payload = { visitId: this.visitId, report: { outcome, produced: uploaded ? { plan: HASHES.plan } : {} } };
 
     await this.floor.server.inject({ method: "POST", url: "/events", headers: serviceHeaders(), payload: { name: "station_run.reported", payload } });
     await this.handleEvents();
@@ -92,29 +94,48 @@ export class ReapReplay {
 
   async read() {
     const { deps } = this.floor;
-    const uploaded = await Promise.all(NAMES.map(async (name) => ((await deps.blobs.wasUploadedBy(this.visitId, HASHES[name])) ? [name] : [])));
     const stored = await Promise.all(NAMES.map(async (name) => ({ name, blob: await deps.blobs.get(HASHES[name]) })));
+
+    const visits = await deps.runs.visits(this.runId);
+    const { visitAbort, runEvent } = await walkEventFacts(deps.events, visits, "one", visitTerm);
 
     return {
       now: [this.step],
-      visit: (await deps.runs.visits(this.runId)).map((visit) => [{ stationRun: ["one", visit.nodeId, visit.iteration] }, visit.report?.outcome === "success" ? "succeeded" : "open"]),
-      sweepUploadFor: uploaded.flat().map((name) => [name, VISIT]),
+      visit: visits.map((visit) => [visitTerm(visit), standingOf(visit.report?.outcome)]),
+      visitAbort,
+      runEvent,
+      settledReportLeft: this.settledReportLeft ? ["one"] : [],
+      reportedOnSettled: this.settledReportLeft ? [] : [[VISIT, "cancelled"]],
+      ...(await this.uploadFacts()),
+      sweepUploadLeft: this.uploadLeft.map((name) => [name, VISIT]),
       sweepStoredAt: stored.flatMap(({ name, blob }) => (blob ? [[name, stepOf(blob.createdAt)]] : [])),
       run: [["one", "reviewed", await this.runState()]],
+      ...stopFacts("one", (await deps.runs.get(this.runId))!),
       ...(await heldFacts(deps, NAMES)),
       ...this.moduleFacts(),
     };
   }
 
+  /** An upload of a reported visit whose report does not name it came too late for the report. */
+  private async uploadFacts() {
+    const { blobs, runs } = this.floor.deps;
+    const report = (await runs.visit(this.visitId))?.report;
+    const named = Object.values(report?.produced ?? {});
+    const held = await Promise.all(NAMES.map(async (name) => ((await blobs.wasUploadedBy(this.visitId, HASHES[name])) ? [name] : [])));
+    const isLate = (name: BytesName) => Boolean(report) && !named.includes(HASHES[name]);
+    const factsOfNames = (names: BytesName[]) => names.map((name) => [name, VISIT]);
+    const uploaded = held.flat();
+
+    return { sweepUploadFor: factsOfNames(uploaded.filter((name) => !isLate(name))), sweepUploadedLate: factsOfNames(uploaded.filter(isLate)) };
+  }
+
   /** Each module has facts the other knows nothing of. */
   private moduleFacts() {
-    if (!this.given.reaps) return { sweepUploadLeft: this.uploadLeft.map((name) => [name, VISIT]) };
+    if (!this.given.reaps) return {};
 
     return {
       sweepBlobReaped: this.reaped,
       sweepReapPass: this.passedAt.map((step) => ["leader", step]),
-      settledReportLeft: this.settledReportLeft ? ["one"] : [],
-      reportedOnSettled: this.settledReportLeft ? [] : [[VISIT, "cancelled"]],
     };
   }
 
@@ -167,6 +188,16 @@ export class ReapReplay {
   }
 }
 
+function visitTerm({ nodeId, iteration }: Visit) {
+  return { stationRun: ["one", nodeId, iteration] };
+}
+
 function stepOf(storedAt: Date): number {
   return (storedAt.getTime() - BEGAN) / STEP_MS;
+}
+
+function standingOf(outcome: string | undefined): string {
+  if (outcome === undefined) return "open";
+
+  return outcome === "success" ? "succeeded" : outcome;
 }

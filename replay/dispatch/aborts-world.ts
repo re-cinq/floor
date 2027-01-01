@@ -84,10 +84,11 @@ export class AbortWorld {
     return { visit, dispatch: standingOf(dispatch!), claimed: dispatch!.claimedBy !== null, abort };
   }
 
-  async runOutcome(): Promise<string | null> {
-    const run = await this.floor.deps.runs.get(this.runId);
+  async run(): Promise<{ lineId: string; outcome: string | null; reason: string | null; events: FloorEvent[] }> {
+    const { runs, events } = this.floor.deps;
+    const [run, posted] = await Promise.all([runs.get(this.runId), events.listByRun(this.runId)]);
 
-    return run!.outcome;
+    return { lineId: run!.lineId, outcome: run!.outcome, reason: run!.reason, events: posted };
   }
 
   private async standing(): Promise<string> {

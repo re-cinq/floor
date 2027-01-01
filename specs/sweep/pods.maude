@@ -50,7 +50,10 @@ mod SWEEP-PODS is
 
   *** @stmt P3 @11dbd065 it posts with the token its own dispatch wrote, and a visit with no token gets no report
   *** the cluster agent holds the token of a visit whose dispatch it took
-  ceq holds("sweep:P3", sweepEndPosted(VISIT) SOUP) = false if not sweepTaken(VISIT, SOUP) .
+  *** the claim may end after the post, by a fail or a dead-letter, so what is refused is a post on a dispatch that
+  *** is still on the queue and that nobody ever held
+  ceq holds("sweep:P3", sweepEndPosted(VISIT) visitDispatch(VISIT, DispatchStanding.queued) SOUP) = false
+    if not has(sweepFailedBack(VISIT), SOUP) .
   eq holds("sweep:P3", SOUP) = true [owise] .
 
   *** @stmt P4 @a908dcc1 the sink answers 409 for a visit that has already reported

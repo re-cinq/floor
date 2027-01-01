@@ -65,14 +65,19 @@ mod SWEEP-SWEEPER is
     sweepReported(stationRun(Run.two, Station.first, 1), run(Run.two, Line.sample, settled(Outcome.cancelled))
       visit(stationRun(Run.two, Station.first, 1), VisitState.open))) .
 
+  *** what the sweeper does with an unclaimed dispatch besides killing it: a visit that is done keeps its report
+  op sweepUnclaimed : Visit Soup -> Soup .
+  eq sweepUnclaimed(VISIT, SOUP) = if sweepWaits(VISIT, SOUP)
+    then sweepError(VISIT, SweepError.unclaimed) sweepReported(VISIT, SOUP) else SOUP fi .
+
   *** the 30 minutes count from when the dispatch could first be claimed, which here is when its visit opened: no hold
   *** of a model provider is in this world
   *** @stmt S5 @b272c78a a dispatch nobody claimed in 30 minutes fails its visit as unclaimed and is dead-lettered
   crl [sweep-fails-unclaimed-visit] :
     { now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.queued) SOUP } =>
-    { sweepError(VISIT, SweepError.unclaimed) sweepReported(VISIT,
+    { sweepUnclaimed(VISIT,
         now(TIME) sweepTimes(VISIT, OPENED, DEADLINE) visitDispatch(VISIT, DispatchStanding.dead) SOUP) }
-    if TIME >= OPENED + sweepQueueWait /\ sweepWaits(VISIT, SOUP) /\ not has(sweepFailedBack(VISIT), SOUP) .
+    if TIME >= OPENED + sweepQueueWait /\ not has(sweepFailedBack(VISIT), SOUP) .
   ceq holds("sweep:S5", sweepError(VISIT, SweepError.unclaimed) SOUP) = false
     if not has(visitDispatch(VISIT, DispatchStanding.dead), SOUP) .
   eq holds("sweep:S5", SOUP) = true [owise] .
@@ -82,18 +87,16 @@ mod SWEEP-SWEEPER is
 
   *** a fail clears the claim of the dispatch, and who made it stays on the dispatch, which is what the sweeper asks
   *** @stmt S6 @a92bab1a a dispatch a worker claimed and failed back is tried again, and is not failed as unclaimed
-  crl [sweep-worker-fails-dispatch-back] :
+  rl [sweep-worker-fails-dispatch-back] :
     { sweepFailBackLeft visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
-    { sweepFailedBack(VISIT) visitDispatch(VISIT, DispatchStanding.queued) SOUP }
-    if sweepOpen(VISIT, SOUP) .
+    { sweepFailedBack(VISIT) visitDispatch(VISIT, DispatchStanding.queued) SOUP } .
   eq holds("sweep:S6", sweepError(VISIT, SweepError.unclaimed) sweepFailedBack(VISIT) SOUP) = false .
   eq holds("sweep:S6", SOUP) = true [owise] .
 
   *** a worker may refuse a visit for good, or fail its dispatch for the last time: either leaves the dispatch dead
-  crl [sweep-worker-gives-visit-up] :
+  rl [sweep-worker-gives-visit-up] :
     { sweepFailBackLeft visitDispatch(VISIT, DispatchStanding.claimed) SOUP } =>
-    { visitDispatch(VISIT, DispatchStanding.dead) sweepUnheld(VISIT, SOUP) }
-    if sweepOpen(VISIT, SOUP) .
+    { visitDispatch(VISIT, DispatchStanding.dead) sweepUnheld(VISIT, SOUP) } .
   *** the claim of a dispatch ends with it, where the worker that holds it is told
   op sweepUnheld : Visit Soup -> Soup .
   eq sweepUnheld(VISIT, dispatchClaim(VISIT, WORKER) SOUP) = SOUP .

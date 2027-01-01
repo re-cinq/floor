@@ -1,16 +1,24 @@
-// One replay: a run of a line whose first station is an agent's, its open visit and that visit's dispatch, a cluster agent and the floor's sweeper.
+// One replay: a run of a line whose first station is an agent's, its open visit and that visit's dispatch, a cluster agent, its pod and the floor's sweeper.
 import type { FloorEvent, LineBody, StartRunInput, StationBody } from "@floor/store";
+import { Dispatcher } from "../../apps/api/src/engine/dispatcher.js";
+import { mintVisitToken } from "../../apps/api/src/visit-token.js";
+import { CLAIM_STALE_MS } from "../../packages/store/src/events.js";
 import { Sweeper } from "../../apps/api/src/engine/sweep.js";
 import type { FloorBackend, ReplayedFloor } from "./given-up-floor.js";
-import { ClusterAgent, LAUNCH_ERROR, type Failure } from "./given-up-worker.js";
+import { ClusterAgent, LAUNCH_ERROR, type Launch } from "./given-up-worker.js";
 import { factsOf, type ModelVisit } from "./given-up-facts.js";
+import { isSilent } from "../dispatch/listed-facts.js";
+import { LateReport } from "../agent-pods/walk-facts.js";
+import { refusedFacts, stopFacts } from "../dispatch/stop-facts.js";
 
 const LINE_ID = "replayed";
 
 const NODES: LineBody["nodes"] = [{ id: "first", station: "first" }, { id: "done" }];
 const EDGES: LineBody["edges"] = [{ from: "first", to: "done", on: "success" }];
 
-const STATION: StationBody = { kind: "agent", agentDefinition: "drafter", outcomes: ["success", "failed"], needs: [], produces: [] };
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+const AGENT_EXITED = { kind: "lifecycle", phase: "agent", status: "succeeded", exitCode: 0 };
 
 const AGENT = { settings: { model: "claude-sonnet-5-6", prompt: "Draft it.", image: "img:1", timeoutMinutes: 20 } };
 
@@ -20,7 +28,6 @@ export interface Given {
   withheld: boolean;
   standing: string | { queuedAfter: number };
   cancelled: boolean;
-  sweepFailBackLeft: boolean;
 }
 
 interface Opened {
@@ -39,6 +46,9 @@ interface Written {
 
 const REPO = "github.com/re-cinq/floor";
 
+// The model has the first station produce a draft.
+const STATION: StationBody = { kind: "agent", agentDefinition: "drafter", outcomes: ["success", "failed"], needs: [], produces: [{ name: "draft", kind: "file" }] };
+
 const PLAIN: Written = { station: STATION, args: {}, startItems: {} };
 
 /** A station that needs write access to the run's repository. */
@@ -52,13 +62,10 @@ export class GivenUpReplay {
   private opened!: Opened;
   private worker!: ClusterAgent;
   private clock = new Date();
-  private sweepFailBackLeft: boolean;
-  private claimedOpen = false;
   private deadLetteredAtStart = 0;
+  private readonly late = new LateReport<ModelVisit>(["one"]);
 
-  private constructor(private readonly given: Given) {
-    this.sweepFailBackLeft = given.sweepFailBackLeft;
-  }
+  private constructor(private readonly given: Given) {}
 
   static async open(backend: FloorBackend, given: Given): Promise<GivenUpReplay> {
     const replay = new GivenUpReplay(given);
@@ -77,20 +84,50 @@ export class GivenUpReplay {
 
     if (availableAt > this.clock) this.clock = availableAt;
     await this.worker.claim();
-    this.claimedOpen ||= (await this.dispatch()).claimedAt !== null;
   }
 
-  answer(failure: Failure): Promise<void> {
-    return this.worker.answer(failure);
+  answer(launch: Launch): Promise<void> {
+    return this.worker.answer(launch);
   }
 
-  /** A launcher refuses only a visit it is asked to launch, which one the floor calls over never is. The model's one refusal for good is used up by the dead-letter it causes. */
-  async giveUp(): Promise<void> {
-    if (await this.worker.isOver(this.opened.visitId)) return;
-    const before = this.worker.deadLettered;
+  failForGood(): Promise<void> {
+    return this.worker.failForGood(this.opened.dispatchId);
+  }
 
-    await this.worker.answer("for good");
-    if (this.worker.deadLettered > before) this.sweepFailBackLeft = false;
+  stopWorker(): void {
+    this.worker.stop();
+  }
+
+  /** Longer than a claim stays fresh, which a cluster agent never renews. */
+  claimAges(): void {
+    this.clock = new Date(this.clock.getTime() + CLAIM_STALE_MS + MINUTE_MS);
+  }
+
+  async report(outcome: "success" | "failed"): Promise<void> {
+    const { runs } = this.opened.floor.deps;
+    const produced: Record<string, string> = outcome === "success" ? { draft: await this.storeDraft() } : {};
+
+    const [run, visit] = await Promise.all([runs.get(this.opened.runId), runs.visit(this.opened.visitId)]);
+
+    await runs.report(this.opened.visitId, { outcome, produced });
+    // A report on a visit that is done changes nothing of it, so it is no late report.
+    if (!visit!.report) this.late.note(run!, this.given.visit);
+  }
+
+  async cancel(): Promise<void> {
+    await this.opened.floor.deps.runs.cancel(this.opened.runId, "by hand");
+  }
+
+  async agentEndsWithDraft(text: string): Promise<void> {
+    await this.uploadDraft();
+    await this.agentEnds(text);
+  }
+
+  /** The pod posts the agent's result and its exit to the sink, and the floor's dispatcher walks the report. */
+  async agentEnds(text: string): Promise<void> {
+    await this.post({ type: "result", result: text, total_cost_usd: 1.5, num_turns: 3 });
+    await this.post(AGENT_EXITED);
+    await this.walk();
   }
 
   async sweep(): Promise<void> {
@@ -104,9 +141,58 @@ export class GivenUpReplay {
     const { runs, events } = floor.deps;
     const [run, visit, posted, dispatch] = await Promise.all([runs.get(runId), runs.visit(visitId), events.listByRun(runId), this.dispatch()]);
     const deadLettered = this.worker.deadLettered + this.deadLetteredAtStart;
-    const held = { run: run!, visit: visit!, station, events: posted, dispatch, now: this.clock, claimedOpen: this.claimedOpen, deadLettered, launched: this.worker.launched };
+    const result = await this.agentResult();
+    const held = { run: run!, visit: visit!, station, events: posted, dispatch, now: this.clock, deadLettered, launched: this.worker.launched, agentEnded: result !== undefined };
 
-    return { ...factsOf(this.given.visit, held), sweepFailBackLeft: this.sweepFailBackLeft ? [true] : [] };
+    return {
+      ...factsOf(this.given.visit, held),
+      ...refusedFacts("one", run!),
+      ...stopFacts("one", run!),
+      ...this.late.facts(),
+      ...this.workerFacts(),
+      producedItem: Object.keys(visit!.report?.produced ?? {}).map((produced) => [this.given.visit, produced]),
+      agentSilent: result !== undefined && isSilent(result) ? [this.given.visit] : [],
+    };
+  }
+
+  private workerFacts() {
+    const { stopped } = this.worker;
+
+    return { stoppedWorker: stopped ? ["clusterAgent"] : [], dispatchWorker: stopped ? [] : ["clusterAgent"] };
+  }
+
+  /** The text of the agent's result as the floor recorded it; none where no agent ended. */
+  private async agentResult(): Promise<string | undefined> {
+    const record = await this.opened.floor.deps.records.latest(this.opened.visitId, "llm_call");
+
+    return (record?.body as { text: string } | undefined)?.text;
+  }
+
+  private async storeDraft(): Promise<string> {
+    const { hash } = await this.opened.floor.deps.blobs.put(Buffer.from("The draft."), "text/plain");
+
+    return hash;
+  }
+
+  private async uploadDraft(): Promise<void> {
+    const hash = await this.storeDraft();
+
+    await this.post({ kind: "file", event: "produced.draft", uploaded: true, sha256: hash.replace("sha256-", "") });
+  }
+
+  private async post(body: object): Promise<void> {
+    const { visitId, floor } = this.opened;
+    const { config } = floor.deps;
+    const token = mintVisitToken(visitId, new Date(this.clock.getTime() + DAY_MS), config.visitTokenSecret);
+
+    await floor.server.inject({ method: "POST", url: `/station-runs/${visitId}/sink`, headers: { authorization: `Bearer ${token}` }, payload: body });
+  }
+
+  private async walk(): Promise<void> {
+    const { runs, events, outside, schedules, clusters } = this.opened.floor.deps;
+    const dispatcher = new Dispatcher({ runs, events, outside, schedules, clusters, claimedBy: "floor" });
+
+    while ((await dispatcher.tick()) > 0);
   }
 
   private async dispatch(): Promise<FloorEvent> {
@@ -122,10 +208,8 @@ export class GivenUpReplay {
 
     for (let attempt = 0; attempt < failed; attempt += 1) {
       await this.claim();
-      await this.answer("once");
+      await this.answer("fails");
     }
-
-    this.claimedOpen = false;
   }
 
   /** What the start says of the dispatch and the run, reached the way the floor reaches it: claimed or dead-lettered, then cancelled. */

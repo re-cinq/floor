@@ -1,7 +1,11 @@
 // One viewer's connection to the replayed floor, and what it shows of how it stands, said as the facts of the model.
-import { watch, type Watched } from "../../apps/api/src/live/live-fixtures.js";
+import { once } from "node:events";
+import { watch, type Told, type Watched } from "../../apps/api/src/live/live-fixtures.js";
 
+const GOING_AWAY = 1001;
+const READ_FAILED = 1011;
 const ABNORMAL = 1006;
+const LOST = [GOING_AWAY, READ_FAILED, ABNORMAL];
 
 export interface Refusal {
   code: number;
@@ -10,6 +14,7 @@ export interface Refusal {
 
 export class Viewing {
   private release?: () => void;
+  private releaseReplay?: () => void;
   private refused?: Refusal;
   private left = false;
   private code?: number;
@@ -17,6 +22,7 @@ export class Viewing {
 
   constructor(
     readonly viewer: string,
+    private readonly after: number,
     target: Parameters<typeof watch>[0],
   ) {
     this.watched = watch(target);
@@ -31,8 +37,20 @@ export class Viewing {
     return this.refused;
   }
 
-  get framesSent(): number {
-    return this.watched.frames.length;
+  get entries(): Told[] {
+    return this.watched.frames.filter((frame) => frame.seq !== undefined && frame.type !== "caught_up");
+  }
+
+  get cursor(): number {
+    return this.entries.at(-1)?.seq ?? this.after;
+  }
+
+  get isLost(): boolean {
+    return !this.refused && !this.left && this.code !== undefined && LOST.includes(this.code);
+  }
+
+  get isReplayed(): boolean {
+    return this.isThere && this.releaseReplay !== undefined;
   }
 
   get isThere(): boolean {
@@ -58,6 +76,24 @@ export class Viewing {
   letRead(): void {
     this.release?.();
     this.release = undefined;
+  }
+
+  holdReplay(release: () => void): void {
+    this.releaseReplay = release;
+  }
+
+  letReplayRead(): void {
+    this.releaseReplay?.();
+    this.releaseReplay = undefined;
+  }
+
+  /** Every frame the floor sent before its answer to this ping has arrived when it does. */
+  async caughtUpWithServer(): Promise<void> {
+    if (this.watched.socket.readyState === this.watched.socket.CONNECTING) await once(this.watched.socket, "open");
+    const answered = once(this.watched.socket, "pong");
+
+    this.watched.socket.ping();
+    await answered;
   }
 
   refuse(refusal: Refusal): void {

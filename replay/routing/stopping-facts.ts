@@ -2,6 +2,7 @@
 import type { FloorEvent, Run, Visit } from "@floor/store";
 import { ABORT, DISPATCH, NEXT_START, REPORTED, RUN_SETTLED, RUN_STARTED, isWaiting, visitIdOf } from "./stopping-queue.js";
 import type { ReplayedStores } from "./stopping-stores.js";
+import { stopFacts } from "../dispatch/stop-facts.js";
 
 export type VisitName = { stationRun: [string, string, number] };
 
@@ -45,6 +46,7 @@ export async function factsOf(stores: ReplayedStores, runId: string, bookkeeping
     run: [["one", held.run.lineId, outcome === null ? "open" : { settled: outcome }]],
     ...visitFacts(held, bookkeeping),
     ...queueFacts(held),
+    ...stopFacts("one", held.run),
     routingRunEventHandled: Array.from({ length: listeners }, () => ["one", "started"]),
     routingFollowerStarted: Array.from({ length: followers }, () => ["one", outcome]),
     routingExtraLeft: bookkeeping.extraLeft ? [true] : [],

@@ -55,7 +55,7 @@ mod AGENT-PODS-POD is
   crl [pod-visit-is-given-up-on-withheld-brief] :
     { visitDispatch(VISIT, DispatchStanding.claimed) dispatchClaim(VISIT, WORKER) SOUP } =>
     { workEnds(VISIT, WORKER, visitDispatch(VISIT, DispatchStanding.dead) SOUP) }
-    if briefWithheld(VISIT, SOUP) .
+    if briefWithheld(VISIT, SOUP) /\ visitLive(VISIT, SOUP) .
   *** @stmt B8 @ef92d923 a visit whose brief the floor refuses for its own configuration fails with no ack
   ceq holds("agent-pods:B8", visit(VISIT, VisitState.open) visitDispatch(VISIT, DispatchStanding.acked) SOUP) = false
     if briefWithheld(VISIT, SOUP) /\ working(runOf(VISIT), SOUP) .

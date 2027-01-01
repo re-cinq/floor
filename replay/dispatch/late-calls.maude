@@ -33,7 +33,8 @@ mod DISPATCH-LATE-REPLAY is
   *** run, which is not the queue's, so the handler returns an unlisted outcome and dispatch:K3 is left out
   op replayed : -> Soup .
   eq replayed = startArrived(SubjectKey.one) visit(stationRun(Run.one, Station.replayed, 1), VisitState.open)
-    visitDispatch(stationRun(Run.one, Station.replayed, 1), DispatchStanding.queued) slowHandler(Station.replayed)
+    visitDispatch(stationRun(Run.one, Station.replayed, 1), DispatchStanding.queued)
+    routingClaimedOpen(stationRun(Run.one, Station.replayed, 1)) slowHandler(Station.replayed)
     answersUnlisted(Station.replayed) lateCallLeft
     dispatchWorker(DispatchWorker.service) dispatchWorker(DispatchWorker.otherService) .
   eq start("slow") = replayed .

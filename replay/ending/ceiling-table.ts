@@ -5,8 +5,8 @@ import type { Harness } from "./world.js";
 export function ceilingTable(harness: Harness) {
   let replay: CeilingReplay;
 
-  const start = async (visit: Given["visit"], unattendedVisits: Given["unattendedVisits"]) => {
-    replay = await CeilingReplay.open(harness, { visit, unattendedVisits });
+  const start = async (visit: Given["visit"]) => {
+    replay = await CeilingReplay.open(harness, { visit });
   };
 
   const succeeds = () => replay.reportSecond("success");

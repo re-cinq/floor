@@ -1,6 +1,7 @@
-// What the floor holds of the run, said as the facts of the model. Left out: the Agent resource and the catalog answers are a cluster's, the walk's counts are derived and stored nowhere, and the dispatch, the run events and the produced items are those of parts of the model no fallback rule changes or starts with.
+// What the floor holds of the run, said as the facts of the model.
 import type { StationRunRecord, Visit } from "@floor/store";
 import type { ReplayedFloor } from "../floor.js";
+import { modelOutcome, producedItems, walkEventFacts } from "./walk-facts.js";
 
 export type ModelVisit = { stationRun: [string, string, number] };
 
@@ -12,16 +13,18 @@ type RecordedKind = keyof typeof RECORD_TYPES;
 
 const VISIT_STATES: Record<string, string> = { success: "succeeded", failed: "failed" };
 
-export async function factsOf({ runs, records }: ReplayedFloor, runId: string, replayed: ModelVisit) {
+export async function factsOf({ runs, records, events }: ReplayedFloor, runId: string, replayed: ModelVisit) {
   const [run, visits] = await Promise.all([runs.get(runId), runs.visits(runId)]);
   const [runName] = replayed.stationRun;
   const named = (visit: Visit): ModelVisit => ({ stationRun: [runName, visit.nodeId, visit.iteration] });
   const recorded = await Promise.all(visits.map(async (visit) => (await recordedTypes(records, visit.id)).map((type) => [named(visit), type])));
 
   return {
-    run: [[runName, "sample", run?.outcome ? { settled: run.outcome } : "open"]],
+    run: [[runName, "sample", run?.outcome ? { settled: modelOutcome(run.outcome) } : "open"]],
     visit: visits.map((visit) => [named(visit), visit.report ? VISIT_STATES[visit.report.outcome]! : "open"]),
     recordOf: recorded.flat(),
+    producedItem: producedItems(visits, named),
+    ...(await walkEventFacts(events, visits, runName, named)),
   };
 }
 

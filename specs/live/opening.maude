@@ -38,6 +38,8 @@ mod LIVE-OPENING is
   ops liveLeaveLeft liveFresh : Viewer -> Fact [ctor] .
   *** bookkeeping: a try of the replica at listening failed
   op liveListenFailed : -> Fact [ctor] .
+  *** the floor listens on the replica: it listens once per process, for the first viewer it can
+  op liveListening : LiveReplica -> Fact [ctor] .
 
   vars VIEWER : Viewer .
   vars REPLICA : LiveReplica .
@@ -50,6 +52,8 @@ mod LIVE-OPENING is
   vars STATE : RunState .
   vars CURSOR CODE COUNT : Nat .
   vars SOUP : Soup .
+
+  eq liveListening(REPLICA) liveListening(REPLICA) = liveListening(REPLICA) .
 
   op liveVia : Viewer -> LiveReplica .
   eq liveVia(Viewer.three) = LiveReplica.far .
@@ -121,14 +125,19 @@ mod LIVE-OPENING is
     { liveAsked(VIEWER, LiveCaller.service, TARGET, AFTER) liveRefused(VIEWER, 4400) SOUP }
     if liveFirstRefusal(LiveCaller.service, AFTER) == 4400 .
 
+  *** what a viewer is told that finds its run with all the viewers it may have
+  op liveTurnedAway : Viewer Run Soup -> Soup .
+  eq liveTurnedAway(VIEWER, RUN, SOUP) =
+    liveRefused(VIEWER, 4429) liveFullWith(VIEWER, liveWatching(liveVia(VIEWER), RUN, SOUP)) .
+
   *** @stmt O5 @38a25281 a replica lets at most 16 viewers watch one run at once, and one more is closed with 4429
   crl [live-viewer-is-one-too-many] :
     { liveDial(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) run(RUN, LINE, STATE) SOUP } =>
-    { liveAsked(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR)) liveRefused(VIEWER, 4429)
-      liveFullWith(VIEWER, liveWatching(liveVia(VIEWER), RUN, SOUP)) run(RUN, LINE, STATE) SOUP }
+    { liveAsked(VIEWER, LiveCaller.service, watchedRun(RUN), afterEntry(CURSOR))
+      liveTurnedAway(VIEWER, RUN, SOUP) run(RUN, LINE, STATE) SOUP }
     if liveCounted(liveVia(VIEWER), RUN, SOUP) >= liveViewerLimit .
   rl [live-run-is-read] : { liveSocket(VIEWER, RUN, CURSOR, LiveStanding.admitted) SOUP } =>
-    { liveFresh(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } .
+    { liveListening(liveVia(VIEWER)) liveFresh(VIEWER) liveSocket(VIEWER, RUN, CURSOR, LiveStanding.replaying) SOUP } .
   ceq holds("live:O5", liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) = false
     if liveWatching(liveVia(VIEWER), RUN, liveSocket(VIEWER, RUN, CURSOR, STANDING) SOUP) > liveViewerLimit .
   eq holds("live:O5", SOUP) = true [owise] .

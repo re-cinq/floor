@@ -1,4 +1,4 @@
-*** The upload of the page of a person's open visit (rule R6 of sweep), with nothing growing old: a module of its own
+*** The upload of the page of a person's visit (rule R6 of sweep), with nothing growing old: a module of its own
 *** because a check file is searched from every start it states. It states no rule.
 load spec-proof.maude
 load ../../specs/vocabulary/all.maude
@@ -26,10 +26,11 @@ mod SWEEP-UPLOAD-REPLAY is
   including SWEEP-REAPING .
   including STORY .
 
-  *** no time passes, so that nothing here grows old: the page of the open visit uploads, and the person may
-  *** report or cancel the run first. A start has already arrived, so that start-arrives-for-subject never fires
+  *** no time passes, so that nothing here grows old: the page of the visit uploads, and the person may
+  *** report or cancel the run first, and a report may still arrive on the open visit of a cancelled run. A start has already arrived, so that start-arrives-for-subject never fires
   eq horizon = 0 .
   eq start("upload") = now(0) startArrived(SubjectKey.one) run(Run.one, Line.reviewed, RunState.open)
+    runEvent(Run.one, RunEvent.started) settledReportLeft(Run.one)
     visit(stationRun(Run.one, Station.reviewer, 1), VisitState.open)
     sweepUploadLeft(BlobBytes.plan, stationRun(Run.one, Station.reviewer, 1)) .
 endm

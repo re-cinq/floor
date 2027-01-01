@@ -1,7 +1,6 @@
 *** Which conversation a visit of a station that continues is given, small enough to replay against the store:
 *** conversations.replay.test.ts. It states no rule. The rules are those of AGENT-PODS-CONVERSATIONS and of the
-*** parts it includes. The reader leaves out the facts a store holds nothing of: startArrived only keeps a rule of
-*** the runs from firing, and visitDispatch is said by no start.
+*** parts it includes.
 load spec-proof.maude
 load ../../specs/vocabulary/all.maude
 load ../../specs/runs/promises.maude

@@ -1,9 +1,7 @@
 *** A visit nobody can start, small enough to replay against the floor: given-up.replay.test.ts. It states no rule.
 *** The rules are those of AGENT-PODS-POD, SWEEP-SWEEPER and of the parts they include.
-*** Left out: the clock, so no visit is overdue or unclaimed; the launches that succeed, so no Agent is made; the other
-*** workers; and the walk past the failed visit.
-*** The replay does not read startArrived, which only silences a rule here, sweepFailedBack and agentSilent, which are of rules
-*** with no step, or producedItem, since no visit succeeds.
+*** Left out: the clock, so no visit is overdue or unclaimed; the other workers; and the walk past the visit.
+*** The facts and rules the replay leaves out are named, each with its reason, in given-up.replay.test.ts.
 load spec-proof.maude
 load ../../specs/vocabulary/all.maude
 load ../../specs/runs/promises.maude
@@ -43,11 +41,11 @@ mod GIVEN-UP-REPLAY is
   *** a start has already arrived, so that start-arrives-for-subject never fires
   op waiting : RunState -> Soup .
   eq waiting(STATE:RunState) = startArrived(SubjectKey.one) run(Run.one, Line.replayed, STATE:RunState)
-    visit(replayedVisit, VisitState.open) dispatchWorker(DispatchWorker.clusterAgent) .
+    visit(replayedVisit, VisitState.open) dispatchWorker(DispatchWorker.clusterAgent) settledReportLeft(Run.one) .
 
   *** two attempts are left: the replay has failed the dispatch the other six times before it starts
   eq start("launch fails") = waiting(RunState.open) visitDispatch(replayedVisit, queuedAfter(6))
-    failedLaunches(replayedVisit, 6) sweepFailBackLeft .
+    failedLaunches(replayedVisit, 6) routingClaimedOpen(replayedVisit) sweepFailBackLeft .
   eq start("brief withheld") = waiting(RunState.open) visitDispatch(replayedVisit, DispatchStanding.queued)
     briefUngrantable(Station.first) .
   *** a cancel leaves a claimed dispatch with its worker, and a dead one as it is

@@ -37,5 +37,5 @@ mod SWEEP-UNCLAIMED-REPLAY is
   *** a start has already arrived, so that start-arrives-for-subject never fires
   eq start("queued") = now(0) startArrived(SubjectKey.one) run(Run.one, Line.replayed, RunState.open)
     visit(replayedVisit, VisitState.open) visitDispatch(replayedVisit, DispatchStanding.queued)
-    routingExtraLeft sweepFailBackLeft .
+    routingExtraLeft sweepFailBackLeft settledReportLeft(Run.one) .
 endm

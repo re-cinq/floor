@@ -23,18 +23,21 @@ export function listedTable(backend: FloorBackend) {
 
 function agentSteps(replay: () => ListedReplay) {
   const ends = (text: string) => () => replay().agentEnds(text);
-
-  const approvesLast = () => replay().approvesLast(resultText("absent", "succeeded", ["changesRequested"]));
+  // The late report of a cancelled run is the same call as an agent that ends with the success marker.
+  const succeeds = ends(resultText("succeeded", "absent"));
+  const failsByNodeResult = ends(resultText("failed", "succeeded"));
 
   return {
     "dispatch-agent-marks-changes-requested": ends(resultText("changesRequested", "absent")),
     "dispatch-agent-requests-changes": ends(resultText("absent", "changesRequested")),
-    "dispatch-agent-approves-last": approvesLast,
-    "dispatch-agent-ends-with-node-result": ends(resultText("failed", "succeeded")),
+    "dispatch-agent-approves-last": ends(resultText("absent", "succeeded", ["changesRequested"])),
+    "dispatch-agent-ends-with-node-result": failsByNodeResult,
     "dispatch-agent-ends-with-review-result": ends(resultText("absent", "succeeded")),
     "dispatch-agent-ends-with-no-marker": ends(resultText("absent", "absent")),
     "dispatch-agent-ends-with-unreadable-marker": ends(resultText("unreadable", "succeeded")),
-    "dispatch-agent-ends-with-success-marker": ends(resultText("succeeded", "absent")),
+    "dispatch-agent-ends-with-success-marker": succeeds,
+    "report-arrives-on-settled-run": succeeds,
+    "report-fails-on-settled-run": failsByNodeResult,
   };
 }
 

@@ -25,25 +25,31 @@ export function reapTables(backend: FloorBackend) {
 type Open = (given: Given) => Promise<void>;
 
 function waitingSteps(open: Open, replay: () => ReapReplay) {
-  const start = (sweepUploadFor: [BytesName, ModelVisit][]) => open({ pageUploaded: sweepUploadFor.map(([name]) => name), serviceUploaded: ["stray"], uploadLeft: [], reaps: true });
+  const start = (sweepUploadFor: [BytesName, ModelVisit][], sweepUploadLeft: [BytesName, ModelVisit][], blobStored: BytesName[]) => {
+    const pageUploaded = sweepUploadFor.map(([name]) => name);
+    const serviceUploaded = blobStored.filter((name) => !pageUploaded.includes(name));
+
+    return open({ pageUploaded, serviceUploaded, uploadLeft: sweepUploadLeft.map(([name]) => name), reaps: true });
+  };
+
   const passTime = (time: number) => replay().passTime(time);
   const pass = () => replay().pass();
-  const person = personSteps(replay);
+  const steps = pageSteps(replay);
 
-  return { start, ...person, "report-arrives-on-settled-run": person["routing-person-reports"], "time-passes": passTime, "sweep-loop-reaps": pass, "sweep-loop-reaps-on-first-pass": pass };
+  return { start, ...steps, "time-passes": passTime, "sweep-loop-reaps": pass, "sweep-loop-reaps-on-first-pass": pass };
 }
 
-function personSteps(replay: () => ReapReplay) {
-  const report = () => replay().report();
+function pageSteps(replay: () => ReapReplay) {
+  const report = () => replay().report("success");
+  const failedReport = () => replay().report("failed");
   const cancel = () => replay().cancel();
-
-  return { "routing-person-reports": report, "person-cancels-run": cancel };
-}
-
-/** testModel tries no forbidden step on these: the route takes an upload from any visit whose token still lives, while the page of the model uploads only while its visit is open. */
-function uploadSteps(open: Open, replay: () => ReapReplay) {
-  const start = (sweepUploadLeft: [BytesName, ModelVisit][]) => open({ pageUploaded: [], serviceUploaded: [], uploadLeft: sweepUploadLeft.map(([name]) => name), reaps: false });
   const upload = (bytes: BytesName) => replay().upload(bytes);
 
-  return { start, "sweep-visit-uploads-blob": upload, ...personSteps(replay) };
+  return { "routing-person-reports": report, "report-arrives-on-settled-run": report, "report-fails-on-settled-run": failedReport, "person-cancels-run": cancel, "sweep-visit-uploads-blob": upload };
+}
+
+function uploadSteps(open: Open, replay: () => ReapReplay) {
+  const start = (sweepUploadLeft: [BytesName, ModelVisit][]) => open({ pageUploaded: [], serviceUploaded: [], uploadLeft: sweepUploadLeft.map(([name]) => name), reaps: false });
+
+  return { start, ...pageSteps(replay) };
 }
