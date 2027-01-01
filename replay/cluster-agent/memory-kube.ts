@@ -196,6 +196,13 @@ export class MemoryKube {
     if (code) throw kubeError(code, `${verb} ${plural} is refused`);
   }
 
+  /** The time of the replay, but never the same instant twice, as what happens in a cluster one after another. */
+  nextInstant(): Date {
+    this.latest = Math.max(this.now(), this.latest + 1);
+
+    return new Date(this.latest);
+  }
+
   private collection(plural: string): Map<string, KubeObject> {
     const collection = this.objects.get(plural) ?? new Map<string, KubeObject>();
 
@@ -205,9 +212,6 @@ export class MemoryKube {
   }
 
   private timestamp(): string {
-    // Never the same instant twice, as objects a cluster makes one after another.
-    this.latest = Math.max(this.now(), this.latest + 1);
-
-    return new Date(this.latest).toISOString();
+    return this.nextInstant().toISOString();
   }
 }

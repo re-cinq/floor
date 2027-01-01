@@ -161,7 +161,7 @@ function wired(settings: ClusterAgentSettings, intercept: () => Intercept) {
   const resources = new KubeAgentResourcesApi(() => kube.customObjects as unknown as CustomObjectsApi, kube.namespace);
   const secretReader = new KubeSecretKeyReader(kube.namespace, () => kube.core);
   const readSubsystem = () => readSubsystemVersions(kube.core, kube.namespace);
-  const recipes = new KubeRecipeHolder({ resources, modelSecretKeys, skillsTokenServer });
+  const recipes = new KubeRecipeHolder({ resources, modelSecretKeys, skillsTokenServer, now: () => kube.nextInstant() });
   const launcher = new KubeLauncher({
     resources,
     secrets: new KubeSecretKeyWriter(kube.namespace, () => kube.core),
