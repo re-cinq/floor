@@ -41,6 +41,7 @@ describe("ci.yml", () => {
     ["replays on a push and asks needs-replays.mjs on a pull request", /needed=true\n +if \[ "\$\{GITHUB_EVENT_NAME\}" = pull_request \]; then\n +needed="\$\(git diff --name-only --no-renames HEAD\^1 HEAD \| node scripts\/needs-replays\.mjs\)"\n +fi\n/],
     ["hands the answer to the other jobs", /\n {6}replays: \$\{\{ steps\.replays\.outputs\.needed \}\}\n/],
     ["runs the model replays only when the answer is true", /\n {2}replays:\n {4}name: .*\n {4}needs: workspaces\n {4}if: needs\.workspaces\.outputs\.replays == 'true'\n/],
+    ["starts on a push to main and when another workflow calls it", /\non:\n(?: {2}.*\n)*? {2}push:\n {4}branches: \[main\]\n(?: {2}.*\n)*? {2}workflow_call:\n/],
   ]) {
     it(name, () => {
       assert.match(workflow("ci.yml"), text);
@@ -51,5 +52,11 @@ describe("ci.yml", () => {
 describe("replays-on-postgres.yml", () => {
   it("runs at 02:41 on Mondays", () => {
     assert.deepEqual(workflow("replays-on-postgres.yml").match(/cron: .*/g), ["cron: '41 2 * * 1'"]);
+  });
+});
+
+describe("publish.yml", () => {
+  it("calls ci.yml on the tagged commit before a release", () => {
+    assert.match(workflow("publish.yml"), /\n {2}verify:\n {4}needs: release-tag\n {4}uses: \.\/\.github\/workflows\/ci\.yml\n/);
   });
 });
