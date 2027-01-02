@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the models under specs/: the generated index, the lint, the links of every statement to its spec.md, and the
+# Checks the models under specs/: the generated index, that every spec has a model, the lint, the links of every statement to its spec.md, and the
 # check of every model. A check that finds a contradiction in the specs' own words does not fail by itself: the findings
 # of all checks together must be exactly the ones specs/open-findings.txt lists, so a new one fails and so does one that
 # went away without its line being removed.
