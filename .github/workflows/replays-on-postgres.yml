@@ -1,9 +1,9 @@
 name: Replays on Postgres
 
-# ci.yml replays the models on the memory store. On Postgres the same steps take about five times longer, so they run every night, and on a pull request that changes this file.
+# ci.yml replays the models on the memory store. On Postgres the same steps take about five times longer, so they run once a week, and on a pull request that changes this file.
 on:
   schedule:
-    - cron: '41 2 * * *'
+    - cron: '41 2 * * 1'
   workflow_dispatch:
   pull_request:
     paths:

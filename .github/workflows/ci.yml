@@ -25,8 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       entries: ${{ steps.list.outputs.entries }}
+      replays: ${{ steps.replays.outputs.needed }}
     steps:
+      # Two commits deep: on a pull request HEAD is its merge into the base, so the first parent is what it changes.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -49,7 +53,15 @@ jobs:
           [ "$(jq -r 'length' <<<"${entries}")" -gt 0 ] || { echo "no workspaces found: the test matrix would be empty" >&2; exit 1; }
           echo "entries=${entries}" >> "$GITHUB_OUTPUT"
           echo "${entries}" | jq -r '.[] | "testing \(.workspace) \(.shard)"'
-
+      # The replays take some 20 runner minutes and cannot fail for words alone, so a pull request that changes only the docs and the website goes without them. The spec.md of a model is no such doc: the models link its statements.
+      - id: replays
+        run: |
+          needed=true
+          if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
+            changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+            grep -vE '^(docs|website)/|^[^/]+\.md$|^(apps|packages|replay)/.*\.md$' <<<"${changed}" || needed=false
+          fi
+          echo "needed=${needed}" | tee -a "$GITHUB_OUTPUT"
 
   test:
     # One job a workspace, and one a shard for a sharded one: a red suite must not mask
@@ -138,6 +150,8 @@ jobs:
   # The replays run the steps of the models against the code under replay/. Without Maude they skip, unless SPEC_PROOF_REQUIRED says that is a failure.
   replays:
     name: model replays ${{ matrix.shard }}
+    needs: workspaces
+    if: needs.workspaces.outputs.replays == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
