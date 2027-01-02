@@ -34,6 +34,11 @@ describe("LocalCliLauncher with a visit delivered again", () => {
     harness.checkouts.set(REPO_URL, harness.tempDir("launcher-checkout-"));
   };
 
+  const launcherSawCommandEnd = async (): Promise<void> => {
+    await endPosted();
+    await stop();
+  };
+
   const launchedTwice = async (needs: VisitBrief["needs"]): Promise<number[]> => {
     installCli(30_000);
     await launch("v1", briefWith({ needs }));
@@ -62,7 +67,7 @@ describe("LocalCliLauncher with a visit delivered again", () => {
   it("starts a second CLI when the visit is delivered again after its command ended", async () => {
     installCli(0);
     await launch("v1", briefWith());
-    await endPosted();
+    await launcherSawCommandEnd();
 
     await launch("v1", briefWith());
     await endPosted(2);
@@ -76,7 +81,7 @@ describe("LocalCliLauncher with a visit delivered again", () => {
   ])("starts a second CLI in the checkout of today when the visit is delivered again and its link points to $link", async ({ movesCheckout }) => {
     installCli(0);
     await launch("v1", briefWith({ needs: repoNeed() }));
-    await endPosted();
+    await launcherSawCommandEnd();
     if (movesCheckout) harness.checkouts.set(REPO_URL, harness.tempDir("launcher-moved-"));
 
     await launch("v1", briefWith({ needs: repoNeed() }));
