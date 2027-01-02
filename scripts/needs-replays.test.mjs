@@ -56,7 +56,12 @@ describe("replays-on-postgres.yml", () => {
 });
 
 describe("publish.yml", () => {
-  it("calls ci.yml on the tagged commit before a release", () => {
-    assert.match(workflow("publish.yml"), /\n {2}verify:\n {4}needs: release-tag\n {4}uses: \.\/\.github\/workflows\/ci\.yml\n/);
-  });
+  for (const [name, text] of [
+    ["starts on a v* tag", /\non:\n {2}push:\n {4}tags: \["v\*"\]\n/],
+    ["calls ci.yml on the tagged commit before a release", /\n {2}verify:\n {4}needs: release-tag\n {4}uses: \.\/\.github\/workflows\/ci\.yml\n/],
+  ]) {
+    it(name, () => {
+      assert.match(workflow("publish.yml"), text);
+    });
+  }
 });
