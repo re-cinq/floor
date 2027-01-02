@@ -3,6 +3,7 @@
 import { costSeries, missingCostByLine, type CostSeriesRow, type MissingCostCount } from "./costs.js";
 import { pipelineVersionSql } from "./pipeline-version.js";
 import { HUMAN_VERDICT_LABELS, HUMAN_VERDICTS, HUMAN_WAIT_BOUNDS, HUMAN_WAIT_LABELS, HUMAN_WAITS, STATION_KIND_BY_HASH } from "./metrics-human-sql.js";
+import { doublingBounds } from "./bounds.js";
 import { PARK_LABELS, PARKS } from "./metrics-parks-sql.js";
 import type { Queryable } from "./rows.js";
 
@@ -54,10 +55,7 @@ export interface RunMetrics {
   missingCost: MissingCostCount[];
 }
 
-/** Bucket bounds that double from `first`: a minute to about two hours for a run, ten seconds to about forty minutes for a visit. */
-export function doublingBounds(first: number, steps: number): number[] {
-  return [...Array(steps).keys()].map((step) => first * 2 ** step);
-}
+export { doublingBounds };
 
 const RUN_BUCKETS = 8;
 const SHORTEST_VISIT_SECONDS = 10;

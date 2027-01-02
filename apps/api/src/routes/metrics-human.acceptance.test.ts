@@ -6,6 +6,9 @@ const HTTP_OK = 200;
 const TWENTY_MINUTES_MS = 20 * 60_000;
 const NEXT_DAY_11_MS = 25 * 3_600_000;
 
+const WAIT_BOUNDS = Array.from({ length: 13 }, (unused, index) => 60 * 2 ** index);
+const WAITS_SECONDS = [1200, 90_000, 1200];
+
 const OUTCOMES = ["approved", "changes_requested"];
 const HUMAN: StationBody = { kind: "human", outcomes: OUTCOMES, needs: [], produces: [] };
 const AGENT: StationBody = { kind: "service", outcomes: OUTCOMES, needs: [], produces: [] };
@@ -62,7 +65,9 @@ describe("GET /metrics human gate metrics", () => {
         waits: {
           typeLine: "# TYPE floor_human_wait_seconds histogram",
           sampleLines: [
-            ...[["60", 0], ["600", 0], ["3600", 2], ["28800", 2], ["86400", 2], ["259200", 3], ["+Inf", 3]].map(([bound, count]) => `floor_human_wait_seconds_bucket{${GATE},le="${bound}"} ${count}`),
+            ...[...WAIT_BOUNDS.map((bound): [string, number] => [String(bound), WAITS_SECONDS.filter((wait) => wait <= bound).length]), ["+Inf", WAITS_SECONDS.length]].map(
+              ([bound, count]) => `floor_human_wait_seconds_bucket{${GATE},le="${bound}"} ${count}`,
+            ),
             `floor_human_wait_seconds_sum{${GATE}} 92400`,
             `floor_human_wait_seconds_count{${GATE}} 3`,
           ],

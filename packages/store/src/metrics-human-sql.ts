@@ -1,16 +1,15 @@
 // The human gate series of GET /metrics: finished visits of stations whose kind is human, the ones a run cancelled left out.
 
+import { doublingBounds } from "./bounds.js";
+
 /** The kind of each station body, taken once per hash: stations whose bodies are identical share a hash, so joining every definition would count a visit again. */
 export const STATION_KIND_BY_HASH = `(select distinct on (hash) hash, body->>'kind' as kind from definitions where kind = 'station') d`;
 
 const MINUTE_SECONDS = 60;
-const TEN_MINUTES_SECONDS = 600;
-const HOUR_SECONDS = 3600;
-const WORKING_DAY_SECONDS = 28_800;
-const DAY_SECONDS = 86_400;
-const THREE_DAYS_SECONDS = 259_200;
+const HUMAN_WAIT_BUCKETS = 13;
 
-export const HUMAN_WAIT_BOUNDS = [MINUTE_SECONDS, TEN_MINUTES_SECONDS, HOUR_SECONDS, WORKING_DAY_SECONDS, DAY_SECONDS, THREE_DAYS_SECONDS];
+/** One minute to about 68 hours, covering a person's answer within three days. */
+export const HUMAN_WAIT_BOUNDS = doublingBounds(MINUTE_SECONDS, HUMAN_WAIT_BUCKETS);
 export const HUMAN_WAIT_LABELS = ["line_id", "node_id"];
 export const HUMAN_VERDICT_LABELS = ["line_id", "node_id", "outcome"];
 

@@ -5,7 +5,7 @@ import type { LineBody, StationBody } from "./types.js";
 type HumanMetricsStores = StoreHarnessWith<"runs" | "definitions">;
 
 const HOUR_MS = 3_600_000;
-const BOUNDS = [60, 600, 3600, 28800, 86400, 259200];
+const BOUNDS = [60, 120, 240, 480, 960, 1920, 3840, 7680, 15360, 30720, 61440, 122880, 245760];
 
 const HUMAN_STATION: StationBody = { kind: "human", outcomes: ["approved", "changes_requested"], needs: [], produces: [] };
 const AGENT_STATION: StationBody = { kind: "service", outcomes: ["approved", "changes_requested"], needs: [], produces: [] };
@@ -66,18 +66,18 @@ describeOnEachStore("RunStore.metrics human gate metrics", (harness) => {
     await gate.answerAfter("bot-loop", "approved", 5);
 
     expect((await gate.metrics()).humanWaits).toEqual([
-      { labels: { line_id: "review-loop", node_id: "approve" }, buckets: bucketCounts([0, 0, 1, 1, 1, 2]), sum: 91200, count: 2 },
+      { labels: { line_id: "review-loop", node_id: "approve" }, buckets: bucketCounts([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2]), sum: 91200, count: 2 },
     ]);
   });
 
-  it("counts a wait of exactly 3600 seconds in the le 3600 bucket", async () => {
+  it("counts a wait of 3600 seconds in the le 3840 bucket", async () => {
     const gate = createGate(harness);
 
     await gate.seed();
     await gate.answerAfter("review-loop", "approved", 3600);
 
     expect((await gate.metrics()).humanWaits).toEqual([
-      { labels: { line_id: "review-loop", node_id: "approve" }, buckets: bucketCounts([0, 0, 1, 1, 1, 1]), sum: 3600, count: 1 },
+      { labels: { line_id: "review-loop", node_id: "approve" }, buckets: bucketCounts([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1]), sum: 3600, count: 1 },
     ]);
   });
 
