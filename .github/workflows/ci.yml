@@ -53,13 +53,13 @@ jobs:
           [ "$(jq -r 'length' <<<"${entries}")" -gt 0 ] || { echo "no workspaces found: the test matrix would be empty" >&2; exit 1; }
           echo "entries=${entries}" >> "$GITHUB_OUTPUT"
           echo "${entries}" | jq -r '.[] | "testing \(.workspace) \(.shard)"'
-      # The replays take some 20 runner minutes and cannot fail for words alone, so a pull request that changes only the docs and the website goes without them. The spec.md of a model is no such doc: the models link its statements.
+      # The replays take some 20 runner minutes, so a pull request that changes only the docs and the website goes without them.
       - id: replays
         run: |
+          set -o pipefail
           needed=true
           if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
-            changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
-            grep -vE '^(docs|website)/|^[^/]+\.md$|^(apps|packages|replay)/.*\.md$' <<<"${changed}" || needed=false
+            needed="$(git diff --name-only --no-renames HEAD^1 HEAD | node scripts/needs-replays.mjs)"
           fi
           echo "needed=${needed}" | tee -a "$GITHUB_OUTPUT"
 
