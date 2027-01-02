@@ -15,6 +15,9 @@ describe("needs-replays.mjs", () => {
     ["answers false when docs/a.md and README.md change", ["docs/a.md", "README.md"], "false\n"],
     ["answers false when website/src/x.ts changes", ["website/src/x.ts"], "false\n"],
     ["answers false when packages/store/README.md changes", ["packages/store/README.md"], "false\n"],
+    ["answers false when apps/studio/README.md changes", ["apps/studio/README.md"], "false\n"],
+    ["answers false when AGENTS.md changes", ["AGENTS.md"], "false\n"],
+    ["answers true when packages/store/src/prompt.md changes", ["packages/store/src/prompt.md"], "true\n"],
     ["answers false when replay/README.md changes", ["replay/README.md"], "false\n"],
     ["answers true when docs/a.md and packages/store/src/blobs.ts change", ["docs/a.md", "packages/store/src/blobs.ts"], "true\n"],
     ["answers true when specs/runs/spec.md changes", ["specs/runs/spec.md"], "true\n"],
@@ -28,10 +31,25 @@ describe("needs-replays.mjs", () => {
       assert.equal(answered(files).stdout, answer);
     });
   }
+});
 
-  it("is asked by ci.yml with the files of the pull request, renamed ones under both names", () => {
-    const workflow = readFileSync(join(HERE, "../.github/workflows/ci.yml"), "utf8");
+const workflow = (file) => readFileSync(join(HERE, "../.github/workflows", file), "utf8");
 
-    assert.match(workflow, /git diff --name-only --no-renames HEAD\^1 HEAD \| node scripts\/needs-replays\.mjs/);
+describe("ci.yml", () => {
+  for (const [name, text] of [
+    ["fetches the two commits that the comparison reads", /\n {2}workspaces:\n(?: {4}.*\n| *\n)*? {10}fetch-depth: 2\n/],
+    ["replays on a push and asks needs-replays.mjs on a pull request", /needed=true\n +if \[ "\$\{GITHUB_EVENT_NAME\}" = pull_request \]; then\n +needed="\$\(git diff --name-only --no-renames HEAD\^1 HEAD \| node scripts\/needs-replays\.mjs\)"\n +fi\n/],
+    ["hands the answer to the other jobs", /\n {6}replays: \$\{\{ steps\.replays\.outputs\.needed \}\}\n/],
+    ["runs the model replays only when the answer is true", /\n {2}replays:\n {4}name: .*\n {4}needs: workspaces\n {4}if: needs\.workspaces\.outputs\.replays == 'true'\n/],
+  ]) {
+    it(name, () => {
+      assert.match(workflow("ci.yml"), text);
+    });
+  }
+});
+
+describe("replays-on-postgres.yml", () => {
+  it("runs at 02:41 on Mondays", () => {
+    assert.deepEqual(workflow("replays-on-postgres.yml").match(/cron: .*/g), ["cron: '41 2 * * 1'"]);
   });
 });
